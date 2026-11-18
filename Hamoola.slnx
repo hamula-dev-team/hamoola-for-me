@@ -1,0 +1,33 @@
+<Solution>
+  <Folder Name="/Backend/">
+    <Project Path="Backend/Hamoola.API/Hamoola.API.csproj" />
+  </Folder>
+  <Folder Name="/Backend/BuildingBlocks/">
+    <Project Path="Backend/BuildingBlocks/Hamoola.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/" />
+  <Folder Name="/Backend/Modules/Administration/">
+    <Project Path="Backend/Modules/Administration/Hamoola.Administration.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Communication/">
+    <Project Path="Backend/Modules/Communication/Hamoola.Communication.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Finance/">
+    <Project Path="Backend/Modules/Finance/Hamoola.Finance.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Identity/">
+    <Project Path="Backend/Modules/Identity/Hamoola.Identity.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/OffersAgreements/">
+    <Project Path="Backend/Modules/OffersAgreements/Hamoola.OffersAgreements.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/TransportRequests/">
+    <Project Path="Backend/Modules/TransportRequests/Hamoola.TransportRequests.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/Trips/">
+    <Project Path="Backend/Modules/Trips/Hamoola.Trips.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/UserManagement/">
+    <Project Path="Backend/Modules/UserManagement/Hamoola.UserManagement.csproj" />
+  </Folder>
+</Solution>
