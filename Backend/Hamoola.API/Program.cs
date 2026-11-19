@@ -1,4 +1,13 @@
+using Hamoola.API.Configuration;
+using Hamoola.BuildingBlocks;
+using Hamoola.BuildingBlocks.Localization;
+using Hamoola.BuildingBlocks.Responses;
+using Hamoola.Identity.APIs;
 using Hamoola.Identity.Infrastructure;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
+using System.Globalization;
 
 
 
@@ -12,42 +21,73 @@ var connectionString = builder.Configuration
 
 builder.Services.AddIdentityModule(connectionString);
 
+builder.Services
+    .AddControllers()
+    .AddModuleControllers(
+        typeof(AuthController).Assembly
+    )
+    .AddDataAnnotationsLocalization(options =>
+    {
+        options.DataAnnotationLocalizerProvider = (_, factory) =>
+            factory.Create(typeof(SharedResource));
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var localizer = context.HttpContext.RequestServices
+                .GetRequiredService<IStringLocalizer<SharedResource>>();
+
+            var errors = context.ModelState.Values
+                .SelectMany(modelState => modelState.Errors)
+                .Select(error => error.Exception is null
+                    && !string.IsNullOrWhiteSpace(error.ErrorMessage)
+                        ? error.ErrorMessage
+                        : localizer["Validation_RequestInvalid"].Value)
+                .Distinct()
+                .ToArray();
+
+            return new BadRequestObjectResult(
+                ApiResponse<object>.Fail(
+                    localizer["Validation_RequestInvalid"].Value,
+                    errors));
+        };
+    });
+builder.Services.AddHamoolaLocalization();
+
+var supportedCultures = new[]
+{
+    new CultureInfo("en"),
+    new CultureInfo("ar")
+};
+
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    options.DefaultRequestCulture = new RequestCulture("ar");
+
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+});
 // Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+builder.Services.AddSwaggerGen();
+
 var app = builder.Build();
+
+app.UseRequestLocalization();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.UseSwagger();
+    app.UseSwaggerUI();
+
 }
 
 app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+app.MapControllers();
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
