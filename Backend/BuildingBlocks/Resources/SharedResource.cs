@@ -1,6 +1,5 @@
 ﻿namespace Hamoola.BuildingBlocks;
 
-public class Class1
+public class SharedResource
 {
-
 }
