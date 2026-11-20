@@ -1,36 +1,50 @@
 # Identity Endpoint Design
 
-**Review date:** 2026-11-19  
-**Status:** Proposed HTTP contract; routes need approval before implementation.
+**Review date:** 2026-11-21  
+**Status:** Identity and registration routes below reflect the user's approved `/api/identity/...` family and the current In-Memory implementation. Passkey routes remain proposals.
 
 ## Existing API convention
 
-The current controller uses `[Route("api/[controller]")]`; `AuthController` therefore follows the `/api/auth` family and exposes POST registration/login actions. The host uses MVC controllers and `MapControllers()`. There is no API version prefix in the inspected code. Keep `/api` and POST for operations that create or consume credentials/challenges. Use explicit route templates where a multiword resource is needed; document any new naming exception.
+The API host combines MVC controllers for Identity with Minimal API routes for UserManagement. The approved Identity route family is `/api/identity/...`. Swagger UI is enabled in Development and defines HTTP Bearer authorization. Registration access uses the `X-Registration-Access-Token` header; protected Identity endpoints use a Bearer JWT.
 
-The existing `/api/auth/register` and `/api/auth/login` cannot be treated as a stable working contract until `IAuthService`, `AuthService`, DTOs, and controller calls are aligned. The following route proposal preserves the current auth family while separating workflows.
+## Implemented Identity endpoints
 
-## Registration and authentication groups
-
-| Method and route | Use | Recommended response/security |
+| Method and route | Access | Current behavior |
 |---|---|---|
-| `POST /api/registration` | Begin registration and issue/send OTP | `202 Accepted`; response is generic enough not to disclose whether a phone is already registered. Rate limit and resend policy required. |
-| `POST /api/registration/otp-verification` | Verify OTP and create a short-lived registration handle | `200 OK`; challenge is single-use, attempt-limited, and bound to normalized phone and registration state. |
-| `POST /api/registration/completion` | Complete credentials/account creation and initiate profile provisioning | `201 Created` after the chosen consistency contract; do not return a profile owned by UserManagement from Identity. |
-| `POST /api/auth/login` | Password login | `200 OK` with selected session/token response; `401` on generic credential failure. Apply lockout and throttling. |
-| `POST /api/auth/refresh` | Rotate a refresh token, if refresh-token sessions are approved | `200 OK`; one-time rotation and reuse detection. Do not add without server-side lifecycle design. |
-| `POST /api/auth/logout` | Revoke the current refresh/session credential, if supported | `204 No Content`; idempotent. |
+| `POST /api/identity/auth/login` | Anonymous | Password login; generic credential failure, IP rate limiting. |
+| `POST /api/identity/auth/admin/login` | Anonymous | Administrative password login using the same Identity checks; succeeds only for manually configured approved roles and returns a role-bearing administrative session. Generic credential failure and the same IP rate limit apply. |
+| `POST /api/identity/auth/refresh` | Anonymous | Refresh-token rotation and replay handling. |
+| `POST /api/identity/auth/logout` | Bearer | Revoke current server session; `204 No Content`. |
+| `GET /api/identity/auth/me` | Bearer | Return the current Identity account summary. |
+| `GET /api/identity/sessions/current` | Bearer | Return current session metadata. |
+| `POST /api/identity/sessions/current/revoke` | Bearer | Revoke current session; `204 No Content`. |
+| `POST /api/identity/sessions/revoke-all` | Bearer | Revoke all sessions for the account. |
+| `POST /api/identity/password/change` | Bearer | Change password and revoke active sessions; `204 No Content`. |
+| `POST /api/identity/password/recovery/start` | Anonymous | Generic recovery start response; does not reveal account existence. |
+| `POST /api/identity/password/recovery/verify` | Anonymous | Verify recovery OTP; rate limited. |
+| `POST /api/identity/password/recovery/complete` | Anonymous | Complete password recovery and revoke active sessions. |
 
-Identity registration should hand `UserId` and the approved profile-creation command to a UserManagement contract. The modules need an idempotent retry/repair policy; they must not share profile entities or database navigation properties.
+Administrative roles are assigned manually through `IdentityAuthorization:RoleAssignments`, keyed by the account's `ApplicationUser.Id` GUID. The accepted roles are `SuperAdmin`, `Admin`, `Support`, `FinanceAdmin`, and `VerificationReviewer`. The ordinary login route does not include role claims; the administrative route and its refreshes issue the configured role claims. Only the `VerificationReviewer` authorization policy is defined here; the other role permission matrix is not part of this implementation.
+
+## Implemented UserManagement registration endpoints
+
+| Method and route | Use |
+|---|---|
+| `GET /api/user-management/account-types` | Return supported account types and localized requester subtypes. |
+| `POST /api/user-management/registrations/phone/validate` | Validate and normalize a phone number. |
+| `POST /api/user-management/registrations` | Start idempotent registration and dispatch OTP; returns `200 OK` on success. |
+| `POST /api/user-management/registrations/recover` | Recover the registration response with the original idempotency key. |
+| `GET /api/user-management/registrations/{registrationBindingId}` | Read status with `X-Registration-Access-Token`. |
+| `POST /api/user-management/registrations/{registrationBindingId}/otp/verify` | Verify OTP; the internal proof is not returned. |
+| `POST /api/user-management/registrations/{registrationBindingId}/otp/resend` | Resend subject to rate and cooldown policy. |
+| `POST /api/user-management/registrations/{registrationBindingId}/access/refresh` | Rotate the registration access token. |
+| `POST /api/user-management/registrations/{registrationBindingId}/complete` | Provision Identity account, then create the UserManagement profile with retry on partial failure. |
+
+Registration accepts `AccountType` with one of `ServiceRequester`, `Driver`, or `TransportOffice`. `RequesterProfileType` is required only for `ServiceRequester`, with `IndividualRequester` or `CommercialRequester`; other combinations are rejected. Current profile creation is In-Memory and stores only common name and classification metadata.
 
 ## Password management
 
-| Method and route | Use | Recommended response/security |
-|---|---|---|
-| `POST /api/password/forgot` | Request reset instructions | `202 Accepted` with the same response regardless of account existence. Apply throttling. |
-| `POST /api/password/reset` | Reset with a short-lived, one-time recovery token | `204 No Content`; invalidate outstanding sessions as policy requires. |
-| `POST /api/password/change` | Change while authenticated, with current credential/step-up verification | `204 No Content`; consider revoking other sessions. |
-
-Password recovery channel and verification policy are open decisions. Do not expose whether a phone or account exists.
+The current paths are listed above under Identity. OTP delivery is behind an abstraction, but a real SMS provider is not configured. The local provider fails closed and never logs or returns the OTP; tests use a capture provider.
 
 ## Passkey ceremonies and credential management
 

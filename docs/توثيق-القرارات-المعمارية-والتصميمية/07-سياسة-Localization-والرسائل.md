@@ -10,7 +10,7 @@
 - العربية: `Backend/BuildingBlocks/Resources/SharedResource.ar.resx`.
 - النوع marker المستخدم في الكود: `Hamoola.BuildingBlocks.SharedResource`.
 - التسجيل يبقى `services.AddLocalization()` دون `ResourcesPath`؛ manifest الفعلي من Build هو `Hamoola.BuildingBlocks.SharedResource.resources`، ويطابق الـmarker.
-- API يدعم `ar` و`en`، الافتراضي `ar`، ويستعمل `UseRequestLocalization()`. مزودو ASP.NET Core الافتراضيون يختارون الثقافة من request culture providers، بما فيها `Accept-Language`.
+- API يدعم `en` و`ar`، والإنجليزية هي الافتراضية، ويستعمل `UseRequestLocalization()`. مزودو ASP.NET Core الافتراضيون يختارون الثقافة من request culture providers، بما فيها `Accept-Language`.
 
 ## نمط الاستدعاء الفعلي
 

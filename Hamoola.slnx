@@ -30,4 +30,9 @@
   <Folder Name="/Backend/Modules/UserManagement/">
     <Project Path="Backend/Modules/UserManagement/Hamoola.UserManagement.csproj" />
   </Folder>
+  <Folder Name="/Backend/tests/">
+    <Project Path="Backend/tests/Hamoola.Identity.Tests/Hamoola.Identity.Tests.csproj" />
+    <Project Path="Backend/tests/Hamoola.UserManagement.Tests/Hamoola.UserManagement.Tests.csproj" />
+    <Project Path="Backend/tests/Hamoola.Administration.Tests/Hamoola.Administration.Tests.csproj" />
+  </Folder>
 </Solution>

@@ -14,6 +14,11 @@ public class IdentityService : IIdentityService
         _userManager = userManager;
     }
 
+    public async Task<bool> IsPhoneNumberRegisteredAsync(string phoneNumber)
+    {
+        return await _userManager.FindByNameAsync(phoneNumber) is not null;
+    }
+
     public async Task<IdentityOperationResult> CreateUserAsync(
         string phoneNumber,
         string password)
@@ -21,7 +26,8 @@ public class IdentityService : IIdentityService
         var user = new ApplicationUser
         {
             UserName = phoneNumber,
-            PhoneNumber = phoneNumber
+            PhoneNumber = phoneNumber,
+            LockoutEnabled = true
         };
 
         var result = await _userManager.CreateAsync(user, password);

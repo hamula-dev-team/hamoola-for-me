@@ -140,3 +140,7 @@
 - Identity يملك المصادقة وبيانات الدخول، وUserManagement يملك الملفات الشخصية. الحسابات الأساسية ServiceRequester وDriver وTransportOffice؛ IndividualRequester وCommercialRequester نوعا ملف ضمن ServiceRequester. `ApplicationUser.Id` هو `Guid UserId` المشترك. التفاصيل التنفيذية موثقة في `docs/توثيق-القرارات-المعمارية-والتصميمية/`.
 
 يُحفظ نص القرار السابق للتاريخ، وتُقرأ النقاط أعلاه كتحديث صريح للملكية، لا كإعادة تفسير للـERD القديم.
+
+## تحديث حالة التنفيذ — 2026-11-20
+
+حالة التنفيذ في القسم المؤرخ عند إعداد هذه الوثيقة تاريخية. يركب `Hamoola.API` حاليًا Identity وUserManagement، ويضيف Identity controllers وUserManagement registration endpoints. Identity يملك بيانات المصادقة والجلسات؛ UserManagement يملك تصنيف الحساب والملف. يمر `Guid UserId` عبر عقود BuildingBlocks من دون مرجع مشروع بين الوحدتين. التخزين الحالي In-Memory ويقتصر على Development/Testing؛ لم تُضف PostgreSQL أو migrations لهذا التنفيذ. راجع [مصفوفة الموديولات والمسؤوليات](../توثيق-القرارات-المعمارية-والتصميمية/02-الموديولات-والمسؤوليات.md) وحالة [Identity](../توثيق-القرارات-المعمارية-والتصميمية/03-قرارات-الهوية-وإدارة-الحسابات.md) و[UserManagement](../توثيق-القرارات-المعمارية-والتصميمية/04-قرارات-إدارة-المستخدمين-والملفات-الشخصية.md).
