@@ -62,7 +62,7 @@ public sealed class AuthService(
 
         await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
-        sessionStore.RevokeAllSessions(user.Id, now, "ReplacedByNewLogin");
+        await sessionStore.RevokeAllSessionsAsync(user.Id, now, "ReplacedByNewLogin", cancellationToken);
 
         var session = new IdentitySessionRecord
         {
@@ -74,8 +74,8 @@ public sealed class AuthService(
             IsAdministrativeSession = administrativeLogin
         };
         var refreshToken = CreateRefreshToken(session.SessionId, Guid.NewGuid(), now);
-        sessionStore.CreateSession(session);
-        sessionStore.CreateRefreshToken(refreshToken.Record);
+        await sessionStore.CreateSessionAsync(session, cancellationToken);
+        await sessionStore.CreateRefreshTokenAsync(refreshToken.Record, cancellationToken);
 
         return Succeeded(user.Id, session, refreshToken.Value, now, roles);
     }
@@ -99,7 +99,7 @@ public sealed class AuthService(
         try
         {
             await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
-            var oldToken = sessionStore.FindRefreshToken(tokenHash);
+            var oldToken = await sessionStore.FindRefreshTokenAsync(tokenHash, cancellationToken);
             if (oldToken is null)
             {
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
@@ -108,11 +108,11 @@ public sealed class AuthService(
             var now = timeProvider.GetUtcNow();
             if (oldToken.State == RefreshTokenState.Replaced)
             {
-                RevokeSession(oldToken.SessionId, now, "RefreshTokenReuse");
+                await RevokeSessionAsync(oldToken.SessionId, now, "RefreshTokenReuse", cancellationToken);
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
             }
 
-            var session = sessionStore.FindSession(oldToken.SessionId);
+            var session = await sessionStore.FindSessionAsync(oldToken.SessionId, cancellationToken);
             if (oldToken.State != RefreshTokenState.Active || oldToken.ExpiresAtUtc <= now || session is null ||
                 session.RevokedAtUtc is not null || session.RefreshTokenExpiresAtUtc <= now)
             {
@@ -122,14 +122,14 @@ public sealed class AuthService(
             var user = await userManager.FindByIdAsync(session.UserId.ToString());
             if (user is null || !user.IsEnabled)
             {
-                RevokeSession(session.SessionId, now, "AccountDisabledOrMissing");
+                await RevokeSessionAsync(session.SessionId, now, "AccountDisabledOrMissing", cancellationToken);
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
             }
 
             var roles = session.IsAdministrativeSession ? roleAssignments.GetRoles(user.Id) : [];
             if (session.IsAdministrativeSession && !roles.Any(IdentityRoleNames.ApprovedRoles.Contains))
             {
-                RevokeSession(session.SessionId, now, "AdministrativeRoleRemoved");
+                await RevokeSessionAsync(session.SessionId, now, "AdministrativeRoleRemoved", cancellationToken);
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
             }
 
@@ -137,12 +137,12 @@ public sealed class AuthService(
             oldToken.State = RefreshTokenState.Replaced;
             oldToken.RotatedAtUtc = now;
             oldToken.ReplacedByTokenId = replacement.Record.TokenId;
-            sessionStore.SaveRefreshToken(oldToken);
+            await sessionStore.SaveRefreshTokenAsync(oldToken, cancellationToken);
 
             session.LastActivityAtUtc = now;
             session.RefreshTokenExpiresAtUtc = replacement.Record.ExpiresAtUtc;
-            sessionStore.SaveSession(session);
-            sessionStore.CreateRefreshToken(replacement.Record);
+            await sessionStore.SaveSessionAsync(session, cancellationToken);
+            await sessionStore.CreateRefreshTokenAsync(replacement.Record, cancellationToken);
 
             return Succeeded(user.Id, session, replacement.Value, now, roles);
         }
@@ -159,13 +159,13 @@ public sealed class AuthService(
         CancellationToken cancellationToken)
     {
         await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
-        var session = sessionStore.FindSession(sessionId);
+        var session = await sessionStore.FindSessionAsync(sessionId, cancellationToken);
         if (session is null || session.UserId != userId || session.RevokedAtUtc is not null)
         {
             return false;
         }
 
-        RevokeSession(sessionId, timeProvider.GetUtcNow(), reason);
+        await RevokeSessionAsync(sessionId, timeProvider.GetUtcNow(), reason, cancellationToken);
         return true;
     }
 
@@ -175,7 +175,7 @@ public sealed class AuthService(
         CancellationToken cancellationToken)
     {
         await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
-        return sessionStore.RevokeAllSessions(userId, timeProvider.GetUtcNow(), reason);
+        return await sessionStore.RevokeAllSessionsAsync(userId, timeProvider.GetUtcNow(), reason, cancellationToken);
     }
 
     public async Task<IdentitySessionView?> GetCurrentSessionAsync(
@@ -184,7 +184,7 @@ public sealed class AuthService(
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var session = sessionStore.FindSession(sessionId);
+        var session = await sessionStore.FindSessionAsync(sessionId, cancellationToken);
         return session is null || session.UserId != userId || session.RevokedAtUtc is not null
             ? null
             : new IdentitySessionView(
@@ -240,9 +240,9 @@ public sealed class AuthService(
         return (value, record);
     }
 
-    private void RevokeSession(Guid sessionId, DateTimeOffset now, string reason)
+    private async Task RevokeSessionAsync(Guid sessionId, DateTimeOffset now, string reason, CancellationToken cancellationToken)
     {
-        var session = sessionStore.FindSession(sessionId);
+        var session = await sessionStore.FindSessionAsync(sessionId, cancellationToken);
         if (session is null)
         {
             return;
@@ -250,14 +250,15 @@ public sealed class AuthService(
 
         session.RevokedAtUtc ??= now;
         session.RevocationReason ??= reason;
-        sessionStore.SaveSession(session);
-        foreach (var token in sessionStore.FindRefreshTokens(sessionId))
+        await sessionStore.SaveSessionAsync(session, cancellationToken);
+        var tokens = await sessionStore.FindRefreshTokensAsync(sessionId, cancellationToken);
+        foreach (var token in tokens)
         {
             if (token.State is RefreshTokenState.Active or RefreshTokenState.Replaced)
             {
                 token.State = RefreshTokenState.Revoked;
                 token.RevokedAtUtc = now;
-                sessionStore.SaveRefreshToken(token);
+                await sessionStore.SaveRefreshTokenAsync(token, cancellationToken);
             }
         }
     }

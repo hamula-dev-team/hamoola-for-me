@@ -28,7 +28,7 @@ public sealed class UserProfileCreationService(
         }
 
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(request.IdentityUserId);
+        var profile = await userProfileStore.FindByUserIdAsync(request.IdentityUserId, cancellationToken);
         var now = timeProvider.GetUtcNow();
         if (profile is null)
         {
@@ -44,9 +44,9 @@ public sealed class UserProfileCreationService(
                 UpdatedAtUtc = now
             };
 
-            if (!userProfileStore.TryCreate(profile))
+            if (!await userProfileStore.TryCreateAsync(profile, cancellationToken))
             {
-                profile = userProfileStore.FindByUserId(request.IdentityUserId);
+                profile = await userProfileStore.FindByUserIdAsync(request.IdentityUserId, cancellationToken);
                 if (profile is null)
                 {
                     return Failed();
@@ -62,7 +62,7 @@ public sealed class UserProfileCreationService(
             return Failed();
         }
 
-        var existingSubtype = FindExistingSubtype(profile.Id);
+        var existingSubtype = await FindExistingSubtypeAsync(profile.Id, cancellationToken);
         if (existingSubtype is not null)
         {
             return existingSubtype.Value == profileType.Value
@@ -74,13 +74,14 @@ public sealed class UserProfileCreationService(
         {
             var created = profileType.Value switch
             {
-                UserProfileType.IndividualRequester => individualProfileStore.TryCreate(
-                    new IndividualRequesterProfile(profile.Id)),
-                UserProfileType.CommercialRequester => commercialProfileStore.TryCreate(
-                    new CommercialRequesterProfile(profile.Id)),
-                UserProfileType.Driver => driverProfileStore.TryCreate(new DriverProfile(profile.Id)),
-                UserProfileType.TransportOffice => transportOfficeProfileStore.TryCreate(
-                    new TransportOfficeProfile(profile.Id)),
+                UserProfileType.IndividualRequester => await individualProfileStore.TryCreateAsync(
+                    new IndividualRequesterProfile(profile.Id), cancellationToken),
+                UserProfileType.CommercialRequester => await commercialProfileStore.TryCreateAsync(
+                    new CommercialRequesterProfile(profile.Id), cancellationToken),
+                UserProfileType.Driver => await driverProfileStore.TryCreateAsync(
+                    new DriverProfile(profile.Id), cancellationToken),
+                UserProfileType.TransportOffice => await transportOfficeProfileStore.TryCreateAsync(
+                    new TransportOfficeProfile(profile.Id), cancellationToken),
                 _ => false
             };
 
@@ -98,27 +99,27 @@ public sealed class UserProfileCreationService(
         }
     }
 
-    private UserProfileType? FindExistingSubtype(Guid userProfileId)
+    private async Task<UserProfileType?> FindExistingSubtypeAsync(Guid userProfileId, CancellationToken cancellationToken)
     {
         UserProfileType? existing = null;
-        if (individualProfileStore.FindByUserProfileId(userProfileId) is not null)
+        if (await individualProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
             existing = UserProfileType.IndividualRequester;
         }
 
-        if (commercialProfileStore.FindByUserProfileId(userProfileId) is not null)
+        if (await commercialProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
             if (existing is not null) return UserProfileTypeMismatch;
             existing = UserProfileType.CommercialRequester;
         }
 
-        if (driverProfileStore.FindByUserProfileId(userProfileId) is not null)
+        if (await driverProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
             if (existing is not null) return UserProfileTypeMismatch;
             existing = UserProfileType.Driver;
         }
 
-        if (transportOfficeProfileStore.FindByUserProfileId(userProfileId) is not null)
+        if (await transportOfficeProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
             if (existing is not null) return UserProfileTypeMismatch;
             existing = UserProfileType.TransportOffice;

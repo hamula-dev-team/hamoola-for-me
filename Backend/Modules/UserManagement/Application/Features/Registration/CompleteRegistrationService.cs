@@ -27,7 +27,7 @@ public sealed class CompleteRegistrationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (operation is null)
         {
             return Failed(RegistrationFailure.RegistrationNotFound);
@@ -68,13 +68,13 @@ public sealed class CompleteRegistrationService(
                 operation.Process.Status = RegistrationProcessStatus.Failed;
                 operation.Process.LastError = RegistrationFailure.VerificationProofExpired.ToString();
                 operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-                registrationStore.Save(operation);
+                await registrationStore.SaveAsync(operation, cancellationToken);
                 return Failed(RegistrationFailure.VerificationProofExpired);
             }
 
             operation.Process.Status = RegistrationProcessStatus.PendingIdentityCreation;
             operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-            registrationStore.Save(operation);
+            await registrationStore.SaveAsync(operation, cancellationToken);
 
             IdentityAccountProvisioningResult provisioningResult;
             try
@@ -93,7 +93,7 @@ public sealed class CompleteRegistrationService(
                 operation.Process.Status = RegistrationProcessStatus.Verified;
                 operation.Process.LastError = RegistrationFailure.DependencyUnavailable.ToString();
                 operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-                registrationStore.Save(operation);
+                await registrationStore.SaveAsync(operation, cancellationToken);
                 return Failed(RegistrationFailure.DependencyUnavailable);
             }
 
@@ -105,7 +105,7 @@ public sealed class CompleteRegistrationService(
                     : RegistrationProcessStatus.Verified;
                 operation.Process.LastError = failure.ToString();
                 operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-                registrationStore.Save(operation);
+                await registrationStore.SaveAsync(operation, cancellationToken);
                 return Failed(failure);
             }
 
@@ -113,7 +113,7 @@ public sealed class CompleteRegistrationService(
             operation.Process.Status = RegistrationProcessStatus.IdentityCreated;
             operation.Process.LastError = null;
             operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-            registrationStore.Save(operation);
+            await registrationStore.SaveAsync(operation, cancellationToken);
         }
 
         return await CreateProfileAsync(operation, isAutomaticRetry: false, cancellationToken);
@@ -122,16 +122,9 @@ public sealed class CompleteRegistrationService(
     public async Task RetryDueProfilesAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        foreach (var operation in registrationStore.GetAllOperations())
+        var dueRetries = await registrationStore.GetPendingRetryOperationsAsync(now, cancellationToken);
+        foreach (var operation in dueRetries)
         {
-            if (operation.Process.IdentityUserId is null ||
-                operation.Process.Status is not (RegistrationProcessStatus.IdentityCreated or
-                    RegistrationProcessStatus.PendingProfileCreation or RegistrationProcessStatus.RetryPending) ||
-                (operation.Process.NextRetryAtUtc is not null && operation.Process.NextRetryAtUtc > now))
-            {
-                continue;
-            }
-
             await RetryProfileAsync(operation.Process.RegistrationBindingId, cancellationToken);
         }
     }
@@ -139,7 +132,7 @@ public sealed class CompleteRegistrationService(
     public async Task RetryProfileAsync(Guid registrationBindingId, CancellationToken cancellationToken)
     {
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (operation is null || operation.Process.IdentityUserId is null ||
             operation.Process.Status is not (RegistrationProcessStatus.IdentityCreated or
                 RegistrationProcessStatus.PendingProfileCreation or RegistrationProcessStatus.RetryPending) ||
@@ -159,7 +152,7 @@ public sealed class CompleteRegistrationService(
         operation.Process.Status = RegistrationProcessStatus.PendingProfileCreation;
         operation.Process.NextRetryAtUtc = null;
         operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
 
         ProfileCreationResult profileResult;
         try
@@ -184,7 +177,7 @@ public sealed class CompleteRegistrationService(
             operation.Process.LastError = null;
             operation.Process.NextRetryAtUtc = null;
             operation.Process.UpdatedAtUtc = now;
-            registrationStore.Save(operation);
+            await registrationStore.SaveAsync(operation, cancellationToken);
             return Succeeded(ToResponse(operation));
         }
 
@@ -211,7 +204,7 @@ public sealed class CompleteRegistrationService(
         }
 
         operation.Process.UpdatedAtUtc = now;
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return Failed(RegistrationFailure.ProfileCreationFailed, ToResponse(operation));
     }
 

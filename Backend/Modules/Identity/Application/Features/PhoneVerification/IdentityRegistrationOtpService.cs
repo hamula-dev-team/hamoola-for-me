@@ -48,7 +48,7 @@ public sealed class IdentityRegistrationOtpService(
 
         await using var lease = await otpStore.AcquireLockAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
-        var existing = otpStore.FindByRegistrationBindingId(registrationBindingId);
+        var existing = await otpStore.FindByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (existing is not null)
         {
             if (!string.Equals(existing.PhoneNumberE164, normalizedPhone, StringComparison.Ordinal))
@@ -68,13 +68,13 @@ public sealed class IdentityRegistrationOtpService(
             }
         }
 
-        var latestForPhone = otpStore.FindLatestByPhoneNumber(normalizedPhone);
+        var latestForPhone = await otpStore.FindLatestByPhoneNumberAsync(normalizedPhone, cancellationToken);
         if (latestForPhone is not null && GetState(latestForPhone, now) == IdentityOtpChallengeState.Pending)
         {
             return Failed(IdentityOtpFailure.ChallengeAlreadyExists, normalizedPhone);
         }
 
-        var sendLimitFailure = ValidateSendLimit(normalizedPhone, now);
+        var sendLimitFailure = await ValidateSendLimitAsync(normalizedPhone, now, cancellationToken);
         if (sendLimitFailure != IdentityOtpFailure.None)
         {
             return Failed(sendLimitFailure, normalizedPhone);
@@ -90,7 +90,7 @@ public sealed class IdentityRegistrationOtpService(
         CancellationToken cancellationToken)
     {
         await using var lease = await otpStore.AcquireLockAsync(cancellationToken);
-        var challenge = otpStore.FindByRegistrationBindingId(registrationBindingId);
+        var challenge = await otpStore.FindByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (challenge is null)
         {
             return Failed(IdentityOtpFailure.ChallengeNotFound);
@@ -106,7 +106,7 @@ public sealed class IdentityRegistrationOtpService(
         if (state == IdentityOtpChallengeState.Expired)
         {
             challenge.State = state;
-            otpStore.Save(challenge);
+            await otpStore.SaveAsync(challenge, cancellationToken);
             return Failed(IdentityOtpFailure.ChallengeExpired, challenge.PhoneNumberE164);
         }
 
@@ -124,7 +124,7 @@ public sealed class IdentityRegistrationOtpService(
                 challenge.State = IdentityOtpChallengeState.Locked;
             }
 
-            otpStore.Save(challenge);
+            await otpStore.SaveAsync(challenge, cancellationToken);
             return Failed(
                 challenge.State == IdentityOtpChallengeState.Locked
                     ? IdentityOtpFailure.TooManyAttempts
@@ -138,7 +138,7 @@ public sealed class IdentityRegistrationOtpService(
             challenge.PhoneNumberE164,
             cancellationToken);
         challenge.State = IdentityOtpChallengeState.Verified;
-        otpStore.Save(challenge);
+        await otpStore.SaveAsync(challenge, cancellationToken);
         return Succeeded(
             challenge,
             proof,
@@ -151,7 +151,7 @@ public sealed class IdentityRegistrationOtpService(
         CancellationToken cancellationToken)
     {
         await using var lease = await otpStore.AcquireLockAsync(cancellationToken);
-        var challenge = otpStore.FindByRegistrationBindingId(registrationBindingId);
+        var challenge = await otpStore.FindByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (challenge is null)
         {
             return Failed(IdentityOtpFailure.ChallengeNotFound);
@@ -163,7 +163,7 @@ public sealed class IdentityRegistrationOtpService(
             return Failed(IdentityOtpFailure.AlreadyVerified, challenge.PhoneNumberE164);
         }
 
-        var sendLimitFailure = ValidateSendLimit(challenge.PhoneNumberE164, now);
+        var sendLimitFailure = await ValidateSendLimitAsync(challenge.PhoneNumberE164, now, cancellationToken);
         if (sendLimitFailure != IdentityOtpFailure.None)
         {
             return Failed(sendLimitFailure, challenge.PhoneNumberE164);
@@ -178,7 +178,7 @@ public sealed class IdentityRegistrationOtpService(
     {
         cancellationToken.ThrowIfCancellationRequested();
         await using var lease = await otpStore.AcquireLockAsync(cancellationToken);
-        var challenge = otpStore.FindByRegistrationBindingId(registrationBindingId);
+        var challenge = await otpStore.FindByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (challenge is null)
         {
             return null;
@@ -189,7 +189,7 @@ public sealed class IdentityRegistrationOtpService(
         if (challenge.State != state)
         {
             challenge.State = state;
-            otpStore.Save(challenge);
+            await otpStore.SaveAsync(challenge, cancellationToken);
         }
 
         return new IdentityOtpChallengeStatus(
@@ -205,7 +205,7 @@ public sealed class IdentityRegistrationOtpService(
     public async Task CleanupExpiredChallengesAsync(CancellationToken cancellationToken)
     {
         await using var lease = await otpStore.AcquireLockAsync(cancellationToken);
-        otpStore.RemoveExpired(timeProvider.GetUtcNow());
+        await otpStore.RemoveExpiredAsync(timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public async Task<Hamoola.BuildingBlocks.Contracts.Identity.IdentityVerificationProof?> GetCurrentVerificationProofAsync(
@@ -224,7 +224,8 @@ public sealed class IdentityRegistrationOtpService(
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var previousSends = otpStore.GetSendTimes(phoneNumberE164)
+        var sendTimes = await otpStore.GetSendTimesAsync(phoneNumberE164, cancellationToken);
+        var previousSends = sendTimes
             .Count(sentAt => sentAt > now - IdentityOtpPolicy.ResendWindow);
         var otp = otpGenerator.GenerateOtp();
         if (otp.Length != 6 || otp.Any(character => !char.IsAsciiDigit(character)))
@@ -257,14 +258,15 @@ public sealed class IdentityRegistrationOtpService(
             return Failed(IdentityOtpFailure.DeliveryFailed, phoneNumberE164);
         }
 
-        otpStore.Save(challenge);
-        otpStore.RecordSend(phoneNumberE164, now);
+        await otpStore.SaveAsync(challenge, cancellationToken);
+        await otpStore.RecordSendAsync(phoneNumberE164, now, cancellationToken);
         return Succeeded(challenge);
     }
 
-    private IdentityOtpFailure ValidateSendLimit(string phoneNumberE164, DateTimeOffset now)
+    private async Task<IdentityOtpFailure> ValidateSendLimitAsync(string phoneNumberE164, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var sends = otpStore.GetSendTimes(phoneNumberE164)
+        var sendTimes = await otpStore.GetSendTimesAsync(phoneNumberE164, cancellationToken);
+        var sends = sendTimes
             .Where(sentAt => sentAt > now - IdentityOtpPolicy.ResendWindow)
             .OrderBy(sentAt => sentAt)
             .ToArray();

@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Responses;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 
@@ -16,7 +17,7 @@ public sealed class ProfileVerificationApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(userId);
+        var profile = await userProfileStore.FindByUserIdAsync(userId, cancellationToken);
         if (profile is null)
         {
             return ProfileOperationResult<ProfileRequirementsResponse>.Failed(ProfileOperationFailure.ProfileNotFound);
@@ -30,7 +31,7 @@ public sealed class ProfileVerificationApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(userId);
+        var profile = await userProfileStore.FindByUserIdAsync(userId, cancellationToken);
         if (profile is null)
         {
             return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.ProfileNotFound);
@@ -41,13 +42,13 @@ public sealed class ProfileVerificationApplicationService(
             return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.RequirementsNotSupported);
         }
 
-        var verification = verificationStore.FindByUserProfileId(profile.Id);
+        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected or VerificationStatus.Approved)
         {
             return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.VerificationAlreadyClosed);
         }
 
-        var missing = FindMissingFields(userId, profile);
+        var missing = await FindMissingFieldsAsync(userId, profile, cancellationToken);
         if (missing.Count > 0)
         {
             return ProfileOperationResult<SubmitVerificationResponse>.Failed(
@@ -57,7 +58,7 @@ public sealed class ProfileVerificationApplicationService(
 
         var now = timeProvider.GetUtcNow();
         var submissionNumber = (verification?.SubmissionNumber ?? 0) + 1;
-        var snapshot = BuildSnapshot(userId, profile, submissionNumber);
+        var snapshot = await BuildSnapshotAsync(userId, profile, submissionNumber, cancellationToken);
         if (verification is null)
         {
             verification = new ProfileVerificationCase
@@ -77,7 +78,7 @@ public sealed class ProfileVerificationApplicationService(
                 now,
                 null,
                 snapshot));
-            if (!verificationStore.TryCreate(verification))
+            if (!await verificationStore.TryCreateAsync(verification, cancellationToken))
             {
                 return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.ReviewFailure);
             }
@@ -94,7 +95,7 @@ public sealed class ProfileVerificationApplicationService(
                 now,
                 null,
                 snapshot));
-            if (!verificationStore.TryUpdate(verification))
+            if (!await verificationStore.TryUpdateAsync(verification, cancellationToken))
             {
                 return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.ReviewFailure);
             }
@@ -110,13 +111,13 @@ public sealed class ProfileVerificationApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(userId);
+        var profile = await userProfileStore.FindByUserIdAsync(userId, cancellationToken);
         if (profile is null)
         {
             return ProfileOperationResult<ProfileVerificationStatusView>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
-        var verification = verificationStore.FindByUserProfileId(profile.Id);
+        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         return ProfileOperationResult<ProfileVerificationStatusView>.Success(ToOwnerStatus(verification));
     }
 
@@ -126,7 +127,7 @@ public sealed class ProfileVerificationApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var verification = verificationStore.FindById(verificationId);
+        var verification = await verificationStore.FindByIdAsync(verificationId, cancellationToken);
         return verification is null || verification.UserId != userId
             ? ProfileOperationResult<ProfileVerificationStatusView>.Failed(ProfileOperationFailure.VerificationNotFound)
             : ProfileOperationResult<ProfileVerificationStatusView>.Success(ToOwnerStatus(verification));
@@ -143,34 +144,28 @@ public sealed class ProfileVerificationApplicationService(
         }
 
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var all = verificationStore.FindByStatus(VerificationStatus.Submitted)
-            .Select(item => (Case: item, Submitted: item.Events.LastOrDefault(entry => entry.Type == VerificationEventType.Submitted)))
-            .Where(item => item.Submitted is not null)
-            .OrderBy(item => item.Submitted!.OccurredAtUtc)
-            .ToArray();
-        var items = all
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(item =>
+        var pagedResult = await verificationStore.GetQueueAsync(VerificationStatus.Submitted, page, pageSize, cancellationToken);
+
+        var items = new List<VerificationReviewQueueItem>();
+        foreach (var item in pagedResult.Items)
+        {
+            var profile = await userProfileStore.FindByUserIdAsync(item.UserId, cancellationToken);
+            var submitted = item.Events.LastOrDefault(entry => entry.Type == VerificationEventType.Submitted);
+            if (profile is not null && submitted is not null)
             {
-                var profile = userProfileStore.FindByUserId(item.Case.UserId);
-                return profile is null
-                    ? null
-                    : new VerificationReviewQueueItem(
-                        item.Case.Id,
-                        item.Case.UserId,
-                        profile.FullName,
-                        profile.ProfileType,
-                        item.Case.Status,
-                        item.Case.SubmissionNumber,
-                        item.Submitted!.OccurredAtUtc);
-            })
-            .Where(item => item is not null)
-            .Cast<VerificationReviewQueueItem>()
-            .ToArray();
+                items.Add(new VerificationReviewQueueItem(
+                    item.Id,
+                    item.UserId,
+                    profile.FullName,
+                    profile.ProfileType,
+                    item.Status,
+                    item.SubmissionNumber,
+                    submitted.OccurredAtUtc));
+            }
+        }
 
         return ProfileOperationResult<VerificationReviewQueueResponse>.Success(
-            new VerificationReviewQueueResponse(items, page, pageSize, all.Length));
+            new VerificationReviewQueueResponse(items, page, pageSize, pagedResult.TotalCount));
     }
 
     public async Task<ProfileOperationResult<VerificationReviewDetails>> GetReviewDetailsAsync(
@@ -178,7 +173,7 @@ public sealed class ProfileVerificationApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var verification = verificationStore.FindById(verificationId);
+        var verification = await verificationStore.FindByIdAsync(verificationId, cancellationToken);
         if (verification is null || !verification.Events.Any(item => item.Type == VerificationEventType.Submitted))
         {
             return ProfileOperationResult<VerificationReviewDetails>.Failed(ProfileOperationFailure.VerificationNotFound);
@@ -228,7 +223,7 @@ public sealed class ProfileVerificationApplicationService(
         }
 
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var verification = verificationStore.FindById(verificationId);
+        var verification = await verificationStore.FindByIdAsync(verificationId, cancellationToken);
         if (verification is null)
         {
             return ProfileOperationResult<VerificationReviewActionResponse>.Failed(ProfileOperationFailure.VerificationNotFound);
@@ -249,7 +244,7 @@ public sealed class ProfileVerificationApplicationService(
             now,
             reason,
             null));
-        return verificationStore.TryUpdate(verification)
+        return await verificationStore.TryUpdateAsync(verification, cancellationToken)
             ? ProfileOperationResult<VerificationReviewActionResponse>.Success(
                 new VerificationReviewActionResponse(verification.Id, verification.Status, verification.SubmissionNumber, now))
             : ProfileOperationResult<VerificationReviewActionResponse>.Failed(ProfileOperationFailure.ReviewFailure);
@@ -260,23 +255,32 @@ public sealed class ProfileVerificationApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var document = documentStore.Find(documentId);
-        if (document is null)
+        var metadata = await documentStore.FindMetadataAsync(documentId, cancellationToken);
+        if (metadata is null)
         {
             return ProfileOperationResult<ProfileDocumentContent>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
-        var profile = userProfileStore.FindByUserId(document.UserId);
-        var verification = profile is null ? null : verificationStore.FindByUserProfileId(profile.Id);
+        var profile = await userProfileStore.FindByUserIdAsync(metadata.UserId, cancellationToken);
+        var verification = profile is null ? null : await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         var isPartOfReview = verification is not null &&
             verification.Events
                 .Where(item => item.Type == VerificationEventType.Submitted)
                 .Any(item => item.Snapshot?.Documents.Any(entry => entry.Id == documentId) == true);
 
-        return !isPartOfReview
-            ? ProfileOperationResult<ProfileDocumentContent>.Failed(ProfileOperationFailure.DocumentNotFound)
-            : ProfileOperationResult<ProfileDocumentContent>.Success(
-                new ProfileDocumentContent(document.ContentType, document.FileName, document.Content));
+        if (!isPartOfReview)
+        {
+            return ProfileOperationResult<ProfileDocumentContent>.Failed(ProfileOperationFailure.DocumentNotFound);
+        }
+
+        var content = await documentStore.GetContentAsync(documentId, cancellationToken);
+        if (content is null)
+        {
+            return ProfileOperationResult<ProfileDocumentContent>.Failed(ProfileOperationFailure.DocumentNotFound);
+        }
+
+        return ProfileOperationResult<ProfileDocumentContent>.Success(
+            new ProfileDocumentContent(metadata.ContentType, metadata.FileName, content));
     }
 
     private async Task<ProfileOperationResult<VerificationReviewActionResponse>> DecideAsync(
@@ -292,7 +296,7 @@ public sealed class ProfileVerificationApplicationService(
         }
 
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var verification = verificationStore.FindById(verificationId);
+        var verification = await verificationStore.FindByIdAsync(verificationId, cancellationToken);
         if (verification is null)
         {
             return ProfileOperationResult<VerificationReviewActionResponse>.Failed(ProfileOperationFailure.VerificationNotFound);
@@ -315,13 +319,16 @@ public sealed class ProfileVerificationApplicationService(
             now,
             internalReason,
             null));
-        return verificationStore.TryUpdate(verification)
+        return await verificationStore.TryUpdateAsync(verification, cancellationToken)
             ? ProfileOperationResult<VerificationReviewActionResponse>.Success(
                 new VerificationReviewActionResponse(verification.Id, verification.Status, verification.SubmissionNumber, now))
             : ProfileOperationResult<VerificationReviewActionResponse>.Failed(ProfileOperationFailure.ReviewFailure);
     }
 
-    private IReadOnlyList<string> FindMissingFields(Guid userId, UserProfile profile)
+    private async Task<IReadOnlyList<string>> FindMissingFieldsAsync(
+        Guid userId,
+        UserProfile profile,
+        CancellationToken cancellationToken)
     {
         var missing = new List<string>();
         var identity = profile.IdentityData;
@@ -330,11 +337,11 @@ public sealed class ProfileVerificationApplicationService(
         Require(missing, !string.IsNullOrWhiteSpace(identity?.Nationality), "IdentityData.Nationality");
         Require(missing, !string.IsNullOrWhiteSpace(identity?.DocumentNumber), "IdentityData.DocumentNumber");
         Require(missing, !string.IsNullOrWhiteSpace(identity?.IssuingAuthority), "IdentityData.IssuingAuthority");
-        Require(missing, HasDocument(userId, identity?.PersonalPhotoDocumentId, ProfileDocumentType.PersonalPhoto), "Documents.PersonalPhoto");
-        Require(missing, HasDocument(userId, identity?.IdentityFrontDocumentId, ProfileDocumentType.IdentityFront), "Documents.IdentityFront");
+        Require(missing, await HasDocumentAsync(userId, identity?.PersonalPhotoDocumentId, ProfileDocumentType.PersonalPhoto, cancellationToken), "Documents.PersonalPhoto");
+        Require(missing, await HasDocumentAsync(userId, identity?.IdentityFrontDocumentId, ProfileDocumentType.IdentityFront, cancellationToken), "Documents.IdentityFront");
         if (identity?.DocumentType == IdentityDocumentType.NationalId)
         {
-            Require(missing, HasDocument(userId, identity.IdentityBackDocumentId, ProfileDocumentType.IdentityBack), "Documents.IdentityBack");
+            Require(missing, await HasDocumentAsync(userId, identity.IdentityBackDocumentId, ProfileDocumentType.IdentityBack, cancellationToken), "Documents.IdentityBack");
         }
 
         if (identity?.DocumentType is null)
@@ -344,8 +351,9 @@ public sealed class ProfileVerificationApplicationService(
 
         if (profile.ProfileType == UserProfileType.CommercialRequester)
         {
-            var commercial = commercialProfileStore.FindByUserProfileId(profile.Id)?.RegistryData;
-            var representative = commercialProfileStore.FindByUserProfileId(profile.Id)?.RepresentativeData;
+            var commercialProfile = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+            var commercial = commercialProfile?.RegistryData;
+            var representative = commercialProfile?.RepresentativeData;
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.BusinessName), "CommercialRegistryData.BusinessName");
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.RegistrationNumber), "CommercialRegistryData.RegistrationNumber");
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.LegalForm), "CommercialRegistryData.LegalForm");
@@ -353,8 +361,8 @@ public sealed class ProfileVerificationApplicationService(
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.IssuingOffice), "CommercialRegistryData.IssuingOffice");
             Require(missing, commercial?.RegistrationDate is not null, "CommercialRegistryData.RegistrationDate");
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.RegisteredAddress), "CommercialRegistryData.RegisteredAddress");
-            Require(missing, HasDocument(userId, commercial?.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront), "Documents.CommercialRegistryFront");
-            Require(missing, HasDocument(userId, commercial?.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack), "Documents.CommercialRegistryBack");
+            Require(missing, await HasDocumentAsync(userId, commercial?.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront, cancellationToken), "Documents.CommercialRegistryFront");
+            Require(missing, await HasDocumentAsync(userId, commercial?.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack, cancellationToken), "Documents.CommercialRegistryBack");
             Require(missing, commercial?.ApplicantIsRegisteredOwnerOrManager is not null, "CommercialRegistryData.ApplicantIsRegisteredOwnerOrManager");
 
             if (commercial?.ApplicantIsRegisteredOwnerOrManager == false)
@@ -362,12 +370,12 @@ public sealed class ProfileVerificationApplicationService(
                 Require(missing, !string.IsNullOrWhiteSpace(representative?.FullName), "RepresentativeData.FullName");
                 Require(missing, representative?.IdentityDocumentType is not null, "RepresentativeData.IdentityDocumentType");
                 Require(missing, !string.IsNullOrWhiteSpace(representative?.IdentityDocumentNumber), "RepresentativeData.IdentityDocumentNumber");
-                Require(missing, HasDocument(userId, representative?.AuthorizationDocumentId, ProfileDocumentType.RepresentativeAuthorization), "Documents.RepresentativeAuthorization");
+                Require(missing, await HasDocumentAsync(userId, representative?.AuthorizationDocumentId, ProfileDocumentType.RepresentativeAuthorization, cancellationToken), "Documents.RepresentativeAuthorization");
             }
         }
         else if (profile.ProfileType == UserProfileType.Driver)
         {
-            var driver = driverProfileStore.FindByUserProfileId(profile.Id);
+            var driver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
             var license = driver?.LicenseData;
             var vehicle = driver?.VehicleData;
             Require(missing, !string.IsNullOrWhiteSpace(license?.LicenseNumber), "DriverLicenseData.LicenseNumber");
@@ -375,8 +383,8 @@ public sealed class ProfileVerificationApplicationService(
             Require(missing, !string.IsNullOrWhiteSpace(license?.IssuingAuthority), "DriverLicenseData.IssuingAuthority");
             Require(missing, license?.IssueDate is not null, "DriverLicenseData.IssueDate");
             Require(missing, license?.ExpiryDate is not null, "DriverLicenseData.ExpiryDate");
-            Require(missing, HasDocument(userId, license?.FrontDocumentId, ProfileDocumentType.DriverLicenseFront), "Documents.DriverLicenseFront");
-            Require(missing, HasDocument(userId, license?.BackDocumentId, ProfileDocumentType.DriverLicenseBack), "Documents.DriverLicenseBack");
+            Require(missing, await HasDocumentAsync(userId, license?.FrontDocumentId, ProfileDocumentType.DriverLicenseFront, cancellationToken), "Documents.DriverLicenseFront");
+            Require(missing, await HasDocumentAsync(userId, license?.BackDocumentId, ProfileDocumentType.DriverLicenseBack, cancellationToken), "Documents.DriverLicenseBack");
 
             Require(missing, !string.IsNullOrWhiteSpace(vehicle?.VehicleType), "VehicleData.VehicleType");
             Require(missing, !string.IsNullOrWhiteSpace(vehicle?.Category), "VehicleData.Category");
@@ -386,31 +394,36 @@ public sealed class ProfileVerificationApplicationService(
             Require(missing, !string.IsNullOrWhiteSpace(vehicle?.PlateNumber), "VehicleData.PlateNumber");
             Require(missing, !string.IsNullOrWhiteSpace(vehicle?.Color), "VehicleData.Color");
             Require(missing, !string.IsNullOrWhiteSpace(vehicle?.BodyType), "VehicleData.BodyType");
-            Require(missing, HasDocument(userId, vehicle?.FrontDocumentId, ProfileDocumentType.VehicleFront), "Documents.VehicleFront");
-            Require(missing, HasDocument(userId, vehicle?.BackDocumentId, ProfileDocumentType.VehicleBack), "Documents.VehicleBack");
-            Require(missing, HasDocument(userId, vehicle?.SideDocumentId, ProfileDocumentType.VehicleSide), "Documents.VehicleSide");
-            Require(missing, HasDocument(userId, vehicle?.PlateDocumentId, ProfileDocumentType.VehiclePlate), "Documents.VehiclePlate");
+            Require(missing, await HasDocumentAsync(userId, vehicle?.FrontDocumentId, ProfileDocumentType.VehicleFront, cancellationToken), "Documents.VehicleFront");
+            Require(missing, await HasDocumentAsync(userId, vehicle?.BackDocumentId, ProfileDocumentType.VehicleBack, cancellationToken), "Documents.VehicleBack");
+            Require(missing, await HasDocumentAsync(userId, vehicle?.SideDocumentId, ProfileDocumentType.VehicleSide, cancellationToken), "Documents.VehicleSide");
+            Require(missing, await HasDocumentAsync(userId, vehicle?.PlateDocumentId, ProfileDocumentType.VehiclePlate, cancellationToken), "Documents.VehiclePlate");
         }
 
         return missing;
     }
 
-    private ProfileVerificationSnapshot BuildSnapshot(Guid userId, UserProfile profile, int submissionNumber)
+    private async Task<ProfileVerificationSnapshot> BuildSnapshotAsync(
+        Guid userId,
+        UserProfile profile,
+        int submissionNumber,
+        CancellationToken cancellationToken)
     {
         var commercialProfile = profile.ProfileType == UserProfileType.CommercialRequester
-            ? commercialProfileStore.FindByUserProfileId(profile.Id)
+            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         var driverProfile = profile.ProfileType == UserProfileType.Driver
-            ? driverProfileStore.FindByUserProfileId(profile.Id)
+            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         var ids = CollectDocumentIds(profile.IdentityData, commercialProfile, driverProfile);
-        var documents = documentStore.FindByUserId(userId)
+        var metadataList = await documentStore.FindByUserIdAsync(userId, cancellationToken);
+        var documents = metadataList
             .Where(document => ids.Contains(document.Id))
             .Select(document => new ProfileDocumentView(
                 document.Id,
                 document.Type,
                 document.ContentType,
-                document.Content.LongLength,
+                document.Length,
                 document.UploadedAtUtc))
             .OrderBy(document => document.Type)
             .ToArray();
@@ -578,11 +591,11 @@ public sealed class ProfileVerificationApplicationService(
             reviewed?.OccurredAtUtc);
     }
 
-    private bool HasDocument(Guid userId, Guid? documentId, ProfileDocumentType type)
+    private async Task<bool> HasDocumentAsync(Guid userId, Guid? documentId, ProfileDocumentType type, CancellationToken cancellationToken)
     {
         if (documentId is null) return false;
-        var document = documentStore.Find(documentId.Value);
-        return document is not null && document.UserId == userId && document.Type == type;
+        var metadata = await documentStore.FindMetadataAsync(documentId.Value, cancellationToken);
+        return metadata is not null && metadata.UserId == userId && metadata.Type == type;
     }
 
     private static bool IsVerificationSupported(UserProfileType profileType) =>

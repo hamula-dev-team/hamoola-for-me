@@ -22,18 +22,15 @@ public sealed class RegistrationCleanupService(
     public async Task CleanupExpiredRegistrationsAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        foreach (var operation in registrationStore.GetAllOperations())
+        var expired = await registrationStore.GetExpiredPendingRegistrationsAsync(now, cancellationToken);
+        foreach (var operation in expired)
         {
-            if (operation.Process.Status == RegistrationProcessStatus.PendingVerification &&
-                operation.IdempotencyExpiresAtUtc <= now)
-            {
-                await registrationSessionService.ExpireRegistrationAsync(
-                    operation.Process.RegistrationBindingId,
-                    cancellationToken);
-            }
+            await registrationSessionService.ExpireRegistrationAsync(
+                operation.Process.RegistrationBindingId,
+                cancellationToken);
         }
 
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        registrationStore.CleanupExpired(now);
+        await registrationStore.CleanupExpiredAsync(now, cancellationToken);
     }
 }

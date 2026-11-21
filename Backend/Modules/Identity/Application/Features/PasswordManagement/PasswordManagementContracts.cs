@@ -75,12 +75,12 @@ public sealed class PasswordRecoveryRecord
 public interface IPasswordRecoveryStore
 {
     ValueTask<IAsyncDisposable> AcquireLockAsync(CancellationToken cancellationToken);
-    PasswordRecoveryRecord? FindById(Guid recoveryRequestId);
-    PasswordRecoveryRecord? FindByTokenHash(ReadOnlySpan<byte> tokenHash);
-    IReadOnlyList<DateTimeOffset> GetSendTimes(string phoneNumberE164);
-    void RecordSend(string phoneNumberE164, DateTimeOffset sentAtUtc);
-    void Save(PasswordRecoveryRecord record);
-    void RemoveExpired(DateTimeOffset nowUtc);
+    Task<PasswordRecoveryRecord?> FindByIdAsync(Guid recoveryRequestId, CancellationToken cancellationToken = default);
+    Task<PasswordRecoveryRecord?> FindByTokenHashAsync(byte[] tokenHash, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DateTimeOffset>> GetSendTimesAsync(string phoneNumberE164, CancellationToken cancellationToken = default);
+    Task RecordSendAsync(string phoneNumberE164, DateTimeOffset sentAtUtc, CancellationToken cancellationToken = default);
+    Task SaveAsync(PasswordRecoveryRecord record, CancellationToken cancellationToken = default);
+    Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
 }
 
 public interface IPasswordManagementService

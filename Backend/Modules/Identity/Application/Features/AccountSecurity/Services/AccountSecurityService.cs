@@ -27,7 +27,7 @@ public sealed class AccountSecurityService(
 
         await using (await sessionStore.AcquireLockAsync(cancellationToken))
         {
-            sessionStore.RevokeAllSessions(userId, timeProvider.GetUtcNow(), "AccountDisabled");
+            await sessionStore.RevokeAllSessionsAsync(userId, timeProvider.GetUtcNow(), "AccountDisabled", cancellationToken);
         }
 
         var updateResult = await userManager.UpdateAsync(user);
@@ -65,8 +65,15 @@ public sealed class AccountSecurityService(
         var isLockedOut = await userManager.IsLockedOutAsync(user);
         var lockoutEnd = user.LockoutEnd;
         var now = timeProvider.GetUtcNow();
-        var activeSessionsCount = sessionStore.FindSessionsForUser(userId)
-            .Count(s => sessionStore.IsSessionActive(s.SessionId, userId, now));
+        var sessions = await sessionStore.FindSessionsForUserAsync(userId, cancellationToken);
+        var activeSessionsCount = 0;
+        foreach (var session in sessions)
+        {
+            if (await sessionStore.IsSessionActiveAsync(session.SessionId, userId, now, cancellationToken))
+            {
+                activeSessionsCount++;
+            }
+        }
 
         return new AccountSecurityDetails(
             user.Id,

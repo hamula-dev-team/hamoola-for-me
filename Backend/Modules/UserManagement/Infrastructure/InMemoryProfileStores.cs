@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Hamoola.BuildingBlocks.Responses;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 
@@ -24,6 +25,12 @@ public sealed class InMemoryUserProfileStore(InMemoryProfileData data) : IUserPr
         return new ProfileStoreLease(data.Mutex);
     }
 
+    public Task<UserProfile?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByUserId(userId));
+
+    public Task<bool> TryCreateAsync(UserProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(profile));
+
     public UserProfile? FindByUserId(Guid userId) => data.UserProfilesByUserId.GetValueOrDefault(userId);
 
     public bool TryCreate(UserProfile profile) => data.UserProfilesByUserId.TryAdd(profile.UserId, profile);
@@ -31,6 +38,12 @@ public sealed class InMemoryUserProfileStore(InMemoryProfileData data) : IUserPr
 
 public sealed class InMemoryIndividualProfileStore(InMemoryProfileData data) : IIndividualProfileStore
 {
+    public Task<IndividualRequesterProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByUserProfileId(userProfileId));
+
+    public Task<bool> TryCreateAsync(IndividualRequesterProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(profile));
+
     public IndividualRequesterProfile? FindByUserProfileId(Guid userProfileId) =>
         data.IndividualProfilesByUserProfileId.GetValueOrDefault(userProfileId);
 
@@ -40,6 +53,15 @@ public sealed class InMemoryIndividualProfileStore(InMemoryProfileData data) : I
 
 public sealed class InMemoryCommercialProfileStore(InMemoryProfileData data) : ICommercialProfileStore
 {
+    public Task<CommercialRequesterProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByUserProfileId(userProfileId));
+
+    public Task<bool> TryCreateAsync(CommercialRequesterProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(profile));
+
+    public Task<bool> TryUpdateAsync(CommercialRequesterProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryUpdate(profile));
+
     public CommercialRequesterProfile? FindByUserProfileId(Guid userProfileId) =>
         data.CommercialProfilesByUserProfileId.GetValueOrDefault(userProfileId);
 
@@ -52,6 +74,15 @@ public sealed class InMemoryCommercialProfileStore(InMemoryProfileData data) : I
 
 public sealed class InMemoryDriverProfileStore(InMemoryProfileData data) : IDriverProfileStore
 {
+    public Task<DriverProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByUserProfileId(userProfileId));
+
+    public Task<bool> TryCreateAsync(DriverProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(profile));
+
+    public Task<bool> TryUpdateAsync(DriverProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryUpdate(profile));
+
     public DriverProfile? FindByUserProfileId(Guid userProfileId) =>
         data.DriverProfilesByUserProfileId.GetValueOrDefault(userProfileId);
 
@@ -64,6 +95,12 @@ public sealed class InMemoryDriverProfileStore(InMemoryProfileData data) : IDriv
 
 public sealed class InMemoryTransportOfficeProfileStore(InMemoryProfileData data) : ITransportOfficeProfileStore
 {
+    public Task<TransportOfficeProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByUserProfileId(userProfileId));
+
+    public Task<bool> TryCreateAsync(TransportOfficeProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(profile));
+
     public TransportOfficeProfile? FindByUserProfileId(Guid userProfileId) =>
         data.TransportOfficeProfilesByUserProfileId.GetValueOrDefault(userProfileId);
 
@@ -84,6 +121,44 @@ internal sealed class ProfileStoreLease(SemaphoreSlim mutex) : IAsyncDisposable
 
 public sealed class InMemoryProfileDocumentStore(InMemoryProfileData data) : IProfileDocumentStore
 {
+    public Task<ProfileDocumentMetadata?> FindMetadataAsync(Guid documentId, CancellationToken cancellationToken = default)
+    {
+        if (!data.DocumentsById.TryGetValue(documentId, out var document))
+        {
+            return Task.FromResult<ProfileDocumentMetadata?>(null);
+        }
+
+        return Task.FromResult<ProfileDocumentMetadata?>(ToMetadata(document));
+    }
+
+    public Task<IReadOnlyList<ProfileDocumentMetadata>> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var list = data.DocumentsById.Values
+            .Where(document => document.UserId == userId)
+            .Select(ToMetadata)
+            .ToArray();
+        return Task.FromResult<IReadOnlyList<ProfileDocumentMetadata>>(list);
+    }
+
+    public Task<byte[]?> GetContentAsync(Guid documentId, CancellationToken cancellationToken = default)
+    {
+        if (!data.DocumentsById.TryGetValue(documentId, out var document))
+        {
+            return Task.FromResult<byte[]?>(null);
+        }
+
+        return Task.FromResult<byte[]?>(document.Content.ToArray());
+    }
+
+    public Task<ProfileDocumentRecord?> FindAsync(Guid documentId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Find(documentId));
+
+    public Task<bool> TryCreateAsync(ProfileDocumentRecord document, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(document));
+
+    public Task<bool> RemoveAsync(Guid documentId, Guid ownerUserId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Remove(documentId, ownerUserId));
+
     public ProfileDocumentRecord? Find(Guid documentId) =>
         data.DocumentsById.TryGetValue(documentId, out var document) ? Copy(document) : null;
 
@@ -106,6 +181,16 @@ public sealed class InMemoryProfileDocumentStore(InMemoryProfileData data) : IPr
         return data.DocumentsById.TryRemove(documentId, out _);
     }
 
+    private static ProfileDocumentMetadata ToMetadata(ProfileDocumentRecord document) =>
+        new(
+            document.Id,
+            document.UserId,
+            document.Type,
+            document.ContentType,
+            document.FileName,
+            document.Content.LongLength,
+            document.UploadedAtUtc);
+
     private static ProfileDocumentRecord Copy(ProfileDocumentRecord document) => new()
     {
         Id = document.Id,
@@ -120,6 +205,41 @@ public sealed class InMemoryProfileDocumentStore(InMemoryProfileData data) : IPr
 
 public sealed class InMemoryProfileVerificationStore(InMemoryProfileData data) : IProfileVerificationStore
 {
+    public Task<ProfileVerificationCase?> FindByIdAsync(Guid verificationId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindById(verificationId));
+
+    public Task<ProfileVerificationCase?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByUserProfileId(userProfileId));
+
+    public Task<IReadOnlyList<ProfileVerificationCase>> FindByStatusAsync(VerificationStatus status, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByStatus(status));
+
+    public Task<PagedResult<ProfileVerificationCase>> GetQueueAsync(
+        VerificationStatus status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var cases = data.VerificationCasesById.Values
+            .Where(item => item.Status == status)
+            .OrderBy(item => item.Events.LastOrDefault(entry => entry.Type == VerificationEventType.Submitted)?.OccurredAtUtc ?? item.UpdatedAtUtc)
+            .ToArray();
+
+        var totalCount = cases.Length;
+        var pagedItems = cases
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToArray();
+
+        return Task.FromResult(PagedResult<ProfileVerificationCase>.Create(pagedItems, page, pageSize, totalCount));
+    }
+
+    public Task<bool> TryCreateAsync(ProfileVerificationCase verificationCase, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(verificationCase));
+
+    public Task<bool> TryUpdateAsync(ProfileVerificationCase verificationCase, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryUpdate(verificationCase));
+
     public ProfileVerificationCase? FindById(Guid verificationId) =>
         data.VerificationCasesById.GetValueOrDefault(verificationId);
 
