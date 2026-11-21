@@ -21,7 +21,17 @@ HamoolaProject/ (المستودع الرئيسي)
 
 ---
 
-## 2. البدء السريع (Quick Start)
+## 2. فروع المستودع الرئيسي الأربعة (Main Project Branches)
+
+ينطلق من `main` أربعة فروع مشاريع رئيسية:
+1. `frontend/mobile`: إدارة تطوير تطبيق الموبايل.
+2. `frontend/admin-web`: إدارة تطوير لوحة تحكم الإدارة.
+3. `frontend/office-web`: إدارة تطوير بوابة مكاتب النقل.
+4. `Hamoola/Backend`: إدارة تكامل الباك إند وتحديث مرجع الـ Submodule المستقر.
+
+---
+
+## 3. البدء السريع (Quick Start)
 
 ### استنساخ المشروع بالكامل
 ```powershell
@@ -36,18 +46,9 @@ git submodule update --remote --merge
 
 ---
 
-## 3. استراتيجية المستودعات
+## 4. استراتيجية المستودعات
 
 - **`HamoolaProject` (المستودع الحالي):** يدير واجهات المنصة، إعدادات المشروع، الوثائق، وتكامل الأنظمة.
 - **`Hamoola-Backend` (مستودع مستقل):** مستودع مستقل بالكامل على الرابط:  
   [https://github.com/hamula-dev-team/hamula-backend.git](https://github.com/hamula-dev-team/hamula-backend.git)  
   يرتبط هنا كـ **Git Submodule** يشير إلى أحدث نسخة مستقرة ومختبرة.
-
----
-
-## 4. إرشادات ومواثيق العمل
-
-- ميثاق الوكلاء: [AGENTS.md](file:///D:/None/HamoolaProject/AGENTS.md)
-- دليل المساهمة: [CONTRIBUTING.md](file:///D:/None/HamoolaProject/CONTRIBUTING.md)
-- استراتيجية الفروع: [docs/git/branching-strategy.md](file:///D:/None/HamoolaProject/docs/git/branching-strategy.md)
-- دورة حياة الميزات: [docs/development/feature-development-guide.md](file:///D:/None/HamoolaProject/docs/development/feature-development-guide.md)

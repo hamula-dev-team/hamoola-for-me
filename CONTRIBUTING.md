@@ -31,17 +31,18 @@ git submodule update --init --recursive
 
 ## 3. دورة حياة تطوير ميزة جديدة (Feature Workflow)
 
-### 3.1 اختيار فرع المشروع المعني
-- لتطبيقات الموبايل: يبدأ من `module/mobile`.
-- للوحة تحكم الإدارة: يبدأ من `module/admin-web`.
-- لبوابة المكاتب: يبدأ من `module/office-web`.
+### 3.1 اختيار فرع المشروع المعني في المستودع الرئيسي
+- لتطبيقات الموبايل: يبدأ من `frontend/mobile`.
+- للوحة تحكم الإدارة: يبدأ من `frontend/admin-web`.
+- لبوابة المكاتب: يبدأ من `frontend/office-web`.
+- لتكامل وتحديث الباك إند: يُدار عبر فرع `Hamoola/Backend`.
 - للملفات المشتركة للمستودع (توثيق، إعدادات): يبدأ من `main`.
 
 ### 3.2 إنشاء فرع الميزة
 ```powershell
 # مثال: تطوير شاشة في تطبيق الموبايل
-git checkout module/mobile
-git pull origin module/mobile
+git checkout frontend/mobile
+git pull origin frontend/mobile
 git checkout -b feature/mobile/driver-trip-view
 ```
 
@@ -57,6 +58,24 @@ git commit -m "feat(mobile): add driver active trip real-time view"
 ```
 
 ### 3.5 الدمج والمراجعة
-- ارفع الفرع: `git push origin feature/mobile/driver-trip-view`.
-- افتح Pull Request لدمج الميزة إلى `module/mobile`.
+- ارفع الفرع: `git push -u origin feature/mobile/driver-trip-view`.
+- افتح Pull Request لدمج الميزة إلى `frontend/mobile`.
 - بعد المراجعة والاختبار، يتم الدمج عبر **Merge Commit** (مع الاحتفاظ بفرع الميزة وعدم حذفه).
+
+---
+
+## 4. تكامل الباك إند عبر فرع `Hamoola/Backend`
+
+عند اعتماد نسخة مستقرة جديدة في مستودع الباك إند:
+```powershell
+git checkout Hamoola/Backend
+git pull origin Hamoola/Backend
+cd Hamoola-Backend
+git checkout main
+git pull origin main
+cd ..
+git add Hamoola-Backend
+git commit -m "chore(backend): update backend submodule to latest stable release"
+git push origin Hamoola/Backend
+```
+وبعد اختبار التكامل الشامل للمنصة، يُدمج فرع `Hamoola/Backend` في `main` بـ Merge Commit.

@@ -1,46 +1,71 @@
-# استراتيجية الفروع للمستودع الرئيسي — Main Repository Branching Strategy
+# استراتيجية الفروع المعتمدة — Git Branching Strategy
 
 ---
 
-## 1. الهيكلية التفرعية المعتمدة
+## 1. الهيكلية التفرعية للمستودعين (Dual-Repository Branching Strategy)
+
+### أولاً: المستودع الرئيسي (`HamoolaProject`)
 
 ```text
-main (الفرع المستقر المركزي لكامل مشاريع المنصة)
+main (النسخة المستقرة المركزية لكامل مشاريع المنصة)
 │
-├── module/mobile
+├── frontend/mobile
 │   ├── feature/mobile/driver-auth-screen
 │   └── feature/mobile/trip-tracking-map
 │
-├── module/admin-web
+├── frontend/admin-web
 │   ├── feature/admin-web/verification-review-queue
 │   └── feature/admin-web/audit-logs-viewer
 │
-└── module/office-web
-    ├── feature/office-web/cargo-manifest-table
-    └── feature/office-web/fleet-management
+├── frontend/office-web
+│   ├── feature/office-web/cargo-manifest-table
+│   └── feature/office-web/fleet-management
+│
+└── Hamoola/Backend
+    └── (مخصص لإدارة وتحديث مرجع Git Submodule واختبار تكامل الباك إند)
+```
+
+### ثانياً: مستودع الباك إند المستقل (`Hamoola-Backend`)
+
+```text
+main (النسخة المستقرة المعتمدة للباك إند)
+│
+├── module/identity
+│   ├── feature/identity/session-management
+│   └── feature/identity/account-security
+│
+├── module/user-management
+│   ├── feature/user-management/user-registration
+│   └── feature/user-management/profile-verification
+│
+└── module/administration
+    ├── feature/administration/audit-logs
+    └── feature/administration/system-status
 ```
 
 ---
 
-## 2. قواعد الفروع وإدارة التغييرات
+## 2. آلية التكامل بين المستودعين (Cross-Repository Integration Flow)
 
-1. **`main`:** هو خط الأساس المعتمد والنسخة المتكاملة من مشاريع المنصة. لا يقبل أي Commit مباشر.
-2. **فروع المشاريع (`module/mobile`, `module/admin-web`, `module/office-web`):**
-   - تنطلق حصراً من `main`.
-   - تمثل بيئة التكامل للمشروع المعني.
-   - تدمج في `main` فقط بعد اكتمال الميزات واختبار التكامل العام للمنصة.
-3. **فروع الميزات (`feature/{project}/{feature-name}`):**
-   - تنطلق حصراً من فرع الـ Module التابع له المشروع.
-   - مخصصة لميزة محددة النطاق.
-   - تدمج في فرع الـ Module عبر Merge Commit.
-4. **التغييرات والوثائق المشتركة (Shared Repository Files):**
-   - التوثيق الشامل، ملفات إعداد Git، وملفات README العامة للمستودع ليست موديولاً تجارياً.
-   - تُدار عبر فروع مهام تبدأ من `main` مباشرة مثل:
-     - `feature/project/repository-documentation`
-     - `chore/project/git-configuration`
-   - تدمج في `main` بعد المراجعة دون إنشاء موديول وهمي.
-5. **ممنوعات العمل:**
-   - ❌ لا نستخدم `develop`.
-   - ❌ لا نستخدم `git push --force`.
-   - ❌ لا نحذف الفروع بعد الدمج.
-   - ❌ لا ندمج كوداً غير مختبر.
+عند اكتمال ميزة جديدة في الباك إند:
+1. **في مستودع الباك إند (`Hamoola-Backend`):**
+   - تُدمج ميزة `feature/{module}/{name}` في فرع الموديول المطابق `module/{module}`.
+   - بعد اكتمال الموديول واختبار التكامل، يُدمج `module/{module}` في `main` الباك إند.
+   - يتم رفع `main` إلى GitHub origin: `git push origin main`.
+2. **في المستودع الرئيسي (`HamoolaProject`):**
+   - ينتقل المطور أو الوكيل إلى فرع `Hamoola/Backend`.
+   - يتم تحديث مرجع Submodule ليشير إلى الـ Commit المستقر الجديد.
+   - يتم تشغيل اختبارات تكامل المنصة مع الباك إند.
+   - بعد نجاح التكامل التام، يُدمج فرع `Hamoola/Backend` في فرع `main` الخاص بـ `HamoolaProject`.
+
+---
+
+## 3. قواعد الحماية الصارمة
+
+- `main` في كل مستودع يمثل النسخة المستقرة النهائية.
+- ❌ لا نستخدم `develop`.
+- ❌ لا نستخدم `git push --force`.
+- ❌ لا نحذف الفروع بعد الدمج.
+- ❌ لا نضع ملفات الباك إند داخل المستودع الرئيسي كنسخة مكررة؛ يبقى Git Submodule.
+- ❌ لا نحدث Submodule إلى Commit غير مرفوع أو غير مستقر.
+- ❌ لا ندمج أي تغييرات غير مختبرة في `main`.

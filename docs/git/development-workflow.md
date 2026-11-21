@@ -4,7 +4,7 @@
 
 ---
 
-## 1. بدء ميزة جديدة
+## 1. تطوير ميزة في واجهات المنصة (Frontend Workflow)
 
 ### الخطوة 1: تحديث الفرع الأساسي
 ```powershell
@@ -12,51 +12,50 @@ git checkout main
 git pull origin main
 ```
 
-### الخطوة 2: التفرع لفرع الموديول والتأكد من أحدث نسخة
+### الخطوة 2: الانتقال لفرع المشروع المعني وإنشاء فرع الميزة
 ```powershell
-git checkout module/mobile
-git pull origin module/mobile
-```
-
-### الخطوة 3: إنشاء فرع الميزة
-```powershell
+# مثال: تطوير شاشة في تطبيق الموبايل
+git checkout frontend/mobile
+git pull origin frontend/mobile
 git checkout -b feature/mobile/cargo-details-view
 ```
 
----
-
-## 2. العمل والتنفيذ اليومي
-
-### حفظ التعديلات بـ Commits متسقة:
+### الخطوة 3: التنفيذ وتسجيل التغييرات
 ```powershell
 git add .
 git commit -m "feat(mobile): add cargo weight and dimensions validation"
 ```
 
----
-
-## 3. التحقق المحلي قبل الرفع
-- تشغيل اختبارات المشروع المعني (Unit / Widget / Component tests).
-- فحص `git status` والتأكد من عدم وجود ملفات غير مرغوبة أو أسرار.
-
----
-
-## 4. الرفع وطلب الدمج
-
-### رفع الفرع إلى GitHub:
+### الخطوة 4: الرفع وطلب الدمج
 ```powershell
 git push -u origin feature/mobile/cargo-details-view
 ```
-
-### الدمج في فرع الموديول:
-يتم فتح Pull Request من `feature/mobile/cargo-details-view` إلى `module/mobile`.  
-عند الاعتماد والموافقة، يتم الدمج بـ **Merge Commit** (مع خيار Create a merge commit وعدم استخدام Squash).
+يتم فتح Pull Request لدمج الميزة إلى `frontend/mobile` بـ **Merge Commit** دون حذف فرع الميزة.
 
 ---
 
-## 5. دمج الموديول في `main`
+## 2. إدارة وتحديث الباك إند عبر فرع `Hamoola/Backend`
 
-عند اكتمال Milestone كامل للموديول:
-1. يتم التأكد من اجتياز جميع اختبارات المنصة وتكاملها مع الباك إند.
-2. فتح Pull Request من `module/mobile` إلى `main`.
-3. الدمج بـ Merge Commit.
+لتحديث الباك إند وربط أحدث نسخة مستقرة منه:
+```powershell
+git checkout Hamoola/Backend
+git pull origin Hamoola/Backend
+
+# الدخول لمجلد الباك إند وتحديثه
+cd Hamoola-Backend
+git checkout main
+git pull origin main
+cd ..
+
+# تسجيل الـ Gitlink الجديد واختباره
+git add Hamoola-Backend
+git commit -m "chore(backend): update backend submodule to latest stable release"
+git push origin Hamoola/Backend
+```
+وبعد اختبار تكامل الواجهات مع الباك إند بنجاح:
+```powershell
+git checkout main
+git pull origin main
+git merge Hamoola/Backend --no-ff -m "release: integrate latest backend stable release into main"
+git push origin main
+```
