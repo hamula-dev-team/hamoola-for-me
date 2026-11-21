@@ -1,0 +1,132 @@
+[
+  {
+    "name": "type:feature",
+    "color": "0e8a16",
+    "description": "ميزة جديدة أو متطلب وظيفي في الباك إند"
+  },
+  {
+    "name": "type:bug",
+    "color": "d93f0b",
+    "description": "إصلاح خلل برمجي في الـ APIs أو الخدمات"
+  },
+  {
+    "name": "type:task",
+    "color": "1d76db",
+    "description": "مهمة هندسية أو بنية تحتية أو إعدادات"
+  },
+  {
+    "name": "type:refactor",
+    "color": "fbca04",
+    "description": "تحسين جودة الكود المعماري ومبادئ SOLID"
+  },
+  {
+    "name": "type:docs",
+    "color": "0075ca",
+    "description": "تحديث التوثيق المعماري وSwagger"
+  },
+  {
+    "name": "type:test",
+    "color": "c2e0c6",
+    "description": "إضافة اختبارات Unit أو HTTP Integration"
+  },
+  {
+    "name": "type:chore",
+    "color": "d4c5f9",
+    "description": "تحديث حزم NuGet أو إعدادات البيئة"
+  },
+  {
+    "name": "scope:identity",
+    "color": "5319e7",
+    "description": "موديول الهوية والمصادقة والـ OTP"
+  },
+  {
+    "name": "scope:user-management",
+    "color": "0052cc",
+    "description": "موديول إدارة المستخدمين والملفات والتحقق"
+  },
+  {
+    "name": "scope:administration",
+    "color": "bfd4f2",
+    "description": "موديول لوحة الإدارة وسجلات التدقيق"
+  },
+  {
+    "name": "scope:cross-cutting",
+    "color": "c5def5",
+    "description": "الخدمات المشتركة وBuildingBlocks"
+  },
+  {
+    "name": "priority:P0-critical",
+    "color": "b60205",
+    "description": "حرج: خلل أمني أو عائق لإطلاق الإصدار"
+  },
+  {
+    "name": "priority:P1-high",
+    "color": "d93f0b",
+    "description": "مهم: متطلب رئيسي في الـ Sprint"
+  },
+  {
+    "name": "priority:P2-medium",
+    "color": "fbca04",
+    "description": "متوسط: مهمة تطويرية قياسية"
+  },
+  {
+    "name": "priority:P3-low",
+    "color": "0e8a16",
+    "description": "منخفض: تحسين تجميلي أو مستقبلي"
+  },
+  {
+    "name": "status:backlog",
+    "color": "ededed",
+    "description": "في قائمة الانتظار"
+  },
+  {
+    "name": "status:ready",
+    "color": "c2e0c6",
+    "description": "مستوفية لـ DoR وجاهزة للبدء"
+  },
+  {
+    "name": "status:in-progress",
+    "color": "bfd4f2",
+    "description": "قيد التنفيذ"
+  },
+  {
+    "name": "status:in-review",
+    "color": "fef2c0",
+    "description": "قيد المراجعة البرمجية والاختبار"
+  },
+  {
+    "name": "status:blocked",
+    "color": "e11d21",
+    "description": "متوقفة لوجود عائق خارجي"
+  },
+  {
+    "name": "status:done",
+    "color": "0e8a16",
+    "description": "مكتملة ومطابقة لـ DoD"
+  },
+  {
+    "name": "size:XS",
+    "color": "ededed",
+    "description": "1 نقطة (< ساعتين)"
+  },
+  {
+    "name": "size:S",
+    "color": "c2e0c6",
+    "description": "2 نقطة (~ نصف يوم)"
+  },
+  {
+    "name": "size:M",
+    "color": "bfd4f2",
+    "description": "3 نقاط (~ يوم عمل)"
+  },
+  {
+    "name": "size:L",
+    "color": "fef2c0",
+    "description": "5 نقاط (~ 2-3 أيام)"
+  },
+  {
+    "name": "size:XL",
+    "color": "f9d0c4",
+    "description": "8 نقاط (~ أسبوع)"
+  }
+]
