@@ -34,5 +34,6 @@
     <Project Path="Backend/tests/Hamoola.Identity.Tests/Hamoola.Identity.Tests.csproj" />
     <Project Path="Backend/tests/Hamoola.UserManagement.Tests/Hamoola.UserManagement.Tests.csproj" />
     <Project Path="Backend/tests/Hamoola.Administration.Tests/Hamoola.Administration.Tests.csproj" />
+    <Project Path="Backend/tests/Hamoola.Api.IntegrationTests/Hamoola.Api.IntegrationTests.csproj" />
   </Folder>
 </Solution>
