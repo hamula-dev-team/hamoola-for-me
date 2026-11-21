@@ -15,17 +15,22 @@
    - الواجهات وتطبيقات الويب والموبايل مدارة داخل هذا المستودع (`Mobile`, `AdminWeb`, `OfficeWeb`) وتتبع فروع `frontend/*`.
    - كود الباك إند مدمج بالكامل كـ **Git Subtree** تحت مجلد `Hamoola-Backend/`.
    - مستودع الباك إند المستقل (`hamula-backend`) يدار بشكل منفصل، ويتم تكامله مع المستودع الرئيسي حصراً عبر فرع `Hamoola/Backend`.
-6. **إدارة المهام عبر GitHub Issues:**
+6. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
+   - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md).
+   - المعمارية المعتمدة: Layer-Based على مستوى الموديول (APIs, Application, Domain, Infrastructure) + Feature-Based داخل الطبقات.
+   - لكل موديول نقطة تسجيل معمارية واحدة `ModuleRegistration.cs` في جذره.
+   - يُمنع إنشاء مجلدات فارغة أو واجهات واستخراجات غير مستخدمة.
+7. **إدارة المهام عبر GitHub Issues:**
    - لا كود بدون Issue مسجلة مسبقاً.
    - الالتزام بربط فروع الميزات ورسائل الـ Commit بأرقام الـ Issues (`Fixes #X`, `Relates to #X`).
-7. **الالتزام الصارم بتعريف الاكتمال (DoD):**
-   - مطابقة مبادئ SOLID وClean Architecture.
+8. **الالتزام الصارم بتعريف الاكتمال (DoD):**
+   - مطابقة مبادئ SOLID وClean Architecture وخضوع الكود لاختبارات `ArchitectureTests`.
    - بناء الحل بنسبة 100% (0 Errors).
-   - نجاح 100% لجميع اختبارات الـ Unit واختبارات الـ HTTP Integration (150/150 اختباراً حالياً + اختبارات الميزة الجديدة).
-8. **الرجوع لمهارة المشروع الأساسية:** مهارة المشروع الأساسية هي `$engineering-partner`.
-9. **حدود التوقف وطلب الموافقة:**
-   - اتخذ القرارات الهندسية والبرمجية الروتينية باستقلالية.
-   - توقف واطلب الموافقة فقط عند: القرارات التجارية/الوظيفية، سياسات الصلاحيات، التغييرات المعمارية الكبرى، أو أي خطر يمس أمان وسلامة البيانات.
+   - نجاح 100% لجميع اختبارات الـ Unit واختبارات الـ HTTP Integration (158/158 اختباراً حالياً).
+9. **الرجوع لمهارة المشروع الأساسية:** مهارة المشروع الأساسية هي `$engineering-partner`.
+10. **حدود التوقف وطلب الموافقة:**
+    - اتخذ القرارات الهندسية والبرمجية الروتينية باستقلالية.
+    - توقف واطلب الموافقة فقط عند: القرارات التجارية/الوظيفية، سياسات الصلاحيات، التغييرات المعمارية الكبرى، أو أي خطر يمس أمان وسلامة البيانات.
 
 ---
 
@@ -33,6 +38,8 @@
 
 | الدليل | مساره | الغرض منه |
 | :--- | :--- | :--- |
+| **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
+| **حدود الموديولات والتكامل** | [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
 | **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، استنساخ Subtree، الفروع، وإجراءات PR |
 | **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي والباك إند وقواعد التسمية |
 | **دليل مزامنة Subtree** | [repository-sync-strategy.md](file:///d:/None/HamoolaProject/docs/git/repository-sync-strategy.md) | سحب ودفع تحديثات Subtree بين المستودعين ثنائية الاتجاه |

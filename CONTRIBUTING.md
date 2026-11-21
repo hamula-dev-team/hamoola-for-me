@@ -27,12 +27,25 @@ cd HamoolaProject
 
 ---
 
-## 3. دورة حياة تطوير ميزة جديدة (Feature Workflow)
+## 3. المعيار المعماري الموحد للكود والمجلدات
 
-### 3.1 قاعدة الربط بالـ Issues
+يخضع أي تطوير لموديول جديد أو ميزة برمجية للمعيار المعماري الموثق في:  
+[module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md)
+
+### أهم القواعد للمساهمين:
+1. **هيكلية الطبقات الأربع:** (APIs, Application, Domain, Infrastructure).
+2. **التنظيم بحسب الميزات داخل كل طبقة:** (جمع DTOs وServices وValidators لكل Feature معاً).
+3. **نقطة الدخول:** كل موديول يمتلك `ModuleRegistration.cs` في جذره.
+4. **منع المجلدات الفارغة:** لا تنشئ مجلدات فارغة أو واجهات واستخراجات غير مستخدمة.
+
+---
+
+## 4. دورة حياة تطوير ميزة جديدة (Feature Workflow)
+
+### 4.1 قاعدة الربط بالـ Issues
 لا تبدأ بتطوير أي ميزة دون وجود Issue مسجلة في GitHub. اختر الـ Issue واطلع على معايير القبول (Acceptance Criteria) وحجم الجهد المحدد لها.
 
-### 3.2 اختيار الفرع الأساسي وتسمية الفرع الجديد
+### 4.2 اختيار الفرع الأساسي وتسمية الفرع الجديد
 - **تطبيق الموبايل:** يتفرع من `frontend/mobile`:
   ```powershell
   git checkout frontend/mobile
@@ -55,12 +68,12 @@ cd HamoolaProject
 
 ---
 
-## 4. معايير الجودة والاختبار قبل فتح الـ Pull Request
+## 5. معايير الجودة والاختبار قبل فتح الـ Pull Request
 
 1. **بناء الحل بنجاح 100%:**
    - للباك إند: `dotnet build Hamoola-Backend/Hamoola.slnx` (0 Errors).
-2. **اجتياز جميع الاختبارات الآلية:**
-   - `dotnet test Hamoola-Backend/Hamoola.slnx --no-build` (150/150 اختباراً ناجحاً).
-3. **الالتزام بمبادئ Clean Architecture وSOLID.**
+2. **اجتياز جميع الاختبارات الآلية (Unit + Integration + Architecture):**
+   - `dotnet test Hamoola-Backend/Hamoola.slnx --no-build` (158/158 اختباراً ناجحاً بنسبة 100%).
+3. **الالتزام بمبادئ Clean Architecture وSOLID واجتياز اختبارات المعمارية الآلية.**
 4. **توثيق التغييرات والـ Endpoints في Swagger.**
 5. **ربط الـ PR بالـ Issue:** تضمين `Fixes #X` في وصف طلب الدمج.
