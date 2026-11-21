@@ -25,10 +25,10 @@ public sealed class UserProfileApplicationService(
         }
 
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(userId);
+        var profile = await userProfileStore.FindByUserIdAsync(userId, cancellationToken);
         return profile is null
             ? ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileNotFound)
-            : BuildProfileView(profile);
+            : await BuildProfileViewAsync(profile, cancellationToken);
     }
 
     public async Task<ProfileOperationResult<UserProfileView>> UpdateMyProfileAsync(
@@ -43,13 +43,13 @@ public sealed class UserProfileApplicationService(
         }
 
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(userId);
+        var profile = await userProfileStore.FindByUserIdAsync(userId, cancellationToken);
         if (profile is null)
         {
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
-        var verification = verificationStore.FindByUserProfileId(profile.Id);
+        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
         {
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.VerificationLocked);
@@ -64,18 +64,18 @@ public sealed class UserProfileApplicationService(
         var identityData = request.IdentityData is null
             ? null
             : request.IdentityData with { FullName = fullName };
-        if (!ValidateDocumentReferences(userId, profile.ProfileType, identityData,
+        if (!await ValidateDocumentReferencesAsync(userId, profile.ProfileType, identityData,
                 request.CommercialRegistryData, request.RepresentativeData,
-                request.DriverLicenseData, request.VehicleData))
+                request.DriverLicenseData, request.VehicleData, cancellationToken))
         {
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
         var currentCommercial = profile.ProfileType == UserProfileType.CommercialRequester
-            ? commercialProfileStore.FindByUserProfileId(profile.Id)
+            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         var currentDriver = profile.ProfileType == UserProfileType.Driver
-            ? driverProfileStore.FindByUserProfileId(profile.Id)
+            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         if (profile.ProfileType == UserProfileType.CommercialRequester && currentCommercial is null ||
             profile.ProfileType == UserProfileType.Driver && currentDriver is null)
@@ -100,20 +100,20 @@ public sealed class UserProfileApplicationService(
             profile.IdentityData = identityData;
             profile.UpdatedAtUtc = timeProvider.GetUtcNow();
 
-            if (currentCommercial is not null && !commercialProfileStore.TryUpdate(currentCommercial with
+            if (currentCommercial is not null && !await commercialProfileStore.TryUpdateAsync(currentCommercial with
                 {
                     RegistryData = request.CommercialRegistryData,
                     RepresentativeData = request.RepresentativeData
-                }))
+                }, cancellationToken))
             {
                 return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileInconsistent);
             }
 
-            if (currentDriver is not null && !driverProfileStore.TryUpdate(currentDriver with
+            if (currentDriver is not null && !await driverProfileStore.TryUpdateAsync(currentDriver with
                 {
                     LicenseData = request.DriverLicenseData,
                     VehicleData = request.VehicleData
-                }))
+                }, cancellationToken))
             {
                 return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileInconsistent);
             }
@@ -129,11 +129,11 @@ public sealed class UserProfileApplicationService(
                     profile.UpdatedAtUtc,
                     null,
                     null));
-                verificationStore.TryUpdate(verification);
+                await verificationStore.TryUpdateAsync(verification, cancellationToken);
             }
         }
 
-        return BuildProfileView(profile);
+        return await BuildProfileViewAsync(profile, cancellationToken);
     }
 
     public async Task<ProfileOperationResult<ProfileDocumentUploadResponse>> UploadDocumentAsync(
@@ -161,7 +161,7 @@ public sealed class UserProfileApplicationService(
         }
 
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(userId);
+        var profile = await userProfileStore.FindByUserIdAsync(userId, cancellationToken);
         if (profile is null)
         {
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.ProfileNotFound);
@@ -172,7 +172,7 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.InvalidDocumentType);
         }
 
-        var verification = verificationStore.FindByUserProfileId(profile.Id);
+        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
         {
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.VerificationLocked);
@@ -188,7 +188,7 @@ public sealed class UserProfileApplicationService(
             Content = content.ToArray(),
             UploadedAtUtc = timeProvider.GetUtcNow()
         };
-        if (!documentStore.TryCreate(document))
+        if (!await documentStore.TryCreateAsync(document, cancellationToken))
         {
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.ReviewFailure);
         }
@@ -204,7 +204,7 @@ public sealed class UserProfileApplicationService(
                 document.UploadedAtUtc,
                 null,
                 null));
-            verificationStore.TryUpdate(verification);
+            await verificationStore.TryUpdateAsync(verification, cancellationToken);
         }
 
         profile.UpdatedAtUtc = document.UploadedAtUtc;
@@ -218,25 +218,25 @@ public sealed class UserProfileApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var profile = userProfileStore.FindByUserId(userId);
+        var profile = await userProfileStore.FindByUserIdAsync(userId, cancellationToken);
         if (profile is null)
         {
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
-        var verification = verificationStore.FindByUserProfileId(profile.Id);
+        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
         {
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.VerificationLocked);
         }
 
-        var document = documentStore.Find(documentId);
-        if (document is null || document.UserId != userId)
+        var metadata = await documentStore.FindMetadataAsync(documentId, cancellationToken);
+        if (metadata is null || metadata.UserId != userId)
         {
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
-        if (!documentStore.Remove(documentId, userId))
+        if (!await documentStore.RemoveAsync(documentId, userId, cancellationToken))
         {
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
@@ -254,7 +254,7 @@ public sealed class UserProfileApplicationService(
                 now,
                 null,
                 null));
-            verificationStore.TryUpdate(verification);
+            await verificationStore.TryUpdateAsync(verification, cancellationToken);
         }
 
         return ProfileOperationResult<bool>.Success(true);
@@ -266,20 +266,31 @@ public sealed class UserProfileApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
-        var document = documentStore.Find(documentId);
-        return document is null || document.UserId != userId
-            ? ProfileOperationResult<ProfileDocumentContent>.Failed(ProfileOperationFailure.DocumentNotFound)
-            : ProfileOperationResult<ProfileDocumentContent>.Success(
-                new ProfileDocumentContent(document.ContentType, document.FileName, document.Content));
+        var metadata = await documentStore.FindMetadataAsync(documentId, cancellationToken);
+        if (metadata is null || metadata.UserId != userId)
+        {
+            return ProfileOperationResult<ProfileDocumentContent>.Failed(ProfileOperationFailure.DocumentNotFound);
+        }
+
+        var content = await documentStore.GetContentAsync(documentId, cancellationToken);
+        if (content is null)
+        {
+            return ProfileOperationResult<ProfileDocumentContent>.Failed(ProfileOperationFailure.DocumentNotFound);
+        }
+
+        return ProfileOperationResult<ProfileDocumentContent>.Success(
+            new ProfileDocumentContent(metadata.ContentType, metadata.FileName, content));
     }
 
-    private ProfileOperationResult<UserProfileView> BuildProfileView(UserProfile profile)
+    private async Task<ProfileOperationResult<UserProfileView>> BuildProfileViewAsync(
+        UserProfile profile,
+        CancellationToken cancellationToken)
     {
         var commercial = profile.ProfileType == UserProfileType.CommercialRequester
-            ? commercialProfileStore.FindByUserProfileId(profile.Id)
+            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         var driver = profile.ProfileType == UserProfileType.Driver
-            ? driverProfileStore.FindByUserProfileId(profile.Id)
+            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         if (profile.ProfileType == UserProfileType.CommercialRequester && commercial is null ||
             profile.ProfileType == UserProfileType.Driver && driver is null)
@@ -287,11 +298,12 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileInconsistent);
         }
 
-        var documents = documentStore.FindByUserId(profile.UserId)
+        var documentMetadataList = await documentStore.FindByUserIdAsync(profile.UserId, cancellationToken);
+        var documents = documentMetadataList
             .Select(ToDocumentView)
             .OrderBy(document => document.UploadedAtUtc)
             .ToArray();
-        var verification = verificationStore.FindByUserProfileId(profile.Id);
+        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         var latestSubmitted = verification?.Events
             .LastOrDefault(item => item.Type == VerificationEventType.Submitted);
         var latestReview = verification?.Events
@@ -321,45 +333,46 @@ public sealed class UserProfileApplicationService(
         return ProfileOperationResult<UserProfileView>.Success(view);
     }
 
-    private bool ValidateDocumentReferences(
+    private async Task<bool> ValidateDocumentReferencesAsync(
         Guid userId,
         UserProfileType profileType,
         IdentityProfileData? identity,
         CommercialRegistryData? commercial,
         AuthorizedRepresentativeData? representative,
         DriverLicenseData? license,
-        DriverVehicleData? vehicle)
+        DriverVehicleData? vehicle,
+        CancellationToken cancellationToken)
     {
         if (identity is not null &&
-            (!OwnsDocument(userId, identity.PersonalPhotoDocumentId, ProfileDocumentType.PersonalPhoto) ||
-             !OwnsDocument(userId, identity.IdentityFrontDocumentId, ProfileDocumentType.IdentityFront) ||
-             !OwnsDocument(userId, identity.IdentityBackDocumentId, ProfileDocumentType.IdentityBack) ||
-             !OwnsDocument(userId, identity.SelfieDocumentId, ProfileDocumentType.IdentitySelfie)))
+            (!await OwnsDocumentAsync(userId, identity.PersonalPhotoDocumentId, ProfileDocumentType.PersonalPhoto, cancellationToken) ||
+             !await OwnsDocumentAsync(userId, identity.IdentityFrontDocumentId, ProfileDocumentType.IdentityFront, cancellationToken) ||
+             !await OwnsDocumentAsync(userId, identity.IdentityBackDocumentId, ProfileDocumentType.IdentityBack, cancellationToken) ||
+             !await OwnsDocumentAsync(userId, identity.SelfieDocumentId, ProfileDocumentType.IdentitySelfie, cancellationToken)))
         {
             return false;
         }
 
         if (profileType == UserProfileType.CommercialRequester &&
             (commercial is not null &&
-             (!OwnsDocument(userId, commercial.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront) ||
-              !OwnsDocument(userId, commercial.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack) ||
-              !OwnsDocument(userId, commercial.RegistryPdfDocumentId, ProfileDocumentType.CommercialRegistryPdf) ||
-              !OwnsDocument(userId, commercial.TaxCardDocumentId, ProfileDocumentType.TaxCard)) ||
+             (!await OwnsDocumentAsync(userId, commercial.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront, cancellationToken) ||
+              !await OwnsDocumentAsync(userId, commercial.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack, cancellationToken) ||
+              !await OwnsDocumentAsync(userId, commercial.RegistryPdfDocumentId, ProfileDocumentType.CommercialRegistryPdf, cancellationToken) ||
+              !await OwnsDocumentAsync(userId, commercial.TaxCardDocumentId, ProfileDocumentType.TaxCard, cancellationToken)) ||
              representative is not null &&
-             !OwnsDocument(userId, representative.AuthorizationDocumentId, ProfileDocumentType.RepresentativeAuthorization)))
+             !await OwnsDocumentAsync(userId, representative.AuthorizationDocumentId, ProfileDocumentType.RepresentativeAuthorization, cancellationToken)))
         {
             return false;
         }
 
         if (profileType == UserProfileType.Driver &&
             (license is not null &&
-             (!OwnsDocument(userId, license.FrontDocumentId, ProfileDocumentType.DriverLicenseFront) ||
-              !OwnsDocument(userId, license.BackDocumentId, ProfileDocumentType.DriverLicenseBack)) ||
+             (!await OwnsDocumentAsync(userId, license.FrontDocumentId, ProfileDocumentType.DriverLicenseFront, cancellationToken) ||
+              !await OwnsDocumentAsync(userId, license.BackDocumentId, ProfileDocumentType.DriverLicenseBack, cancellationToken)) ||
              vehicle is not null &&
-             (!OwnsDocument(userId, vehicle.FrontDocumentId, ProfileDocumentType.VehicleFront) ||
-              !OwnsDocument(userId, vehicle.BackDocumentId, ProfileDocumentType.VehicleBack) ||
-              !OwnsDocument(userId, vehicle.SideDocumentId, ProfileDocumentType.VehicleSide) ||
-              !OwnsDocument(userId, vehicle.PlateDocumentId, ProfileDocumentType.VehiclePlate))))
+             (!await OwnsDocumentAsync(userId, vehicle.FrontDocumentId, ProfileDocumentType.VehicleFront, cancellationToken) ||
+              !await OwnsDocumentAsync(userId, vehicle.BackDocumentId, ProfileDocumentType.VehicleBack, cancellationToken) ||
+              !await OwnsDocumentAsync(userId, vehicle.SideDocumentId, ProfileDocumentType.VehicleSide, cancellationToken) ||
+              !await OwnsDocumentAsync(userId, vehicle.PlateDocumentId, ProfileDocumentType.VehiclePlate, cancellationToken))))
         {
             return false;
         }
@@ -367,11 +380,15 @@ public sealed class UserProfileApplicationService(
         return true;
     }
 
-    private bool OwnsDocument(Guid userId, Guid? documentId, ProfileDocumentType expectedType)
+    private async Task<bool> OwnsDocumentAsync(
+        Guid userId,
+        Guid? documentId,
+        ProfileDocumentType expectedType,
+        CancellationToken cancellationToken)
     {
         if (documentId is null) return true;
-        var document = documentStore.Find(documentId.Value);
-        return document is not null && document.UserId == userId && document.Type == expectedType;
+        var metadata = await documentStore.FindMetadataAsync(documentId.Value, cancellationToken);
+        return metadata is not null && metadata.UserId == userId && metadata.Type == expectedType;
     }
 
     private static bool HasCompatibleSections(UserProfileType profileType, UpdateMyProfileRequest request) =>
@@ -488,4 +505,7 @@ public sealed class UserProfileApplicationService(
 
     private static ProfileDocumentView ToDocumentView(ProfileDocumentRecord document) =>
         new(document.Id, document.Type, document.ContentType, document.Content.LongLength, document.UploadedAtUtc);
+
+    private static ProfileDocumentView ToDocumentView(ProfileDocumentMetadata metadata) =>
+        new(metadata.Id, metadata.Type, metadata.ContentType, metadata.Length, metadata.UploadedAtUtc);
 }

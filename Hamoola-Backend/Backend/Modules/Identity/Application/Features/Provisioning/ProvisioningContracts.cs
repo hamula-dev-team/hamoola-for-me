@@ -8,8 +8,8 @@ namespace Hamoola.Identity.Application;
 public interface IProvisioningRequestStore
 {
     ValueTask<IAsyncDisposable> AcquireLockAsync(CancellationToken cancellationToken);
-    ProvisioningRequestRecord? Find(Guid provisioningRequestId);
-    bool TryCreate(ProvisioningRequestRecord record);
+    Task<ProvisioningRequestRecord?> FindAsync(Guid provisioningRequestId, CancellationToken cancellationToken = default);
+    Task<bool> TryCreateAsync(ProvisioningRequestRecord record, CancellationToken cancellationToken = default);
 }
 
 public sealed class ProvisioningRequestRecord
@@ -78,7 +78,7 @@ public sealed class IdentityAccountProvisioningService(
 
         await using var lease = await provisioningRequestStore.AcquireLockAsync(cancellationToken);
         var fingerprint = ComputeFingerprint(request.RegistrationBindingId, phone, request.VerificationProof);
-        var existing = provisioningRequestStore.Find(request.ProvisioningRequestId);
+        var existing = await provisioningRequestStore.FindAsync(request.ProvisioningRequestId, cancellationToken);
         if (existing is not null)
         {
             if (existing.RegistrationBindingId != request.RegistrationBindingId ||
@@ -148,7 +148,7 @@ public sealed class IdentityAccountProvisioningService(
             IdentityUserId = user.Id,
             CreatedAtUtc = timeProvider.GetUtcNow()
         };
-        if (!provisioningRequestStore.TryCreate(record))
+        if (!await provisioningRequestStore.TryCreateAsync(record, cancellationToken))
         {
             await userManager.DeleteAsync(user);
             return Failed(IdentityAccountProvisioningFailure.IdempotencyConflict);

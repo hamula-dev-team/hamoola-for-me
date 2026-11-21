@@ -34,9 +34,9 @@ public sealed class StartRegistrationService(
         var fingerprint = tokenProtector.ComputeRequestFingerprint(CreateCanonicalRequest(request));
 
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        registrationStore.CleanupExpired(now);
+        await registrationStore.CleanupExpiredAsync(now, cancellationToken);
 
-        var existing = registrationStore.FindByIdempotencyKey(request.IdempotencyKey, now);
+        var existing = await registrationStore.FindByIdempotencyKeyAsync(request.IdempotencyKey, now, cancellationToken);
         if (existing is not null)
         {
             if (!CryptographicOperations.FixedTimeEquals(
@@ -98,7 +98,7 @@ public sealed class StartRegistrationService(
             MaskedPhoneNumber = MaskPhoneNumber(phone.PhoneNumberE164)
         };
 
-        registrationStore.Create(operation);
+        await registrationStore.CreateAsync(operation, cancellationToken);
         var otpResult = await identityOtp.StartOtpChallengeAsync(
             bindingId, request.PhoneNumber, clientIpAddress, cancellationToken);
         if (!otpResult.Succeeded)
@@ -111,13 +111,13 @@ public sealed class StartRegistrationService(
             }
 
             process.UpdatedAtUtc = timeProvider.GetUtcNow();
-            registrationStore.Save(operation);
+            await registrationStore.SaveAsync(operation, cancellationToken);
             return Failed<StartRegistrationResponse>(MapIdentityFailure(otpResult.Failure));
         }
 
         ApplyOtpChallenge(operation, otpResult);
         process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return Succeeded(ToResponse(operation));
     }
 
@@ -151,7 +151,7 @@ public sealed class StartRegistrationService(
                     cancellationToken);
                 if (!restarted.Succeeded)
                 {
-                    registrationStore.Save(operation);
+                    await registrationStore.SaveAsync(operation, cancellationToken);
                     return Failed<StartRegistrationResponse>(MapIdentityFailure(restarted.Failure));
                 }
 
@@ -166,7 +166,7 @@ public sealed class StartRegistrationService(
         }
 
         operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return Succeeded(ToResponse(operation));
     }
 

@@ -16,6 +16,33 @@ public sealed class InMemoryPasswordRecoveryStore : IPasswordRecoveryStore
         return new StoreLease(_mutex);
     }
 
+    public Task<PasswordRecoveryRecord?> FindByIdAsync(Guid recoveryRequestId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindById(recoveryRequestId));
+
+    public Task<PasswordRecoveryRecord?> FindByTokenHashAsync(byte[] tokenHash, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByTokenHash(tokenHash));
+
+    public Task<IReadOnlyList<DateTimeOffset>> GetSendTimesAsync(string phoneNumberE164, CancellationToken cancellationToken = default) =>
+        Task.FromResult(GetSendTimes(phoneNumberE164));
+
+    public Task RecordSendAsync(string phoneNumberE164, DateTimeOffset sentAtUtc, CancellationToken cancellationToken = default)
+    {
+        RecordSend(phoneNumberE164, sentAtUtc);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(PasswordRecoveryRecord record, CancellationToken cancellationToken = default)
+    {
+        Save(record);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+    {
+        RemoveExpired(nowUtc);
+        return Task.CompletedTask;
+    }
+
     public PasswordRecoveryRecord? FindById(Guid recoveryRequestId) => _records.GetValueOrDefault(recoveryRequestId);
 
     public PasswordRecoveryRecord? FindByTokenHash(ReadOnlySpan<byte> tokenHash)

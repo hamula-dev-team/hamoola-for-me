@@ -16,6 +16,33 @@ public sealed class InMemoryOtpStore : IOtpStore
         return new SemaphoreLease(_mutex);
     }
 
+    public Task<OtpChallengeRecord?> FindByRegistrationBindingIdAsync(Guid registrationBindingId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByRegistrationBindingId(registrationBindingId));
+
+    public Task<OtpChallengeRecord?> FindLatestByPhoneNumberAsync(string phoneNumberE164, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindLatestByPhoneNumber(phoneNumberE164));
+
+    public Task<IReadOnlyList<DateTimeOffset>> GetSendTimesAsync(string phoneNumberE164, CancellationToken cancellationToken = default) =>
+        Task.FromResult(GetSendTimes(phoneNumberE164));
+
+    public Task RecordSendAsync(string phoneNumberE164, DateTimeOffset sentAtUtc, CancellationToken cancellationToken = default)
+    {
+        RecordSend(phoneNumberE164, sentAtUtc);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(OtpChallengeRecord challenge, CancellationToken cancellationToken = default)
+    {
+        Save(challenge);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+    {
+        RemoveExpired(nowUtc);
+        return Task.CompletedTask;
+    }
+
     public OtpChallengeRecord? FindByRegistrationBindingId(Guid registrationBindingId) =>
         _latestChallengeIdByBinding.TryGetValue(registrationBindingId, out var challengeId)
             ? _challengesById.GetValueOrDefault(challengeId)

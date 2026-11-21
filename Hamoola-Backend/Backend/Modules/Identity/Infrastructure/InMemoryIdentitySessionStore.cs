@@ -17,6 +17,57 @@ public sealed class InMemoryIdentitySessionStore : IIdentitySessionStore
         return new StoreLease(_mutex);
     }
 
+    public Task<IdentitySessionRecord?> FindSessionAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindSession(sessionId));
+
+    public Task<RefreshTokenRecord?> FindRefreshTokenAsync(byte[] tokenHash, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindRefreshToken(tokenHash));
+
+    public Task<IReadOnlyList<IdentitySessionRecord>> FindSessionsForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindSessionsForUser(userId));
+
+    public Task<IReadOnlyList<RefreshTokenRecord>> FindRefreshTokensAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindRefreshTokens(sessionId));
+
+    public Task<IReadOnlyList<RefreshTokenRecord>> FindRefreshTokenFamilyAsync(Guid tokenFamilyId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindRefreshTokenFamily(tokenFamilyId));
+
+    public Task CreateSessionAsync(IdentitySessionRecord session, CancellationToken cancellationToken = default)
+    {
+        CreateSession(session);
+        return Task.CompletedTask;
+    }
+
+    public Task CreateRefreshTokenAsync(RefreshTokenRecord token, CancellationToken cancellationToken = default)
+    {
+        CreateRefreshToken(token);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveSessionAsync(IdentitySessionRecord session, CancellationToken cancellationToken = default)
+    {
+        SaveSession(session);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveRefreshTokenAsync(RefreshTokenRecord token, CancellationToken cancellationToken = default)
+    {
+        SaveRefreshToken(token);
+        return Task.CompletedTask;
+    }
+
+    public Task<int> RevokeAllSessionsAsync(Guid userId, DateTimeOffset nowUtc, string reason, CancellationToken cancellationToken = default) =>
+        Task.FromResult(RevokeAllSessions(userId, nowUtc, reason));
+
+    public Task<bool> IsSessionActiveAsync(Guid sessionId, Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken = default) =>
+        Task.FromResult(IsSessionActive(sessionId, userId, nowUtc));
+
+    public Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+    {
+        RemoveExpired(nowUtc);
+        return Task.CompletedTask;
+    }
+
     public IdentitySessionRecord? FindSession(Guid sessionId) => _sessions.GetValueOrDefault(sessionId);
 
     public RefreshTokenRecord? FindRefreshToken(ReadOnlySpan<byte> tokenHash)

@@ -174,6 +174,13 @@ public sealed class UserProfileCreationTests
     private sealed class FailOnceDriverProfileStore(IDriverProfileStore inner) : IDriverProfileStore
     {
         private int _calls;
+        public Task<DriverProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+            inner.FindByUserProfileIdAsync(userProfileId, cancellationToken);
+        public Task<bool> TryCreateAsync(DriverProfile profile, CancellationToken cancellationToken = default) =>
+            Interlocked.Increment(ref _calls) == 1 ? Task.FromResult(false) : inner.TryCreateAsync(profile, cancellationToken);
+        public Task<bool> TryUpdateAsync(DriverProfile profile, CancellationToken cancellationToken = default) =>
+            inner.TryUpdateAsync(profile, cancellationToken);
+
         public DriverProfile? FindByUserProfileId(Guid userProfileId) => inner.FindByUserProfileId(userProfileId);
         public bool TryCreate(DriverProfile profile) =>
             Interlocked.Increment(ref _calls) == 1 ? false : inner.TryCreate(profile);

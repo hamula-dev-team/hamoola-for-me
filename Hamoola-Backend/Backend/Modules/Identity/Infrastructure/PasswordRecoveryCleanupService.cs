@@ -13,7 +13,7 @@ public sealed class PasswordRecoveryCleanupService(
         {
             await using (var lease = await recoveryStore.AcquireLockAsync(stoppingToken))
             {
-                recoveryStore.RemoveExpired(timeProvider.GetUtcNow());
+                await recoveryStore.RemoveExpiredAsync(timeProvider.GetUtcNow(), stoppingToken);
             }
 
             await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);

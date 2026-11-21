@@ -19,7 +19,7 @@ public sealed class RegistrationPhoneVerificationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (operation is null)
         {
             return Failed(RegistrationFailure.RegistrationNotFound);
@@ -68,7 +68,7 @@ public sealed class RegistrationPhoneVerificationService(
         operation.Process.Status = RegistrationProcessStatus.Verified;
         operation.Process.LastError = null;
         operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return Succeeded(ToResponse(operation));
     }
 
@@ -79,7 +79,7 @@ public sealed class RegistrationPhoneVerificationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (operation is null)
         {
             return Failed(RegistrationFailure.RegistrationNotFound);
@@ -107,7 +107,7 @@ public sealed class RegistrationPhoneVerificationService(
         operation.ResendAvailableAtUtc = result.ResendAvailableAtUtc ?? default;
         operation.OtpDispatchSucceeded = true;
         operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return Succeeded(ToResponse(operation));
     }
 

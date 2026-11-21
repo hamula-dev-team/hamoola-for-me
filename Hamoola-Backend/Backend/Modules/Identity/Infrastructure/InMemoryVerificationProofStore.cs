@@ -15,6 +15,30 @@ public sealed class InMemoryVerificationProofStore : IVerificationProofStore
         return new SemaphoreLease(_mutex);
     }
 
+    public Task<VerificationProofRecord?> FindByDigestAsync(string digest, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByDigest(digest));
+
+    public Task<VerificationProofRecord?> FindByRegistrationBindingAsync(Guid registrationBindingId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByRegistrationBinding(registrationBindingId));
+
+    public Task CreateAsync(VerificationProofRecord proof, CancellationToken cancellationToken = default)
+    {
+        Create(proof);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(VerificationProofRecord proof, CancellationToken cancellationToken = default)
+    {
+        Save(proof);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+    {
+        RemoveExpired(nowUtc);
+        return Task.CompletedTask;
+    }
+
     public VerificationProofRecord? FindByDigest(string digest) => _byDigest.GetValueOrDefault(digest);
 
     public VerificationProofRecord? FindByRegistrationBinding(Guid registrationBindingId) =>

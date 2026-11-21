@@ -93,7 +93,7 @@ public static class IdentityModuleExtensions
 
                         var sessionStore = context.HttpContext.RequestServices.GetRequiredService<IIdentitySessionStore>();
                         var timeProvider = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
-                        if (!sessionStore.IsSessionActive(sessionId, userId, timeProvider.GetUtcNow()))
+                        if (!await sessionStore.IsSessionActiveAsync(sessionId, userId, timeProvider.GetUtcNow()))
                         {
                             context.Fail("The authenticated session is no longer active.");
                             return;

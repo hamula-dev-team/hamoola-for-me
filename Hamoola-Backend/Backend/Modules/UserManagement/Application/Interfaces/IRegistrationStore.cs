@@ -5,13 +5,16 @@ namespace Hamoola.UserManagement.Application.Interfaces;
 public interface IRegistrationStore
 {
     ValueTask<IAsyncDisposable> AcquireLockAsync(CancellationToken cancellationToken);
-    RegistrationOperation? FindByIdempotencyKey(Guid key, DateTimeOffset nowUtc);
-    RegistrationOperation? FindOperationByRegistrationBindingId(Guid registrationBindingId);
+    Task<RegistrationOperation?> FindByIdempotencyKeyAsync(Guid key, DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
+    Task<RegistrationOperation?> FindOperationByRegistrationBindingIdAsync(Guid registrationBindingId, CancellationToken cancellationToken = default);
+    Task<RegistrationProcess?> FindProcessAsync(Guid registrationBindingId, CancellationToken cancellationToken = default);
+    Task CreateAsync(RegistrationOperation operation, CancellationToken cancellationToken = default);
+    Task SaveAsync(RegistrationOperation operation, CancellationToken cancellationToken = default);
+    Task<int> CleanupExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RegistrationOperation>> GetExpiredPendingRegistrationsAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RegistrationOperation>> GetPendingRetryOperationsAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
+    Task<IReadOnlyCollection<RegistrationOperation>> GetAllOperationsAsync(CancellationToken cancellationToken = default);
     IReadOnlyCollection<RegistrationOperation> GetAllOperations();
-    void CleanupExpired(DateTimeOffset nowUtc);
-    void Create(RegistrationOperation operation);
-    RegistrationProcess? FindProcess(Guid registrationBindingId);
-    void Save(RegistrationOperation operation);
 }
 
 public sealed class RegistrationOperation
