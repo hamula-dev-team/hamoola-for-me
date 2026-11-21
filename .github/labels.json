@@ -1,0 +1,152 @@
+[
+  {
+    "name": "type:feature",
+    "color": "0e8a16",
+    "description": "ميزة جديدة أو متطلب وظيفي"
+  },
+  {
+    "name": "type:bug",
+    "color": "d93f0b",
+    "description": "إصلاح خلل برمجي أو سلوك غير متوقع"
+  },
+  {
+    "name": "type:task",
+    "color": "1d76db",
+    "description": "مهمة تقنية أو بنية تحتية أو إعدادات"
+  },
+  {
+    "name": "type:refactor",
+    "color": "fbca04",
+    "description": "تحسين جودة الكود وهيكلته ومبادئ SOLID"
+  },
+  {
+    "name": "type:docs",
+    "color": "0075ca",
+    "description": "تحديث أو إنشاء أدلة وتوثيق معماري"
+  },
+  {
+    "name": "type:test",
+    "color": "c2e0c6",
+    "description": "إضافة أو تحسين اختبارات آلية"
+  },
+  {
+    "name": "type:chore",
+    "color": "d4c5f9",
+    "description": "صيانة روتينية أو تحديث حزم وأدوات"
+  },
+  {
+    "name": "scope:identity",
+    "color": "5319e7",
+    "description": "موديول الهوية والمصادقة وجلسات المستخدمين"
+  },
+  {
+    "name": "scope:user-management",
+    "color": "0052cc",
+    "description": "موديول إدارة المستخدمين والملفات والتحقق"
+  },
+  {
+    "name": "scope:administration",
+    "color": "bfd4f2",
+    "description": "موديول لوحة الإدارة وسجلات التدقيق والإعدادات"
+  },
+  {
+    "name": "scope:mobile",
+    "color": "e99695",
+    "description": "تطبيق الموبايل (Flutter)"
+  },
+  {
+    "name": "scope:admin-web",
+    "color": "f9d0c4",
+    "description": "لوحة تحكم الويب للمشرفين (React)"
+  },
+  {
+    "name": "scope:office-web",
+    "color": "fef2c0",
+    "description": "بوابة مكاتب النقل (React)"
+  },
+  {
+    "name": "scope:cross-cutting",
+    "color": "c5def5",
+    "description": "الخدمات والمكونات المشتركة (BuildingBlocks)"
+  },
+  {
+    "name": "scope:devops",
+    "color": "bfdadc",
+    "description": "إدارة المستودعات وCI/CD وتكامل Subtree"
+  },
+  {
+    "name": "priority:P0-critical",
+    "color": "b60205",
+    "description": "حرج: خلل أمني، توقف خدمة، أو عائق لإطلاق الإصدار"
+  },
+  {
+    "name": "priority:P1-high",
+    "color": "d93f0b",
+    "description": "مهم: ميزة أساسية أو متطلب ذو أولوية عليا"
+  },
+  {
+    "name": "priority:P2-medium",
+    "color": "fbca04",
+    "description": "متوسط: مهمة تطويرية قياسية ضمن الـ Sprint"
+  },
+  {
+    "name": "priority:P3-low",
+    "color": "0e8a16",
+    "description": "منخفض: تحسين طفيف أو تجميلي أو مستقبلي"
+  },
+  {
+    "name": "status:backlog",
+    "color": "ededed",
+    "description": "في قائمة الانتظار للمراجعة والتخطيط"
+  },
+  {
+    "name": "status:ready",
+    "color": "c2e0c6",
+    "description": "مستوفية لشروط الجاهزية (DoR) وجاهزة للبدء"
+  },
+  {
+    "name": "status:in-progress",
+    "color": "bfd4f2",
+    "description": "قيد التنفيذ والتطوير الفعلي"
+  },
+  {
+    "name": "status:in-review",
+    "color": "fef2c0",
+    "description": "في مرحلة المراجعة البرمجية والتحقق (QA / Review)"
+  },
+  {
+    "name": "status:blocked",
+    "color": "e11d21",
+    "description": "متوقفة لوجود عائق خارجي أو قرار يتطلب الموافقة"
+  },
+  {
+    "name": "status:done",
+    "color": "0e8a16",
+    "description": "مكتملة ومختبرة ومطابقة لتعريف الاكتمال (DoD)"
+  },
+  {
+    "name": "size:XS",
+    "color": "ededed",
+    "description": "جهد صغير جداً: 1 نقطة (< ساعتين)"
+  },
+  {
+    "name": "size:S",
+    "color": "c2e0c6",
+    "description": "جهد صغير: 2 نقطة (~ نصف يوم)"
+  },
+  {
+    "name": "size:M",
+    "color": "bfd4f2",
+    "description": "جهد متوسط: 3 نقاط (~ يوم كامل)"
+  },
+  {
+    "name": "size:L",
+    "color": "fef2c0",
+    "description": "جهد كبير: 5 نقاط (~ 2-3 أيام)"
+  },
+  {
+    "name": "size:XL",
+    "color": "f9d0c4",
+    "description": "جهد كبير جداً: 8 نقاط (~ أسبوع / مركب)"
+  }
+]
