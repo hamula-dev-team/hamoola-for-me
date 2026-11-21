@@ -353,8 +353,25 @@ public sealed class ProfileVerificationApplicationService(
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.IssuingOffice), "CommercialRegistryData.IssuingOffice");
             Require(missing, commercial?.RegistrationDate is not null, "CommercialRegistryData.RegistrationDate");
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.RegisteredAddress), "CommercialRegistryData.RegisteredAddress");
-            Require(missing, HasDocument(userId, commercial?.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront), "Documents.CommercialRegistryFront");
-            Require(missing, HasDocument(userId, commercial?.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack), "Documents.CommercialRegistryBack");
+            var hasFront = HasDocument(userId, commercial?.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront);
+            var hasBack = HasDocument(userId, commercial?.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack);
+            var hasPdf = HasDocument(userId, commercial?.RegistryPdfDocumentId, ProfileDocumentType.CommercialRegistryPdf);
+
+            if (!hasPdf)
+            {
+                if (hasFront && !hasBack)
+                {
+                    missing.Add("Documents.CommercialRegistryBack");
+                }
+                else if (!hasFront && hasBack)
+                {
+                    missing.Add("Documents.CommercialRegistryFront");
+                }
+                else if (!hasFront && !hasBack)
+                {
+                    missing.Add("Documents.CommercialRegistryDocument");
+                }
+            }
             Require(missing, commercial?.ApplicantIsRegisteredOwnerOrManager is not null, "CommercialRegistryData.ApplicantIsRegisteredOwnerOrManager");
 
             if (commercial?.ApplicantIsRegisteredOwnerOrManager == false)
@@ -497,9 +514,9 @@ public sealed class ProfileVerificationApplicationService(
                 new("RepresentativeData.IdentityDocumentNumber", false, true)
             ]);
             documents.AddRange([
-                new("CommercialRegistryFront", true),
-                new("CommercialRegistryBack", true),
-                new("CommercialRegistryPdf", false),
+                new("CommercialRegistryFront", false, true),
+                new("CommercialRegistryBack", false, true),
+                new("CommercialRegistryPdf", false, true),
                 new("TaxCard", false, true),
                 new("RepresentativeAuthorization", false, true)
             ]);

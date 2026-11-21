@@ -3,29 +3,29 @@ using System.ComponentModel.DataAnnotations;
 namespace Hamoola.Identity.Application;
 
 public sealed record ChangePasswordRequest(
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string CurrentPassword,
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string NewPassword,
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string ConfirmNewPassword);
 
 public sealed record StartPasswordRecoveryRequest(
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string PhoneNumber);
 
 public sealed record VerifyPasswordRecoveryRequest(
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     Guid RecoveryRequestId,
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string Otp);
 
 public sealed record CompletePasswordRecoveryRequest(
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string RecoveryToken,
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string NewPassword,
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string ConfirmNewPassword);
 
 public sealed record PasswordRecoveryStartResponse(

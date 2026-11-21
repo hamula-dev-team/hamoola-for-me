@@ -151,6 +151,155 @@ public sealed class ProfileVerificationTests
         Assert.Contains(history.Value.History, item => item.ActorUserId == reviewerId);
     }
 
+    [Fact]
+    public async Task CommercialRegistry_ValidPdfOnly_SubmitsSuccessfully()
+    {
+        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var pdfId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryPdf);
+        await fixture.AddCompleteCommercialProfileAsync(pdfId: pdfId);
+
+        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(VerificationStatus.Submitted, result.Value!.Status);
+        Assert.Equal(1, result.Value.SubmissionNumber);
+    }
+
+    [Fact]
+    public async Task CommercialRegistry_FrontAndBackImages_SubmitsSuccessfully()
+    {
+        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var frontId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryFront);
+        var backId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryBack);
+        await fixture.AddCompleteCommercialProfileAsync(frontId: frontId, backId: backId);
+
+        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(VerificationStatus.Submitted, result.Value!.Status);
+    }
+
+    [Fact]
+    public async Task CommercialRegistry_FrontOnly_Fails()
+    {
+        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var frontId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryFront);
+        await fixture.AddCompleteCommercialProfileAsync(frontId: frontId);
+
+        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, result.Failure);
+        Assert.Contains("Documents.CommercialRegistryBack", result.MissingFields!);
+    }
+
+    [Fact]
+    public async Task CommercialRegistry_BackOnly_Fails()
+    {
+        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var backId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryBack);
+        await fixture.AddCompleteCommercialProfileAsync(backId: backId);
+
+        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, result.Failure);
+        Assert.Contains("Documents.CommercialRegistryFront", result.MissingFields!);
+    }
+
+    [Fact]
+    public async Task CommercialRegistry_NoDocument_Fails()
+    {
+        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        await fixture.AddCompleteCommercialProfileAsync();
+
+        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, result.Failure);
+        Assert.Contains("Documents.CommercialRegistryDocument", result.MissingFields!);
+    }
+
+    [Fact]
+    public async Task CommercialRegistry_InvalidOrUnownedPdf_Fails()
+    {
+        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var otherFixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var otherUserPdfId = await otherFixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryPdf);
+
+        // 1. Profile update rejects non-existent Guid
+        var nonExistentUpdate = await fixture.UpdateCommercialProfileAsync(pdfId: Guid.NewGuid());
+        Assert.False(nonExistentUpdate.Succeeded);
+        Assert.Equal(ProfileOperationFailure.DocumentNotFound, nonExistentUpdate.Failure);
+
+        // 2. Profile update rejects document owned by another user
+        var unownedUpdate = await fixture.UpdateCommercialProfileAsync(pdfId: otherUserPdfId);
+        Assert.False(unownedUpdate.Succeeded);
+        Assert.Equal(ProfileOperationFailure.DocumentNotFound, unownedUpdate.Failure);
+
+        // 3. Verification submission independently verifies ownership and fails if document is unowned
+        await fixture.AddCompleteCommercialProfileAsync();
+        fixture.SetCommercialRegistryDataDirectly(new CommercialRegistryData
+        {
+            BusinessName = "Hamoola Logistics LLC",
+            RegistrationNumber = "CR-100200",
+            LegalForm = "LLC",
+            BusinessActivity = "Freight Transport",
+            IssuingOffice = "Ministry of Trade",
+            RegistrationDate = new DateOnly(2022, 5, 10),
+            RegisteredAddress = "Main Boulevard, Sanaa",
+            ApplicantIsRegisteredOwnerOrManager = true,
+            RegistryPdfDocumentId = otherUserPdfId
+        });
+
+        var unownedSubmitResult = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
+        Assert.False(unownedSubmitResult.Succeeded);
+        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, unownedSubmitResult.Failure);
+        Assert.Contains("Documents.CommercialRegistryDocument", unownedSubmitResult.MissingFields!);
+    }
+
+    [Fact]
+    public async Task IndividualAndDriverProfiles_RemainUnaffected()
+    {
+        // 1. Individual
+        var individualFixture = new ProfileFixture(UserProfileType.IndividualRequester);
+        await individualFixture.AddCompleteIndividualIdentityAsync();
+        var individualResult = await individualFixture.Verifications.SubmitAsync(individualFixture.UserId, CancellationToken.None);
+
+        Assert.True(individualResult.Succeeded);
+        Assert.Equal(VerificationStatus.Submitted, individualResult.Value!.Status);
+
+        // 2. Driver
+        var driverFixture = new ProfileFixture(UserProfileType.Driver);
+        await driverFixture.AddCompleteDriverProfileAsync();
+        var driverResult = await driverFixture.Verifications.SubmitAsync(driverFixture.UserId, CancellationToken.None);
+
+        Assert.True(driverResult.Succeeded);
+        Assert.Equal(VerificationStatus.Submitted, driverResult.Value!.Status);
+    }
+
+    [Fact]
+    public async Task GetRequirements_CommercialRequester_MarksRegistryDocumentsAsConditional()
+    {
+        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var requirements = await fixture.Verifications.GetRequirementsAsync(fixture.UserId, CancellationToken.None);
+
+        Assert.True(requirements.Succeeded);
+        Assert.True(requirements.Value!.VerificationSupported);
+
+        var docs = requirements.Value.Documents;
+        var frontDoc = Assert.Single(docs, d => d.Code == "CommercialRegistryFront");
+        var backDoc = Assert.Single(docs, d => d.Code == "CommercialRegistryBack");
+        var pdfDoc = Assert.Single(docs, d => d.Code == "CommercialRegistryPdf");
+
+        Assert.False(frontDoc.Required);
+        Assert.True(frontDoc.Conditional);
+        Assert.False(backDoc.Required);
+        Assert.True(backDoc.Conditional);
+        Assert.False(pdfDoc.Required);
+        Assert.True(pdfDoc.Conditional);
+    }
+
     private static byte[] ValidPng(int length = 8) =>
         [137, 80, 78, 71, 13, 10, 26, 10, .. new byte[Math.Max(0, length - 8)]];
 
@@ -234,11 +383,21 @@ public sealed class ProfileVerificationTests
         public UserProfileApplicationService Profiles { get; }
         public ProfileVerificationApplicationService Verifications { get; }
 
+        public async Task<Guid> UploadDocumentAsync(ProfileDocumentType type, byte[]? content = null)
+        {
+            var isPdf = type == ProfileDocumentType.CommercialRegistryPdf;
+            var bytes = content ?? (isPdf ? ValidPdf() : ValidPng());
+            var extension = isPdf ? "pdf" : "png";
+            var result = await Profiles.UploadDocumentAsync(UserId, type, $"{type}.{extension}", bytes, CancellationToken.None);
+            Assert.True(result.Succeeded);
+            return result.Value!.Document.Id;
+        }
+
         public async Task AddCompleteIndividualIdentityAsync()
         {
-            var personalPhoto = await Upload(ProfileDocumentType.PersonalPhoto);
-            var identityFront = await Upload(ProfileDocumentType.IdentityFront);
-            var identityBack = await Upload(ProfileDocumentType.IdentityBack);
+            var personalPhoto = await UploadDocumentAsync(ProfileDocumentType.PersonalPhoto);
+            var identityFront = await UploadDocumentAsync(ProfileDocumentType.IdentityFront);
+            var identityBack = await UploadDocumentAsync(ProfileDocumentType.IdentityBack);
             var request = IndividualProfileRequest("Test User") with
             {
                 IdentityData = new IdentityProfileData
@@ -253,6 +412,123 @@ public sealed class ProfileVerificationTests
                     IdentityBackDocumentId = identityBack
                 }
             };
+            var update = await Profiles.UpdateMyProfileAsync(UserId, request, CancellationToken.None);
+            Assert.True(update.Succeeded);
+        }
+
+        public async Task<ProfileOperationResult<UserProfileView>> UpdateCommercialProfileAsync(Guid? frontId = null, Guid? backId = null, Guid? pdfId = null)
+        {
+            var personalPhoto = await UploadDocumentAsync(ProfileDocumentType.PersonalPhoto);
+            var identityFront = await UploadDocumentAsync(ProfileDocumentType.IdentityFront);
+            var identityBack = await UploadDocumentAsync(ProfileDocumentType.IdentityBack);
+
+            var request = new UpdateMyProfileRequest(
+                "Commercial Representative",
+                new IdentityProfileData
+                {
+                    FullName = "Commercial Representative",
+                    DocumentType = IdentityDocumentType.NationalId,
+                    Nationality = "Yemeni",
+                    DocumentNumber = "001234567",
+                    IssuingAuthority = "Civil Registry",
+                    PersonalPhotoDocumentId = personalPhoto,
+                    IdentityFrontDocumentId = identityFront,
+                    IdentityBackDocumentId = identityBack
+                },
+                new CommercialRegistryData
+                {
+                    BusinessName = "Hamoola Logistics LLC",
+                    RegistrationNumber = "CR-100200",
+                    LegalForm = "LLC",
+                    BusinessActivity = "Freight Transport",
+                    IssuingOffice = "Ministry of Trade",
+                    RegistrationDate = new DateOnly(2022, 5, 10),
+                    RegisteredAddress = "Main Boulevard, Sanaa",
+                    ApplicantIsRegisteredOwnerOrManager = true,
+                    RegistryFrontDocumentId = frontId,
+                    RegistryBackDocumentId = backId,
+                    RegistryPdfDocumentId = pdfId
+                },
+                null,
+                null,
+                null);
+
+            return await Profiles.UpdateMyProfileAsync(UserId, request, CancellationToken.None);
+        }
+
+        public async Task AddCompleteCommercialProfileAsync(Guid? frontId = null, Guid? backId = null, Guid? pdfId = null)
+        {
+            var update = await UpdateCommercialProfileAsync(frontId, backId, pdfId);
+            Assert.True(update.Succeeded);
+        }
+
+        public void SetCommercialRegistryDataDirectly(CommercialRegistryData registryData)
+        {
+            var commercial = _commercialStore.FindByUserProfileId(ProfileId);
+            if (commercial is not null)
+            {
+                var updated = new CommercialRequesterProfile(commercial.UserProfileId)
+                {
+                    RegistryData = registryData,
+                    RepresentativeData = commercial.RepresentativeData
+                };
+                _commercialStore.TryUpdate(updated);
+            }
+        }
+
+        public async Task AddCompleteDriverProfileAsync()
+        {
+            var personalPhoto = await UploadDocumentAsync(ProfileDocumentType.PersonalPhoto);
+            var identityFront = await UploadDocumentAsync(ProfileDocumentType.IdentityFront);
+            var identityBack = await UploadDocumentAsync(ProfileDocumentType.IdentityBack);
+            var licenseFront = await UploadDocumentAsync(ProfileDocumentType.DriverLicenseFront);
+            var licenseBack = await UploadDocumentAsync(ProfileDocumentType.DriverLicenseBack);
+            var vehicleFront = await UploadDocumentAsync(ProfileDocumentType.VehicleFront);
+            var vehicleBack = await UploadDocumentAsync(ProfileDocumentType.VehicleBack);
+            var vehicleSide = await UploadDocumentAsync(ProfileDocumentType.VehicleSide);
+            var vehiclePlate = await UploadDocumentAsync(ProfileDocumentType.VehiclePlate);
+
+            var request = new UpdateMyProfileRequest(
+                "Driver User",
+                new IdentityProfileData
+                {
+                    FullName = "Driver User",
+                    DocumentType = IdentityDocumentType.NationalId,
+                    Nationality = "Yemeni",
+                    DocumentNumber = "009876543",
+                    IssuingAuthority = "Civil Registry",
+                    PersonalPhotoDocumentId = personalPhoto,
+                    IdentityFrontDocumentId = identityFront,
+                    IdentityBackDocumentId = identityBack
+                },
+                null,
+                null,
+                new DriverLicenseData
+                {
+                    LicenseNumber = "DL-554433",
+                    Category = "Heavy",
+                    IssuingAuthority = "Traffic Police",
+                    IssueDate = new DateOnly(2020, 1, 1),
+                    ExpiryDate = new DateOnly(2030, 1, 1),
+                    FrontDocumentId = licenseFront,
+                    BackDocumentId = licenseBack
+                },
+                new DriverVehicleData
+                {
+                    VehicleType = "Truck",
+                    Category = "Commercial",
+                    Manufacturer = "Mercedes",
+                    Model = "Actros",
+                    Year = 2021,
+                    PlateNumber = "YE-12345",
+                    Color = "White",
+                    BodyType = "Flatbed",
+                    FrontDocumentId = vehicleFront,
+                    BackDocumentId = vehicleBack,
+                    SideDocumentId = vehicleSide,
+                    PlateDocumentId = vehiclePlate
+                });
+
             var update = await Profiles.UpdateMyProfileAsync(UserId, request, CancellationToken.None);
             Assert.True(update.Succeeded);
         }
@@ -276,11 +552,6 @@ public sealed class ProfileVerificationTests
                 null,
                 null);
 
-        private async Task<Guid> Upload(ProfileDocumentType type)
-        {
-            var result = await Profiles.UploadDocumentAsync(UserId, type, $"{type}.png", ValidPng(), CancellationToken.None);
-            Assert.True(result.Succeeded);
-            return result.Value!.Document.Id;
-        }
+        private Task<Guid> Upload(ProfileDocumentType type) => UploadDocumentAsync(type);
     }
 }
