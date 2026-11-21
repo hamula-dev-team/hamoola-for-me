@@ -1,54 +1,33 @@
-# استراتيجية فروع مستودع الباك إند — Backend Git Branching Strategy
+# استراتيجية الفروع لمستودع الباك إند — Backend Git Branching Strategy
 
 ---
 
-## 1. شجرة الفروع المعتمدة
+## 1. هيكلية الفروع المعتمدة
 
 ```text
-main (النسخة المستقرة والمعتمدة للإنتاج)
+main (النسخة المستقرة المعتمدة للباك إند)
 │
-├── module/identity
-│   ├── feature/identity/session-management
-│   └── feature/identity/account-security
+├── module/identity (فرع موديول الهوية والمصادقة)
+│   ├── feature/identity/issue-X-<description>
+│   └── bugfix/identity/issue-X-<description>
 │
-├── module/user-management
-│   ├── feature/user-management/user-registration
-│   └── feature/user-management/profile-verification
+├── module/user-management (فرع موديول المستخدمين والملفات والتحقق)
+│   ├── feature/user-management/issue-X-<description>
+│   └── bugfix/user-management/issue-X-<description>
 │
-└── module/administration
-    ├── feature/administration/audit-logs
-    └── feature/administration/system-status
+└── module/administration (فرع موديول لوحة الإدارة وسجلات التدقيق)
+    ├── feature/administration/issue-X-<description>
+    └── bugfix/administration/issue-X-<description>
 ```
 
 ---
 
-## 2. قواعد الفروع الصارمة
+## 2. قواعد الفروع والتسمية
 
-1. **`main`:** هو الفرع المستقر الوحيد. يحتوي على كود تم اختباره بنسبة 100%، ويطابق ما تم اعتماده ورفعه إلى GitHub. لا يُنفذ أي Commit مباشر عليه.
-2. **فروع الموديولات (`module/{module-name}`):**
-   - تنطلق دائماً من `main`.
-   - تمثل بيئة التكامل لميزات الموديول قيد التطوير.
-   - لا تدمج في `main` إلا بعد اكتمال الموديول بالكامل واختبار التكامل الشامل.
-3. **فروع الميزات (`feature/{module-name}/{feature-name}`):**
-   - تنطلق دائماً من فرع الموديول المطابق (`module/{module-name}`).
-   - تركّز على مسؤولية وظيفية محددة ومحصورة.
-   - تدمج في فرع الموديول فقط عبر Merge Commit (بدون Fast-Forward أو Squash للحفاظ على السجل).
-4. **الفروع المشتركة للبنية التحتية (`feature/backend/shared-infrastructure/{name}`):**
-   - إذا تطلبت ميزة تعديلاً مشتركاً على `BuildingBlocks` أو `Hamoola.API` يؤثر في أكثر من موديول، يُنشأ لها فرع ميزة مشترك ينطلق من `main` ويُختبر بعناية ويدمج في `main` مع تحديث فروع الموديولات المفتوحة.
-5. **ممنوعات مطلقة:**
-   - ❌ لا نستخدم فرع `develop`.
-   - ❌ لا نستخدم `git push --force`.
-   - ❌ لا نحذف فروع الـ Features أو Modules بعد دمجها.
-   - ❌ لا ندمج كوداً غير مختبر أو يكسر الـ Build.
-   - ❌ لا ننشئ فروع موديولات وهمية مثل `module/backend-foundation`.
-
----
-
-## 3. آلية التكامل مع المستودع الرئيسي (`HamoolaProject`)
-
-يرتبط هذا المستودع بالمستودع الرئيسي (`HamoolaProject`) كـ **Git Submodule**:
-1. عند اكتمال ميزات الموديول واختبارها في `Hamoola-Backend`، تُدمج في فرع `main`.
-2. يتم رفع التحديث إلى GitHub: `git push origin main`.
-3. في المستودع الرئيسي (`HamoolaProject`)، يُدار تكامل هذا المستودع حصراً عبر فرع مخصص اسمه:  
-   `Hamoola/Backend`  
-   حيث يتم تحديث مؤشر الـ Submodule فيه إلى الـ Commit المستقر الجديد، وإجراء اختبارات التكامل الشاملة للمنصة، ثم دمج `Hamoola/Backend` في `main` الخاص بـ `HamoolaProject`.
+1. **الفرع الأساسي:** `main` (يُمنع الـ Commit المباشر عليه).
+2. **فروع الموديولات:** دائمة وتستقبل الميزات التابعة لها فقط.
+3. **فروع الميزات والإصلاحات:** مؤقتة وتُحذف بعد الدمج، وتتبع النمط:
+   - `feature/<module>/issue-<id>-<name>`
+   - `bugfix/<module>/issue-<id>-<name>`
+4. **الدمج:** بـ Merge Commit (`--no-ff`) دون Fast-Forward.
+5. **المزامنة:** يتم سحب `main` إلى المستودع الرئيسي `HamoolaProject` عبر فرع `Hamoola/Backend` باستخدام Git Subtree.
