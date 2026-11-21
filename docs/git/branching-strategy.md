@@ -41,3 +41,14 @@ main (النسخة المستقرة والمعتمدة للإنتاج)
    - ❌ لا نحذف فروع الـ Features أو Modules بعد دمجها.
    - ❌ لا ندمج كوداً غير مختبر أو يكسر الـ Build.
    - ❌ لا ننشئ فروع موديولات وهمية مثل `module/backend-foundation`.
+
+---
+
+## 3. آلية التكامل مع المستودع الرئيسي (`HamoolaProject`)
+
+يرتبط هذا المستودع بالمستودع الرئيسي (`HamoolaProject`) كـ **Git Submodule**:
+1. عند اكتمال ميزات الموديول واختبارها في `Hamoola-Backend`، تُدمج في فرع `main`.
+2. يتم رفع التحديث إلى GitHub: `git push origin main`.
+3. في المستودع الرئيسي (`HamoolaProject`)، يُدار تكامل هذا المستودع حصراً عبر فرع مخصص اسمه:  
+   `Hamoola/Backend`  
+   حيث يتم تحديث مؤشر الـ Submodule فيه إلى الـ Commit المستقر الجديد، وإجراء اختبارات التكامل الشاملة للمنصة، ثم دمج `Hamoola/Backend` في `main` الخاص بـ `HamoolaProject`.

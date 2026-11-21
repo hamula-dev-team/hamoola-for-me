@@ -60,10 +60,11 @@ git push origin module/identity
 ```
 *(ملاحظة: لا تحذف فرع `feature/identity/my-feature-name` بعد الدمج للحفاظ على السجل).*
 
-### الخطوة 7: دمج الموديول في `main`
+### الخطوة 7: دمج الموديول في `main` وتحديث المستودع الرئيسي
 يتم هذا الإجراء فقط بعد اكتمال جميع ميزات الموديول واختبار التكامل الشامل بين الموديولات:
 ```powershell
 git checkout main
 git merge module/identity --no-ff -m "release: merge module/identity into main"
 git push origin main
 ```
+ثم في المستودع الرئيسي (`HamoolaProject`)، يتم تحديث فرع `Hamoola/Backend` ليرتبط بالـ Commit الجديد.
