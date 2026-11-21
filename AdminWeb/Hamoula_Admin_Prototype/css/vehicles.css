@@ -1,0 +1,322 @@
+/* ==========================================================================
+   HAMOULA PLATFORM ADMIN DASHBOARD — VEHICLE TYPES (أنواع المركبات)
+   Screen 04: Master Reference Data for Authorized Vehicle Classifications
+   Desktop First — RTL — Styled with Hamoula Design Tokens
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. ترويسة صفحة أنواع المركبات (Vehicle Types Header)
+   -------------------------------------------------------------------------- */
+.vehicles-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.vehicles-title-area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vehicles-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vehicles-main-title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-black);
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.vehicles-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--brand-primary);
+  background-color: var(--brand-primary-light);
+  padding: 3px 12px;
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-bold);
+  border: 1px solid rgba(217, 119, 6, 0.2);
+}
+
+.vehicles-subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.vehicles-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   2. بطاقة البحث والتصفية (Vehicle Types Filters)
+   -------------------------------------------------------------------------- */
+.vehicles-filter-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-xs);
+}
+
+.vehicles-filter-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.2fr 1.5fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+@media (max-width: 1200px) {
+  .vehicles-filter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. بطاقات المؤشرات الثلاث (Quick Metric Cards)
+   -------------------------------------------------------------------------- */
+.vehicles-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.vehicles-metric-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--shadow-xs);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.vehicles-metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.vehicles-metric-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vehicles-metric-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.vehicles-metric-val {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-black);
+  color: var(--text-primary);
+  line-height: 1.1;
+  font-family: monospace;
+}
+
+.vehicles-metric-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vehicles-metric-icon-box.total {
+  background-color: var(--brand-primary-light);
+  color: var(--brand-primary);
+}
+
+.vehicles-metric-icon-box.active {
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.vehicles-metric-icon-box.inactive {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+}
+
+/* --------------------------------------------------------------------------
+   4. جدول أنواع المركبات (Vehicles Data Table Card)
+   -------------------------------------------------------------------------- */
+.vehicles-table-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+  margin-bottom: 24px;
+}
+
+.vehicle-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vehicle-name-title {
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.vehicle-name-code {
+  font-size: var(--font-size-2xs);
+  color: var(--text-light);
+  font-family: monospace;
+}
+
+.vehicle-category-tag {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 8px;
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+}
+
+.vehicle-desc-cell {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  max-width: 320px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vehicle-date-cell {
+  font-family: monospace;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.vehicle-actions-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* حالة المركبة: نشطة / غير نشطة */
+.vehicle-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.vehicle-status-badge.active {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
+}
+
+.vehicle-status-badge.inactive {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+}
+
+.vehicle-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.vehicle-status-badge.active .vehicle-status-dot {
+  background-color: var(--color-success);
+}
+
+.vehicle-status-badge.inactive .vehicle-status-dot {
+  background-color: var(--text-light);
+}
+
+/* --------------------------------------------------------------------------
+   5. نافذة تفاصيل نوع المركبة (Details Modal)
+   -------------------------------------------------------------------------- */
+.vehicle-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.vehicle-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vehicle-detail-item.full-width {
+  grid-column: span 2;
+}
+
+.vehicle-detail-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.vehicle-detail-value {
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.vehicle-detail-desc-box {
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* --------------------------------------------------------------------------
+   6. الهياكل العظمية والتأثيرات (Loading Skeletons)
+   -------------------------------------------------------------------------- */
+.vehicles-skeleton-row td {
+  padding: 16px 14px;
+}
+
+.vehicles-skeleton-bar {
+  height: 14px;
+  background: linear-gradient(90deg, var(--bg-surface-subtle) 25%, var(--border-color) 50%, var(--bg-surface-subtle) 75%);
+  background-size: 200% 100%;
+  animation: skeletonPulse 1.5s infinite;
+  border-radius: var(--radius-xs);
+}
+
+[data-theme="dark"] .vehicle-category-tag {
+  background-color: var(--bg-surface-active);
+}

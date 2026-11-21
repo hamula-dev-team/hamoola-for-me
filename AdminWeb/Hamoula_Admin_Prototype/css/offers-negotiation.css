@@ -1,0 +1,865 @@
+/**
+ * ==============================================================================
+ * HAMOULA PLATFORM ADMIN DASHBOARD — OFFERS & NEGOTIATION (العروض والتفاوض)
+ * Screen 09: Live Operational Offers Lifecycle, Dual-Track Negotiation & Assignment
+ * Desktop First — RTL — Theme Aware (Light/Dark)
+ * ==============================================================================
+ */
+
+/* --------------------------------------------------------------------------
+   1. ترويسة الصفحة والبطاقات الإحصائية (Header & 5 KPI Cards)
+   -------------------------------------------------------------------------- */
+.offers-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--spacing-xl);
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+}
+
+.offers-title-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.offers-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.offers-page-title {
+  font-size: var(--font-size-2xl);
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.offers-count-badge {
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(13, 148, 136, 0.2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.offers-page-desc {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  max-width: 680px;
+  line-height: 1.6;
+}
+
+.offers-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  flex-wrap: wrap;
+}
+
+/* بطاقات الـ KPIs الخمسة */
+.offers-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-xl);
+}
+
+@media (max-width: 1200px) {
+  .offers-kpi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .offers-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.offers-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-normal);
+  position: relative;
+  overflow: hidden;
+}
+
+.offers-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+}
+
+.offers-kpi-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 4px;
+  height: 100%;
+  background: transparent;
+}
+
+.offers-kpi-card.kpi-total::after { background: var(--color-info); }
+.offers-kpi-card.kpi-new::after { background: #3b82f6; }
+.offers-kpi-card.kpi-awaiting::after { background: var(--color-warning); }
+.offers-kpi-card.kpi-accepted::after { background: var(--color-success); }
+.offers-kpi-card.kpi-rejected::after { background: var(--color-error); }
+
+.offers-kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.offers-kpi-label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.offers-kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.offers-kpi-card.kpi-total .offers-kpi-icon { background: var(--color-info-bg); color: var(--color-info-text); }
+.offers-kpi-card.kpi-new .offers-kpi-icon { background: rgba(59, 130, 246, 0.12); color: #2563eb; }
+.offers-kpi-card.kpi-awaiting .offers-kpi-icon { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.offers-kpi-card.kpi-accepted .offers-kpi-icon { background: var(--color-success-bg); color: var(--color-success-text); }
+.offers-kpi-card.kpi-rejected .offers-kpi-icon { background: var(--color-error-bg); color: var(--color-error-text); }
+
+.offers-kpi-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.offers-kpi-subtext {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   2. شريط الفلاتر والبحث المتقدم (Filter Bar)
+   -------------------------------------------------------------------------- */
+.offers-filter-bar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  margin-bottom: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.offers-filter-row {
+  display: grid;
+  grid-template-columns: 2fr 1.1fr 1.1fr 1.1fr 1.1fr auto;
+  gap: var(--spacing-md);
+  align-items: flex-end;
+}
+
+@media (max-width: 1280px) {
+  .offers-filter-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .offers-filter-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.offers-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.offers-search-box svg {
+  position: absolute;
+  right: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.offers-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 40px 0 14px;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  transition: all var(--transition-fast);
+}
+
+.offers-search-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+  background: var(--bg-surface);
+}
+
+.offers-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.offers-filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.offers-filter-select {
+  height: 40px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.offers-filter-select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+  background: var(--bg-surface);
+}
+
+.offers-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+/* --------------------------------------------------------------------------
+   3. بطاقة وجدول العروض التشغيلي (Offers Table Card)
+   -------------------------------------------------------------------------- */
+.offers-table-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.offers-table-toolbar {
+  padding: var(--spacing-md) var(--spacing-lg);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  background: var(--bg-surface-subtle);
+}
+
+.offers-results-count {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.offers-results-count strong {
+  color: var(--text-primary);
+  font-weight: 800;
+}
+
+.offers-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.offers-quick-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.offers-quick-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.offers-quick-chip.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.offers-table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.offers-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: var(--font-size-xs);
+  min-width: 1100px;
+}
+
+.offers-table th {
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-weight: 700;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.offers-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.offers-table tbody tr {
+  transition: background var(--transition-fast);
+}
+
+.offers-table tbody tr:hover {
+  background: var(--bg-surface-hover);
+}
+
+/* أوسمة أنواع الطلبات (طلب محدد vs طلب عام) */
+.badge-track-direct {
+  background: rgba(147, 51, 234, 0.1);
+  color: #7e22ce;
+  border: 1px solid rgba(147, 51, 234, 0.25);
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-theme="dark"] .badge-track-direct {
+  background: rgba(168, 85, 247, 0.18);
+  color: #c084fc;
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+.badge-track-public {
+  background: rgba(14, 165, 233, 0.1);
+  color: #0369a1;
+  border: 1px solid rgba(14, 165, 233, 0.25);
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-theme="dark"] .badge-track-public {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+/* أوسمة حالات العروض (Offer Status Badges) */
+.offer-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.offer-status-badge.status-awaiting-offers {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+}
+
+.offer-status-badge.status-new-offer {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+}
+
+.offer-status-badge.status-awaiting-reply {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.offer-status-badge.status-accepted {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
+}
+
+.offer-status-badge.status-rejected {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  border: 1px solid var(--color-error-border);
+}
+
+.offer-status-badge.status-republished {
+  background: rgba(245, 158, 11, 0.15);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.offer-status-badge.status-assigned {
+  background: rgba(13, 148, 136, 0.15);
+  color: var(--primary);
+  border: 1px solid rgba(13, 148, 136, 0.3);
+}
+
+.offer-status-badge.status-expired {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
+  border: 1px solid rgba(100, 116, 139, 0.2);
+}
+
+.offer-status-badge.status-cancelled {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* تنسيق خلايا الجدول */
+.offers-cell-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.offers-id-link {
+  font-weight: 800;
+  color: var(--primary);
+  text-decoration: none;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.offers-id-link:hover {
+  text-decoration: underline;
+}
+
+.offers-cargo-title {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.offers-client-info, .offers-provider-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.offers-client-name, .offers-provider-name {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.offers-type-pill {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  width: fit-content;
+  font-weight: 600;
+}
+
+.pill-citizen { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+.pill-merchant { background: rgba(217, 119, 6, 0.1); color: #d97706; }
+.pill-driver { background: rgba(16, 185, 129, 0.1); color: #059669; }
+.pill-company { background: rgba(139, 92, 246, 0.1); color: #7c3aed; }
+.pill-multiple { background: rgba(14, 165, 233, 0.12); color: #0284c7; }
+
+.offers-route-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.offers-route-arrow {
+  color: var(--text-muted);
+}
+
+.offers-price-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.offers-price-val {
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.offers-price-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.offers-actions-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   4. تنسيقات النوافذ المنبثقة التفاعلية (Modals Styles)
+   -------------------------------------------------------------------------- */
+
+/* صندوق مقارنة الأسعار في الطلب المحدد */
+.price-comparison-box {
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--spacing-md);
+  flex-wrap: wrap;
+}
+
+.price-box-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.price-box-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.price-box-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.price-box-diff {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.price-diff-increase {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.price-diff-equal {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.price-diff-decrease {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+/* صندوق ملاحظات مقدم الخدمة */
+.provider-note-box {
+  background: var(--bg-app);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: var(--spacing-lg);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.provider-note-box svg {
+  color: var(--primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* شبكة كروت العروض للطلب العام (Public Request Offers Grid) */
+.public-offers-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.public-offers-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 8px;
+}
+
+.public-offers-title {
+  font-size: var(--font-size-sm);
+  font-weight: 800;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.public-offers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--spacing-md);
+}
+
+@media (max-width: 768px) {
+  .public-offers-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.offer-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  transition: all var(--transition-fast);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+}
+
+.offer-card:hover {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+}
+
+.offer-card.selected-offer {
+  border: 2px solid var(--primary);
+  background: rgba(13, 148, 136, 0.03);
+}
+
+.offer-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.offer-card-provider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.offer-card-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.offer-card-rating {
+  font-size: 11px;
+  color: #d97706;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.offer-card-price {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.offer-card-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--bg-surface-subtle);
+  padding: 8px;
+  border-radius: var(--radius-md);
+  font-size: 11px;
+}
+
+.offer-card-detail-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.offer-card-detail-label {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.offer-card-detail-val {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.offer-card-notes {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  background: var(--bg-app);
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+.offer-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* المسار الزمني للتفاوض (Negotiation Timeline) */
+.timeline-section-title {
+  font-size: var(--font-size-xs);
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: var(--spacing-sm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.negotiation-timeline {
+  position: relative;
+  padding-right: 24px;
+  margin-top: 10px;
+}
+
+.negotiation-timeline::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 8px;
+  width: 2px;
+  background: var(--border-color);
+}
+
+.timeline-step {
+  position: relative;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeline-step:last-child {
+  margin-bottom: 0;
+}
+
+.timeline-dot {
+  position: absolute;
+  right: -24px;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 2px solid var(--text-muted);
+  z-index: 2;
+}
+
+.timeline-step.completed .timeline-dot {
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
+
+.timeline-step.active .timeline-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+}
+
+.timeline-step-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.timeline-step-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.timeline-step-time {
+  font-size: 10px;
+  color: var(--text-muted);
+}

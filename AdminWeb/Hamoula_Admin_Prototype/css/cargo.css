@@ -1,0 +1,488 @@
+/* ==========================================================================
+   HAMOULA PLATFORM ADMIN DASHBOARD — CARGO MANAGEMENT (إدارة الحمولات)
+   Screen 07: Live Operational Cargo Registry Linked to Transport Operations
+   Desktop First — RTL — Styled with Hamoula Design Tokens
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. ترويسة صفحة الحمولات (Cargo Header)
+   -------------------------------------------------------------------------- */
+.cargo-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.cargo-title-area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cargo-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cargo-main-title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-black);
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.cargo-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--brand-primary);
+  background-color: var(--brand-primary-light);
+  padding: 3px 12px;
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-bold);
+  border: 1px solid rgba(217, 119, 6, 0.2);
+}
+
+.cargo-subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.cargo-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   2. بطاقات المؤشرات الأربعة (4 KPI Cards)
+   -------------------------------------------------------------------------- */
+.cargo-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1200px) {
+  .cargo-metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.cargo-metric-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--shadow-xs);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.cargo-metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.cargo-metric-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cargo-metric-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.cargo-metric-val {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-black);
+  color: var(--text-primary);
+  line-height: 1.1;
+  font-family: monospace;
+}
+
+.cargo-metric-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cargo-metric-icon-box.total {
+  background-color: var(--brand-primary-light);
+  color: var(--brand-primary);
+}
+
+.cargo-metric-icon-box.available {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
+}
+
+.cargo-metric-icon-box.in-request {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.cargo-metric-icon-box.delivered {
+  background-color: rgba(99, 102, 241, 0.1);
+  color: #4f46e5;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+[data-theme="dark"] .cargo-metric-icon-box.delivered {
+  background-color: rgba(99, 102, 241, 0.2);
+  color: #a5b4fc;
+}
+
+/* --------------------------------------------------------------------------
+   3. بطاقة البحث والتصفية (Search & Filter Card)
+   -------------------------------------------------------------------------- */
+.cargo-filter-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-xs);
+}
+
+.cargo-filter-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.1fr 1fr 1.1fr 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+@media (max-width: 1300px) {
+  .cargo-filter-grid {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .cargo-filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cargo-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   4. جدول الحمولات الرئيسي (Cargo Table)
+   -------------------------------------------------------------------------- */
+.cargo-table-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+  margin-bottom: 20px;
+}
+
+/* كود الحمولة */
+.cargo-id-badge {
+  font-family: monospace;
+  font-weight: var(--font-weight-bold);
+  color: var(--brand-primary);
+  background-color: var(--brand-primary-light);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  border: 1px solid rgba(217, 119, 6, 0.2);
+  display: inline-block;
+}
+
+/* نوع طالب الخدمة */
+.cargo-client-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cargo-client-badge.citizen {
+  background-color: rgba(59, 130, 246, 0.1);
+  color: #2563eb;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.cargo-client-badge.merchant {
+  background-color: rgba(139, 92, 246, 0.1);
+  color: #7c3aed;
+  border: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+[data-theme="dark"] .cargo-client-badge.citizen {
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .cargo-client-badge.merchant {
+  background-color: rgba(139, 92, 246, 0.2);
+  color: #c4b5fd;
+}
+
+/* نوع الحمولة */
+.cargo-type-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+/* مسار النقل (من / إلى) */
+.cargo-route-point {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.cargo-route-point svg {
+  color: var(--brand-primary);
+}
+
+/* شارات حالات الحمولة الخمس المعتمدة */
+.cargo-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+}
+
+.cargo-status-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* 1. متاحة */
+.cargo-status-badge.available {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
+}
+
+.cargo-status-badge.available::before {
+  background-color: var(--color-success);
+}
+
+/* 2. قيد طلب النقل */
+.cargo-status-badge.in-request {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.cargo-status-badge.in-request::before {
+  background-color: var(--color-warning);
+}
+
+/* 3. مرتبطة بطلب نقل */
+.cargo-status-badge.linked {
+  background-color: rgba(59, 130, 246, 0.1);
+  color: #2563eb;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.cargo-status-badge.linked::before {
+  background-color: #2563eb;
+}
+
+[data-theme="dark"] .cargo-status-badge.linked {
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}
+
+/* 4. تم نقلها */
+.cargo-status-badge.delivered {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.cargo-status-badge.delivered::before {
+  background-color: #10b981;
+}
+
+/* 5. ملغاة */
+.cargo-status-badge.cancelled {
+  background-color: var(--color-error-bg);
+  color: var(--color-error-text);
+  border: 1px solid var(--color-error-border);
+}
+
+.cargo-status-badge.cancelled::before {
+  background-color: var(--color-error);
+}
+
+/* أزرار إجراءات صف الحمولة */
+.cargo-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cargo-action-btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.cargo-action-btn:hover {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-primary);
+  border-color: var(--border-color-hover);
+}
+
+.cargo-action-btn.primary-link {
+  background-color: var(--brand-primary-light);
+  color: var(--brand-primary);
+  border-color: rgba(217, 119, 6, 0.3);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cargo-action-btn.primary-link:hover {
+  background-color: #fef3c7;
+}
+
+/* --------------------------------------------------------------------------
+   5. تفاصيل الحمولة في المودال (Cargo Details Modal / Drawer)
+   -------------------------------------------------------------------------- */
+.cargo-details-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cargo-section-card {
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.cargo-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.cargo-section-header svg {
+  color: var(--brand-primary);
+}
+
+.cargo-details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  .cargo-details-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.cargo-detail-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cargo-detail-box.full-width {
+  grid-column: 1 / -1;
+}
+
+.cargo-detail-title {
+  font-size: var(--font-size-2xs);
+  color: var(--text-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.cargo-detail-value {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   6. نافذة طلبات النقل المرتبطة (Linked Requests Modal)
+   -------------------------------------------------------------------------- */
+.cargo-req-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.cargo-req-empty {
+  text-align: center;
+  padding: 30px 20px;
+  background-color: var(--bg-surface-subtle);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.cargo-req-empty p {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  margin-bottom: 16px;
+}

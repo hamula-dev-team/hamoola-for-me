@@ -1,0 +1,729 @@
+/**
+ * ============================================================================
+ * HAMOULA PLATFORM ADMIN DASHBOARD — الرحلات (TRIPS MONITOR)
+ * Screen 10: متابعة الرحلات ومراقبة حالة التنفيذ ومسار النقل
+ * Desktop First — RTL — Theme Aware (Light/Dark)
+ * ============================================================================
+ */
+
+/* =============================================
+   1. PAGE HEADER & TITLE BAR
+   ============================================= */
+.trips-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.trips-title-area {
+  flex: 1;
+  min-width: 0;
+}
+
+.trips-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.trips-page-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.trips-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  background: rgba(13, 148, 136, 0.12);
+  color: var(--primary);
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid rgba(13, 148, 136, 0.25);
+}
+
+.trips-page-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.6;
+}
+
+.trips-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* =============================================
+   2. KPI CARDS GRID
+   ============================================= */
+.trips-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.trips-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  cursor: default;
+}
+
+.trips-kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 4px;
+  height: 100%;
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+.trips-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+
+.trips-kpi-card.kpi-total::before    { background: var(--primary); }
+.trips-kpi-card.kpi-scheduled::before { background: #6366f1; }
+.trips-kpi-card.kpi-inprogress::before { background: #3b82f6; }
+.trips-kpi-card.kpi-completed::before { background: #10b981; }
+.trips-kpi-card.kpi-delayed::before  { background: #f59e0b; }
+.trips-kpi-card.kpi-cancelled::before { background: #ef4444; }
+
+.trips-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.trips-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.trips-kpi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-total .trips-kpi-icon     { background: rgba(13, 148, 136, 0.12); color: var(--primary); }
+.kpi-scheduled .trips-kpi-icon { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+.kpi-inprogress .trips-kpi-icon { background: rgba(59, 130, 246, 0.12); color: #3b82f6; }
+.kpi-completed .trips-kpi-icon { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+.kpi-delayed .trips-kpi-icon   { background: rgba(245, 158, 11, 0.12); color: #f59e0b; }
+.kpi-cancelled .trips-kpi-icon { background: rgba(239, 68, 68, 0.12); color: #ef4444; }
+
+.trips-kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.trips-kpi-subtext {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* =============================================
+   3. ALERT BANNERS
+   ============================================= */
+.trips-alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid;
+  animation: slideInDown 0.3s ease;
+}
+
+.trips-alert-banner.alert-delayed {
+  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.3);
+  color: #92400e;
+}
+
+.trips-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: #f59e0b;
+  color: #fff;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@keyframes slideInDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* =============================================
+   4. SEARCH & FILTER BAR
+   ============================================= */
+.trips-filter-bar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.trips-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 180px;
+}
+
+.trips-search-icon {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.trips-search-input {
+  width: 100%;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-body);
+  color: var(--text-primary);
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  transition: border-color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.trips-search-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
+}
+
+.trips-filter-select {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-body);
+  color: var(--text-primary);
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  min-width: 130px;
+  transition: border-color 0.15s ease;
+}
+
+.trips-filter-select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.trips-filter-results {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* =============================================
+   5. MAIN TABLE
+   ============================================= */
+.trips-table-wrap {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.trips-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.trips-table thead th {
+  background: var(--bg-surface-subtle);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 11px 14px;
+  text-align: right;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.trips-table tbody tr {
+  border-bottom: 1px solid var(--border-color);
+  transition: background 0.12s ease;
+}
+
+.trips-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.trips-table tbody tr:hover {
+  background: var(--bg-surface-subtle);
+}
+
+.trips-table tbody tr.delayed-row {
+  background: rgba(245, 158, 11, 0.04);
+}
+
+.trips-table tbody tr.delayed-row:hover {
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.trips-table tbody td {
+  padding: 12px 14px;
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.trip-id-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trip-id-code {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary);
+  font-family: 'Courier New', monospace;
+}
+
+.trip-agr-ref {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.trip-person-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.trip-person-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.trip-person-type {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.trip-route-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.trip-route-from,
+.trip-route-to {
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trip-time-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trip-time-pickup {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.trip-time-delivery {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Status badges */
+.trip-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trip-status-badge .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.trip-status-badge.status-scheduled  { background: rgba(99,102,241,.12); color:#6366f1; border:1px solid rgba(99,102,241,.25); }
+.trip-status-badge.status-scheduled .status-dot { background:#6366f1; }
+
+.trip-status-badge.status-inprogress { background: rgba(59,130,246,.12); color:#2563eb; border:1px solid rgba(59,130,246,.25); }
+.trip-status-badge.status-inprogress .status-dot { background:#3b82f6; animation:pulse-blue 1.5s infinite; }
+
+.trip-status-badge.status-completed  { background: rgba(16,185,129,.12); color:#059669; border:1px solid rgba(16,185,129,.25); }
+.trip-status-badge.status-completed .status-dot { background:#10b981; }
+
+.trip-status-badge.status-delayed    { background: rgba(245,158,11,.12); color:#d97706; border:1px solid rgba(245,158,11,.3); }
+.trip-status-badge.status-delayed .status-dot { background:#f59e0b; animation:pulse-amber 1.5s infinite; }
+
+.trip-status-badge.status-cancelled  { background: rgba(239,68,68,.1); color:#dc2626; border:1px solid rgba(239,68,68,.2); }
+.trip-status-badge.status-cancelled .status-dot { background:#ef4444; }
+
+@keyframes pulse-blue  { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes pulse-amber { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* Action buttons */
+.trip-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trip-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: 'Cairo', sans-serif;
+  border: 1px solid var(--border-color);
+  background: var(--bg-body);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.trip-action-btn:hover {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.trip-action-btn.btn-cancel {
+  color: #ef4444;
+  border-color: rgba(239,68,68,0.3);
+}
+
+.trip-action-btn.btn-cancel:hover {
+  background: #ef4444;
+  color: #fff;
+  border-color: #ef4444;
+}
+
+/* =============================================
+   6. EMPTY STATE
+   ============================================= */
+.trips-empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+}
+
+.trips-empty-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--bg-surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+
+.trips-empty-state h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin: 0 0 6px;
+}
+
+.trips-empty-state p {
+  font-size: 13px;
+  margin: 0;
+}
+
+/* =============================================
+   7. TRIP DETAILS MODAL
+   ============================================= */
+.trip-route-visual {
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.trip-route-visual-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+.trip-route-path {
+  display: flex;
+  align-items: center;
+  direction: rtl;
+}
+
+.trip-route-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.trip-route-node-dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.trip-route-node-dot.origin { background: var(--primary); }
+.trip-route-node-dot.dest   { background: #6366f1; }
+
+.trip-route-node-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+  max-width: 110px;
+}
+
+.trip-route-line {
+  flex: 1;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary), #6366f1);
+  margin: 0 8px;
+  margin-bottom: 24px;
+  border-radius: 2px;
+  position: relative;
+}
+
+.trip-route-line::after {
+  content: '🚚';
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 16px;
+}
+
+.trip-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.trip-detail-item {
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.trip-detail-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.trip-detail-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Timeline */
+.trip-timeline-section { margin-bottom: 16px; }
+
+.trip-timeline-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+.trip-timeline {
+  position: relative;
+  padding-right: 20px;
+}
+
+.trip-timeline::before {
+  content: '';
+  position: absolute;
+  right: 7px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--border-color);
+}
+
+.trip-timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  position: relative;
+}
+
+.trip-timeline-item:last-child { margin-bottom: 0; }
+
+.trip-timeline-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+  margin-right: -20px;
+  margin-top: 2px;
+  position: relative;
+  z-index: 1;
+}
+
+.trip-timeline-dot.done   { background: #10b981; border-color: #10b981; }
+.trip-timeline-dot.active { background: #3b82f6; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.2); }
+
+.trip-timeline-content { flex: 1; }
+
+.trip-timeline-step {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.trip-timeline-step.pending-step { color: var(--text-muted); }
+
+.trip-timeline-time {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.trip-timeline-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* =============================================
+   8. CANCELLATION MODAL
+   ============================================= */
+.trip-cancel-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: rgba(239,68,68,0.07);
+  border: 1px solid rgba(239,68,68,0.2);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #b91c1c;
+  line-height: 1.5;
+}
+
+.trip-cancel-form label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.trip-cancel-select,
+.trip-cancel-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-body);
+  color: var(--text-primary);
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  margin-bottom: 12px;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.trip-cancel-select:focus,
+.trip-cancel-textarea:focus {
+  outline: none;
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.1);
+}
+
+.trip-cancel-textarea {
+  resize: vertical;
+  min-height: 80px;
+}

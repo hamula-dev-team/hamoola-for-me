@@ -1,0 +1,196 @@
+/* ==========================================================================
+   HAMOULA PLATFORM ADMIN DASHBOARD — DESIGN TOKENS (متغيرات التصميم)
+   Master Layout System - Desktop First - RTL
+   الخط المعتمد: Cairo من Google Fonts
+   ========================================================================== */
+
+:root {
+  /* الخطوط القياسية */
+  --font-family-base: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  
+  /* مقاييس الطباعة (Typography Tokens) */
+  --font-size-2xs: 0.6875rem; /* 11px */
+  --font-size-xs:  0.75rem;   /* 12px */
+  --font-size-sm:  0.8125rem; /* 13px */
+  --font-size-base: 0.875rem; /* 14px - الحجم الأساسي للمكاتب الإدارية */
+  --font-size-md:  0.9375rem; /* 15px */
+  --font-size-lg:  1.0625rem; /* 17px */
+  --font-size-xl:  1.25rem;   /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px - عناوين الشاشات */
+  --font-size-3xl: 1.875rem;  /* 30px */
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-black: 900;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.7;
+
+  /* قياسات الهيكل المكتبي (Desktop Dimensions) */
+  --sidebar-width: 268px;
+  --sidebar-width-collapsed: 72px;
+  --header-height: 68px;
+  --content-max-width: 1600px;
+  --page-padding: 28px;
+
+  /* الاستدارات (Border Radii) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* الحركة والانتقالات (Transitions) */
+  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* --------------------------------------------------------------------------
+     LIGHT THEME (النمط الفاتح الافتراضي — DEFAULT)
+     -------------------------------------------------------------------------- */
+  --bg-app: #F4F6F9;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-surface-subtle: #F8FAFC;
+  --bg-surface-active: #EDF2F7;
+  
+  --bg-sidebar: #FFFFFF;
+  --bg-sidebar-group: rgba(0, 0, 0, 0.02);
+  --bg-sidebar-hover: #F1F5F9;
+  --bg-sidebar-active: #FEF3C7;
+  --text-sidebar-active: #B45309;
+  --border-sidebar-active: #D97706;
+
+  --bg-header: #FFFFFF;
+  --header-border: #E2E8F0;
+
+  /* نصوص النمط الفاتح */
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --text-light: #94A3B8;
+  --text-disabled: #CBD5E1;
+
+  /* الحدود والفواصل للنمط الفاتح */
+  --border-color: #E2E8F0;
+  --border-subtle: #F1F5F9;
+  --border-strong: #CBD5E1;
+  --border-focus: #D97706;
+
+  /* الألوان الهوياتية المركزية (Centralized Brand Tokens) */
+  /* قابلة للتعديل المركزي هنا بسهولة لمواءمة أي شعار */
+  --brand-primary: #D97706;        /* العنبر المعتمد لمنصة حمولة */
+  --brand-primary-hover: #B45309;
+  --brand-primary-light: #FEF3C7;
+  --brand-primary-contrast: #FFFFFF;
+
+  --brand-secondary: #1E293B;      /* كحلي إداري فخم */
+  --brand-secondary-hover: #0F172A;
+  --brand-secondary-light: #F1F5F9;
+
+  /* الألوان الدلالية وحالات النظام (Semantic & Status Colors) */
+  --color-success: #10B981;
+  --color-success-bg: #ECFDF5;
+  --color-success-border: #A7F3D0;
+  --color-success-text: #065F46;
+
+  --color-warning: #F59E0B;
+  --color-warning-bg: #FFFBEB;
+  --color-warning-border: #FDE68A;
+  --color-warning-text: #92400E;
+
+  --color-error: #EF4444;
+  --color-error-bg: #FEF2F2;
+  --color-error-border: #FECACA;
+  --color-error-text: #991B1B;
+
+  --color-info: #0284C7;
+  --color-info-bg: #F0F9FF;
+  --color-info-border: #BAE6FD;
+  --color-info-text: #075985;
+
+  /* الظلال الخفيفة والرصينة للنمط الفاتح */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
+  --shadow-dropdown: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
+  --shadow-modal: 0 20px 35px -10px rgba(15, 23, 42, 0.25);
+}
+
+/* --------------------------------------------------------------------------
+   DARK THEME (النمط الداكن — متوافق مع درجات المنصة المعتمدة)
+   -------------------------------------------------------------------------- */
+[data-theme="dark"] {
+  --bg-app: #0A1420;
+  --bg-surface: #132238;
+  --bg-surface-elevated: #182B46;
+  --bg-surface-subtle: #0E1B2C;
+  --bg-surface-active: #1C3352;
+
+  --bg-sidebar: #0C1827;
+  --bg-sidebar-group: rgba(255, 255, 255, 0.02);
+  --bg-sidebar-hover: #15273E;
+  --bg-sidebar-active: rgba(245, 166, 35, 0.16);
+  --text-sidebar-active: #F5A623;
+  --border-sidebar-active: #F5A623;
+
+  --bg-header: #101E30;
+  --header-border: #1E334D;
+
+  /* نصوص النمط الداكن */
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --text-light: #64748B;
+  --text-disabled: #475569;
+
+  /* الحدود والفواصل للنمط الداكن */
+  --border-color: #1E334D;
+  --border-subtle: #17283C;
+  --border-strong: #2A476A;
+  --border-focus: #F5A623;
+
+  /* ألوان الهوية في النمط الداكن */
+  --brand-primary: #F5A623;        /* العنبر الذهبي الفاقع الداكن */
+  --brand-primary-hover: #D97706;
+  --brand-primary-light: rgba(245, 166, 35, 0.15);
+  --brand-primary-contrast: #0A1420;
+
+  --brand-secondary: #94A3B8;
+  --brand-secondary-hover: #E2E8F0;
+  --brand-secondary-light: #16273E;
+
+  /* الألوان الدلالية في النمط الداكن */
+  --color-success: #34D399;
+  --color-success-bg: rgba(16, 185, 129, 0.14);
+  --color-success-border: rgba(16, 185, 129, 0.3);
+  --color-success-text: #6EE7B7;
+
+  --color-warning: #FBBF24;
+  --color-warning-bg: rgba(245, 158, 11, 0.14);
+  --color-warning-border: rgba(245, 158, 11, 0.3);
+  --color-warning-text: #FDE68A;
+
+  --color-error: #F87171;
+  --color-error-bg: rgba(239, 68, 68, 0.14);
+  --color-error-border: rgba(239, 68, 68, 0.3);
+  --color-error-text: #FCA5A5;
+
+  --color-info: #38BDF8;
+  --color-info-bg: rgba(2, 132, 199, 0.14);
+  --color-info-border: rgba(2, 132, 199, 0.3);
+  --color-info-text: #7DD3FC;
+
+  /* الظلال للنمط الداكن */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 20px rgba(0, 0, 0, 0.6);
+  --shadow-dropdown: 0 10px 25px -5px rgba(0, 0, 0, 0.7), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 20px 35px -10px rgba(0, 0, 0, 0.85);
+}
