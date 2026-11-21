@@ -48,3 +48,8 @@ pnpm-debug.log*
 *.pem
 *.pfx
 *.key
+
+# Documentation archives, legacy materials, and visual assets
+archive/
+assets/
+Flutter mobile Docs/
