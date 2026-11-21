@@ -1,40 +1,51 @@
-# Hamoola Backend — AI Agents Guidelines & Entry Point
+# Hamoola Platform — AI Agents Master Guidelines & Unified Policy
 
-مرحباً بك في مستودع **Hamoola Backend** (`Hamoola-Backend`).  
-هذا المستند هو نقطة الدخول الإلزامية لجميع وكلاء الذكاء الاصطناعي (AI Agents) والمساعدين البرمجيين ومطوري الفريق.
-
----
-
-## 1. القواعد الصارمة غير القابلة للتفاوض (Non-Negotiable Rules)
-
-1. **قراءة التوثيق أولاً:** قبل إجراء أي تعديل، اقرأ وثائق المشروع في `docs/` وسجل القرارات المعمارية المعتمدة في `docs/02-القرارات-المعمارية/`.
-2. **فحص Git Status:** افحص دائماً حالة الفرع والمستودع قبل بدء أي عمل عبر `git status`.
-3. **الالتزام بفروع الميزات:** لا تعدل على `main` أو فروع الموديولات `module/*` مباشرة. أنشئ فرع الميزة الخاص بك من فرع الموديول المطابق:
-   `main` ➔ `module/{module-name}` ➔ `feature/{module-name}/{feature-name}`.
-4. **منع Force Push والحذف:** يُمنع منعاً باتاً استخدام `git push --force` أو حذف أي فرع بعد الدمج أو حذف تاريخ الـ Git.
-5. **استمرار التخزين In-Memory:** التخزين الحالي هو In-Memory Storage محمي و Thread-Safe خلف واجهات (Interfaces) واضحة. يُمنع منعاً باتاً إدخال PostgreSQL أو EF Core Migrations في هذه المرحلة حتى اعتماد استقرار النماذج.
-6. **عدم اختراع موديولات وهمية:** لا تنشئ موديولات غير معتمدة مثل `module/backend-foundation`؛ البنية المشتركة مدارة عبر `BuildingBlocks` و `Hamoola.API`.
-7. **التحقق والاختبار الإلزامي:** لا يُقبل أي عمل دون تشغيل `dotnet build` و `dotnet test` والتحقق من نسبة نجاح 100% لجميع الاختبارات السابقة والجديدة.
-8. **حدود التوقف الذاتي:** توقف واطلب توجيه المستخدم فقط عند القرارات التجارية، أو الصلاحيات، أو مخاطر فقدان البيانات. نفذ القرارات الفنية الروتينية باستقلالية واحترافية.
+مرحباً بك في المستودع الرئيسي لمنصة **حمولة (Hamoola)** (`HamoolaProject`).  
+هذا المستند هو نقطة الدخول والميثاق الإلزامي لجميع وكلاء الذكاء الاصطناعي (AI Agents) والمساعدين البرمجيين والمهندسين.
 
 ---
 
-## 2. مهارة المشروع والمنهجية الهندسية
+## 1. القواعد العامة غير القابلة للتفاوض (Non-Negotiable Rules)
 
-المشروع يتبع مهارة الشريك الهندسي:
-`$engineering-partner` (`C:\Users\Mostafa Tonin\.gemini\config\skills\engineering-partner\SKILL.md`)
-استخدمها كمنهجية تفكير وتنفيذ:
-`inspect ➔ brief plan ➔ implement ➔ test ➔ review ➔ document ➔ handoff`
+1. **قراءة هذا الملف أولاً:** قبل بدء أي عمل أو كتابة أي كود، يجب قراءة هذا الملف والرجوع إلى الأدلة المتخصصة في مجلد `docs/`.
+2. **فحص Git Status والمسار:** تحقق دائماً من الفرع الحالي ونظافة الشجرة عبر `git status` قبل إجراء أي تعديل.
+3. **حظر التعديل المباشر على `main`:** يُمنع منعاً باتاً تنفيذ أي Commit مباشر على فرع `main`.
+4. **منع الـ Force Push والحذف التعسفي:** يُحظر استخدام `git push --force`، أو حذف أي فروع نشطة، أو حذف تاريخ Git تحت أي ظرف.
+5. **الالتزام ببنية Git Subtree والتكامل:**
+   - الواجهات وتطبيقات الويب والموبايل مدارة داخل هذا المستودع (`Mobile`, `AdminWeb`, `OfficeWeb`) وتتبع فروع `frontend/*`.
+   - كود الباك إند مدمج بالكامل كـ **Git Subtree** تحت مجلد `Hamoola-Backend/`.
+   - مستودع الباك إند المستقل (`hamula-backend`) يدار بشكل منفصل، ويتم تكامله مع المستودع الرئيسي حصراً عبر فرع `Hamoola/Backend`.
+6. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
+   - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md).
+   - المعمارية المعتمدة: Layer-Based على مستوى الموديول (APIs, Application, Domain, Infrastructure) + Feature-Based داخل الطبقات.
+   - لكل موديول نقطة تسجيل معمارية واحدة `ModuleRegistration.cs` في جذره.
+   - يُمنع إنشاء مجلدات فارغة أو واجهات واستخراجات غير مستخدمة.
+7. **إدارة المهام عبر GitHub Issues:**
+   - لا كود بدون Issue مسجلة مسبقاً.
+   - الالتزام بربط فروع الميزات ورسائل الـ Commit بأرقام الـ Issues (`Fixes #X`, `Relates to #X`).
+8. **الالتزام الصارم بتعريف الاكتمال (DoD):**
+   - مطابقة مبادئ SOLID وClean Architecture وخضوع الكود لاختبارات `ArchitectureTests`.
+   - بناء الحل بنسبة 100% (0 Errors).
+   - نجاح 100% لجميع اختبارات الـ Unit واختبارات الـ HTTP Integration (158/158 اختباراً حالياً).
+9. **الرجوع لمهارة المشروع الأساسية:** مهارة المشروع الأساسية هي `$engineering-partner`.
+10. **حدود التوقف وطلب الموافقة:**
+    - اتخذ القرارات الهندسية والبرمجية الروتينية باستقلالية.
+    - توقف واطلب الموافقة فقط عند: القرارات التجارية/الوظيفية، سياسات الصلاحيات، التغييرات المعمارية الكبرى، أو أي خطر يمس أمان وسلامة البيانات.
 
 ---
 
-## 3. خريطة أدلة التطوير (Documentation Map)
+## 2. خريطة الأدلة التفصيلية (Documentation Index)
 
-| المستند | محتواه والغرض منه |
-| :--- | :--- |
-| [CONTRIBUTING.md](file:///D:/None/HamoolaProject/Hamoola-Backend/CONTRIBUTING.md) | دليل المساهمة وسير عمل Git التفصيلي للفريق والوكلاء |
-| [backend-architecture.md](file:///D:/None/HamoolaProject/Hamoola-Backend/docs/architecture/backend-architecture.md) | المعمارية العامة للـ Modular Monolith والطبقات الأربع |
-| [module-boundaries.md](file:///D:/None/HamoolaProject/Hamoola-Backend/docs/architecture/module-boundaries.md) | حدود الموديولات، مسؤولياتها، وقواعد الاتصال البيني عبر العقود |
-| [branching-strategy.md](file:///D:/None/HamoolaProject/Hamoola-Backend/docs/git/branching-strategy.md) | استراتيجية الفروع والتسميات المعتمدة للباك إند |
-| [backend-feature-development.md](file:///D:/None/HamoolaProject/Hamoola-Backend/docs/development/backend-feature-development.md) | الدليل الإرشادي لتنفيذ واختبار الميزات خطوة بخطوة |
-| [backend-agent-guide.md](file:///D:/None/HamoolaProject/Hamoola-Backend/docs/ai/backend-agent-guide.md) | دليل عمل الوكلاء وسرب المهام (Swarm / Subagents) ومنع التعارضات |
+| الدليل | مساره | الغرض منه |
+| :--- | :--- | :--- |
+| **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
+| **حدود الموديولات والتكامل** | [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
+| **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، استنساخ Subtree، الفروع، وإجراءات PR |
+| **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي والباك إند وقواعد التسمية |
+| **دليل مزامنة Subtree** | [repository-sync-strategy.md](file:///d:/None/HamoolaProject/docs/git/repository-sync-strategy.md) | سحب ودفع تحديثات Subtree بين المستودعين ثنائية الاتجاه |
+| **دليل Issues وPull Requests** | [issues-and-pull-requests.md](file:///d:/None/HamoolaProject/docs/github/issues-and-pull-requests.md) | نظام الـ Labels، قوالب الـ Issues، وقواعد ربط الـ PRs |
+| **سير عمل Agile/Scrum** | [scrum-workflow.md](file:///d:/None/HamoolaProject/docs/agile-scrum/scrum-workflow.md) | دورة الـ Sprint، مراسم Scrum، معايير DoR وDoD، ولوحة المشروع |
+| **دليل التخطيط للـ Sprint** | [sprint-planning-guide.md](file:///d:/None/HamoolaProject/docs/agile-scrum/sprint-planning-guide.md) | مقاييس تقدير الجهد والـ Story Points وسعة الفريق |
+| **قائمة المهام وخطة Sprint 1** | [initial-product-backlog-sprint-1.md](file:///d:/None/HamoolaProject/docs/agile-scrum/initial-product-backlog-sprint-1.md) | الـ Backlog المستخرج من التدقيق وخطة الـ Sprint الأول |
+| **ميثاق إدارة مهام الوكلاء** | [agent-task-management.md](file:///d:/None/HamoolaProject/docs/ai/agent-task-management.md) | تكليف الوكلاء عبر Issues ومنع تضارب التعديل المتوازي |
+| **إجراءات الإصدار المستقر** | [stable-release-process.md](file:///d:/None/HamoolaProject/docs/releases/stable-release-process.md) | معايير النسخة المستقرة ودمج فرع التكامل في `main` |

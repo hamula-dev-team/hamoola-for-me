@@ -361,8 +361,25 @@ public sealed class ProfileVerificationApplicationService(
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.IssuingOffice), "CommercialRegistryData.IssuingOffice");
             Require(missing, commercial?.RegistrationDate is not null, "CommercialRegistryData.RegistrationDate");
             Require(missing, !string.IsNullOrWhiteSpace(commercial?.RegisteredAddress), "CommercialRegistryData.RegisteredAddress");
-            Require(missing, await HasDocumentAsync(userId, commercial?.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront, cancellationToken), "Documents.CommercialRegistryFront");
-            Require(missing, await HasDocumentAsync(userId, commercial?.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack, cancellationToken), "Documents.CommercialRegistryBack");
+            var hasFront = await HasDocumentAsync(userId, commercial?.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront, cancellationToken);
+            var hasBack = await HasDocumentAsync(userId, commercial?.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack, cancellationToken);
+            var hasPdf = await HasDocumentAsync(userId, commercial?.RegistryPdfDocumentId, ProfileDocumentType.CommercialRegistryPdf, cancellationToken);
+
+            if (!hasPdf)
+            {
+                if (hasFront && !hasBack)
+                {
+                    missing.Add("Documents.CommercialRegistryBack");
+                }
+                else if (!hasFront && hasBack)
+                {
+                    missing.Add("Documents.CommercialRegistryFront");
+                }
+                else if (!hasFront && !hasBack)
+                {
+                    missing.Add("Documents.CommercialRegistryDocument");
+                }
+            }
             Require(missing, commercial?.ApplicantIsRegisteredOwnerOrManager is not null, "CommercialRegistryData.ApplicantIsRegisteredOwnerOrManager");
 
             if (commercial?.ApplicantIsRegisteredOwnerOrManager == false)
@@ -510,9 +527,9 @@ public sealed class ProfileVerificationApplicationService(
                 new("RepresentativeData.IdentityDocumentNumber", false, true)
             ]);
             documents.AddRange([
-                new("CommercialRegistryFront", true),
-                new("CommercialRegistryBack", true),
-                new("CommercialRegistryPdf", false),
+                new("CommercialRegistryFront", false, true),
+                new("CommercialRegistryBack", false, true),
+                new("CommercialRegistryPdf", false, true),
                 new("TaxCard", false, true),
                 new("RepresentativeAuthorization", false, true)
             ]);

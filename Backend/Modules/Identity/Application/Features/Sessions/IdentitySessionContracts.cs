@@ -148,5 +148,5 @@ public sealed record IdentityCurrentUserView(
     bool PhoneNumberConfirmed);
 
 public sealed record RefreshTokenRequest(
-    [property: Required(ErrorMessage = "Validation_Required")]
+    [Required(ErrorMessage = "Validation_Required")]
     string RefreshToken);
