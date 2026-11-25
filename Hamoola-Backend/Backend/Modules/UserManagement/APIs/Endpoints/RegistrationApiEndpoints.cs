@@ -19,28 +19,24 @@ public static class RegistrationApiEndpoints
             Results.Ok(new RegistrationAccountTypesResponse(
             [
                 new RegistrationAccountTypeOption(
-                    UserAccountType.ServiceRequester.ToString(),
-                    localizer["AccountType_ServiceRequester"].Value,
-                    [
-                        new RequesterProfileTypeOption(
-                            RequesterProfileType.IndividualRequester.ToString(),
-                            localizer["RequesterProfileType_IndividualRequester"].Value),
-                        new RequesterProfileTypeOption(
-                            RequesterProfileType.CommercialRequester.ToString(),
-                            localizer["RequesterProfileType_CommercialRequester"].Value)
-                    ]),
+                    UserAccountType.Individual.ToString(),
+                    localizer["AccountType_Individual"].Value),
+                new RegistrationAccountTypeOption(
+                    UserAccountType.Commercial.ToString(),
+                    localizer["AccountType_Commercial"].Value),
                 new RegistrationAccountTypeOption(
                     UserAccountType.Driver.ToString(),
-                    localizer["AccountType_Driver"].Value,
-                    []),
+                    localizer["AccountType_Driver"].Value),
                 new RegistrationAccountTypeOption(
                     UserAccountType.TransportOffice.ToString(),
-                    localizer["AccountType_TransportOffice"].Value,
-                    [])
+                    localizer["AccountType_TransportOffice"].Value),
+                new RegistrationAccountTypeOption(
+                    UserAccountType.TransportCompany.ToString(),
+                    localizer["AccountType_TransportCompany"].Value)
             ])))
             .WithName("GetRegistrationAccountTypes")
             .WithTags("User Management — Registration")
-            .WithSummary("Get supported account types and requester profile subtypes");
+            .WithSummary("Get supported account types");
 
         var registrations = endpoints.MapGroup("/api/user-management/registrations")
             .WithTags("User Management — Registration");
@@ -220,7 +216,7 @@ public static class RegistrationApiEndpoints
         var statusCode = failure switch
         {
             RegistrationFailure.InvalidRequest or RegistrationFailure.InvalidAccountType or
-            RegistrationFailure.InvalidRequesterProfileType or RegistrationFailure.InvalidFullName or RegistrationFailure.TermsNotAccepted or
+            RegistrationFailure.InvalidFullName or RegistrationFailure.TermsNotAccepted or
             RegistrationFailure.TermsVersionNotApproved => 400,
             RegistrationFailure.InvalidPhoneNumber or RegistrationFailure.InvalidOtp or RegistrationFailure.OtpExpired => 422,
             RegistrationFailure.PhoneNumberAlreadyRegistered or RegistrationFailure.IdempotencyConflict or
@@ -238,7 +234,6 @@ public static class RegistrationApiEndpoints
         {
             RegistrationFailure.InvalidRequest => "Registration_InvalidRequest",
             RegistrationFailure.InvalidAccountType => "Registration_InvalidAccountType",
-            RegistrationFailure.InvalidRequesterProfileType => "Registration_InvalidRequesterProfileType",
             RegistrationFailure.InvalidFullName => "Registration_InvalidFullName",
             RegistrationFailure.TermsNotAccepted => "Registration_TermsNotAccepted",
             RegistrationFailure.TermsVersionNotApproved => "Registration_TermsVersionNotApproved",
@@ -274,7 +269,6 @@ public static class RegistrationApiEndpoints
         {
             "InvalidRequest" => localizer["Registration_InvalidRequest"].Value,
             "InvalidAccountType" => localizer["Registration_InvalidAccountType"].Value,
-            "InvalidRequesterProfileType" => localizer["Registration_InvalidRequesterProfileType"].Value,
             "InvalidFullName" => localizer["Registration_InvalidFullName"].Value,
             "TermsNotAccepted" => localizer["Registration_TermsNotAccepted"].Value,
             "TermsVersionNotApproved" => localizer["Registration_TermsVersionNotApproved"].Value,
@@ -302,7 +296,6 @@ public static class RegistrationApiEndpoints
         return new RegistrationStatusApiResponse(
             status.RegistrationBindingId,
             status.AccountType,
-            status.RequesterProfileType,
             status.FullName,
             status.Status,
             status.MaskedPhoneNumber,
@@ -320,14 +313,11 @@ public sealed record RegistrationApiError(string Code, string Message);
 public sealed record RegistrationAccountTypesResponse(IReadOnlyList<RegistrationAccountTypeOption> AccountTypes);
 public sealed record RegistrationAccountTypeOption(
     string Code,
-    string DisplayName,
-    IReadOnlyList<RequesterProfileTypeOption> RequesterProfileTypes);
-public sealed record RequesterProfileTypeOption(string Code, string DisplayName);
+    string DisplayName);
 
 public sealed record RegistrationStatusApiResponse(
     Guid RegistrationBindingId,
     UserAccountType AccountType,
-    RequesterProfileType? RequesterProfileType,
     string FullName,
     RegistrationProcessStatus Status,
     string? MaskedPhoneNumber,

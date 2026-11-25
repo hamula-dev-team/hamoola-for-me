@@ -11,7 +11,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task UploadDocument_ValidatesSignatureAndEnforcesImageLimit()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualRequester);
+        var fixture = new ProfileFixture(UserProfileType.Individual);
         var valid = await fixture.Profiles.UploadDocumentAsync(
             fixture.UserId,
             ProfileDocumentType.PersonalPhoto,
@@ -44,7 +44,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task UploadDocument_AllowsRegistryPdfOnlyForCommercialProfile_AndEnforcesPdfLimit()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
         var pdf = await fixture.Profiles.UploadDocumentAsync(
             fixture.UserId,
             ProfileDocumentType.CommercialRegistryPdf,
@@ -76,7 +76,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task GetOwnedDocument_DoesNotExposeAnotherUsersDocument()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualRequester);
+        var fixture = new ProfileFixture(UserProfileType.Individual);
         var uploaded = await fixture.Profiles.UploadDocumentAsync(
             fixture.UserId,
             ProfileDocumentType.PersonalPhoto,
@@ -97,7 +97,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task Submit_RequiresOnlyApprovedCommonIdentityFieldsAndRequiredImages()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualRequester);
+        var fixture = new ProfileFixture(UserProfileType.Individual);
 
         var incomplete = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
         await fixture.AddCompleteIndividualIdentityAsync();
@@ -113,7 +113,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task RejectedRequestRequiresReviewerReopen_AndApprovedDataChangesStartNewSubmission()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualRequester);
+        var fixture = new ProfileFixture(UserProfileType.Individual);
         await fixture.AddCompleteIndividualIdentityAsync();
         var submitted = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
         var reviewerId = Guid.NewGuid();
@@ -154,7 +154,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_ValidPdfOnly_SubmitsSuccessfully()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
         var pdfId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryPdf);
         await fixture.AddCompleteCommercialProfileAsync(pdfId: pdfId);
 
@@ -168,7 +168,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_FrontAndBackImages_SubmitsSuccessfully()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
         var frontId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryFront);
         var backId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryBack);
         await fixture.AddCompleteCommercialProfileAsync(frontId: frontId, backId: backId);
@@ -182,7 +182,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_FrontOnly_Fails()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
         var frontId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryFront);
         await fixture.AddCompleteCommercialProfileAsync(frontId: frontId);
 
@@ -196,7 +196,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_BackOnly_Fails()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
         var backId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryBack);
         await fixture.AddCompleteCommercialProfileAsync(backId: backId);
 
@@ -210,7 +210,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_NoDocument_Fails()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
         await fixture.AddCompleteCommercialProfileAsync();
 
         var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
@@ -223,8 +223,8 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_InvalidOrUnownedPdf_Fails()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
-        var otherFixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
+        var otherFixture = new ProfileFixture(UserProfileType.Commercial);
         var otherUserPdfId = await otherFixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryPdf);
 
         // 1. Profile update rejects non-existent Guid
@@ -262,7 +262,7 @@ public sealed class ProfileVerificationTests
     public async Task IndividualAndDriverProfiles_RemainUnaffected()
     {
         // 1. Individual
-        var individualFixture = new ProfileFixture(UserProfileType.IndividualRequester);
+        var individualFixture = new ProfileFixture(UserProfileType.Individual);
         await individualFixture.AddCompleteIndividualIdentityAsync();
         var individualResult = await individualFixture.Verifications.SubmitAsync(individualFixture.UserId, CancellationToken.None);
 
@@ -281,7 +281,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task GetRequirements_CommercialRequester_MarksRegistryDocumentsAsConditional()
     {
-        var fixture = new ProfileFixture(UserProfileType.CommercialRequester);
+        var fixture = new ProfileFixture(UserProfileType.Commercial);
         var requirements = await fixture.Verifications.GetRequirementsAsync(fixture.UserId, CancellationToken.None);
 
         Assert.True(requirements.Succeeded);
@@ -331,15 +331,12 @@ public sealed class ProfileVerificationTests
             ProfileId = Guid.NewGuid();
             var accountType = profileType switch
             {
+                UserProfileType.Individual => UserAccountType.Individual,
+                UserProfileType.Commercial => UserAccountType.Commercial,
                 UserProfileType.Driver => UserAccountType.Driver,
                 UserProfileType.TransportOffice => UserAccountType.TransportOffice,
-                _ => UserAccountType.ServiceRequester
-            };
-            var requesterType = profileType switch
-            {
-                UserProfileType.IndividualRequester => RequesterProfileType.IndividualRequester,
-                UserProfileType.CommercialRequester => RequesterProfileType.CommercialRequester,
-                _ => (RequesterProfileType?)null
+                UserProfileType.TransportCompany => UserAccountType.TransportCompany,
+                _ => UserAccountType.Individual
             };
             var now = DateTimeOffset.UtcNow;
             _userProfileStore.TryCreate(new UserProfile
@@ -348,12 +345,11 @@ public sealed class ProfileVerificationTests
                 UserId = UserId,
                 FullName = "Test User",
                 AccountType = accountType,
-                RequesterProfileType = requesterType,
                 ProfileType = profileType,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             });
-            if (profileType == UserProfileType.CommercialRequester)
+            if (profileType == UserProfileType.Commercial)
             {
                 _commercialStore.TryCreate(new CommercialRequesterProfile(ProfileId));
             }

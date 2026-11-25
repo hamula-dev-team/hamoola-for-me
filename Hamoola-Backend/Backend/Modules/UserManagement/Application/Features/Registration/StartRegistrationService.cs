@@ -74,7 +74,6 @@ public sealed class StartRegistrationService(
             RegistrationBindingId = bindingId,
             ProvisioningRequestId = Guid.NewGuid(),
             AccountType = eligibility.AccountType.Value,
-            RequesterProfileType = eligibility.RequesterProfileType,
             FullName = eligibility.FullName,
             PhoneNumberE164 = null,
             Status = RegistrationProcessStatus.PendingVerification,
@@ -198,7 +197,6 @@ public sealed class StartRegistrationService(
     private static string CreateCanonicalRequest(StartRegistrationRequest request) =>
         string.Join('\n',
             request.AccountType?.Trim() ?? string.Empty,
-            request.RequesterProfileType?.Trim() ?? string.Empty,
             request.FullName?.Trim() ?? string.Empty,
             request.PhoneNumber?.Trim() ?? string.Empty,
             request.TermsAccepted,

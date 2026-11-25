@@ -13,6 +13,7 @@ public sealed class InMemoryProfileData
     public ConcurrentDictionary<Guid, CommercialRequesterProfile> CommercialProfilesByUserProfileId { get; } = new();
     public ConcurrentDictionary<Guid, DriverProfile> DriverProfilesByUserProfileId { get; } = new();
     public ConcurrentDictionary<Guid, TransportOfficeProfile> TransportOfficeProfilesByUserProfileId { get; } = new();
+    public ConcurrentDictionary<Guid, TransportCompanyProfile> TransportCompanyProfilesByUserProfileId { get; } = new();
     public ConcurrentDictionary<Guid, ProfileDocumentRecord> DocumentsById { get; } = new();
     public ConcurrentDictionary<Guid, ProfileVerificationCase> VerificationCasesById { get; } = new();
 }
@@ -106,6 +107,21 @@ public sealed class InMemoryTransportOfficeProfileStore(InMemoryProfileData data
 
     public bool TryCreate(TransportOfficeProfile profile) =>
         data.TransportOfficeProfilesByUserProfileId.TryAdd(profile.UserProfileId, profile);
+}
+
+public sealed class InMemoryTransportCompanyProfileStore(InMemoryProfileData data) : ITransportCompanyProfileStore
+{
+    public Task<TransportCompanyProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByUserProfileId(userProfileId));
+
+    public Task<bool> TryCreateAsync(TransportCompanyProfile profile, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(profile));
+
+    public TransportCompanyProfile? FindByUserProfileId(Guid userProfileId) =>
+        data.TransportCompanyProfilesByUserProfileId.GetValueOrDefault(userProfileId);
+
+    public bool TryCreate(TransportCompanyProfile profile) =>
+        data.TransportCompanyProfilesByUserProfileId.TryAdd(profile.UserProfileId, profile);
 }
 
 internal sealed class ProfileStoreLease(SemaphoreSlim mutex) : IAsyncDisposable

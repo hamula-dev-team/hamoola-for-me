@@ -1,6 +1,12 @@
 using System.Security.Cryptography;
+using Hamoola.BuildingBlocks.Contracts.Verification;
+using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application;
 using Hamoola.UserManagement.Application.Interfaces;
+using Hamoola.UserManagement.Infrastructure.Drafts;
+using Hamoola.UserManagement.Infrastructure.Storage;
+using Hamoola.UserManagement.Infrastructure.Workers;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -44,13 +50,16 @@ public static class UserManagementModuleExtensions
 
         services.AddSingleton(options);
         services.AddSingleton<RegistrationSecurityKeys>(new RegistrationSecurityKeys(
-            RandomNumberGenerator.GetBytes(32),
-            RandomNumberGenerator.GetBytes(32),
-            $"ephemeral-{Guid.NewGuid():N}"));
+            Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
+                configuration["RegistrationSecurity:HmacKey"], "RegistrationSecurity:HmacKey"),
+            Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
+                configuration["RegistrationSecurity:EncryptionKey"], "RegistrationSecurity:EncryptionKey"),
+            configuration["RegistrationSecurity:KeyVersion"] ?? "v1"));
         services.AddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddSingleton<InMemoryRegistrationStore>();
-        services.AddSingleton<IRegistrationStore>(provider => provider.GetRequiredService<InMemoryRegistrationStore>());
+        services.AddSingleton<PostgreSqlRegistrationStore>();
+        services.AddSingleton<IRegistrationStore>(provider => provider.GetRequiredService<PostgreSqlRegistrationStore>());
         services.AddSingleton<IRegistrationTokenProtector, RegistrationTokenProtector>();
         services.AddSingleton<IRegistrationEligibilityService, RegistrationEligibilityService>();
         services.AddSingleton<StartRegistrationService>();
@@ -66,17 +75,62 @@ public static class UserManagementModuleExtensions
         services.AddHostedService<RegistrationProfileRetryService>();
 
         services.AddSingleton<InMemoryProfileData>();
-        services.AddSingleton<IUserProfileStore, InMemoryUserProfileStore>();
-        services.AddSingleton<IIndividualProfileStore, InMemoryIndividualProfileStore>();
-        services.AddSingleton<ICommercialProfileStore, InMemoryCommercialProfileStore>();
-        services.AddSingleton<IDriverProfileStore, InMemoryDriverProfileStore>();
-        services.AddSingleton<ITransportOfficeProfileStore, InMemoryTransportOfficeProfileStore>();
+        services.AddSingleton<PostgreSqlUserProfileStore>();
+        services.AddSingleton<IUserProfileStore>(sp => sp.GetRequiredService<PostgreSqlUserProfileStore>());
+
+        services.AddSingleton<PostgreSqlIndividualProfileStore>();
+        services.AddSingleton<IIndividualProfileStore>(sp => sp.GetRequiredService<PostgreSqlIndividualProfileStore>());
+
+        services.AddSingleton<PostgreSqlCommercialProfileStore>();
+        services.AddSingleton<ICommercialProfileStore>(sp => sp.GetRequiredService<PostgreSqlCommercialProfileStore>());
+
+        services.AddSingleton<PostgreSqlDriverProfileStore>();
+        services.AddSingleton<IDriverProfileStore>(sp => sp.GetRequiredService<PostgreSqlDriverProfileStore>());
+
+        services.AddSingleton<PostgreSqlTransportOfficeProfileStore>();
+        services.AddSingleton<ITransportOfficeProfileStore>(sp => sp.GetRequiredService<PostgreSqlTransportOfficeProfileStore>());
+
+        services.AddSingleton<PostgreSqlTransportCompanyProfileStore>();
+        services.AddSingleton<ITransportCompanyProfileStore>(sp => sp.GetRequiredService<PostgreSqlTransportCompanyProfileStore>());
+
         services.AddSingleton<IProfileDocumentStore, InMemoryProfileDocumentStore>();
         services.AddSingleton<IProfileVerificationStore, InMemoryProfileVerificationStore>();
         services.AddSingleton<IProfileTypeResolver, ProfileTypeResolver>();
-        services.AddSingleton<IUserProfileCreationService, UserProfileCreationService>();
+
+        services.AddSingleton<PostgreSqlUserProfileCreationService>();
+        services.AddSingleton<IUserProfileCreationService>(sp => sp.GetRequiredService<PostgreSqlUserProfileCreationService>());
         services.AddSingleton<UserProfileApplicationService>();
         services.AddSingleton<ProfileVerificationApplicationService>();
+
+        // Physical Document Storage & File Integrity (AD-003, AD-017, AD-018, AD-019, AD-020)
+        services.Configure<PhysicalStorageOptions>(configuration.GetSection(PhysicalStorageOptions.SectionName));
+        services.AddSingleton<IFileIntegrityValidator, FileIntegrityValidator>();
+        services.AddSingleton<IPhysicalStorageEngine, PhysicalStorageEngine>();
+
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? "Host=localhost;Port=5434;Database=hamoola_dev;Username=postgres;Password=postgres_dev_password;";
+
+        services.AddDbContext<UserManagementDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "user_management"));
+        });
+
+        services.AddScoped<DocumentUploadCoordinator>();
+        services.AddScoped<IDocumentUploadRecoveryService>(sp => sp.GetRequiredService<DocumentUploadCoordinator>());
+        services.AddScoped<IPhysicalDocumentStorageService, PhysicalDocumentStorageService>();
+        services.AddScoped<IDocumentReferenceGuard, DocumentReferenceGuard>();
+        services.AddScoped<IVerificationSnapshotReader, VerificationSnapshotReader>();
+        services.AddScoped<IDriverLicenseVerificationStatusReader, Coordinators.DriverLicenseVerificationStatusReader>();
+        services.AddScoped<IFinalDriverVerificationCoordinator, Coordinators.FinalDriverVerificationCoordinator>();
+        services.AddScoped<IVerificationPromotionCoordinator, Coordinators.VerificationPromotionCoordinator>();
+        services.AddScoped<IDraftActionRequiredCoordinator, Coordinators.DraftActionRequiredCoordinator>();
+        services.AddScoped<IUserProfileDraftService, UserProfileDraftService>();
+        services.AddHostedService<DocumentCleanupWorker>();
+        services.AddHostedService<DocumentUploadRecoveryWorker>();
+        services.AddHostedService<DraftInactivityWorker>();
+        services.AddSingleton<VerificationCaseIngestionRetryWorker>();
+        services.AddSingleton<IVerificationCaseIngestionRetryService>(sp => sp.GetRequiredService<VerificationCaseIngestionRetryWorker>());
+        services.AddHostedService(sp => sp.GetRequiredService<VerificationCaseIngestionRetryWorker>());
 
         return services;
     }

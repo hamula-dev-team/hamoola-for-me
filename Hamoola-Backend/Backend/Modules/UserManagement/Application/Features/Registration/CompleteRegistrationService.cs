@@ -161,7 +161,6 @@ public sealed class CompleteRegistrationService(
                 new CreateUserProfileRequest(
                     operation.Process.IdentityUserId!.Value,
                     operation.Process.AccountType,
-                    operation.Process.RequesterProfileType,
                     operation.Process.FullName),
                 cancellationToken);
         }

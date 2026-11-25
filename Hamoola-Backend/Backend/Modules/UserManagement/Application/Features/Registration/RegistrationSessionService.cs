@@ -118,7 +118,6 @@ public sealed class RegistrationSessionService(
     internal static RegistrationStatusResponse ToStatus(RegistrationOperation operation) => new(
         operation.Process.RegistrationBindingId,
         operation.Process.AccountType,
-        operation.Process.RequesterProfileType,
         operation.Process.FullName,
         operation.Process.Status,
         operation.MaskedPhoneNumber,

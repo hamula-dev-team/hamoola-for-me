@@ -349,7 +349,7 @@ public sealed class ProfileVerificationApplicationService(
             Require(missing, false, "Documents.IdentityBack");
         }
 
-        if (profile.ProfileType == UserProfileType.CommercialRequester)
+        if (profile.ProfileType == UserProfileType.Commercial)
         {
             var commercialProfile = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
             var commercial = commercialProfile?.RegistryData;
@@ -426,7 +426,7 @@ public sealed class ProfileVerificationApplicationService(
         int submissionNumber,
         CancellationToken cancellationToken)
     {
-        var commercialProfile = profile.ProfileType == UserProfileType.CommercialRequester
+        var commercialProfile = profile.ProfileType == UserProfileType.Commercial
             ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         var driverProfile = profile.ProfileType == UserProfileType.Driver
@@ -508,7 +508,7 @@ public sealed class ProfileVerificationApplicationService(
             new("IdentitySelfie", false)
         };
 
-        if (profile.ProfileType == UserProfileType.CommercialRequester)
+        if (profile.ProfileType == UserProfileType.Commercial)
         {
             fields.AddRange([
                 new("CommercialRegistryData.BusinessName", true),
@@ -616,7 +616,7 @@ public sealed class ProfileVerificationApplicationService(
     }
 
     private static bool IsVerificationSupported(UserProfileType profileType) =>
-        profileType is UserProfileType.IndividualRequester or UserProfileType.CommercialRequester or UserProfileType.Driver;
+        profileType is UserProfileType.Individual or UserProfileType.Commercial or UserProfileType.Driver;
 
     private static void Require(ICollection<string> missing, bool isValid, string code)
     {

@@ -61,9 +61,17 @@ public interface ITransportOfficeProfileStore
     bool TryCreate(TransportOfficeProfile profile) => TryCreateAsync(profile).GetAwaiter().GetResult();
 }
 
+public interface ITransportCompanyProfileStore
+{
+    Task<TransportCompanyProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default);
+    Task<bool> TryCreateAsync(TransportCompanyProfile profile, CancellationToken cancellationToken = default);
+    TransportCompanyProfile? FindByUserProfileId(Guid userProfileId) => FindByUserProfileIdAsync(userProfileId).GetAwaiter().GetResult();
+    bool TryCreate(TransportCompanyProfile profile) => TryCreateAsync(profile).GetAwaiter().GetResult();
+}
+
 public interface IProfileTypeResolver
 {
-    UserProfileType? Resolve(UserAccountType accountType, RequesterProfileType? requesterProfileType);
+    UserProfileType? Resolve(UserAccountType accountType);
 }
 
 public sealed record ProfileDocumentMetadata(

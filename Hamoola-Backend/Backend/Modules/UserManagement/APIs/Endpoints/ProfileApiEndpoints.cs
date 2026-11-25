@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Hamoola.BuildingBlocks;
 using Hamoola.BuildingBlocks.Responses;
+using Hamoola.UserManagement.APIs.Endpoints;
 using Hamoola.UserManagement.Application;
+using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -17,6 +19,8 @@ public static class ProfileApiEndpoints
 
     public static IEndpointRouteBuilder MapProfileApiEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapDocumentStorageApiEndpoints();
+
         var profiles = endpoints.MapGroup("/api/user-management/profiles/me")
             .RequireAuthorization()
             .WithTags("User Management — Profiles");
@@ -57,6 +61,7 @@ public static class ProfileApiEndpoints
                 IFormFile file,
                 ClaimsPrincipal principal,
                 UserProfileApplicationService service,
+                IPhysicalDocumentStorageService physicalStorage,
                 IStringLocalizer<SharedResource> localizer,
                 CancellationToken cancellationToken) =>
             {
@@ -79,6 +84,17 @@ public static class ProfileApiEndpoints
                     return Failure(StatusCodes.Status413PayloadTooLarge, "Profile_FileTooLarge", localizer);
                 }
 
+                // Persist physical file via PhysicalDocumentStorageService
+                buffer.Position = 0;
+                await physicalStorage.UploadDocumentAsync(
+                    userId,
+                    documentType.ToString(),
+                    file.FileName,
+                    file.ContentType,
+                    buffer,
+                    cancellationToken);
+
+                buffer.Position = 0;
                 var result = await service.UploadDocumentAsync(
                     userId, documentType, file.FileName, buffer.ToArray(), cancellationToken);
                 return result.Succeeded
@@ -197,7 +213,8 @@ public static class ProfileApiEndpoints
 
         var reviewer = endpoints.MapGroup("/api/user-management/verifications")
             .RequireAuthorization("VerificationReviewer")
-            .WithTags("User Management — Verification Review");
+            .WithTags("User Management — Verification Review (Deprecated)")
+            .WithDescription("[DEPRECATED per AD-014: Review endpoints belong to Hamoola.Administration under /api/administration/verification-cases]");
 
         reviewer.MapGet("/review-queue", async (
                 int? page,

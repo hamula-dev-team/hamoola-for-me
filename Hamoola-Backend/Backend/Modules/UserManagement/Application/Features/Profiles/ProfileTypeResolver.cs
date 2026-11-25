@@ -5,13 +5,13 @@ namespace Hamoola.UserManagement.Application;
 
 public sealed class ProfileTypeResolver : IProfileTypeResolver
 {
-    public UserProfileType? Resolve(UserAccountType accountType, RequesterProfileType? requesterProfileType) =>
-        (accountType, requesterProfileType) switch
+    public UserProfileType? Resolve(UserAccountType accountType) => accountType switch
     {
-        (UserAccountType.ServiceRequester, RequesterProfileType.IndividualRequester) => UserProfileType.IndividualRequester,
-        (UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester) => UserProfileType.CommercialRequester,
-        (UserAccountType.Driver, null) => UserProfileType.Driver,
-        (UserAccountType.TransportOffice, null) => UserProfileType.TransportOffice,
+        UserAccountType.Individual => UserProfileType.Individual,
+        UserAccountType.Commercial => UserProfileType.Commercial,
+        UserAccountType.Driver => UserProfileType.Driver,
+        UserAccountType.TransportOffice => UserProfileType.TransportOffice,
+        UserAccountType.TransportCompany => UserProfileType.TransportCompany,
         _ => null
     };
 }

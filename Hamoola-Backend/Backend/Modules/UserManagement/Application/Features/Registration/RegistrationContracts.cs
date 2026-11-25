@@ -5,7 +5,6 @@ namespace Hamoola.UserManagement.Application;
 public sealed record StartRegistrationRequest(
     Guid IdempotencyKey,
     string AccountType,
-    string? RequesterProfileType,
     string FullName,
     string PhoneNumber,
     bool TermsAccepted,
@@ -23,7 +22,6 @@ public sealed record StartRegistrationResponse(
 public sealed record RegistrationStatusResponse(
     Guid RegistrationBindingId,
     UserAccountType AccountType,
-    RequesterProfileType? RequesterProfileType,
     string FullName,
     RegistrationProcessStatus Status,
     string? MaskedPhoneNumber,
@@ -62,7 +60,6 @@ public enum RegistrationFailure
     None,
     InvalidRequest,
     InvalidAccountType,
-    InvalidRequesterProfileType,
     InvalidFullName,
     TermsNotAccepted,
     TermsVersionNotApproved,
@@ -114,7 +111,6 @@ public sealed record RegistrationEligibilityResult(
     bool IsEligible,
     RegistrationFailure Failure,
     UserAccountType? AccountType,
-    RequesterProfileType? RequesterProfileType,
     string? FullName);
 
 public interface IRegistrationEligibilityService
@@ -170,7 +166,6 @@ public interface IUserProfileCreationService
 public sealed record CreateUserProfileRequest(
     Guid IdentityUserId,
     UserAccountType AccountType,
-    RequesterProfileType? RequesterProfileType,
     string FullName);
 
 public sealed record ProfileCreationResult(

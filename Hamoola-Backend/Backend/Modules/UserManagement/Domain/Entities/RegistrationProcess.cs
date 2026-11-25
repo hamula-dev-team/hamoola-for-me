@@ -2,15 +2,11 @@ namespace Hamoola.UserManagement.Domain.Entities;
 
 public enum UserAccountType
 {
-    ServiceRequester,
+    Individual,
+    Commercial,
     Driver,
-    TransportOffice
-}
-
-public enum RequesterProfileType
-{
-    IndividualRequester,
-    CommercialRequester
+    TransportOffice,
+    TransportCompany
 }
 
 public enum RegistrationProcessStatus
@@ -28,11 +24,10 @@ public enum RegistrationProcessStatus
 
 public sealed class RegistrationProcess
 {
-    public Guid RegistrationBindingId { get; init; }
+    public Guid RegistrationBindingId { get; init; } = Guid.NewGuid();
     public Guid ProvisioningRequestId { get; init; }
     public Guid? IdentityUserId { get; set; }
     public UserAccountType AccountType { get; init; }
-    public RequesterProfileType? RequesterProfileType { get; init; }
     public string FullName { get; init; } = string.Empty;
     public string? PhoneNumberE164 { get; set; }
     public RegistrationProcessStatus Status { get; set; }
@@ -44,4 +39,6 @@ public sealed class RegistrationProcess
     public DateTimeOffset? NextRetryAtUtc { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
+
+    public ICollection<RegistrationOperation> Operations { get; set; } = [];
 }

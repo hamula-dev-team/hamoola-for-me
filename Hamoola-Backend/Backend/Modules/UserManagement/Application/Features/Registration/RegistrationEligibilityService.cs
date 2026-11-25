@@ -17,22 +17,6 @@ public sealed class RegistrationEligibilityService(RegistrationOptions options) 
             return Rejected(RegistrationFailure.InvalidAccountType);
         }
 
-        RequesterProfileType? requesterProfileType = null;
-        if (accountType == UserAccountType.ServiceRequester)
-        {
-            if (!Enum.TryParse<RequesterProfileType>(request.RequesterProfileType, ignoreCase: false, out var parsedType) ||
-                !Enum.IsDefined(parsedType))
-            {
-                return Rejected(RegistrationFailure.InvalidRequesterProfileType);
-            }
-
-            requesterProfileType = parsedType;
-        }
-        else if (!string.IsNullOrWhiteSpace(request.RequesterProfileType))
-        {
-            return Rejected(RegistrationFailure.InvalidRequesterProfileType);
-        }
-
         var fullName = request.FullName?.Trim();
         if (string.IsNullOrWhiteSpace(fullName))
         {
@@ -51,9 +35,9 @@ public sealed class RegistrationEligibilityService(RegistrationOptions options) 
             return Rejected(RegistrationFailure.TermsVersionNotApproved);
         }
 
-        return new RegistrationEligibilityResult(true, RegistrationFailure.None, accountType, requesterProfileType, fullName);
+        return new RegistrationEligibilityResult(true, RegistrationFailure.None, accountType, fullName);
     }
 
     private static RegistrationEligibilityResult Rejected(RegistrationFailure failure) =>
-        new(false, failure, null, null, null);
+        new(false, failure, null, null);
 }

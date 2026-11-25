@@ -10,16 +10,15 @@ namespace Hamoola.UserManagement.Tests;
 public sealed class RegistrationOrchestrationTests
 {
     [Theory]
-    [InlineData("ServiceRequester", "IndividualRequester")]
-    [InlineData("ServiceRequester", "CommercialRequester")]
-    [InlineData("Driver", null)]
-    [InlineData("TransportOffice", null)]
-    public async Task StartRegistration_AcceptsEachApprovedAccountType(
-        string accountType,
-        string? requesterProfileType)
+    [InlineData("Individual")]
+    [InlineData("Commercial")]
+    [InlineData("Driver")]
+    [InlineData("TransportOffice")]
+    [InlineData("TransportCompany")]
+    public async Task StartRegistration_AcceptsEachApprovedAccountType(string accountType)
     {
         var fixture = new RegistrationFixture();
-        var request = fixture.Request(accountType: accountType, requesterProfileType: requesterProfileType);
+        var request = fixture.Request(accountType: accountType);
 
         var result = await fixture.StartService.StartRegistrationAsync(request, "192.0.2.10", CancellationToken.None);
 
@@ -30,40 +29,24 @@ public sealed class RegistrationOrchestrationTests
         Assert.NotNull(process);
         Assert.Null(process!.PhoneNumberE164);
         Assert.Equal("Test User", process.FullName);
-        Assert.Equal(requesterProfileType, process.RequesterProfileType?.ToString());
+        Assert.Equal(accountType, process.AccountType.ToString());
         Assert.True(process.TermsAccepted);
         Assert.Equal("local-test-v1", process.TermsVersion);
     }
 
-    [Fact]
-    public async Task StartRegistration_RejectsUnknownAccountType()
+    [Theory]
+    [InlineData("Administrator")]
+    [InlineData("ServiceRequester")]
+    [InlineData("IndividualRequester")]
+    [InlineData("RandomType")]
+    public async Task StartRegistration_RejectsUnknownAccountType(string accountType)
     {
         var fixture = new RegistrationFixture();
 
         var result = await fixture.StartService.StartRegistrationAsync(
-            fixture.Request(accountType: "Administrator"), "192.0.2.10", CancellationToken.None);
+            fixture.Request(accountType: accountType), "192.0.2.10", CancellationToken.None);
 
         Assert.Equal(RegistrationFailure.InvalidAccountType, result.Failure);
-        Assert.Empty(fixture.Store.GetAllOperations());
-    }
-
-    [Theory]
-    [InlineData("ServiceRequester", null)]
-    [InlineData("ServiceRequester", "Driver")]
-    [InlineData("Driver", "IndividualRequester")]
-    [InlineData("TransportOffice", "CommercialRequester")]
-    public async Task StartRegistration_RejectsInvalidAccountAndRequesterProfileCombinations(
-        string accountType,
-        string? requesterProfileType)
-    {
-        var fixture = new RegistrationFixture();
-
-        var result = await fixture.StartService.StartRegistrationAsync(
-            fixture.Request(accountType: accountType, requesterProfileType: requesterProfileType),
-            "192.0.2.10",
-            CancellationToken.None);
-
-        Assert.Equal(RegistrationFailure.InvalidRequesterProfileType, result.Failure);
         Assert.Empty(fixture.Store.GetAllOperations());
     }
 
@@ -302,13 +285,12 @@ public sealed class RegistrationOrchestrationTests
         public RegistrationPhoneVerificationService PhoneVerificationService { get; }
 
         public StartRegistrationRequest Request(
-            string accountType = "ServiceRequester",
-            string? requesterProfileType = "IndividualRequester",
+            string accountType = "Individual",
             string fullName = "Test User",
             string phoneNumber = "777123456",
             bool termsAccepted = true,
             string termsVersion = "local-test-v1") =>
-            new(Guid.NewGuid(), accountType, requesterProfileType, fullName, phoneNumber, termsAccepted, termsVersion);
+            new(Guid.NewGuid(), accountType, fullName, phoneNumber, termsAccepted, termsVersion);
     }
 
     private sealed class FakeIdentityRegistrationOtp(TimeProvider clock) : IIdentityRegistrationOtp

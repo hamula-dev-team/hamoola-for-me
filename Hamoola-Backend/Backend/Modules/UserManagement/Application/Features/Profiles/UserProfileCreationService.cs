@@ -10,6 +10,7 @@ public sealed class UserProfileCreationService(
     ICommercialProfileStore commercialProfileStore,
     IDriverProfileStore driverProfileStore,
     ITransportOfficeProfileStore transportOfficeProfileStore,
+    ITransportCompanyProfileStore transportCompanyProfileStore,
     TimeProvider timeProvider) : IUserProfileCreationService
 {
     public async Task<ProfileCreationResult> CreateUserProfileAsync(
@@ -21,7 +22,7 @@ public sealed class UserProfileCreationService(
             return Failed();
         }
 
-        var profileType = profileTypeResolver.Resolve(request.AccountType, request.RequesterProfileType);
+        var profileType = profileTypeResolver.Resolve(request.AccountType);
         if (profileType is null)
         {
             return Failed();
@@ -38,7 +39,6 @@ public sealed class UserProfileCreationService(
                 UserId = request.IdentityUserId,
                 FullName = request.FullName.Trim(),
                 AccountType = request.AccountType,
-                RequesterProfileType = request.RequesterProfileType,
                 ProfileType = profileType.Value,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
@@ -55,7 +55,6 @@ public sealed class UserProfileCreationService(
         }
 
         if (profile.AccountType != request.AccountType ||
-            profile.RequesterProfileType != request.RequesterProfileType ||
             profile.ProfileType != profileType.Value ||
             !string.Equals(profile.FullName, request.FullName.Trim(), StringComparison.Ordinal))
         {
@@ -74,14 +73,16 @@ public sealed class UserProfileCreationService(
         {
             var created = profileType.Value switch
             {
-                UserProfileType.IndividualRequester => await individualProfileStore.TryCreateAsync(
+                UserProfileType.Individual => await individualProfileStore.TryCreateAsync(
                     new IndividualRequesterProfile(profile.Id), cancellationToken),
-                UserProfileType.CommercialRequester => await commercialProfileStore.TryCreateAsync(
+                UserProfileType.Commercial => await commercialProfileStore.TryCreateAsync(
                     new CommercialRequesterProfile(profile.Id), cancellationToken),
                 UserProfileType.Driver => await driverProfileStore.TryCreateAsync(
                     new DriverProfile(profile.Id), cancellationToken),
                 UserProfileType.TransportOffice => await transportOfficeProfileStore.TryCreateAsync(
                     new TransportOfficeProfile(profile.Id), cancellationToken),
+                UserProfileType.TransportCompany => await transportCompanyProfileStore.TryCreateAsync(
+                    new TransportCompanyProfile(profile.Id), cancellationToken),
                 _ => false
             };
 
@@ -104,13 +105,13 @@ public sealed class UserProfileCreationService(
         UserProfileType? existing = null;
         if (await individualProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
-            existing = UserProfileType.IndividualRequester;
+            existing = UserProfileType.Individual;
         }
 
         if (await commercialProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
             if (existing is not null) return UserProfileTypeMismatch;
-            existing = UserProfileType.CommercialRequester;
+            existing = UserProfileType.Commercial;
         }
 
         if (await driverProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
@@ -123,6 +124,12 @@ public sealed class UserProfileCreationService(
         {
             if (existing is not null) return UserProfileTypeMismatch;
             existing = UserProfileType.TransportOffice;
+        }
+
+        if (await transportCompanyProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
+        {
+            if (existing is not null) return UserProfileTypeMismatch;
+            existing = UserProfileType.TransportCompany;
         }
 
         return existing;
