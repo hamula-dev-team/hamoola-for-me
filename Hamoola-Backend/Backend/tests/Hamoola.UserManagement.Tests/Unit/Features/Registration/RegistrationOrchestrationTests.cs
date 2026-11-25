@@ -10,8 +10,8 @@ namespace Hamoola.UserManagement.Tests;
 public sealed class RegistrationOrchestrationTests
 {
     [Theory]
-    [InlineData("Individual")]
-    [InlineData("Commercial")]
+    [InlineData("Customer")]
+    [InlineData("IndividualMerchant")]
     [InlineData("Driver")]
     [InlineData("TransportOffice")]
     [InlineData("TransportCompany")]
@@ -285,7 +285,7 @@ public sealed class RegistrationOrchestrationTests
         public RegistrationPhoneVerificationService PhoneVerificationService { get; }
 
         public StartRegistrationRequest Request(
-            string accountType = "Individual",
+            string accountType = "Customer",
             string fullName = "Test User",
             string phoneNumber = "777123456",
             bool termsAccepted = true,

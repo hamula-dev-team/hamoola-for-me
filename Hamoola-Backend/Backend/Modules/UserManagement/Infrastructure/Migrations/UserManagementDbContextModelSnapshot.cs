@@ -23,16 +23,146 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CommercialProfile", b =>
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.AuthorizedRepresentative", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorizationDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("authorization_document_id");
+
+                    b.Property<DateOnly?>("AuthorizationExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("authorization_expiry_date");
+
+                    b.Property<Guid>("CompanyMerchantProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_merchant_profile_id");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("full_name");
+
+                    b.Property<string>("IdentityDocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("identity_document_number");
+
+                    b.Property<string>("IdentityDocumentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("identity_document_type");
+
+                    b.Property<bool>("IsIdentityApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_identity_approved");
+
+                    b.Property<string>("RepresentativeCapacity")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("representative_capacity");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyMerchantProfileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_authorized_representatives_company_id");
+
+                    b.ToTable("authorized_representatives", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CommercialActivityCatalog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsEligibleForMerchant")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_eligible_for_merchant");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_commercial_activity_catalog_code");
+
+                    b.ToTable("commercial_activity_catalog", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CompanyMerchantProfile", b =>
                 {
                     b.Property<Guid>("UserProfileId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_profile_id");
 
-                    b.Property<string>("AuthorizedRepresentativeName")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("authorized_representative_name");
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<Guid?>("ApprovedCommercialSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_commercial_snapshot_id");
+
+                    b.Property<string>("BusinessDescription")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("business_description");
 
                     b.Property<string>("CommercialRegistrationNumber")
                         .HasMaxLength(50)
@@ -44,15 +174,69 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("company_legal_name");
 
-                    b.Property<string>("RepresentativeNationalId")
+                    b.Property<string>("Governorate")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("governorate");
+
+                    b.Property<bool>("IsCommercialApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_commercial_approved");
+
+                    b.Property<string>("IssuingOffice")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("issuing_office");
+
+                    b.Property<string>("LegalForm")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("legal_form");
+
+                    b.Property<string>("OfficialEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("official_email");
+
+                    b.Property<string>("OfficialPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("official_phone");
+
+                    b.Property<string>("PrimaryActivityCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
-                        .HasColumnName("representative_national_id");
+                        .HasColumnName("primary_activity_code");
+
+                    b.Property<string>("RegisteredAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("registered_address");
+
+                    b.Property<DateOnly?>("RegistrationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("registration_date");
+
+                    b.Property<DateOnly?>("RenewalOrExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("renewal_or_expiry_date");
+
+                    b.Property<string>("SecondaryActivitySummary")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("secondary_activity_summary");
 
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("tax_number");
+
+                    b.Property<string>("TradeName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("trade_name");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -60,7 +244,10 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
 
                     b.HasKey("UserProfileId");
 
-                    b.ToTable("commercial_profiles", "user_management");
+                    b.HasIndex("CommercialRegistrationNumber")
+                        .HasDatabaseName("ix_company_merchant_profiles_cr_number");
+
+                    b.ToTable("company_merchant_profiles", "user_management");
                 });
 
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.DocumentUploadOperation", b =>
@@ -397,6 +584,91 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.ToTable("driver_profiles", "user_management");
                 });
 
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.IndividualMerchantProfile", b =>
+                {
+                    b.Property<Guid>("UserProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_profile_id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<Guid?>("ApprovedCommercialSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_commercial_snapshot_id");
+
+                    b.Property<string>("BusinessActivityName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("business_activity_name");
+
+                    b.Property<string>("BusinessDescription")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("business_description");
+
+                    b.Property<string>("BusinessName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("business_name");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("CommercialRegistrationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("commercial_registration_number");
+
+                    b.Property<bool>("IsCommercialApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_commercial_approved");
+
+                    b.Property<string>("IssuingOffice")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("issuing_office");
+
+                    b.Property<string>("PrimaryActivityCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("primary_activity_code");
+
+                    b.Property<string>("RegisteredAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("registered_address");
+
+                    b.Property<DateOnly?>("RegistrationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("registration_date");
+
+                    b.Property<DateOnly?>("RenewalOrExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("renewal_or_expiry_date");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tax_number");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("UserProfileId");
+
+                    b.HasIndex("CommercialRegistrationNumber")
+                        .HasDatabaseName("ix_individual_merchant_profiles_cr_number");
+
+                    b.ToTable("individual_merchant_profiles", "user_management");
+                });
+
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.IndividualProfile", b =>
                 {
                     b.Property<Guid>("UserProfileId")
@@ -424,6 +696,36 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.HasKey("UserProfileId");
 
                     b.ToTable("individual_profiles", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.MerchantSelectedActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActivityCatalogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_catalog_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("UserProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_profile_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityCatalogId");
+
+                    b.HasIndex("UserProfileId", "ActivityCatalogId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_merchant_selected_activities_profile_activity");
+
+                    b.ToTable("merchant_selected_activities", "user_management");
                 });
 
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.ProfileDocument", b =>
@@ -647,6 +949,11 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.Property<Guid>("ProvisioningRequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("provisioning_request_id");
+
+                    b.Property<string>("RegistrationChannel")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("registration_channel");
 
                     b.Property<int>("RetryCount")
                         .HasColumnType("integer")
@@ -1181,11 +1488,22 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.ToTable("verification_snapshot_documents", "user_management");
                 });
 
-            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CommercialProfile", b =>
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.AuthorizedRepresentative", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.CompanyMerchantProfile", "CompanyMerchantProfile")
+                        .WithOne("Representative")
+                        .HasForeignKey("Hamoola.UserManagement.Domain.Entities.AuthorizedRepresentative", "CompanyMerchantProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CompanyMerchantProfile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CompanyMerchantProfile", b =>
                 {
                     b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
-                        .WithOne("CommercialProfile")
-                        .HasForeignKey("Hamoola.UserManagement.Domain.Entities.CommercialProfile", "UserProfileId")
+                        .WithOne("CompanyMerchantProfile")
+                        .HasForeignKey("Hamoola.UserManagement.Domain.Entities.CompanyMerchantProfile", "UserProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1214,6 +1532,17 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.Navigation("UserProfile");
                 });
 
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.IndividualMerchantProfile", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
+                        .WithOne("IndividualMerchantProfile")
+                        .HasForeignKey("Hamoola.UserManagement.Domain.Entities.IndividualMerchantProfile", "UserProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UserProfile");
+                });
+
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.IndividualProfile", b =>
                 {
                     b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
@@ -1221,6 +1550,25 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasForeignKey("Hamoola.UserManagement.Domain.Entities.IndividualProfile", "UserProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("UserProfile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.MerchantSelectedActivity", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.CommercialActivityCatalog", "ActivityCatalog")
+                        .WithMany()
+                        .HasForeignKey("ActivityCatalogId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
+                        .WithMany()
+                        .HasForeignKey("UserProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActivityCatalog");
 
                     b.Navigation("UserProfile");
                 });
@@ -1321,6 +1669,11 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.Navigation("Snapshot");
                 });
 
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CompanyMerchantProfile", b =>
+                {
+                    b.Navigation("Representative");
+                });
+
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.RegistrationProcess", b =>
                 {
                     b.Navigation("Operations");
@@ -1328,13 +1681,15 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
 
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.UserProfile", b =>
                 {
-                    b.Navigation("CommercialProfile");
+                    b.Navigation("CompanyMerchantProfile");
 
                     b.Navigation("Documents");
 
                     b.Navigation("Draft");
 
                     b.Navigation("DriverProfile");
+
+                    b.Navigation("IndividualMerchantProfile");
 
                     b.Navigation("IndividualProfile");
 

@@ -126,6 +126,12 @@ if (app.Environment.IsDevelopment())
     {
         await seeder.SeedAsync();
     }
+
+    var activitySeeder = scope.ServiceProvider.GetService<Hamoola.UserManagement.Infrastructure.Commercial.CommercialActivityCatalogSeeder>();
+    if (activitySeeder is not null)
+    {
+        await activitySeeder.SeedAsync();
+    }
 }
 
 app.UseHttpsRedirection();
@@ -138,6 +144,8 @@ app.MapUserManagementEndpoints();
 app.MapProfileApiEndpoints();
 app.MapDraftApiEndpoints();
 app.MapDriverLicenseDraftEndpoints();
+app.MapCommercialActivityEndpoints();
+app.MapCommercialMerchantDraftEndpoints();
 app.MapTransportResourcesModuleEndpoints();
 app.MapSupportModuleEndpoints();
 

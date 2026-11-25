@@ -196,7 +196,7 @@ public sealed class Phase72CrashRecoveryAndIsolationTests : IDisposable
         var anon = factory.CreateClient();
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
         var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-            Guid.NewGuid(), "Individual", fullName, phone, true, "local-test-v1"));
+            Guid.NewGuid(), "Customer", fullName, phone, true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -470,7 +470,7 @@ public sealed class Phase72CrashRecoveryAndIsolationTests : IDisposable
             Id = Guid.NewGuid(),
             UserProfileId = profile.Id,
             SubmissionNumber = 1,
-            AccountType = "Individual",
+            AccountType = "Customer",
             SnapshotDataPayload = "{}",
             SnapshotSha256 = "snap-checksum-test",
             CapturedAtUtc = clock.GetUtcNow()
@@ -808,7 +808,7 @@ public sealed class Phase72CrashRecoveryAndIsolationTests : IDisposable
             await WaitForApiReadyAsync(http, proc1, logs1);
 
             var startResp = await http.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-                Guid.NewGuid(), "Individual", "OS Kill Test User", phone, true, "local-test-v1"));
+                Guid.NewGuid(), "Customer", "OS Kill Test User", phone, true, "local-test-v1"));
             Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
             started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -847,8 +847,8 @@ public sealed class Phase72CrashRecoveryAndIsolationTests : IDisposable
                 Id = Guid.NewGuid(),
                 UserId = orphanUserId,
                 FullName = "OS Kill Upload Profile",
-                AccountType = UserAccountType.Individual,
-                ProfileType = UserProfileType.Individual,
+                AccountType = UserAccountType.Customer,
+                ProfileType = UserProfileType.Customer,
                 VerificationStatus = "Unverified",
                 CreatedAtUtc = DateTimeOffset.UtcNow,
                 UpdatedAtUtc = DateTimeOffset.UtcNow

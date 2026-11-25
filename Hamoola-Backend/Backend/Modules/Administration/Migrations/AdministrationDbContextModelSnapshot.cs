@@ -455,9 +455,9 @@ namespace Hamoola.Administration.Migrations
 
                     b.ToTable("verification_cases", "administration", t =>
                         {
-                            t.HasCheckConstraint("ck_verification_cases_valid_account_type", "account_type IN ('Individual', 'Commercial', 'Driver', 'TransportOffice', 'TransportCompany')");
+                            t.HasCheckConstraint("ck_verification_cases_valid_account_type", "account_type IN ('Customer', 'IndividualMerchant', 'CompanyMerchant', 'Driver', 'TransportOffice', 'TransportCompany')");
 
-                            t.HasCheckConstraint("ck_verification_cases_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer')");
+                            t.HasCheckConstraint("ck_verification_cases_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer', 'IndividualMerchantCommercial', 'CompanyMerchantCommercial')");
                         });
                 });
 

@@ -46,7 +46,7 @@ public sealed class AdministrationVerificationIntegrationTests : IClassFixture<H
     }
 
     private async Task<(Guid CaseId, Guid RequestId, Guid UserId, Guid ProfileId)> SeedOpenVerificationCaseAsync(
-        string accountType = "Individual",
+        string accountType = "Customer",
         int submissionNumber = 1)
     {
         using var scope = _factory.Services.CreateScope();
@@ -148,7 +148,7 @@ public sealed class AdministrationVerificationIntegrationTests : IClassFixture<H
 
         // 2. Reviewer checks Queue
         var reviewerClient = await CreateReviewerClientAsync("VerificationReviewer");
-        var queueRes = await reviewerClient.GetAsync($"/api/administration/verification-queue?accountType=Individual&searchTerm={caseId}");
+        var queueRes = await reviewerClient.GetAsync($"/api/administration/verification-queue?accountType=Customer&searchTerm={caseId}");
         Assert.Equal(HttpStatusCode.OK, queueRes.StatusCode);
 
         var queueData = await queueRes.Content.ReadFromJsonAsync<ApiResponse<PagedResult<VerificationQueueItemDto>>>(JsonOptions);

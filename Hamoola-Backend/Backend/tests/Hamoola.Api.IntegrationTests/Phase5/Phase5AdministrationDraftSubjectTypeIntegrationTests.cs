@@ -59,7 +59,7 @@ public sealed class Phase5AdministrationDraftSubjectTypeIntegrationTests : IClas
         const string password = "StrongPassword#2026";
 
         var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-            Guid.NewGuid(), "Individual", fullName, phone, true, "local-test-v1"));
+            Guid.NewGuid(), "Customer", fullName, phone, true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startData = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -235,7 +235,7 @@ public sealed class Phase5AdministrationDraftSubjectTypeIntegrationTests : IClas
         var nullReqId = Guid.NewGuid();
         var nullRes = await ingestion.IngestCaseAsync(new VerificationCaseIngestionRequest(
             nullReqId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            "Individual", 1, "Null Subject", "+967770000000", DateTimeOffset.UtcNow, null));
+            "Customer", 1, "Null Subject", "+967770000000", DateTimeOffset.UtcNow, null));
         Assert.False(nullRes.Succeeded);
         Assert.Null(nullRes.VerificationCaseId);
         Assert.Contains("DraftSubjectType", nullRes.ErrorMessage, StringComparison.OrdinalIgnoreCase);
@@ -244,7 +244,7 @@ public sealed class Phase5AdministrationDraftSubjectTypeIntegrationTests : IClas
         var invalidReqId = Guid.NewGuid();
         var invalidRes = await ingestion.IngestCaseAsync(new VerificationCaseIngestionRequest(
             invalidReqId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-            "Individual", 1, "Invalid Subject", "+967770000001", DateTimeOffset.UtcNow, (DraftSubjectType)999));
+            "Customer", 1, "Invalid Subject", "+967770000001", DateTimeOffset.UtcNow, (DraftSubjectType)999));
         Assert.False(invalidRes.Succeeded);
         Assert.Null(invalidRes.VerificationCaseId);
         Assert.False(await adminDb.VerificationCases.AnyAsync(c => c.VerificationRequestId == invalidReqId));
@@ -267,7 +267,7 @@ public sealed class Phase5AdministrationDraftSubjectTypeIntegrationTests : IClas
             UserId = Guid.NewGuid(),
             UserProfileId = Guid.NewGuid(),
             SnapshotId = Guid.NewGuid(),
-            AccountType = "Commercial",
+            AccountType = "IndividualMerchant",
             DraftSubjectType = null,
             SubmissionNumber = 1,
             FullName = "Historical Null Case",

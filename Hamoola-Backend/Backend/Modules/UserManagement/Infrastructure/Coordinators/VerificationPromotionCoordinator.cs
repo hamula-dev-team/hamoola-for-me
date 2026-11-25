@@ -131,8 +131,27 @@ public sealed class VerificationPromotionCoordinator : IVerificationPromotionCoo
                 profile.ApprovedIdentitySnapshotId = snapshotId;
             }
 
-            // 3. Final Eligibility (VerifiedVersion) for Non-Drivers vs Driver Guard
-            if (profile.AccountType != UserAccountType.Driver)
+            // 3. Final Eligibility (VerifiedVersion)
+            if (profile.AccountType is UserAccountType.IndividualMerchant or UserAccountType.CompanyMerchant)
+            {
+                var isCommercialApproved = profile.AccountType == UserAccountType.IndividualMerchant
+                    ? await _dbContext.IndividualMerchantProfiles
+                        .Where(x => x.UserProfileId == profile.Id)
+                        .Select(x => x.IsCommercialApproved)
+                        .FirstOrDefaultAsync(cancellationToken)
+                    : await _dbContext.CompanyMerchantProfiles
+                        .Where(x => x.UserProfileId == profile.Id)
+                        .Select(x => x.IsCommercialApproved)
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                if (isCommercialApproved && profile.VerificationStatus != "Verified")
+                {
+                    profile.VerificationStatus = "Verified";
+                    profile.VerifiedVersion = profile.VerifiedVersion == 0 ? 1 : profile.VerifiedVersion;
+                    profile.ApprovedAtUtc = now;
+                }
+            }
+            else if (profile.AccountType != UserAccountType.Driver)
             {
                 if (profile.VerificationStatus != "Verified")
                 {
@@ -206,7 +225,7 @@ public sealed class VerificationPromotionCoordinator : IVerificationPromotionCoo
 
             var accountTypeStr = profile.AccountType.ToString();
 
-            if (accountTypeStr.Equals("Individual", StringComparison.OrdinalIgnoreCase))
+            if (accountTypeStr.Equals("Customer", StringComparison.OrdinalIgnoreCase))
             {
                 var individual = _dbContext.IndividualProfiles.Find(profile.Id);
                 if (individual is null)
@@ -216,15 +235,32 @@ public sealed class VerificationPromotionCoordinator : IVerificationPromotionCoo
                 }
                 individual.UpdatedAtUtc = now;
             }
-            else if (accountTypeStr.Equals("Commercial", StringComparison.OrdinalIgnoreCase))
+            else if (accountTypeStr.Equals("IndividualMerchant", StringComparison.OrdinalIgnoreCase))
             {
-                var commercial = _dbContext.CommercialProfiles.Find(profile.Id);
-                if (commercial is null)
+                var merchant = _dbContext.IndividualMerchantProfiles.Find(profile.Id);
+                if (merchant is null)
                 {
-                    commercial = new CommercialProfile { UserProfileId = profile.Id, UpdatedAtUtc = now };
-                    _dbContext.CommercialProfiles.Add(commercial);
+                    merchant = new IndividualMerchantProfile { UserProfileId = profile.Id, UpdatedAtUtc = now };
+                    _dbContext.IndividualMerchantProfiles.Add(merchant);
                 }
-                commercial.UpdatedAtUtc = now;
+                merchant.UpdatedAtUtc = now;
+            }
+            else if (accountTypeStr.Equals("CompanyMerchant", StringComparison.OrdinalIgnoreCase))
+            {
+                var companyMerchant = _dbContext.CompanyMerchantProfiles.Find(profile.Id);
+                if (companyMerchant is null)
+                {
+                    companyMerchant = new CompanyMerchantProfile { UserProfileId = profile.Id, UpdatedAtUtc = now };
+                    _dbContext.CompanyMerchantProfiles.Add(companyMerchant);
+                }
+                companyMerchant.UpdatedAtUtc = now;
+
+                var rep = _dbContext.AuthorizedRepresentatives.FirstOrDefault(r => r.CompanyMerchantProfileId == profile.Id);
+                if (rep is not null)
+                {
+                    rep.IsIdentityApproved = true;
+                    rep.UpdatedAtUtc = now;
+                }
             }
             else if (accountTypeStr.Equals("Driver", StringComparison.OrdinalIgnoreCase))
             {

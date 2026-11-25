@@ -27,6 +27,8 @@ public static class ModuleRegistration
         app.MapUserManagementEndpoints();
         app.MapProfileApiEndpoints();
         app.MapDraftApiEndpoints();
+        app.MapCommercialActivityEndpoints();
+        app.MapCommercialMerchantDraftEndpoints();
         return app;
     }
 }

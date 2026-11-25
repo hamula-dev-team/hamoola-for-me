@@ -30,7 +30,7 @@ public sealed class PhaseBDriverLicenseDraftTests : IDisposable
     public async Task SaveLicenseDraft_RejectsNonDriver_AndEnforcesFiveYearExpiryConsistency()
     {
         using var db = TestDbContextHelper.CreateDbContext();
-        var individualProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Individual, "Individual User");
+        var individualProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Individual User");
         var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Driver User");
 
         var svc = CreateService(db);

@@ -62,6 +62,7 @@ public sealed class VerificationRetryWorker : BackgroundService
         var licenseReopenCoordinator = scope.ServiceProvider.GetService<IDriverLicenseActionRequiredCoordinator>();
         var vehiclePromotionCoordinator = scope.ServiceProvider.GetService<IVehiclePromotionCoordinator>();
         var vehicleReopenCoordinator = scope.ServiceProvider.GetService<IVehicleActionRequiredCoordinator>();
+        var commercialCoordinator = scope.ServiceProvider.GetService<ICommercialVerificationCoordinator>();
 
         if (promotionCoordinator is null || draftReopenCoordinator is null)
         {
@@ -88,11 +89,11 @@ public sealed class VerificationRetryWorker : BackgroundService
 
             if (decision.DecisionType == VerificationDecisionType.IdentityApproved)
             {
-                await RetryPromotionAsync(dbContext, promotionCoordinator, licensePromotionCoordinator, vehiclePromotionCoordinator, decision, now, cancellationToken);
+                await RetryPromotionAsync(dbContext, promotionCoordinator, licensePromotionCoordinator, vehiclePromotionCoordinator, commercialCoordinator, decision, now, cancellationToken);
             }
             else if (decision.DecisionType == VerificationDecisionType.IdentityRejected)
             {
-                await RetryDraftReopenAsync(dbContext, draftReopenCoordinator, licenseReopenCoordinator, vehicleReopenCoordinator, decision, now, cancellationToken);
+                await RetryDraftReopenAsync(dbContext, draftReopenCoordinator, licenseReopenCoordinator, vehicleReopenCoordinator, commercialCoordinator, decision, now, cancellationToken);
             }
         }
     }
@@ -102,6 +103,7 @@ public sealed class VerificationRetryWorker : BackgroundService
         IVerificationPromotionCoordinator coordinator,
         IDriverLicensePromotionCoordinator? licenseCoordinator,
         IVehiclePromotionCoordinator? vehicleCoordinator,
+        ICommercialVerificationCoordinator? commercialCoordinator,
         Domain.Entities.VerificationDecision decision,
         DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -144,6 +146,27 @@ public sealed class VerificationRetryWorker : BackgroundService
             try
             {
                 result = await vehicleCoordinator.PromoteVehicleAsync(promoRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else if (vCase.DraftSubjectType is DraftSubjectType.IndividualMerchantCommercial or DraftSubjectType.CompanyMerchantCommercial
+                 && commercialCoordinator is not null)
+        {
+            try
+            {
+                result = await commercialCoordinator.PromoteCommercialAsync(
+                    new CommercialPromotionRequest(
+                        vCase.Id,
+                        vCase.VerificationRequestId,
+                        vCase.UserId,
+                        vCase.DraftSubjectType.Value,
+                        decision.ReviewerId,
+                        decision.ReviewNotes,
+                        now),
+                    cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -195,6 +218,7 @@ public sealed class VerificationRetryWorker : BackgroundService
         IDraftActionRequiredCoordinator coordinator,
         IDriverLicenseActionRequiredCoordinator? licenseCoordinator,
         IVehicleActionRequiredCoordinator? vehicleCoordinator,
+        ICommercialVerificationCoordinator? commercialCoordinator,
         Domain.Entities.VerificationDecision decision,
         DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -247,6 +271,28 @@ public sealed class VerificationRetryWorker : BackgroundService
             try
             {
                 result = await vehicleCoordinator.ReopenVehicleDraftAsync(reopenRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else if (vCase.DraftSubjectType is DraftSubjectType.IndividualMerchantCommercial or DraftSubjectType.CompanyMerchantCommercial
+                 && commercialCoordinator is not null)
+        {
+            try
+            {
+                result = await commercialCoordinator.ReopenCommercialDraftForActionRequiredAsync(
+                    new CommercialDraftReopenRequest(
+                        vCase.Id,
+                        vCase.VerificationRequestId,
+                        vCase.UserId,
+                        vCase.DraftSubjectType.Value,
+                        decision.ReviewerId,
+                        contractReasons,
+                        decision.ReviewNotes,
+                        now),
+                    cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

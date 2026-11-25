@@ -222,15 +222,29 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
                 "CONCURRENCY_CONFLICT");
         }
 
-        // SC-04 & AD-027 validation: Individual accounts do not accept commercial data
-        if (profile.AccountType == UserAccountType.Individual)
+        // SC-04 & AD-027/AD-031 validation: Customer accounts do not accept commercial data
+        if (profile.AccountType == UserAccountType.Customer)
         {
             if (request.SpecializedData.ContainsKey("commercialRegistrationNumber") ||
                 request.SpecializedData.ContainsKey("taxNumber"))
             {
                 return DraftOperationResult<UserProfileDraftViewDto>.BadRequest(
-                    "Individual accounts do not accept commercial specialized data.",
+                    "Customer accounts do not accept commercial specialized data.",
                     "INVALID_ACCOUNT_TYPE_DATA");
+            }
+        }
+
+        // AD-031 validation: CompanyMerchant is a service requester only (no fleet/transport provider data)
+        if (profile.AccountType == UserAccountType.CompanyMerchant)
+        {
+            if (request.SpecializedData.ContainsKey("vehicles") ||
+                request.SpecializedData.ContainsKey("fleetId") ||
+                request.SpecializedData.ContainsKey("fleetOperatorLicenseNumber") ||
+                request.SpecializedData.ContainsKey("transportAuthorityLicense"))
+            {
+                return DraftOperationResult<UserProfileDraftViewDto>.BadRequest(
+                    "CompanyMerchant is a service requester only and cannot submit fleet or transport provider data.",
+                    "COMPANY_MERCHANT_NOT_TRANSPORT_PROVIDER");
             }
         }
 
@@ -420,8 +434,8 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
             }
         }
 
-        // 2. Specialized Payload Check for Commercial, TransportOffice, and TransportCompany
-        if (profile.AccountType is UserAccountType.Commercial or UserAccountType.TransportOffice or UserAccountType.TransportCompany)
+        // 2. Specialized Payload Check for TransportOffice and TransportCompany (IndividualMerchant & CompanyMerchant use dedicated commercial draft)
+        if (profile.AccountType is UserAccountType.TransportOffice or UserAccountType.TransportCompany)
         {
             if (string.IsNullOrWhiteSpace(draft.SpecializedPayload))
             {
@@ -1249,8 +1263,6 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
 
     private static IReadOnlyList<string> GetRequiredDocumentTypes(UserProfile profile)
     {
-        if (profile.AccountType == UserAccountType.Commercial)
-            return ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf"];
         if (profile.AccountType == UserAccountType.TransportOffice)
             return ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf", "TransportAuthorityLicensePdf"];
         if (profile.AccountType == UserAccountType.TransportCompany)

@@ -9,8 +9,8 @@ namespace Hamoola.UserManagement.Tests;
 public sealed class UserProfileCreationTests
 {
     [Theory]
-    [InlineData(UserAccountType.Individual, UserProfileType.Individual)]
-    [InlineData(UserAccountType.Commercial, UserProfileType.Commercial)]
+    [InlineData(UserAccountType.Customer, UserProfileType.Customer)]
+    [InlineData(UserAccountType.IndividualMerchant, UserProfileType.IndividualMerchant)]
     [InlineData(UserAccountType.Driver, UserProfileType.Driver)]
     [InlineData(UserAccountType.TransportOffice, UserProfileType.TransportOffice)]
     [InlineData(UserAccountType.TransportCompany, UserProfileType.TransportCompany)]
@@ -112,7 +112,7 @@ public sealed class UserProfileCreationTests
         var fixture = new ProfileFixture();
         var userId = Guid.NewGuid();
         var request = new CreateUserProfileRequest(
-            userId, UserAccountType.Commercial, "Test User");
+            userId, UserAccountType.IndividualMerchant, "Test User");
 
         var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
             fixture.Service.CreateUserProfileAsync(request, CancellationToken.None)));
@@ -166,8 +166,8 @@ public sealed class UserProfileCreationTests
 
         public UserProfileType? GetCreatedSubtype(UserProfileType type, Guid id) => type switch
         {
-            UserProfileType.Individual when Individual.FindByUserProfileId(id) is not null => type,
-            UserProfileType.Commercial when Commercial.FindByUserProfileId(id) is not null => type,
+            UserProfileType.Customer when Individual.FindByUserProfileId(id) is not null => type,
+            UserProfileType.IndividualMerchant when Commercial.FindByUserProfileId(id) is not null => type,
             UserProfileType.Driver when Driver.FindByUserProfileId(id) is not null => type,
             UserProfileType.TransportOffice when Office.FindByUserProfileId(id) is not null => type,
             UserProfileType.TransportCompany when Company.FindByUserProfileId(id) is not null => type,

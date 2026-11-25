@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Hamoola.BuildingBlocks.Contracts.Identity;
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 
@@ -28,7 +29,8 @@ public sealed class StartRegistrationService(
     public async Task<RegistrationOperationResult<StartRegistrationResponse>> StartRegistrationAsync(
         StartRegistrationRequest request,
         string clientIpAddress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ClientChannel? channel = null)
     {
         var now = timeProvider.GetUtcNow();
         var fingerprint = tokenProtector.ComputeRequestFingerprint(CreateCanonicalRequest(request));
@@ -49,7 +51,7 @@ public sealed class StartRegistrationService(
             return await ReplayOrRecoverAsync(existing, request, clientIpAddress, now, cancellationToken);
         }
 
-        var eligibility = eligibilityService.Validate(request);
+        var eligibility = eligibilityService.Validate(request, channel);
         if (!eligibility.IsEligible || eligibility.AccountType is null || eligibility.FullName is null)
         {
             return Failed<StartRegistrationResponse>(eligibility.Failure);
@@ -74,6 +76,7 @@ public sealed class StartRegistrationService(
             RegistrationBindingId = bindingId,
             ProvisioningRequestId = Guid.NewGuid(),
             AccountType = eligibility.AccountType.Value,
+            RegistrationChannel = channel,
             FullName = eligibility.FullName,
             PhoneNumberE164 = null,
             Status = RegistrationProcessStatus.PendingVerification,

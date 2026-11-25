@@ -185,7 +185,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             var createProfileResult = await profileCreationService1.CreateUserProfileAsync(
                 new CreateUserProfileRequest(
                     userId,
-                    UserAccountType.Commercial,
+                    UserAccountType.IndividualMerchant,
                     fullName),
                 CancellationToken.None);
 
@@ -207,8 +207,8 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             Assert.Equal(userProfileId, profile!.Id);
             Assert.Equal(userId, profile.UserId);
             Assert.Equal(fullName, profile.FullName);
-            Assert.Equal(UserAccountType.Commercial, profile.AccountType);
-            Assert.Equal(UserProfileType.Commercial, profile.ProfileType);
+            Assert.Equal(UserAccountType.IndividualMerchant, profile.AccountType);
+            Assert.Equal(UserProfileType.IndividualMerchant, profile.ProfileType);
             Assert.Equal("Unverified", profile.VerificationStatus);
 
             // 2. Verify CommercialProfile subtype exists in PostgreSQL
@@ -222,7 +222,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             Assert.NotNull(draftResult.Value);
             Assert.Equal(userProfileId, draftResult.Value!.DraftId != Guid.Empty ? userProfileId : userProfileId);
             Assert.Equal(fullName, draftResult.Value.FullName);
-            Assert.Equal("Commercial", draftResult.Value.AccountType);
+            Assert.Equal("IndividualMerchant", draftResult.Value.AccountType);
         }
     }
 

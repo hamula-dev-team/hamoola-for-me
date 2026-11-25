@@ -40,9 +40,14 @@ public sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserProf
             .HasForeignKey<IndividualProfile>(x => x.UserProfileId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(x => x.CommercialProfile)
+        builder.HasOne(x => x.IndividualMerchantProfile)
             .WithOne(x => x.UserProfile)
-            .HasForeignKey<CommercialProfile>(x => x.UserProfileId)
+            .HasForeignKey<IndividualMerchantProfile>(x => x.UserProfileId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.CompanyMerchantProfile)
+            .WithOne(x => x.UserProfile)
+            .HasForeignKey<CompanyMerchantProfile>(x => x.UserProfileId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(x => x.DriverProfile)

@@ -1,10 +1,11 @@
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Domain.Entities;
 
 namespace Hamoola.UserManagement.Application;
 
 public sealed class RegistrationEligibilityService(RegistrationOptions options) : IRegistrationEligibilityService
 {
-    public RegistrationEligibilityResult Validate(StartRegistrationRequest request)
+    public RegistrationEligibilityResult Validate(StartRegistrationRequest request, ClientChannel? channel = null)
     {
         if (request.IdempotencyKey == Guid.Empty)
         {
@@ -15,6 +16,11 @@ public sealed class RegistrationEligibilityService(RegistrationOptions options) 
             !Enum.IsDefined(accountType))
         {
             return Rejected(RegistrationFailure.InvalidAccountType);
+        }
+
+        if (channel.HasValue && !ChannelAccountTypePolicy.IsAllowed(accountType, channel.Value))
+        {
+            return Rejected(RegistrationFailure.AccountTypeNotAllowedForChannel);
         }
 
         var fullName = request.FullName?.Trim();
@@ -35,7 +41,7 @@ public sealed class RegistrationEligibilityService(RegistrationOptions options) 
             return Rejected(RegistrationFailure.TermsVersionNotApproved);
         }
 
-        return new RegistrationEligibilityResult(true, RegistrationFailure.None, accountType, fullName);
+        return new RegistrationEligibilityResult(true, RegistrationFailure.None, accountType, fullName, channel);
     }
 
     private static RegistrationEligibilityResult Rejected(RegistrationFailure failure) =>

@@ -13,7 +13,11 @@ public class UserManagementDbContext : DbContext
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<UserProfileDraft> UserProfileDrafts => Set<UserProfileDraft>();
     public DbSet<IndividualProfile> IndividualProfiles => Set<IndividualProfile>();
-    public DbSet<CommercialProfile> CommercialProfiles => Set<CommercialProfile>();
+    public DbSet<IndividualMerchantProfile> IndividualMerchantProfiles => Set<IndividualMerchantProfile>();
+    public DbSet<CompanyMerchantProfile> CompanyMerchantProfiles => Set<CompanyMerchantProfile>();
+    public DbSet<AuthorizedRepresentative> AuthorizedRepresentatives => Set<AuthorizedRepresentative>();
+    public DbSet<CommercialActivityCatalog> CommercialActivityCatalog => Set<CommercialActivityCatalog>();
+    public DbSet<MerchantSelectedActivity> MerchantSelectedActivities => Set<MerchantSelectedActivity>();
     public DbSet<DriverProfile> DriverProfiles => Set<DriverProfile>();
     public DbSet<DriverLicenseDraft> DriverLicenseDrafts => Set<DriverLicenseDraft>();
     public DbSet<TransportOfficeProfile> TransportOfficeProfiles => Set<TransportOfficeProfile>();

@@ -11,26 +11,72 @@ public sealed class PostgreSqlCommercialProfileStore(IServiceScopeFactory scopeF
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
-        var entity = await db.CommercialProfiles
+
+        var accountType = await db.UserProfiles
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.UserProfileId == userProfileId, cancellationToken);
+            .Where(p => p.Id == userProfileId)
+            .Select(p => (UserAccountType?)p.AccountType)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (entity is null) return null;
-
-        return new CommercialRequesterProfile(entity.UserProfileId)
+        if (accountType == UserAccountType.IndividualMerchant)
         {
-            RegistryData = entity.CommercialRegistrationNumber is null ? null : new CommercialRegistryData
+            var entity = await db.IndividualMerchantProfiles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.UserProfileId == userProfileId, cancellationToken);
+
+            if (entity is null) return null;
+
+            return new CommercialRequesterProfile(entity.UserProfileId)
             {
-                RegistrationNumber = entity.CommercialRegistrationNumber,
-                TaxNumber = entity.TaxNumber,
-                BusinessName = entity.CompanyLegalName
-            },
-            RepresentativeData = entity.AuthorizedRepresentativeName is null ? null : new AuthorizedRepresentativeData
+                RegistryData = entity.CommercialRegistrationNumber is null ? null : new CommercialRegistryData
+                {
+                    BusinessName = entity.BusinessName,
+                    RegistrationNumber = entity.CommercialRegistrationNumber,
+                    BusinessActivity = entity.BusinessActivityName,
+                    IssuingOffice = entity.IssuingOffice,
+                    RegistrationDate = entity.RegistrationDate,
+                    RenewalOrExpiryDate = entity.RenewalOrExpiryDate,
+                    RegisteredAddress = entity.RegisteredAddress,
+                    BusinessDescription = entity.BusinessDescription,
+                    TaxNumber = entity.TaxNumber
+                }
+            };
+        }
+
+        if (accountType == UserAccountType.CompanyMerchant)
+        {
+            var entity = await db.CompanyMerchantProfiles
+                .AsNoTracking()
+                .Include(p => p.Representative)
+                .FirstOrDefaultAsync(p => p.UserProfileId == userProfileId, cancellationToken);
+
+            if (entity is null) return null;
+
+            return new CommercialRequesterProfile(entity.UserProfileId)
             {
-                FullName = entity.AuthorizedRepresentativeName,
-                IdentityDocumentNumber = entity.RepresentativeNationalId
-            }
-        };
+                RegistryData = entity.CommercialRegistrationNumber is null ? null : new CommercialRegistryData
+                {
+                    BusinessName = entity.CompanyLegalName,
+                    RegistrationNumber = entity.CommercialRegistrationNumber,
+                    LegalForm = entity.LegalForm,
+                    IssuingOffice = entity.IssuingOffice,
+                    RegistrationDate = entity.RegistrationDate,
+                    RenewalOrExpiryDate = entity.RenewalOrExpiryDate,
+                    RegisteredAddress = entity.RegisteredAddress,
+                    BusinessDescription = entity.BusinessDescription,
+                    TaxNumber = entity.TaxNumber
+                },
+                RepresentativeData = entity.Representative is null ? null : new AuthorizedRepresentativeData
+                {
+                    FullName = entity.Representative.FullName,
+                    IdentityDocumentType = entity.Representative.IdentityDocumentType,
+                    IdentityDocumentNumber = entity.Representative.IdentityDocumentNumber,
+                    AuthorizationDocumentId = entity.Representative.AuthorizationDocumentId
+                }
+            };
+        }
+
+        return null;
     }
 
     public async Task<bool> TryCreateAsync(CommercialRequesterProfile profile, CancellationToken cancellationToken = default)
@@ -38,21 +84,59 @@ public sealed class PostgreSqlCommercialProfileStore(IServiceScopeFactory scopeF
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
 
-        var exists = await db.CommercialProfiles.AnyAsync(p => p.UserProfileId == profile.UserProfileId, cancellationToken);
-        if (exists) return false;
+        var accountType = await db.UserProfiles
+            .AsNoTracking()
+            .Where(p => p.Id == profile.UserProfileId)
+            .Select(p => (UserAccountType?)p.AccountType)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        db.CommercialProfiles.Add(new CommercialProfile
+        if (accountType == UserAccountType.IndividualMerchant)
         {
-            UserProfileId = profile.UserProfileId,
-            CommercialRegistrationNumber = profile.RegistryData?.RegistrationNumber,
-            TaxNumber = profile.RegistryData?.TaxNumber,
-            CompanyLegalName = profile.RegistryData?.BusinessName,
-            AuthorizedRepresentativeName = profile.RepresentativeData?.FullName,
-            RepresentativeNationalId = profile.RepresentativeData?.IdentityDocumentNumber,
-            UpdatedAtUtc = DateTimeOffset.UtcNow
-        });
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+            if (await db.IndividualMerchantProfiles.AnyAsync(p => p.UserProfileId == profile.UserProfileId, cancellationToken))
+                return false;
+
+            db.IndividualMerchantProfiles.Add(new IndividualMerchantProfile
+            {
+                UserProfileId = profile.UserProfileId,
+                BusinessName = profile.RegistryData?.BusinessName,
+                CommercialRegistrationNumber = profile.RegistryData?.RegistrationNumber,
+                BusinessActivityName = profile.RegistryData?.BusinessActivity,
+                IssuingOffice = profile.RegistryData?.IssuingOffice,
+                RegistrationDate = profile.RegistryData?.RegistrationDate,
+                RenewalOrExpiryDate = profile.RegistryData?.RenewalOrExpiryDate,
+                RegisteredAddress = profile.RegistryData?.RegisteredAddress,
+                BusinessDescription = profile.RegistryData?.BusinessDescription,
+                TaxNumber = profile.RegistryData?.TaxNumber,
+                UpdatedAtUtc = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        if (accountType == UserAccountType.CompanyMerchant)
+        {
+            if (await db.CompanyMerchantProfiles.AnyAsync(p => p.UserProfileId == profile.UserProfileId, cancellationToken))
+                return false;
+
+            db.CompanyMerchantProfiles.Add(new CompanyMerchantProfile
+            {
+                UserProfileId = profile.UserProfileId,
+                CompanyLegalName = profile.RegistryData?.BusinessName,
+                CommercialRegistrationNumber = profile.RegistryData?.RegistrationNumber,
+                LegalForm = profile.RegistryData?.LegalForm,
+                IssuingOffice = profile.RegistryData?.IssuingOffice,
+                RegistrationDate = profile.RegistryData?.RegistrationDate,
+                RenewalOrExpiryDate = profile.RegistryData?.RenewalOrExpiryDate,
+                RegisteredAddress = profile.RegistryData?.RegisteredAddress,
+                BusinessDescription = profile.RegistryData?.BusinessDescription,
+                TaxNumber = profile.RegistryData?.TaxNumber,
+                UpdatedAtUtc = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        return false;
     }
 
     public async Task<bool> TryUpdateAsync(CommercialRequesterProfile profile, CancellationToken cancellationToken = default)
@@ -60,17 +144,42 @@ public sealed class PostgreSqlCommercialProfileStore(IServiceScopeFactory scopeF
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
 
-        var entity = await db.CommercialProfiles.FirstOrDefaultAsync(p => p.UserProfileId == profile.UserProfileId, cancellationToken);
-        if (entity is null) return false;
+        var indEntity = await db.IndividualMerchantProfiles.FirstOrDefaultAsync(p => p.UserProfileId == profile.UserProfileId, cancellationToken);
+        if (indEntity is not null)
+        {
+            indEntity.BusinessName = profile.RegistryData?.BusinessName;
+            indEntity.CommercialRegistrationNumber = profile.RegistryData?.RegistrationNumber;
+            indEntity.BusinessActivityName = profile.RegistryData?.BusinessActivity;
+            indEntity.IssuingOffice = profile.RegistryData?.IssuingOffice;
+            indEntity.RegistrationDate = profile.RegistryData?.RegistrationDate;
+            indEntity.RenewalOrExpiryDate = profile.RegistryData?.RenewalOrExpiryDate;
+            indEntity.RegisteredAddress = profile.RegistryData?.RegisteredAddress;
+            indEntity.BusinessDescription = profile.RegistryData?.BusinessDescription;
+            indEntity.TaxNumber = profile.RegistryData?.TaxNumber;
+            indEntity.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
 
-        entity.CommercialRegistrationNumber = profile.RegistryData?.RegistrationNumber;
-        entity.TaxNumber = profile.RegistryData?.TaxNumber;
-        entity.CompanyLegalName = profile.RegistryData?.BusinessName;
-        entity.AuthorizedRepresentativeName = profile.RepresentativeData?.FullName;
-        entity.RepresentativeNationalId = profile.RepresentativeData?.IdentityDocumentNumber;
-        entity.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        var compEntity = await db.CompanyMerchantProfiles
+            .Include(p => p.Representative)
+            .FirstOrDefaultAsync(p => p.UserProfileId == profile.UserProfileId, cancellationToken);
+        if (compEntity is not null)
+        {
+            compEntity.CompanyLegalName = profile.RegistryData?.BusinessName;
+            compEntity.CommercialRegistrationNumber = profile.RegistryData?.RegistrationNumber;
+            compEntity.LegalForm = profile.RegistryData?.LegalForm;
+            compEntity.IssuingOffice = profile.RegistryData?.IssuingOffice;
+            compEntity.RegistrationDate = profile.RegistryData?.RegistrationDate;
+            compEntity.RenewalOrExpiryDate = profile.RegistryData?.RenewalOrExpiryDate;
+            compEntity.RegisteredAddress = profile.RegistryData?.RegisteredAddress;
+            compEntity.BusinessDescription = profile.RegistryData?.BusinessDescription;
+            compEntity.TaxNumber = profile.RegistryData?.TaxNumber;
+            compEntity.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+        return false;
     }
 }

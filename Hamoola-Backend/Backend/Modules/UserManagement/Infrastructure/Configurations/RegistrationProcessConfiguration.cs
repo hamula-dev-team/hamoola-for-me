@@ -15,6 +15,7 @@ public sealed class RegistrationProcessConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.ProvisioningRequestId).HasColumnName("provisioning_request_id").IsRequired();
         builder.Property(x => x.IdentityUserId).HasColumnName("identity_user_id");
         builder.Property(x => x.AccountType).HasColumnName("account_type").HasConversion<string>().HasMaxLength(50).IsRequired();
+        builder.Property(x => x.RegistrationChannel).HasColumnName("registration_channel").HasConversion<string>().HasMaxLength(40);
         builder.Property(x => x.FullName).HasColumnName("full_name").HasMaxLength(200).IsRequired();
         builder.Property(x => x.PhoneNumberE164).HasColumnName("phone_number_e164").HasMaxLength(20);
         builder.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(50).IsRequired();

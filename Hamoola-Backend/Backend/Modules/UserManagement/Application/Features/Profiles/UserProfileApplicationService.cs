@@ -73,13 +73,13 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
-        var currentCommercial = profile.ProfileType == UserProfileType.Commercial
+        var currentCommercial = profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant
             ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         var currentDriver = profile.ProfileType == UserProfileType.Driver
             ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
-        if (profile.ProfileType == UserProfileType.Commercial && currentCommercial is null ||
+        if (profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant && currentCommercial is null ||
             profile.ProfileType == UserProfileType.Driver && currentDriver is null)
         {
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileInconsistent);
@@ -288,7 +288,7 @@ public sealed class UserProfileApplicationService(
         UserProfile profile,
         CancellationToken cancellationToken)
     {
-        var commercial = profile.ProfileType == UserProfileType.Commercial
+        var commercial = profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant
             ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
         var driver = profile.ProfileType == UserProfileType.Driver
@@ -301,7 +301,7 @@ public sealed class UserProfileApplicationService(
             ? await transportCompanyProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
 
-        if (profile.ProfileType == UserProfileType.Commercial && commercial is null ||
+        if (profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant && commercial is null ||
             profile.ProfileType == UserProfileType.Driver && driver is null ||
             profile.ProfileType == UserProfileType.TransportOffice && transportOfficeProfileStore is not null && office is null ||
             profile.ProfileType == UserProfileType.TransportCompany && transportCompanyProfileStore is not null && company is null)
@@ -373,7 +373,7 @@ public sealed class UserProfileApplicationService(
             return false;
         }
 
-        if (profileType == UserProfileType.Commercial &&
+        if (profileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant &&
             (commercial is not null &&
              (!await OwnsDocumentAsync(userId, commercial.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront, cancellationToken) ||
               !await OwnsDocumentAsync(userId, commercial.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack, cancellationToken) ||
@@ -415,9 +415,9 @@ public sealed class UserProfileApplicationService(
     private static bool HasCompatibleSections(UserProfileType profileType, UpdateMyProfileRequest request) =>
         profileType switch
         {
-            UserProfileType.Individual => request.CommercialRegistryData is null &&
+            UserProfileType.Customer => request.CommercialRegistryData is null &&
                 request.RepresentativeData is null && request.DriverLicenseData is null && request.VehicleData is null,
-            UserProfileType.Commercial => request.DriverLicenseData is null && request.VehicleData is null,
+            UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant => request.DriverLicenseData is null && request.VehicleData is null,
             UserProfileType.Driver => request.CommercialRegistryData is null && request.RepresentativeData is null,
             UserProfileType.TransportOffice => request.IdentityData is null && request.CommercialRegistryData is null &&
                 request.RepresentativeData is null && request.DriverLicenseData is null && request.VehicleData is null,
@@ -461,14 +461,14 @@ public sealed class UserProfileApplicationService(
     private static IReadOnlySet<ProfileDocumentType> AllowedDocumentTypes(UserProfileType profileType) =>
         profileType switch
         {
-            UserProfileType.Individual => new HashSet<ProfileDocumentType>
+            UserProfileType.Customer => new HashSet<ProfileDocumentType>
             {
                 ProfileDocumentType.PersonalPhoto,
                 ProfileDocumentType.IdentityFront,
                 ProfileDocumentType.IdentityBack,
                 ProfileDocumentType.IdentitySelfie
             },
-            UserProfileType.Commercial => new HashSet<ProfileDocumentType>
+            UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant => new HashSet<ProfileDocumentType>
             {
                 ProfileDocumentType.PersonalPhoto,
                 ProfileDocumentType.IdentityFront,

@@ -40,8 +40,8 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync<RegistrationAccountTypesResponse>();
         Assert.NotNull(result);
-        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.Individual.ToString());
-        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.Commercial.ToString());
+        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.Customer.ToString());
+        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.IndividualMerchant.ToString());
         Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.Driver.ToString());
         Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.TransportOffice.ToString());
         Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.TransportCompany.ToString());
@@ -80,7 +80,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     public async Task PhoneValidate_AlreadyRegistered_Returns409Conflict()
     {
         var phone = "+967772222222";
-        await _factory.CreateUserAsync(phone, "AnyPassword123", "Existing User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, "AnyPassword123", "Existing User", UserAccountType.Customer);
 
         var client = _factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/user-management/registrations/phone/validate", new
@@ -102,7 +102,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
         {
             idempotencyKey = Guid.NewGuid(),
-            accountType = UserAccountType.Individual.ToString(),
+            accountType = UserAccountType.Customer.ToString(),
             fullName = "EndToEnd Registered User",
             phoneNumber = phone,
             termsAccepted = true,
@@ -154,7 +154,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
         {
             idempotencyKey = Guid.NewGuid(),
-            accountType = UserAccountType.Individual.ToString(),
+            accountType = UserAccountType.Customer.ToString(),
             fullName = "Wrong OTP User",
             phoneNumber = phone,
             termsAccepted = true,
@@ -177,7 +177,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222225";
         var password = "ProfilePassword123";
-        await _factory.CreateUserAsync(phone, password, "Profile User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Profile User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -212,7 +212,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222226";
         var password = "DocPassword123";
-        await _factory.CreateUserAsync(phone, password, "Doc User", UserAccountType.Commercial);
+        await _factory.CreateUserAsync(phone, password, "Doc User", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -256,7 +256,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222227";
         var password = "OversizedDocPass1";
-        await _factory.CreateUserAsync(phone, password, "Oversized User", UserAccountType.Commercial);
+        await _factory.CreateUserAsync(phone, password, "Oversized User", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -277,7 +277,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222228";
         var password = "ReqPassword123";
-        await _factory.CreateUserAsync(phone, password, "Req User", UserAccountType.Commercial);
+        await _factory.CreateUserAsync(phone, password, "Req User", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
         var response = await authedClient.GetAsync("/api/user-management/verifications/requirements");
@@ -305,7 +305,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222229";
         var password = "IncompletePassword1";
-        await _factory.CreateUserAsync(phone, password, "Incomplete User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Incomplete User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
         var response = await authedClient.PostAsync("/api/user-management/verifications", null);
@@ -318,7 +318,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222230";
         var password = "SubmitPdfPass123";
-        await _factory.CreateUserAsync(phone, password, "Commercial PDF Submitter", UserAccountType.Commercial);
+        await _factory.CreateUserAsync(phone, password, "Commercial PDF Submitter", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -374,7 +374,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222231";
         var password = "RegularUserPass1";
-        await _factory.CreateUserAsync(phone, password, "Regular Review Attempt User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Regular Review Attempt User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
         var response = await authedClient.GetAsync("/api/user-management/verifications/review-queue");
@@ -387,7 +387,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var userPhone = "+967772222232";
         var userPassword = "UserPass123";
-        await _factory.CreateUserAsync(userPhone, userPassword, "Lifecycle Submitter", UserAccountType.Commercial);
+        await _factory.CreateUserAsync(userPhone, userPassword, "Lifecycle Submitter", UserAccountType.IndividualMerchant);
 
         var reviewerUsername = "reviewer_lifecycle";
         var reviewerPassword = "ReviewerPass123";
@@ -483,7 +483,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var password = "DocStrongPassword123";
 
         var (ownerUser, _) = await _factory.CreateUserAsync(ownerPhone, password, "Doc Owner", UserAccountType.Driver);
-        var (strangerUser, _) = await _factory.CreateUserAsync(strangerPhone, password, "Doc Stranger", UserAccountType.Individual);
+        var (strangerUser, _) = await _factory.CreateUserAsync(strangerPhone, password, "Doc Stranger", UserAccountType.Customer);
 
         var ownerClient = await _factory.CreateAuthenticatedClientAsync(ownerPhone, password);
         var strangerClient = await _factory.CreateAuthenticatedClientAsync(strangerPhone, password);

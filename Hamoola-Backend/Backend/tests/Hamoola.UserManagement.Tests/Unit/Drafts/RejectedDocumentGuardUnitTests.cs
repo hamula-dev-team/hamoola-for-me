@@ -23,7 +23,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task ReopenDraft_MarksTargetedDocumentRejected_AndLeavesOtherDocumentsUntouched()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Commercial);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.IndividualMerchant);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft
@@ -73,7 +73,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
             Id = Guid.NewGuid(),
             UserProfileId = profile.Id,
             SubmissionNumber = 1,
-            AccountType = "Commercial",
+            AccountType = "IndividualMerchant",
             SnapshotDataPayload = "{}",
             SnapshotSha256 = "abc123",
             CapturedAtUtc = now
@@ -130,7 +130,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task ReopenDraft_IsIdempotent_WhenCalledRepeatedlyForSameRejectedRequest()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Individual);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Customer);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft
@@ -165,7 +165,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
             Id = Guid.NewGuid(),
             UserProfileId = profile.Id,
             SubmissionNumber = 1,
-            AccountType = "Individual",
+            AccountType = "Customer",
             SnapshotDataPayload = "{}",
             SnapshotSha256 = "abc123",
             CapturedAtUtc = now
@@ -216,7 +216,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task SubmitDraftAsync_WithRejectedDocument_FailsWith409_WithoutCreatingSnapshotOrRequest()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Individual);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Customer);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft
@@ -289,7 +289,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task SubmitDraftAsync_WhenTwoRejectedAndOnlyOneReplaced_StillBlocksWith409()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Individual);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Customer);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft

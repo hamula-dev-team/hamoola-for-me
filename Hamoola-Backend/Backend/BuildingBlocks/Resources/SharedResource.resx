@@ -215,8 +215,11 @@
   <data name="Registration_InvalidRequest" xml:space="preserve"><value>The registration request is invalid.</value></data>
   <data name="Registration_InvalidAccountType" xml:space="preserve"><value>Select a valid account type.</value></data>
   <data name="Registration_InvalidRequesterProfileType" xml:space="preserve"><value>Select a valid requester profile type for a service requester account.</value></data>
-  <data name="AccountType_Individual" xml:space="preserve"><value>Individual</value></data>
-  <data name="AccountType_Commercial" xml:space="preserve"><value>Commercial</value></data>
+  <data name="Registration_InvalidChannel" xml:space="preserve"><value>Specify a valid client channel.</value></data>
+  <data name="Registration_AccountTypeNotAllowedForChannel" xml:space="preserve"><value>This account type cannot be registered from the current client channel.</value></data>
+  <data name="AccountType_Customer" xml:space="preserve"><value>Customer</value></data>
+  <data name="AccountType_IndividualMerchant" xml:space="preserve"><value>Individual merchant</value></data>
+  <data name="AccountType_CompanyMerchant" xml:space="preserve"><value>Company merchant</value></data>
   <data name="AccountType_Driver" xml:space="preserve"><value>Driver</value></data>
   <data name="AccountType_TransportOffice" xml:space="preserve"><value>Transport office</value></data>
   <data name="AccountType_TransportCompany" xml:space="preserve"><value>Transport company</value></data>

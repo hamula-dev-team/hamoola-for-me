@@ -111,15 +111,15 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
     [Fact]
     public async Task Phase5_01_Individual_FullSubmission_CreatesPhysicalFiles_Snapshot_And_CaseInDb()
     {
-        var (client, userId, _) = await RegisterAndLoginAsync("Individual", "Taha Saleh Individual");
+        var (client, userId, _) = await RegisterAndLoginAsync("Customer", "Taha Saleh Individual");
 
         // 1. Retrieve base profile & verify AD-027 alignment
         var profileResp = await client.GetAsync("/api/user-management/profiles/me");
         Assert.Equal(HttpStatusCode.OK, profileResp.StatusCode);
         var profileResult = await profileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions);
         Assert.NotNull(profileResult?.Data);
-        Assert.Equal(UserAccountType.Individual, profileResult.Data.AccountType);
-        Assert.Equal(UserProfileType.Individual, profileResult.Data.ProfileType);
+        Assert.Equal(UserAccountType.Customer, profileResult.Data.AccountType);
+        Assert.Equal(UserProfileType.Customer, profileResult.Data.ProfileType);
 
         // 2. Retrieve initial draft
         var draftResp = await client.GetAsync("/api/user-management/profiles/me/draft");
@@ -136,7 +136,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
             firstName = "Taha",
             fatherName = "Saleh",
             grandfatherName = "Ali",
-            familyName = "Individual",
+            familyName = "Customer",
             identityType = "NationalIdCard",
             nationality = "Yemeni",
             nationalId = "1001001001",
@@ -220,7 +220,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
             var fullPhysicalPath = Path.Combine(storageRoot, dbDoc.StoragePath);
             Assert.True(File.Exists(fullPhysicalPath), $"Physical file must exist at {fullPhysicalPath}");
             Assert.True(new FileInfo(fullPhysicalPath).Length > 0);
-            Assert.Contains("individual", dbDoc.StoragePath.ToLowerInvariant());
+            Assert.Contains("customer", dbDoc.StoragePath.ToLowerInvariant());
         }
 
         var snapshot = await userDb.VerificationSnapshots.AsNoTracking().FirstOrDefaultAsync(s => s.Id == submitResult.SnapshotId);
@@ -238,14 +238,14 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
         var adminCase = await adminDb.VerificationCases.AsNoTracking().FirstOrDefaultAsync(c => c.UserProfileId == userProfile.Id);
         Assert.NotNull(adminCase);
         Assert.Equal(VerificationCaseStatus.Open, adminCase!.Status);
-        Assert.Equal("Individual", adminCase.AccountType);
+        Assert.Equal("Customer", adminCase.AccountType);
         Assert.Equal(submitResult.SnapshotId, adminCase.SnapshotId);
     }
 
     [Fact]
     public async Task Phase5_02_Commercial_FullSubmission_WithPdfRegistry_CreatesSnapshot_And_CaseInDb()
     {
-        var (client, userId, _) = await RegisterAndLoginAsync("Commercial", "Al-Falah General Trading LLC");
+        var (client, userId, _) = await RegisterAndLoginAsync("IndividualMerchant", "Al-Falah General Trading LLC");
 
         // 1. Initial draft & version
         var draftResp = await client.GetAsync("/api/user-management/profiles/me/draft");
@@ -331,7 +331,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
         var userProfile = await userDb.UserProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId);
         var adminCase = await adminDb.VerificationCases.AsNoTracking().FirstOrDefaultAsync(c => c.UserProfileId == userProfile!.Id);
         Assert.NotNull(adminCase);
-        Assert.Equal("Commercial", adminCase!.AccountType);
+        Assert.Equal("IndividualMerchant", adminCase!.AccountType);
         Assert.Equal(submitResult.SnapshotId, adminCase.SnapshotId);
     }
 
@@ -561,7 +561,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
     [Fact]
     public async Task Phase5_06_DocumentReplacement_Lifecycle_MarksPreviousSuperseded_And_RetainsIntegrity()
     {
-        var (client, userId, _) = await RegisterAndLoginAsync("Individual", "Replacement Lifecycle User");
+        var (client, userId, _) = await RegisterAndLoginAsync("Customer", "Replacement Lifecycle User");
 
         var draftResp = await client.GetAsync("/api/user-management/profiles/me/draft");
         var draftResult = (await draftResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileDraftViewDto>>(JsonOptions))!.Data!;
@@ -613,7 +613,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
     [Fact]
     public async Task Phase5_07_DraftReadiness_And_ConcurrencyConflict_Enforcement()
     {
-        var (client, userId, _) = await RegisterAndLoginAsync("Individual", "Validation User");
+        var (client, userId, _) = await RegisterAndLoginAsync("Customer", "Validation User");
 
         // 1. Initial draft is not ready
         var readinessRes = await client.GetAsync("/api/user-management/profiles/me/draft/readiness");
@@ -657,7 +657,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
         var unauthGet = await unauthedClient.GetAsync("/api/user-management/profiles/me/draft");
         Assert.Equal(HttpStatusCode.Unauthorized, unauthGet.StatusCode);
 
-        var (client, _, _) = await RegisterAndLoginAsync("Individual", "Corrupt File Test User");
+        var (client, _, _) = await RegisterAndLoginAsync("Customer", "Corrupt File Test User");
 
         // 2. Reject empty file -> 400
         using var emptyForm = new MultipartFormDataContent();

@@ -88,7 +88,7 @@ public sealed class Phase7CoordinationAndRetryFaultTests : IClassFixture<Postgre
     }
 
     private async Task<(Guid UserId, Guid ProfileId, Guid RequestId, Guid SnapshotId, Guid CaseId, Guid ClaimId, Guid ReviewerId)>
-        SeedClaimedVerificationCaseAsync(string accountType = "Individual")
+        SeedClaimedVerificationCaseAsync(string accountType = "Customer")
     {
         using var scope = _factory.Services.CreateScope();
         var userDb = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
@@ -484,7 +484,7 @@ public sealed class Phase7CoordinationAndRetryFaultTests : IClassFixture<Postgre
                 s.ServiceProvider.GetRequiredService<AdministrationDbContext>(),
                 NullLogger<VerificationCaseIngestionService>.Instance);
             return await svc.IngestCaseAsync(new VerificationCaseIngestionRequest(
-                requestId, userId, profileId, snapshotId, "Individual", 1, "Idempotent Ingest User", "+967770001234", now, DraftSubjectType.PersonalIdentity));
+                requestId, userId, profileId, snapshotId, "Customer", 1, "Idempotent Ingest User", "+967770001234", now, DraftSubjectType.PersonalIdentity));
         }));
 
         Assert.All(results, r => Assert.True(r.Succeeded));

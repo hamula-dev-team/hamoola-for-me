@@ -319,7 +319,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
 
         Dictionary<string, object?>? specializedData = accountType switch
         {
-            "Commercial" => new Dictionary<string, object?>
+            "IndividualMerchant" => new Dictionary<string, object?>
             {
                 ["companyName"] = fullName,
                 ["commercialRegisterNumber"] = "CR-998877",
@@ -357,7 +357,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
 
         var requiredDocs = accountType switch
         {
-            "Commercial" => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false), ("CommercialRegistryPdf", true) },
+            "IndividualMerchant" => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false), ("CommercialRegistryPdf", true) },
             "TransportOffice" or "TransportCompany" => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false), ("CommercialRegistryPdf", true), ("TransportAuthorityLicensePdf", true) },
             _ => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false) }
         };
@@ -386,7 +386,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
     public async Task TrackA_01_HappyPath_TransitionsThroughCompleted_AndStreamsVerifiedFile()
     {
         await using var factory = CreateIsolatedFactory();
-        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackA Happy User");
+        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackA Happy User");
 
         var png = CreateValidPngBytes(2048, 0x42);
         var expectedSha = Convert.ToHexString(SHA256.HashData(png)).ToLowerInvariant();
@@ -428,7 +428,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
     public async Task TrackA_02_StagingValidationFailure_TransitionsToCompensated_WithZeroResidualFiles()
     {
         await using var factory = CreateIsolatedFactory();
-        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackA ValidationFail User");
+        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackA ValidationFail User");
 
         // Spoofed Windows PE executable bytes pretending to be image/png
         byte[] maliciousExe = [0x4D, 0x5A, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00];
@@ -459,7 +459,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
     public async Task TrackA_03_DatabaseCommitConcurrencyConflict_CompensatesFilesStagedAndCleansTemp()
     {
         await using var factory = CreateIsolatedFactory();
-        var (_, userId, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackA Concurrency User");
+        var (_, userId, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackA Concurrency User");
 
         // Scope 1 loads draft at EditVersion = 1 before Scope 2 advances it in PostgreSQL -> triggers CommitDatabaseMetadataAsync conflict after FilesStaged!
         using (var scope1 = factory.Services.CreateScope())
@@ -506,7 +506,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         var faultState = new StorageFaultState { FailPromoteRemaining = 0 };
 
         await using var factory = CreateIsolatedFactory(clock: clock, storageFaultState: faultState);
-        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackA Recovery User");
+        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackA Recovery User");
 
         // Update identity + PersonalPhoto + IdentityBack + IdentitySelfie cleanly first
         var editResp = await client.PutAsJsonAsync("/api/user-management/profiles/me/draft/identity", new
@@ -606,7 +606,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         // Host 1: Simulate crash right after physical File.Move into permanent storage and op.Status = FilesPromoted
         await using (var host1 = CreateIsolatedFactory(clock: clock))
         {
-            var (_, userId, _) = await RegisterAndLoginAsync(host1, "Individual", "TrackA FilesPromoted Crash User");
+            var (_, userId, _) = await RegisterAndLoginAsync(host1, "Customer", "TrackA FilesPromoted Crash User");
             using var scope1 = host1.Services.CreateScope();
             var db1 = scope1.ServiceProvider.GetRequiredService<UserManagementDbContext>();
             var storage1 = scope1.ServiceProvider.GetRequiredService<IPhysicalStorageEngine>();
@@ -688,8 +688,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
     {
         var clock = new AdjustableClock(DateTimeOffset.UtcNow);
         await using var factory = CreateIsolatedFactory(clock: clock);
-        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackA Restore Prior User");
-        var submitVer = await FillDraftForAccountTypeAsync(client, "Individual", "TrackA Restore Prior User");
+        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackA Restore Prior User");
+        var submitVer = await FillDraftForAccountTypeAsync(client, "Customer", "TrackA Restore Prior User");
 
         // Submit once so IdentityFront v1 is permanently referenced in VerificationSnapshotDocuments
         var subResp = await client.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = submitVer });
@@ -778,7 +778,7 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         Guid opId;
         await using (var host1 = CreateIsolatedFactory(clock: clock, storageFaultState: faultState))
         {
-            var (client, userId, _) = await RegisterAndLoginAsync(host1, "Individual", "TrackA ConcurrentLease User");
+            var (client, userId, _) = await RegisterAndLoginAsync(host1, "Customer", "TrackA ConcurrentLease User");
             faultState.FailPromoteRemaining = 1;
 
             using var form = new MultipartFormDataContent();
@@ -836,8 +836,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
     {
         var clock = new AdjustableClock(DateTimeOffset.UtcNow);
         await using var factory = CreateIsolatedFactory(clock: clock);
-        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackA Cleanup Audit User");
-        var ver = await FillDraftForAccountTypeAsync(client, "Individual", "TrackA Cleanup Audit User");
+        var (client, userId, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackA Cleanup Audit User");
+        var ver = await FillDraftForAccountTypeAsync(client, "Customer", "TrackA Cleanup Audit User");
 
         var submitResp = await client.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = ver });
         Assert.Equal(HttpStatusCode.OK, submitResp.StatusCode);
@@ -940,8 +940,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         var faultState = new IngestionFaultState { FailRemaining = 1 };
 
         await using var factory = CreateIsolatedFactory(clock: clock, ingestionFaultState: faultState);
-        var (client, userId, phone) = await RegisterAndLoginAsync(factory, "Individual", "TrackB Retry User");
-        var submitVer = await FillDraftForAccountTypeAsync(client, "Individual", "TrackB Retry User");
+        var (client, userId, phone) = await RegisterAndLoginAsync(factory, "Customer", "TrackB Retry User");
+        var submitVer = await FillDraftForAccountTypeAsync(client, "Customer", "TrackB Retry User");
 
         var subResp = await client.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = submitVer });
         Assert.Equal(HttpStatusCode.OK, subResp.StatusCode);
@@ -986,8 +986,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         var faultState = new IngestionFaultState { AlwaysFail = true };
 
         await using var factory = CreateIsolatedFactory(clock: clock, ingestionFaultState: faultState);
-        var (client, _, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackB Exhaustion User");
-        var ver = await FillDraftForAccountTypeAsync(client, "Individual", "TrackB Exhaustion User");
+        var (client, _, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackB Exhaustion User");
+        var ver = await FillDraftForAccountTypeAsync(client, "Customer", "TrackB Exhaustion User");
 
         var subResp = await client.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = ver });
         var requestId = (await subResp.Content.ReadFromJsonAsync<ApiResponse<SubmitDraftResponse>>(JsonOptions))!.Data!.RequestId;
@@ -1041,8 +1041,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         // Host 1: Simulate crash during InProgress delivery (lease expires without Administration case created)
         await using (var host1 = CreateIsolatedFactory(clock: clock, ingestionFaultState: new IngestionFaultState { AlwaysFail = true }))
         {
-            var (client, _, _) = await RegisterAndLoginAsync(host1, "Individual", "TrackB HostCrash User");
-            var ver = await FillDraftForAccountTypeAsync(client, "Individual", "TrackB HostCrash User");
+            var (client, _, _) = await RegisterAndLoginAsync(host1, "Customer", "TrackB HostCrash User");
+            var ver = await FillDraftForAccountTypeAsync(client, "Customer", "TrackB HostCrash User");
             var subResp = await client.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = ver });
             requestId = (await subResp.Content.ReadFromJsonAsync<ApiResponse<SubmitDraftResponse>>(JsonOptions))!.Data!.RequestId;
 
@@ -1086,8 +1086,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         var faultState = new IngestionFaultState { DeliverToAdminThenThrowTimeout = true };
 
         await using var factory = CreateIsolatedFactory(clock: clock, ingestionFaultState: faultState);
-        var (client, _, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackB Replay User");
-        var ver = await FillDraftForAccountTypeAsync(client, "Individual", "TrackB Replay User");
+        var (client, _, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackB Replay User");
+        var ver = await FillDraftForAccountTypeAsync(client, "Customer", "TrackB Replay User");
 
         var subResp = await client.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = ver });
         Assert.Equal(HttpStatusCode.OK, subResp.StatusCode);
@@ -1119,8 +1119,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         var faultState = new IngestionFaultState { FailRemaining = 1 };
 
         await using var factory = CreateIsolatedFactory(clock: clock, ingestionFaultState: faultState);
-        var (client, _, _) = await RegisterAndLoginAsync(factory, "Individual", "TrackB ConcurrentWorker User");
-        var ver = await FillDraftForAccountTypeAsync(client, "Individual", "TrackB ConcurrentWorker User");
+        var (client, _, _) = await RegisterAndLoginAsync(factory, "Customer", "TrackB ConcurrentWorker User");
+        var ver = await FillDraftForAccountTypeAsync(client, "Customer", "TrackB ConcurrentWorker User");
 
         var subResp = await client.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = ver });
         var requestId = (await subResp.Content.ReadFromJsonAsync<ApiResponse<SubmitDraftResponse>>(JsonOptions))!.Data!.RequestId;
@@ -1145,8 +1145,8 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Individual")]
-    [InlineData("Commercial")]
+    [InlineData("Customer")]
+    [InlineData("IndividualMerchant")]
     [InlineData("Driver")]
     [InlineData("TransportOffice")]
     [InlineData("TransportCompany")]

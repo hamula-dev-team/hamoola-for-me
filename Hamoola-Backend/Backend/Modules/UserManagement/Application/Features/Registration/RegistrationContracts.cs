@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Domain.Entities;
 
 namespace Hamoola.UserManagement.Application;
@@ -60,6 +61,8 @@ public enum RegistrationFailure
     None,
     InvalidRequest,
     InvalidAccountType,
+    InvalidChannel,
+    AccountTypeNotAllowedForChannel,
     InvalidFullName,
     TermsNotAccepted,
     TermsVersionNotApproved,
@@ -111,11 +114,12 @@ public sealed record RegistrationEligibilityResult(
     bool IsEligible,
     RegistrationFailure Failure,
     UserAccountType? AccountType,
-    string? FullName);
+    string? FullName,
+    ClientChannel? Channel = null);
 
 public interface IRegistrationEligibilityService
 {
-    RegistrationEligibilityResult Validate(StartRegistrationRequest request);
+    RegistrationEligibilityResult Validate(StartRegistrationRequest request, ClientChannel? channel = null);
 }
 
 public interface IRegistrationSessionService

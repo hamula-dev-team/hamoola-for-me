@@ -43,7 +43,7 @@ public sealed class DraftApiIntegrationTests : IClassFixture<HamoolaWebApplicati
     {
         var phone = "+96777" + Random.Shared.Next(1000000, 9999999);
         var password = "StrongPassword#2026";
-        await _factory.CreateUserAsync(phone, password, "Draft Initial User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Draft Initial User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -63,7 +63,7 @@ public sealed class DraftApiIntegrationTests : IClassFixture<HamoolaWebApplicati
     {
         var phone = "+96777" + Random.Shared.Next(1000000, 9999999);
         var password = "StrongPassword#2026";
-        await _factory.CreateUserAsync(phone, password, "Draft Concurrency User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Draft Concurrency User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -97,7 +97,7 @@ public sealed class DraftApiIntegrationTests : IClassFixture<HamoolaWebApplicati
     {
         var phone = "+96777" + Random.Shared.Next(1000000, 9999999);
         var password = "StrongPassword#2026";
-        await _factory.CreateUserAsync(phone, password, "Commercial Draft User", UserAccountType.Commercial);
+        await _factory.CreateUserAsync(phone, password, "Commercial Draft User", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -121,7 +121,7 @@ public sealed class DraftApiIntegrationTests : IClassFixture<HamoolaWebApplicati
     {
         var phone = "+96777" + Random.Shared.Next(1000000, 9999999);
         var password = "StrongPassword#2026";
-        await _factory.CreateUserAsync(phone, password, "Doc Lifecycle User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Doc Lifecycle User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -169,7 +169,7 @@ public sealed class DraftApiIntegrationTests : IClassFixture<HamoolaWebApplicati
     {
         var phone = "+96777" + Random.Shared.Next(1000000, 9999999);
         var password = "StrongPassword#2026";
-        await _factory.CreateUserAsync(phone, password, "Readiness Test User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Readiness Test User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -187,7 +187,7 @@ public sealed class DraftApiIntegrationTests : IClassFixture<HamoolaWebApplicati
     {
         var phone = "+96777" + Random.Shared.Next(1000000, 9999999);
         var password = "StrongPassword#2026";
-        await _factory.CreateUserAsync(phone, password, "Submit EndToEnd User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Submit EndToEnd User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -260,7 +260,7 @@ public sealed class DraftApiIntegrationTests : IClassFixture<HamoolaWebApplicati
 
         var userPhone = "+96777" + Random.Shared.Next(1000000, 9999999);
         var userPassword = "UserPassword#2026";
-        await _factory.CreateUserAsync(userPhone, userPassword, "Snapshot Stream User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(userPhone, userPassword, "Snapshot Stream User", UserAccountType.Customer);
 
         var userClient = await _factory.CreateAuthenticatedClientAsync(userPhone, userPassword);
 

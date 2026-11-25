@@ -18,6 +18,7 @@ public sealed class VerificationDecisionService : IVerificationDecisionService
     private readonly IDriverLicenseActionRequiredCoordinator? _licenseActionRequiredCoordinator;
     private readonly IVehiclePromotionCoordinator? _vehiclePromotionCoordinator;
     private readonly IVehicleActionRequiredCoordinator? _vehicleActionRequiredCoordinator;
+    private readonly ICommercialVerificationCoordinator? _commercialVerificationCoordinator;
     private readonly ILogger<VerificationDecisionService> _logger;
 
     public VerificationDecisionService(
@@ -28,7 +29,8 @@ public sealed class VerificationDecisionService : IVerificationDecisionService
         IDriverLicensePromotionCoordinator? licensePromotionCoordinator = null,
         IDriverLicenseActionRequiredCoordinator? licenseActionRequiredCoordinator = null,
         IVehiclePromotionCoordinator? vehiclePromotionCoordinator = null,
-        IVehicleActionRequiredCoordinator? vehicleActionRequiredCoordinator = null)
+        IVehicleActionRequiredCoordinator? vehicleActionRequiredCoordinator = null,
+        ICommercialVerificationCoordinator? commercialVerificationCoordinator = null)
     {
         _dbContext = dbContext;
         _promotionCoordinator = promotionCoordinator;
@@ -38,6 +40,7 @@ public sealed class VerificationDecisionService : IVerificationDecisionService
         _licenseActionRequiredCoordinator = licenseActionRequiredCoordinator;
         _vehiclePromotionCoordinator = vehiclePromotionCoordinator;
         _vehicleActionRequiredCoordinator = vehicleActionRequiredCoordinator;
+        _commercialVerificationCoordinator = commercialVerificationCoordinator;
     }
 
     public async Task<VerificationDecisionResultDto> ApproveCaseAsync(
@@ -112,6 +115,27 @@ public sealed class VerificationDecisionService : IVerificationDecisionService
             try
             {
                 promoResult = await _vehiclePromotionCoordinator.PromoteVehicleAsync(promoRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                promoResult = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else if (vCase.DraftSubjectType is DraftSubjectType.IndividualMerchantCommercial or DraftSubjectType.CompanyMerchantCommercial
+                 && _commercialVerificationCoordinator is not null)
+        {
+            try
+            {
+                promoResult = await _commercialVerificationCoordinator.PromoteCommercialAsync(
+                    new CommercialPromotionRequest(
+                        vCase.Id,
+                        vCase.VerificationRequestId,
+                        vCase.UserId,
+                        vCase.DraftSubjectType.Value,
+                        reviewerId,
+                        request.Notes,
+                        now),
+                    cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -294,6 +318,28 @@ public sealed class VerificationDecisionService : IVerificationDecisionService
             try
             {
                 reopenResult = await _vehicleActionRequiredCoordinator.ReopenVehicleDraftAsync(reopenRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                reopenResult = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else if (vCase.DraftSubjectType is DraftSubjectType.IndividualMerchantCommercial or DraftSubjectType.CompanyMerchantCommercial
+                 && _commercialVerificationCoordinator is not null)
+        {
+            try
+            {
+                reopenResult = await _commercialVerificationCoordinator.ReopenCommercialDraftForActionRequiredAsync(
+                    new CommercialDraftReopenRequest(
+                        vCase.Id,
+                        vCase.VerificationRequestId,
+                        vCase.UserId,
+                        vCase.DraftSubjectType.Value,
+                        reviewerId,
+                        contractReasons,
+                        request.Notes,
+                        now),
+                    cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

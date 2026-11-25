@@ -24,7 +24,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
     {
         var phone = "+967771111111";
         var password = "SecurePassword123";
-        await _factory.CreateUserAsync(phone, password, "Integration User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Integration User", UserAccountType.Customer);
 
         var client = _factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/identity/auth/login", new
@@ -46,7 +46,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
     {
         var phone = "+967771111112";
         var password = "CorrectPassword123";
-        await _factory.CreateUserAsync(phone, password, "User Wrong Pass", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "User Wrong Pass", UserAccountType.Customer);
 
         var client = _factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/identity/auth/login", new
@@ -89,7 +89,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
     {
         var phone = "+967771111113";
         var password = "UserPassword123";
-        await _factory.CreateUserAsync(phone, password, "Regular User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Regular User", UserAccountType.Customer);
 
         var client = _factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/identity/auth/admin/login", new
@@ -106,7 +106,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
     {
         var phone = "+967771111114";
         var password = "PasswordForRefresh1";
-        await _factory.CreateUserAsync(phone, password, "Refresh User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Refresh User", UserAccountType.Customer);
 
         var client = _factory.CreateClient();
         var loginResponse = await client.PostAsJsonAsync("/api/identity/auth/login", new
@@ -148,7 +148,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
     {
         var phone = "+967771111115";
         var password = "LogoutPassword123";
-        await _factory.CreateUserAsync(phone, password, "Logout User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "Logout User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -179,7 +179,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
         var phone = "+967771111116";
         var oldPassword = "Strong_Initial_Pass#1";
         var newPassword = "Strong_Updated_Pass#2";
-        await _factory.CreateUserAsync(phone, oldPassword, "Password Change User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, oldPassword, "Password Change User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, oldPassword);
 
@@ -215,7 +215,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
     {
         var phone = "+967771111117";
         var password = "Strong_Initial_Pass#1";
-        await _factory.CreateUserAsync(phone, password, "User Change Bad", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, password, "User Change Bad", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -234,7 +234,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
         var phone = "+967771111118";
         var oldPassword = "Strong_Initial_Pass#1";
         var newPassword = "Strong_Recovered_Pass#3";
-        await _factory.CreateUserAsync(phone, oldPassword, "Recovery Flow User", UserAccountType.Individual);
+        await _factory.CreateUserAsync(phone, oldPassword, "Recovery Flow User", UserAccountType.Customer);
 
         var client = _factory.CreateClient();
 
@@ -284,7 +284,7 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
     {
         var userPhone = "+967771111119";
         var userPassword = "UserPass123";
-        var (targetUser, _) = await _factory.CreateUserAsync(userPhone, userPassword, "Target Lock User", UserAccountType.Individual);
+        var (targetUser, _) = await _factory.CreateUserAsync(userPhone, userPassword, "Target Lock User", UserAccountType.Customer);
 
         var adminUsername = "sec_admin_test";
         var adminPassword = "SecAdminPass123";

@@ -155,7 +155,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         currentVersion++;
 
         // 6. Specialized payload based on AccountType
-        if (accountType != "Individual")
+        if (accountType != "Customer")
         {
             await userClient.PutAsJsonAsync("/api/user-management/profiles/me/draft/specialized", new
             {
@@ -176,7 +176,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
 
         var docTypes = accountType switch
         {
-            "Commercial" => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false), ("CommercialRegistryPdf", true) },
+            "IndividualMerchant" => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false), ("CommercialRegistryPdf", true) },
             "TransportOffice" or "TransportCompany" => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false), ("CommercialRegistryPdf", true), ("TransportAuthorityLicensePdf", true) },
             _ => new[] { ("PersonalPhoto", false), ("IdentityFront", false), ("IdentityBack", false), ("IdentitySelfie", false) }
         };
@@ -218,7 +218,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         var reviewerClient = await CreateReviewerClientAsync();
 
         // Ensure cases exist for each account type
-        var types = new[] { "Individual", "Commercial", "Driver", "TransportOffice", "TransportCompany" };
+        var types = new[] { "Customer", "IndividualMerchant", "Driver", "TransportOffice", "TransportCompany" };
         var createdCases = new List<(string Type, Guid CaseId)>();
 
         foreach (var type in types)
@@ -335,7 +335,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
     [Fact]
     public async Task Phase6_03_SnapshotAndDocumentInspection_Preview_Audit_And_HeaderEnforcement()
     {
-        var (_, _, caseId, snapshotId, _) = await RegisterSubmitAndGetCaseAsync("Individual", "Snapshot Inspection User");
+        var (_, _, caseId, snapshotId, _) = await RegisterSubmitAndGetCaseAsync("Customer", "Snapshot Inspection User");
         var reviewerClient = await CreateReviewerClientAsync();
 
         // 1. Claim case to acquire ClaimId
@@ -363,7 +363,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         var detail = (await detailResp.Content.ReadFromJsonAsync<ApiResponse<VerificationCaseDetailDto>>(JsonOptions))!.Data!;
         Assert.Equal(snapshotId, detail.SnapshotId);
         Assert.NotNull(detail.Snapshot);
-        Assert.Equal("Individual", detail.AccountType);
+        Assert.Equal("Customer", detail.AccountType);
         Assert.NotEmpty(detail.DocumentAudits);
 
         var targetDoc = detail.DocumentAudits.First();
@@ -412,8 +412,8 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
     }
 
     [Theory]
-    [InlineData("Individual", "Ahmed Approved Individual")]
-    [InlineData("Commercial", "Baraka Logistics Commercial")]
+    [InlineData("Customer", "Ahmed Approved Individual")]
+    [InlineData("IndividualMerchant", "Baraka Logistics Commercial")]
     [InlineData("Driver", "Mansoor Captain Driver")]
     [InlineData("TransportOffice", "Al-Majd Dispatch Office")]
     [InlineData("TransportCompany", "FastRoute Cargo Logistics")]
@@ -468,9 +468,9 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         Assert.Equal(1, userProfile.OfficialIdentityVersion);
         Assert.NotNull(userProfile.OfficialIdentityPayload);
 
-        if (accountType == "Driver")
+        if (accountType is "Driver" or "IndividualMerchant" or "CompanyMerchant")
         {
-            // Approach C / Phase 4 Guard: Driver must NOT become Verified by Identity alone
+            // Driver (Identity+License+Vehicle) & Merchants (Identity+Commercial) must NOT become Verified by Identity alone
             Assert.Equal("Unverified", userProfile.VerificationStatus);
             Assert.Equal(0, userProfile.VerifiedVersion);
             Assert.Null(userProfile.ApprovedAtUtc);
@@ -501,7 +501,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
     [Fact]
     public async Task Phase6_05_RejectionDecision_SetsActionRequired_PreservesOfficialData_AndEnablesResubmission()
     {
-        var (userClient, userId, caseId, _, requestId) = await RegisterSubmitAndGetCaseAsync("Individual", "Rejection Test Candidate");
+        var (userClient, userId, caseId, _, requestId) = await RegisterSubmitAndGetCaseAsync("Customer", "Rejection Test Candidate");
         var reviewerClient = await CreateReviewerClientAsync();
 
         // 1. Claim case
@@ -561,7 +561,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
     [Fact]
     public async Task Phase6_06_HistoricalMultiRoundLifecycle_Snapshot1_Rejected_Snapshot2_Approved_PromotionFromSnapshot2Only()
     {
-        var (userClient, userId, caseId, snapshot1Id, request1Id) = await RegisterSubmitAndGetCaseAsync("Individual", "MultiRound Candidate");
+        var (userClient, userId, caseId, snapshot1Id, request1Id) = await RegisterSubmitAndGetCaseAsync("Customer", "MultiRound Candidate");
         var reviewerClient = await CreateReviewerClientAsync();
 
         // --- ROUND 1: REJECTION ---
@@ -722,7 +722,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
     [Fact]
     public async Task Phase6_07_SuperAdmin_Overrides_ForceRelease_And_Reopen_Succeeds()
     {
-        var (_, _, caseId, _, _) = await RegisterSubmitAndGetCaseAsync("Individual", "Override Test Individual");
+        var (_, _, caseId, _, _) = await RegisterSubmitAndGetCaseAsync("Customer", "Override Test Individual");
         var reviewerClient = await CreateReviewerClientAsync();
         var superAdminClient = await CreateSuperAdminClientAsync();
 
@@ -798,7 +798,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
     public async Task Phase6_09_AlreadyVerifiedUser_UpdateRejected_PreservesPriorVerifiedIdentity_AD013()
     {
         var originalName = "Verified Original Identity";
-        var (userClient, userId, case1Id, _, _) = await RegisterSubmitAndGetCaseAsync("Individual", originalName);
+        var (userClient, userId, case1Id, _, _) = await RegisterSubmitAndGetCaseAsync("Customer", originalName);
         var reviewerClient = await CreateReviewerClientAsync();
 
         // 1. Round 1 approved -> Official profile becomes Verified v1
@@ -904,7 +904,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         Assert.Equal(HttpStatusCode.Unauthorized, unauthQueue.StatusCode);
 
         // 2. Regular user cannot access administration endpoints -> 403 Forbidden
-        var (regularClient, _, caseId, _, _) = await RegisterSubmitAndGetCaseAsync("Individual", "Regular User Perm Check");
+        var (regularClient, _, caseId, _, _) = await RegisterSubmitAndGetCaseAsync("Customer", "Regular User Perm Check");
         var regularQueueResp = await regularClient.GetAsync("/api/administration/verification-queue");
         Assert.Equal(HttpStatusCode.Forbidden, regularQueueResp.StatusCode);
 

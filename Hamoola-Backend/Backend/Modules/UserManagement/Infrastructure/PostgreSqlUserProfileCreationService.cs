@@ -39,7 +39,8 @@ public sealed class PostgreSqlUserProfileCreationService(
 
             var existingProfile = await db.UserProfiles
                 .Include(p => p.IndividualProfile)
-                .Include(p => p.CommercialProfile)
+                .Include(p => p.IndividualMerchantProfile)
+                .Include(p => p.CompanyMerchantProfile)
                 .Include(p => p.DriverProfile)
                 .Include(p => p.TransportOfficeProfile)
                 .Include(p => p.TransportCompanyProfile)
@@ -110,15 +111,22 @@ public sealed class PostgreSqlUserProfileCreationService(
     {
         switch (profileType)
         {
-            case UserProfileType.Individual:
+            case UserProfileType.Customer:
                 db.IndividualProfiles.Add(new IndividualProfile
                 {
                     UserProfileId = userProfileId,
                     UpdatedAtUtc = now
                 });
                 break;
-            case UserProfileType.Commercial:
-                db.CommercialProfiles.Add(new CommercialProfile
+            case UserProfileType.IndividualMerchant:
+                db.IndividualMerchantProfiles.Add(new IndividualMerchantProfile
+                {
+                    UserProfileId = userProfileId,
+                    UpdatedAtUtc = now
+                });
+                break;
+            case UserProfileType.CompanyMerchant:
+                db.CompanyMerchantProfiles.Add(new CompanyMerchantProfile
                 {
                     UserProfileId = userProfileId,
                     UpdatedAtUtc = now
@@ -153,11 +161,16 @@ public sealed class PostgreSqlUserProfileCreationService(
     private static UserProfileType? GetExistingSubtype(UserProfile profile)
     {
         UserProfileType? found = null;
-        if (profile.IndividualProfile is not null) found = UserProfileType.Individual;
-        if (profile.CommercialProfile is not null)
+        if (profile.IndividualProfile is not null) found = UserProfileType.Customer;
+        if (profile.IndividualMerchantProfile is not null)
         {
             if (found is not null) return UserProfileTypeMismatch;
-            found = UserProfileType.Commercial;
+            found = UserProfileType.IndividualMerchant;
+        }
+        if (profile.CompanyMerchantProfile is not null)
+        {
+            if (found is not null) return UserProfileTypeMismatch;
+            found = UserProfileType.CompanyMerchant;
         }
         if (profile.DriverProfile is not null)
         {

@@ -7,8 +7,9 @@ public sealed class ProfileTypeResolver : IProfileTypeResolver
 {
     public UserProfileType? Resolve(UserAccountType accountType) => accountType switch
     {
-        UserAccountType.Individual => UserProfileType.Individual,
-        UserAccountType.Commercial => UserProfileType.Commercial,
+        UserAccountType.Customer => UserProfileType.Customer,
+        UserAccountType.IndividualMerchant => UserProfileType.IndividualMerchant,
+        UserAccountType.CompanyMerchant => UserProfileType.CompanyMerchant,
         UserAccountType.Driver => UserProfileType.Driver,
         UserAccountType.TransportOffice => UserProfileType.TransportOffice,
         UserAccountType.TransportCompany => UserProfileType.TransportCompany,

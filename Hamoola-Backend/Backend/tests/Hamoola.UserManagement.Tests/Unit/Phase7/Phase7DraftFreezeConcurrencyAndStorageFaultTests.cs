@@ -305,7 +305,7 @@ public sealed class Phase7DraftFreezeConcurrencyAndStorageFaultTests : IDisposab
             Id = Guid.NewGuid(),
             UserProfileId = profile.Id,
             SubmissionNumber = 1,
-            AccountType = "Individual",
+            AccountType = "Customer",
             SnapshotDataPayload = "{}",
             SnapshotSha256 = "snap-hash",
             CapturedAtUtc = DateTimeOffset.UtcNow
@@ -392,7 +392,7 @@ public sealed class Phase7DraftFreezeConcurrencyAndStorageFaultTests : IDisposab
             Id = snapId,
             UserProfileId = profile.Id,
             SubmissionNumber = 1,
-            AccountType = "Individual",
+            AccountType = "Customer",
             SnapshotDataPayload = "{}",
             SnapshotSha256 = "sha-test",
             CapturedAtUtc = DateTimeOffset.UtcNow

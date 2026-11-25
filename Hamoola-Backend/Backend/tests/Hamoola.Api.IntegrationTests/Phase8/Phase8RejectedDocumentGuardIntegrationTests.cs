@@ -137,12 +137,12 @@ public sealed class Phase8RejectedDocumentGuardIntegrationTests : IClassFixture<
         Assert.Equal(HttpStatusCode.OK, idResp.StatusCode);
         ev++;
 
-        if (accountType != "Individual")
+        if (accountType != "Customer")
         {
             object specData = accountType switch
             {
                 "Driver" => new { licenseNumber = "DRV-81", licenseExpiry = "2029-12-31" },
-                "Commercial" => new { businessName = fullName, commercialRegisterNumber = "CR-81" },
+                "IndividualMerchant" => new { businessName = fullName, commercialRegisterNumber = "CR-81" },
                 "TransportOffice" => new { officeName = fullName, permitNumber = "OFF-81" },
                 "TransportCompany" => new { companyName = fullName, commercialRegisterNumber = "COMP-81", fleetCapacity = 10 },
                 _ => new { }
@@ -160,7 +160,7 @@ public sealed class Phase8RejectedDocumentGuardIntegrationTests : IClassFixture<
         string[] requiredDocs = accountType switch
         {
             "Driver" => ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "DriverLicenseFront"],
-            "Commercial" => ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf"],
+            "IndividualMerchant" => ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf"],
             "TransportOffice" => ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf", "TransportAuthorityLicensePdf"],
             "TransportCompany" => ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf", "TransportAuthorityLicensePdf"],
             _ => ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie"]
@@ -241,7 +241,7 @@ public sealed class Phase8RejectedDocumentGuardIntegrationTests : IClassFixture<
     public async Task CommercialRejection_BlocksResubmissionUntilReplaced_PreservesOldSnapshotAndDocument_ThenApproves()
     {
         var (userClient, userId, profileId, case1Id, snapshot1Id, request1Id) =
-            await RegisterSubmitAndGetCaseAsync("Commercial", "Phase8.1 Guard Commercial");
+            await RegisterSubmitAndGetCaseAsync("IndividualMerchant", "Phase8.1 Guard Commercial");
         var reviewerClient = await CreateReviewerClientAsync();
 
         // 1. Reject only IdentityFront
@@ -338,7 +338,8 @@ public sealed class Phase8RejectedDocumentGuardIntegrationTests : IClassFixture<
         {
             var userDb = finalScope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
             var finalProfile = await userDb.UserProfiles.FirstAsync(p => p.UserId == userId);
-            Assert.Equal("Verified", finalProfile.VerificationStatus);
+            Assert.True(finalProfile.IsIdentityApproved);
+            Assert.Equal("Unverified", finalProfile.VerificationStatus);
         }
     }
 
@@ -393,8 +394,8 @@ public sealed class Phase8RejectedDocumentGuardIntegrationTests : IClassFixture<
     }
 
     [Theory]
-    [InlineData("Individual")]
-    [InlineData("Commercial")]
+    [InlineData("Customer")]
+    [InlineData("IndividualMerchant")]
     [InlineData("Driver")]
     [InlineData("TransportOffice")]
     [InlineData("TransportCompany")]
@@ -441,7 +442,7 @@ public sealed class Phase8RejectedDocumentGuardIntegrationTests : IClassFixture<
             var profile = await userDb.UserProfiles.FirstAsync(p => p.UserId == userId);
             Assert.True(profile.IsIdentityApproved);
             Assert.Equal(1, profile.OfficialIdentityVersion);
-            if (accountType == "Driver")
+            if (accountType is "Driver" or "IndividualMerchant" or "CompanyMerchant")
             {
                 Assert.Equal("Unverified", profile.VerificationStatus);
                 Assert.Equal(0, profile.VerifiedVersion);

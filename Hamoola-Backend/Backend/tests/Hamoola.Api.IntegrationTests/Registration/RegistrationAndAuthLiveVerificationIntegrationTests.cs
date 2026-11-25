@@ -47,7 +47,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
 
         var request = new StartRegistrationRequest(
             idempotencyKey,
-            "Individual",
+            "Customer",
             "S1 Test User",
             phone,
             true,
@@ -98,7 +98,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
 
         var startReq = new StartRegistrationRequest(
             idempotencyKey,
-            "Individual",
+            "Customer",
             "S2 Test User",
             phone,
             true,
@@ -180,7 +180,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
 
         // 1. Start registration
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-            Guid.NewGuid(), "Individual", fullName, phone, true, "local-test-v1"));
+            Guid.NewGuid(), "Customer", fullName, phone, true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -225,7 +225,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             var profile = await userProfileStore.FindByUserIdAsync(identityUserId);
             Assert.NotNull(profile);
             Assert.Equal(fullName, profile!.FullName);
-            Assert.Equal(UserProfileType.Individual, profile.ProfileType);
+            Assert.Equal(UserProfileType.Customer, profile.ProfileType);
         }
 
         // 5. Idempotency test: resend exact complete request
@@ -309,7 +309,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
 
         // 1. Start registration
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-            Guid.NewGuid(), "Individual", "Premature User", phone, true, "local-test-v1"));
+            Guid.NewGuid(), "Customer", "Premature User", phone, true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -341,7 +341,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
 
         // Register user
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-            Guid.NewGuid(), "Individual", "Login Test User", phone, true, "local-test-v1"));
+            Guid.NewGuid(), "Customer", "Login Test User", phone, true, "local-test-v1"));
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
         var otp = _factory.LogSink.ExtractLatestDevOtp(phone);
 
@@ -461,7 +461,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
 
         // Register user
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-            Guid.NewGuid(), "Individual", "Refresh Token User", phone, true, "local-test-v1"));
+            Guid.NewGuid(), "Customer", "Refresh Token User", phone, true, "local-test-v1"));
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
         var otp = _factory.LogSink.ExtractLatestDevOtp(phone);
 

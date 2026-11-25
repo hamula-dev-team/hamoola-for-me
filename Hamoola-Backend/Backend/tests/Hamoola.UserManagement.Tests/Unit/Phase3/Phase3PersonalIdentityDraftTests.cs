@@ -102,7 +102,7 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
     public async Task PartialDraftSave_IsAllowed_WithoutChangingOfficialProfileData()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Individual, "Original Official Name");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Original Official Name");
         var service = CreateService(db);
 
         var partial = await service.UpdatePersonalIdentityAsync(profile.UserId, new UpdatePersonalIdentityRequest(
@@ -198,7 +198,7 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
     }
 
     [Theory]
-    [InlineData(UserProfileType.Commercial)]
+    [InlineData(UserProfileType.IndividualMerchant)]
     [InlineData(UserProfileType.TransportOffice)]
     [InlineData(UserProfileType.TransportCompany)]
     public async Task UpdatingPersonalIdentity_PreservesSpecializedPayloadAndAccountType(UserProfileType profileType)
@@ -229,7 +229,7 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
         var clock = new AdjustableClock(start);
 
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Individual, "Legacy Full Name Only");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Legacy Full Name Only");
         var service = CreateService(db, clock);
 
         // Initial empty draft (EditVersion=1, no payloads)

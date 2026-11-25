@@ -69,7 +69,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
         return JsonSerializer.Serialize(new
         {
             submissionNumber = 1,
-            accountType = "Individual",
+            accountType = "Customer",
             fullName = $"{firstName} {fatherName} {grandfatherName} {familyName}",
             commonIdentity = new
             {
@@ -130,7 +130,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
     public async Task StructuredPromotion_SetsOfficialIdentityAndVersions_AndIsIdempotentOnRetry()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Individual, "Initial Name");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Initial Name");
         var (snap1, req1) = await CreateSubmittedSnapshotAndRequestAsync(
             db, profile, 1, BuildStructuredSnapshotJson(), "sha-1");
 
@@ -179,8 +179,8 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
     public async Task LegacySnapshotPromotion_PreservesFullNameWithoutSplitting_AndKeepsOfficialPayloadNullAndVersionZero()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Commercial, "Legacy Commercial Owner");
-        const string legacyJson = "{\"submissionNumber\":1,\"accountType\":\"Commercial\",\"fullName\":\"Legacy Commercial Owner\",\"commonIdentity\":{\"fullName\":\"Legacy Commercial Owner\"}}";
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Legacy Customer Owner");
+        const string legacyJson = "{\"submissionNumber\":1,\"accountType\":\"Customer\",\"fullName\":\"Legacy Customer Owner\",\"commonIdentity\":{\"fullName\":\"Legacy Customer Owner\"}}";
         const string legacySha = "legacy-immutable-sha-256";
         var (legacySnap, legacyReq) = await CreateSubmittedSnapshotAndRequestAsync(db, profile, 1, legacyJson, legacySha);
 
@@ -197,7 +197,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
         Assert.Equal(legacySnap.Id, reloadedProfile.ApprovedIdentitySnapshotId);
         Assert.Null(reloadedProfile.OfficialIdentityPayload);
         Assert.Equal(0, reloadedProfile.OfficialIdentityVersion);
-        Assert.Equal("Legacy Commercial Owner", reloadedProfile.FullName);
+        Assert.Equal("Legacy Customer Owner", reloadedProfile.FullName);
         Assert.Equal("Verified", reloadedProfile.VerificationStatus);
         Assert.Equal(1, reloadedProfile.VerifiedVersion);
 

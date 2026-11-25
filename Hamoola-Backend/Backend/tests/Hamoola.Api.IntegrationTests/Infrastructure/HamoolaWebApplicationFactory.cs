@@ -216,8 +216,8 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
 
         var profileType = accountType switch
         {
-            UserAccountType.Individual => UserProfileType.Individual,
-            UserAccountType.Commercial => UserProfileType.Commercial,
+            UserAccountType.Customer => UserProfileType.Customer,
+            UserAccountType.IndividualMerchant => UserProfileType.IndividualMerchant,
             UserAccountType.Driver => UserProfileType.Driver,
             UserAccountType.TransportOffice => UserProfileType.TransportOffice,
             UserAccountType.TransportCompany => UserProfileType.TransportCompany,
@@ -259,11 +259,11 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             }
         }
 
-        if (profileType == UserProfileType.Individual)
+        if (profileType == UserProfileType.Customer)
         {
             individualStore.TryCreate(new IndividualRequesterProfile(profileId));
         }
-        else if (profileType == UserProfileType.Commercial)
+        else if (profileType == UserProfileType.IndividualMerchant)
         {
             commercialStore.TryCreate(new CommercialRequesterProfile(profileId));
         }

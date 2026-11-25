@@ -252,8 +252,8 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
     }
 
     [Theory]
-    [InlineData("Individual")]
-    [InlineData("Commercial")]
+    [InlineData("Customer")]
+    [InlineData("IndividualMerchant")]
     [InlineData("Driver")]
     [InlineData("TransportOffice")]
     [InlineData("TransportCompany")]
@@ -342,8 +342,8 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
 
             var subtypeCount = accountType switch
             {
-                "Individual" => await userDb.IndividualProfiles.CountAsync(x => x.UserProfileId == profile.Id),
-                "Commercial" => await userDb.CommercialProfiles.CountAsync(x => x.UserProfileId == profile.Id),
+                "Customer" => await userDb.IndividualProfiles.CountAsync(x => x.UserProfileId == profile.Id),
+                "IndividualMerchant" => await userDb.IndividualMerchantProfiles.CountAsync(x => x.UserProfileId == profile.Id),
                 "Driver" => await userDb.DriverProfiles.CountAsync(x => x.UserProfileId == profile.Id),
                 "TransportOffice" => await userDb.TransportOfficeProfiles.CountAsync(x => x.UserProfileId == profile.Id),
                 "TransportCompany" => await userDb.TransportCompanyProfiles.CountAsync(x => x.UserProfileId == profile.Id),
@@ -525,7 +525,7 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
             Assert.True(res.Succeeded);
         }
 
-        var (userClient, userId, _) = await RegisterAndLoginAsync(multiReviewerFactory, "Individual", "Concurrent Claim Subject");
+        var (userClient, userId, _) = await RegisterAndLoginAsync(multiReviewerFactory, "Customer", "Concurrent Claim Subject");
         var submitVersion = await FillReadyIndividualDraftAsync(userClient, "Concurrent Claim Subject");
         var submitResp = await userClient.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = submitVersion });
         var submitData = (await submitResp.Content.ReadFromJsonAsync<ApiResponse<SubmitDraftResponse>>(JsonOptions))!.Data!;
@@ -649,7 +649,7 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
 
             // User B: Verified OTP (Verified) -> Host restarts before /complete
             var startBResp = await anon1.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
-                Guid.NewGuid(), "Commercial", "Restart User B", userBPhone, true, "local-test-v1"));
+                Guid.NewGuid(), "IndividualMerchant", "Restart User B", userBPhone, true, "local-test-v1"));
             userBStart = (await startBResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
             var userBOtp = host1.LogSink.ExtractLatestDevOtp(userBPhone)!;
             var verifyB = new HttpRequestMessage(HttpMethod.Post, $"/api/user-management/registrations/{userBStart.RegistrationBindingId}/otp/verify")
@@ -660,7 +660,7 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
             Assert.Equal(HttpStatusCode.OK, (await anon1.SendAsync(verifyB)).StatusCode);
 
             // User C: Full submission + Active Claim + Physical document + Session/Refresh tokens
-            var (userCClient, userCId, userCPhone) = await RegisterAndLoginAsync(host1, "Individual", "Restart User C");
+            var (userCClient, userCId, userCPhone) = await RegisterAndLoginAsync(host1, "Customer", "Restart User C");
             var loginC = await anon1.PostAsJsonAsync("/api/identity/auth/login", new LoginRequest(userCPhone, "Phase7Pass#2026"));
             var tokensC = (await loginC.Content.ReadFromJsonAsync<ApiResponse<TokenPairResponse>>(JsonOptions))!.Data!;
             userCAccessToken = tokensC.AccessToken;
@@ -687,7 +687,7 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
             claimCId = (await claimCResp.Content.ReadFromJsonAsync<ApiResponse<ClaimCaseResponseDto>>(JsonOptions))!.Data!.ClaimId;
 
             // User D: Persisted PromotionFailed decision awaiting RetryWorker on next Host startup!
-            var (userDClient, userDId, _) = await RegisterAndLoginAsync(host1, "Individual", "Restart Retry User D");
+            var (userDClient, userDId, _) = await RegisterAndLoginAsync(host1, "Customer", "Restart Retry User D");
             var submitVerD = await FillReadyIndividualDraftAsync(userDClient, "Restart Retry User D");
             var submitD = (await (await userDClient.PostAsJsonAsync("/api/user-management/profiles/me/draft/submit", new { expectedEditVersion = submitVerD }))
                 .Content.ReadFromJsonAsync<ApiResponse<SubmitDraftResponse>>(JsonOptions))!.Data!;

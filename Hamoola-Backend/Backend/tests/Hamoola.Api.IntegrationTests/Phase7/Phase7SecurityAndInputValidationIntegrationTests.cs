@@ -124,7 +124,7 @@ public sealed class Phase7SecurityAndInputValidationIntegrationTests : IClassFix
         Assert.Equal(HttpStatusCode.Unauthorized, (await tamperedClient.GetAsync("/api/user-management/profiles/me")).StatusCode);
 
         // 3. Refresh token rotation & replay detection
-        var (userClient, _, _, accessToken, initialRefresh) = await RegisterAndLoginUserAsync("Individual", "Auth Security User");
+        var (userClient, _, _, accessToken, initialRefresh) = await RegisterAndLoginUserAsync("Customer", "Auth Security User");
         var refreshResp1 = await unauthed.PostAsJsonAsync("/api/identity/auth/refresh", new RefreshTokenRequest(initialRefresh));
         Assert.Equal(HttpStatusCode.OK, refreshResp1.StatusCode);
         var rotated = (await refreshResp1.Content.ReadFromJsonAsync<ApiResponse<TokenPairResponse>>(JsonOptions))!.Data!;
@@ -140,7 +140,7 @@ public sealed class Phase7SecurityAndInputValidationIntegrationTests : IClassFix
         Assert.Equal(HttpStatusCode.Unauthorized, (await compromisedClient.GetAsync("/api/user-management/profiles/me/draft")).StatusCode);
 
         // 4. Logout / session revocation invalidates existing Bearer token immediately
-        var (_, _, phone2, _, _) = await RegisterAndLoginUserAsync("Individual", "Logout Revoke User");
+        var (_, _, phone2, _, _) = await RegisterAndLoginUserAsync("Customer", "Logout Revoke User");
         var reloginResp = await unauthed.PostAsJsonAsync("/api/identity/auth/login", new LoginRequest(phone2, "SecurityUserPass#2026"));
         var tokens2 = (await reloginResp.Content.ReadFromJsonAsync<ApiResponse<TokenPairResponse>>(JsonOptions))!.Data!;
         var client2 = _factory.CreateClient();
@@ -154,7 +154,7 @@ public sealed class Phase7SecurityAndInputValidationIntegrationTests : IClassFix
     [Fact]
     public async Task Section12_2_Authorization_CrossUserIsolation_And_AdminRoleBoundaries()
     {
-        var (userAClient, userAId, _, _, _) = await RegisterAndLoginUserAsync("Individual", "User A Owner");
+        var (userAClient, userAId, _, _, _) = await RegisterAndLoginUserAsync("Customer", "User A Owner");
         var (userBClient, _, _, _, _) = await RegisterAndLoginUserAsync("Driver", "User B Stranger");
         var reviewerClient = await LoginAdminAsync(ReviewerPhone, ReviewerPassword);
         var superAdminClient = await LoginAdminAsync(SuperAdminPhone, SuperAdminPassword);
@@ -238,7 +238,7 @@ public sealed class Phase7SecurityAndInputValidationIntegrationTests : IClassFix
     [Fact]
     public async Task Section12_3_And_12_4_InputValidation_MaliciousFiles_Injection_And_ZeroSecretExposure()
     {
-        var (client, _, phone, _, refresh) = await RegisterAndLoginUserAsync("Individual", "Input Validation User");
+        var (client, _, phone, _, refresh) = await RegisterAndLoginUserAsync("Customer", "Input Validation User");
         var reviewerClient = await LoginAdminAsync(ReviewerPhone, ReviewerPassword);
 
         // 1. Disallowed executable disguised as image or .exe extension -> 400

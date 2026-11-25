@@ -73,9 +73,9 @@ public sealed class UserProfileCreationService(
         {
             var created = profileType.Value switch
             {
-                UserProfileType.Individual => await individualProfileStore.TryCreateAsync(
+                UserProfileType.Customer => await individualProfileStore.TryCreateAsync(
                     new IndividualRequesterProfile(profile.Id), cancellationToken),
-                UserProfileType.Commercial => await commercialProfileStore.TryCreateAsync(
+                UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant => await commercialProfileStore.TryCreateAsync(
                     new CommercialRequesterProfile(profile.Id), cancellationToken),
                 UserProfileType.Driver => await driverProfileStore.TryCreateAsync(
                     new DriverProfile(profile.Id), cancellationToken),
@@ -105,13 +105,13 @@ public sealed class UserProfileCreationService(
         UserProfileType? existing = null;
         if (await individualProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
-            existing = UserProfileType.Individual;
+            existing = UserProfileType.Customer;
         }
 
         if (await commercialProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)
         {
             if (existing is not null) return UserProfileTypeMismatch;
-            existing = UserProfileType.Commercial;
+            existing = UserProfileType.IndividualMerchant;
         }
 
         if (await driverProfileStore.FindByUserProfileIdAsync(userProfileId, cancellationToken) is not null)

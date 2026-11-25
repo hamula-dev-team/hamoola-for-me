@@ -2,8 +2,9 @@ namespace Hamoola.UserManagement.Domain.Entities;
 
 public enum UserProfileType
 {
-    Individual,
-    Commercial,
+    Customer,
+    IndividualMerchant,
+    CompanyMerchant,
     Driver,
     TransportOffice,
     TransportCompany
@@ -30,7 +31,8 @@ public sealed class UserProfile
     // Navigation properties
     public UserProfileDraft? Draft { get; set; }
     public IndividualProfile? IndividualProfile { get; set; }
-    public CommercialProfile? CommercialProfile { get; set; }
+    public IndividualMerchantProfile? IndividualMerchantProfile { get; set; }
+    public CompanyMerchantProfile? CompanyMerchantProfile { get; set; }
     public DriverProfile? DriverProfile { get; set; }
     public TransportOfficeProfile? TransportOfficeProfile { get; set; }
     public TransportCompanyProfile? TransportCompanyProfile { get; set; }

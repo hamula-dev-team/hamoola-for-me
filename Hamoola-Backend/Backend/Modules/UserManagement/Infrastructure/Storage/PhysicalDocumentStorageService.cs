@@ -66,8 +66,8 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
                 Id = Guid.NewGuid(),
                 UserId = userId,
                 FullName = "User",
-                AccountType = UserAccountType.Individual,
-                ProfileType = UserProfileType.Individual,
+                AccountType = UserAccountType.Customer,
+                ProfileType = UserProfileType.Customer,
                 VerificationStatus = "Unverified",
                 CreatedAtUtc = nowUtc,
                 UpdatedAtUtc = nowUtc
