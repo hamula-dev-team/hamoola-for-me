@@ -18,6 +18,7 @@ public class AdministrationDbContext : DbContext
     public DbSet<AdminOverrideOperation> AdminOverrideOperations => Set<AdminOverrideOperation>();
     public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<VehicleCombinationCompatibilityReview> VehicleCombinationCompatibilityReviews => Set<VehicleCombinationCompatibilityReview>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

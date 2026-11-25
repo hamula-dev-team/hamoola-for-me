@@ -283,6 +283,60 @@ namespace Hamoola.Administration.Migrations
                     b.ToTable("system_settings", "administration");
                 });
 
+            modelBuilder.Entity("Hamoola.Administration.Domain.Entities.VehicleCombinationCompatibilityReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_number");
+
+                    b.Property<bool>("IsCompatible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_compatible");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateTimeOffset>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid>("ReviewedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_admin_id");
+
+                    b.Property<string>("ReviewedByAdminName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reviewed_by_admin_name");
+
+                    b.Property<Guid?>("TractorCaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tractor_case_id");
+
+                    b.Property<Guid?>("TrailerCaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trailer_case_id");
+
+                    b.Property<Guid>("VehicleCombinationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_combination_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VehicleCombinationId")
+                        .HasDatabaseName("ix_vc_compat_reviews_combination_id");
+
+                    b.ToTable("vehicle_combination_compatibility_reviews", "administration");
+                });
+
             modelBuilder.Entity("Hamoola.Administration.Domain.Entities.VerificationCase", b =>
                 {
                     b.Property<Guid>("Id")
@@ -364,6 +418,10 @@ namespace Hamoola.Administration.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_profile_id");
 
+                    b.Property<Guid?>("VehicleCombinationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_combination_id");
+
                     b.Property<Guid>("VerificationRequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("verification_request_id");
@@ -387,6 +445,9 @@ namespace Hamoola.Administration.Migrations
 
                     b.HasIndex("UserProfileId")
                         .HasDatabaseName("ix_verification_cases_user_profile_id");
+
+                    b.HasIndex("VehicleCombinationId")
+                        .HasDatabaseName("ix_verification_cases_vehicle_combination_id");
 
                     b.HasIndex("VerificationRequestId")
                         .IsUnique()

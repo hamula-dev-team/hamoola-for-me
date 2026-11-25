@@ -59,6 +59,7 @@ public sealed class VerificationCaseIngestionService : IVerificationCaseIngestio
             SnapshotId = request.SnapshotId,
             AccountType = request.AccountType,
             DraftSubjectType = request.DraftSubjectType,
+            VehicleCombinationId = request.VehicleCombinationId,
             SubmissionNumber = request.SubmissionNumber,
             FullName = request.FullName,
             PhoneNumber = request.PhoneNumber,

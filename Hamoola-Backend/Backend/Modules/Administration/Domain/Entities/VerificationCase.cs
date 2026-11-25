@@ -12,6 +12,7 @@ public sealed class VerificationCase
     public Guid SnapshotId { get; set; }
     public string AccountType { get; set; } = string.Empty;
     public DraftSubjectType? DraftSubjectType { get; set; }
+    public Guid? VehicleCombinationId { get; set; }
     public int SubmissionNumber { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string PhoneNumber { get; set; } = string.Empty;

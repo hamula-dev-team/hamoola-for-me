@@ -38,6 +38,9 @@ public sealed class VerificationCaseConfiguration : IEntityTypeConfiguration<Ver
         builder.Property(x => x.DraftSubjectType).HasColumnName("draft_subject_type").HasConversion<string>().HasMaxLength(50).IsRequired(false);
         builder.HasIndex(x => x.DraftSubjectType).HasDatabaseName("ix_verification_cases_draft_subject_type");
 
+        builder.Property(x => x.VehicleCombinationId).HasColumnName("vehicle_combination_id").IsRequired(false);
+        builder.HasIndex(x => x.VehicleCombinationId).HasDatabaseName("ix_verification_cases_vehicle_combination_id");
+
         builder.Property(x => x.SubmissionNumber).HasColumnName("submission_number").IsRequired();
         builder.Property(x => x.FullName).HasColumnName("full_name").HasMaxLength(200).IsRequired();
         builder.Property(x => x.PhoneNumber).HasColumnName("phone_number").HasMaxLength(50).IsRequired();

@@ -137,6 +137,7 @@ app.MapControllers();
 app.MapUserManagementEndpoints();
 app.MapProfileApiEndpoints();
 app.MapDraftApiEndpoints();
+app.MapDriverLicenseDraftEndpoints();
 app.MapTransportResourcesModuleEndpoints();
 app.MapSupportModuleEndpoints();
 

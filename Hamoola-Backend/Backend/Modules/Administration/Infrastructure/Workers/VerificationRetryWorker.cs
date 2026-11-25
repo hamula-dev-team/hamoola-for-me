@@ -58,6 +58,10 @@ public sealed class VerificationRetryWorker : BackgroundService
         var dbContext = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
         var promotionCoordinator = scope.ServiceProvider.GetService<IVerificationPromotionCoordinator>();
         var draftReopenCoordinator = scope.ServiceProvider.GetService<IDraftActionRequiredCoordinator>();
+        var licensePromotionCoordinator = scope.ServiceProvider.GetService<IDriverLicensePromotionCoordinator>();
+        var licenseReopenCoordinator = scope.ServiceProvider.GetService<IDriverLicenseActionRequiredCoordinator>();
+        var vehiclePromotionCoordinator = scope.ServiceProvider.GetService<IVehiclePromotionCoordinator>();
+        var vehicleReopenCoordinator = scope.ServiceProvider.GetService<IVehicleActionRequiredCoordinator>();
 
         if (promotionCoordinator is null || draftReopenCoordinator is null)
         {
@@ -84,11 +88,11 @@ public sealed class VerificationRetryWorker : BackgroundService
 
             if (decision.DecisionType == VerificationDecisionType.IdentityApproved)
             {
-                await RetryPromotionAsync(dbContext, promotionCoordinator, decision, now, cancellationToken);
+                await RetryPromotionAsync(dbContext, promotionCoordinator, licensePromotionCoordinator, vehiclePromotionCoordinator, decision, now, cancellationToken);
             }
             else if (decision.DecisionType == VerificationDecisionType.IdentityRejected)
             {
-                await RetryDraftReopenAsync(dbContext, draftReopenCoordinator, decision, now, cancellationToken);
+                await RetryDraftReopenAsync(dbContext, draftReopenCoordinator, licenseReopenCoordinator, vehicleReopenCoordinator, decision, now, cancellationToken);
             }
         }
     }
@@ -96,29 +100,24 @@ public sealed class VerificationRetryWorker : BackgroundService
     private async Task RetryPromotionAsync(
         AdministrationDbContext dbContext,
         IVerificationPromotionCoordinator coordinator,
+        IDriverLicensePromotionCoordinator? licenseCoordinator,
+        IVehiclePromotionCoordinator? vehicleCoordinator,
         Domain.Entities.VerificationDecision decision,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var vCase = decision.Case!;
         PromotionExecutionResult result;
-        if (vCase.DraftSubjectType is not null && vCase.DraftSubjectType != DraftSubjectType.PersonalIdentity)
-        {
-            result = new PromotionExecutionResult(
-                false,
-                PromotionFailureReason.InvalidState,
-                $"No promotion coordinator is registered for DraftSubjectType '{vCase.DraftSubjectType}'.");
-        }
-        else
-        {
-            var promoRequest = new PromotionExecutionRequest(
-                vCase.Id,
-                vCase.VerificationRequestId,
-                vCase.UserId,
-                decision.ReviewerId,
-                decision.ReviewNotes,
-                now);
+        var promoRequest = new PromotionExecutionRequest(
+            vCase.Id,
+            vCase.VerificationRequestId,
+            vCase.UserId,
+            decision.ReviewerId,
+            decision.ReviewNotes,
+            now);
 
+        if (vCase.DraftSubjectType is null || vCase.DraftSubjectType == DraftSubjectType.PersonalIdentity)
+        {
             try
             {
                 result = await coordinator.PromoteVerifiedProfileAsync(promoRequest, cancellationToken);
@@ -127,6 +126,36 @@ public sealed class VerificationRetryWorker : BackgroundService
             {
                 result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
             }
+        }
+        else if (vCase.DraftSubjectType == DraftSubjectType.DriverLicense && licenseCoordinator is not null)
+        {
+            try
+            {
+                result = await licenseCoordinator.PromoteDriverLicenseAsync(promoRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else if (vCase.DraftSubjectType is DraftSubjectType.VehicleIntegrated or DraftSubjectType.VehicleTractor or DraftSubjectType.VehicleTrailer
+                 && vehicleCoordinator is not null)
+        {
+            try
+            {
+                result = await vehicleCoordinator.PromoteVehicleAsync(promoRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else
+        {
+            result = new PromotionExecutionResult(
+                false,
+                PromotionFailureReason.InvalidState,
+                $"No promotion coordinator is registered for DraftSubjectType '{vCase.DraftSubjectType}'.");
         }
 
         if (result.Succeeded)
@@ -164,6 +193,8 @@ public sealed class VerificationRetryWorker : BackgroundService
     private async Task RetryDraftReopenAsync(
         AdministrationDbContext dbContext,
         IDraftActionRequiredCoordinator coordinator,
+        IDriverLicenseActionRequiredCoordinator? licenseCoordinator,
+        IVehicleActionRequiredCoordinator? vehicleCoordinator,
         Domain.Entities.VerificationDecision decision,
         DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -179,24 +210,17 @@ public sealed class VerificationRetryWorker : BackgroundService
             .ToList();
 
         DraftReopenExecutionResult result;
-        if (vCase.DraftSubjectType is not null && vCase.DraftSubjectType != DraftSubjectType.PersonalIdentity)
-        {
-            result = new DraftReopenExecutionResult(
-                false,
-                DraftReopenFailureReason.InvalidState,
-                $"No draft reopen coordinator is registered for DraftSubjectType '{vCase.DraftSubjectType}'.");
-        }
-        else
-        {
-            var reopenRequest = new DraftReopenExecutionRequest(
-                vCase.Id,
-                vCase.VerificationRequestId,
-                vCase.UserId,
-                decision.ReviewerId,
-                contractReasons,
-                decision.ReviewNotes,
-                now);
+        var reopenRequest = new DraftReopenExecutionRequest(
+            vCase.Id,
+            vCase.VerificationRequestId,
+            vCase.UserId,
+            decision.ReviewerId,
+            contractReasons,
+            decision.ReviewNotes,
+            now);
 
+        if (vCase.DraftSubjectType is null || vCase.DraftSubjectType == DraftSubjectType.PersonalIdentity)
+        {
             try
             {
                 result = await coordinator.ReopenDraftForActionRequiredAsync(reopenRequest, cancellationToken);
@@ -205,6 +229,36 @@ public sealed class VerificationRetryWorker : BackgroundService
             {
                 result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
             }
+        }
+        else if (vCase.DraftSubjectType == DraftSubjectType.DriverLicense && licenseCoordinator is not null)
+        {
+            try
+            {
+                result = await licenseCoordinator.ReopenDriverLicenseDraftAsync(reopenRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else if (vCase.DraftSubjectType is DraftSubjectType.VehicleIntegrated or DraftSubjectType.VehicleTractor or DraftSubjectType.VehicleTrailer
+                 && vehicleCoordinator is not null)
+        {
+            try
+            {
+                result = await vehicleCoordinator.ReopenVehicleDraftAsync(reopenRequest, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
+            }
+        }
+        else
+        {
+            result = new DraftReopenExecutionResult(
+                false,
+                DraftReopenFailureReason.InvalidState,
+                $"No draft reopen coordinator is registered for DraftSubjectType '{vCase.DraftSubjectType}'.");
         }
 
         if (result.Succeeded)
