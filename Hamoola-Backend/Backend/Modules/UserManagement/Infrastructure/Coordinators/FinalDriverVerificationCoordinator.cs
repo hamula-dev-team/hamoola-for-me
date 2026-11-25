@@ -33,7 +33,7 @@ public sealed class FinalDriverVerificationCoordinator : IFinalDriverVerificatio
         CancellationToken cancellationToken = default)
     {
         var profile = await _dbContext.UserProfiles
-            .FirstOrDefaultAsync(p => p.Id == request.UserProfileId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == request.UserProfileId || p.UserId == request.UserId, cancellationToken);
 
         if (profile is null)
         {

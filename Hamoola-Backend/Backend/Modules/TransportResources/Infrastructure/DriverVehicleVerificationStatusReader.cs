@@ -30,7 +30,7 @@ public sealed class DriverVehicleVerificationStatusReader : IDriverVehicleVerifi
 
         var integratedVehicles = await _dbContext.Vehicles
             .AsNoTracking()
-            .Where(v => v.OwnerUserProfileId == userProfileId
+            .Where(v => (v.OwnerUserProfileId == userProfileId || v.OwnerUserId == userId)
                      && v.UnitRole == VehicleUnitRole.Integrated
                      && v.IsApproved
                      && v.IsActive)
@@ -39,7 +39,7 @@ public sealed class DriverVehicleVerificationStatusReader : IDriverVehicleVerifi
 
         var activeCombinations = await _dbContext.VehicleCombinations
             .AsNoTracking()
-            .Where(c => c.OwnerUserProfileId == userProfileId
+            .Where(c => (c.OwnerUserProfileId == userProfileId || c.OwnerUserProfileId == userId)
                      && c.IsActive
                      && c.CompatibilityStatus == VehicleCombinationCompatibilityStatus.Compatible)
             .ToListAsync(cancellationToken);
