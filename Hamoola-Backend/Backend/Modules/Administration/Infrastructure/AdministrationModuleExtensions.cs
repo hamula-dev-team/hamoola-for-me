@@ -1,6 +1,9 @@
 using Hamoola.Administration.Application.Interfaces;
 using Hamoola.Administration.Application.Services;
+using Hamoola.Administration.Infrastructure.Services;
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +25,14 @@ public static class AdministrationModuleExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? "Host=localhost;Port=5434;Database=hamoola_dev;Username=postgres;Password=postgres_dev_password;";
+
+        services.AddDbContext<AdministrationDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "administration"));
+        });
+
         // Stores
         services.AddSingleton<IAdminAuditStore, InMemoryAdminAuditStore>();
         services.AddSingleton<ISystemSettingsStore, InMemorySystemSettingsStore>();
@@ -29,6 +40,15 @@ public static class AdministrationModuleExtensions
         // Application Services
         services.AddSingleton<IAdminAuditService, AdminAuditService>();
         services.AddSingleton<IAdministrationStatusService, AdministrationStatusService>();
+
+        // Verification & Review Services (Phase 1-4)
+        services.AddScoped<IVerificationCaseIngestionService, VerificationCaseIngestionService>();
+        services.AddScoped<IVerificationQueueService, VerificationQueueService>();
+        services.AddScoped<IVerificationClaimService, VerificationClaimService>();
+        services.AddScoped<IVerificationReviewService, VerificationReviewService>();
+        services.AddScoped<IVerificationDecisionService, VerificationDecisionService>();
+        services.AddScoped<IAdminOverrideService, AdminOverrideService>();
+        services.AddHostedService<Workers.VerificationRetryWorker>();
 
         // Authorization Policies
         services.AddAuthorization(options =>
