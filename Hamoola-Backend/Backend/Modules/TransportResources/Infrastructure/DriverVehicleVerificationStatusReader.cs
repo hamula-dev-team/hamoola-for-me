@@ -1,22 +1,91 @@
 using Hamoola.BuildingBlocks.Contracts.Verification;
+using Hamoola.TransportResources.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.TransportResources.Infrastructure;
 
 /// <summary>
-/// Temporary placeholder reader until VehicleDraft is implemented in TransportResources.
-/// Reports IsAvailable = true and IsVehicleApproved = false so Drivers cannot become Verified by Identity alone.
+/// Reads the driver's approved vehicles and active compatible combinations from TransportResources.
+/// Supports 1:N vehicles per driver (Q1) and operational expiry checks (Q3).
 /// </summary>
 public sealed class DriverVehicleVerificationStatusReader : IDriverVehicleVerificationStatusReader
 {
-    public Task<DriverVehicleVerificationStatusResult> GetDriverVehicleVerificationStatusAsync(
+    private readonly TransportResourcesDbContext _dbContext;
+    private readonly TimeProvider _timeProvider;
+
+    public DriverVehicleVerificationStatusReader(
+        TransportResourcesDbContext dbContext,
+        TimeProvider? timeProvider = null)
+    {
+        _dbContext = dbContext;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    public async Task<DriverVehicleVerificationStatusResult> GetDriverVehicleVerificationStatusAsync(
         Guid userId,
         Guid userProfileId,
         CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(new DriverVehicleVerificationStatusResult(
+        var todayUtc = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+
+        var integratedVehicles = await _dbContext.Vehicles
+            .AsNoTracking()
+            .Where(v => v.OwnerUserProfileId == userProfileId
+                     && v.UnitRole == VehicleUnitRole.Integrated
+                     && v.IsApproved
+                     && v.IsActive)
+            .Select(v => new { v.RegistrationExpiryDate })
+            .ToListAsync(cancellationToken);
+
+        var activeCombinations = await _dbContext.VehicleCombinations
+            .AsNoTracking()
+            .Where(c => c.OwnerUserProfileId == userProfileId
+                     && c.IsActive
+                     && c.CompatibilityStatus == VehicleCombinationCompatibilityStatus.Compatible)
+            .ToListAsync(cancellationToken);
+
+        bool hasApprovedIntegrated = integratedVehicles.Count > 0;
+        bool hasValidIntegrated = integratedVehicles.Any(v =>
+            !v.RegistrationExpiryDate.HasValue || v.RegistrationExpiryDate.Value >= todayUtc);
+
+        bool hasApprovedCombination = false;
+        bool hasValidCombination = false;
+
+        if (activeCombinations.Count > 0)
+        {
+            var partIds = activeCombinations
+                .SelectMany(c => new[] { c.TractorVehicleId, c.TrailerVehicleId })
+                .Distinct()
+                .ToList();
+
+            var parts = await _dbContext.Vehicles
+                .AsNoTracking()
+                .Where(v => partIds.Contains(v.Id))
+                .ToDictionaryAsync(v => v.Id, cancellationToken);
+
+            foreach (var combo in activeCombinations)
+            {
+                if (parts.TryGetValue(combo.TractorVehicleId, out var tractor) &&
+                    parts.TryGetValue(combo.TrailerVehicleId, out var trailer) &&
+                    tractor.IsApproved && trailer.IsApproved)
+                {
+                    hasApprovedCombination = true;
+
+                    bool tractorValid = !tractor.RegistrationExpiryDate.HasValue || tractor.RegistrationExpiryDate.Value >= todayUtc;
+                    bool trailerValid = !trailer.RegistrationExpiryDate.HasValue || trailer.RegistrationExpiryDate.Value >= todayUtc;
+                    if (tractorValid && trailerValid)
+                    {
+                        hasValidCombination = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return new DriverVehicleVerificationStatusResult(
             IsAvailable: true,
-            IsVehicleApproved: false,
-            ErrorMessage: null));
+            IsVehicleApproved: hasApprovedIntegrated || hasApprovedCombination,
+            ErrorMessage: null,
+            HasValidOperationalVehicle: hasValidIntegrated || hasValidCombination);
     }
 }
-
