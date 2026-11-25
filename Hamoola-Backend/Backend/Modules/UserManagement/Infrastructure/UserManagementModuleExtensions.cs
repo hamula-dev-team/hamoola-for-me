@@ -122,9 +122,13 @@ public static class UserManagementModuleExtensions
         services.AddScoped<IVerificationSnapshotReader, VerificationSnapshotReader>();
         services.AddScoped<IDriverLicenseVerificationStatusReader, Coordinators.DriverLicenseVerificationStatusReader>();
         services.AddScoped<IFinalDriverVerificationCoordinator, Coordinators.FinalDriverVerificationCoordinator>();
+        services.AddScoped<IDriverOperationalEligibilityService, Coordinators.DriverOperationalEligibilityService>();
         services.AddScoped<IVerificationPromotionCoordinator, Coordinators.VerificationPromotionCoordinator>();
         services.AddScoped<IDraftActionRequiredCoordinator, Coordinators.DraftActionRequiredCoordinator>();
+        services.AddScoped<IDriverLicensePromotionCoordinator, Coordinators.DriverLicensePromotionCoordinator>();
+        services.AddScoped<IDriverLicenseActionRequiredCoordinator, Coordinators.DriverLicenseActionRequiredCoordinator>();
         services.AddScoped<IUserProfileDraftService, UserProfileDraftService>();
+        services.AddScoped<IDriverLicenseDraftService, DriverLicenseDraftService>();
         services.AddHostedService<DocumentCleanupWorker>();
         services.AddHostedService<DocumentUploadRecoveryWorker>();
         services.AddHostedService<DraftInactivityWorker>();

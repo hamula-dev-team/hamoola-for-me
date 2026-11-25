@@ -256,25 +256,137 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.ToTable("document_upload_operations", "user_management");
                 });
 
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.DriverLicenseDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("ConcurrencyVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("concurrency_version");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("DraftStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("Draft")
+                        .HasColumnName("draft_status");
+
+                    b.Property<int>("EditVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("edit_version");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<DateTimeOffset?>("FrozenAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("frozen_at_utc");
+
+                    b.Property<DateOnly?>("IssueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("issue_date");
+
+                    b.Property<string>("IssuingAuthority")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("issuing_authority");
+
+                    b.Property<DateTimeOffset>("LastActivityAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_activity_at_utc");
+
+                    b.Property<string>("LicenseNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("license_number");
+
+                    b.Property<string>("LicenseType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("license_type");
+
+                    b.Property<DateTimeOffset?>("ResumedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resumed_at_utc");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_profile_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserProfileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_driver_license_drafts_user_profile_id");
+
+                    b.ToTable("driver_license_drafts", "user_management", t =>
+                        {
+                            t.HasCheckConstraint("ck_driver_license_drafts_valid_license_type", "license_type IS NULL OR license_type IN ('HeavyTransport', 'PublicWorksVehicles', 'LightTransport')");
+                        });
+                });
+
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.DriverProfile", b =>
                 {
                     b.Property<Guid>("UserProfileId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_profile_id");
 
+                    b.Property<Guid?>("ApprovedLicenseSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_license_snapshot_id");
+
                     b.Property<string>("DriverLicenseNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("driver_license_number");
 
+                    b.Property<bool>("IsDriverLicenseApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_driver_license_approved");
+
                     b.Property<DateOnly?>("LicenseExpiryDate")
                         .HasColumnType("date")
                         .HasColumnName("license_expiry_date");
+
+                    b.Property<DateOnly?>("LicenseIssueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_issue_date");
+
+                    b.Property<string>("LicenseIssuingAuthority")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("license_issuing_authority");
 
                     b.Property<string>("LicenseType")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("license_type");
+
+                    b.Property<int>("OfficialLicenseVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("official_license_version");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -1074,6 +1186,17 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
                         .WithOne("CommercialProfile")
                         .HasForeignKey("Hamoola.UserManagement.Domain.Entities.CommercialProfile", "UserProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UserProfile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.DriverLicenseDraft", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
+                        .WithMany()
+                        .HasForeignKey("UserProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

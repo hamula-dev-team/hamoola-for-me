@@ -1,22 +1,34 @@
 using Hamoola.BuildingBlocks.Contracts.Verification;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.UserManagement.Infrastructure.Coordinators;
 
 /// <summary>
-/// Temporary fail-closed placeholder reader until DriverLicenseDraft is implemented and approved by Administration.
-/// Always reports IsAvailable = true and IsDriverLicenseApproved = false so unapproved DriverProfile.DriverLicenseNumber cannot satisfy the guard.
+/// Reads the driver's official Administration-approved driver license verification status from DriverProfile.
 /// </summary>
 public sealed class DriverLicenseVerificationStatusReader : IDriverLicenseVerificationStatusReader
 {
-    public Task<DriverLicenseVerificationStatusResult> GetDriverLicenseVerificationStatusAsync(
+    private readonly UserManagementDbContext _dbContext;
+
+    public DriverLicenseVerificationStatusReader(UserManagementDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<DriverLicenseVerificationStatusResult> GetDriverLicenseVerificationStatusAsync(
         Guid userId,
         Guid userProfileId,
         CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(new DriverLicenseVerificationStatusResult(
+        var isApproved = await _dbContext.DriverProfiles
+            .AsNoTracking()
+            .Where(d => d.UserProfileId == userProfileId)
+            .Select(d => d.IsDriverLicenseApproved && d.ApprovedLicenseSnapshotId.HasValue)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new DriverLicenseVerificationStatusResult(
             IsAvailable: true,
-            IsDriverLicenseApproved: false,
-            ErrorMessage: null));
+            IsDriverLicenseApproved: isApproved,
+            ErrorMessage: null);
     }
 }
-

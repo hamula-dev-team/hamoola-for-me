@@ -699,7 +699,9 @@ public sealed class DocumentUploadCoordinator : IDocumentUploadRecoveryService
         if (string.Equals(documentType, nameof(ProfileDocumentType.PersonalPhoto), StringComparison.OrdinalIgnoreCase) ||
             string.Equals(documentType, nameof(ProfileDocumentType.IdentityFront), StringComparison.OrdinalIgnoreCase) ||
             string.Equals(documentType, nameof(ProfileDocumentType.IdentityBack), StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(documentType, nameof(ProfileDocumentType.IdentitySelfie), StringComparison.OrdinalIgnoreCase))
+            string.Equals(documentType, nameof(ProfileDocumentType.IdentitySelfie), StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(documentType, "LicenseFrontImage", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(documentType, "LicenseBackImage", StringComparison.OrdinalIgnoreCase))
         {
             return IdentityImageAllowedExtensions;
         }

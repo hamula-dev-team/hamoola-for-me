@@ -15,6 +15,7 @@ public class UserManagementDbContext : DbContext
     public DbSet<IndividualProfile> IndividualProfiles => Set<IndividualProfile>();
     public DbSet<CommercialProfile> CommercialProfiles => Set<CommercialProfile>();
     public DbSet<DriverProfile> DriverProfiles => Set<DriverProfile>();
+    public DbSet<DriverLicenseDraft> DriverLicenseDrafts => Set<DriverLicenseDraft>();
     public DbSet<TransportOfficeProfile> TransportOfficeProfiles => Set<TransportOfficeProfile>();
     public DbSet<TransportCompanyProfile> TransportCompanyProfiles => Set<TransportCompanyProfile>();
     public DbSet<ProfileDocument> ProfileDocuments => Set<ProfileDocument>();
