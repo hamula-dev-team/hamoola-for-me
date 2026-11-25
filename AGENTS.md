@@ -39,6 +39,7 @@
 | الدليل | مساره | الغرض منه |
 | :--- | :--- | :--- |
 | **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
+| **سياسة المسؤوليات بين Backend و Flutter** | [backend-flutter-responsibility-separation-policy.md](file:///d:/None/HamoolaProject/docs/architecture/backend-flutter-responsibility-separation-policy.md) | الفصل الصارم بين منطق الأعمال في الخادم وتجربة المستخدم في التطبيق، وضوابط Backend Only |
 | **حدود الموديولات والتكامل** | [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
 | **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، استنساخ Subtree، الفروع، وإجراءات PR |
 | **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي والباك إند وقواعد التسمية |

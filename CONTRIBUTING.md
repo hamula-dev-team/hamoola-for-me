@@ -77,3 +77,37 @@ cd HamoolaProject
 3. **الالتزام بمبادئ Clean Architecture وSOLID واجتياز اختبارات المعمارية الآلية.**
 4. **توثيق التغييرات والـ Endpoints في Swagger.**
 5. **ربط الـ PR بالـ Issue:** تضمين `Fixes #X` في وصف طلب الدمج.
+
+---
+
+## 6. إعداد قواعد بيانات الاختبار المعزولة ومفاتيح التشفير (`user-secrets`)
+
+### عزل قواعد بيانات الاختبار (عدم لمس `hamoola_dev`)
+- تُشغَّل اختبارات التكامل على قاعدة `hamoola_test` واختبارات الوحدة على قاعدة `hamoola_unit_tests` (ضمن حاوية `hamoola-dev-pg` على المنفذ `5434`).
+- يُمنع منعاً باتاً توجيه أي اختبار إلى `hamoola_dev`، وتوجد حواجز فحص (`EnsureIsolatedTestDatabase` / `EnsureIsolatedUnitDatabase`) ترفض التشغيل تلقائياً إذا احتوى نص الاتصال على `hamoola_dev`.
+- لإنشاء القاعدتين وتطبيق الـ Migrations عليهما لأول مرة:
+  ```powershell
+  docker exec hamoola-dev-pg psql -U postgres -c "CREATE DATABASE hamoola_test;"
+  docker exec hamoola-dev-pg psql -U postgres -c "CREATE DATABASE hamoola_unit_tests;"
+  ```
+  ثم تشغيل تطبيق الـ Migrations (لكل من `IdentityDbContext` و`UserManagementDbContext` و`AdministrationDbContext` على `hamoola_test`، و`UserManagementDbContext` على `hamoola_unit_tests`).
+- لتشغيل جميع الاختبارات بعد العزل:
+  ```powershell
+  dotnet build Hamoola-Backend/Hamoola.slnx --no-restore -p:NuGetAudit=false
+  dotnet test Hamoola-Backend/Hamoola.slnx --no-build --no-restore
+  ```
+
+### إعداد مفاتيح التشفير والتوقيع عبر `dotnet user-secrets`
+- يرفض النظام الإقلاع عند غياب مفاتيح `IdentitySecurity` أو `RegistrationSecurity` أو عدم صلاحية طولها (32 بايت Base64)، ولا يستخدم أي مفاتيح عشوائية صامتة.
+- لا تُخزَّن المفاتيح الحقيقية داخل `appsettings*.json` أو Git. في بيئة التطوير المحلية، اضبطها في `Hamoola.API` عبر `dotnet user-secrets`:
+  ```powershell
+  # مثال لتهيئة المفاتيح محلياً عبر قيم Base64 عشوائية (32 بايت) بدون حفظها في المستودع:
+  dotnet user-secrets set "IdentitySecurity:OtpHmacKey" "<BASE64_32_BYTE_KEY>" --project Hamoola-Backend/Backend/Hamoola.API/Hamoola.API.csproj
+  dotnet user-secrets set "IdentitySecurity:OtpEncryptionKey" "<BASE64_32_BYTE_KEY>" --project Hamoola-Backend/Backend/Hamoola.API/Hamoola.API.csproj
+  dotnet user-secrets set "IdentitySecurity:OtpKeyVersion" "v1" --project Hamoola-Backend/Backend/Hamoola.API/Hamoola.API.csproj
+  dotnet user-secrets set "IdentitySecurity:ProvisioningHmacKey" "<BASE64_32_BYTE_KEY>" --project Hamoola-Backend/Backend/Hamoola.API/Hamoola.API.csproj
+  dotnet user-secrets set "RegistrationSecurity:HmacKey" "<BASE64_32_BYTE_KEY>" --project Hamoola-Backend/Backend/Hamoola.API/Hamoola.API.csproj
+  dotnet user-secrets set "RegistrationSecurity:EncryptionKey" "<BASE64_32_BYTE_KEY>" --project Hamoola-Backend/Backend/Hamoola.API/Hamoola.API.csproj
+  dotnet user-secrets set "RegistrationSecurity:KeyVersion" "v1" --project Hamoola-Backend/Backend/Hamoola.API/Hamoola.API.csproj
+  ```
+
