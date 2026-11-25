@@ -9,6 +9,7 @@ using Hamoola.Identity.Application.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +47,8 @@ public static class IdentityModuleExtensions
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         });
+        identityBuilder.AddRoles<IdentityRole<Guid>>();
+        identityBuilder.AddEntityFrameworkStores<ApplicationIdentityDbContext>();
         identityBuilder.AddPasswordValidator<IdentityPasswordValidator>();
         identityBuilder.AddDefaultTokenProviders();
         services.AddDataProtection();
@@ -137,32 +140,68 @@ public static class IdentityModuleExtensions
         });
 
         services.AddSingleton<TimeProvider>(TimeProvider.System);
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? "Host=localhost;Port=5434;Database=hamoola_dev;Username=postgres;Password=postgres_dev_password;";
+
+        services.AddDbContext<ApplicationIdentityDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "identity"));
+        });
+
         services.AddSingleton(new IdentityOtpSecurityKeys(
-            RandomNumberGenerator.GetBytes(32),
-            RandomNumberGenerator.GetBytes(32),
-            $"ephemeral-{Guid.NewGuid():N}"));
+            Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
+                configuration["IdentitySecurity:OtpHmacKey"], "IdentitySecurity:OtpHmacKey"),
+            Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
+                configuration["IdentitySecurity:OtpEncryptionKey"], "IdentitySecurity:OtpEncryptionKey"),
+            configuration["IdentitySecurity:OtpKeyVersion"] ?? "v1"));
 
         services.AddSingleton<InMemoryOtpStore>();
-        services.AddSingleton<IOtpStore>(provider => provider.GetRequiredService<InMemoryOtpStore>());
+        services.AddSingleton<PostgreSqlOtpStore>();
+        services.AddSingleton<IOtpStore>(provider => provider.GetRequiredService<PostgreSqlOtpStore>());
+
         services.AddSingleton<InMemoryVerificationProofStore>();
+        services.AddSingleton<PostgreSqlVerificationProofStore>();
         services.AddSingleton<IVerificationProofStore>(provider =>
-            provider.GetRequiredService<InMemoryVerificationProofStore>());
+            provider.GetRequiredService<PostgreSqlVerificationProofStore>());
+
         services.AddSingleton<InMemoryIdentityUserStore>();
-        services.AddSingleton<IUserStore<ApplicationUser>>(provider =>
-            provider.GetRequiredService<InMemoryIdentityUserStore>());
+        services.AddSingleton<PostgreSqlIdentityPhoneStore>();
         services.AddSingleton<IIdentityPhoneStore>(provider =>
-            provider.GetRequiredService<InMemoryIdentityUserStore>());
-        services.AddSingleton<IIdentitySessionStore, InMemoryIdentitySessionStore>();
+            provider.GetRequiredService<PostgreSqlIdentityPhoneStore>());
+
+        services.AddSingleton<InMemoryIdentitySessionStore>();
+        services.AddSingleton<PostgreSqlIdentitySessionStore>();
+        services.AddSingleton<IIdentitySessionStore>(provider =>
+            provider.GetRequiredService<PostgreSqlIdentitySessionStore>());
+
         services.AddSingleton<IIdentityUserOperationLocker, InMemoryIdentityUserOperationLocker>();
         services.AddSingleton<IRefreshTokenOperationTracker, InMemoryRefreshTokenOperationTracker>();
         services.AddSingleton<IIdentityRoleAssignments>(new ConfiguredIdentityRoleAssignments(configuration));
         services.AddSingleton<IIdentityAccessTokenIssuer, IdentityAccessTokenIssuer>();
-        services.AddSingleton<IPasswordRecoveryStore, InMemoryPasswordRecoveryStore>();
-        services.AddSingleton<IProvisioningRequestStore, InMemoryProvisioningRequestStore>();
-        services.AddSingleton(new ProvisioningSecurityKey(RandomNumberGenerator.GetBytes(32)));
+
+        services.AddSingleton<InMemoryPasswordRecoveryStore>();
+        services.AddSingleton<PostgreSqlPasswordRecoveryStore>();
+        services.AddSingleton<IPasswordRecoveryStore>(provider =>
+            provider.GetRequiredService<PostgreSqlPasswordRecoveryStore>());
+
+        services.AddSingleton<InMemoryProvisioningRequestStore>();
+        services.AddSingleton<PostgreSqlProvisioningRequestStore>();
+        services.AddSingleton<IProvisioningRequestStore>(provider =>
+            provider.GetRequiredService<PostgreSqlProvisioningRequestStore>());
+        services.AddSingleton(new ProvisioningSecurityKey(
+            Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
+                configuration["IdentitySecurity:ProvisioningHmacKey"], "IdentitySecurity:ProvisioningHmacKey")));
         services.AddSingleton<IIdentityPhoneNumberValidator, IdentityPhoneNumberValidator>();
         services.AddSingleton<IOtpGenerator, OtpGenerator>();
-        services.AddSingleton<IOtpDeliveryProvider, LocalOtpDeliveryProvider>();
+        if (environment.IsDevelopment())
+        {
+            services.AddSingleton<IOtpDeliveryProvider, DevelopmentLoggingOtpDeliveryProvider>();
+            services.AddScoped<DevelopmentIdentityDataSeeder>();
+        }
+        else
+        {
+            services.AddSingleton<IOtpDeliveryProvider, LocalOtpDeliveryProvider>();
+        }
         services.AddSingleton<IVerificationProofService, VerificationProofService>();
         services.AddSingleton<IdentityRegistrationOtpService>();
         services.AddSingleton<IIdentityRegistrationOtp>(provider =>

@@ -127,7 +127,7 @@ public sealed class IdentityAccountProvisioningService(
         var created = await userManager.CreateAsync(user, request.Password);
         if (!created.Succeeded)
         {
-            return created.Errors.Any(error => error.Code == "DuplicatePhoneNumber")
+            return created.Errors.Any(error => error.Code is "DuplicatePhoneNumber" or "DuplicateUserName")
                 ? Failed(IdentityAccountProvisioningFailure.PhoneNumberAlreadyRegistered)
                 : Failed(IdentityAccountProvisioningFailure.PasswordRejected);
         }
