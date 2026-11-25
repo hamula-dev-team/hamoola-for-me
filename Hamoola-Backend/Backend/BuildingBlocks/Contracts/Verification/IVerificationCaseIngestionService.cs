@@ -17,7 +17,8 @@ public sealed record VerificationCaseIngestionRequest(
     string FullName,
     string PhoneNumber,
     DateTimeOffset SubmittedAtUtc,
-    DraftSubjectType? DraftSubjectType = null);
+    DraftSubjectType? DraftSubjectType = null,
+    Guid? VehicleCombinationId = null);
 
 public sealed record VerificationCaseIngestionResult(
     bool Succeeded,

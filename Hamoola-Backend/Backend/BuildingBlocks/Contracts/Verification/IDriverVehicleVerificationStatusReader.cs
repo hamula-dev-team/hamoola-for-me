@@ -14,5 +14,6 @@ public interface IDriverVehicleVerificationStatusReader
 public sealed record DriverVehicleVerificationStatusResult(
     bool IsAvailable,
     bool IsVehicleApproved,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool HasValidOperationalVehicle = false);
 
