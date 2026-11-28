@@ -8,7 +8,8 @@ public sealed class InMemoryIdentityUserStore : IIdentityPhoneStore,
     IUserStore<ApplicationUser>,
     IUserPasswordStore<ApplicationUser>,
     IUserPhoneNumberStore<ApplicationUser>,
-    IUserLockoutStore<ApplicationUser>
+    IUserLockoutStore<ApplicationUser>,
+    IUserSecurityStampStore<ApplicationUser>
 {
     private readonly ConcurrentDictionary<string, byte> _registeredPhoneNumbers = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<Guid, ApplicationUser> _usersById = new();
@@ -232,5 +233,20 @@ public sealed class InMemoryIdentityUserStore : IIdentityPhoneStore,
         cancellationToken.ThrowIfCancellationRequested();
         user.LockoutEnabled = enabled;
         return Task.CompletedTask;
+    }
+
+    public Task SetSecurityStampAsync(ApplicationUser user, string stamp, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(user);
+        user.SecurityStamp = stamp;
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> GetSecurityStampAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(user);
+        return Task.FromResult(user.SecurityStamp);
     }
 }

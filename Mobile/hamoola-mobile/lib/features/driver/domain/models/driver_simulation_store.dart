@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application/core/theme/app_colors.dart';
 
 import 'cargo_bid_opportunity.dart';
-import '../../../merchant/domain/models/merchant_simulation_store.dart';
 import '../../../../core/database/daos/trip_dao.dart';
 
 /// Milestone definition for driver trip execution
@@ -365,15 +364,14 @@ class DriverDirectRequestItem {
   }
 }
 
-/// Central In-Memory Simulation Store for Driver State
-/// Fully synchronized across Driver Home, Trips, Orders, and Cargo Map
+/// In-memory driver state used by screens while their APIs are unavailable.
 class DriverSimulationStore extends ChangeNotifier {
   static final DriverSimulationStore instance =
       DriverSimulationStore._internal();
   factory DriverSimulationStore() => instance;
 
   DriverSimulationStore._internal() {
-    resetToDemo();
+    resetToInitialState();
   }
 
   late List<CargoBidOpportunity> _opportunities;
@@ -425,268 +423,15 @@ class DriverSimulationStore extends ChangeNotifier {
       _directRequests.where((d) => d.status == 'pending').length;
   int get availableOpportunitiesCount => _opportunities.length;
 
-  void resetToDemo() {
-    _opportunities = List.from(CargoBidOpportunity.demoOpportunities);
-
-    // Initial demo bids submitted by the driver (matching "عروضي النشطة 3")
-    _bids = [
-      DriverBidItem(
-        id: 'BID-701',
-        cargoId: 'CRG-101',
-        cargoTitle: 'أسمنت مكيس (25 طن)',
-        originCity: 'الدمام',
-        destinationCity: 'الرياض',
-        distanceKm: 312,
-        bidAmount: 5000,
-        targetBudget: 5200,
-        status: 'pending',
-        submittedAt: DateTime.now().subtract(const Duration(hours: 3)),
-        cargoType: 'مواد بناء',
-        truckType: 'شاحنة نقل ثقيل',
-      ),
-      DriverBidItem(
-        id: 'BID-702',
-        cargoId: 'CRG-103',
-        cargoTitle: 'حديد ومواد بناء (28 طن)',
-        originCity: 'الجبيل',
-        destinationCity: 'الهفوف',
-        distanceKm: 190,
-        bidAmount: 2850,
-        targetBudget: 2900,
-        status: 'pending',
-        submittedAt: DateTime.now().subtract(const Duration(hours: 5)),
-        cargoType: 'حديد ومقاولات',
-        truckType: 'قاطرة تريلا سطحة',
-      ),
-      DriverBidItem(
-        id: 'BID-703',
-        cargoId: 'CRG-9021',
-        cargoTitle: 'شحنة خضار وفواكه مبردة (24 طن)',
-        originCity: 'الحديدة - الميناء',
-        destinationCity: 'صنعاء - سوق ذهبان',
-        distanceKm: 226,
-        bidAmount: 375000,
-        targetBudget: 380000,
-        status: 'pending',
-        submittedAt: DateTime.now().subtract(const Duration(hours: 7)),
-        cargoType: 'مواد غذائية مبردة',
-        truckType: 'قاطرة براد',
-      ),
-    ];
-
-    // Initial private request directed to driver
-    _directRequests = [
-      DriverDirectRequestItem(
-        id: 'REQ-PRIV-01',
-        cargoTitle: 'خضار وفواكه طازجة (16 طن)',
-        merchantName: 'مزارع القصيم الخضراء',
-        merchantPhone: '+967 770 112 233',
-        originCity: 'القصيم',
-        destinationCity: 'الرياض',
-        offeredFare: 3800,
-        status: 'pending',
-        loadingWindow: 'اليوم: 03:00 م - 06:00 م',
-        truckType: 'دينا براد',
-        notes: 'صناديق خضار وفواكه طازجة متجهة لسوق الجملة المركزي.',
-        receivedAt: DateTime.now().subtract(const Duration(hours: 1)),
-      ),
-    ];
-
-    // Ongoing active trip matching the reference image: TRP-4091
-    _activeTrip = DriverTrip(
-      id: 'TRP-4091',
-      orderId: 'REQ-1023',
-      cargoTitle: 'أدوية ومستلزمات طبية مبردة (12 طن)',
-      merchantName: 'مستودع الأمل الدوائي المركزي',
-      merchantPhone: '+967 771 234 567',
-      originCity: 'صنعاء',
-      destinationCity: 'تعز',
-      distanceKm: 256,
-      payoutYmr: 340000,
-      currentCheckpoint: 'نقيل سمارة - الكيلو 92',
-      stage: 6, // In transit (matches reference: في الطريق إلى نقطة التسليم)
-      createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-      cargoDetails:
-          'صناديق أدوية ومحاليل وريدية مبردة بحرارة ثابتة 4 درجات مئوية.',
-      weightTons: 12.0,
-      truckType: 'قاطرة براد',
-      pickupLocation: 'صنعاء — شارع الستين الجنوبي، مستودعات الأدوية',
-      dropoffLocation: 'تعز — شارع جمال، المستودع الإقليمي',
-      loadingWindow: 'اليوم: 06:00 ص',
-      notes: 'الحمولة حساسة للحرارة، يلزم المحافظة على التبريد دون انقطاع.',
-    );
-
-    // Upcoming accepted trips ready to begin
-    _upcomingTrips = [
-      DriverTrip(
-        id: 'TRP-4092',
-        orderId: 'REQ-1027',
-        cargoTitle: 'أجهزة ومعدات كهرومنزلية (8 طن)',
-        merchantName: 'شركة النور للإلكترونيات',
-        merchantPhone: '+967 772 889 900',
-        originCity: 'عدن',
-        destinationCity: 'لحج',
-        distanceKm: 45,
-        payoutYmr: 120000,
-        currentCheckpoint: 'بانتظار انطلاق الرحلة',
-        stage: 1,
-        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-        cargoDetails: 'شاشات وغسالات كراتين أصلية مغلفة.',
-        weightTons: 8.0,
-        truckType: 'دينا صندوق مغلق',
-        pickupLocation: 'عدن — ميناء المعلا',
-        dropoffLocation: 'لحج — الحوطة السوق العام',
-        loadingWindow: 'غداً: 08:00 ص',
-        notes: 'الحمولة مؤمن عليها بالكامل.',
-      ),
-    ];
-
-    // Exactly 18 completed trips matching the reference badge "الرحلات المكتملة 18"
-    _completedTrips = List.generate(18, (index) {
-      final tripNumber = 4090 - index;
-      final cities = [
-        ['صنعاء', 'الحديدة'],
-        ['عدن', 'تعز'],
-        ['المكلا', 'مأرب'],
-        ['ذمار', 'إب'],
-        ['الدمام', 'الرياض'],
-        ['الجبيل', 'الهفوف'],
-      ];
-      final pair = cities[index % cities.length];
-      final cargos = [
-        'مواد غذائية معلبة (20 طن)',
-        'حديد تسليح وأنابيب (25 طن)',
-        'أسمنت ومواد بناء (30 طن)',
-        'أدوات صحية وسيراميك (15 طن)',
-        'زيوت نباتية ومعلبات (18 طن)',
-      ];
-      final cargo = cargos[index % cargos.length];
-
-      return DriverTrip(
-        id: 'TRP-$tripNumber',
-        orderId: 'ORD-HIST-$tripNumber',
-        cargoTitle: cargo,
-        merchantName: 'شركة النقل الوطنية الموحدة',
-        merchantPhone: '+967 771 000 000',
-        originCity: pair[0],
-        destinationCity: pair[1],
-        distanceKm: 180 + (index * 15),
-        payoutYmr: 280000 + (index * 12000),
-        currentCheckpoint: 'تم التسليم بنجاح',
-        stage: 9,
-        isCompleted: true,
-        createdAt: DateTime.now().subtract(Duration(days: index + 2)),
-        completedAt: DateTime.now().subtract(Duration(days: index + 1)),
-        cargoDetails: 'تم تسليم الحمولة بالكامل بحالة ممتازة وبدون ملاحظات.',
-        weightTons: 20.0,
-        truckType: 'شاحنة نقل ثقيل',
-        pickupLocation: '${pair[0]} — المستودع الرئيسي',
-        dropoffLocation: '${pair[1]} — المركز اللوجستي',
-        loadingWindow: 'مكتمل',
-        notes: 'تم استلام وتوثيق سند التسليم والتوقيع الإلكتروني.',
-      );
-    });
-
-    notifyListeners();
-  }
-
-  /// Advances the active trip to the next milestone stage
-  bool advanceActiveTripStage() {
-    if (_activeTrip == null) return false;
-    final current = _activeTrip!.stage;
-    if (current >= 8) {
-      // Transition to completed
-      return completeActiveTrip();
-    }
-
-    final next = current + 1;
-    String newCheckpoint = _activeTrip!.currentCheckpoint;
-    if (next == 2) {
-      newCheckpoint = 'في الطريق إلى موقع التحميل';
-    } else if (next == 3) {
-      newCheckpoint = 'وصلت إلى بوابة التحميل';
-    } else if (next == 4) {
-      newCheckpoint = 'جاري التحميل والتستيف';
-    } else if (next == 5) {
-      newCheckpoint = 'انطلاق الرحلة على الطريق السريع';
-    } else if (next == 6) {
-      newCheckpoint = 'نقيل سمارة - الكيلو 92';
-    } else if (next == 7) {
-      newCheckpoint = 'وصلت إلى رصيف التسليم';
-    } else if (next == 8) {
-      newCheckpoint = 'تم تسليم الشحنة للمستلم بنجاح';
-    }
-
-    _activeTrip = _activeTrip!.copyWith(
-      stage: next,
-      currentCheckpoint: newCheckpoint,
-    );
-
-    // Persist to SQLite
-    try {
-      _tripDao
-          .updateDriverTripStage(
-            _activeTrip!.id,
-            next,
-            checkpoint: newCheckpoint,
-          )
-          .catchError((_) {});
-    } catch (_) {}
-
-    // Sync with MerchantSimulationStore if linked
-    MerchantSimulationStore.instance.advanceTripStage(_activeTrip!.orderId);
-
-    notifyListeners();
-    return true;
-  }
-
-  /// Confirms delivery at destination
-  bool confirmActiveTripDelivery() {
-    if (_activeTrip == null || _activeTrip!.stage < 7) return false;
-    _activeTrip = _activeTrip!.copyWith(
-      stage: 8,
-      currentCheckpoint: 'تم تسليم الشحنة للمستلم بنجاح',
-    );
-    try {
-      _tripDao
-          .updateDriverTripStage(
-            _activeTrip!.id,
-            8,
-            checkpoint: 'تم تسليم الشحنة للمستلم بنجاح',
-          )
-          .catchError((_) {});
-    } catch (_) {}
-    MerchantSimulationStore.instance.confirmDelivery(_activeTrip!.orderId);
-    notifyListeners();
-    return true;
-  }
-
-  /// Completes and closes the trip
-  bool completeActiveTrip() {
-    if (_activeTrip == null) return false;
-    final finishedTrip = _activeTrip!.copyWith(
-      stage: 9,
-      isCompleted: true,
-      completedAt: DateTime.now(),
-      currentCheckpoint: 'تمت التسوية وإغلاق الرحلة',
-    );
-
-    _completedTrips.insert(0, finishedTrip);
-    try {
-      _tripDao.insertOrUpdateDriverTrip(finishedTrip).catchError((_) {});
-    } catch (_) {}
+  void resetToInitialState() {
+    _opportunities = [];
+    _bids = [];
+    _directRequests = [];
     _activeTrip = null;
-
-    // Advance any upcoming trip to active if available
-    if (_upcomingTrips.isNotEmpty) {
-      _activeTrip = _upcomingTrips.removeAt(0).copyWith(stage: 2);
-      try {
-        _tripDao.insertOrUpdateDriverTrip(_activeTrip!).catchError((_) {});
-      } catch (_) {}
-    }
-
+    _completedTrips = [];
+    _upcomingTrips = [];
+    _favoriteCargoIds.clear();
     notifyListeners();
-    return true;
   }
 
   final Set<String> _favoriteCargoIds = {};
@@ -718,60 +463,5 @@ class DriverSimulationStore extends ChangeNotifier {
       if (opp.id == id) return opp;
     }
     return null;
-  }
-
-  /// Submits a new bid on a cargo opportunity
-  bool submitBid({
-    required CargoBidOpportunity cargo,
-    required int amount,
-    String currencyCode = 'YER',
-    String? notes,
-  }) {
-    if (hasBidOnCargo(cargo.id)) {
-      return false;
-    }
-
-    final newBid = DriverBidItem(
-      id: 'BID-${DateTime.now().millisecondsSinceEpoch % 10000}',
-      cargoId: cargo.id,
-      cargoTitle: cargo.title,
-      originCity: cargo.originCity,
-      destinationCity: cargo.destinationCity,
-      distanceKm: cargo.distanceKm,
-      bidAmount: amount,
-      targetBudget: cargo.targetBudgetYmr,
-      status: 'pending',
-      submittedAt: DateTime.now(),
-      cargoType: cargo.requiredTruckType,
-      truckType: cargo.requiredTruckType,
-      currencyCode: currencyCode,
-      notes: notes,
-    );
-
-    _bids.insert(0, newBid);
-    notifyListeners();
-    return true;
-  }
-
-  /// Accepts a direct private transport request
-  void acceptDirectRequest(String id) {
-    final index = _directRequests.indexWhere((d) => d.id == id);
-    if (index != -1) {
-      _directRequests[index] = _directRequests[index].copyWith(
-        status: 'accepted',
-      );
-      notifyListeners();
-    }
-  }
-
-  /// Declines a direct private transport request
-  void declineDirectRequest(String id) {
-    final index = _directRequests.indexWhere((d) => d.id == id);
-    if (index != -1) {
-      _directRequests[index] = _directRequests[index].copyWith(
-        status: 'declined',
-      );
-      notifyListeners();
-    }
   }
 }

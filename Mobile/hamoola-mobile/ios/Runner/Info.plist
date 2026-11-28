@@ -45,6 +45,12 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>يحتاج تطبيق حمولة إلى إذن الكاميرا لالتقاط صور الهوية والوثائق المطلوبة للتوثيق.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يحتاج تطبيق حمولة إلى إذن معرض الصور لاختيار صور الهوية والوثائق المطلوبة للتوثيق.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>يستخدم تطبيق حمولة بصمة الوجه أو الإصبع لتسجيل الدخول الآمن إلى حسابك.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>

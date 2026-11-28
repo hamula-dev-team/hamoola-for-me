@@ -1,25 +1,30 @@
-﻿
-using Hamoola.Identity.Domain.Enums;
-
 namespace Hamoola.Identity.Domain.Entities;
 
 public class OtpChallenge
 {
     public Guid Id { get; set; }
 
-    public string PhoneNumber { get; set; } = string.Empty;
+    public Guid RegistrationBindingId { get; set; }
 
-    public AccountType AccountType { get; set; }
+    public string PhoneNumber { get; set; } = string.Empty;
 
     public string CodeHash { get; set; } = string.Empty;
 
-    public DateTime CreatedAt { get; set; }
+    public string HmacKeyVersion { get; set; } = string.Empty;
 
-    public DateTime ExpiresAt { get; set; }
+    public DateTimeOffset ExpiresAtUtc { get; set; }
 
-    public DateTime? UsedAt { get; set; }
+    public DateTimeOffset ResendAvailableAtUtc { get; set; }
 
-    public int FailedAttempts { get; set; }
+    public int AttemptCount { get; set; }
 
-    public bool IsUsed { get; set; }
+    public int ResendCount { get; set; }
+
+    public int State { get; set; }
+
+    public bool IsConsumed { get; set; }
+
+    public DateTimeOffset? ConsumedAtUtc { get; set; }
+
+    public DateTimeOffset CreatedAtUtc { get; set; }
 }

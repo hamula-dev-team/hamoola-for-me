@@ -49,6 +49,13 @@ pnpm-debug.log*
 *.pfx
 *.key
 
+# Local storage and database artifacts
+storage/
+**/storage/
+HamoolaStorage/
+*.db
+*.sqlite*
+
 # Documentation archives, legacy materials, and visual assets
 archive/
 assets/

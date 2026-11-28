@@ -178,31 +178,22 @@ abstract final class AppStrings {
   static const String cargoPhotosSubtitle = 'يمكنك إضافة عدة صور للحمولة';
   static const String cargoPhotosUploadMain = 'اضغط لرفع صور الحمولة';
   static const String cargoPhotosUploadSub = 'PNG, JPG — رفع عدة صور';
-  static const String cargoSamplePhotoPrompt = 'أو اختر صورة نموذجية:';
-  static const String cargoSamplePort = 'بضائع الميناء';
-  static const String cargoSampleIntercity = 'بضائع تجارية';
   static const String cargoDocsTitle = 'المستندات';
   static const String cargoDocsSubtitle =
       'يمكنك إضافة المستندات المرتبطة بالحمولة إن وجدت';
   static const String cargoDocsUploadMain = 'اضغط لرفع وثيقة أو مستند';
   static const String cargoDocsUploadSub = 'PDF, DOC, صور المستندات';
-  static const String cargoSampleDocPrompt = 'أو أضف نموذج مستند:';
-  static const String cargoSampleWaybill = 'بوليصة شحن.pdf';
-  static const String cargoSamplePermit = 'تصريح نقل.pdf';
   static const String saveCargoButton = 'حفظ الحمولة';
   static const String optionalTag = '(اختياري)';
 
   // Transport Order Creation Tokens
   static const String createOrderTitle = 'إضافة طلب';
-  static const String createOrderSubtitle =
-      'أدخل بيانات الطلب واحفظه أو انشره لاحقاً';
+  static const String createOrderSubtitle = 'أدخل بيانات الطلب واحفظ المسودة';
   static const String orderValidationMissing =
       'يرجى استكمال الحقول المطلوبة للمتابعة';
   static const String orderLocationsTitle = '1. مواقع النقل';
   static const String originLocationLabel = 'موقع التحميل';
   static const String destLocationLabel = 'موقع التسليم';
-  static const String routeDistanceEstimate = 'المسافة 310 كم';
-  static const String routeDurationEstimate = 'حوالي 5 س 20 د';
   static const String requestedCargoTitle = '2. الحمولة المطلوب نقلها';
   static const String selectCargoFromMine = 'اختر الحمولة';
   static const String addNewCargoBtn = 'إضافة حمولة';
@@ -265,10 +256,6 @@ abstract final class AppStrings {
   static const String reviewPublishToLabel = 'النشر إلى:';
   static const String confirmPublishBtn = 'نشر طلب النقل';
   static const String cancelBtn = 'إلغاء';
-  static const String orderPublishedSuccessTitle = 'تم نشر طلب النقل بنجاح!';
-  static const String orderNumberTag = 'رقم الطلب:';
-  static const String returnHomeBtn = 'العودة للرئيسية';
-  static const String viewOffersBtn = 'متابعة العروض الواردة';
 
   // Driver Profile Tokens
   static const String driverProfileTitle = 'الملف الشخصي للسائق';
@@ -292,8 +279,6 @@ abstract final class AppStrings {
   static const String categoryDyna = 'دينات';
   static const String categoryReefer = 'تبريد';
   static const String categoryOther = 'أخرى';
-  static const String currentLocateTooltip = 'موقعي الحالي';
-  static const String scaleLabel = '100 كم';
 
   // Live Trip Tracking Tokens
   static const String liveTripTrackingTitle = 'متابعة الرحلة الحية';
@@ -301,11 +286,6 @@ abstract final class AppStrings {
   static const String trackingLoadingPoint = 'نقطة التحميل';
   static const String trackingDestPoint = 'نقطة التسليم';
   static const String currentTripStatusLabel = 'الحالة الحالية:';
-  static const String simulationControlTitle = 'تحكم المحاكاة للعرض التقديمي';
-  static const String simulationStep1 = '1. إلى التحميل';
-  static const String simulationStep2 = '2. تم التحميل';
-  static const String simulationStep3 = '3. في طريق التسليم';
-  static const String simulationStep4 = '4. تم الوصول';
   static const String tripTimelineTitle = 'محطات وخط سير الرحلة';
   static const String cargoSensorTitle = 'مستشعرات الحاوية والمناولة';
   static const String tempNormalStatus = 'سليمة ومطابقة';
@@ -382,50 +362,7 @@ abstract final class AppStrings {
   static const String pointCopiedSuccess = 'تم نسخ رقم النقطة بنجاح';
   static const String trustAssuranceText =
       'دفع موثوق إلى حسابات الشركة الرسمية فقط';
-  static const String depositRefLabel = 'رقم الإيداع أو الحوالة';
-  static const String depositRefHint = 'رقم الإيداع أو الحوالة';
-  static const String senderNameLabel = 'اسم المرسل';
-  static const String senderNameHint = 'اسم المرسل';
-  static const String confirmPaymentBtn = 'تأكيد الدفع';
-  static const String depositSuccessTitle = 'تم إرسال طلب الإيداع';
-  static const String depositSuccessSubtitle =
-      'سيتم مراجعة العملية وتحديث رصيد المحفظة فوراً';
-  static const String depositSuccessAmountLabel = 'المبلغ:';
-  static const String depositSuccessWalletLabel = 'المحفظة:';
-  static const String depositSuccessRefLabel = 'رقم المرجع:';
-  static const String depositSuccessDateLabel = 'التاريخ:';
-  static const String depositSuccessCloseBtn = 'العودة للمحفظة';
-
-  // Withdrawal Screen Tokens
   static const String withdrawBalanceTitle = 'سحب الرصيد';
-  static const String withdrawBalanceHeaderSub =
-      'تحويل رصيدك عبر وسائل التحويل المعتمدة';
-  static const String withdrawMethodTitle = 'طريقة السحب';
-  static const String withdrawMethodSubscriberTitle = 'تحويل لمشترك';
-  static const String withdrawMethodSubscriberDesc =
-      'تحويل إلى مشترك عبر رقم الهاتف';
-  static const String withdrawMethodPosTitle = 'دفع مشتريات';
-  static const String withdrawMethodPosDesc = 'دفع إلى رقم نقطة البيع';
-  static const String recipientDetailsTitle = 'بيانات المستلم';
-  static const String recipientPhoneLabel = 'رقم الهاتف';
-  static const String recipientPhoneHint = 'أدخل رقم الهاتف';
-  static const String recipientFullNameLabel = 'الاسم الرباعي';
-  static const String recipientFullNameHint = 'أدخل الاسم الرباعي للمستلم';
-  static const String posPointNumberLabel = 'نقطة البيع';
-  static const String posPointNumberHint = 'أدخل رقم نقطة البيع';
-  static const String posCommercialNameLabel =
-      'اسم نقطة البيع / الاسم التجاري بالكامل';
-  static const String posCommercialNameHint =
-      'أدخل اسم نقطة البيع أو الاسم التجاري بالكامل';
-  static const String subscriberWarningNotice =
-      'تأكد من صحة البيانات قبل إرسال الطلب، سيتم تحويل المبلغ إلى رقم الهاتف المدخل.';
-  static const String posWarningNotice =
-      'تأكد من صحة البيانات قبل إرسال الطلب، سيتم تحويل المبلغ إلى رقم نقطة البيع المدخل.';
-  static const String sendWithdrawalRequestBtn = 'إرسال طلب السحب';
-  static const String maxAmountLabel = 'الحد الأقصى';
-  static const String withdrawalSuccessTitle = 'تم إرسال طلب السحب بنجاح';
-  static const String withdrawalSuccessSub =
-      'طلبك قيد المراجعة والتدقيق المالي قبل تنفيذ عملية التحويل';
 
   // Home Screenshot UI Tokens
   static const String goodMorningGreeting = 'صباح الخير';
@@ -496,13 +433,11 @@ abstract final class AppStrings {
   static const String submitKycBtn = 'إرسال طلب التوثيق للتدقيق';
   static const String kycPendingReviewStatus = 'قيد التدقيق والمراجعة';
   static const String kycVerifiedStatus = 'موثق ومعتمد رسميًا ✓';
-  static const String kycInstantApproveDemoBtn = 'اعتماد فوري (للعرض التجريبي)';
 
   // Driver Offers & Review Tokens
   static const String offersReviewTitle = 'عروض السائقين الواردة';
   static const String offersReviewSubtitle =
       'قارن عروض الأسعار والتقييمات لاختيار السائق الأنسب لشحنتك';
-  static const String routeSanaaAden = 'صنعاء ← عدن (380 كم)';
   static const String cargoFoodstuff = 'مواد غذائية (24 طن)';
   static const String filterAllOffers = 'الكل';
   static const String filterLowestPrice = 'الأقل سعراً';

@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Domain.Entities;
 
 namespace Hamoola.UserManagement.Application;
@@ -5,7 +6,6 @@ namespace Hamoola.UserManagement.Application;
 public sealed record StartRegistrationRequest(
     Guid IdempotencyKey,
     string AccountType,
-    string? RequesterProfileType,
     string FullName,
     string PhoneNumber,
     bool TermsAccepted,
@@ -23,7 +23,6 @@ public sealed record StartRegistrationResponse(
 public sealed record RegistrationStatusResponse(
     Guid RegistrationBindingId,
     UserAccountType AccountType,
-    RequesterProfileType? RequesterProfileType,
     string FullName,
     RegistrationProcessStatus Status,
     string? MaskedPhoneNumber,
@@ -62,7 +61,8 @@ public enum RegistrationFailure
     None,
     InvalidRequest,
     InvalidAccountType,
-    InvalidRequesterProfileType,
+    InvalidChannel,
+    AccountTypeNotAllowedForChannel,
     InvalidFullName,
     TermsNotAccepted,
     TermsVersionNotApproved,
@@ -114,12 +114,12 @@ public sealed record RegistrationEligibilityResult(
     bool IsEligible,
     RegistrationFailure Failure,
     UserAccountType? AccountType,
-    RequesterProfileType? RequesterProfileType,
-    string? FullName);
+    string? FullName,
+    ClientChannel? Channel = null);
 
 public interface IRegistrationEligibilityService
 {
-    RegistrationEligibilityResult Validate(StartRegistrationRequest request);
+    RegistrationEligibilityResult Validate(StartRegistrationRequest request, ClientChannel? channel = null);
 }
 
 public interface IRegistrationSessionService
@@ -170,7 +170,6 @@ public interface IUserProfileCreationService
 public sealed record CreateUserProfileRequest(
     Guid IdentityUserId,
     UserAccountType AccountType,
-    RequesterProfileType? RequesterProfileType,
     string FullName);
 
 public sealed record ProfileCreationResult(

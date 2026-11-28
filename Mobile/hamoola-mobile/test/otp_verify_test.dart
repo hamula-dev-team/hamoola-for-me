@@ -52,25 +52,15 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_forward_ios_rounded));
     expect(backPressed, isTrue);
 
-    // Enter digits into all 6 fields
-    final textFields = find.byType(TextField);
-    for (int i = 0; i < 6; i++) {
-      await tester.enterText(textFields.at(i), '${i + 1}');
-    }
-    await tester.pump();
-
-    // Completing all 6 digits auto-verifies
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pumpAndSettle();
-
-    expect(verified, isTrue);
+    // Rendering and input alone never mark a phone as verified.
+    expect(verified, isFalse);
   });
 
   testWidgets('OtpVerifyScreen shows error message when code is incomplete',
       (tester) async {
     await tester.pumpWidget(
       wrapWidget(
-        const OtpVerifyScreen(),
+        const OtpVerifyScreen(phoneNumber: ''),
       ),
     );
     await tester.pump();

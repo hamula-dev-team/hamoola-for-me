@@ -1,0 +1,196 @@
+import React, { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Building2, PackageSearch, PlusCircle, Search, Truck } from 'lucide-react'
+import { useAuth } from '../../../core/auth/AuthContext'
+import { useOfficePreviewState } from '../../../shared/data/officeMockStore'
+import { resolveOfficeDisplayName } from '../../../shared/utils/officeDisplay'
+import { getEntityTheme, resolveEffectiveEntityKind } from '../../../shared/utils/entityTheme'
+import { EntityLogo } from '../../../shared/components/EntityLogo'
+import { VerificationNoticeBanner } from '../../../shared/components/VerificationNoticeBanner'
+import type { DashboardKpiMetric, EntityKind } from '../types/dashboard.types'
+import { KpiMetricCard } from '../components/KpiMetricCard'
+import { AttentionQueuePanel } from '../components/AttentionQueuePanel'
+import { ActiveOperationsMiniMap } from '../components/ActiveOperationsMiniMap'
+import { RecentLoadsTable } from '../components/RecentLoadsTable'
+import { useDashboardShell } from '../context/DashboardShellContext'
+import { cn } from '../../../shared/utils/cn'
+
+export interface DashboardPageProps {
+  previewMode?: boolean
+}
+
+const DASHBOARD_METRICS: DashboardKpiMetric[] = [
+  { id: 'available_loads', label: 'الحمولات المتاحة', value: null, tone: 'info', filterTarget: 'available' },
+  { id: 'active_requests', label: 'طلبات قيد المتابعة', value: null, tone: 'warning', filterTarget: 'offer_review' },
+  { id: 'ongoing_operations', label: 'رحلات قيد التشغيل', value: null, tone: 'active', filterTarget: 'in_transit' },
+  { id: 'completed_operations', label: 'رحلات مكتملة', value: null, tone: 'success', filterTarget: 'completed' },
+]
+
+const FLEET_SUMMARY = [
+  'مركبات متاحة',
+  'سائقون داخليون',
+  'سائقون في الشبكة المزكّاة',
+]
+
+export const DashboardPage: React.FC<DashboardPageProps> = ({ previewMode = false }) => {
+  const { user, isAuthenticated, refreshCurrentUser } = useAuth()
+  const { preferences } = useOfficePreviewState()
+  const shellCtx = useDashboardShell()
+  const navigate = useNavigate()
+  const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
+
+  const resolvedAccountType: EntityKind = resolveEffectiveEntityKind({
+    previewMode,
+    isAuthenticated,
+    userAccountType: user?.accountType,
+    previewEntityKind: shellCtx?.previewEntityKind,
+  })
+  const entityTheme = useMemo(() => getEntityTheme(resolvedAccountType), [resolvedAccountType])
+  const entityDisplayName = useMemo(() => {
+    if (previewMode) return entityTheme.label
+    return resolveOfficeDisplayName({
+      customName: preferences.officeName,
+      userFullName: user?.fullName,
+      fallback: entityTheme.label,
+    })
+  }, [entityTheme.label, preferences.officeName, previewMode, user?.fullName])
+
+  const notify = (message: string) => shellCtx?.showShellToast(message)
+  const toRoute = (path: string) => (previewMode ? `/preview${path}` : path)
+  const verification = user?.verification
+  const showVerificationBanner = !previewMode && verification?.status !== 'Approved'
+
+  const handleRefreshVerificationStatus = async (): Promise<boolean> => {
+    setIsRefreshingStatus(true)
+    try {
+      const updatedUser = await refreshCurrentUser()
+      if (updatedUser?.verification?.status === 'Approved') {
+        notify('تم اعتماد وتوثيق المنشأة بنجاح.')
+        return true
+      }
+      notify('تم تحديث حالة التوثيق.')
+      return false
+    } catch {
+      notify('تعذر تحديث حالة التوثيق حالياً.')
+      return false
+    } finally {
+      setIsRefreshingStatus(false)
+    }
+  }
+
+  const EntityIcon = resolvedAccountType === 'TransportCompany' ? Truck : Building2
+
+  return (
+    <div dir="rtl" className="p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-5 sm:space-y-6 animate-hamoola-enter">
+      <section
+        className={cn(
+          'bg-white rounded-xl border border-[#E2E8F0] border-r-4 p-4 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5',
+          entityTheme.accentBorderClass
+        )}
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <EntityLogo
+            entityKind={resolvedAccountType}
+            name={entityDisplayName}
+            logoUrl={previewMode ? undefined : preferences.officeLogoUrl}
+            size="lg"
+          />
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={cn('inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-bold', entityTheme.badgeClass)}>
+                <EntityIcon className="w-3.5 h-3.5" />
+                <span>{entityTheme.label}</span>
+              </span>
+              <span className="text-xs font-bold text-[#334155] truncate">{entityDisplayName}</span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black text-[#0F172A] tracking-tight">لوحة العمليات</h2>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate(toRoute('/loads/market'))}
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] active:scale-[0.985] text-xs font-bold text-[#0F172A] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D92D20]"
+          >
+            <PackageSearch className="w-4 h-4 text-[#334155]" />
+            <span>استعراض السوق</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => shellCtx?.focusSearchInput()}
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] active:scale-[0.985] text-xs font-bold text-[#0F172A] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D92D20]"
+          >
+            <Search className="w-4 h-4 text-[#334155]" />
+            <span>بحث سريع</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(toRoute('/loads/mine'))}
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#D92D20] hover:bg-[#B91C1C] active:scale-[0.985] text-xs font-bold text-white shadow-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D92D20] focus-visible:ring-offset-2"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>إنشاء حمولة</span>
+          </button>
+        </div>
+      </section>
+
+      {showVerificationBanner && (
+        <VerificationNoticeBanner
+          status={verification?.status}
+          submissionNumber={verification?.submissionNumber}
+          publicNotes={verification?.publicNotes}
+          submittedAtUtc={verification?.submittedAtUtc}
+          onRefreshStatus={handleRefreshVerificationStatus}
+          isRefreshing={isRefreshingStatus}
+        />
+      )}
+
+      <section aria-labelledby="fleet-summary-title" className="bg-white rounded-xl border border-[#E2E8F0] px-4 py-3 sm:px-5 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <h2 id="fleet-summary-title" className="text-sm font-extrabold text-[#0F172A]">ملخص الأسطول والشبكة</h2>
+          <span data-testid="dashboard-data-unavailable" className="text-xs font-semibold text-[#64748B]">البيانات غير متاحة</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
+          {FLEET_SUMMARY.map((label) => (
+            <div key={label} className="flex items-center justify-between gap-3 rounded-lg bg-[#F8FAFC] px-3 py-2.5 text-xs">
+              <span className="text-[#475569]">{label}</span>
+              <strong data-testid="dashboard-summary-value" className="font-mono tabular-nums text-[#0F172A]">—</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="dashboard-metrics-title" className="space-y-3">
+        <h2 id="dashboard-metrics-title" className="text-sm font-extrabold text-[#0F172A]">مؤشرات النشاط</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {DASHBOARD_METRICS.map((metric) => (
+            <KpiMetricCard key={metric.id} metric={metric} />
+          ))}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+        <div className="lg:col-span-5">
+          <AttentionQueuePanel counters={[]} items={[]} onItemAction={() => undefined} isDataAvailable={false} />
+        </div>
+        <div className="lg:col-span-7">
+          <ActiveOperationsMiniMap onOpenFullMap={() => navigate(toRoute('/map'))} />
+        </div>
+      </div>
+
+      <RecentLoadsTable
+        loads={[]}
+        totalCount={0}
+        activeFilter="all"
+        searchQuery=""
+        onFilterChange={() => undefined}
+        onClearSearch={() => undefined}
+        onSelectLoad={() => undefined}
+        isDataAvailable={false}
+      />
+    </div>
+  )
+}
+
+export default DashboardPage

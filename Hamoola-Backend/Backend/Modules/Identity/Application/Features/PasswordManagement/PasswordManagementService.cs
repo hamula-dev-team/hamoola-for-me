@@ -38,7 +38,7 @@ public sealed class PasswordManagementService(
 
         await using var userLease = await userOperationLocker.AcquireAsync(userId, cancellationToken);
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsEnabled)
+        if (user is null || !user.CanAuthenticate)
         {
             return Failed(PasswordRecoveryFailure.InvalidRequest);
         }
@@ -61,7 +61,7 @@ public sealed class PasswordManagementService(
         }
 
         var now = timeProvider.GetUtcNow();
-        sessionStore.RevokeAllSessions(userId, now, "PasswordChanged");
+        await sessionStore.RevokeAllSessionsAsync(userId, now, "PasswordChanged", cancellationToken);
         return new PasswordManagementResult(true);
     }
 
@@ -76,13 +76,13 @@ public sealed class PasswordManagementService(
             : await userManager.FindByNameAsync(normalizedPhone);
         var recoveryRequestId = Guid.NewGuid();
         var otp = otpGenerator.GenerateOtp();
-        var isEligibleForDelivery = normalizedPhone is not null && user is { IsEnabled: true };
+        var isEligibleForDelivery = normalizedPhone is not null && user is { CanAuthenticate: true };
         var canAttemptDelivery = false;
 
         await using (var lease = await recoveryStore.AcquireLockAsync(cancellationToken))
         {
             var sendLimitReached = normalizedPhone is not null &&
-                IsSendLimitReached(normalizedPhone, now);
+                await IsSendLimitReachedAsync(normalizedPhone, now, cancellationToken);
             canAttemptDelivery = isEligibleForDelivery && !sendLimitReached;
             var digestPhone = normalizedPhone ?? string.Empty;
             var record = new PasswordRecoveryRecord
@@ -99,10 +99,10 @@ public sealed class PasswordManagementService(
 
             if (canAttemptDelivery)
             {
-                recoveryStore.RecordSend(digestPhone, now);
+                await recoveryStore.RecordSendAsync(digestPhone, now, cancellationToken);
             }
 
-            recoveryStore.Save(record);
+            await recoveryStore.SaveAsync(record, cancellationToken);
         }
 
         if (canAttemptDelivery && normalizedPhone is not null)
@@ -144,7 +144,7 @@ public sealed class PasswordManagementService(
         }
 
         await using var lease = await recoveryStore.AcquireLockAsync(cancellationToken);
-        var record = recoveryStore.FindById(request.RecoveryRequestId);
+        var record = await recoveryStore.FindByIdAsync(request.RecoveryRequestId, cancellationToken);
         var now = timeProvider.GetUtcNow();
         if (record is null || record.UserId is null || !record.CanVerifyOtp || record.IsCompleted ||
             record.RecoveryTokenHash is not null || record.ExpiresAtUtc <= now)
@@ -161,14 +161,14 @@ public sealed class PasswordManagementService(
         if (!CryptographicOperations.FixedTimeEquals(record.OtpDigest, suppliedDigest))
         {
             record.FailedAttempts++;
-            recoveryStore.Save(record);
+            await recoveryStore.SaveAsync(record, cancellationToken);
             return Failed(record.FailedAttempts >= IdentityOtpPolicy.MaximumFailedAttempts
                 ? PasswordRecoveryFailure.Locked
                 : PasswordRecoveryFailure.InvalidOtp);
         }
 
         var user = await userManager.FindByIdAsync(record.UserId.Value.ToString());
-        if (user is null || !user.IsEnabled)
+        if (user is null || !user.CanAuthenticate)
         {
             return Failed(PasswordRecoveryFailure.InvalidOtp);
         }
@@ -180,7 +180,7 @@ public sealed class PasswordManagementService(
         record.CanVerifyOtp = false;
         record.RecoveryTokenHash = recoveryTokenHash;
         record.RecoveryTokenExpiresAtUtc = tokenExpiresAtUtc;
-        recoveryStore.Save(record);
+        await recoveryStore.SaveAsync(record, cancellationToken);
 
         return new PasswordManagementResult(
             true,
@@ -204,7 +204,7 @@ public sealed class PasswordManagementService(
 
         var tokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(request.RecoveryToken));
         await using var recoveryLease = await recoveryStore.AcquireLockAsync(cancellationToken);
-        var record = recoveryStore.FindByTokenHash(tokenHash);
+        var record = await recoveryStore.FindByTokenHashAsync(tokenHash, cancellationToken);
         var now = timeProvider.GetUtcNow();
         if (record is null || record.UserId is null || record.IsCompleted ||
             record.RecoveryTokenExpiresAtUtc is null || record.RecoveryTokenExpiresAtUtc <= now ||
@@ -217,7 +217,7 @@ public sealed class PasswordManagementService(
         var userId = record.UserId.Value;
         await using var userLease = await userOperationLocker.AcquireAsync(userId, cancellationToken);
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsEnabled)
+        if (user is null || !user.CanAuthenticate)
         {
             return Failed(PasswordRecoveryFailure.InvalidToken);
         }
@@ -238,28 +238,29 @@ public sealed class PasswordManagementService(
         record.IsCompleted = true;
         record.RecoveryTokenHash = null;
         record.RecoveryTokenExpiresAtUtc = null;
-        recoveryStore.Save(record);
+        await recoveryStore.SaveAsync(record, cancellationToken);
 
-        sessionStore.RevokeAllSessions(userId, timeProvider.GetUtcNow(), "PasswordRecovered");
+        await sessionStore.RevokeAllSessionsAsync(userId, timeProvider.GetUtcNow(), "PasswordRecovered", cancellationToken);
         return new PasswordManagementResult(true);
     }
 
     private async Task SetChallengeVerifiableAsync(Guid recoveryRequestId, CancellationToken cancellationToken)
     {
         await using var lease = await recoveryStore.AcquireLockAsync(cancellationToken);
-        var record = recoveryStore.FindById(recoveryRequestId);
+        var record = await recoveryStore.FindByIdAsync(recoveryRequestId, cancellationToken);
         if (record is null || record.ExpiresAtUtc <= timeProvider.GetUtcNow())
         {
             return;
         }
 
         record.CanVerifyOtp = true;
-        recoveryStore.Save(record);
+        await recoveryStore.SaveAsync(record, cancellationToken);
     }
 
-    private bool IsSendLimitReached(string phoneNumber, DateTimeOffset now)
+    private async Task<bool> IsSendLimitReachedAsync(string phoneNumber, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var sends = recoveryStore.GetSendTimes(phoneNumber)
+        var sendTimes = await recoveryStore.GetSendTimesAsync(phoneNumber, cancellationToken);
+        var sends = sendTimes
             .Where(sentAt => sentAt > now - IdentityOtpPolicy.ResendWindow)
             .OrderBy(sentAt => sentAt)
             .ToArray();

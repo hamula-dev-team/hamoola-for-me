@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Hamoola.BuildingBlocks;
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.BuildingBlocks.Responses;
 using Hamoola.Identity.Application;
 using Hamoola.Identity.Application.DTOs;
@@ -85,6 +86,7 @@ public sealed class AuthController(
     }
 
     [Authorize]
+    [AllowDuringAccountSuspension]
     [HttpPost("auth/logout")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -100,6 +102,7 @@ public sealed class AuthController(
     }
 
     [Authorize]
+    [AllowDuringAccountSuspension]
     [HttpGet("auth/me")]
     [ProducesResponseType(typeof(ApiResponse<IdentityCurrentUserView>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -117,6 +120,58 @@ public sealed class AuthController(
             : Ok(ApiResponse<IdentityCurrentUserView>.Ok(
                 currentUser,
                 localizer["Auth_CurrentUser_Retrieved"].Value));
+    }
+
+    [Authorize]
+    [AllowDuringAccountSuspension]
+    [HttpGet("auth/suspension")]
+    [ProducesResponseType(typeof(ApiResponse<SuspendedAccountStatusView>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSuspensionStatus(CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentIdentity(out var userId, out _))
+        {
+            return Unauthorized(ApiResponse<object>.Fail(localizer["Auth_SessionInvalid"].Value));
+        }
+
+        var status = await authService.GetSuspendedAccountStatusAsync(userId, cancellationToken);
+        return status is null
+            ? NotFound(ApiResponse<object>.Fail("Account is not currently suspended.", ["ACCOUNT_NOT_SUSPENDED"]))
+            : Ok(ApiResponse<SuspendedAccountStatusView>.Ok(status, "Suspension status retrieved successfully."));
+    }
+
+    [Authorize]
+    [AllowDuringAccountSuspension]
+    [HttpPost("auth/suspension/appeal")]
+    [ProducesResponseType(typeof(ApiResponse<SuspensionAppealSubmissionView>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SubmitSuspensionAppeal(
+        [FromBody] SubmitSuspensionAppealRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentIdentity(out var userId, out _))
+        {
+            return Unauthorized(ApiResponse<object>.Fail(localizer["Auth_SessionInvalid"].Value));
+        }
+
+        var ipAddress = HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "internal";
+        var correlationId = HttpContext?.TraceIdentifier ?? Guid.NewGuid().ToString("N");
+        var result = await authService.SubmitSuspensionAppealAsync(userId, request, ipAddress, correlationId, cancellationToken);
+        if (!result.Succeeded || result.Appeal is null)
+        {
+            return StatusCode(
+                result.StatusCode,
+                ApiResponse<object>.Fail(
+                    result.ErrorMessage ?? "Appeal submission failed.",
+                    result.ErrorCode is null ? null : [result.ErrorCode]));
+        }
+
+        return Ok(ApiResponse<SuspensionAppealSubmissionView>.Ok(
+            result.Appeal,
+            "Suspension appeal submitted for support review."));
     }
 
     [Authorize]

@@ -3,9 +3,7 @@ import 'package:flutter/services.dart';
 import 'app.dart';
 import 'core/database/app_database.dart';
 import 'core/storage/app_preferences.dart';
-import 'features/auth/domain/models/auth_simulation_store.dart';
-import 'features/merchant/domain/models/merchant_simulation_store.dart';
-import 'features/driver/domain/models/driver_simulation_store.dart';
+import 'features/auth/data/repositories/auth_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,21 +26,25 @@ void main() async {
     ),
   );
 
-  // 3. Initialize SQLite Database & seed pristine demo data if fresh install
+  // 3. Initialize SQLite without inserting demo accounts or transactions.
   try {
     await AppDatabase.instance.initDatabase();
-    await AppDatabase.instance.seedInitialDataIfNeeded();
-
-    // 4. Load persisted SQLite data into reactive state stores
-    await AuthSimulationStore.instance.loadFromDatabase();
-    await MerchantSimulationStore.instance.loadFromDatabase();
-    await DriverSimulationStore.instance.loadFromDatabase();
   } catch (e) {
     debugPrint('Hamoola Database initialization note: $e');
   }
 
   // 5. Initialize persistent storage & restore existing session
   await AppPreferences.instance.init();
+
+  // 6. Restore active secure session if tokens exist
+  try {
+    final profile = await AuthRepository.instance.restoreSession();
+    if (profile != null) {
+      AppPreferences.instance.setAuthenticatedRole(profile.authRole);
+    }
+  } catch (e) {
+    debugPrint('Session restore note: $e');
+  }
 
   runApp(const HamulaApp());
 }

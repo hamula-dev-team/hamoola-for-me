@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'core/localization/l10n_extension.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/app_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'l10n/app_localizations.dart';
 
 /// Root Application Widget for Hamoola with lifecycle management
 class HamulaApp extends StatefulWidget {
@@ -85,7 +86,7 @@ class _HamulaAppState extends State<HamulaApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'حمولة — النقل الثقيل',
+      onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
 
       // Routing via go_router with persisted route restoration
@@ -96,14 +97,10 @@ class _HamulaAppState extends State<HamulaApp> with WidgetsBindingObserver {
       darkTheme: AppTheme.darkTheme,
       themeMode: AppPreferences.instance.themeMode,
 
-      // Native RTL Arabic Configuration
+      // Native RTL Arabic Configuration (default and currently supported locale)
       locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
     );
   }
 }

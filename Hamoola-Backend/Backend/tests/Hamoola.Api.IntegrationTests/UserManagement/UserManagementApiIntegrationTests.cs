@@ -9,6 +9,7 @@ using Hamoola.Identity.Application;
 using Hamoola.Identity.Application.DTOs;
 using Hamoola.UserManagement.APIs;
 using Hamoola.UserManagement.Application;
+using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 using Xunit;
 
@@ -39,9 +40,11 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync<RegistrationAccountTypesResponse>();
         Assert.NotNull(result);
-        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.ServiceRequester.ToString());
+        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.Customer.ToString());
+        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.IndividualMerchant.ToString());
         Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.Driver.ToString());
         Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.TransportOffice.ToString());
+        Assert.Contains(result.AccountTypes, opt => opt.Code == UserAccountType.TransportCompany.ToString());
     }
 
     [Fact]
@@ -77,7 +80,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     public async Task PhoneValidate_AlreadyRegistered_Returns409Conflict()
     {
         var phone = "+967772222222";
-        await _factory.CreateUserAsync(phone, "AnyPassword123", "Existing User", UserAccountType.ServiceRequester);
+        await _factory.CreateUserAsync(phone, "AnyPassword123", "Existing User", UserAccountType.Customer);
 
         var client = _factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/user-management/registrations/phone/validate", new
@@ -99,8 +102,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
         {
             idempotencyKey = Guid.NewGuid(),
-            accountType = UserAccountType.ServiceRequester.ToString(),
-            requesterProfileType = RequesterProfileType.IndividualRequester.ToString(),
+            accountType = UserAccountType.Customer.ToString(),
             fullName = "EndToEnd Registered User",
             phoneNumber = phone,
             termsAccepted = true,
@@ -152,8 +154,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
         {
             idempotencyKey = Guid.NewGuid(),
-            accountType = UserAccountType.ServiceRequester.ToString(),
-            requesterProfileType = RequesterProfileType.IndividualRequester.ToString(),
+            accountType = UserAccountType.Customer.ToString(),
             fullName = "Wrong OTP User",
             phoneNumber = phone,
             termsAccepted = true,
@@ -176,7 +177,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222225";
         var password = "ProfilePassword123";
-        await _factory.CreateUserAsync(phone, password, "Profile User", UserAccountType.ServiceRequester, RequesterProfileType.IndividualRequester);
+        await _factory.CreateUserAsync(phone, password, "Profile User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -211,7 +212,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222226";
         var password = "DocPassword123";
-        await _factory.CreateUserAsync(phone, password, "Doc User", UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester);
+        await _factory.CreateUserAsync(phone, password, "Doc User", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -255,7 +256,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222227";
         var password = "OversizedDocPass1";
-        await _factory.CreateUserAsync(phone, password, "Oversized User", UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester);
+        await _factory.CreateUserAsync(phone, password, "Oversized User", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -276,7 +277,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222228";
         var password = "ReqPassword123";
-        await _factory.CreateUserAsync(phone, password, "Req User", UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester);
+        await _factory.CreateUserAsync(phone, password, "Req User", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
         var response = await authedClient.GetAsync("/api/user-management/verifications/requirements");
@@ -304,7 +305,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222229";
         var password = "IncompletePassword1";
-        await _factory.CreateUserAsync(phone, password, "Incomplete User", UserAccountType.ServiceRequester, RequesterProfileType.IndividualRequester);
+        await _factory.CreateUserAsync(phone, password, "Incomplete User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
         var response = await authedClient.PostAsync("/api/user-management/verifications", null);
@@ -317,7 +318,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222230";
         var password = "SubmitPdfPass123";
-        await _factory.CreateUserAsync(phone, password, "Commercial PDF Submitter", UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester);
+        await _factory.CreateUserAsync(phone, password, "Commercial PDF Submitter", UserAccountType.IndividualMerchant);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -373,7 +374,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222231";
         var password = "RegularUserPass1";
-        await _factory.CreateUserAsync(phone, password, "Regular Review Attempt User", UserAccountType.ServiceRequester);
+        await _factory.CreateUserAsync(phone, password, "Regular Review Attempt User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
         var response = await authedClient.GetAsync("/api/user-management/verifications/review-queue");
@@ -386,7 +387,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var userPhone = "+967772222232";
         var userPassword = "UserPass123";
-        await _factory.CreateUserAsync(userPhone, userPassword, "Lifecycle Submitter", UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester);
+        await _factory.CreateUserAsync(userPhone, userPassword, "Lifecycle Submitter", UserAccountType.IndividualMerchant);
 
         var reviewerUsername = "reviewer_lifecycle";
         var reviewerPassword = "ReviewerPass123";
@@ -471,6 +472,65 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         Assert.Equal(HttpStatusCode.OK, myStatusResponse.StatusCode);
         var myStatus = await myStatusResponse.Content.ReadFromJsonAsync<ApiResponse<ProfileVerificationStatusView>>(JsonOptions);
         Assert.Equal(VerificationStatus.Approved, myStatus!.Data!.Status);
+    }
+
+    [Fact]
+    public async Task PhysicalDocumentStorageEndpoints_EndToEnd_Upload_Download_Ownership_Delete()
+    {
+        var suffix = Random.Shared.Next(100000, 999999);
+        var ownerPhone = $"+967770{suffix}";
+        var strangerPhone = $"+967780{suffix}";
+        var password = "DocStrongPassword123";
+
+        var (ownerUser, _) = await _factory.CreateUserAsync(ownerPhone, password, "Doc Owner", UserAccountType.Driver);
+        var (strangerUser, _) = await _factory.CreateUserAsync(strangerPhone, password, "Doc Stranger", UserAccountType.Customer);
+
+        var ownerClient = await _factory.CreateAuthenticatedClientAsync(ownerPhone, password);
+        var strangerClient = await _factory.CreateAuthenticatedClientAsync(strangerPhone, password);
+
+        // 1. Upload valid document via /api/user-management/documents/upload
+        using var form = new MultipartFormDataContent();
+        byte[] pngBytes = ValidPng(32);
+        using var fileContent = new ByteArrayContent(pngBytes);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "File", "driver_license.png");
+        form.Add(new StringContent("DriverLicenseFront"), "DocumentType");
+
+        var uploadResponse = await ownerClient.PostAsync("/api/user-management/documents/upload", form);
+        Assert.Equal(HttpStatusCode.Created, uploadResponse.StatusCode);
+
+        var uploadResult = await uploadResponse.Content.ReadFromJsonAsync<ApiResponse<ProfileDocumentDto>>(JsonOptions);
+        Assert.NotNull(uploadResult?.Data);
+        var docId = uploadResult.Data.Id;
+        Assert.Equal("driver_license.png", uploadResult.Data.FileName);
+        Assert.Equal("image/png", uploadResult.Data.MimeType);
+        Assert.Equal("Uploaded", uploadResult.Data.DocumentStatus);
+
+        // 2. Owner downloads document
+        var downloadResponse = await ownerClient.GetAsync($"/api/user-management/documents/{docId}");
+        Assert.Equal(HttpStatusCode.OK, downloadResponse.StatusCode);
+        Assert.Equal("image/png", downloadResponse.Content.Headers.ContentType?.MediaType);
+        var downloadedBytes = await downloadResponse.Content.ReadAsByteArrayAsync();
+        Assert.Equal(pngBytes, downloadedBytes);
+
+        // 3. Stranger tries to download -> 403 Forbidden
+        var strangerResponse = await strangerClient.GetAsync($"/api/user-management/documents/{docId}");
+        Assert.Equal(HttpStatusCode.Forbidden, strangerResponse.StatusCode);
+
+        // 4. List owner documents
+        var listResponse = await ownerClient.GetAsync("/api/user-management/documents/me");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        var listResult = await listResponse.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<ProfileDocumentDto>>>(JsonOptions);
+        Assert.NotNull(listResult?.Data);
+        Assert.Contains(listResult.Data, d => d.Id == docId);
+
+        // 5. Delete document
+        var deleteResponse = await ownerClient.DeleteAsync($"/api/user-management/documents/{docId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+        // 6. Subsequent download returns 404
+        var afterDeleteResponse = await ownerClient.GetAsync($"/api/user-management/documents/{docId}");
+        Assert.Equal(HttpStatusCode.NotFound, afterDeleteResponse.StatusCode);
     }
 
     private static async Task<Guid> UploadDocumentAsync(HttpClient client, ProfileDocumentType docType, byte[] bytes)

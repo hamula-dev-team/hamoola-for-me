@@ -1,0 +1,28 @@
+# Build outputs & caches
+**/bin/
+**/obj/
+**/TestResults/
+**/out/
+**/.nuget/
+
+# Version control & local IDE state
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Local secrets & runtime storage
+.env
+.env.*
+!.env.example
+**/*.secrets.json
+storage/
+HamoolaStorage/
+
+# Docs & test projects not needed in API runtime build context
+docs/
+Backend/tests/
+scripts/

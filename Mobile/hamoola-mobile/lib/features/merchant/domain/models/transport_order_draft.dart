@@ -2,21 +2,11 @@ import 'cargo_card_item.dart';
 
 /// Models representing transport order creation and driver profile.
 
-enum PublishTarget {
-  allDrivers,
-  specificDriver,
-}
+enum PublishTarget { allDrivers, specificDriver }
 
-enum ContactMethod {
-  whatsapp,
-  call,
-}
+enum ContactMethod { whatsapp, call }
 
-enum ScheduleFlexibility {
-  exact,
-  plusMinus6Hours,
-  plusMinus12Hours,
-}
+enum ScheduleFlexibility { exact, plusMinus6Hours, plusMinus12Hours }
 
 class DriverProfile {
   final String id;
@@ -54,153 +44,61 @@ class DriverProfile {
   const DriverProfile({
     required this.id,
     required this.name,
-    this.profession = 'سائق نقل بري',
-    this.rating = 4.8,
-    this.reviewsCount = 127,
-    this.isVerified = true,
-    this.isOnline = true,
-    this.city = 'صنعاء، اليمن',
-    this.distance = 'على بعد 12 كم',
-    this.vehicleType = 'شاحنة',
-    this.vehicleModel = 'مرسيدس أكتروس',
-    this.capacity = '20 طن',
-    this.plateNumber = '1234 - صنعاء',
-    this.vehicleYear = '2020',
-    this.vehicleCondition = 'جيدة جداً',
-    this.vehicleBoxType = 'مغلقة',
-    this.completedTrips = 200,
-    this.onTimeRate = '98%',
-    this.yearsExperience = 9,
-    this.yearsOnPlatform = '3 سنوات',
-    this.phone = '771234567',
-    this.avatarAsset = 'assets/images/driver_ahmed_avatar.jpg',
-    this.heroTruckAsset = 'assets/images/driver_hero_actros.jpg',
-    this.bio =
-        'سائق محترف في مجال النقل البري بين مدن اليمن، أحرص على الالتزام بالمواعيد وسلامة البضائع، ولدي خبرة في نقل مواد البناء والمواد الغذائية. مرحباً بالتعامل مع الجميع.',
-    this.serviceRoutes = 'صنعاء ↔ عدن • وجميع المحافظات',
-    this.supportedCargoTypes = const [
-      'مواد بناء',
-      'إسمنت',
-      'حديد تسليح',
-      'مواد غذائية',
-      'أخرى',
-    ],
-    this.selectedCargoType = 'مواد بناء',
-    this.latestReviewer = 'شركة البناء الحديث',
-    this.latestReviewDate = '12 مارس 2024',
-    this.latestReviewText =
-        'سائق ممتاز جداً. التزم بالموعد وكان حريصاً على سلامة البضائع. أنصح بالتعامل معه.',
-    this.latestReviewRating = 5.0,
+    this.profession = '',
+    this.rating = 0,
+    this.reviewsCount = 0,
+    this.isVerified = false,
+    this.isOnline = false,
+    this.city = '',
+    this.distance = '',
+    this.vehicleType = '',
+    this.vehicleModel = '',
+    this.capacity = '',
+    this.plateNumber = '',
+    this.vehicleYear = '',
+    this.vehicleCondition = '',
+    this.vehicleBoxType = '',
+    this.completedTrips = 0,
+    this.onTimeRate = '',
+    this.yearsExperience = 0,
+    this.yearsOnPlatform = '',
+    this.phone = '',
+    this.avatarAsset = '',
+    this.heroTruckAsset = '',
+    this.bio = '',
+    this.serviceRoutes = '',
+    this.supportedCargoTypes = const [],
+    this.selectedCargoType = '',
+    this.latestReviewer = '',
+    this.latestReviewDate = '',
+    this.latestReviewText = '',
+    this.latestReviewRating = 0,
   });
-
-  static const DriverProfile demoDriver = DriverProfile(
-    id: 'DRV-101',
-    name: 'أحمد عبدالله',
-    profession: 'سائق نقل بري',
-    rating: 4.8,
-    reviewsCount: 127,
-    isVerified: true,
-    isOnline: true,
-    city: 'صنعاء، اليمن',
-    distance: 'على بعد 12 كم',
-    vehicleType: 'شاحنة',
-    vehicleModel: 'مرسيدس أكتروس',
-    capacity: '20 طن',
-    plateNumber: '1234 - صنعاء',
-    vehicleYear: '2020',
-    vehicleCondition: 'جيدة جداً',
-    vehicleBoxType: 'مغلقة',
-    completedTrips: 200,
-    onTimeRate: '98%',
-    yearsExperience: 9,
-    yearsOnPlatform: '3 سنوات',
-    phone: '771234567',
-    avatarAsset: 'assets/images/driver_ahmed_avatar.jpg',
-    heroTruckAsset: 'assets/images/driver_hero_actros.jpg',
-    bio:
-        'سائق محترف في مجال النقل البري بين مدن اليمن، أحرص على الالتزام بالمواعيد وسلامة البضائع، ولدي خبرة في نقل مواد البناء والمواد الغذائية. مرحباً بالتعامل مع الجميع.',
-    serviceRoutes: 'صنعاء ↔ عدن • وجميع المحافظات',
-    supportedCargoTypes: [
-      'مواد بناء',
-      'إسمنت',
-      'حديد تسليح',
-      'مواد غذائية',
-      'أخرى',
-    ],
-    selectedCargoType: 'مواد بناء',
-    latestReviewer: 'شركة البناء الحديث',
-    latestReviewDate: '12 مارس 2024',
-    latestReviewText:
-        'سائق ممتاز جداً. التزم بالموعد وكان حريصاً على سلامة البضائع. أنصح بالتعامل معه.',
-    latestReviewRating: 5.0,
-  );
-
-  static const List<DriverProfile> demoDrivers = [
-    DriverProfile(
-      id: 'DRV-201',
-      name: 'أحمد القحطاني',
-      profession: 'سائق نقل ثقيل معتمد',
-      rating: 4.8,
-      reviewsCount: 120,
-      isVerified: true,
-      isOnline: true,
-      city: 'صنعاء',
-      distance: '5 كم',
-      vehicleType: 'شاحنة',
-      vehicleModel: 'مرسيدس أكتروس',
-      capacity: '25 طن',
-      phone: '771234567',
-    ),
-    DriverProfile(
-      id: 'DRV-202',
-      name: 'محمد العتيبي',
-      profession: 'سائق قاطرات معتمد',
-      rating: 4.6,
-      reviewsCount: 95,
-      isVerified: true,
-      isOnline: true,
-      city: 'صنعاء',
-      distance: '12 كم',
-      vehicleType: 'قاطرة',
-      vehicleModel: 'فولفو FH',
-      capacity: '30 طن',
-      phone: '772345678',
-    ),
-    DriverProfile(
-      id: 'DRV-203',
-      name: 'خالد الشهري',
-      profession: 'سائق دينا وشاحنات خفيفة',
-      rating: 4.5,
-      reviewsCount: 78,
-      isVerified: true,
-      isOnline: false, // مشغول حالياً!
-      city: 'صنعاء',
-      distance: '18 كم',
-      vehicleType: 'دينا',
-      vehicleModel: 'إيسوزو NPR',
-      capacity: '6 طن',
-      phone: '773456789',
-    ),
-    DriverProfile(
-      id: 'DRV-204',
-      name: 'سالم الدوسري',
-      profession: 'سائق شاحنات مبردة',
-      rating: 4.4,
-      reviewsCount: 64,
-      isVerified: true,
-      isOnline: true,
-      city: 'عدن',
-      distance: '22 كم',
-      vehicleType: 'شاحنة تبريد',
-      vehicleModel: 'مان TGM',
-      capacity: '18 طن',
-      phone: '774567890',
-    ),
-    demoDriver,
-  ];
 }
 
 class TransportOrderDraft {
+  static const Map<String, String> vehicleTypeLabels = {
+    'Tractor': 'جرار',
+    'TractorWithTrailer': 'جرار مع مقطورة',
+    'HeavyTruck': 'شاحنة ثقيلة',
+    'DumpTruck': 'شاحنة قلابة',
+    'RefrigeratedTruck': 'شاحنة مبردة',
+    'Dyna': 'دينا',
+    'TankerTruck': 'شاحنة صهريجية',
+    'HeavyEquipmentTransportTruck': 'شاحنة نقل معدات ثقيلة',
+  };
+
+  static String vehicleTypeLabelFor(String code) =>
+      vehicleTypeLabels[code] ?? (code.isEmpty ? 'غير محدد' : code);
+
+  static String? vehicleTypeCodeFor(String value) {
+    if (vehicleTypeLabels.containsKey(value)) return value;
+    for (final entry in vehicleTypeLabels.entries) {
+      if (entry.value == value) return entry.key;
+    }
+    return null;
+  }
+
   final String originCity;
   final String destCity;
   final String originAddressDetail;
@@ -209,7 +107,7 @@ class TransportOrderDraft {
   final double? originLongitude;
   final double? destLatitude;
   final double? destLongitude;
-  final CargoCardItem cargo;
+  final CargoCardItem? cargo;
   final String vehicleType;
   final String loadingDate;
   final String loadingTime;
@@ -232,7 +130,7 @@ class TransportOrderDraft {
     this.originLongitude,
     this.destLatitude,
     this.destLongitude,
-    required this.cargo,
+    this.cargo,
     required this.vehicleType,
     required this.loadingDate,
     required this.loadingTime,

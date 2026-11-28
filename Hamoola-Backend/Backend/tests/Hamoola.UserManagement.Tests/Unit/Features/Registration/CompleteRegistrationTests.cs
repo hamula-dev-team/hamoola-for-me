@@ -204,7 +204,7 @@ public sealed class CompleteRegistrationTests
         public async Task<StartRegistrationResponse> StartAsync()
         {
             var result = await StartService.StartRegistrationAsync(
-                new StartRegistrationRequest(Guid.NewGuid(), "Driver", null, "Test User", "777123456", true, "local-test-v1"),
+                new StartRegistrationRequest(Guid.NewGuid(), "Driver", "Test User", "777123456", true, "local-test-v1"),
                 "192.0.2.20",
                 CancellationToken.None);
             Assert.True(result.Succeeded);

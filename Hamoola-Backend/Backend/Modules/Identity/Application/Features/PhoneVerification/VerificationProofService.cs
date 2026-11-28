@@ -14,7 +14,7 @@ public sealed class VerificationProofService(
         CancellationToken cancellationToken)
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
-        var existing = proofStore.FindByRegistrationBinding(registrationBindingId);
+        var existing = await proofStore.FindByRegistrationBindingAsync(registrationBindingId, cancellationToken);
         if (existing is not null && existing.ConsumedAtUtc is null && existing.ExpiresAtUtc > timeProvider.GetUtcNow())
         {
             return DecryptProof(existing);
@@ -40,11 +40,11 @@ public sealed class VerificationProofService(
 
         if (existing is null)
         {
-            proofStore.Create(record);
+            await proofStore.CreateAsync(record, cancellationToken);
         }
         else
         {
-            proofStore.Save(record);
+            await proofStore.SaveAsync(record, cancellationToken);
         }
 
         return proof;
@@ -55,7 +55,7 @@ public sealed class VerificationProofService(
         CancellationToken cancellationToken)
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
-        var record = proofStore.FindByRegistrationBinding(registrationBindingId);
+        var record = await proofStore.FindByRegistrationBindingAsync(registrationBindingId, cancellationToken);
         if (record is null || record.ConsumedAtUtc is not null || record.ExpiresAtUtc <= timeProvider.GetUtcNow())
         {
             return null;
@@ -71,7 +71,7 @@ public sealed class VerificationProofService(
         CancellationToken cancellationToken)
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
-        var record = proofStore.FindByDigest(Convert.ToHexString(ComputeDigest(proof)));
+        var record = await proofStore.FindByDigestAsync(Convert.ToHexString(ComputeDigest(proof)), cancellationToken);
         return IsValid(record, proof, registrationBindingId, phoneNumberE164, timeProvider.GetUtcNow());
     }
 
@@ -82,21 +82,21 @@ public sealed class VerificationProofService(
         CancellationToken cancellationToken)
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
-        var record = proofStore.FindByDigest(Convert.ToHexString(ComputeDigest(proof)));
+        var record = await proofStore.FindByDigestAsync(Convert.ToHexString(ComputeDigest(proof)), cancellationToken);
         if (!IsValid(record, proof, registrationBindingId, phoneNumberE164, timeProvider.GetUtcNow()))
         {
             return false;
         }
 
         record!.ConsumedAtUtc = timeProvider.GetUtcNow();
-        proofStore.Save(record);
+        await proofStore.SaveAsync(record, cancellationToken);
         return true;
     }
 
     public async Task CleanupExpiredProofsAsync(CancellationToken cancellationToken)
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
-        proofStore.RemoveExpired(timeProvider.GetUtcNow());
+        await proofStore.RemoveExpiredAsync(timeProvider.GetUtcNow(), cancellationToken);
     }
 
     private bool IsValid(

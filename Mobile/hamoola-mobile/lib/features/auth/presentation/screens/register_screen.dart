@@ -6,7 +6,8 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../domain/models/auth_simulation_store.dart';
+import '../../../../core/network/api_exceptions.dart';
+import '../../data/repositories/registration_repository.dart';
 import '../../domain/models/auth_user.dart';
 
 /// Available business and user roles in the Hamula Platform (Mobile: Client, Driver, Merchant)
@@ -57,7 +58,7 @@ extension HamulaUserRoleX on HamulaUserRole {
 /// - Password input with visibility toggle
 /// - Confirm password with match validation & visibility toggle
 /// - Terms and conditions checkbox
-/// - Duplicate phone validation against local simulation store
+/// - Duplicate phone validation against UserManagement
 /// - Transitions to OtpVerifyScreen without prematurely verifying KYC status
 class RegisterScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -108,34 +109,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
-    _applyRoleDemoDefaults(_selectedRole, force: true);
-  }
-
-  void _applyRoleDemoDefaults(HamulaUserRole role, {bool force = false}) {
-    _countryCode = '+967';
-    _agreeToTerms = false;
-    _termsError = false;
-    _errorMessage = null;
-    switch (role) {
-      case HamulaUserRole.client:
-        _nameController.text = 'مصطفى صالح طنين';
-        _phoneController.text = '777123456';
-        _passwordController.text = 'Hamula@123';
-        _confirmPasswordController.text = 'Hamula@123';
-        break;
-      case HamulaUserRole.merchant:
-        _nameController.text = 'محمد أحمد';
-        _phoneController.text = '771234567';
-        _passwordController.text = 'Hamula@123';
-        _confirmPasswordController.text = 'Hamula@123';
-        break;
-      case HamulaUserRole.driver:
-        _nameController.text = 'أحمد صالح السالمي';
-        _phoneController.text = '772345678';
-        _passwordController.text = 'Hamula@123';
-        _confirmPasswordController.text = 'Hamula@123';
-        break;
-    }
   }
 
   @override
@@ -147,7 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
     if (_isLoading) return;
     setState(() {
       _termsError = !_agreeToTerms;
@@ -159,33 +132,48 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final phone = _phoneController.text.trim();
+    final localPhone = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+    final phone = '$_countryCode$localPhone';
     setState(() => _isLoading = true);
 
-    // Register user into simulation store (unverified by default; handles edit deduplication)
-    final registerResult = AuthSimulationStore.instance.register(
-      role: _selectedRole.toAuthUserRole(),
-      fullName: _nameController.text.trim(),
-      phone: phone,
-      password: _passwordController.text,
-      countryCode: _countryCode,
-    );
+    try {
+      // 1. Validate phone availability with UserManagement
+      final validation = await RegistrationRepository.instance.validatePhone(phone);
+      if (!validation.isValid || !validation.isAvailable) {
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _errorMessage = validation.isValid
+              ? 'رقم الهاتف مسجل مسبقاً، يرجى تسجيل الدخول أو استخدام رقم آخر.'
+              : 'تحقق من رقم الهاتف وأعد المحاولة.';
+        });
+        return;
+      }
 
-    setState(() => _isLoading = false);
-
-    if (!registerResult.isSuccess) {
+      // 2. Start Registration on backend
+      await RegistrationRepository.instance.startRegistration(
+        role: _selectedRole.toAuthUserRole(),
+        fullName: _nameController.text.trim(),
+        phoneNumber: phone,
+        termsAccepted: _agreeToTerms,
+      );
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      widget.onSubmitRegister?.call(
+        _selectedRole,
+        _nameController.text.trim(),
+        phone,
+        _passwordController.text,
+      );
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = registerResult.errorMessage ?? 'فشل إنشاء الحساب.';
+        _isLoading = false;
+        _errorMessage = e is ApiException
+            ? e.message
+            : 'تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.';
       });
-      return;
     }
-
-    widget.onSubmitRegister?.call(
-      _selectedRole,
-      _nameController.text.trim(),
-      phone,
-      _passwordController.text,
-    );
   }
 
   void _showCountryPicker() {
@@ -436,7 +424,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   onTap: () {
                     setState(() {
                       _selectedRole = role;
-                      _applyRoleDemoDefaults(role, force: true);
+                  _termsError = false;
+                  _errorMessage = null;
                     });
                   },
                   borderRadius: BorderRadius.circular(12.0),

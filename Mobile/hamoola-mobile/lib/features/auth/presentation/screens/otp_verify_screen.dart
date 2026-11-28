@@ -7,34 +7,43 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../domain/models/auth_simulation_store.dart';
+import '../../../../core/network/api_exceptions.dart';
+import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/registration_repository.dart';
 
 /// Screen for phone number OTP verification.
 /// Features:
 /// - 6 separate digit input fields with auto-focus progression & backspace handling.
 /// - 60s countdown timer with resend activation.
 /// - Phone number pill display with privacy masking and edit option.
-/// - Selected role badge and test OTP helper pill for prototype simulation.
-/// - Validates OTP strictly against AuthSimulationStore.defaultDemoOtp.
+/// - Shows the server-bound registration challenge and masked phone number.
+/// - Validates OTP and completes registration through the backend only.
 /// - Direct callback upon verification without prematurely granting KYC approval.
 class OtpVerifyScreen extends StatefulWidget {
   final String phoneNumber;
   final String? userRole;
   final String? userName;
   final String? userId;
+  final String? password;
   final VoidCallback? onVerified;
   final VoidCallback? onBack;
   final VoidCallback? onEditPhone;
+  final void Function(String challengeId, String phoneNumber, String role)?
+      onRequireDeviceVerification;
+  final VoidCallback? onAccountCreated;
 
   const OtpVerifyScreen({
     super.key,
-    this.phoneNumber = '+967 777 123 456',
+    required this.phoneNumber,
     this.userRole,
     this.userName,
     this.userId,
+    this.password,
     this.onVerified,
     this.onBack,
     this.onEditPhone,
+    this.onRequireDeviceVerification,
+    this.onAccountCreated,
   });
 
   @override
@@ -57,6 +66,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   int _countdown = _initialCountdownSeconds;
   Timer? _timer;
   bool _isLoading = false;
+  bool _accountCreated = false;
   String? _errorMessage;
 
   @override
@@ -114,33 +124,40 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     return raw;
   }
 
-  void _handleResend() {
-    if (_countdown > 0) return;
-    for (final c in _controllers) {
-      c.clear();
-    }
-    _focusNodes.first.requestFocus();
-    _startTimer();
-    setState(() => _errorMessage = null);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'تم تجديد رمز التحقق التجريبي (123456) بنجاح ✓',
-                style: AppTypography.cairo(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
+  Future<void> _handleResend() async {
+    if (_countdown > 0 || _isLoading || _accountCreated) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await RegistrationRepository.instance.resendOtp();
+      if (!mounted) return;
+      for (final c in _controllers) {
+        c.clear();
+      }
+      _focusNodes.first.requestFocus();
+      setState(() => _isLoading = false);
+      _startTimer();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'تم إرسال رمز تحقق جديد.',
+            style: AppTypography.cairo(fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: AppColors.navyDark,
+          duration: const Duration(seconds: 3),
         ),
-        backgroundColor: AppColors.navyDark,
-        duration: const Duration(seconds: 3),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e is ApiException
+            ? e.message
+            : 'تعذر إرسال رمز التحقق. أعد المحاولة.';
+      });
+    }
   }
 
   Future<void> _verifyOtp() async {
@@ -155,22 +172,48 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
       _errorMessage = null;
     });
 
-    // Simulate verification delay
-    await Future.delayed(const Duration(milliseconds: 300));
+    try {
+      // Verify the code before creating the Identity account.
+      await RegistrationRepository.instance.verifyOtp(_currentOtp);
+      final pass = widget.password;
+      if (pass == null || pass.isEmpty) {
+        throw const BadRequestException(
+          code: 'RegistrationPasswordMissing',
+          message: 'انتهت بيانات التسجيل. ابدأ إنشاء الحساب من جديد.',
+        );
+      }
+      await RegistrationRepository.instance.completeRegistration(pass);
 
-    if (!mounted) return;
+      final authResult = await AuthRepository.instance.login(
+        phone: widget.phoneNumber,
+        password: pass,
+      );
 
-    final result = AuthSimulationStore.instance.verifyOtpResult(
-      widget.phoneNumber,
-      _currentOtp,
-    );
-
-    setState(() => _isLoading = false);
-
-    if (!result.isSuccess) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (authResult.isDeviceChallengeRequired) {
+        widget.onRequireDeviceVerification?.call(
+          authResult.challengeId ?? '',
+          widget.phoneNumber,
+          widget.userRole ?? '',
+        );
+        return;
+      }
+      if (!authResult.isSuccess) {
+        setState(() {
+          _accountCreated = true;
+          _errorMessage = authResult.errorMessage ??
+              'تم إنشاء الحساب. سجّل الدخول للمتابعة.';
+        });
+        return;
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
       setState(() {
-        _errorMessage =
-            result.errorMessage ?? 'رمز التحقق غير صحيح، حاول مرة أخرى.';
+        _errorMessage = e is ApiException
+            ? e.message
+            : 'تعذر إكمال التسجيل. أعد المحاولة.';
       });
       return;
     }
@@ -204,7 +247,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   void _onDigitChanged(int index, String value) {
     setState(() => _errorMessage = null);
 
-    // Handle pasting multi-digit code (e.g. "123456")
+    // Support pasting a multi-digit code into the focused field.
     if (value.length > 1) {
       final digits = value.replaceAll(RegExp(r'\D'), '');
       for (int i = 0; i < _otpLength && i < digits.length; i++) {
@@ -391,31 +434,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                       ),
                     ),
 
-                    if (widget.userRole != null &&
-                        widget.userRole!.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.goldLight,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppColors.primaryGold.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        child: Text(
-                          'نوع الحساب: ${widget.userRole}',
-                          style: AppTypography.cairo(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brandOrangeText,
-                          ),
-                        ),
-                      ),
-                    ],
+
                     const SizedBox(height: 28),
 
                     // 6 OTP Digit Input Boxes
@@ -603,9 +622,6 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Prototype Demo OTP Helper Pill
-                    _buildDemoOtpPill(isDark),
-
                     const SizedBox(height: 30),
 
                     // Primary Verification Action Button
@@ -613,7 +629,11 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                       width: double.infinity,
                       height: 50,
                       child: ElevatedButton(
-                        onPressed: _isLoading ? null : _verifyOtp,
+                        onPressed: _isLoading
+                            ? null
+                            : (_accountCreated
+                                ? widget.onAccountCreated
+                                : _verifyOtp),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryGold,
                           foregroundColor: AppColors.navyDark,
@@ -636,7 +656,9 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
                                 ),
                               )
                             : Text(
-                                AppStrings.verifyButton,
+                                _accountCreated
+                                    ? 'الانتقال لتسجيل الدخول'
+                                    : AppStrings.verifyButton,
                                 style: AppTypography.cairo(
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w900,
@@ -654,51 +676,4 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     );
   }
 
-  Widget _buildDemoOtpPill(bool isDark) {
-    return InkWell(
-      onTap: () {
-        const testCode = AuthSimulationStore.defaultDemoOtp;
-        for (int i = 0; i < _otpLength && i < testCode.length; i++) {
-          _controllers[i].text = testCode[i];
-        }
-        setState(() => _errorMessage = null);
-        _focusNodes.last.unfocus();
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.navyMedium : AppColors.statusNeutralBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? Colors.white12 : AppColors.borderLightInput,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.vpn_key_outlined,
-              size: 14,
-              color: AppColors.primaryGold,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                'رمز الاختبار: 123456 (انقر للتعبئة)',
-                style: AppTypography.cairo(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

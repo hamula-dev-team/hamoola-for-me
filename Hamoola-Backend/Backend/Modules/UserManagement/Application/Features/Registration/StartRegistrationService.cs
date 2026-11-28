@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Hamoola.BuildingBlocks.Contracts.Identity;
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 
@@ -28,15 +29,16 @@ public sealed class StartRegistrationService(
     public async Task<RegistrationOperationResult<StartRegistrationResponse>> StartRegistrationAsync(
         StartRegistrationRequest request,
         string clientIpAddress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ClientChannel? channel = null)
     {
         var now = timeProvider.GetUtcNow();
         var fingerprint = tokenProtector.ComputeRequestFingerprint(CreateCanonicalRequest(request));
 
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        registrationStore.CleanupExpired(now);
+        await registrationStore.CleanupExpiredAsync(now, cancellationToken);
 
-        var existing = registrationStore.FindByIdempotencyKey(request.IdempotencyKey, now);
+        var existing = await registrationStore.FindByIdempotencyKeyAsync(request.IdempotencyKey, now, cancellationToken);
         if (existing is not null)
         {
             if (!CryptographicOperations.FixedTimeEquals(
@@ -49,7 +51,7 @@ public sealed class StartRegistrationService(
             return await ReplayOrRecoverAsync(existing, request, clientIpAddress, now, cancellationToken);
         }
 
-        var eligibility = eligibilityService.Validate(request);
+        var eligibility = eligibilityService.Validate(request, channel);
         if (!eligibility.IsEligible || eligibility.AccountType is null || eligibility.FullName is null)
         {
             return Failed<StartRegistrationResponse>(eligibility.Failure);
@@ -74,7 +76,7 @@ public sealed class StartRegistrationService(
             RegistrationBindingId = bindingId,
             ProvisioningRequestId = Guid.NewGuid(),
             AccountType = eligibility.AccountType.Value,
-            RequesterProfileType = eligibility.RequesterProfileType,
+            RegistrationChannel = channel,
             FullName = eligibility.FullName,
             PhoneNumberE164 = null,
             Status = RegistrationProcessStatus.PendingVerification,
@@ -98,7 +100,7 @@ public sealed class StartRegistrationService(
             MaskedPhoneNumber = MaskPhoneNumber(phone.PhoneNumberE164)
         };
 
-        registrationStore.Create(operation);
+        await registrationStore.CreateAsync(operation, cancellationToken);
         var otpResult = await identityOtp.StartOtpChallengeAsync(
             bindingId, request.PhoneNumber, clientIpAddress, cancellationToken);
         if (!otpResult.Succeeded)
@@ -111,13 +113,13 @@ public sealed class StartRegistrationService(
             }
 
             process.UpdatedAtUtc = timeProvider.GetUtcNow();
-            registrationStore.Save(operation);
+            await registrationStore.SaveAsync(operation, cancellationToken);
             return Failed<StartRegistrationResponse>(MapIdentityFailure(otpResult.Failure));
         }
 
         ApplyOtpChallenge(operation, otpResult);
         process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return Succeeded(ToResponse(operation));
     }
 
@@ -151,7 +153,7 @@ public sealed class StartRegistrationService(
                     cancellationToken);
                 if (!restarted.Succeeded)
                 {
-                    registrationStore.Save(operation);
+                    await registrationStore.SaveAsync(operation, cancellationToken);
                     return Failed<StartRegistrationResponse>(MapIdentityFailure(restarted.Failure));
                 }
 
@@ -166,7 +168,7 @@ public sealed class StartRegistrationService(
         }
 
         operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return Succeeded(ToResponse(operation));
     }
 
@@ -198,7 +200,6 @@ public sealed class StartRegistrationService(
     private static string CreateCanonicalRequest(StartRegistrationRequest request) =>
         string.Join('\n',
             request.AccountType?.Trim() ?? string.Empty,
-            request.RequesterProfileType?.Trim() ?? string.Empty,
             request.FullName?.Trim() ?? string.Empty,
             request.PhoneNumber?.Trim() ?? string.Empty,
             request.TermsAccepted,

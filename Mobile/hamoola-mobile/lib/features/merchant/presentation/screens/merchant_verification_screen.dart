@@ -8,9 +8,7 @@ import '../../../../core/theme/app_dimensions.dart';
 
 enum KycVerificationStatus { incomplete, pendingReview, verified }
 
-/// Screen for Merchant Enterprise KYC & Commercial Register Verification.
-/// Provides enterprise info form, official document uploads, verification progress,
-/// and approval workflow with an instant-approval demo switch.
+/// Screen for merchant enterprise verification.
 class MerchantVerificationScreen extends StatefulWidget {
   final KycVerificationStatus initialStatus;
   final VoidCallback? onBack;
@@ -32,23 +30,14 @@ class _MerchantVerificationScreenState
     extends State<MerchantVerificationScreen> {
   late KycVerificationStatus _status;
 
-  final TextEditingController _companyNameController = TextEditingController(
-    text: 'مؤسسة الأمل التجارية والاستيراد',
-  );
-  final TextEditingController _crNumberController = TextEditingController(
-    text: 'CR-108249',
-  );
-  final TextEditingController _taxNumberController = TextEditingController(
-    text: 'TAX-884920',
-  );
-  final TextEditingController _authPersonController = TextEditingController(
-    text: 'محمد أحمد اليماني (1019283746)',
-  );
+  final TextEditingController _companyNameController = TextEditingController();
+  final TextEditingController _crNumberController = TextEditingController();
+  final TextEditingController _taxNumberController = TextEditingController();
+  final TextEditingController _authPersonController = TextEditingController();
 
-  bool _crDocUploaded = true;
-  bool _idDocUploaded = true;
-  bool _authDocUploaded = false;
-  bool _isSubmitting = false;
+  final bool _crDocUploaded = false;
+  final bool _idDocUploaded = false;
+  final bool _authDocUploaded = false;
 
   @override
   void initState() {
@@ -65,61 +54,28 @@ class _MerchantVerificationScreenState
     super.dispose();
   }
 
-  Future<void> _submitForReview() async {
-    setState(() => _isSubmitting = true);
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-
-    setState(() {
-      _isSubmitting = false;
-      _status = KycVerificationStatus.pendingReview;
-    });
-
+  void _showSubmitUnavailable() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.check_circle_outline,
-              color: Colors.white,
-              size: 20,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'تم استلام بيانات التوثيق وهي قيد المراجعة والتدقيق',
-              style: AppTypography.cairo(fontWeight: FontWeight.w700),
-            ),
-          ],
+        content: Text(
+          'إرسال طلب التوثيق غير متاح حالياً.',
+          style: AppTypography.cairo(fontWeight: FontWeight.w700),
         ),
-        backgroundColor: AppColors.info,
-        duration: const Duration(seconds: 2),
+        backgroundColor: AppColors.statusNeutralText,
       ),
     );
   }
 
-  void _instantApproveDemo() {
-    setState(() {
-      _status = KycVerificationStatus.verified;
-    });
-
+  void _showUploadUnavailable() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.verified_rounded, color: Colors.white, size: 20),
-            const SizedBox(width: 8),
-            Text(
-              'تم اعتماد وتوثيق المنشأة رسميًا ✓ (وضع العرض)',
-              style: AppTypography.cairo(fontWeight: FontWeight.w700),
-            ),
-          ],
+        content: Text(
+          'رفع الملفات غير متاح حالياً.',
+          style: AppTypography.cairo(fontWeight: FontWeight.w700),
         ),
-        backgroundColor: AppColors.success,
-        duration: const Duration(seconds: 2),
+        backgroundColor: AppColors.statusNeutralText,
       ),
     );
-
-    widget.onVerificationComplete?.call(true);
   }
 
   @override
@@ -633,8 +589,7 @@ class _MerchantVerificationScreenState
           fileName: 'commercial_register_2026.pdf',
           icon: Icons.document_scanner_rounded,
           isDark: isDark,
-          onToggleUpload: () =>
-              setState(() => _crDocUploaded = !_crDocUploaded),
+          onToggleUpload: _showUploadUnavailable,
         ),
         const SizedBox(height: 10),
 
@@ -646,8 +601,7 @@ class _MerchantVerificationScreenState
           fileName: 'manager_national_id.jpg',
           icon: Icons.credit_card_rounded,
           isDark: isDark,
-          onToggleUpload: () =>
-              setState(() => _idDocUploaded = !_idDocUploaded),
+          onToggleUpload: _showUploadUnavailable,
         ),
         const SizedBox(height: 10),
 
@@ -660,8 +614,7 @@ class _MerchantVerificationScreenState
           icon: Icons.verified_outlined,
           isDark: isDark,
           isOptional: true,
-          onToggleUpload: () =>
-              setState(() => _authDocUploaded = !_authDocUploaded),
+          onToggleUpload: _showUploadUnavailable,
         ),
       ],
     );
@@ -838,17 +791,8 @@ class _MerchantVerificationScreenState
             width: double.infinity,
             height: 48,
             child: ElevatedButton.icon(
-              onPressed: _isSubmitting ? null : _submitForReview,
-              icon: _isSubmitting
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    )
-                  : const Icon(Icons.send_rounded, size: 18),
+              onPressed: _showSubmitUnavailable,
+              icon: const Icon(Icons.send_rounded, size: 18),
               label: Text(
                 _status == KycVerificationStatus.pendingReview
                     ? 'تحديث بيانات التدقيق'
@@ -870,41 +814,6 @@ class _MerchantVerificationScreenState
           ),
           const SizedBox(height: 10),
         ],
-
-        // 2. Demo Instant Approve Action Button
-        Container(
-          width: double.infinity,
-          height: 42,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
-          ),
-          child: TextButton.icon(
-            onPressed: _status == KycVerificationStatus.verified
-                ? () {
-                    setState(() => _status = KycVerificationStatus.incomplete);
-                    widget.onVerificationComplete?.call(false);
-                  }
-                : _instantApproveDemo,
-            icon: Icon(
-              _status == KycVerificationStatus.verified
-                  ? Icons.lock_reset_rounded
-                  : Icons.verified_user_rounded,
-              size: 17,
-              color: AppColors.success,
-            ),
-            label: Text(
-              _status == KycVerificationStatus.verified
-                  ? 'إلغاء الاعتماد (لتجربة الحساب المقيد)'
-                  : AppStrings.kycInstantApproveDemoBtn,
-              style: AppTypography.cairo(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppColors.success,
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }

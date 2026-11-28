@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../storage/app_preferences.dart';
+import '../theme/app_typography.dart';
+import '../network/session_eviction_notifier.dart';
+import '../../features/auth/presentation/widgets/session_eviction_dialog.dart';
 
+import '../../features/auth/presentation/screens/device_verification_otp_screen.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/identity_verification_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/otp_verify_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/terms_screen.dart';
-import '../../features/auth/domain/models/auth_simulation_store.dart';
+import '../../features/auth/data/repositories/auth_repository.dart';
+import '../../features/auth/data/repositories/profile_repository.dart';
 import '../../features/auth/domain/models/auth_user.dart';
-import '../../features/auth/presentation/widgets/biometric_modal_sheet.dart';
 import '../../features/auth/presentation/widgets/toll_free_dialer_modal_sheet.dart';
 import '../../features/client/presentation/screens/client_account_screen.dart';
 import '../../features/client/presentation/screens/client_home_screen.dart';
@@ -76,6 +80,7 @@ abstract final class AppRoutes {
   static const String customerSupport = '/support';
   static const String notifications = '/notifications';
   static const String otpVerify = '/auth/otp-verify';
+  static const String deviceVerificationOtp = '/auth/device-verify-otp';
   static const String identityVerification = '/auth/identity-verify';
   static const String merchantCommercialVerification =
       '/merchant/commercial-verify';
@@ -111,9 +116,34 @@ abstract final class AppRoutes {
   static const String clientAccount = '/client/account';
 }
 
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+bool _isEvictionListenerSetup = false;
+
+void _setupEvictionListener() {
+  if (_isEvictionListenerSetup) return;
+  _isEvictionListenerSetup = true;
+
+  SessionEvictionNotifier.instance.evictionNotifier.addListener(() {
+    final eviction = SessionEvictionNotifier.instance.evictionNotifier.value;
+    if (eviction == null) return;
+
+    final context = rootNavigatorKey.currentContext;
+    if (context != null) {
+      SessionEvictionDialog.show(context, eviction).then((_) {
+        SessionEvictionNotifier.instance.clear();
+      });
+    }
+  });
+}
+
 /// Factory to generate AppRouter Configuration with dynamic initialLocation & redirect guard
-GoRouter createAppRouter({String? initialLocation}) {
+GoRouter createAppRouter({
+  String? initialLocation,
+  GlobalKey<NavigatorState>? navigatorKey,
+}) {
+  _setupEvictionListener();
   return GoRouter(
+    navigatorKey: navigatorKey ?? rootNavigatorKey,
     initialLocation:
         initialLocation ?? AppPreferences.instance.resolveInitialRoute(),
     redirect: (context, state) {
@@ -121,9 +151,9 @@ GoRouter createAppRouter({String? initialLocation}) {
       // If user has already completed onboarding, do NOT allow navigating to splash or onboarding
       if (AppPreferences.instance.isOnboardingCompleted) {
         if (loc == AppRoutes.splash || loc.startsWith('/onboarding')) {
-          final currentUser = AuthSimulationStore.instance.currentUser;
-          if (currentUser != null) {
-            return AppPreferences.resolveHomeRoute(currentUser.role);
+          final role = AppPreferences.instance.authenticatedRole;
+          if (role != null) {
+            return AppPreferences.resolveHomeRoute(role);
           }
           return AppRoutes.login;
         }
@@ -200,46 +230,68 @@ GoRouter createAppRouter({String? initialLocation}) {
         builder: (context, state) => LoginScreen(
           onRegister: () => context.push(AppRoutes.register),
           onForgotPassword: () => context.push(AppRoutes.forgotPassword),
-          onBiometricLogin: () {
-            BiometricModalSheet.show(
-              context,
-              onSuccess: () {
-                final currentUser = AuthSimulationStore.instance.currentUser;
-                if (currentUser != null) {
-                  switch (currentUser.role) {
-                    case AuthUserRole.driver:
-                      context.go(AppRoutes.driverHome);
-                      break;
-                    case AuthUserRole.client:
-                      context.go(AppRoutes.clientHome);
-                      break;
-                    case AuthUserRole.merchant:
-                      context.go(AppRoutes.merchantHome);
-                      break;
-                  }
-                } else {
-                  context.go(AppRoutes.merchantHome);
-                }
-              },
-            );
-          },
           onTollFree: () {
             TollFreeDialerModalSheet.show(context);
           },
           onServicePoints: () => context.push(AppRoutes.servicePoints),
           onCustomerSupport: () => context.push(AppRoutes.customerSupport),
+          onRequireDeviceVerification: (challengeId, phone, role) {
+            context.push(
+              AppRoutes.deviceVerificationOtp,
+              extra: {'challengeId': challengeId, 'phone': phone, 'role': role},
+            );
+          },
           onSubmitLogin: (role, phone, password, isOffline) {
-            final effectiveRole =
-                AuthSimulationStore.instance.currentUser?.role.label ?? role;
-            if (effectiveRole == 'سائق') {
+            if (role == 'سائق') {
               context.go(AppRoutes.driverHome);
-            } else if (effectiveRole == 'عميل') {
+            } else if (role == 'عميل') {
               context.go(AppRoutes.clientHome);
-            } else {
+            } else if (role == 'تاجر') {
               context.go(AppRoutes.merchantHome);
             }
           },
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.deviceVerificationOtp,
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>? ?? {};
+          final challengeId = extra['challengeId']?.toString() ?? '';
+          final phone = extra['phone']?.toString() ?? '';
+          final role = extra['role']?.toString() ?? 'عميل';
+          final destination = extra['destination']?.toString();
+
+          return DeviceVerificationOtpScreen(
+            challengeId: challengeId,
+            phoneNumber: phone,
+            userRole: role,
+            onVerified: () {
+              if (destination == 'registration') {
+                context.go(
+                  AppRoutes.identityVerification,
+                  extra: {
+                    'phone': phone,
+                    'role':
+                        AppPreferences.instance.authenticatedRole?.label ??
+                        role,
+                  },
+                );
+                return;
+              }
+              switch (AppPreferences.instance.authenticatedRole) {
+                case AuthUserRole.driver:
+                  context.go(AppRoutes.driverHome);
+                case AuthUserRole.client:
+                  context.go(AppRoutes.clientHome);
+                case AuthUserRole.merchant:
+                  context.go(AppRoutes.merchantHome);
+                case null:
+                  context.go(AppRoutes.login);
+              }
+            },
+            onBack: () => context.go(AppRoutes.login),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.register,
@@ -249,15 +301,13 @@ GoRouter createAppRouter({String? initialLocation}) {
           onLogin: () => context.go(AppRoutes.login),
           onTerms: () => context.push(AppRoutes.terms),
           onSubmitRegister: (role, name, phone, password) {
-            final pendingUser =
-                AuthSimulationStore.instance.pendingRegistrationUser;
             context.push(
               AppRoutes.otpVerify,
               extra: {
                 'phone': phone,
                 'role': role.label,
                 'userName': name,
-                'userId': pendingUser?.id,
+                'password': password,
               },
             );
           },
@@ -267,16 +317,18 @@ GoRouter createAppRouter({String? initialLocation}) {
         path: AppRoutes.otpVerify,
         builder: (context, state) {
           final extra = state.extra as Map<String, dynamic>?;
-          final phone = extra?['phone'] as String? ?? '+967 777 123 456';
+          final phone = extra?['phone'] as String? ?? '';
           final role = extra?['role'] as String?;
           final userName = extra?['userName'] as String?;
           final userId = extra?['userId'] as String?;
+          final password = extra?['password'] as String?;
 
           return OtpVerifyScreen(
             phoneNumber: phone,
             userRole: role,
             userName: userName,
             userId: userId,
+            password: password,
             onBack: () => context.canPop()
                 ? context.pop()
                 : context.go(AppRoutes.register),
@@ -284,49 +336,31 @@ GoRouter createAppRouter({String? initialLocation}) {
                 ? context.pop()
                 : context.go(AppRoutes.register),
             onVerified: () {
-              // Forward to the verification route corresponding to the selected role
-              if (role == 'سائق') {
-                context.go(
-                  AppRoutes.identityVerification,
-                  extra: {
-                    'phone': phone,
-                    'role': 'سائق',
-                    'userName': userName,
-                    'userId': userId,
-                  },
-                );
-              } else if (role == 'تاجر') {
-                context.go(
-                  AppRoutes.identityVerification,
-                  extra: {
-                    'phone': phone,
-                    'role': 'تاجر',
-                    'userName': userName,
-                    'userId': userId,
-                  },
-                );
-              } else if (role == 'عميل') {
-                context.go(
-                  AppRoutes.identityVerification,
-                  extra: {
-                    'phone': phone,
-                    'role': 'عميل',
-                    'userName': userName,
-                    'userId': userId,
-                  },
-                );
-              } else {
-                context.go(
-                  AppRoutes.identityVerification,
-                  extra: {
-                    'phone': phone,
-                    'role': role,
-                    'userName': userName,
-                    'userId': userId,
-                  },
-                );
-              }
+              final resolvedRole =
+                  AppPreferences.instance.authenticatedRole?.label ?? role;
+              context.go(
+                AppRoutes.identityVerification,
+                extra: {
+                  'phone': phone,
+                  'role': resolvedRole,
+                  'userName': userName,
+                  'userId': userId,
+                },
+              );
             },
+            onRequireDeviceVerification:
+                (challengeId, challengePhone, challengeRole) {
+                  context.push(
+                    AppRoutes.deviceVerificationOtp,
+                    extra: {
+                      'challengeId': challengeId,
+                      'phone': challengePhone,
+                      'role': challengeRole,
+                      'destination': 'registration',
+                    },
+                  );
+                },
+            onAccountCreated: () => context.go(AppRoutes.login),
           );
         },
       ),
@@ -413,7 +447,6 @@ GoRouter createAppRouter({String? initialLocation}) {
               ? context.pop()
               : context.go(AppRoutes.driverHome),
           onNext: () => context.push(AppRoutes.driverVehicleVerification),
-          onSkip: () => context.go(AppRoutes.driverHome),
         ),
       ),
       GoRoute(
@@ -479,14 +512,27 @@ GoRouter createAppRouter({String? initialLocation}) {
       GoRoute(
         path: AppRoutes.merchantHome,
         builder: (context, state) => MerchantHomeScreen(
-          onLogout: () {
-            AuthSimulationStore.instance.logout();
-            context.go(AppRoutes.login);
+          onLogout: () async {
+            await AuthRepository.instance.logout();
+            if (context.mounted) context.go(AppRoutes.login);
           },
           onServicePoints: () => context.push(AppRoutes.servicePoints),
           onSupport: () => context.push(AppRoutes.customerSupport),
-          onVerifyNow: () =>
-              context.push(AppRoutes.merchantCommercialVerification),
+          onVerifyNow: () {
+            final identity = ProfileRepository.instance.cachedProfile?.identityData;
+            final hasBasicIdentity =
+                (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
+                (identity?.nationality?.isNotEmpty == true) &&
+                (identity?.documentNumber?.isNotEmpty == true);
+            if (hasBasicIdentity) {
+              context.push(AppRoutes.merchantCommercialVerification);
+            } else {
+              context.push(
+                AppRoutes.identityVerification,
+                extra: {'role': 'تاجر'},
+              );
+            }
+          },
           onNotifications: () => context.push(AppRoutes.notifications),
           onOrders: () => context.push(AppRoutes.merchantOrders),
           onCargos: () => context.push(AppRoutes.merchantCargos),
@@ -535,9 +581,23 @@ GoRouter createAppRouter({String? initialLocation}) {
       GoRoute(
         path: AppRoutes.merchantCargoDetails,
         builder: (context, state) {
+          final storedCargos = MerchantSimulationStore.instance.cargos;
           final cargo = state.extra is CargoCardItem
               ? state.extra as CargoCardItem
-              : MerchantSimulationStore.instance.cargos.first;
+              : storedCargos.isEmpty
+              ? null
+              : storedCargos.first;
+          if (cargo == null) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                appBar: AppBar(title: const Text('تفاصيل الحمولة')),
+                body: const Center(
+                  child: Text('لا تتوفر تفاصيل لهذه الحمولة حالياً'),
+                ),
+              ),
+            );
+          }
           return MerchantCargoDetailsScreen(
             cargo: cargo,
             onBack: () => context.canPop()
@@ -617,7 +677,37 @@ GoRouter createAppRouter({String? initialLocation}) {
         builder: (context, state) {
           final driver = state.extra is DriverProfile
               ? state.extra as DriverProfile
-              : DriverProfile.demoDriver;
+              : null;
+          if (driver == null) {
+            return Scaffold(
+              appBar: AppBar(
+                title: const Text('ملف السائق'),
+                leading: IconButton(
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go(AppRoutes.merchantSelectDriver),
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                ),
+              ),
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.person_search_outlined, size: 42),
+                      const SizedBox(height: 12),
+                      Text(
+                        'اختر سائقاً لعرض ملفه.',
+                        style: AppTypography.cairo(),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
           return DriverProfileScreen(
             driver: driver,
             onBack: () => context.canPop()
@@ -740,8 +830,21 @@ GoRouter createAppRouter({String? initialLocation}) {
           onCargos: () => context.push(AppRoutes.merchantCargos),
           onMap: () => context.push(AppRoutes.merchantMap),
           onWallet: () => context.push(AppRoutes.merchantWallet),
-          onVerification: () =>
-              context.push(AppRoutes.merchantCommercialVerification),
+          onVerification: () {
+            final identity = ProfileRepository.instance.cachedProfile?.identityData;
+            final hasBasicIdentity =
+                (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
+                (identity?.nationality?.isNotEmpty == true) &&
+                (identity?.documentNumber?.isNotEmpty == true);
+            if (hasBasicIdentity) {
+              context.push(AppRoutes.merchantCommercialVerification);
+            } else {
+              context.push(
+                AppRoutes.identityVerification,
+                extra: {'role': 'تاجر'},
+              );
+            }
+          },
           onSettings: () {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -752,9 +855,9 @@ GoRouter createAppRouter({String? initialLocation}) {
           },
           onSupport: () => context.push(AppRoutes.customerSupport),
           onTerms: () => context.push(AppRoutes.terms),
-          onLogout: () {
-            AuthSimulationStore.instance.logout();
-            context.go(AppRoutes.login);
+          onLogout: () async {
+            await AuthRepository.instance.logout();
+            if (context.mounted) context.go(AppRoutes.login);
           },
           onFab: () => context.push(AppRoutes.merchantCreateOrder),
         ),
@@ -781,6 +884,23 @@ GoRouter createAppRouter({String? initialLocation}) {
                 : context.go(AppRoutes.merchantOrders),
             onDriverProfile: (driverId) =>
                 context.push(AppRoutes.merchantDriverProfile),
+            onVerifyNow: () {
+              final identity = ProfileRepository.instance.cachedProfile?.identityData;
+              final hasBasicIdentity =
+                  (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
+                  (identity?.nationality?.isNotEmpty == true) &&
+                  (identity?.documentNumber?.isNotEmpty == true);
+              if (hasBasicIdentity) {
+                context.push(
+                  '${AppRoutes.merchantCommercialVerification}?role=تاجر',
+                );
+              } else {
+                context.push(
+                  AppRoutes.identityVerification,
+                  extra: {'role': 'تاجر'},
+                );
+              }
+            },
             onOfferAccepted: (offer) {
               context.push(
                 AppRoutes.merchantAssignmentPayment,
@@ -827,8 +947,8 @@ GoRouter createAppRouter({String? initialLocation}) {
             role = AuthUserRole.merchant;
           } else if (state.extra is AuthUserRole) {
             role = state.extra as AuthUserRole;
-          } else if (AuthSimulationStore.instance.currentUser?.role != null) {
-            role = AuthSimulationStore.instance.currentUser!.role;
+          } else if (AppPreferences.instance.authenticatedRole != null) {
+            role = AppPreferences.instance.authenticatedRole!;
           }
 
           return MerchantWalletScreen(
@@ -877,8 +997,8 @@ GoRouter createAppRouter({String? initialLocation}) {
             role = AuthUserRole.merchant;
           } else if (state.extra is AuthUserRole) {
             role = state.extra as AuthUserRole;
-          } else if (AuthSimulationStore.instance.currentUser?.role != null) {
-            role = AuthSimulationStore.instance.currentUser!.role;
+          } else if (AppPreferences.instance.authenticatedRole != null) {
+            role = AppPreferences.instance.authenticatedRole!;
           }
 
           final initialAmount = state.uri.queryParameters['amount'];
@@ -907,8 +1027,8 @@ GoRouter createAppRouter({String? initialLocation}) {
             role = AuthUserRole.driver;
           } else if (state.extra is AuthUserRole) {
             role = state.extra as AuthUserRole;
-          } else if (AuthSimulationStore.instance.currentUser?.role != null) {
-            role = AuthSimulationStore.instance.currentUser!.role;
+          } else if (AppPreferences.instance.authenticatedRole != null) {
+            role = AppPreferences.instance.authenticatedRole!;
           }
 
           final initialAmount = state.uri.queryParameters['amount'];
@@ -934,16 +1054,30 @@ GoRouter createAppRouter({String? initialLocation}) {
           onWallet: () =>
               context.push('${AppRoutes.merchantWallet}?role=driver'),
           onSupport: () => context.push(AppRoutes.customerSupport),
-          onLogout: () {
-            AuthSimulationStore.instance.logout();
-            context.go(AppRoutes.login);
+          onLogout: () async {
+            await AuthRepository.instance.logout();
+            if (context.mounted) context.go(AppRoutes.login);
           },
           onTripDetails: (tripId) =>
               context.push(AppRoutes.driverTripTracking, extra: tripId),
-          onVerifyLicense: () =>
-              context.push(AppRoutes.driverLicenseVerification),
+          onVerifyLicense: () {
+            final identity = ProfileRepository.instance.cachedProfile?.identityData;
+            final hasBasicIdentity =
+                (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
+                (identity?.nationality?.isNotEmpty == true) &&
+                (identity?.documentNumber?.isNotEmpty == true);
+            if (hasBasicIdentity) {
+              context.push(AppRoutes.driverLicenseVerification);
+            } else {
+              context.push(
+                AppRoutes.identityVerification,
+                extra: {'role': 'سائق'},
+              );
+            }
+          },
           onAccount: () => context.push(AppRoutes.driverAccount),
           onOrders: () => context.push(AppRoutes.driverOrders),
+          onAddVehicle: () => context.push(AppRoutes.driverVehicleVerification),
           onTrips: () => context.push(AppRoutes.driverTrips),
           onMap: () => context.push(AppRoutes.driverCargoMap),
         ),
@@ -1046,12 +1180,25 @@ GoRouter createAppRouter({String? initialLocation}) {
               context.push('${AppRoutes.merchantWallet}?role=driver'),
           onSupport: () => context.push(AppRoutes.customerSupport),
           onNotifications: () => context.push(AppRoutes.notifications),
-          onLogout: () {
-            AuthSimulationStore.instance.logout();
-            context.go(AppRoutes.login);
+          onLogout: () async {
+            await AuthRepository.instance.logout();
+            if (context.mounted) context.go(AppRoutes.login);
           },
-          onVerifyLicense: () =>
-              context.push(AppRoutes.driverLicenseVerification),
+          onVerifyLicense: () {
+            final identity = ProfileRepository.instance.cachedProfile?.identityData;
+            final hasBasicIdentity =
+                (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
+                (identity?.nationality?.isNotEmpty == true) &&
+                (identity?.documentNumber?.isNotEmpty == true);
+            if (hasBasicIdentity) {
+              context.push(AppRoutes.driverLicenseVerification);
+            } else {
+              context.push(
+                AppRoutes.identityVerification,
+                extra: {'role': 'سائق'},
+              );
+            }
+          },
           onVerifyVehicle: () =>
               context.push(AppRoutes.driverVehicleVerification),
         ),
@@ -1065,6 +1212,10 @@ GoRouter createAppRouter({String? initialLocation}) {
           onNotifications: () => context.push(AppRoutes.notifications),
           onSupport: () => context.push(AppRoutes.customerSupport),
           onMap: () => context.push(AppRoutes.merchantMap),
+          onVerifyNow: () => context.push(
+            AppRoutes.identityVerification,
+            extra: {'role': 'عميل'},
+          ),
           onWallet: () =>
               context.push('${AppRoutes.merchantWallet}?role=client'),
           onOrderDetails: (orderId) =>
@@ -1083,18 +1234,13 @@ GoRouter createAppRouter({String? initialLocation}) {
               context.push('${AppRoutes.merchantWallet}?role=client'),
           onIdentityUpdate: () => context.push(
             AppRoutes.identityVerification,
-            extra: {
-              'phone': AuthSimulationStore.instance.currentUser?.phone,
-              'role': 'عميل',
-              'userName': AuthSimulationStore.instance.currentUser?.name,
-              'userId': AuthSimulationStore.instance.currentUser?.id,
-            },
+            extra: {'role': 'عميل'},
           ),
           onSupport: () => context.push(AppRoutes.customerSupport),
           onTerms: () => context.push(AppRoutes.terms),
-          onLogout: () {
-            AuthSimulationStore.instance.logout();
-            context.go(AppRoutes.login);
+          onLogout: () async {
+            await AuthRepository.instance.logout();
+            if (context.mounted) context.go(AppRoutes.login);
           },
         ),
       ),

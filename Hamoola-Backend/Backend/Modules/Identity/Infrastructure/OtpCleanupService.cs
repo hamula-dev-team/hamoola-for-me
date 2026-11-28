@@ -21,12 +21,12 @@ public sealed class OtpCleanupService(
     public async Task CleanupExpiredChallengesAsync(CancellationToken cancellationToken)
     {
         await using var lease = await otpStore.AcquireLockAsync(cancellationToken);
-        otpStore.RemoveExpired(timeProvider.GetUtcNow());
+        await otpStore.RemoveExpiredAsync(timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public async Task CleanupExpiredProofsAsync(CancellationToken cancellationToken)
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
-        proofStore.RemoveExpired(timeProvider.GetUtcNow());
+        await proofStore.RemoveExpiredAsync(timeProvider.GetUtcNow(), cancellationToken);
     }
 }

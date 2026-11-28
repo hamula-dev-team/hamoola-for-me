@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
@@ -52,7 +54,7 @@ class _MerchantCargoDetailsDialogState
   List<String> _getPhotos(CargoCardItem cargo) {
     if (cargo.photos.isNotEmpty) return cargo.photos;
     if (cargo.imageAsset != null) return [cargo.imageAsset!];
-    return ['assets/images/cargo_ref_1.jpg'];
+    return const [];
   }
 
   void _handleEditCargo(BuildContext context, CargoCardItem currentCargo) {
@@ -68,7 +70,9 @@ class _MerchantCargoDetailsDialogState
             Navigator.of(context).pop();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('تم تحديث بيانات الحمولة "${updated.name}" بنجاح'),
+                content: Text(
+                  'تم تحديث بيانات الحمولة "${updated.name}" بنجاح',
+                ),
                 backgroundColor: AppColors.success,
               ),
             );
@@ -93,8 +97,11 @@ class _MerchantCargoDetailsDialogState
           ),
           title: Row(
             children: [
-              const Icon(Icons.warning_amber_rounded,
-                  color: AppColors.error, size: 26.0),
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.error,
+                size: 26.0,
+              ),
               const SizedBox(width: 8.0),
               Text(
                 'تعذر حذف الحمولة',
@@ -108,10 +115,7 @@ class _MerchantCargoDetailsDialogState
           ),
           content: Text(
             'هذه الحمولة مرتبطة بطلب نقل نشط حالياً (#$linkedIds). يُمنع حذف الحمولة للحفاظ على سلامة سجلات النقل والعقود المبرمة حتى اكتمال الطلب.',
-            style: AppTypography.cairo(
-              fontSize: 13.0,
-              height: 1.5,
-            ),
+            style: AppTypography.cairo(fontSize: 13.0, height: 1.5),
           ),
           actions: [
             ElevatedButton(
@@ -125,9 +129,7 @@ class _MerchantCargoDetailsDialogState
               ),
               child: Text(
                 'حسناً',
-                style: AppTypography.cairo(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppTypography.cairo(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -150,10 +152,7 @@ class _MerchantCargoDetailsDialogState
           ),
           content: Text(
             'هل أنت متأكد من رغبتك في حذف حمولة "${currentCargo.name}" من سجلك؟ لا يمكن التراجع عن هذا الإجراء.',
-            style: AppTypography.cairo(
-              fontSize: 13.0,
-              height: 1.5,
-            ),
+            style: AppTypography.cairo(fontSize: 13.0, height: 1.5),
           ),
           actions: [
             TextButton(
@@ -175,7 +174,9 @@ class _MerchantCargoDetailsDialogState
                   widget.onCargoDeleted?.call();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('تم حذف الحمولة "${currentCargo.name}" بنجاح'),
+                      content: Text(
+                        'تم حذف الحمولة "${currentCargo.name}" بنجاح',
+                      ),
                       backgroundColor: AppColors.success,
                     ),
                   );
@@ -190,9 +191,7 @@ class _MerchantCargoDetailsDialogState
               ),
               child: Text(
                 'حذف نهائي',
-                style: AppTypography.cairo(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppTypography.cairo(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -209,10 +208,13 @@ class _MerchantCargoDetailsDialogState
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final currentCargo = store.getCargoById(widget.cargo.id) ?? widget.cargo;
+        final currentCargo =
+            store.getCargoById(widget.cargo.id) ?? widget.cargo;
         final photos = _getPhotos(currentCargo);
-        final clampedIndex = _selectedPhotoIndex.clamp(0, photos.length - 1);
-        final activePhoto = photos[clampedIndex];
+        final clampedIndex = photos.isEmpty
+            ? 0
+            : _selectedPhotoIndex.clamp(0, photos.length - 1);
+        final activePhoto = photos.isEmpty ? null : photos[clampedIndex];
 
         return Directionality(
           textDirection: TextDirection.rtl,
@@ -221,8 +223,7 @@ class _MerchantCargoDetailsDialogState
               horizontal: 16.0,
               vertical: 20.0,
             ),
-            backgroundColor:
-                isDark ? AppColors.navyMedium : Colors.white,
+            backgroundColor: isDark ? AppColors.navyMedium : Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(22.0),
               side: BorderSide(
@@ -278,7 +279,11 @@ class _MerchantCargoDetailsDialogState
                           const SizedBox(height: 18.0),
 
                           // Secondary Safe Delete Action Button
-                          _buildDeleteActionButton(context, currentCargo, isDark),
+                          _buildDeleteActionButton(
+                            context,
+                            currentCargo,
+                            isDark,
+                          ),
                         ],
                       ),
                     ),
@@ -336,16 +341,18 @@ class _MerchantCargoDetailsDialogState
                     style: AppTypography.cairo(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
-                      color:
-                          isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+                      color: isDark
+                          ? AppColors.textWhite
+                          : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   Text(
                     'معلومات الحمولة الكاملة',
                     style: AppTypography.cairo(
                       fontSize: 11.0,
-                      color:
-                          isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+                      color: isDark
+                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -354,7 +361,9 @@ class _MerchantCargoDetailsDialogState
           ),
           IconButton(
             icon: const Icon(Icons.close_rounded, size: 22.0),
-            color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+            color: isDark
+                ? AppColors.textWhite
+                : Theme.of(context).colorScheme.onSurface,
             onPressed: () => Navigator.of(context).pop(),
             tooltip: 'إغلاق',
           ),
@@ -365,7 +374,7 @@ class _MerchantCargoDetailsDialogState
 
   Widget _buildMediaGallery(
     List<String> photos,
-    String activePhoto,
+    String? activePhoto,
     bool isDark,
   ) {
     return Column(
@@ -380,50 +389,64 @@ class _MerchantCargoDetailsDialogState
                 height: 160.0,
                 width: double.infinity,
                 color: isDark ? AppColors.navyDark : AppColors.statusNeutralBg,
-                child: Image.asset(
-                  activePhoto,
-                  fit: BoxFit.cover,
-                  errorBuilder: (ctx, err, stack) => Center(
-                    child: Icon(
-                      Icons.inventory_2_rounded,
-                      size: 54.0,
-                      color: AppColors.primaryGold.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ),
-              ),
-              // Counter Badge: 1/4
-              Positioned(
-                bottom: 8.0,
-                right: 8.0,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(12.0),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.photo_library_outlined,
-                          size: 13.0, color: Colors.white),
-                      const SizedBox(width: 4.0),
-                      Text(
-                        '${_selectedPhotoIndex + 1}/${photos.length}',
-                        style: AppTypography.cairo(
-                          fontSize: 11.0,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                child: activePhoto == null
+                    ? const Center(
+                        child: Icon(Icons.inventory_2_outlined, size: 42),
+                      )
+                    : activePhoto.startsWith('assets/')
+                    ? Image.asset(
+                        activePhoto,
+                        fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, stack) => const Center(
+                          child: Icon(Icons.inventory_2_outlined, size: 42),
+                        ),
+                      )
+                    : Image.file(
+                        File(activePhoto),
+                        fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, stack) => const Center(
+                          child: Icon(Icons.inventory_2_outlined, size: 42),
                         ),
                       ),
-                    ],
+              ),
+              // Counter Badge: 1/4
+              if (photos.isNotEmpty)
+                Positioned(
+                  bottom: 8.0,
+                  right: 8.0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8.0,
+                      vertical: 3.0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12.0),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.photo_library_outlined,
+                          size: 13.0,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 4.0),
+                        Text(
+                          '${_selectedPhotoIndex + 1}/${photos.length}',
+                          style: AppTypography.cairo(
+                            fontSize: 11.0,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -455,14 +478,29 @@ class _MerchantCargoDetailsDialogState
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(6.0),
-                      child: Image.asset(
-                        photos[idx],
-                        fit: BoxFit.cover,
-                        errorBuilder: (c, e, s) => Container(
-                          color: AppColors.slateMedium,
-                          child: const Icon(Icons.image_outlined, size: 20.0),
-                        ),
-                      ),
+                      child: photos[idx].startsWith('assets/')
+                          ? Image.asset(
+                              photos[idx],
+                              fit: BoxFit.cover,
+                              errorBuilder: (c, e, s) => Container(
+                                color: AppColors.slateMedium,
+                                child: const Icon(
+                                  Icons.image_outlined,
+                                  size: 20.0,
+                                ),
+                              ),
+                            )
+                          : Image.file(
+                              File(photos[idx]),
+                              fit: BoxFit.cover,
+                              errorBuilder: (c, e, s) => Container(
+                                color: AppColors.slateMedium,
+                                child: const Icon(
+                                  Icons.image_outlined,
+                                  size: 20.0,
+                                ),
+                              ),
+                            ),
                     ),
                   ),
                 );
@@ -539,8 +577,9 @@ class _MerchantCargoDetailsDialogState
         OutlinedButton.icon(
           onPressed: () => _handleEditCargo(context, currentCargo),
           style: OutlinedButton.styleFrom(
-            foregroundColor:
-                isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+            foregroundColor: isDark
+                ? AppColors.textWhite
+                : Theme.of(context).colorScheme.onSurface,
             side: BorderSide(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.15)
@@ -549,8 +588,10 @@ class _MerchantCargoDetailsDialogState
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8.0),
             ),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10.0,
+              vertical: 4.0,
+            ),
             minimumSize: const Size(0, 32),
           ),
           icon: const Icon(Icons.edit_outlined, size: 14.0),
@@ -566,10 +607,7 @@ class _MerchantCargoDetailsDialogState
     );
   }
 
-  Widget _buildTitleAndDescription(
-    CargoCardItem currentCargo,
-    bool isDark,
-  ) {
+  Widget _buildTitleAndDescription(CargoCardItem currentCargo, bool isDark) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -597,7 +635,9 @@ class _MerchantCargoDetailsDialogState
                 style: AppTypography.cairo(
                   fontSize: 16.0,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+                  color: isDark
+                      ? AppColors.textWhite
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               Row(
@@ -646,10 +686,7 @@ class _MerchantCargoDetailsDialogState
     );
   }
 
-  Widget _buildSpecsGrid(
-    CargoCardItem currentCargo,
-    bool isDark,
-  ) {
+  Widget _buildSpecsGrid(CargoCardItem currentCargo, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(12.0),
       decoration: BoxDecoration(
@@ -760,8 +797,9 @@ class _MerchantCargoDetailsDialogState
                   style: AppTypography.cairo(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color:
-                        isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+                    color: isDark
+                        ? AppColors.textWhite
+                        : Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ],
@@ -772,10 +810,7 @@ class _MerchantCargoDetailsDialogState
     );
   }
 
-  Widget _buildAdditionalInfoSection(
-    CargoCardItem currentCargo,
-    bool isDark,
-  ) {
+  Widget _buildAdditionalInfoSection(CargoCardItem currentCargo, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(12.0),
       decoration: BoxDecoration(
@@ -792,15 +827,20 @@ class _MerchantCargoDetailsDialogState
         children: [
           Row(
             children: [
-              const Icon(Icons.description_outlined,
-                  size: 16.0, color: AppColors.info),
+              const Icon(
+                Icons.description_outlined,
+                size: 16.0,
+                color: AppColors.info,
+              ),
               const SizedBox(width: 6.0),
               Text(
                 'معلومات إضافية',
                 style: AppTypography.cairo(
                   fontSize: 13.0,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+                  color: isDark
+                      ? AppColors.textWhite
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ],
@@ -823,7 +863,8 @@ class _MerchantCargoDetailsDialogState
           _buildInfoRow(
             icon: Icons.comment_outlined,
             title: 'ملاحظات',
-            detail: currentCargo.notes ??
+            detail:
+                currentCargo.notes ??
                 (currentCargo.description ?? 'لا توجد ملاحظات إضافية'),
             isDark: isDark,
           ),
@@ -832,16 +873,13 @@ class _MerchantCargoDetailsDialogState
     );
   }
 
-  Widget _buildUsageHistorySection(
-    CargoCardItem currentCargo,
-    bool isDark,
-  ) {
+  Widget _buildUsageHistorySection(CargoCardItem currentCargo, bool isDark) {
     final date = currentCargo.createdAtFormatted ?? '2026/10/05';
     final usageText = currentCargo.usageCount > 0
         ? '${currentCargo.usageCount} طلب نقل'
         : (currentCargo.linkedOrderIds.isNotEmpty
-            ? '${currentCargo.linkedOrderIds.length} طلب نقل'
-            : 'لم تُستخدم بعد');
+              ? '${currentCargo.linkedOrderIds.length} طلب نقل'
+              : 'لم تُستخدم بعد');
     final lastOrder = currentCargo.linkedOrderIds.isNotEmpty
         ? currentCargo.linkedOrderIds.last
         : 'لا يوجد';
@@ -862,15 +900,20 @@ class _MerchantCargoDetailsDialogState
         children: [
           Row(
             children: [
-              const Icon(Icons.access_time_rounded,
-                  size: 16.0, color: AppColors.info),
+              const Icon(
+                Icons.access_time_rounded,
+                size: 16.0,
+                color: AppColors.info,
+              ),
               const SizedBox(width: 6.0),
               Text(
                 'سجل الاستخدام',
                 style: AppTypography.cairo(
                   fontSize: 13.0,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+                  color: isDark
+                      ? AppColors.textWhite
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ],
@@ -918,7 +961,9 @@ class _MerchantCargoDetailsDialogState
             title,
             style: AppTypography.cairo(
               fontSize: 11.5,
-              color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+              color: isDark
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -928,7 +973,9 @@ class _MerchantCargoDetailsDialogState
             style: AppTypography.cairo(
               fontSize: 12.0,
               fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+              color: isDark
+                  ? AppColors.textWhite
+                  : Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),
@@ -949,9 +996,7 @@ class _MerchantCargoDetailsDialogState
         decoration: BoxDecoration(
           color: const Color(0x12EF4444),
           borderRadius: BorderRadius.circular(10.0),
-          border: Border.all(
-            color: const Color(0x4DEF4444),
-          ),
+          border: Border.all(color: const Color(0x4DEF4444)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

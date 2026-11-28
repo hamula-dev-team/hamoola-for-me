@@ -15,22 +15,22 @@ public interface IOtpDeliveryProvider
 public interface IOtpStore
 {
     ValueTask<IAsyncDisposable> AcquireLockAsync(CancellationToken cancellationToken);
-    OtpChallengeRecord? FindByRegistrationBindingId(Guid registrationBindingId);
-    OtpChallengeRecord? FindLatestByPhoneNumber(string phoneNumberE164);
-    IReadOnlyList<DateTimeOffset> GetSendTimes(string phoneNumberE164);
-    void RecordSend(string phoneNumberE164, DateTimeOffset sentAtUtc);
-    void Save(OtpChallengeRecord challenge);
-    void RemoveExpired(DateTimeOffset nowUtc);
+    Task<OtpChallengeRecord?> FindByRegistrationBindingIdAsync(Guid registrationBindingId, CancellationToken cancellationToken = default);
+    Task<OtpChallengeRecord?> FindLatestByPhoneNumberAsync(string phoneNumberE164, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DateTimeOffset>> GetSendTimesAsync(string phoneNumberE164, CancellationToken cancellationToken = default);
+    Task RecordSendAsync(string phoneNumberE164, DateTimeOffset sentAtUtc, CancellationToken cancellationToken = default);
+    Task SaveAsync(OtpChallengeRecord challenge, CancellationToken cancellationToken = default);
+    Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
 }
 
 public interface IVerificationProofStore
 {
     ValueTask<IAsyncDisposable> AcquireLockAsync(CancellationToken cancellationToken);
-    VerificationProofRecord? FindByDigest(string digest);
-    VerificationProofRecord? FindByRegistrationBinding(Guid registrationBindingId);
-    void Create(VerificationProofRecord proof);
-    void Save(VerificationProofRecord proof);
-    void RemoveExpired(DateTimeOffset nowUtc);
+    Task<VerificationProofRecord?> FindByDigestAsync(string digest, CancellationToken cancellationToken = default);
+    Task<VerificationProofRecord?> FindByRegistrationBindingAsync(Guid registrationBindingId, CancellationToken cancellationToken = default);
+    Task CreateAsync(VerificationProofRecord proof, CancellationToken cancellationToken = default);
+    Task SaveAsync(VerificationProofRecord proof, CancellationToken cancellationToken = default);
+    Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
 }
 
 public interface IVerificationProofService
