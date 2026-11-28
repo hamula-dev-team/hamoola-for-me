@@ -6,21 +6,12 @@ import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/communication_launcher.dart';
 import '../../domain/models/merchant_order.dart';
+import '../../domain/models/merchant_simulation_store.dart';
 import '../../domain/models/transport_order_draft.dart';
 
-/// Screen representing the Driver Profile screen in Hamoola.
-/// Faithfully reproduces Image 1:
-/// - Hero header with scenic truck photo, online status, and distance badge
-/// - Floating driver avatar with verified badge
-/// - 4 Quick stat cards: Completed trips (+200), In platform (3 years), Max load (20 ton), Vehicle type (Truck)
-/// - "نبذة عني" (About me) section
-/// - "معلومات المركبة" (Vehicle specs) with photo thumbnail and feature chips
-/// - "أنواع الحمولات المنقولة" (Cargo types chips)
-/// - "مناطق الخدمة" (Service routes)
-/// - "تقييمات العملاء" (Customer reviews)
-/// - Fixed bottom bar with "طلب نقل" CTA and "مراسلة" WhatsApp button
+/// Driver profile shown to merchants when a driver is available.
 class DriverProfileScreen extends StatefulWidget {
-  final DriverProfile driver;
+  final DriverProfile? driver;
   final VoidCallback? onBack;
   final ValueChanged<DriverProfile>? onDirectOrder;
   final ValueChanged<DriverProfile>? onCreateNewOrderWithDriver;
@@ -29,7 +20,7 @@ class DriverProfileScreen extends StatefulWidget {
 
   const DriverProfileScreen({
     super.key,
-    this.driver = DriverProfile.demoDriver,
+    this.driver,
     this.onBack,
     this.onDirectOrder,
     this.onCreateNewOrderWithDriver,
@@ -47,19 +38,50 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedCargo = widget.driver.selectedCargoType;
+    _selectedCargo = widget.driver?.selectedCargoType ?? '';
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final driver = widget.driver;
+    if (driver == null ||
+        driver.name.trim().isEmpty ||
+        driver.vehicleModel.trim().isEmpty ||
+        driver.plateNumber.trim().isEmpty ||
+        driver.phone.trim().isEmpty) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: isDark
+              ? AppColors.navyDark
+              : AppColors.backgroundLight,
+          appBar: AppBar(
+            title: Text('ملف السائق', style: AppTypography.cairo()),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed:
+                  widget.onBack ?? () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          body: Center(
+            child: Text(
+              'لا تتوفر بيانات السائق حالياً',
+              style: AppTypography.cairo(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor:
-            isDark ? AppColors.navyDark : AppColors.backgroundLight,
+        backgroundColor: isDark
+            ? AppColors.navyDark
+            : AppColors.backgroundLight,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -143,8 +165,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
               errorBuilder: (context, error, stackTrace) => Container(
                 color: AppColors.slateMedium,
                 child: const Center(
-                  child: Icon(Icons.local_shipping_rounded,
-                      size: 64, color: Colors.white54),
+                  child: Icon(
+                    Icons.local_shipping_rounded,
+                    size: 64,
+                    color: Colors.white54,
+                  ),
                 ),
               ),
             ),
@@ -225,8 +250,10 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
               children: [
                 // Status Pill
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.successBg,
                     borderRadius: BorderRadius.circular(20),
@@ -267,8 +294,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.location_on_rounded,
-                        size: 14, color: Colors.white),
+                    const Icon(
+                      Icons.location_on_rounded,
+                      size: 14,
+                      color: Colors.white,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '${driver.city} • ${driver.distance}',
@@ -277,10 +307,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
                         shadows: const [
-                          Shadow(
-                            color: Colors.black87,
-                            blurRadius: 6,
-                          ),
+                          Shadow(color: Colors.black87, blurRadius: 6),
                         ],
                       ),
                     ),
@@ -338,10 +365,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                       color: AppColors.success,
                       shape: BoxShape.circle,
                       boxShadow: [
-                        BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 4,
-                        ),
+                        BoxShadow(color: Colors.black26, blurRadius: 4),
                       ],
                     ),
                     child: const Icon(
@@ -403,37 +427,44 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                         style: AppTypography.cairo(
                           fontSize: 18.5,
                           fontWeight: FontWeight.w900,
-                          color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+                          color: isDark
+                              ? AppColors.textWhite
+                              : Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // "موثق" badge
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.successBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.successBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.check_circle_rounded,
-                              size: 12, color: AppColors.successDark),
-                          const SizedBox(width: 3),
-                          Text(
-                            'موثق',
-                            style: AppTypography.cairo(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.successText,
+                    if (driver.isVerified)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.successBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.successBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 12,
+                              color: AppColors.successDark,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 3),
+                            Text(
+                              'موثق',
+                              style: AppTypography.cairo(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.successText,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -441,34 +472,43 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                   driver.profession,
                   style: AppTypography.cairo(
                     fontSize: 12.5,
-                    color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: isDark
+                        ? Theme.of(context).colorScheme.onSurfaceVariant
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 4),
-                // Rating line
-                Row(
-                  children: [
-                    const Icon(Icons.star_rounded,
-                        size: 17, color: AppColors.primaryGold),
-                    const SizedBox(width: 4),
-                    Text(
-                      driver.rating.toStringAsFixed(1),
-                      style: AppTypography.cairo(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+                if (driver.reviewsCount > 0 && driver.rating > 0)
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 17,
+                        color: AppColors.primaryGold,
                       ),
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      '(${driver.reviewsCount} تقييم)',
-                      style: AppTypography.cairo(
-                        fontSize: 11,
-                        color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+                      const SizedBox(width: 4),
+                      Text(
+                        driver.rating.toStringAsFixed(1),
+                        style: AppTypography.cairo(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: isDark
+                              ? AppColors.textWhite
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '(${driver.reviewsCount} تقييم)',
+                        style: AppTypography.cairo(
+                          fontSize: 11,
+                          color: isDark
+                              ? Theme.of(context).colorScheme.onSurfaceVariant
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -519,7 +559,9 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
           Expanded(
             child: _buildStatCard(
               icon: Icons.local_shipping_outlined,
-              value: driver.vehicleType,
+              value: TransportOrderDraft.vehicleTypeLabelFor(
+                driver.vehicleType,
+              ),
               label: 'نوع المركبة',
               isDark: isDark,
             ),
@@ -563,7 +605,9 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             style: AppTypography.cairo(
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+              color: isDark
+                  ? AppColors.textWhite
+                  : Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 2),
@@ -572,7 +616,9 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             textAlign: TextAlign.center,
             style: AppTypography.cairo(
               fontSize: 10,
-              color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+              color: isDark
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -597,7 +643,9 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             style: AppTypography.cairo(
               fontSize: 12.5,
               height: 1.6,
-              color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : AppColors.statusNeutralText,
+              color: isDark
+                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                  : AppColors.statusNeutralText,
             ),
           ),
         ],
@@ -642,8 +690,10 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                       width: 92,
                       height: 70,
                       color: AppColors.borderLightInput,
-                      child: const Icon(Icons.local_shipping_rounded,
-                          color: Colors.white),
+                      child: const Icon(
+                        Icons.local_shipping_rounded,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -669,13 +719,17 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.infoBg,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              driver.vehicleType,
+                              TransportOrderDraft.vehicleTypeLabelFor(
+                                driver.vehicleType,
+                              ),
                               style: AppTypography.cairo(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
@@ -787,21 +841,23 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                 onTap: () => setState(() => _selectedCargo = type),
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? AppColors.info
                         : (isDark
-                            ? AppColors.navyDark
-                            : AppColors.statusNeutralBg),
+                              ? AppColors.navyDark
+                              : AppColors.statusNeutralBg),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isSelected
                           ? AppColors.info
                           : (isDark
-                              ? Colors.white.withValues(alpha: 0.08)
-                              : AppColors.borderLightInput),
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : AppColors.borderLightInput),
                     ),
                   ),
                   child: Row(
@@ -822,13 +878,14 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                         type,
                         style: AppTypography.cairo(
                           fontSize: 11.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                           color: isSelected
                               ? Colors.white
                               : (isDark
-                                  ? AppColors.textWhite
-                                  : AppColors.slateMedium),
+                                    ? AppColors.textWhite
+                                    : AppColors.slateMedium),
                         ),
                       ),
                     ],
@@ -863,8 +920,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.location_on_outlined,
-                    size: 18, color: AppColors.info),
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 18,
+                  color: AppColors.info,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -946,8 +1006,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                         color: AppColors.infoBg,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.business_rounded,
-                          size: 18, color: AppColors.info),
+                      child: const Icon(
+                        Icons.business_rounded,
+                        size: 18,
+                        color: AppColors.info,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -969,8 +1032,12 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                             style: AppTypography.cairo(
                               fontSize: 10,
                               color: isDark
-                                  ? Theme.of(context).colorScheme.onSurfaceVariant
-                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ? Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -990,8 +1057,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                         const SizedBox(width: 4),
                         ...List.generate(
                           5,
-                          (i) => const Icon(Icons.star_rounded,
-                              size: 14, color: AppColors.primaryGold),
+                          (i) => const Icon(
+                            Icons.star_rounded,
+                            size: 14,
+                            color: AppColors.primaryGold,
+                          ),
                         ),
                       ],
                     ),
@@ -1016,10 +1086,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
     );
   }
 
-  Widget _buildSectionContainer({
-    required Widget child,
-    required bool isDark,
-  }) {
+  Widget _buildSectionContainer({required Widget child, required bool isDark}) {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -1062,7 +1129,9 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             style: AppTypography.cairo(
               fontSize: 13.5,
               fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
+              color: isDark
+                  ? AppColors.textWhite
+                  : Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),
@@ -1108,8 +1177,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                   );
                 }
               },
-              icon: const Icon(Icons.chat_bubble_rounded,
-                  size: 18, color: AppColors.successDark),
+              icon: const Icon(
+                Icons.chat_bubble_rounded,
+                size: 18,
+                color: AppColors.successDark,
+              ),
               label: Text(
                 'مراسلة',
                 style: AppTypography.cairo(
@@ -1119,7 +1191,10 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                 ),
               ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.successBorder, width: 1.5),
+                side: const BorderSide(
+                  color: AppColors.successBorder,
+                  width: 1.5,
+                ),
                 backgroundColor: isDark
                     ? AppColors.navyDark
                     : AppColors.successBg,
@@ -1138,8 +1213,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             flex: 6,
             child: ElevatedButton.icon(
               onPressed: () => _showOrderSelectionModal(context, driver),
-              icon: const Icon(Icons.local_shipping_outlined,
-                  size: 20, color: AppColors.navyDark),
+              icon: const Icon(
+                Icons.local_shipping_outlined,
+                size: 20,
+                color: AppColors.navyDark,
+              ),
               label: Text(
                 'طلب نقل',
                 style: AppTypography.cairo(
@@ -1166,7 +1244,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
 
   void _showOrderSelectionModal(BuildContext context, DriverProfile driver) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pendingOrders = MerchantOrder.demoOrders
+    final pendingOrders = MerchantSimulationStore.instance.orders
         .where((o) => o.status == MerchantOrderStatus.pendingDriver)
         .toList();
 
@@ -1198,7 +1276,9 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : AppColors.borderLightInput,
+                      color: isDark
+                          ? Colors.white24
+                          : AppColors.borderLightInput,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1215,8 +1295,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                             color: AppColors.infoBg,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.local_shipping_outlined,
-                              size: 20, color: AppColors.info),
+                          child: const Icon(
+                            Icons.local_shipping_outlined,
+                            size: 20,
+                            color: AppColors.info,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Column(
@@ -1237,8 +1320,12 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                               style: AppTypography.cairo(
                                 fontSize: 11,
                                 color: isDark
-                                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ? Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant
+                                    : Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -1270,7 +1357,8 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                     child: ListView.separated(
                       shrinkWrap: true,
                       itemCount: pendingOrders.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 8),
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 8),
                       itemBuilder: (ctx, idx) {
                         final order = pendingOrders[idx];
                         return Container(
@@ -1288,8 +1376,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.inventory_2_outlined,
-                                  size: 18, color: AppColors.goldDark),
+                              const Icon(
+                                Icons.inventory_2_outlined,
+                                size: 18,
+                                color: AppColors.goldDark,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
@@ -1310,8 +1401,12 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                                       style: AppTypography.cairo(
                                         fontSize: 11,
                                         color: isDark
-                                            ? Theme.of(context).colorScheme.onSurfaceVariant
-                                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant
+                                            : Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
@@ -1320,11 +1415,12 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                               ElevatedButton(
                                 onPressed: () {
                                   Navigator.pop(sheetContext);
-                                  // Assign driver to existing order simulation
+                                  // Assign the driver to the selected local order.
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                          'تم إسناد الطلب ${order.id} إلى الكابتن ${driver.name} بنجاح'),
+                                        'تم إسناد الطلب ${order.id} إلى الكابتن ${driver.name} بنجاح',
+                                      ),
                                       duration: const Duration(seconds: 2),
                                     ),
                                   );
@@ -1335,7 +1431,9 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                                   foregroundColor: Colors.white,
                                   elevation: 0,
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
                                   minimumSize: Size.zero,
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
@@ -1365,9 +1463,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.navyMedium
-                        : AppColors.infoBg,
+                    color: isDark ? AppColors.navyMedium : AppColors.infoBg,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: AppColors.info.withValues(alpha: 0.3),
@@ -1378,8 +1474,11 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.add_circle_outline_rounded,
-                              size: 18, color: AppColors.info),
+                          const Icon(
+                            Icons.add_circle_outline_rounded,
+                            size: 18,
+                            color: AppColors.info,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             'إنشاء طلب نقل جديد لهذا السائق',
@@ -1444,4 +1543,3 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
     );
   }
 }
-

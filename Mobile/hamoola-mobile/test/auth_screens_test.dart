@@ -126,6 +126,7 @@ void main() {
       await tester.enterText(phoneFinder, '771234567');
       await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.login));
       await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
 
       expect(loginSubmitted, isTrue);
       expect(submittedRole, 'تاجر');
@@ -204,6 +205,7 @@ void main() {
       await tester.ensureVisible(submitFinder);
       await tester.tap(submitFinder);
       await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(registeredRole, HamulaUserRole.driver);
       expect(registeredName, 'علي عبدالله');

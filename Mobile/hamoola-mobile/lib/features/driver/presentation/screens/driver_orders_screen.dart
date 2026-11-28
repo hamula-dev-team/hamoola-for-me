@@ -657,80 +657,15 @@ class _DriverOrdersScreenState extends State<DriverOrdersScreen> {
               ),
               const SizedBox(width: 8),
               if (isPending) ...[
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ElevatedButton(
-                      onPressed: () {
-                        DriverSimulationStore.instance.acceptDirectRequest(
-                          req.id,
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'تم قبول الطلب الخاص بنجاح! بانتظار تأكيد الدفع.',
-                              style: AppTypography.cairo(),
-                            ),
-                            backgroundColor: AppColors.successDark,
-                          ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryGold,
-                        foregroundColor: AppColors.navyDark,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        'قبول',
-                        style: AppTypography.cairo(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                        ),
-                      ),
+                Flexible(
+                  child: Text(
+                    'الاستجابة غير متاحة حالياً',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.cairo(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: () {
-                        DriverSimulationStore.instance.declineDirectRequest(
-                          req.id,
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'تم الاعتذار عن الطلب الخاص.',
-                              style: AppTypography.cairo(),
-                            ),
-                          ),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.statusNeutralText,
-                        side: const BorderSide(
-                          color: AppColors.statusNeutralBorder,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        'اعتذار',
-                        style: AppTypography.cairo(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ] else ...[
                 OutlinedButton(

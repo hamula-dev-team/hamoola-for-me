@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../domain/models/auth_simulation_store.dart';
+import '../../data/repositories/auth_repository.dart';
 import '../../domain/models/auth_user.dart';
-import '../widgets/demo_accounts_sheet.dart';
+import '../widgets/biometric_modal_sheet.dart';
 
 /// Screen 09 in Prototype: "تسجيل الدخول" (Login Screen).
 /// Directly matches the user screenshot:
@@ -32,6 +32,8 @@ class LoginScreen extends StatefulWidget {
     bool isOffline,
   )?
   onSubmitLogin;
+  final void Function(String challengeId, String phone, String role)?
+  onRequireDeviceVerification;
   final VoidCallback? onTollFree;
   final VoidCallback? onServicePoints;
   final VoidCallback? onCustomerSupport;
@@ -42,6 +44,7 @@ class LoginScreen extends StatefulWidget {
     this.onForgotPassword,
     this.onBiometricLogin,
     this.onSubmitLogin,
+    this.onRequireDeviceVerification,
     this.onTollFree,
     this.onServicePoints,
     this.onCustomerSupport,
@@ -56,39 +59,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  String _selectedRole = 'تاجر';
   String _countryCode = '+967';
   bool _isPasswordObscured = true;
-  bool _isOfflineLogin = false;
+  bool _rememberForBiometric = true;
   bool _isLoading = false;
   String? _errorMessage;
-
-  final List<Map<String, dynamic>> _roles = [
-    {'id': 'عميل', 'label': 'عميل', 'icon': Icons.person_outline_rounded},
-    {'id': 'تاجر', 'label': 'تاجر', 'icon': Icons.storefront_outlined},
-    {'id': 'سائق', 'label': 'سائق', 'icon': Icons.local_shipping_outlined},
-  ];
 
   @override
   void initState() {
     super.initState();
-    _applyRoleDemoDefaults('عميل', force: true);
-  }
-
-  void _applyRoleDemoDefaults(String role, {bool force = false}) {
-    _selectedRole = role;
-    _countryCode = '+967';
-    _errorMessage = null;
-    if (role == 'عميل') {
-      _phoneController.text = '777123456';
-      _passwordController.text = 'Hamula@123';
-    } else if (role == 'تاجر') {
-      _phoneController.text = '771234567';
-      _passwordController.text = 'Hamula@123';
-    } else if (role == 'سائق') {
-      _phoneController.text = '772345678';
-      _passwordController.text = 'Hamula@123';
-    }
   }
 
   @override
@@ -98,63 +77,131 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     if (_isLoading) return;
     setState(() => _errorMessage = null);
 
     if (_formKey.currentState?.validate() ?? false) {
       setState(() => _isLoading = true);
 
-      Future.delayed(const Duration(milliseconds: 100), () {
+      final enteredPhone = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+      final phone = '$_countryCode$enteredPhone';
+      final authResult = await AuthRepository.instance.login(
+        phone: phone,
+        password: _passwordController.text,
+        enableBiometrics: _rememberForBiometric,
+      );
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      if (authResult.isDeviceChallengeRequired) {
+        widget.onRequireDeviceVerification?.call(
+          authResult.challengeId ?? '',
+          phone,
+          '',
+        );
+        return;
+      }
+
+      if (!authResult.isSuccess) {
+        setState(() {
+          _errorMessage = authResult.errorMessage;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    authResult.errorMessage ?? 'فشل تسجيل الدخول.',
+                    style: AppTypography.cairo(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+        return;
+      }
+
+      final resolvedRole = authResult.user?.role.label ?? '';
+      widget.onSubmitLogin?.call(
+        resolvedRole,
+        phone,
+        _passwordController.text,
+        false,
+      );
+    }
+  }
+
+  Future<void> _handleBiometricPressed() async {
+    if (_isLoading) return;
+    setState(() => _errorMessage = null);
+
+    if (widget.onBiometricLogin != null) {
+      widget.onBiometricLogin!.call();
+      return;
+    }
+
+    final hasCredentials =
+        await AuthRepository.instance.hasBiometricCredentials();
+    if (!mounted) return;
+
+    if (!hasCredentials) {
+      setState(() {
+        _rememberForBiometric = true;
+        _errorMessage =
+            'لم يتم ربط البصمة بحساب بعد. سجّل الدخول برقم الهاتف وكلمة المرور أولاً مع تفعيل خيار البصمة.';
+      });
+      return;
+    }
+
+    await BiometricModalSheet.show(
+      context,
+      onSuccess: () async {
+        if (!mounted) return;
+        setState(() {
+          _isLoading = true;
+          _errorMessage = null;
+        });
+
+        final authResult = await AuthRepository.instance.loginWithBiometrics();
         if (!mounted) return;
         setState(() => _isLoading = false);
 
-        final authResult = AuthSimulationStore.instance.login(
-          role: _selectedRole,
-          phone: _phoneController.text.trim(),
-          password: _passwordController.text,
-          isOffline: _isOfflineLogin,
-        );
-
-        if (!authResult.isSuccess) {
-          setState(() {
-            _errorMessage = authResult.errorMessage;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      authResult.errorMessage ?? 'فشل تسجيل الدخول.',
-                      style: AppTypography.cairo(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-              backgroundColor: AppColors.error,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
-            ),
+        if (authResult.isDeviceChallengeRequired) {
+          widget.onRequireDeviceVerification?.call(
+            authResult.challengeId ?? '',
+            '',
+            '',
           );
           return;
         }
 
-        final resolvedRole = authResult.user?.role.label ?? _selectedRole;
+        if (!authResult.isSuccess) {
+          setState(() => _errorMessage = authResult.errorMessage);
+          return;
+        }
+
+        final resolvedRole = authResult.user?.role.label ?? '';
         widget.onSubmitLogin?.call(
           resolvedRole,
-          _phoneController.text.trim(),
-          _passwordController.text,
-          _isOfflineLogin,
+          authResult.user?.phone ?? '',
+          '',
+          false,
         );
-      });
-    }
+      },
+    );
   }
 
   @override
@@ -190,15 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     _buildLogoHeader(titleColor, descColor),
                     const SizedBox(height: 12.0),
 
-                    // Quick Demo Accounts Pill
-                    _buildDemoAccountsQuickButton(isDark),
-                    const SizedBox(height: 18.0),
-
-                    // 2. 4 Role Selector Cards
-                    _buildRoleSelector(isDark),
-                    const SizedBox(height: 22.0),
-
-                    // 3. Phone Input Field (+967 YE)
+                    // Login is resolved to the account role by the backend.
                     _buildPhoneField(isDark),
                     const SizedBox(height: 16.0),
 
@@ -210,10 +249,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     _buildForgotPasswordRow(),
                     const SizedBox(height: 16.0),
 
-                    // 6. Biometric Fingerprint Button
-                    _buildBiometricButton(isDark),
-                    const SizedBox(height: 16.0),
-
                     // Inline Error Message Banner
                     if (_errorMessage != null) ...[
                       _buildInlineErrorMessage(),
@@ -222,9 +257,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // 7. Primary Login Button
                     _buildSubmitButton(),
+                    const SizedBox(height: 12.0),
+
+                    // 8. Biometric Fingerprint Login Button
+                    _buildBiometricButton(isDark),
                     const SizedBox(height: 16.0),
 
-                    // 8. Offline Checkbox & Register Link
+                    // Registration link
                     _buildSubActionsRow(isDark),
                     const SizedBox(height: 28.0),
 
@@ -313,59 +352,6 @@ class _LoginScreenState extends State<LoginScreen> {
           textAlign: TextAlign.center,
         ),
       ],
-    );
-  }
-
-  Widget _buildDemoAccountsQuickButton(bool isDark) {
-    return Center(
-      child: InkWell(
-        onTap: () {
-          DemoAccountsSheet.show(
-            context,
-            onSelectAccount: (account) {
-              setState(() {
-                _selectedRole = account.role.label;
-                _phoneController.text = account.phone;
-                _passwordController.text = account.password;
-                _errorMessage = null;
-              });
-            },
-          );
-        },
-        borderRadius: BorderRadius.circular(20.0),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.navyMedium : AppColors.goldLighter,
-            borderRadius: BorderRadius.circular(20.0),
-            border: Border.all(
-              color: AppColors.primaryGold.withValues(alpha: 0.4),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.flash_on_rounded,
-                size: 16.0,
-                color: AppColors.primaryGold,
-              ),
-              const SizedBox(width: 6.0),
-              Flexible(
-                child: Text(
-                  'حسابات تجريبية',
-                  style: AppTypography.cairo(
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryGold,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -458,79 +444,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildRoleSelector(bool isDark) {
-    return Row(
-      children: _roles.map((role) {
-        final isSelected = _selectedRole == role['id'];
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-            child: InkWell(
-              onTap: () {
-                setState(() {
-                  _applyRoleDemoDefaults(role['id'] as String, force: true);
-                });
-              },
-              borderRadius: BorderRadius.circular(12.0),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12.0),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.goldLighter
-                      : (isDark ? AppColors.navyMedium : Colors.white),
-                  borderRadius: BorderRadius.circular(12.0),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.primaryGold
-                        : (isDark
-                              ? Colors.white.withValues(alpha: 0.1)
-                              : AppColors.borderLight),
-                    width: isSelected ? 1.5 : 1.0,
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      role['icon'] as IconData,
-                      size: 22.0,
-                      color: isSelected
-                          ? AppColors.primaryGold
-                          : (isDark
-                                ? Theme.of(context).colorScheme.onSurfaceVariant
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 6.0),
-                    Text(
-                      role['label'] as String,
-                      style: AppTypography.cairo(
-                        fontSize: 12.0,
-                        fontWeight: isSelected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        color: isSelected
-                            ? AppColors.primaryGold
-                            : (isDark
-                                  ? Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant
-                                  : Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      }).toList(),
     );
   }
 
@@ -728,65 +641,85 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildForgotPasswordRow() {
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: InkWell(
-        onTap: widget.onForgotPassword,
-        child: Text(
-          'نسيت كلمة المرور؟',
-          style: AppTypography.cairo(
-            fontSize: 13.0,
-            fontWeight: FontWeight.w700,
-            color: AppColors.primaryGold,
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: InkWell(
+            onTap: () => setState(
+              () => _rememberForBiometric = !_rememberForBiometric,
+            ),
+            borderRadius: BorderRadius.circular(8.0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 22.0,
+                  height: 22.0,
+                  child: Checkbox(
+                    value: _rememberForBiometric,
+                    activeColor: AppColors.primaryGold,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (val) =>
+                        setState(() => _rememberForBiometric = val ?? false),
+                  ),
+                ),
+                const SizedBox(width: 6.0),
+                Flexible(
+                  child: Text(
+                    'تفعيل الدخول بالبصمة',
+                    style: AppTypography.cairo(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+        InkWell(
+          onTap: widget.onForgotPassword,
+          child: Text(
+            'نسيت كلمة المرور؟',
+            style: AppTypography.cairo(
+              fontSize: 13.0,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primaryGold,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildBiometricButton(bool isDark) {
-    return InkWell(
-      onTap: widget.onBiometricLogin,
-      borderRadius: BorderRadius.circular(12.0),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.navyMedium : Colors.white,
-          borderRadius: BorderRadius.circular(12.0),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.15)
-                : AppColors.borderLight,
-          ),
+    return OutlinedButton.icon(
+      onPressed: _isLoading ? null : _handleBiometricPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48.0),
+        side: BorderSide(
+          color: isDark
+              ? AppColors.primaryGold.withValues(alpha: 0.45)
+              : AppColors.borderLight,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6.0),
-              decoration: const BoxDecoration(
-                color: AppColors.goldLighter,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.fingerprint_rounded,
-                color: AppColors.primaryGold,
-                size: 22.0,
-              ),
-            ),
-            const SizedBox(width: 10.0),
-            Flexible(
-              child: Text(
-                'تسجيل الدخول بالبصمة',
-                style: AppTypography.cairo(
-                  fontSize: 14.0,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.textWhite : AppColors.navyDark,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+        backgroundColor: isDark ? AppColors.navyMedium : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12.0),
+        ),
+      ),
+      icon: const Icon(
+        Icons.fingerprint_rounded,
+        color: AppColors.primaryGold,
+        size: 22.0,
+      ),
+      label: Text(
+        'تسجيل الدخول بالبصمة',
+        style: AppTypography.cairo(
+          fontSize: 14.0,
+          fontWeight: FontWeight.w700,
+          color: isDark ? AppColors.textWhite : AppColors.navyDark,
         ),
       ),
     );
@@ -828,13 +761,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildSubActionsRow(bool isDark) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6.0,
-      runSpacing: 6.0,
-      children: [
-        // Register prompt: "ليس لديك حساب؟ إنشاء حساب"
+    return Align(
+      alignment: AlignmentDirectional.center,
+      child:
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -860,39 +789,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ],
-        ),
-
-        // Offline login checkbox: "دخول بدون نت"
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'دخول بدون نت',
-              style: AppTypography.cairo(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: 4.0),
-            SizedBox(
-              width: 22.0,
-              height: 22.0,
-              child: Checkbox(
-                value: _isOfflineLogin,
-                activeColor: AppColors.primaryGold,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4.0),
-                ),
-                onChanged: (val) =>
-                    setState(() => _isOfflineLogin = val ?? false),
-              ),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 

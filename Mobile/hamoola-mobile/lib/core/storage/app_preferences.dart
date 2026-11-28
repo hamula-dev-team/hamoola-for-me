@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/auth/domain/models/auth_user.dart';
-import '../../features/auth/domain/models/auth_simulation_store.dart';
 import '../router/app_router.dart';
 
 /// Central Persistent Storage & App State Manager for Hamoola.
@@ -22,6 +21,7 @@ class AppPreferences extends ChangeNotifier {
   SharedPreferences? _prefs;
   bool _inMemoryOnboardingCompleted = false;
   String? _inMemoryActiveUserId;
+  AuthUserRole? _authenticatedRole;
   ThemeMode _inMemoryThemeMode = ThemeMode.system;
   bool _isInitialized = false;
 
@@ -48,16 +48,6 @@ class AppPreferences extends ChangeNotifier {
     _inMemoryActiveUserId = _prefs?.getString(keyActiveUserId);
     _inMemoryThemeMode =
         _themeModeFromName(_prefs?.getString(keyThemeMode)) ?? ThemeMode.system;
-
-    // If an active user was saved, restore session into AuthSimulationStore
-    if (_inMemoryActiveUserId != null && _inMemoryActiveUserId!.isNotEmpty) {
-      final user = AuthSimulationStore.instance.getUserById(
-        _inMemoryActiveUserId!,
-      );
-      if (user != null) {
-        AuthSimulationStore.instance.setCurrentUser(user);
-      }
-    }
 
     _isInitialized = true;
     notifyListeners();
@@ -96,6 +86,15 @@ class AppPreferences extends ChangeNotifier {
   String? get activeUserId =>
       _prefs?.getString(keyActiveUserId) ?? _inMemoryActiveUserId;
 
+  /// Role for the profile loaded from the authenticated backend session.
+  /// This is runtime routing state; locally stored demo users are never authority.
+  AuthUserRole? get authenticatedRole => _authenticatedRole;
+
+  void setAuthenticatedRole(AuthUserRole? role) {
+    _authenticatedRole = role;
+    notifyListeners();
+  }
+
   /// Saves user session on successful login.
   Future<void> saveUserSession(String userId) async {
     _inMemoryActiveUserId = userId;
@@ -109,6 +108,7 @@ class AppPreferences extends ChangeNotifier {
   /// IMPORTANT: Strictly leaves `isOnboardingCompleted` intact!
   Future<void> clearUserSession() async {
     _inMemoryActiveUserId = null;
+    _authenticatedRole = null;
     try {
       await _prefs?.remove(keyActiveUserId);
     } catch (_) {}
@@ -136,9 +136,8 @@ class AppPreferences extends ChangeNotifier {
       return AppRoutes.splash;
     }
 
-    final currentUser = AuthSimulationStore.instance.currentUser;
-    if (currentUser != null) {
-      return resolveHomeRoute(currentUser.role);
+    if (_authenticatedRole != null) {
+      return resolveHomeRoute(_authenticatedRole!);
     }
 
     // Default for returning unauthenticated user: Direct to Login!
@@ -149,6 +148,7 @@ class AppPreferences extends ChangeNotifier {
   Future<void> resetForTesting() async {
     _inMemoryOnboardingCompleted = false;
     _inMemoryActiveUserId = null;
+    _authenticatedRole = null;
     _inMemoryThemeMode = ThemeMode.system;
     try {
       await _prefs?.clear();

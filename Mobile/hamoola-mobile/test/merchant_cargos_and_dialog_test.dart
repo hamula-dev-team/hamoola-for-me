@@ -14,7 +14,7 @@ void main() {
   });
 
   setUp(() {
-    MerchantSimulationStore.instance.resetToDemo();
+    MerchantSimulationStore.instance.resetToInitialState();
   });
 
   Widget wrapWidget(Widget child) {
@@ -25,29 +25,31 @@ void main() {
     );
   }
 
-  testWidgets('Scenario 1: Opens حمولاتي and displays dynamic count & uniform cards',
-      (tester) async {
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'Scenario 1: Opens حمولاتي and displays dynamic count & uniform cards',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(wrapWidget(const MerchantCargosScreen()));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(wrapWidget(const MerchantCargosScreen()));
+      await tester.pumpAndSettle();
 
-    // Verify header and title
-    expect(find.text('حمولاتي'), findsOneWidget);
-    expect(find.text('إدارة الحمولات المسجلة لديك'), findsOneWidget);
-    expect(find.text('إضافة حمولة'), findsOneWidget);
+      // Verify header and title
+      expect(find.text('حمولاتي'), findsOneWidget);
+      expect(find.text('إدارة الحمولات المسجلة لديك'), findsOneWidget);
+      expect(find.text('إضافة حمولة'), findsOneWidget);
 
-    // Verify dynamic registered count
-    final count = MerchantSimulationStore.instance.cargos.length;
-    expect(find.text('$count حمولة مسجلة'), findsOneWidget);
+      // Verify dynamic registered count
+      final count = MerchantSimulationStore.instance.cargos.length;
+      expect(find.text('$count حمولة مسجلة'), findsOneWidget);
 
-    // Verify cards are rendered with exact names
-    expect(find.text('حديد تسليح'), findsOneWidget);
-    expect(find.text('إسمنت'), findsOneWidget);
-    expect(find.text('مواد تموينية وزيوت'), findsOneWidget);
-  });
+      // Verify cards are rendered with exact names
+      expect(find.text('حديد تسليح'), findsOneWidget);
+      expect(find.text('إسمنت'), findsOneWidget);
+      expect(find.text('مواد تموينية وزيوت'), findsOneWidget);
+    },
+  );
 
   testWidgets('Scenario 2: Search cargo by name or category', (tester) async {
     tester.view.physicalSize = const Size(800, 1400);
@@ -64,13 +66,22 @@ void main() {
     await tester.enterText(searchField, 'إسمنت');
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(MerchantCargoCardWidget, 'إسمنت'), findsOneWidget);
-    expect(find.widgetWithText(MerchantCargoCardWidget, 'حديد تسليح'), findsNothing);
+    expect(
+      find.widgetWithText(MerchantCargoCardWidget, 'إسمنت'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(MerchantCargoCardWidget, 'حديد تسليح'),
+      findsNothing,
+    );
 
     // Clear search
     await tester.enterText(searchField, '');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(MerchantCargoCardWidget, 'حديد تسليح'), findsOneWidget);
+    expect(
+      find.widgetWithText(MerchantCargoCardWidget, 'حديد تسليح'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Scenario 3: Filter by status and sorting', (tester) async {
@@ -82,98 +93,116 @@ void main() {
     await tester.pumpAndSettle();
 
     // Select "مرتبطة بطلب نشط" chip
-    final linkedFilterChip =
-        find.byKey(const ValueKey('filter_chip_مرتبطة بطلب نشط'));
+    final linkedFilterChip = find.byKey(
+      const ValueKey('filter_chip_مرتبطة بطلب نشط'),
+    );
     expect(linkedFilterChip, findsOneWidget);
     await tester.tap(linkedFilterChip);
     await tester.pumpAndSettle();
 
     // Verify linked active cargo (CRG-001) appears
-    expect(find.widgetWithText(MerchantCargoCardWidget, 'حديد تسليح'), findsOneWidget);
+    expect(
+      find.widgetWithText(MerchantCargoCardWidget, 'حديد تسليح'),
+      findsOneWidget,
+    );
 
     // Select "الكل" to reset filter
     final allFilterChip = find.byKey(const ValueKey('filter_chip_الكل'));
     await tester.tap(allFilterChip);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(MerchantCargoCardWidget, 'إسمنت'), findsOneWidget);
+    expect(
+      find.widgetWithText(MerchantCargoCardWidget, 'إسمنت'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('Scenario 4 & 5: Opens MerchantCargoDetailsDialog, closes and reopens',
-      (tester) async {
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'Scenario 4 & 5: Opens MerchantCargoDetailsDialog, closes and reopens',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(wrapWidget(const MerchantCargosScreen()));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(wrapWidget(const MerchantCargosScreen()));
+      await tester.pumpAndSettle();
 
-    // Tap on 'حديد تسليح' card
-    await tester.tap(find.text('حديد تسليح'));
-    await tester.pumpAndSettle();
+      // Tap on 'حديد تسليح' card
+      await tester.tap(find.text('حديد تسليح'));
+      await tester.pumpAndSettle();
 
-    // Verify Dialog opened
-    expect(find.byType(MerchantCargoDetailsDialog), findsOneWidget);
-    expect(find.text('معلومات الحمولة الكاملة'), findsOneWidget);
-    expect(find.text('10 طن'), findsWidgets);
-    expect(find.text('تعديل الحمولة'), findsOneWidget);
+      // Verify Dialog opened
+      expect(find.byType(MerchantCargoDetailsDialog), findsOneWidget);
+      expect(find.text('معلومات الحمولة الكاملة'), findsOneWidget);
+      expect(find.text('10 طن'), findsWidgets);
+      expect(find.text('تعديل الحمولة'), findsOneWidget);
 
-    // Close Dialog by tapping the close button
-    final closeBtn = find.byIcon(Icons.close_rounded);
-    expect(closeBtn, findsOneWidget);
-    await tester.tap(closeBtn);
-    await tester.pumpAndSettle();
+      // Close Dialog by tapping the close button
+      final closeBtn = find.byIcon(Icons.close_rounded);
+      expect(closeBtn, findsOneWidget);
+      await tester.tap(closeBtn);
+      await tester.pumpAndSettle();
 
-    // Verify Dialog is closed
-    expect(find.byType(MerchantCargoDetailsDialog), findsNothing);
+      // Verify Dialog is closed
+      expect(find.byType(MerchantCargoDetailsDialog), findsNothing);
 
-    // Reopen dialog
-    await tester.tap(find.text('حديد تسليح'));
-    await tester.pumpAndSettle();
-    expect(find.byType(MerchantCargoDetailsDialog), findsOneWidget);
-  });
+      // Reopen dialog
+      await tester.tap(find.text('حديد تسليح'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MerchantCargoDetailsDialog), findsOneWidget);
+    },
+  );
 
-  testWidgets('Scenario 9: Blocks deletion of cargo linked to active order with reason',
-      (tester) async {
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'Scenario 9: Blocks deletion of cargo linked to active order with reason',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    // 'CRG-001' is linked to REQ-1024 (Pending active order)
-    final activeCargo = MerchantSimulationStore.instance.getCargoById('CRG-001')!;
+      // 'CRG-001' is linked to REQ-1024 (Pending active order)
+      final activeCargo = MerchantSimulationStore.instance.getCargoById(
+        'CRG-001',
+      )!;
 
-    await tester.pumpWidget(
-      wrapWidget(
-        Builder(
-          builder: (ctx) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => MerchantCargoDetailsDialog.show(ctx, activeCargo),
-                child: const Text('افتح'),
+      await tester.pumpWidget(
+        wrapWidget(
+          Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () =>
+                      MerchantCargoDetailsDialog.show(ctx, activeCargo),
+                  child: const Text('افتح'),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('افتح'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('افتح'));
+      await tester.pumpAndSettle();
 
-    // Tap delete button inside dialog
-    final deleteBtn = find.text('حذف الحمولة');
-    expect(deleteBtn, findsOneWidget);
-    await tester.ensureVisible(deleteBtn);
-    await tester.tap(deleteBtn);
-    await tester.pumpAndSettle();
+      // Tap delete button inside dialog
+      final deleteBtn = find.text('حذف الحمولة');
+      expect(deleteBtn, findsOneWidget);
+      await tester.ensureVisible(deleteBtn);
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
 
-    // Verify blocking dialog appears with reason
-    expect(find.text('تعذر حذف الحمولة'), findsOneWidget);
-    expect(find.textContaining('هذه الحمولة مرتبطة بطلب نقل نشط'), findsOneWidget);
-  });
+      // Verify blocking dialog appears with reason
+      expect(find.text('تعذر حذف الحمولة'), findsOneWidget);
+      expect(
+        find.textContaining('هذه الحمولة مرتبطة بطلب نقل نشط'),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('Scenario 7 & 8: Delete unlinked cargo with confirmation',
-      (tester) async {
+  testWidgets('Scenario 7 & 8: Delete unlinked cargo with confirmation', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -195,7 +224,8 @@ void main() {
           builder: (ctx) => Scaffold(
             body: Center(
               child: ElevatedButton(
-                onPressed: () => MerchantCargoDetailsDialog.show(ctx, freeCargo),
+                onPressed: () =>
+                    MerchantCargoDetailsDialog.show(ctx, freeCargo),
                 child: const Text('افتح'),
               ),
             ),
@@ -220,7 +250,10 @@ void main() {
     // Cancel first
     await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
-    expect(MerchantSimulationStore.instance.getCargoById('CRG-DELETE-ME'), isNotNull);
+    expect(
+      MerchantSimulationStore.instance.getCargoById('CRG-DELETE-ME'),
+      isNotNull,
+    );
 
     // Tap delete again and confirm
     await tester.tap(deleteBtn);
@@ -229,6 +262,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify cargo was deleted from store
-    expect(MerchantSimulationStore.instance.getCargoById('CRG-DELETE-ME'), isNull);
+    expect(
+      MerchantSimulationStore.instance.getCargoById('CRG-DELETE-ME'),
+      isNull,
+    );
   });
 }

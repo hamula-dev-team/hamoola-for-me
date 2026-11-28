@@ -1,38 +1,27 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
+import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../../auth/domain/models/auth_simulation_store.dart';
-import '../../../auth/domain/models/auth_user.dart';
+import '../../../auth/data/models/profile_dtos.dart';
+import '../../../auth/data/repositories/profile_repository.dart';
+import '../../../auth/presentation/widgets/clarification_banner_widget.dart';
 
-/// Screen: "بيانات السائق والرخصة" (Driver License Verification Screen).
-/// Directly matches Images 3 & 4 from the user:
-/// - Header with "بيانات السائق والرخصة" and rounded back button
-/// - Status badge: "[🪪] بيانات رخصة القيادة"
-/// - Floating-label style fields:
-///   1. "رقم رخصة القيادة" (DL-942851)
-///   2. "نوع / فئة الرخصة" (Dropdown: نقل ثقيل (شاحنات وقاطرات))
-///   3. "جهة إصدار الرخصة" (الإدارة العامة للمرور - تعز)
-///   4. "تاريخ إصدار الرخصة" (2021-09-15) with DatePicker
-///   5. "تاريخ انتهاء الرخصة" (2026-09-14) with DatePicker
-/// - Documents Section: "صور رخصة القيادة"
-///   2 Photo Cards:
-///   - صورة الرخصة (الأمام) (`license_front_preview.jpg`)
-///   - صورة الرخصة (الخلف) (`license_back_preview.jpg`)
-///   With (✕) delete button and "تغيير الصورة" interactive photo management.
-/// - Sticky actions: "متابعة إلى بيانات المركبة" & "تخطي الآن"
+/// Driver license profile step backed by the encrypted revisioned draft and API.
 class DriverLicenseVerificationScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onNext; // Proceed to vehicle verification
-  final VoidCallback? onSkip;
 
   const DriverLicenseVerificationScreen({
     super.key,
     this.onBack,
     this.onNext,
-    this.onSkip,
   });
 
   @override
@@ -44,59 +33,71 @@ class _DriverLicenseVerificationScreenState
     extends State<DriverLicenseVerificationScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _licenseNumberController = TextEditingController(
-    text: 'DL-942851',
-  );
-  final TextEditingController _licenseIssuerController = TextEditingController(
-    text: 'الإدارة العامة للمرور - تعز',
-  );
-  final TextEditingController _licenseIssueDateController =
-      TextEditingController(text: '2021-09-15');
-  final TextEditingController _licenseExpiryDateController =
-      TextEditingController(text: '2026-09-14');
+  final TextEditingController _licenseNumberController = TextEditingController();
+  final TextEditingController _licenseIssuerController = TextEditingController();
+  final TextEditingController _licenseIssueDateController = TextEditingController();
+  final TextEditingController _licenseExpiryDateController = TextEditingController();
 
-  String _licenseCategory = 'نقل ثقيل (شاحنات وقاطرات)';
-  final List<String> _licenseCategories = [
-    'نقل ثقيل (شاحنات وقاطرات)',
+  String? _licenseType;
+  String? _licenseStatus;
+  final List<String> _licenseTypes = [
     'نقل ثقيل',
-    'نقل متوسط (شاحنات دينا)',
-    'نقل متوسط',
-    'عمومي',
-    'عمومي درجة أولى',
-    'خصوصي',
-    'نقل خفيف (وانيت ودبابات)',
+    'مركبات أشغال عامة',
   ];
+  final List<String> _licenseStatuses = ['سارية', 'منتهية', 'موقوفة', 'مسحوبة'];
 
-  String? _frontLicensePath = 'assets/images/license_front_preview.jpg';
-  String? _backLicensePath = 'assets/images/license_back_preview.jpg';
+  String? _frontLicensePath;
+  String? _backLicensePath;
+  String? _frontDocumentId;
+  String? _backDocumentId;
+  ProfileDraftDto? _draft;
+  ProfileVerificationStatusDto? _verification;
+  bool _isLoading = true;
+  bool _isSaving = false;
+  bool _canEdit = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    final user = AuthSimulationStore.instance.currentUser;
-    final savedLicense = user?.driverData?.licenseData;
-    if (savedLicense != null) {
-      if (savedLicense.licenseNumber.isNotEmpty) {
-        _licenseNumberController.text = savedLicense.licenseNumber;
-      }
-      if (savedLicense.issuePlace.isNotEmpty) {
-        _licenseIssuerController.text = savedLicense.issuePlace;
-      }
-      if (savedLicense.issueDate.isNotEmpty) {
-        _licenseIssueDateController.text = savedLicense.issueDate;
-      }
-      if (savedLicense.expiryDate.isNotEmpty) {
-        _licenseExpiryDateController.text = savedLicense.expiryDate;
-      }
-      if (savedLicense.licenseCategory.isNotEmpty) {
-        _licenseCategory = savedLicense.licenseCategory;
-      }
-      if (savedLicense.frontPhotoPath != null) {
-        _frontLicensePath = savedLicense.frontPhotoPath;
-      }
-      if (savedLicense.backPhotoPath != null) {
-        _backLicensePath = savedLicense.backPhotoPath;
-      }
+    _loadDraft();
+  }
+
+  Future<void> _loadDraft() async {
+    try {
+      final draft = await ProfileRepository.instance.getMyDraft(forceRefresh: true);
+      final verification = await ProfileRepository.instance.getVerificationStatus();
+      if (!mounted) return;
+      final license = draft.driverLicenseData;
+      final clarifyTargets = <String>[...verification.targetedFields, ...verification.targetedDocuments]
+          .map((value) => value.toLowerCase())
+          .toList();
+      final targetsLicense = clarifyTargets.any((value) =>
+          value.contains('license') || value.contains('driverlicensedata') || value.contains('driver_license'));
+      setState(() {
+        _draft = draft;
+        _verification = verification;
+        _licenseNumberController.text = license?.licenseNumber ?? '';
+        _licenseIssuerController.text = license?.issuingAuthority ?? '';
+        _licenseIssueDateController.text = license?.issueDate ?? '';
+        _licenseExpiryDateController.text = license?.expiryDate ?? '';
+        _licenseType = license?.licenseType ?? license?.category;
+        _licenseStatus = license?.licenseStatus;
+        _frontDocumentId = license?.frontDocumentId;
+        _backDocumentId = license?.backDocumentId;
+        _frontLicensePath = _frontDocumentId == null ? null : 'document:$_frontDocumentId';
+        _backLicensePath = _backDocumentId == null ? null : 'document:$_backDocumentId';
+        _canEdit = verification.canEdit &&
+            (verification.status != 'ClarificationRequested' || targetsLicense);
+        _isLoading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = 'تعذر تحميل بيانات الرخصة. تحقق من تسجيل الدخول والاتصال ثم أعد المحاولة.';
+      });
     }
   }
 
@@ -110,6 +111,7 @@ class _DriverLicenseVerificationScreenState
   }
 
   Future<void> _pickDate(TextEditingController controller) async {
+    if (!_canEdit) return;
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
@@ -139,6 +141,7 @@ class _DriverLicenseVerificationScreenState
   }
 
   void _handlePhotoUploadOrChange(String target) {
+    if (!_canEdit || _isLoading || _isSaving) return;
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -173,7 +176,7 @@ class _DriverLicenseVerificationScreenState
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
+                    _pickAndUploadPhoto(target, ImageSource.camera);
                   },
                 ),
                 ListTile(
@@ -187,7 +190,7 @@ class _DriverLicenseVerificationScreenState
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
+                    _pickAndUploadPhoto(target, ImageSource.gallery);
                   },
                 ),
               ],
@@ -198,55 +201,186 @@ class _DriverLicenseVerificationScreenState
     );
   }
 
-  void _simulatePhotoSelect(String target) {
-    setState(() {
+  Future<void> _pickAndUploadPhoto(String target, ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final fileName = file.name.trim().isEmpty
+          ? 'license_$target.jpg'
+          : file.name;
+      final document = await ProfileRepository.instance.uploadDocument(
+        documentType: target == 'front' ? 'DriverLicenseFront' : 'DriverLicenseBack',
+        fileBytes: await file.readAsBytes(),
+        fileName: fileName,
+      );
+      if (!mounted) return;
       if (target == 'front') {
-        _frontLicensePath = 'assets/images/license_front_preview.jpg';
-      } else if (target == 'back') {
-        _backLicensePath = 'assets/images/license_back_preview.jpg';
+        _frontDocumentId = document.id;
+        _frontLicensePath = file.path;
+      } else {
+        _backDocumentId = document.id;
+        _backLicensePath = file.path;
       }
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'تم تحديث صورة الرخصة بنجاح',
-          style: AppTypography.cairo(),
-        ),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      await _persistDraft(navigateToVehicle: false);
+    } on PlatformException {
+      if (!mounted) return;
+      setState(
+        () => _error =
+            'تعذر فتح الكاميرا أو معرض الصور. يرجى منح الإذن من إعدادات الجهاز.',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'تعذر رفع صورة الرخصة. أعد المحاولة.');
+    }
   }
 
-  void _handleContinue() {
-    if (_formKey.currentState?.validate() ?? true) {
-      final licenseData = DriverLicenseData(
+  DriverLicenseDataDto _licenseFromForm() => DriverLicenseDataDto(
         licenseNumber: _licenseNumberController.text.trim(),
-        licenseCategory: _licenseCategory,
-        issuePlace: _licenseIssuerController.text.trim(),
+        licenseType: _licenseType,
+        licenseStatus: _licenseStatus,
+        issuingAuthority: _licenseIssuerController.text.trim(),
         issueDate: _licenseIssueDateController.text.trim(),
         expiryDate: _licenseExpiryDateController.text.trim(),
-        frontPhotoPath: _frontLicensePath,
-        backPhotoPath: _backLicensePath,
+        frontDocumentId: _frontDocumentId,
+        backDocumentId: _backDocumentId,
       );
-      final user = AuthSimulationStore.instance.currentUser;
-      if (user != null) {
-        AuthSimulationStore.instance.saveDriverProgress(
-          userId: user.id,
-          licenseData: licenseData,
+
+  Future<void> _handleContinue() async {
+    if (!_canEdit) {
+      widget.onNext?.call();
+      return;
+    }
+    if (!_formKey.currentState!.validate()) return;
+    if (!_licenseTypes.contains(_licenseType) ||
+        !_licenseStatuses.contains(_licenseStatus)) {
+      setState(() => _error = 'اختر نوع الرخصة وحالتها.');
+      return;
+    }
+    final issueDate = DateTime.tryParse(_licenseIssueDateController.text.trim());
+    final expiryDate = DateTime.tryParse(_licenseExpiryDateController.text.trim());
+    if (issueDate == null || expiryDate == null) {
+      setState(() => _error = 'أدخل تاريخي إصدار وانتهاء الرخصة بالتقويم الميلادي.');
+      return;
+    }
+    if (expiryDate.isBefore(issueDate)) {
+      setState(() => _error = 'تاريخ انتهاء الرخصة يجب أن يأتي بعد تاريخ إصدارها.');
+      return;
+    }
+    if (_frontDocumentId == null || _backDocumentId == null) {
+      setState(() => _error = 'أرفق وجهي رخصة القيادة قبل المتابعة.');
+      return;
+    }
+    await _persistDraft(navigateToVehicle: true);
+  }
+
+  Future<void> _persistDraft({required bool navigateToVehicle}) async {
+    final base = _draft;
+    if (base == null || !_canEdit) return;
+    setState(() {
+      _isSaving = true;
+      _error = null;
+    });
+    try {
+      final updated = base.copyWith(driverLicenseData: _licenseFromForm());
+      var outcome = await ProfileRepository.instance.saveDraft(updated);
+      if (outcome.state == ProfileDraftSaveState.conflict) {
+        final keepLocal = await _showConflictChoice();
+        if (!mounted || keepLocal == null) return;
+        if (!keepLocal) {
+          final latest = outcome.latestServerDraft ??
+              await ProfileRepository.instance.reloadLatestDraft();
+          _applyDraft(latest);
+          return;
+        }
+        final rebased = await ProfileRepository.instance.keepLocalDraft();
+        outcome = await ProfileRepository.instance.saveDraft(
+          updated.copyWith(revision: rebased.revision),
         );
       }
-      widget.onNext?.call();
+      if (outcome.state != ProfileDraftSaveState.synced) {
+        setState(() => _error = 'حُفظت المسودة المشفرة على هذا الجهاز، لكن تعذرت مزامنتها. أعد المحاولة قبل المتابعة.');
+        return;
+      }
+      if (!mounted) return;
+      _applyDraft(outcome.draft);
+      if (navigateToVehicle) widget.onNext?.call();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'تعذر حفظ بيانات الرخصة على الخادم. أعد المحاولة.');
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  void _handleSkip() {
-    final user = AuthSimulationStore.instance.currentUser;
-    if (user != null) {
-      AuthSimulationStore.instance.skipDriverVerification(user.id);
+  Future<bool?> _showConflictChoice() => showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('تغيّرت المسودة على الخادم'),
+          content: const Text('يمكنك تحميل آخر نسخة أو الاحتفاظ بتعديلاتك وإعادة حفظها فوق الإصدار الأحدث.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('تحميل الأحدث')),
+            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('الاحتفاظ بتعديلاتي')),
+          ],
+        ),
+      );
+
+  void _applyDraft(ProfileDraftDto draft) {
+    final license = draft.driverLicenseData;
+    setState(() {
+      _draft = draft;
+      _licenseNumberController.text = license?.licenseNumber ?? '';
+      _licenseIssuerController.text = license?.issuingAuthority ?? '';
+      _licenseIssueDateController.text = license?.issueDate ?? '';
+      _licenseExpiryDateController.text = license?.expiryDate ?? '';
+      _licenseType = license?.licenseType ?? license?.category;
+      _licenseStatus = license?.licenseStatus;
+      _frontDocumentId = license?.frontDocumentId;
+      _backDocumentId = license?.backDocumentId;
+      _frontLicensePath = _frontDocumentId == null ? null : 'document:$_frontDocumentId';
+      _backLicensePath = _backDocumentId == null ? null : 'document:$_backDocumentId';
+    });
+  }
+
+  Future<void> _removeLicenseDocument(String side) async {
+    final documentId = side == 'front' ? _frontDocumentId : _backDocumentId;
+    if (documentId == null || !_canEdit) return;
+    final previous = side == 'front' ? _frontDocumentId : _backDocumentId;
+    if (side == 'front') {
+      _frontDocumentId = null;
+    } else {
+      _backDocumentId = null;
     }
-    widget.onSkip?.call();
+    await _persistDraft(navigateToVehicle: false);
+    if (_error != null) {
+      if (side == 'front') {
+        _frontDocumentId = previous;
+      } else {
+        _backDocumentId = previous;
+      }
+      return;
+    }
+    try {
+      await ProfileRepository.instance.deleteDocument(documentId);
+      if (!mounted) return;
+      setState(() {
+        if (side == 'front') {
+          _frontLicensePath = null;
+        } else {
+          _backLicensePath = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'تعذر حذف صورة الرخصة. أعد المحاولة.');
+    }
   }
 
   @override
@@ -298,7 +432,20 @@ class _DriverLicenseVerificationScreenState
               constraints: const BoxConstraints(
                 maxWidth: AppBreakpoints.compactMax,
               ),
-              child: Column(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _draft == null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_error ?? 'تعذر تحميل المسودة.', textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              TextButton(onPressed: _loadDraft, child: const Text('إعادة المحاولة')),
+                            ],
+                          ),
+                        )
+                      : Column(
                 children: [
                   Expanded(
                     child: SingleChildScrollView(
@@ -311,7 +458,21 @@ class _DriverLicenseVerificationScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (_error != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(
+                                  _error!,
+                                  style: AppTypography.cairo(color: AppColors.error),
+                                ),
+                              ),
                             const SizedBox(height: 8.0),
+
+                            if (_verification?.publicNotes != null &&
+                                _verification!.publicNotes!.trim().isNotEmpty)
+                              ClarificationBannerWidget(
+                                publicNotes: _verification!.publicNotes,
+                              ),
 
                             // 1. Status Pill matching Image 3
                             _buildStatusPill(),
@@ -328,6 +489,9 @@ class _DriverLicenseVerificationScreenState
 
                             // 3. Dropdown: نوع / فئة الرخصة
                             _buildCategoryDropdown(isDark),
+                            const SizedBox(height: 16.0),
+
+                            _buildStatusDropdown(),
                             const SizedBox(height: 16.0),
 
                             // 4. Field: جهة إصدار الرخصة
@@ -455,6 +619,10 @@ class _DriverLicenseVerificationScreenState
               Expanded(
                 child: TextFormField(
                   controller: controller,
+                  enabled: _canEdit,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'هذا الحقل مطلوب'
+                      : null,
                   style: AppTypography.cairo(
                     fontSize: 14.0,
                     fontWeight: FontWeight.w700,
@@ -579,7 +747,7 @@ class _DriverLicenseVerificationScreenState
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: _licenseCategory,
+              value: _licenseTypes.contains(_licenseType) ? _licenseType : null,
               isExpanded: true,
               icon: const Icon(Icons.keyboard_arrow_down_rounded, color: null),
               style: AppTypography.cairo(
@@ -587,12 +755,13 @@ class _DriverLicenseVerificationScreenState
                 fontWeight: FontWeight.w700,
                 color: isDark ? AppColors.textWhite : AppColors.navyDark,
               ),
-              items: _licenseCategories.map((cat) {
-                return DropdownMenuItem<String>(value: cat, child: Text(cat));
+              items: _licenseTypes.map((type) {
+                return DropdownMenuItem<String>(value: type, child: Text(type));
               }).toList(),
+              hint: const Text('اختر نوع الرخصة'),
               onChanged: (val) {
-                if (val != null) {
-                  setState(() => _licenseCategory = val);
+                if (val != null && _canEdit) {
+                  setState(() => _licenseType = val);
                 }
               },
             ),
@@ -617,6 +786,21 @@ class _DriverLicenseVerificationScreenState
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildStatusDropdown() {
+    return DropdownButtonFormField<String>(
+      initialValue: _licenseStatuses.contains(_licenseStatus) ? _licenseStatus : null,
+      decoration: const InputDecoration(
+        labelText: 'حالة الرخصة',
+        border: OutlineInputBorder(),
+      ),
+      items: _licenseStatuses
+          .map((status) => DropdownMenuItem(value: status, child: Text(status)))
+          .toList(),
+      onChanged: _canEdit ? (status) => setState(() => _licenseStatus = status) : null,
+      validator: (status) => status == null || status.isEmpty ? 'اختر حالة الرخصة' : null,
     );
   }
 
@@ -645,8 +829,9 @@ class _DriverLicenseVerificationScreenState
               child: _buildDocCard(
                 title: 'صورة الرخصة (الأمام)',
                 photoPath: _frontLicensePath,
-                onDelete: () => setState(() => _frontLicensePath = null),
+                onDelete: () => _removeLicenseDocument('front'),
                 onChange: () => _handlePhotoUploadOrChange('front'),
+                canEdit: _canEdit,
                 isDark: isDark,
               ),
             ),
@@ -655,8 +840,9 @@ class _DriverLicenseVerificationScreenState
               child: _buildDocCard(
                 title: 'صورة الرخصة (الخلف)',
                 photoPath: _backLicensePath,
-                onDelete: () => setState(() => _backLicensePath = null),
+                onDelete: () => _removeLicenseDocument('back'),
                 onChange: () => _handlePhotoUploadOrChange('back'),
+                canEdit: _canEdit,
                 isDark: isDark,
               ),
             ),
@@ -671,6 +857,7 @@ class _DriverLicenseVerificationScreenState
     required String? photoPath,
     required VoidCallback onDelete,
     required VoidCallback onChange,
+    required bool canEdit,
     required bool isDark,
   }) {
     return Container(
@@ -723,18 +910,22 @@ class _DriverLicenseVerificationScreenState
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10.0),
-                  child: photoPath != null
-                      ? Image.asset(
-                          photoPath,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Center(
-                                child: Icon(
-                                  Icons.image_not_supported_outlined,
-                                  color: AppColors.textSubtle,
-                                ),
-                              ),
+                  child: photoPath != null && photoPath.startsWith('document:')
+                      ? const Center(
+                          child: Icon(Icons.description_outlined, color: AppColors.primaryGold),
                         )
+                      : photoPath != null
+                          ? Image.file(
+                              File(photoPath),
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Center(
+                                    child: Icon(
+                                      Icons.image_not_supported_outlined,
+                                      color: AppColors.textSubtle,
+                                    ),
+                                  ),
+                            )
                       : const Center(
                           child: Icon(
                             Icons.camera_alt_outlined,
@@ -744,7 +935,7 @@ class _DriverLicenseVerificationScreenState
                         ),
                 ),
               ),
-              if (photoPath != null)
+              if (photoPath != null && canEdit)
                 Positioned(
                   top: 6.0,
                   left: 6.0,
@@ -771,7 +962,7 @@ class _DriverLicenseVerificationScreenState
 
           // Change photo action button (clean bordered container)
           InkWell(
-            onTap: onChange,
+            onTap: canEdit ? onChange : null,
             borderRadius: BorderRadius.circular(8.0),
             child: Container(
               height: 32.0,
@@ -822,7 +1013,7 @@ class _DriverLicenseVerificationScreenState
             width: double.infinity,
             height: 48.0,
             child: ElevatedButton(
-              onPressed: _handleContinue,
+              onPressed: _isSaving ? null : _handleContinue,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGold,
                 foregroundColor: AppColors.navyDark,
@@ -832,40 +1023,20 @@ class _DriverLicenseVerificationScreenState
                   borderRadius: BorderRadius.circular(12.0),
                 ),
               ),
-              child: Text(
-                'متابعة إلى بيانات المركبة',
-                style: AppTypography.cairo(
-                  fontSize: 15.0,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navyDark,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8.0),
-          SizedBox(
-            width: double.infinity,
-            height: 44.0,
-            child: OutlinedButton(
-              onPressed: _handleSkip,
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.15)
-                      : AppColors.borderLight,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.0),
-                ),
-              ),
-              child: Text(
-                'تخطي الآن',
-                style: AppTypography.cairo(
-                  fontSize: 14.0,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+              child: _isSaving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      'متابعة إلى بيانات المركبة',
+                      style: AppTypography.cairo(
+                        fontSize: 15.0,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navyDark,
+                      ),
+                    ),
             ),
           ),
         ],

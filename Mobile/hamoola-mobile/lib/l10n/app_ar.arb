@@ -1,0 +1,50 @@
+{
+  "@@locale": "ar",
+  "appTitle": "حمولة — النقل الثقيل",
+  "appName": "حمولة",
+  "appTagline": "منصتك الذكية لربط الشحنات والشاحنات",
+  "currencySymbolYer": "ر.ي",
+  "currencyNameYer": "ريال يمني",
+  "actionBack": "رجوع",
+  "actionNext": "التالي",
+  "actionSkip": "تخطي",
+  "actionSkipNow": "تخطي الآن",
+  "actionSave": "حفظ",
+  "actionCancel": "إلغاء",
+  "actionConfirm": "تأكيد",
+  "actionRetry": "إعادة المحاولة",
+  "actionClose": "إغلاق",
+  "actionLogout": "تسجيل الخروج",
+  "actionLogoutConfirmTitle": "تأكيد تسجيل الخروج",
+  "actionLogoutConfirmMessage": "هل أنت متأكد من رغبتك في تسجيل الخروج من هذا الجهاز؟",
+  "statusUnverified": "غير موثق",
+  "statusPendingReview": "قيد المراجعة",
+  "statusClarificationRequested": "مطلوب استيضاح",
+  "statusRejected": "مرفوض — يتطلب تعديل",
+  "statusVerified": "موثق ومعتمد",
+  "clarificationBannerTitle": "مطلوب استيضاح لطلب التوثيق",
+  "clarificationBannerSubtitle": "يرجى مراجعة ملاحظات فريق التدقيق وتعديل المطلوب",
+  "rejectionBannerTitle": "تم رفض طلب التوثيق",
+  "rejectionBannerSubtitle": "يمكنك مراجعة السبب وتصحيح النواقص وإعادة تقديم الطلب",
+  "greetingHello": "أهلاً",
+  "greetingHelloWithName": "أهلاً، {name}",
+  "@greetingHelloWithName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTitle": "الإعدادات",
+  "settingsAppearanceSection": "المظهر والعرض",
+  "settingsThemeSystem": "تلقائي حسب النظام",
+  "settingsThemeLight": "الوضع الفاتح",
+  "settingsThemeDark": "الوضع الداكن",
+  "settingsSecuritySection": "الأمان والوصول",
+  "settingsBiometricTitle": "تسجيل الدخول بالبصمة",
+  "settingsBiometricSubtitle": "استخدام البصمة أو التعرف الحيوي لتسريع الدخول على هذا الجهاز",
+  "settingsLanguageSection": "اللغة",
+  "settingsLanguageArabicOnly": "العربية (اللغة الافتراضية المعتمدة)",
+  "featureRequiresBackendTitle": "الخدمة غير متاحة حالياً",
+  "featureRequiresBackendBody": "سيتم تفعيل هذه الخدمة فور استكمال ربط الواجهات البرمجية في الخادم."
+}

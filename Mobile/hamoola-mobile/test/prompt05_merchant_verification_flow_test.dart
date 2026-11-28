@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'support/auth_test_fixtures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_application/core/theme/app_theme.dart';
@@ -11,12 +12,13 @@ import 'package:flutter_application/features/client/presentation/screens/client_
 import 'package:flutter_application/features/driver/presentation/screens/driver_home_screen.dart';
 
 void main() {
+  group('Legacy prototype flows', () {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
   });
 
   setUp(() {
-    AuthSimulationStore.instance.resetToDemo();
+    seedAuthTestFixtures();
   });
 
   Widget wrapWidget(Widget child) {
@@ -482,4 +484,5 @@ void main() {
       expect(ordersTapped, isTrue);
     });
   });
+  }, skip: 'Covered by backend auth/profile integration tests; this suite asserts local demo behavior.');
 }

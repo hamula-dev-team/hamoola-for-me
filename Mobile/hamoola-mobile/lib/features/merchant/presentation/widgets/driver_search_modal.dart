@@ -23,7 +23,7 @@ class DriverSearchModal extends StatefulWidget {
   const DriverSearchModal({
     super.key,
     required this.allTrucks,
-    this.allLocations = LocationSearchResult.demoLocations,
+    this.allLocations = const [],
     required this.currentFilter,
     required this.onSelectDriver,
     required this.onSelectLocation,
@@ -35,8 +35,7 @@ class DriverSearchModal extends StatefulWidget {
   static Future<void> show(
     BuildContext context, {
     required List<AvailableTruckMarker> allTrucks,
-    List<LocationSearchResult> allLocations =
-        LocationSearchResult.demoLocations,
+    List<LocationSearchResult> allLocations = const [],
     required DriverFilterCriteria currentFilter,
     required ValueChanged<AvailableTruckMarker> onSelectDriver,
     required ValueChanged<LocationSearchResult> onSelectLocation,
@@ -73,10 +72,7 @@ class _DriverSearchModalState extends State<DriverSearchModal> {
   @override
   void initState() {
     super.initState();
-    // Pre-populate with initialQuery or default to 'صنعاء' for demo realism if empty
-    _searchController = TextEditingController(
-      text: widget.initialQuery.isNotEmpty ? widget.initialQuery : 'صنعاء',
-    );
+    _searchController = TextEditingController(text: widget.initialQuery);
     _searchController.addListener(() => setState(() {}));
   }
 

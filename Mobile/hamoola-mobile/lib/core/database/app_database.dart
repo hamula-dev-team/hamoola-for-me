@@ -4,7 +4,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'database_seeder.dart';
 import 'database_tables.dart';
 
 /// Central Singleton Database Manager for Hamoola.
@@ -88,20 +87,11 @@ class AppDatabase {
     await db.execute(DatabaseTables.createTripsTable);
     await db.execute(DatabaseTables.createWalletTransactionsTable);
     await db.execute(DatabaseTables.createRoleWalletsTable);
+    await db.execute(DatabaseTables.createProfileDraftsTable);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     await _onCreate(db, newVersion);
-  }
-
-  /// Seeds all default initial demo datasets if the database was newly created
-  Future<void> seedInitialDataIfNeeded() async {
-    try {
-      final seeder = DatabaseSeeder(db: this);
-      await seeder.seedIfEmpty();
-    } catch (e) {
-      debugPrint('Hamoola Database Seeder warning: $e');
-    }
   }
 
   /// Closes database connection cleanly
@@ -121,11 +111,7 @@ class AppDatabase {
     await db.delete(DatabaseTables.tableTrips);
     await db.delete(DatabaseTables.tableWalletTransactions);
     await db.delete(DatabaseTables.tableRoleWallets);
+    await db.delete(DatabaseTables.tableProfileDrafts);
   }
 
-  /// Resets database to pristine demo factory defaults
-  Future<void> resetToDemoDatabase() async {
-    await clearAllData();
-    await seedInitialDataIfNeeded();
-  }
 }

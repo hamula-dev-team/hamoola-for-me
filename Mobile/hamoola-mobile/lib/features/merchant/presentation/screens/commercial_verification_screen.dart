@@ -1,37 +1,29 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
+import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../auth/data/models/profile_dtos.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/data/repositories/profile_repository.dart';
 import '../../../auth/domain/models/auth_simulation_store.dart';
-import '../../../auth/domain/models/auth_user.dart';
+import '../../../auth/presentation/widgets/clarification_banner_widget.dart';
+import '../../domain/models/merchant_profile.dart';
 
-/// Screen: "بيانات التاجر" (Commercial Verification Screen).
-/// Directly matches requirements for Merchant commercial register verification:
-/// - Header with "بيانات التاجر" and rounded back button
-/// - Status badge: "[📋] بيانات النشاط التجاري والسجل التجاري"
-/// - Floating-label style fields:
-///   1. "اسم المنشأة / النشاط التجاري" (مؤسسة الأمل للتجارة العامة والاستيراد)
-///   2. "نوع النشاط التجاري" (Dropdown: تجارة جملة وتجزئة)
-///   3. "رقم السجل التجاري" (CR-1048293)
-///   4. "جهة إصدار السجل التجاري" (وزارة الصناعة والتجارة - مكتب الأمانة)
-///   5. "تاريخ إصدار السجل التجاري" (2021-08-10) with DatePicker
-///   6. "تاريخ انتهاء السجل التجاري" (2026-08-09) with DatePicker
-///   7. "عنوان ومقر النشاط التجاري" (صنعاء - شارع الستين الجنوبي - عمارة الأمل)
-/// - Documents Section: "[🖼] مستندات التوثيق والاعتماد"
-///   4 Photo Cards:
-///   - صورة الهوية من الأمام (`id_front_preview.jpg`)
-///   - صورة الهوية من الخلف (`id_back_preview.jpg`)
-///   - صورة شخصية مع الهوية (`id_selfie_preview.jpg`)
-///   - صورة السجل التجاري (`commercial_reg_preview.jpg`)
-///   All with (✕) remove and "تغيير الصورة" interactive photo management.
-/// - Sticky actions: "توثيق الحساب" & "تخطي الآن"
+/// Commercial profile draft form backed by UserManagement APIs.
 class CommercialVerificationScreen extends StatefulWidget {
   final String role; // 'تاجر'
   final String? userId;
   final String? userName;
   final String? userPhone;
+  final String? publicNotes;
   final VoidCallback? onBack;
   final VoidCallback? onSkip;
   final ValueChanged<bool>? onVerificationComplete;
@@ -42,6 +34,7 @@ class CommercialVerificationScreen extends StatefulWidget {
     this.userId,
     this.userName,
     this.userPhone,
+    this.publicNotes,
     this.onBack,
     this.onSkip,
     this.onVerificationComplete,
@@ -62,8 +55,33 @@ class _CommercialVerificationScreenState
   late final TextEditingController _idNumberController;
   late final TextEditingController _idIssuePlaceController;
   late final TextEditingController _idIssueDateController;
-  String _idType = 'بطاقة شخصية';
-  final List<String> _idTypes = ['بطاقة شخصية', 'جواز سفر', 'بطاقة عائلية'];
+  String? _idType;
+  String? _nationality;
+  final List<String> _idTypes = ['NationalId', 'Passport'];
+  static const List<String> _arabNationalities = [
+    'يمني',
+    'سعودي',
+    'إماراتي',
+    'عماني',
+    'قطري',
+    'كويتي',
+    'بحريني',
+    'مصري',
+    'أردني',
+    'سوري',
+    'عراقي',
+    'لبناني',
+    'فلسطيني',
+    'سوداني',
+    'ليبي',
+    'تونسي',
+    'جزائري',
+    'مغربي',
+    'موريتاني',
+    'صومالي',
+    'جيبوتي',
+    'أخرى',
+  ];
 
   // Section 2: بيانات المنشأة والنشاط التجاري
   late final TextEditingController _facilityNameController;
@@ -73,8 +91,25 @@ class _CommercialVerificationScreenState
   late final TextEditingController _crExpiryDateController;
   late final TextEditingController _addressController;
   late final TextEditingController _businessDescriptionController;
+  late final TextEditingController _taxNumberController;
 
-  String _businessType = 'تجارة جملة وتجزئة';
+  // Representative fields (if not registered owner/manager)
+  bool _applicantIsRegisteredOwnerOrManager = true;
+  late final TextEditingController _repFullNameController;
+  late final TextEditingController _repIdNumberController;
+  String _repIdType = 'NationalId';
+
+  String? _legalForm;
+  final List<String> _legalForms = [
+    'مؤسسة فردية',
+    'شركة تضامنية',
+    'شركة ذات مسؤولية محدودة',
+    'شركة مساهمة',
+    'تاجر فردي',
+    'أخرى',
+  ];
+
+  String? _businessType;
   final List<String> _businessTypes = [
     'تجارة جملة وتجزئة',
     'نقل وتوزيع بضائع',
@@ -84,75 +119,134 @@ class _CommercialVerificationScreenState
     'مقاولات ومواد بناء',
   ];
 
-  // Document photo states matching Image 2
-  String? _frontIdPath = 'assets/images/id_front_preview.jpg';
-  String? _backIdPath = 'assets/images/id_back_preview.jpg';
-  String? _selfieIdPath = 'assets/images/id_selfie_preview.jpg';
-  String? _crDocPath = 'assets/images/commercial_reg_preview.jpg';
+  // Document photo states
+  String? _avatarPath;
+  String? _frontIdPath;
+  String? _backIdPath;
+  String? _selfieIdPath;
+  String? _crDocPath;
+  String? _crBackDocPath;
+  String? _crPdfDocPath;
+  String? _taxCardDocPath;
+  String? _repAuthDocPath;
+  final Map<String, String> _documentIds = <String, String>{};
+  ProfileDraftDto? _draft;
+  bool _isLoading = true;
+  String? _loadError;
+  String? _submissionError;
 
   bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
-    final store = AuthSimulationStore.instance;
-    final user = widget.userId != null
-        ? store.getUserById(widget.userId!)
-        : (store.currentUser ?? store.getDemoUserByRole(AuthUserRole.merchant));
+    _ownerNameController = TextEditingController();
+    _ownerPhoneController = TextEditingController();
+    _idNumberController = TextEditingController();
+    _idIssuePlaceController = TextEditingController();
+    _idIssueDateController = TextEditingController();
+    _facilityNameController = TextEditingController();
+    _crNumberController = TextEditingController();
+    _crIssuerController = TextEditingController();
+    _crIssueDateController = TextEditingController();
+    _crExpiryDateController = TextEditingController();
+    _addressController = TextEditingController();
+    _businessDescriptionController = TextEditingController();
+    _taxNumberController = TextEditingController();
+    _repFullNameController = TextEditingController();
+    _repIdNumberController = TextEditingController();
+    _loadDraft();
+  }
 
-    // Section 1: بيانات صاحب الحساب أو المسؤول
-    _ownerNameController = TextEditingController(
-      text:
-          widget.userName ??
-          user?.identityData?.fullName ??
-          user?.name ??
-          'محمد أحمد',
-    );
-    _ownerPhoneController = TextEditingController(
-      text: widget.userPhone ?? user?.phone ?? '771234567',
-    );
-    _idType = user?.identityData?.idType ?? 'بطاقة شخصية';
-    _idNumberController = TextEditingController(
-      text: user?.identityData?.idNumber ?? '1019283746',
-    );
-    _idIssuePlaceController = TextEditingController(
-      text: user?.identityData?.issuePlace ?? 'صنعاء - الوحدة',
-    );
-    _idIssueDateController = TextEditingController(
-      text: user?.identityData?.issueDate ?? '2019-04-12',
-    );
-
-    // Section 2: بيانات المنشأة التجارية
-    _facilityNameController = TextEditingController(
-      text: user?.merchantData?.enterpriseName ?? 'مؤسسة النور للتجارة العامة',
-    );
-    _crNumberController = TextEditingController(
-      text: user?.merchantData?.crNumber ?? '1234567890',
-    );
-    _crIssuerController = TextEditingController(
-      text:
-          user?.merchantData?.crIssuer ??
-          'وزارة الصناعة والتجارة - مكتب الأمانة',
-    );
-    _crIssueDateController = TextEditingController(
-      text: user?.merchantData?.crIssueDate ?? '2021-08-10',
-    );
-    _crExpiryDateController = TextEditingController(
-      text: user?.merchantData?.crExpiryDate ?? '2026-08-09',
-    );
-    _addressController = TextEditingController(
-      text:
-          user?.merchantData?.address ??
-          'صنعاء - شارع الستين الجنوبي - عمارة الأمل',
-    );
-    _businessDescriptionController = TextEditingController(
-      text:
-          user?.merchantData?.businessDescription ??
-          'استيراد وتوزيع المواد الغذائية والبضائع التجارية بالجملة',
-    );
-
-    if (widget.userId != null && user?.merchantData?.businessType != null) {
-      _businessType = user!.merchantData!.businessType;
+  Future<void> _loadDraft() async {
+    try {
+      final draft = await ProfileRepository.instance.getMyDraft(forceRefresh: true);
+      if (!mounted) return;
+      final identity = draft.identityData;
+      final registry = draft.commercialRegistryData;
+      final rep = draft.representativeData;
+      setState(() {
+        _draft = draft;
+        _ownerNameController.text = identity?.fullName ?? draft.fullName;
+        _ownerPhoneController.text =
+            (widget.userPhone != null && widget.userPhone!.trim().isNotEmpty)
+                ? widget.userPhone!
+                : (AuthSimulationStore.instance.currentUser?.phone ?? '');
+        _idType = identity?.documentType ?? 'NationalId';
+        _nationality = (identity?.nationality != null &&
+                _arabNationalities.contains(identity!.nationality))
+            ? identity.nationality
+            : null;
+        _idNumberController.text = identity?.documentNumber ?? '';
+        _idIssuePlaceController.text = identity?.issuingAuthority ?? '';
+        _idIssueDateController.text = identity?.issueDate ?? '';
+        _facilityNameController.text = registry?.businessName ?? '';
+        _legalForm = (registry?.legalForm != null &&
+                _legalForms.contains(registry!.legalForm))
+            ? registry.legalForm
+            : registry?.legalForm;
+        _crNumberController.text = registry?.registrationNumber ?? '';
+        _crIssuerController.text = registry?.issuingOffice ?? '';
+        _crIssueDateController.text = registry?.registrationDate ?? '';
+        _crExpiryDateController.text = registry?.renewalOrExpiryDate ?? '';
+        _addressController.text = registry?.registeredAddress ?? '';
+        _businessDescriptionController.text = registry?.businessDescription ?? '';
+        _taxNumberController.text = registry?.taxNumber ?? '';
+        _businessType = registry?.businessActivity;
+        _applicantIsRegisteredOwnerOrManager =
+            registry?.applicantIsRegisteredOwnerOrManager ?? true;
+        _repFullNameController.text = rep?.fullName ?? '';
+        _repIdNumberController.text = rep?.identityDocumentNumber ?? '';
+        _repIdType = rep?.identityDocumentType ?? 'NationalId';
+        _documentIds.clear();
+        for (final document in draft.documents) {
+          _documentIds[document.type] = document.id;
+          final reference = 'document:${document.id}';
+          switch (document.type) {
+            case 'PersonalPhoto':
+              _avatarPath = reference;
+              break;
+            case 'IdentityFront':
+              _frontIdPath = reference;
+              break;
+            case 'IdentityBack':
+              _backIdPath = reference;
+              break;
+            case 'IdentitySelfie':
+              _selfieIdPath = reference;
+              break;
+            case 'CommercialRegistryFront':
+              _crDocPath = reference;
+              break;
+            case 'CommercialRegistryBack':
+              _crBackDocPath = reference;
+              break;
+            case 'CommercialRegistryPdf':
+              _crPdfDocPath = reference;
+              break;
+            case 'TaxCard':
+              _taxCardDocPath = reference;
+              break;
+            case 'RepresentativeAuthorization':
+              _repAuthDocPath = reference;
+              break;
+          }
+        }
+        _isLoading = false;
+        _loadError = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadError = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadError = 'تعذر تحميل البيانات. تحقق من تسجيل الدخول والاتصال ثم أعد المحاولة.';
+      });
     }
   }
 
@@ -170,16 +264,25 @@ class _CommercialVerificationScreenState
     _crExpiryDateController.dispose();
     _addressController.dispose();
     _businessDescriptionController.dispose();
+    _taxNumberController.dispose();
+    _repFullNameController.dispose();
+    _repIdNumberController.dispose();
     super.dispose();
   }
 
   Future<void> _pickDate(TextEditingController controller) async {
     final now = DateTime.now();
+    final parsed = DateTime.tryParse(controller.text.trim());
+    final initialDate = (parsed != null &&
+            !parsed.isBefore(DateTime(1950)) &&
+            !parsed.isAfter(DateTime(2050)))
+        ? parsed
+        : now;
     final picked = await showDatePicker(
       context: context,
-      initialDate: now,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2045),
+      initialDate: initialDate,
+      firstDate: DateTime(1950),
+      lastDate: DateTime(2050),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -237,7 +340,7 @@ class _CommercialVerificationScreenState
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
+                    _pickAndUploadDocument(target, ImageSource.camera);
                   },
                 ),
                 ListTile(
@@ -251,7 +354,7 @@ class _CommercialVerificationScreenState
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
+                    _pickAndUploadDocument(target, ImageSource.gallery);
                   },
                 ),
               ],
@@ -262,210 +365,413 @@ class _CommercialVerificationScreenState
     );
   }
 
-  void _simulatePhotoSelect(String target) {
-    setState(() {
-      if (target == 'front') {
-        _frontIdPath = 'assets/images/id_front_preview.jpg';
-      } else if (target == 'back') {
-        _backIdPath = 'assets/images/id_back_preview.jpg';
-      } else if (target == 'selfie') {
-        _selfieIdPath = 'assets/images/id_selfie_preview.jpg';
-      } else if (target == 'cr') {
-        _crDocPath = 'assets/images/commercial_reg_preview.jpg';
-      }
-    });
+  Future<void> _pickAndUploadDocument(String target, ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final documentType = switch (target) {
+        'avatar' => 'PersonalPhoto',
+        'front' => 'IdentityFront',
+        'back' => 'IdentityBack',
+        'selfie' => 'IdentitySelfie',
+        'cr' => 'CommercialRegistryFront',
+        'cr_back' => 'CommercialRegistryBack',
+        'tax_card' => 'TaxCard',
+        'rep_auth' => 'RepresentativeAuthorization',
+        _ => throw ArgumentError.value(target, 'target'),
+      };
+      final fileName = picked.name.trim().isEmpty
+          ? '${documentType.toLowerCase()}.jpg'
+          : picked.name;
+      final document = await ProfileRepository.instance.uploadDocument(
+        documentType: documentType,
+        fileBytes: bytes,
+        fileName: fileName,
+      );
+      if (!mounted) return;
+      setState(() {
+        _documentIds[documentType] = document.id;
+        _draft = ProfileRepository.instance.cachedDraft ?? _draft;
+        final path = picked.path;
+        switch (target) {
+          case 'avatar':
+            _avatarPath = path;
+            break;
+          case 'front':
+            _frontIdPath = path;
+            break;
+          case 'back':
+            _backIdPath = path;
+            break;
+          case 'selfie':
+            _selfieIdPath = path;
+            break;
+          case 'cr':
+            _crDocPath = path;
+            break;
+          case 'cr_back':
+            _crBackDocPath = path;
+            break;
+          case 'tax_card':
+            _taxCardDocPath = path;
+            break;
+          case 'rep_auth':
+            _repAuthDocPath = path;
+            break;
+        }
+        _submissionError = null;
+      });
+    } on PlatformException {
+      if (!mounted) return;
+      setState(
+        () => _submissionError =
+            'تعذر فتح الكاميرا أو معرض الصور. يرجى منح الإذن من إعدادات الجهاز.',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _submissionError = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submissionError = 'تعذر رفع المستند. تحقق من الاتصال ثم أعد المحاولة.');
+    }
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم تحديث المستند بنجاح', style: AppTypography.cairo()),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
+  Future<void> _pickAndUploadCrPdf() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final picked = result.files.first;
+      final bytes = picked.bytes ??
+          (picked.path != null ? await File(picked.path!).readAsBytes() : null);
+      if (bytes == null || bytes.isEmpty) {
+        if (!mounted) return;
+        setState(() => _submissionError = 'تعذر قراءة ملف PDF المحدد.');
+        return;
+      }
+      final fileName = picked.name.trim().isEmpty
+          ? 'commercial_registry.pdf'
+          : picked.name;
+      final document = await ProfileRepository.instance.uploadDocument(
+        documentType: 'CommercialRegistryPdf',
+        fileBytes: bytes,
+        fileName: fileName,
+      );
+      if (!mounted) return;
+      setState(() {
+        _documentIds['CommercialRegistryPdf'] = document.id;
+        _draft = ProfileRepository.instance.cachedDraft ?? _draft;
+        _crPdfDocPath = 'document:${document.id}';
+        _submissionError = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _submissionError = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submissionError = 'تعذر رفع ملف السجل التجاري PDF.');
+    }
+  }
+
+  Future<void> _removeDocument(String target) async {
+    final documentType = switch (target) {
+      'avatar' => 'PersonalPhoto',
+      'front' => 'IdentityFront',
+      'back' => 'IdentityBack',
+      'selfie' => 'IdentitySelfie',
+      'cr' => 'CommercialRegistryFront',
+      'cr_back' => 'CommercialRegistryBack',
+      'cr_pdf' => 'CommercialRegistryPdf',
+      'tax_card' => 'TaxCard',
+      'rep_auth' => 'RepresentativeAuthorization',
+      _ => null,
+    };
+    final documentId = documentType == null ? null : _documentIds[documentType];
+    if (documentId == null) return;
+    try {
+      await ProfileRepository.instance.deleteDocument(documentId);
+      if (!mounted) return;
+      setState(() {
+        _documentIds.remove(documentType);
+        switch (target) {
+          case 'avatar':
+            _avatarPath = null;
+            break;
+          case 'front':
+            _frontIdPath = null;
+            break;
+          case 'back':
+            _backIdPath = null;
+            break;
+          case 'selfie':
+            _selfieIdPath = null;
+            break;
+          case 'cr':
+            _crDocPath = null;
+            break;
+          case 'cr_back':
+            _crBackDocPath = null;
+            break;
+          case 'cr_pdf':
+            _crPdfDocPath = null;
+            break;
+          case 'tax_card':
+            _taxCardDocPath = null;
+            break;
+          case 'rep_auth':
+            _repAuthDocPath = null;
+            break;
+        }
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _submissionError = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submissionError = 'تعذر حذف المستند. أعد المحاولة.');
+    }
+  }
+
+  String? _nonEmpty(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  Future<void> _submitVerification() async {
+    if (_isSubmitting || _isLoading || _loadError != null) return;
+    setState(() => _submissionError = null);
+    if (!_formKey.currentState!.validate()) return;
+
+    final ownerName = _ownerNameController.text.trim();
+    final idType = _idType ?? 'NationalId';
+    final nationality = _nationality ?? _draft?.identityData?.nationality;
+    final personalPhotoId =
+        _documentIds['PersonalPhoto'] ?? _draft?.identityData?.personalPhotoDocumentId;
+    final idFrontId =
+        _documentIds['IdentityFront'] ?? _draft?.identityData?.identityFrontDocumentId;
+    final idBackId =
+        _documentIds['IdentityBack'] ?? _draft?.identityData?.identityBackDocumentId;
+
+    if (ownerName.isEmpty ||
+        nationality == null ||
+        nationality.trim().isEmpty ||
+        _idNumberController.text.trim().isEmpty ||
+        _idIssuePlaceController.text.trim().isEmpty) {
+      setState(() => _submissionError = 'يرجى استكمال جميع بيانات الهوية والجنسية.');
+      return;
+    }
+    if (personalPhotoId == null ||
+        idFrontId == null ||
+        (idType != 'Passport' && idBackId == null)) {
+      setState(
+        () => _submissionError =
+            'يرجى رفع الصورة الشخصية وصور وثيقة الهوية المطلوبة.',
+      );
+      return;
+    }
+
+    if (_facilityNameController.text.trim().isEmpty ||
+        _legalForm == null ||
+        _legalForm!.trim().isEmpty ||
+        _businessType == null ||
+        _businessType!.trim().isEmpty ||
+        _crNumberController.text.trim().isEmpty ||
+        _crIssuerController.text.trim().isEmpty ||
+        _crIssueDateController.text.trim().isEmpty ||
+        _addressController.text.trim().isEmpty) {
+      setState(
+        () => _submissionError =
+            'يرجى استكمال اسم المنشأة والشكل القانوني ونوع النشاط ورقم وتاريخ وجهة السجل التجاري والعنوان.',
+      );
+      return;
+    }
+
+    final crPdfId = _documentIds['CommercialRegistryPdf'] ??
+        _draft?.commercialRegistryData?.registryPdfDocumentId;
+    final crFrontId = _documentIds['CommercialRegistryFront'] ??
+        _draft?.commercialRegistryData?.registryFrontDocumentId;
+    final crBackId = _documentIds['CommercialRegistryBack'] ??
+        _draft?.commercialRegistryData?.registryBackDocumentId;
+    final hasCrPdf = crPdfId != null && crPdfId.isNotEmpty;
+    final hasCrSides =
+        crFrontId != null && crFrontId.isNotEmpty && crBackId != null && crBackId.isNotEmpty;
+    if (!hasCrPdf && !hasCrSides) {
+      setState(
+        () => _submissionError =
+            'يرجى رفع صورتي السجل التجاري (الأمامي والخلفي) أو إرفاق ملف السجل بصيغة PDF.',
+      );
+      return;
+    }
+
+    if (!_applicantIsRegisteredOwnerOrManager) {
+      final repAuthId = _documentIds['RepresentativeAuthorization'] ??
+          _draft?.representativeData?.authorizationDocumentId;
+      if (_repFullNameController.text.trim().isEmpty ||
+          _repIdNumberController.text.trim().isEmpty ||
+          repAuthId == null) {
+        setState(
+          () => _submissionError =
+              'يرجى إدخال بيانات المفوّض وإرفاق مستند التفويض الرسمي.',
+        );
+        return;
+      }
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _submissionError = null;
+    });
+    try {
+      final existingIdentity = _draft?.identityData;
+      final registry = CommercialRegistryDataDto(
+        businessName: _facilityNameController.text.trim(),
+        legalForm: _legalForm,
+        businessActivity: _businessType,
+        registrationNumber: _crNumberController.text.trim(),
+        issuingOffice: _crIssuerController.text.trim(),
+        registrationDate: _nonEmpty(_crIssueDateController.text),
+        renewalOrExpiryDate: _nonEmpty(_crExpiryDateController.text),
+        registeredAddress: _addressController.text.trim(),
+        businessDescription: _nonEmpty(_businessDescriptionController.text),
+        taxNumber: _nonEmpty(_taxNumberController.text),
+        taxCardDocumentId: _documentIds['TaxCard'],
+        applicantIsRegisteredOwnerOrManager: _applicantIsRegisteredOwnerOrManager,
+        registryFrontDocumentId: crFrontId,
+        registryBackDocumentId: crBackId,
+        registryPdfDocumentId: crPdfId,
+      );
+      final identity = IdentityProfileDataDto(
+        fullName: ownerName,
+        documentType: idType,
+        nationality: nationality,
+        documentNumber: _idNumberController.text.trim(),
+        issuingAuthority: _idIssuePlaceController.text.trim(),
+        issueDate: _nonEmpty(_idIssueDateController.text),
+        expiryDate: existingIdentity?.expiryDate,
+        birthPlace: existingIdentity?.birthPlace,
+        birthDate: existingIdentity?.birthDate,
+        personalPhotoDocumentId: personalPhotoId,
+        identityFrontDocumentId: idFrontId,
+        identityBackDocumentId: idBackId,
+        selfieDocumentId: _documentIds['IdentitySelfie'] ?? existingIdentity?.selfieDocumentId,
+      );
+      final repData = _applicantIsRegisteredOwnerOrManager
+          ? null
+          : RepresentativeDataDto(
+              fullName: _repFullNameController.text.trim(),
+              identityDocumentType: _repIdType,
+              identityDocumentNumber: _repIdNumberController.text.trim(),
+              authorizationDocumentId: _documentIds['RepresentativeAuthorization'] ??
+                  _draft?.representativeData?.authorizationDocumentId,
+            );
+
+      final repository = ProfileRepository.instance;
+      final currentDraft = _draft ?? await repository.getMyDraft();
+      final draftToSave = ProfileDraftDto(
+        draftId: currentDraft.draftId,
+        revision: currentDraft.revision,
+        updatedAtUtc: currentDraft.updatedAtUtc,
+        fullName: ownerName,
+        identityData: identity,
+        commercialRegistryData: registry,
+        representativeData: repData,
+        driverLicenseData: currentDraft.driverLicenseData,
+        vehicleData: currentDraft.vehicleData,
+        documents: currentDraft.documents,
+      );
+
+      var outcome = await repository.saveDraft(draftToSave);
+      if (outcome.state == ProfileDraftSaveState.conflict) {
+        final rebased = await repository.keepLocalDraft();
+        outcome = await repository.saveDraft(
+          ProfileDraftDto(
+            draftId: rebased.draftId,
+            revision: rebased.revision,
+            updatedAtUtc: rebased.updatedAtUtc,
+            fullName: ownerName,
+            identityData: identity,
+            commercialRegistryData: registry,
+            representativeData: repData,
+            driverLicenseData: rebased.driverLicenseData,
+            vehicleData: rebased.vehicleData,
+            documents: rebased.documents,
+          ),
+        );
+      }
+      if (outcome.state != ProfileDraftSaveState.synced) {
+        throw const NetworkException(
+          message: 'حُفظت المسودة محلياً وتعذرت مزامنتها مع الخادم.',
+        );
+      }
+      _draft = outcome.draft;
+
+      final status = await repository.submitVerification();
+      final profile = await repository.getMyProfile(forceRefresh: true);
+      if (profile != null) {
+        AuthRepository.instance.syncStoreFromProfile(profile);
+        MerchantProfile.instance.updateProfile(
+          companyName: registry.businessName,
+          contactName: ownerName,
+          isVerified: profile.verification.isApproved,
+        );
+      }
+      if (!mounted) return;
+      await _showSubmittedStatus(status.status ?? 'Submitted');
+      widget.onVerificationComplete?.call(status.isSubmitted || status.isApproved);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _submissionError = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submissionError = 'تعذر إرسال الطلب. أعد المحاولة بعد التحقق من الاتصال.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _showSubmittedStatus(String status) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('حالة طلب التوثيق', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
+        content: Text(_statusLabel(status), style: AppTypography.cairo()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('حسنًا', style: AppTypography.cairo()),
+          ),
+        ],
       ),
     );
   }
 
-  void _submitVerification() {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
+  String _statusLabel(String status) => switch (status) {
+        'Submitted' || 'UnderReview' => 'تم إرسال الطلب وهو قيد المراجعة.',
+        'Approved' => 'تم اعتماد الطلب.',
+        'Rejected' => 'يحتاج الطلب إلى تصحيح البيانات وإعادة الإرسال.',
+        'ClarificationRequested' => 'توجد ملاحظات تتطلب استكمال البيانات.',
+        _ => 'حالة الطلب: $status',
+      };
 
-    final store = AuthSimulationStore.instance;
-    final user = widget.userId != null
-        ? store.getUserById(widget.userId!)
-        : (store.currentUser ?? store.getDemoUserByRole(AuthUserRole.merchant));
-    final uid = user?.id ?? 'USR-MERCHANT-01';
-
-    final merchantData = MerchantEnterpriseData(
-      enterpriseName: _facilityNameController.text.trim().isNotEmpty
-          ? _facilityNameController.text.trim()
-          : 'مؤسسة الأمل للتجارة العامة والاستيراد',
-      businessType: _businessType,
-      crNumber: _crNumberController.text.trim().isNotEmpty
-          ? _crNumberController.text.trim()
-          : 'CR-1048293',
-      crIssuer: _crIssuerController.text.trim().isNotEmpty
-          ? _crIssuerController.text.trim()
-          : 'وزارة الصناعة والتجارة - مكتب الأمانة',
-      crIssueDate: _crIssueDateController.text,
-      crExpiryDate: _crExpiryDateController.text,
-      address: _addressController.text.trim().isNotEmpty
-          ? _addressController.text.trim()
-          : 'صنعاء - شارع الستين الجنوبي - عمارة الأمل',
-      businessDescription: _businessDescriptionController.text.trim(),
-      crPhotoPath: _crDocPath,
-      frontIdPath: _frontIdPath,
-      backIdPath: _backIdPath,
-      selfieIdPath: _selfieIdPath,
-      submittedAt: DateTime.now(),
-    );
-
-    final identityData = ClientIdentityData(
-      fullName: _ownerNameController.text.trim().isNotEmpty
-          ? _ownerNameController.text.trim()
-          : (user?.name ?? 'محمد أحمد اليماني'),
-      idType: _idType,
-      idNumber: _idNumberController.text.trim().isNotEmpty
-          ? _idNumberController.text.trim()
-          : '1019283746',
-      issuePlace: _idIssuePlaceController.text.trim().isNotEmpty
-          ? _idIssuePlaceController.text.trim()
-          : 'صنعاء - الوحدة',
-      issueDate: _idIssueDateController.text,
-      birthPlace: 'صنعاء',
-      birthDate: '1985-07-20',
-      frontPhotoPath: _frontIdPath,
-      backPhotoPath: _backIdPath,
-      selfiePhotoPath: _selfieIdPath,
-      submittedAt: DateTime.now(),
-    );
-
-    store.submitMerchantVerification(
-      userId: uid,
-      merchantData: merchantData,
-      identityData: identityData,
-      ownerName: _ownerNameController.text.trim(),
-    );
-
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
-      setState(() => _isSubmitting = false);
-
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20.0),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10.0),
-              Container(
-                width: 64.0,
-                height: 64.0,
-                decoration: const BoxDecoration(
-                  color: AppColors.successBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.verified_rounded,
-                  color: AppColors.successDark,
-                  size: 40.0,
-                ),
-              ),
-              const SizedBox(height: 18.0),
-              Text(
-                'تم توثيق السجل التجاري بنجاح ✓',
-                style: AppTypography.cairo(
-                  fontSize: 18.0,
-                  fontWeight: FontWeight.w800,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8.0),
-              Text(
-                'تم استلام بيانات التوثيق والسجل التجاري وهوية المنشأة، وهي قيد المراجعة والتدقيق حالياً.',
-                style: AppTypography.cairo(
-                  fontSize: 13.0,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24.0),
-              SizedBox(
-                width: double.infinity,
-                height: 46.0,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    widget.onVerificationComplete?.call(true);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryGold,
-                    foregroundColor: AppColors.navyDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.0),
-                    ),
-                  ),
-                  child: Text(
-                    'متابعة إلى الرئيسية',
-                    style: AppTypography.cairo(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+  Future<void> _handleSkip() async {
+    try {
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
       );
-    });
-  }
-
-  void _handleSkip() {
-    final store = AuthSimulationStore.instance;
-    final user = widget.userId != null
-        ? store.getUserById(widget.userId!)
-        : (store.currentUser ?? store.getDemoUserByRole(AuthUserRole.merchant));
-    final uid = user?.id ?? 'USR-MERCHANT-01';
-
-    final partialIdentity = ClientIdentityData(
-      fullName: _ownerNameController.text.trim(),
-      idType: _idType,
-      idNumber: _idNumberController.text.trim(),
-      issuePlace: _idIssuePlaceController.text.trim(),
-      issueDate: _idIssueDateController.text,
-      birthPlace: 'صنعاء',
-      birthDate: '1985-07-20',
-      submittedAt: DateTime.now(),
-    );
-
-    final partialData = MerchantEnterpriseData(
-      enterpriseName: _facilityNameController.text.trim().isNotEmpty
-          ? _facilityNameController.text.trim()
-          : 'مؤسسة الأمل للتجارة العامة والاستيراد',
-      businessType: _businessType,
-      crNumber: _crNumberController.text.trim(),
-      crIssuer: _crIssuerController.text.trim(),
-      crIssueDate: _crIssueDateController.text,
-      crExpiryDate: _crExpiryDateController.text,
-      address: _addressController.text.trim(),
-      businessDescription: _businessDescriptionController.text.trim(),
-      crPhotoPath: _crDocPath,
-      frontIdPath: _frontIdPath,
-      backIdPath: _backIdPath,
-      selfieIdPath: _selfieIdPath,
-      submittedAt: DateTime.now(),
-    );
-
-    store.skipMerchantVerification(
-      uid,
-      partialData: partialData,
-      partialIdentity: partialIdentity,
-    );
-
+      if (profile != null) {
+        AuthRepository.instance.syncStoreFromProfile(profile);
+      }
+    } catch (_) {}
+    if (!mounted) return;
     widget.onSkip?.call();
   }
 
@@ -519,7 +825,23 @@ class _CommercialVerificationScreenState
               constraints: const BoxConstraints(
                 maxWidth: AppBreakpoints.compactMax,
               ),
-              child: Column(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _loadError != null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_loadError!, textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              TextButton(
+                                onPressed: _loadDraft,
+                                child: const Text('إعادة المحاولة'),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Column(
                 children: [
                   Expanded(
                     child: SingleChildScrollView(
@@ -532,7 +854,24 @@ class _CommercialVerificationScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (_submissionError != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(
+                                  _submissionError!,
+                                  style: AppTypography.cairo(color: AppColors.error),
+                                ),
+                              ),
                             const SizedBox(height: 8.0),
+
+                            // Reviewer Clarification Banner (strictly PublicNotes only)
+                            if ((widget.publicNotes ?? ProfileRepository.instance.cachedProfile?.verification.publicNotes) != null &&
+                                (widget.publicNotes ?? ProfileRepository.instance.cachedProfile?.verification.publicNotes)!.trim().isNotEmpty) ...[
+                              ClarificationBannerWidget(
+                                publicNotes: widget.publicNotes ?? ProfileRepository.instance.cachedProfile?.verification.publicNotes,
+                              ),
+                              const SizedBox(height: 12.0),
+                            ],
 
                             // Top Explanatory Header Card matching Prompt 05
                             Container(
@@ -640,6 +979,18 @@ class _CommercialVerificationScreenState
                             _buildIdTypeDropdown(isDark),
                             const SizedBox(height: 16.0),
 
+                            // Dropdown: الجنسية
+                            _buildGenericDropdown(
+                              label: 'الجنسية',
+                              hint: 'اختر الجنسية',
+                              value: _nationality,
+                              items: _arabNationalities,
+                              onChanged: (val) =>
+                                  setState(() => _nationality = val),
+                              isDark: isDark,
+                            ),
+                            const SizedBox(height: 16.0),
+
                             // Field: رقم الهوية الشخصية
                             _buildFieldCard(
                               label: 'رقم الهوية الشخصية',
@@ -686,6 +1037,18 @@ class _CommercialVerificationScreenState
                             ),
                             const SizedBox(height: 16.0),
 
+                            // Dropdown: الشكل القانوني للمنشأة
+                            _buildGenericDropdown(
+                              label: 'الشكل القانوني للمنشأة',
+                              hint: 'اختر الشكل القانوني',
+                              value: _legalForm,
+                              items: _legalForms,
+                              onChanged: (val) =>
+                                  setState(() => _legalForm = val),
+                              isDark: isDark,
+                            ),
+                            const SizedBox(height: 16.0),
+
                             // Dropdown: نوع النشاط التجاري
                             _buildBusinessTypeDropdown(isDark),
                             const SizedBox(height: 16.0),
@@ -695,6 +1058,15 @@ class _CommercialVerificationScreenState
                               label: 'رقم السجل التجاري',
                               controller: _crNumberController,
                               icon: Icons.description_outlined,
+                              isDark: isDark,
+                            ),
+                            const SizedBox(height: 16.0),
+
+                            // Field: الرقم الضريبي (اختياري)
+                            _buildFieldCard(
+                              label: 'الرقم الضريبي (اختياري)',
+                              controller: _taxNumberController,
+                              icon: Icons.receipt_long_outlined,
                               isDark: isDark,
                             ),
                             const SizedBox(height: 16.0),
@@ -737,11 +1109,87 @@ class _CommercialVerificationScreenState
 
                             // Field: وصف مختصر للنشاط التجاري
                             _buildFieldCard(
-                              label: 'وصف مختصر للنشاط التجاري',
+                              label: 'وصف مختصر للنشاط التجاري (اختياري)',
                               controller: _businessDescriptionController,
                               icon: Icons.notes_rounded,
                               isDark: isDark,
                             ),
+                            const SizedBox(height: 16.0),
+
+                            // Applicant Ownership / Authorization Toggle
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12.0,
+                                vertical: 8.0,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.navyMedium
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(14.0),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.15)
+                                      : AppColors.borderLightInput,
+                                ),
+                              ),
+                              child: SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                activeThumbColor: AppColors.primaryGold,
+                                title: Text(
+                                  'أنا المالك أو المدير المسجل في السجل التجاري',
+                                  style: AppTypography.cairo(
+                                    fontSize: 13.0,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? AppColors.textWhite
+                                        : AppColors.navyDark,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  _applicantIsRegisteredOwnerOrManager
+                                      ? 'التقديم بصفتي المالك أو المدير المسجل'
+                                      : 'التقديم بصفة مفوّض رسمي (يتطلب كتاب تفويض)',
+                                  style: AppTypography.cairo(fontSize: 11.5),
+                                ),
+                                value: _applicantIsRegisteredOwnerOrManager,
+                                onChanged: (val) => setState(
+                                  () => _applicantIsRegisteredOwnerOrManager =
+                                      val,
+                                ),
+                              ),
+                            ),
+                            if (!_applicantIsRegisteredOwnerOrManager) ...[
+                              const SizedBox(height: 16.0),
+                              _buildFieldCard(
+                                label: 'الاسم الكامل للمفوّض',
+                                controller: _repFullNameController,
+                                icon: Icons.person_pin_outlined,
+                                isDark: isDark,
+                              ),
+                              const SizedBox(height: 16.0),
+                              _buildGenericDropdown(
+                                label: 'نوع هوية المفوّض',
+                                hint: 'اختر نوع الهوية',
+                                value: _repIdType == 'Passport'
+                                    ? 'جواز سفر'
+                                    : 'بطاقة شخصية',
+                                items: const ['بطاقة شخصية', 'جواز سفر'],
+                                onChanged: (val) => setState(
+                                  () => _repIdType = val == 'جواز سفر'
+                                      ? 'Passport'
+                                      : 'NationalId',
+                                ),
+                                isDark: isDark,
+                              ),
+                              const SizedBox(height: 16.0),
+                              _buildFieldCard(
+                                label: 'رقم هوية المفوّض',
+                                controller: _repIdNumberController,
+                                icon: Icons.badge_outlined,
+                                isDark: isDark,
+                              ),
+                            ],
                             const SizedBox(height: 24.0),
 
                             // ==========================================
@@ -943,6 +1391,73 @@ class _CommercialVerificationScreenState
     );
   }
 
+  Widget _buildGenericDropdown({
+    required String label,
+    required String hint,
+    required String? value,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+    required bool isDark,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.navyMedium : Colors.white,
+            borderRadius: BorderRadius.circular(12.0),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.15)
+                  : AppColors.borderLightInput,
+            ),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: items.contains(value) ? value : null,
+              isExpanded: true,
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: null),
+              style: AppTypography.cairo(
+                fontSize: 14.0,
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.textWhite : AppColors.navyDark,
+              ),
+              items: items
+                  .map(
+                    (item) => DropdownMenuItem<String>(
+                      value: item,
+                      child: Text(item),
+                    ),
+                  )
+                  .toList(),
+              hint: Text(hint, style: AppTypography.cairo()),
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+        Positioned(
+          top: -8.0,
+          right: 14.0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6.0),
+            color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
+            child: Text(
+              label,
+              style: AppTypography.cairo(
+                fontSize: 11.0,
+                fontWeight: FontWeight.w700,
+                color: isDark
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : AppColors.navyDark,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBusinessTypeDropdown(bool isDark) {
     return Stack(
       clipBehavior: Clip.none,
@@ -971,6 +1486,7 @@ class _CommercialVerificationScreenState
               items: _businessTypes.map((type) {
                 return DropdownMenuItem<String>(value: type, child: Text(type));
               }).toList(),
+              hint: Text('اختر نوع النشاط', style: AppTypography.cairo()),
               onChanged: (val) {
                 if (val != null) {
                   setState(() => _businessType = val);
@@ -1028,25 +1544,25 @@ class _CommercialVerificationScreenState
         ),
         const SizedBox(height: 14.0),
 
-        // Row 1: صورة الهوية من الأمام & صورة الهوية من الخلف
+        // Row 1: الصورة الشخصية & صورة الهوية من الأمام
         Row(
           children: [
             Expanded(
               child: _buildDocCard(
-                title: 'صورة الهوية من الأمام',
-                photoPath: _frontIdPath,
-                onDelete: () => setState(() => _frontIdPath = null),
-                onChange: () => _handlePhotoUploadOrChange('front'),
+                title: 'الصورة الشخصية',
+                photoPath: _avatarPath,
+                onDelete: () => _removeDocument('avatar'),
+                onChange: () => _handlePhotoUploadOrChange('avatar'),
                 isDark: isDark,
               ),
             ),
             const SizedBox(width: 12.0),
             Expanded(
               child: _buildDocCard(
-                title: 'صورة الهوية من الخلف',
-                photoPath: _backIdPath,
-                onDelete: () => setState(() => _backIdPath = null),
-                onChange: () => _handlePhotoUploadOrChange('back'),
+                title: 'صورة الهوية من الأمام',
+                photoPath: _frontIdPath,
+                onDelete: () => _removeDocument('front'),
+                onChange: () => _handlePhotoUploadOrChange('front'),
                 isDark: isDark,
               ),
             ),
@@ -1054,30 +1570,100 @@ class _CommercialVerificationScreenState
         ),
         const SizedBox(height: 12.0),
 
-        // Row 2: صورة شخصية مع الهوية & صورة السجل التجاري
+        // Row 2: صورة الهوية من الخلف & صورة شخصية مع الهوية
         Row(
           children: [
             Expanded(
               child: _buildDocCard(
-                title: 'صورة شخصية مع الهوية',
-                photoPath: _selfieIdPath,
-                onDelete: () => setState(() => _selfieIdPath = null),
-                onChange: () => _handlePhotoUploadOrChange('selfie'),
+                title: 'صورة الهوية من الخلف',
+                photoPath: _backIdPath,
+                onDelete: () => _removeDocument('back'),
+                onChange: () => _handlePhotoUploadOrChange('back'),
                 isDark: isDark,
               ),
             ),
             const SizedBox(width: 12.0),
             Expanded(
               child: _buildDocCard(
-                title: 'صورة السجل التجاري',
-                photoPath: _crDocPath,
-                onDelete: () => setState(() => _crDocPath = null),
-                onChange: () => _handlePhotoUploadOrChange('cr'),
+                title: 'صورة شخصية مع الهوية',
+                photoPath: _selfieIdPath,
+                onDelete: () => _removeDocument('selfie'),
+                onChange: () => _handlePhotoUploadOrChange('selfie'),
                 isDark: isDark,
               ),
             ),
           ],
         ),
+        const SizedBox(height: 12.0),
+
+        // Row 3: السجل التجاري الأمام & الخلف
+        Row(
+          children: [
+            Expanded(
+              child: _buildDocCard(
+                title: 'السجل التجاري (الأمام)',
+                photoPath: _crDocPath,
+                onDelete: () => _removeDocument('cr'),
+                onChange: () => _handlePhotoUploadOrChange('cr'),
+                isDark: isDark,
+              ),
+            ),
+            const SizedBox(width: 12.0),
+            Expanded(
+              child: _buildDocCard(
+                title: 'السجل التجاري (الخلف)',
+                photoPath: _crBackDocPath,
+                onDelete: () => _removeDocument('cr_back'),
+                onChange: () => _handlePhotoUploadOrChange('cr_back'),
+                isDark: isDark,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12.0),
+
+        // Row 4: أو ملف السجل PDF & البطاقة الضريبية (اختياري)
+        Row(
+          children: [
+            Expanded(
+              child: _buildDocCard(
+                title: 'ملف السجل التجاري (PDF)',
+                photoPath: _crPdfDocPath,
+                onDelete: () => _removeDocument('cr_pdf'),
+                onChange: _pickAndUploadCrPdf,
+                isDark: isDark,
+              ),
+            ),
+            const SizedBox(width: 12.0),
+            Expanded(
+              child: _buildDocCard(
+                title: 'البطاقة الضريبية (اختياري)',
+                photoPath: _taxCardDocPath,
+                onDelete: () => _removeDocument('tax_card'),
+                onChange: () => _handlePhotoUploadOrChange('tax_card'),
+                isDark: isDark,
+              ),
+            ),
+          ],
+        ),
+        if (!_applicantIsRegisteredOwnerOrManager) ...[
+          const SizedBox(height: 12.0),
+          Row(
+            children: [
+              Expanded(
+                child: _buildDocCard(
+                  title: 'كتاب التفويض الرسمي',
+                  photoPath: _repAuthDocPath,
+                  onDelete: () => _removeDocument('rep_auth'),
+                  onChange: () => _handlePhotoUploadOrChange('rep_auth'),
+                  isDark: isDark,
+                ),
+              ),
+              const SizedBox(width: 12.0),
+              const Expanded(child: SizedBox.shrink()),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -1139,18 +1725,25 @@ class _CommercialVerificationScreenState
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10.0),
-                  child: photoPath != null
-                      ? Image.asset(
-                          photoPath,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Center(
-                                child: Icon(
-                                  Icons.image_not_supported_outlined,
-                                  color: AppColors.textSubtle,
-                                ),
-                              ),
+                  child: photoPath != null && photoPath.startsWith('document:')
+                      ? const Center(
+                          child: Icon(
+                            Icons.description_outlined,
+                            color: AppColors.primaryGold,
+                          ),
                         )
+                      : photoPath != null
+                          ? Image.file(
+                              File(photoPath),
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Center(
+                                    child: Icon(
+                                      Icons.image_not_supported_outlined,
+                                      color: AppColors.textSubtle,
+                                    ),
+                                  ),
+                            )
                       : const Center(
                           child: Icon(
                             Icons.camera_alt_outlined,
@@ -1363,7 +1956,10 @@ class _CommercialVerificationScreenState
                 color: isDark ? AppColors.textWhite : AppColors.navyDark,
               ),
               items: _idTypes.map((type) {
-                return DropdownMenuItem<String>(value: type, child: Text(type));
+                return DropdownMenuItem<String>(
+                  value: type,
+                  child: Text(type == 'Passport' ? 'جواز سفر' : 'بطاقة شخصية'),
+                );
               }).toList(),
               onChanged: (val) {
                 if (val != null) {

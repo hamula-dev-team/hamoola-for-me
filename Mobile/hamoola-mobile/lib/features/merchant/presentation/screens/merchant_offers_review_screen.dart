@@ -5,6 +5,9 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../auth/data/repositories/profile_repository.dart';
+import '../../../auth/domain/models/auth_simulation_store.dart';
+import '../../../auth/domain/models/auth_user.dart';
 import '../../domain/models/driver_offer.dart';
 import '../../domain/models/merchant_simulation_store.dart';
 
@@ -17,13 +20,15 @@ class MerchantOffersReviewScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final ValueChanged<DriverOffer>? onOfferAccepted;
   final ValueChanged<String>? onDriverProfile;
+  final VoidCallback? onVerifyNow;
 
   const MerchantOffersReviewScreen({
     super.key,
-    this.orderId = 'REQ-1024',
+    this.orderId = '',
     this.onBack,
     this.onOfferAccepted,
     this.onDriverProfile,
+    this.onVerifyNow,
   });
 
   @override
@@ -42,9 +47,7 @@ class _MerchantOffersReviewScreenState
     final storeOffers = MerchantSimulationStore.instance.getOffersForOrder(
       widget.orderId,
     );
-    _offers = storeOffers.isNotEmpty
-        ? List.from(storeOffers)
-        : List.from(DriverOffer.demoOffers);
+    _offers = List.from(storeOffers);
   }
 
   List<DriverOffer> get _filteredOffers {
@@ -65,7 +68,7 @@ class _MerchantOffersReviewScreenState
     }
   }
 
-  void _showAcceptConfirmationModal(DriverOffer offer) {
+  void _showVerificationRequiredModal() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showModalBottomSheet(
@@ -77,8 +80,128 @@ class _MerchantOffersReviewScreenState
       builder: (ctx) {
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryGold.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.shield_outlined,
+                      color: AppColors.primaryGold,
+                      size: 30,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'توثيق الحساب مطلوب لقبول العروض',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.cairo(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : AppColors.navyDark,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'لحماية حقوقك وضمان سلامة الشحنة والتأمين عليها، يلزم إكمال توثيق الهوية قبل قبول عروض الأسعار وتأكيد النقل.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.cairo(
+                    fontSize: 13,
+                    color: isDark ? Colors.white70 : AppColors.textMutedLight,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    if (widget.onVerifyNow != null) {
+                      widget.onVerifyNow!();
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.brandOrange,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: Text(
+                    'توثيق الحساب الآن',
+                    style: AppTypography.cairo(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(
+                    'إلغاء',
+                    style: AppTypography.cairo(
+                      fontSize: 13,
+                      color: isDark ? Colors.white60 : AppColors.textMutedLight,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showAcceptConfirmationModal(DriverOffer offer) {
+    final store = AuthSimulationStore.instance;
+    final currentUser = store.currentUser;
+    final cachedProfile = ProfileRepository.instance.cachedProfile;
+
+    final isVerified =
+        cachedProfile?.verification.isApproved == true ||
+        currentUser?.verificationStatus == AccountVerificationStatus.verified;
+
+    if (!isVerified) {
+      _showVerificationRequiredModal();
+      return;
+    }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? AppColors.navyMedium : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -367,6 +490,9 @@ class _MerchantOffersReviewScreenState
 
   /// Sticky Order Summary Hero Card
   Widget _buildOrderHeroCard(bool isDark) {
+    final order = MerchantSimulationStore.instance.getOrderById(widget.orderId);
+    final budget = order?.budget;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -394,27 +520,29 @@ class _MerchantOffersReviewScreenState
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryGold.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      widget.orderId,
-                      style: AppTypography.cairo(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primaryGold,
+                  if (widget.orderId.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryGold.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        widget.orderId,
+                        style: AppTypography.cairo(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primaryGold,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 8),
+                  ],
                   Text(
-                    AppStrings.cargoFoodstuff,
+                    order?.cargoName ?? 'طلب النقل',
                     style: AppTypography.cairo(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
@@ -423,92 +551,71 @@ class _MerchantOffersReviewScreenState
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0x2E10B981),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'نشط ومفتوح',
-                  style: AppTypography.cairo(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.success,
+              if (order != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.statusNeutralBg,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    order.statusLabel,
+                    style: AppTypography.cairo(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.statusNeutralText,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: 8),
-
-          // Route row
-          Row(
-            children: [
-              const Icon(
-                Icons.route_rounded,
-                size: 16,
-                color: AppColors.primaryGold,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                AppStrings.routeSanaaAden,
-                style: AppTypography.cairo(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Budget vs best price chip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          if (order != null &&
+              (order.originCity.isNotEmpty ||
+                  order.destinationCity.isNotEmpty)) ...[
+            const SizedBox(height: 8),
+            Row(
               children: [
-                Flexible(
+                const Icon(
+                  Icons.route_rounded,
+                  size: 16,
+                  color: AppColors.primaryGold,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
                   child: Text(
-                    'الميزانية: 450,000 ر.ي',
+                    '${order.originCity} ← ${order.destinationCity}',
                     style: AppTypography.cairo(
-                      fontSize: 11,
-                      color: isDark
-                          ? Theme.of(context).colorScheme.onSurfaceVariant
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0x2E10B981),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'وفر حتى 40,000 ر.ي',
-                    style: AppTypography.cairo(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.success,
-                    ),
-                  ),
-                ),
               ],
             ),
-          ),
+          ],
+          if (budget != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'الميزانية: ${budget.toStringAsFixed(0)} ر.ي',
+                style: AppTypography.cairo(
+                  fontSize: 11,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -922,7 +1029,9 @@ class _MerchantOffersReviewScreenState
           ),
           const SizedBox(height: 12),
           Text(
-            'لا توجد عروض تطابق الفلتر المحدد',
+            _offers.isEmpty
+                ? 'العروض غير متاحة حالياً'
+                : 'لا توجد عروض تطابق الفلتر المحدد',
             style: AppTypography.cairo(
               fontSize: 13,
               fontWeight: FontWeight.w700,

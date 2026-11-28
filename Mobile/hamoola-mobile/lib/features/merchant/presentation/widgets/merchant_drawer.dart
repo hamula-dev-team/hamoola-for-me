@@ -19,8 +19,8 @@ class MerchantDrawer extends StatelessWidget {
 
   const MerchantDrawer({
     super.key,
-    this.merchantName = AppStrings.merchantDefaultName,
-    this.companyName = AppStrings.merchantDefaultCompany,
+    this.merchantName = '',
+    this.companyName = '',
     this.onProfile,
     this.onCargos,
     this.onMap,
@@ -37,7 +37,9 @@ class MerchantDrawer extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final drawerBg = isDark ? AppColors.navyDark : Colors.white;
-    final borderColor = isDark ? Colors.white.withValues(alpha: 0.08) : AppColors.borderLight;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : AppColors.borderLight;
 
     return Drawer(
       backgroundColor: drawerBg,
@@ -46,7 +48,10 @@ class MerchantDrawer extends StatelessWidget {
           children: [
             // Drawer Header with Merchant Profile
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 16.0,
+              ),
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: borderColor)),
               ),
@@ -73,52 +78,45 @@ class MerchantDrawer extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          merchantName,
-                          style: AppTypography.cairo(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          companyName,
-                          style: AppTypography.cairo(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2.0),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 1.0),
-                          decoration: BoxDecoration(
-                            color: AppColors.brandOrangeSoftFill,
-                            borderRadius: BorderRadius.circular(4.0),
-                            border: Border.all(
-                              color: AppColors.primaryGold.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Text(
-                            AppStrings.verifiedMerchantAccount,
+                        if (merchantName.trim().isNotEmpty)
+                          Text(
+                            merchantName,
                             style: AppTypography.cairo(
-                              fontSize: 9.0,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryGold,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: isDark
+                                  ? AppColors.textWhite
+                                  : Theme.of(context).colorScheme.onSurface,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
+                        if (companyName.trim().isNotEmpty)
+                          Text(
+                            companyName,
+                            style: AppTypography.cairo(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                       ],
                     ),
                   ),
                   IconButton(
                     icon: Icon(
                       Icons.close_rounded,
-                      color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+                      color: isDark
+                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -250,10 +248,16 @@ class MerchantDrawer extends StatelessWidget {
     Color? iconColor,
     VoidCallback? onTap,
   }) {
-    final finalTextColor = textColor ??
-        (isDark ? AppColors.textWhite : Theme.of(context).colorScheme.onSurface);
-    final finalIconColor = iconColor ??
-        (isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant);
+    final finalTextColor =
+        textColor ??
+        (isDark
+            ? AppColors.textWhite
+            : Theme.of(context).colorScheme.onSurface);
+    final finalIconColor =
+        iconColor ??
+        (isDark
+            ? Theme.of(context).colorScheme.onSurfaceVariant
+            : Theme.of(context).colorScheme.onSurfaceVariant);
 
     return ListTile(
       leading: Icon(icon, color: finalIconColor, size: 21.0),
@@ -268,7 +272,9 @@ class MerchantDrawer extends StatelessWidget {
       trailing: Icon(
         Icons.arrow_back_ios_rounded,
         size: 13.0,
-        color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+        color: isDark
+            ? Theme.of(context).colorScheme.onSurfaceVariant
+            : Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       onTap: onTap,
     );

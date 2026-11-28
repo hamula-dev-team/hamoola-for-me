@@ -5,15 +5,9 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/models/cargo_card_item.dart';
-import '../../domain/models/merchant_order.dart';
 import '../../domain/models/merchant_simulation_store.dart';
 import '../../domain/models/transport_order_draft.dart';
-import '../widgets/location_map_picker_sheet.dart';
-import '../widgets/order_published_modal_sheet.dart';
-import '../widgets/publish_target_modal_sheet.dart';
 import 'merchant_create_cargo_screen.dart';
-import 'merchant_add_balance_screen.dart';
-import 'select_driver_screen.dart';
 
 /// Screen representing the single continuous scrollable Transport Order Creation form
 /// Strictly titled «إضافة طلب» matching the Hamoola application specifications and approved design.
@@ -49,14 +43,17 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
   final _scrollController = ScrollController();
 
   // Section 1: Locations
-  String _originCity = 'صنعاء';
-  String _destCity = 'الرياض';
+  late final TextEditingController _originCityController;
+  late final TextEditingController _destCityController;
   late final TextEditingController _originDetailAddressController;
   late final TextEditingController _destDetailAddressController;
-  double? _originLat = 15.3694;
-  double? _originLng = 44.1910;
-  double? _destLat = 24.7136;
-  double? _destLng = 46.6753;
+  double? _originLat;
+  double? _originLng;
+  double? _destLat;
+  double? _destLng;
+
+  String get _originCity => _originCityController.text.trim();
+  String get _destCity => _destCityController.text.trim();
 
   // Section 2: Cargo selection
   late List<CargoCardItem> _availableCargos;
@@ -64,14 +61,14 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
   String? _cargoError;
 
   // Section 3: Requirements
-  String _vehicleType = 'شاحنة';
-  final _loadingDateController = TextEditingController(text: '2026/10/15');
-  String _loadingTime = '08:00 صباحاً';
+  String _vehicleType = 'HeavyTruck';
+  final _loadingDateController = TextEditingController();
+  String? _loadingTime;
   ScheduleFlexibility _flexibility = ScheduleFlexibility.plusMinus6Hours;
 
   // Section 4: Budget
-  final _minBudgetController = TextEditingController(text: '2,500');
-  final _maxBudgetController = TextEditingController(text: '4,000');
+  final _minBudgetController = TextEditingController();
+  final _maxBudgetController = TextEditingController();
   static const String _budgetCurrency = 'ريال سعودي';
   String? _budgetError;
 
@@ -81,28 +78,9 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
 
   // Validation feedback
   String? _generalValidationError;
-  bool _isPublishing = false;
 
-  static const List<String> _cities = [
-    'صنعاء',
-    'الرياض',
-    'جدة',
-    'الدمام',
-    'عدن',
-    'تعز',
-    'الحديدة',
-    'المكلا',
-    'مأرب',
-  ];
-
-  static const List<String> _vehicleTypes = [
-    'شاحنة',
-    'قاطرة',
-    'دينا',
-    'شاحنة تبريد',
-    'قلاب',
-    'صهريج',
-  ];
+  static const Map<String, String> _vehicleTypes =
+      TransportOrderDraft.vehicleTypeLabels;
 
   static const List<String> _loadingTimes = [
     '08:00 صباحاً',
@@ -114,17 +92,13 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
   @override
   void initState() {
     super.initState();
-    _originDetailAddressController = TextEditingController(
-      text: 'صنعاء — شارع الستين الجنوبي، جوار محطة الأمانة ومخازن الأمل رقم 4',
-    );
-    _destDetailAddressController = TextEditingController(
-      text: 'الرياض — المدينة الصناعية الثانية، المستودع المركزي رقم 12',
-    );
+    _originCityController = TextEditingController();
+    _destCityController = TextEditingController();
+    _originDetailAddressController = TextEditingController();
+    _destDetailAddressController = TextEditingController();
 
     final storeCargos = MerchantSimulationStore.instance.cargos;
-    _availableCargos = List.from(
-      storeCargos.isNotEmpty ? storeCargos : CargoCardItem.demoCargos,
-    );
+    _availableCargos = List.from(storeCargos);
 
     if (widget.initialCargo != null) {
       final existingIndex = _availableCargos.indexWhere(
@@ -149,6 +123,8 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
 
   @override
   void dispose() {
+    _originCityController.dispose();
+    _destCityController.dispose();
     _originDetailAddressController.dispose();
     _destDetailAddressController.dispose();
     _loadingDateController.dispose();
@@ -159,180 +135,6 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
     super.dispose();
   }
 
-  // --- Location Map Picker Sheet ---
-  Future<void> _openLocationMapPicker(bool isOrigin) async {
-    final result = await LocationMapPickerSheet.show(
-      context,
-      initialCity: isOrigin ? _originCity : _destCity,
-      initialDetail: isOrigin
-          ? _originDetailAddressController.text.trim()
-          : _destDetailAddressController.text.trim(),
-      isOrigin: isOrigin,
-    );
-    if (result != null && mounted) {
-      setState(() {
-        if (isOrigin) {
-          _originCity = result.city;
-          _originDetailAddressController.text = result.detailedAddress;
-          _originLat = result.latitude;
-          _originLng = result.longitude;
-        } else {
-          _destCity = result.city;
-          _destDetailAddressController.text = result.detailedAddress;
-          _destLat = result.latitude;
-          _destLng = result.longitude;
-        }
-      });
-    }
-  }
-
-  // --- Full Route Map Modal ---
-  void _openFullRouteMap() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        return Container(
-          height: MediaQuery.of(ctx).size.height * 0.85,
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.navyDark : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            children: [
-              Container(
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'المسار الجغرافي الكامل للرحلة',
-                      style: AppTypography.cairo(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: isDark
-                            ? AppColors.textWhite
-                            : Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(),
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.borderLight),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _RouteMapCanvasPainter(
-                            originCity: _originCity,
-                            destCity: _destCity,
-                            isDark: isDark,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 16,
-                        left: 16,
-                        right: 16,
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isDark ? AppColors.navyMedium : Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.1),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: [
-                              Column(
-                                children: [
-                                  Text(
-                                    'نقطة الانطلاق',
-                                    style: AppTypography.cairo(
-                                      fontSize: 11,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    _originCity,
-                                    style: AppTypography.cairo(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.success,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Icon(
-                                Icons.arrow_forward_rounded,
-                                color: AppColors.info,
-                              ),
-                              Column(
-                                children: [
-                                  Text(
-                                    'نقطة الوصول',
-                                    style: AppTypography.cairo(
-                                      fontSize: 11,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    _destCity,
-                                    style: AppTypography.cairo(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.error,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   // --- Add Cargo Flow (Preserves all entered data) ---
   Future<void> _openAddCargoFlow() async {
     final result = await Navigator.of(context).push<CargoCardItem>(
@@ -340,7 +142,6 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
         builder: (_) => MerchantCreateCargoScreen(
           onBack: () => Navigator.of(context).pop(),
           onSubmitCargo: (cargo) {
-            CargoCardItem.demoCargos.insert(0, cargo);
             Navigator.of(context).pop(cargo);
           },
         ),
@@ -375,6 +176,17 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
     if (_selectedCargo == null) {
       cargoErr = 'يرجى اختيار الحمولة المطلوب نقلها أو إضافة حمولة جديدة.';
       error = cargoErr;
+    }
+
+    if (_originCity.isEmpty ||
+        _destCity.isEmpty ||
+        _originDetailAddressController.text.trim().isEmpty ||
+        _destDetailAddressController.text.trim().isEmpty) {
+      error ??= 'أدخل مدينة وعنوان التحميل والتسليم.';
+    }
+
+    if (_loadingDateController.text.trim().isEmpty || _loadingTime == null) {
+      error ??= 'حدد موعد التحميل.';
     }
 
     final minBudget = double.tryParse(
@@ -414,18 +226,13 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
       destAddressDetail: _destDetailAddressController.text.trim(),
       vehicleType: _vehicleType,
       loadingDate: _loadingDateController.text.trim(),
-      loadingTime: _loadingTime,
+      loadingTime: _loadingTime ?? '',
       flexibility: _flexibility.name,
       minBudget: minBudgetText,
       maxBudget: maxBudgetText,
       expectedPrice: budgetVal,
       notes: _notesController.text.trim(),
     );
-
-    // Also notify listeners / insert into demo orders for immediate availability
-    if (!MerchantOrder.demoOrders.any((o) => o.id == draftOrder.id)) {
-      MerchantOrder.demoOrders.insert(0, draftOrder);
-    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -450,20 +257,10 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
         originLongitude: _originLng,
         destLatitude: _destLat,
         destLongitude: _destLng,
-        cargo:
-            _selectedCargo ??
-            const CargoCardItem(
-              id: 'DRAFT-CARGO',
-              name: 'مسودة حمولة',
-              category: 'بضائع عامة',
-              weight: 'غير محدد',
-              quantity: '1',
-              handlingRequirement: 'عادي',
-              status: 'مسودة',
-            ),
+        cargo: _selectedCargo,
         vehicleType: _vehicleType,
         loadingDate: _loadingDateController.text.trim(),
-        loadingTime: _loadingTime,
+        loadingTime: _loadingTime ?? '',
         flexibility: _flexibility,
         minBudget: minBudgetText,
         maxBudget: maxBudgetText,
@@ -474,8 +271,8 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
     );
   }
 
-  // --- Button 2: Publish Order Flow ---
-  Future<void> _handlePublishOrder() async {
+  // Publishing remains unavailable until the backend workflow is connected.
+  void _handlePublishOrder() {
     if (!_validateForm()) {
       _scrollController.animateTo(
         0,
@@ -485,409 +282,9 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
       return;
     }
 
-    final double maxBudgetVal =
-        double.tryParse(_maxBudgetController.text.replaceAll(',', '')) ??
-        double.tryParse(_minBudgetController.text.replaceAll(',', '')) ??
-        0.0;
-
-    final store = MerchantSimulationStore.instance;
-    if (store.walletBalance < maxBudgetVal) {
-      await _showInsufficientBalanceModal(
-        currentBalance: store.walletBalance,
-        requiredAmount: maxBudgetVal,
-      );
-      return;
-    }
-
-    // Open Screen 3: Independent Publish Target Modal Sheet
-    final targetOption = await PublishTargetModalSheet.show(context);
-    if (targetOption == null || !mounted) return;
-
-    switch (targetOption) {
-      case PublishTarget.allDrivers:
-        _executeOrderPublish(
-          broadcastScope: 'all_drivers',
-          targetDescription: 'جميع السائقين المعتمدين',
-        );
-        break;
-
-      case PublishTarget.specificDriver:
-        // Open Screen 4: Independent Select Driver Screen
-        final selectedDriver = await Navigator.of(context).push<DriverProfile>(
-          MaterialPageRoute(
-            builder: (_) => SelectDriverScreen(
-              onBack: () => Navigator.of(context).pop(),
-              onDriverSelected: (drv) => Navigator.of(context).pop(drv),
-            ),
-          ),
-        );
-
-        if (selectedDriver != null && mounted) {
-          _executeOrderPublish(
-            broadcastScope: 'driver',
-            targetDriver: selectedDriver,
-            targetDescription: 'السائق: ${selectedDriver.name}',
-          );
-        }
-        break;
-    }
-  }
-
-  void _executeOrderPublish({
-    required String broadcastScope,
-    required String targetDescription,
-    DriverProfile? targetDriver,
-  }) {
-    if (_isPublishing) return;
-    _isPublishing = true;
-
-    final double minBudgetVal =
-        double.tryParse(_minBudgetController.text.replaceAll(',', '')) ?? 0.0;
-    final double maxBudgetVal =
-        double.tryParse(_maxBudgetController.text.replaceAll(',', '')) ??
-        minBudgetVal;
-
-    final store = MerchantSimulationStore.instance;
-    // Strict re-check before publishing to avoid stale data
-    if (store.walletBalance < maxBudgetVal) {
-      _isPublishing = false;
-      _showInsufficientBalanceModal(
-        currentBalance: store.walletBalance,
-        requiredAmount: maxBudgetVal,
-      );
-      return;
-    }
-
-    final newOrder = store.createOrder(
-      cargo: _selectedCargo!,
-      originCity: _originCity,
-      destinationCity: _destCity,
-      broadcastScope: broadcastScope,
-      targetDriverName: targetDriver?.name,
-      targetDriverPhone: targetDriver?.phone,
-      vehicleType: _vehicleType,
-      expectedPrice: minBudgetVal > 0 ? minBudgetVal : null,
-      minBudget: minBudgetVal > 0 ? minBudgetVal : null,
-      maxBudget: maxBudgetVal > 0 ? maxBudgetVal : null,
-      notes: _notesController.text.trim(),
-    );
-
-    if (!MerchantOrder.demoOrders.any((o) => o.id == newOrder.id)) {
-      MerchantOrder.demoOrders.insert(0, newOrder);
-    }
-
-    _isPublishing = false;
-
-    widget.onSubmitOrder?.call(
-      TransportOrderDraft(
-        originCity: _originCity,
-        destCity: _destCity,
-        originAddressDetail: _originDetailAddressController.text.trim(),
-        destAddressDetail: _destDetailAddressController.text.trim(),
-        originLatitude: _originLat,
-        originLongitude: _originLng,
-        destLatitude: _destLat,
-        destLongitude: _destLng,
-        cargo: _selectedCargo!,
-        vehicleType: _vehicleType,
-        loadingDate: _loadingDateController.text.trim(),
-        loadingTime: _loadingTime,
-        flexibility: _flexibility,
-        minBudget: _minBudgetController.text.trim(),
-        maxBudget: _maxBudgetController.text.trim(),
-        isBudgetNegotiable: false,
-        target: broadcastScope == 'driver'
-            ? PublishTarget.specificDriver
-            : PublishTarget.allDrivers,
-        selectedDriver: targetDriver,
-        notes: _notesController.text.trim(),
-      ),
-    );
-
-    OrderPublishedModalSheet.show(
+    ScaffoldMessenger.of(
       context,
-      orderId: newOrder.id,
-      routeSummary: '$_originCity ← $_destCity',
-      targetDescription: targetDescription,
-      onReturnHome: () => widget.onOrderPublishedHome?.call(),
-      onViewOffers: () => widget.onOrderPublishedOffers?.call(),
-    );
-  }
-
-  String _formatNumber(double amount) {
-    final intVal = amount.toInt();
-    final reg = RegExp(r'\B(?=(\d{3})+(?!\d))');
-    return intVal.toString().replaceAllMapped(reg, (match) => ',');
-  }
-
-  Future<bool> _showInsufficientBalanceModal({
-    required double currentBalance,
-    required double requiredAmount,
-  }) async {
-    final deficit = requiredAmount - currentBalance;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.navyMedium : Colors.white,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24.0),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 16,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Handle
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Icon & Title
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.error.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        color: AppColors.error,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'رصيد المحفظة غير كافٍ لنشر الطلب',
-                            style: AppTypography.cairo(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? AppColors.textWhite
-                                  : AppColors.navyDark,
-                            ),
-                          ),
-                          Text(
-                            'يجب أن يغطي رصيدك الحد الأعلى للميزانية المحددة',
-                            style: AppTypography.cairo(
-                              fontSize: 11.5,
-                              color: isDark
-                                  ? Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant
-                                  : Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Financial Breakdown Box
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.navyDark
-                        : AppColors.backgroundLight,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isDark ? Colors.white12 : AppColors.borderLight,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildBalanceRow(
-                        'الرصيد الحالي في المحفظة:',
-                        '${_formatNumber(currentBalance)} ر.ي',
-                        isDark: isDark,
-                        isHighlight: false,
-                      ),
-                      const SizedBox(height: 8),
-                      _buildBalanceRow(
-                        'الحد الأعلى للميزانية المطلوبة:',
-                        '${_formatNumber(requiredAmount)} ر.ي',
-                        isDark: isDark,
-                        isHighlight: false,
-                      ),
-                      const Divider(height: 16),
-                      _buildBalanceRow(
-                        'المبلغ المطلوب إيداعه (الفرق):',
-                        '${_formatNumber(deficit > 0 ? deficit : 0)} ر.ي',
-                        isDark: isDark,
-                        isHighlight: true,
-                        highlightColor: AppColors.error,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // Button 1: Add Balance (Primary)
-                SizedBox(
-                  height: 46,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      Navigator.of(ctx).pop(true);
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => MerchantAddBalanceScreen(
-                            onClose: () => Navigator.of(context).pop(),
-                            onSuccessDone: () => Navigator.of(context).pop(),
-                          ),
-                        ),
-                      );
-                      if (mounted) {
-                        setState(() {});
-                      }
-                    },
-                    icon: const Icon(
-                      Icons.add_circle_outline_rounded,
-                      size: 20,
-                    ),
-                    label: Text(
-                      'إضافة رصيد للمحفظة الآن',
-                      style: AppTypography.cairo(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryGold,
-                      foregroundColor: AppColors.navyDark,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Button 2: Save as Draft
-                SizedBox(
-                  height: 42,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(ctx).pop(false);
-                      _handleSaveDraft();
-                    },
-                    icon: const Icon(Icons.save_outlined, size: 18),
-                    label: Text(
-                      'حفظ الطلب كمسودة والعودة لاحقاً',
-                      style: AppTypography.cairo(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark
-                          ? AppColors.textWhite
-                          : AppColors.slateMedium,
-                      side: BorderSide(
-                        color: isDark
-                            ? Colors.white24
-                            : AppColors.borderLightInput,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Button 3: Return to edit
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text(
-                    'العودة لتعديل بيانات الطلب والميزانية',
-                    style: AppTypography.cairo(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? Theme.of(context).colorScheme.onSurfaceVariant
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    return result ?? false;
-  }
-
-  Widget _buildBalanceRow(
-    String label,
-    String value, {
-    required bool isDark,
-    required bool isHighlight,
-    Color? highlightColor,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: AppTypography.cairo(
-            fontSize: 12.5,
-            fontWeight: isHighlight ? FontWeight.w800 : FontWeight.w600,
-            color: isHighlight
-                ? (highlightColor ?? AppColors.error)
-                : (isDark
-                      ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : Theme.of(context).colorScheme.onSurfaceVariant),
-          ),
-        ),
-        Text(
-          value,
-          style: AppTypography.cairo(
-            fontSize: isHighlight ? 14 : 13,
-            fontWeight: FontWeight.w800,
-            color: isHighlight
-                ? (highlightColor ?? AppColors.error)
-                : (isDark ? AppColors.textWhite : AppColors.navyDark),
-          ),
-        ),
-      ],
-    );
+    ).showSnackBar(const SnackBar(content: Text('نشر الطلب غير متاح حالياً')));
   }
 
   @override
@@ -1147,43 +544,27 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
   Widget _buildLocationsCard(bool isDark) {
     return _buildCardContainer(
       title: 'مواقع النقل',
-      subtitle: 'حدد موقع التحميل والتسليم على الخريطة',
+      subtitle: 'أدخل المدينة والعنوان بالتفصيل',
       stepNumber: 1,
       icon: Icons.location_on_rounded,
       isDark: isDark,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Origin Location Input
           _buildLocationInputField(
-            label: 'موقع التحميل *',
-            cityValue: _originCity,
+            label: 'موقع التحميل',
+            cityController: _originCityController,
             detailController: _originDetailAddressController,
             isOrigin: true,
-            onCityChanged: (val) {
-              if (val != null) setState(() => _originCity = val);
-            },
-            onPickMap: () => _openLocationMapPicker(true),
             isDark: isDark,
           ),
           const SizedBox(height: 12),
-
-          // Destination Location Input
           _buildLocationInputField(
-            label: 'موقع التسليم *',
-            cityValue: _destCity,
+            label: 'موقع التسليم',
+            cityController: _destCityController,
             detailController: _destDetailAddressController,
             isOrigin: false,
-            onCityChanged: (val) {
-              if (val != null) setState(() => _destCity = val);
-            },
-            onPickMap: () => _openLocationMapPicker(false),
             isDark: isDark,
           ),
-          const SizedBox(height: 14),
-
-          // Mini-Map Route Card matching Image 1
-          _buildMiniRouteMap(isDark),
         ],
       ),
     );
@@ -1191,15 +572,12 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
 
   Widget _buildLocationInputField({
     required String label,
-    required String cityValue,
+    required TextEditingController cityController,
     required TextEditingController detailController,
     required bool isOrigin,
-    required ValueChanged<String?> onCityChanged,
-    required VoidCallback onPickMap,
     required bool isDark,
   }) {
-    final dotColor = isOrigin ? AppColors.success : AppColors.primaryGold;
-
+    final accentColor = isOrigin ? AppColors.success : AppColors.primaryGold;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1215,381 +593,42 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: dotColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    label,
-                    style: AppTypography.cairo(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: isDark
-                          ? AppColors.textWhite
-                          : Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-              InkWell(
-                onTap: onPickMap,
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.my_location_rounded,
-                        size: 14,
-                        color: AppColors.primaryGold,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'الخريطة',
-                        style: AppTypography.cairo(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryGold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.navyMedium : Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isDark ? Colors.white12 : AppColors.borderLight,
-                    ),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: cityValue,
-                      isExpanded: true,
-                      dropdownColor: isDark
-                          ? AppColors.navyMedium
-                          : Colors.white,
-                      style: AppTypography.cairo(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? AppColors.textWhite
-                            : Theme.of(context).colorScheme.onSurface,
-                      ),
-                      items: _cities.map((city) {
-                        return DropdownMenuItem(value: city, child: Text(city));
-                      }).toList(),
-                      onChanged: onCityChanged,
-                    ),
-                  ),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: accentColor,
+                  shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(
-                flex: 3,
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.navyMedium : Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isDark ? Colors.white12 : AppColors.borderLight,
-                    ),
-                  ),
-                  child: TextField(
-                    controller: detailController,
-                    style: AppTypography.cairo(
-                      fontSize: 11.5,
-                      color: isDark
-                          ? AppColors.textWhite
-                          : Theme.of(context).colorScheme.onSurface,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      border: InputBorder.none,
-                      hintText: 'العنوان بالتفصيل أو المعلم...',
-                      hintStyle: AppTypography.cairo(
-                        fontSize: 11,
-                        color: isDark
-                            ? Theme.of(context).colorScheme.onSurfaceVariant
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
+              Text(
+                label,
+                style: AppTypography.cairo(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMiniRouteMap(bool isDark) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.navyDark : AppColors.statusNeutralBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : AppColors.borderLight,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          // Visual Map Canvas with Route & Pins
-          SizedBox(
-            height: 150,
-            width: double.infinity,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _RouteMapCanvasPainter(
-                      originCity: _originCity,
-                      destCity: _destCity,
-                      isDark: isDark,
-                    ),
-                  ),
-                ),
-
-                // Top-Left Button: عرض المسار بالكامل
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _openFullRouteMap,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (isDark ? Colors.black : Colors.white)
-                              .withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: AppColors.borderLight.withValues(alpha: 0.5),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.fullscreen_rounded,
-                              size: 14,
-                              color: AppColors.info,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'عرض المسار الكامل',
-                              style: AppTypography.cairo(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: isDark
-                                    ? AppColors.textWhite
-                                    : Theme.of(context).colorScheme.onSurface,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 10),
+          TextField(
+            controller: cityController,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: 'المدينة',
+              hintText: 'اكتب اسم المدينة',
             ),
           ),
-
-          // Distance & Duration Strip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            color: isDark ? AppColors.navyMedium : Colors.white,
-            child: Row(
-              children: [
-                // Right item: Distance
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: AppColors.info.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.alt_route_rounded,
-                          size: 14,
-                          color: AppColors.info,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'المسافة التقديرية',
-                              style: AppTypography.cairo(
-                                fontSize: 10,
-                                color: isDark
-                                    ? Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              _calculateEstimatedDistance(),
-                              style: AppTypography.cairo(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: isDark
-                                    ? AppColors.textWhite
-                                    : Theme.of(context).colorScheme.onSurface,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                Container(
-                  width: 1,
-                  height: 28,
-                  color: isDark ? Colors.white12 : AppColors.borderLight,
-                ),
-
-                // Left item: Duration
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryGold.withValues(
-                              alpha: 0.15,
-                            ),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.access_time_rounded,
-                            size: 14,
-                            color: AppColors.primaryGold,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'المدة التقديرية',
-                                style: AppTypography.cairo(
-                                  fontSize: 10,
-                                  color: isDark
-                                      ? Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              Text(
-                                _calculateEstimatedDuration(),
-                                style: AppTypography.cairo(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark
-                                      ? AppColors.textWhite
-                                      : Theme.of(context).colorScheme.onSurface,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Disclaimer Note
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0x330284C7) : AppColors.infoBg,
-              border: Border(
-                top: BorderSide(
-                  color: isDark ? Colors.white10 : AppColors.infoBg,
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  size: 13,
-                  color: AppColors.info,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'المسافة والمدة تقديرية وقد تختلف حسب الظروف الفعلية للرحلة',
-                    style: AppTypography.cairo(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.infoText,
-                    ),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 8),
+          TextField(
+            controller: detailController,
+            minLines: 2,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'العنوان بالتفصيل',
+              hintText: 'اكتب عنوان الموقع أو أقرب معلم',
             ),
           ),
         ],
@@ -1597,35 +636,6 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
     );
   }
 
-  String _calculateEstimatedDistance() {
-    if (_originCity == _destCity) return '45 كم';
-    if ((_originCity == 'صنعاء' && _destCity == 'الرياض') ||
-        (_originCity == 'الرياض' && _destCity == 'صنعاء')) {
-      return '1,850 كم';
-    }
-    if ((_originCity == 'صنعاء' && _destCity == 'عدن') ||
-        (_originCity == 'عدن' && _destCity == 'صنعاء')) {
-      return '365 كم';
-    }
-    return '1,120 كم';
-  }
-
-  String _calculateEstimatedDuration() {
-    if (_originCity == _destCity) return 'حوالي ساعة ونصف';
-    if ((_originCity == 'صنعاء' && _destCity == 'الرياض') ||
-        (_originCity == 'الرياض' && _destCity == 'صنعاء')) {
-      return 'حوالي 27 ساعة';
-    }
-    if ((_originCity == 'صنعاء' && _destCity == 'عدن') ||
-        (_originCity == 'عدن' && _destCity == 'صنعاء')) {
-      return 'حوالي 8 ساعات';
-    }
-    return 'حوالي 18 ساعة';
-  }
-
-  // =========================================================================
-  // CARD 2: الحمولة المطلوب نقلها
-  // =========================================================================
   Widget _buildCargoCard(bool isDark) {
     return _buildCardContainer(
       title: 'الحمولة المطلوب نقلها',
@@ -1965,8 +975,11 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
                                 ? AppColors.textWhite
                                 : Theme.of(context).colorScheme.onSurface,
                           ),
-                          items: _vehicleTypes.map((v) {
-                            return DropdownMenuItem(value: v, child: Text(v));
+                          items: _vehicleTypes.entries.map((entry) {
+                            return DropdownMenuItem(
+                              value: entry.key,
+                              child: Text(entry.value),
+                            );
                           }).toList(),
                           onChanged: (val) {
                             if (val != null) setState(() => _vehicleType = val);
@@ -2501,7 +1514,7 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Blue Notice Box matching Image 2
+          // Publishing is unavailable until the backend endpoint is connected.
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -2511,63 +1524,21 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
                 color: isDark ? Colors.white10 : AppColors.infoBorder,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.info_rounded,
-                      size: 16,
-                      color: AppColors.info,
+                const Icon(Icons.info_outline_rounded, color: AppColors.info),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'النشر غير متاح حالياً.',
+                    style: AppTypography.cairo(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.infoDarkBorder,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'ملاحظات مهمة',
-                      style: AppTypography.cairo(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.infoDarkBorder,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                _buildBulletPoint(
-                  'سيتم نشر الطلب على الجهات التي تختارها لاحقاً.',
-                ),
-                _buildBulletPoint(
-                  'لن يتم التواصل مع السائق أو مكاتب النقل إلا بعد الدفع وتأكيد الإسناد.',
-                ),
-                _buildBulletPoint(
-                  'يمكنك متابعة الطلب والعروض من خلال شاشة طلباتي.',
+                  ),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBulletPoint(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '• ',
-            style: TextStyle(color: AppColors.info, fontSize: 13),
-          ),
-          Expanded(
-            child: Text(
-              text,
-              style: AppTypography.cairo(
-                fontSize: 11,
-                height: 1.4,
-                color: AppColors.infoText,
-              ),
             ),
           ),
         ],
@@ -2733,157 +1704,5 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
         ],
       ),
     );
-  }
-}
-
-/// Custom Canvas Painter rendering real geographical territory, Arabian peninsula outline & route polyline
-class _RouteMapCanvasPainter extends CustomPainter {
-  final String originCity;
-  final String destCity;
-  final bool isDark;
-
-  _RouteMapCanvasPainter({
-    required this.originCity,
-    required this.destCity,
-    required this.isDark,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 1. Water Background (Red Sea / Arabian Gulf)
-    final waterPaint = Paint()
-      ..color = isDark ? AppColors.backgroundDark : AppColors.infoBg;
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), waterPaint);
-
-    // 2. Arabian Peninsula Landmass Outline
-    final landPaint = Paint()
-      ..color = isDark ? AppColors.navyMedium : AppColors.goldLight
-      ..style = PaintingStyle.fill;
-
-    final landPath = Path();
-    // Simplified coastal outline resembling the Arabian peninsula / Red sea & Gulf
-    landPath.moveTo(size.width * 0.15, size.height);
-    landPath.lineTo(size.width * 0.35, size.height * 0.70); // Yemen coast
-    landPath.lineTo(size.width * 0.45, size.height * 0.45); // Red Sea coast
-    landPath.lineTo(size.width * 0.55, size.height * 0.15); // Hejaz
-    landPath.lineTo(size.width * 0.85, 0); // North
-    landPath.lineTo(size.width, 0);
-    landPath.lineTo(size.width, size.height);
-    landPath.close();
-
-    canvas.drawPath(landPath, landPaint);
-
-    // Grid lines for geospatial feel
-    final gridPaint = Paint()
-      ..color = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04)
-      ..strokeWidth = 1.0;
-    for (double x = 0; x < size.width; x += 30) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
-    }
-    for (double y = 0; y < size.height; y += 30) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    // 3. Origin & Destination Positions
-    // In geography: Sana'a is south (lower), Riyadh is north-east (higher)
-    final originPos = Offset(size.width * 0.38, size.height * 0.78);
-    final destPos = Offset(size.width * 0.68, size.height * 0.32);
-
-    // 4. Curved Polyline Route
-    final routePaint = Paint()
-      ..color = AppColors.info
-      ..strokeWidth = 3.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final routePath = Path();
-    routePath.moveTo(originPos.dx, originPos.dy);
-    // Realistic curve through highways
-    routePath.cubicTo(
-      originPos.dx + (destPos.dx - originPos.dx) * 0.25,
-      originPos.dy - 10,
-      originPos.dx + (destPos.dx - originPos.dx) * 0.60,
-      destPos.dy + 25,
-      destPos.dx,
-      destPos.dy,
-    );
-
-    canvas.drawPath(routePath, routePaint);
-
-    // Route Glow
-    final glowPaint = Paint()
-      ..color = AppColors.info.withValues(alpha: 0.25)
-      ..strokeWidth = 7.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(routePath, glowPaint);
-
-    // 5. Origin Marker (Green with halo)
-    final greenHalo = Paint()
-      ..color = AppColors.success.withValues(alpha: 0.25)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(originPos, 10, greenHalo);
-
-    final greenPin = Paint()
-      ..color = AppColors.success
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(originPos, 5, greenPin);
-
-    // 6. Destination Marker (Orange pin with halo)
-    final destinationHalo = Paint()
-      ..color = AppColors.primaryGold.withValues(alpha: 0.25)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(destPos, 12, destinationHalo);
-
-    final destinationPin = Paint()
-      ..color = AppColors.primaryGold
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(destPos, 6, destinationPin);
-
-    // 7. Text labels for Origin and Dest
-    final originTextPainter = TextPainter(
-      text: TextSpan(
-        text: originCity,
-        style: AppTypography.cairo(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: isDark ? Colors.white : AppColors.navyDark,
-          backgroundColor: (isDark ? Colors.black : Colors.white).withValues(
-            alpha: 0.75,
-          ),
-        ),
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout();
-    originTextPainter.paint(
-      canvas,
-      Offset(originPos.dx - (originTextPainter.width / 2), originPos.dy + 12),
-    );
-
-    final destTextPainter = TextPainter(
-      text: TextSpan(
-        text: destCity,
-        style: AppTypography.cairo(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: isDark ? Colors.white : AppColors.navyDark,
-          backgroundColor: (isDark ? Colors.black : Colors.white).withValues(
-            alpha: 0.75,
-          ),
-        ),
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout();
-    destTextPainter.paint(
-      canvas,
-      Offset(destPos.dx - (destTextPainter.width / 2), destPos.dy - 22),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RouteMapCanvasPainter oldDelegate) {
-    return oldDelegate.originCity != originCity ||
-        oldDelegate.destCity != destCity ||
-        oldDelegate.isDark != isDark;
   }
 }
