@@ -1,21 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/responsive/breakpoints.dart';
+import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_dimensions.dart';
-import '../../../auth/domain/models/auth_simulation_store.dart';
-import '../../../auth/domain/models/auth_user.dart';
+import '../../../auth/data/models/profile_dtos.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/data/repositories/profile_repository.dart';
 
-/// Screen: "بيانات الناقلة" (Driver Vehicle Verification Screen - Step 3).
-/// Matches Prompt 04 specifications while preserving full compatibility:
-/// - Header with "بيانات الناقلة" and "بيانات مركبتك"
-/// - Subtitle: «أدخل بيانات الناقلة التي ستستخدمها لتقديم خدمات النقل عبر حمولة.»
-/// - Section 1: بيانات المركبة الأساسية (نوع المركبة, فئة, ماركة, موديل, سنة, لوحة, لون)
-/// - Section 2: قدرات المركبة (حمولة قصوى, وحدة القياس, نوع الهيكل, سعة المركبة)
-/// - Section 3: صور ومستندات المركبة (4 صور مع إمكانية التعديل والحذف)
-/// - Section 4: معلومات الخدمة ونطاق العمل (أنواع الحمولات, مناطق الخدمة, ملاحظات تشغيلية)
-/// - Actions: "إرسال طلب التوثيق" (يحول الحالة إلى pending_review) و "تخطي الآن" (يحول إلى unverified)
+/// Driver transport unit registration, backed by the encrypted profile draft
+/// and UserManagement APIs.
 class DriverVehicleVerificationScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onSkip;
@@ -35,161 +30,371 @@ class DriverVehicleVerificationScreen extends StatefulWidget {
 
 class _DriverVehicleVerificationScreenState
     extends State<DriverVehicleVerificationScreen> {
-  final _formKey = GlobalKey<FormState>();
+  static const Map<String, String> _vehicleLabels = {
+    'Tractor': 'قاطرة',
+    'TractorWithTrailer': 'قاطرة مع مقطورة',
+    'HeavyTruck': 'شاحنة نقل ثقيل',
+    'DumpTruck': 'شاحنة قلاب',
+    'RefrigeratedTruck': 'شاحنة مبردة (براد)',
+    'Dyna': 'دينا',
+    'TankerTruck': 'شاحنة صهريجية (تانكر)',
+    'HeavyEquipmentTransportTruck': 'شاحنة نقل معدات ثقيلة',
+  };
 
-  // Basic vehicle controllers
-  late final TextEditingController _categoryController;
-  late final TextEditingController _brandController;
-  late final TextEditingController _modelController;
-  late final TextEditingController _yearController;
-  late final TextEditingController _plateNumberController;
-  late final TextEditingController _colorController;
-
-  // Capability controllers
-  late final TextEditingController _maxCapacityController;
-  late final TextEditingController _volumeController;
-
-  // Service & Operational Info controllers (Prompt 04 section 6.d)
-  late final TextEditingController _cargoTypesController;
-  late final TextEditingController _serviceAreasController;
-  late final TextEditingController _operatingNotesController;
-
-  String _vehicleType = 'شاحنة نقل';
-  final List<String> _vehicleTypes = [
-    'شاحنة نقل',
-    'قاطرة مع مقطورة',
-    'دينا',
-    'شاحنة تبريد',
-    'قلاب',
-    'ناقلة أخرى',
-    'شاحنة تبريد (براد)',
-    'قاطرة سطحة',
-    'شاحنة صهريج (تانكر)',
-  ];
-
-  String _capacityUnit = 'طن';
-  final List<String> _capacityUnits = ['طن', 'كيلوغرام'];
-
-  String _bodyType = 'صندوق مغلق';
-  final List<String> _bodyTypes = [
+  static const List<String> _bodyTypes = [
     'صندوق مغلق',
     'صندوق مفتوح (جوانب)',
-    'سطحة بدون جوانب',
-    'براد تبريد وتجميد',
+    'سطحة مكشوفة',
+    'براد (تبريد وتجميد)',
     'صهريج سوائل',
+    'ناقلة معدات وآليات ثقيلة',
+    'ناقلة حاويات',
+    'قلاب',
+    'هيكل مخصص آخر',
   ];
 
-  // 4 Photo States matching Screenshot
-  String? _frontPhotoPath = 'assets/images/vehicle_front_preview.jpg';
-  String? _backPhotoPath = 'assets/images/vehicle_back_preview.jpg';
-  String? _sidePhotoPath = 'assets/images/vehicle_side_preview.jpg';
-  String? _platePhotoPath = 'assets/images/vehicle_plate_preview.jpg';
+  static const Map<String, String> _fieldLabels = {
+    'maximumCapacityKg': 'الحمولة القصوى (كجم)',
+    'volumeM3': 'السعة الحجمية (م³) — اختياري',
+    'unit.manufacturer': 'الماركة',
+    'unit.model': 'الموديل',
+    'unit.year': 'سنة الصنع',
+    'unit.plateNumber': 'رقم اللوحة',
+    'unit.chassisNumber': 'رقم الهيكل (الشاصي)',
+    'unit.color': 'اللون',
+    'unit.bodyType': 'نوع الهيكل',
+    'unit.registrationCardNumber': 'رقم كرت التسجيل',
+    'unit.registrationIssueDate': 'تاريخ إصدار كرت التسجيل',
+    'unit.registrationExpiryDate': 'تاريخ انتهاء كرت التسجيل — إن وجد',
+    'unit.registrationIssuingAuthority': 'جهة إصدار كرت التسجيل',
+    'trailer.trailerType': 'نوع المقطورة',
+    'trailer.manufacturer': 'ماركة المقطورة — اختياري',
+    'trailer.model': 'موديل المقطورة — اختياري',
+    'trailer.year': 'سنة صنع المقطورة',
+    'trailer.plateNumber': 'رقم لوحة المقطورة',
+    'trailer.chassisNumber': 'رقم هيكل المقطورة',
+    'trailer.color': 'لون المقطورة — اختياري',
+    'trailer.bodyType': 'نوع هيكل المقطورة',
+    'trailer.registrationCardNumber': 'رقم كرت تسجيل المقطورة',
+    'trailer.registrationIssueDate': 'تاريخ إصدار كرت المقطورة',
+    'trailer.registrationExpiryDate': 'تاريخ انتهاء كرت المقطورة — إن وجد',
+    'trailer.registrationIssuingAuthority': 'جهة إصدار كرت المقطورة',
+  };
 
-  bool _isSubmitting = false;
+  static const List<String> _unitFields = [
+    'unit.manufacturer',
+    'unit.model',
+    'unit.year',
+    'unit.plateNumber',
+    'unit.chassisNumber',
+    'unit.color',
+    'unit.bodyType',
+    'unit.registrationCardNumber',
+    'unit.registrationIssueDate',
+    'unit.registrationExpiryDate',
+    'unit.registrationIssuingAuthority',
+  ];
+  static const List<String> _trailerFields = [
+    'trailer.trailerType',
+    'trailer.manufacturer',
+    'trailer.model',
+    'trailer.year',
+    'trailer.plateNumber',
+    'trailer.chassisNumber',
+    'trailer.color',
+    'trailer.bodyType',
+    'trailer.registrationCardNumber',
+    'trailer.registrationIssueDate',
+    'trailer.registrationExpiryDate',
+    'trailer.registrationIssuingAuthority',
+  ];
+  static const List<String> _documentSuffixes = [
+    'Front',
+    'Back',
+    'Side',
+    'Plate',
+    'RegistrationFront',
+    'RegistrationBack',
+    'Ownership',
+  ];
+
+  final _formKey = GlobalKey<FormState>();
+  final Map<String, TextEditingController> _controllers = {
+    for (final key in [
+      'maximumCapacityKg',
+      'volumeM3',
+      ..._unitFields,
+      ..._trailerFields,
+    ])
+      key: TextEditingController(),
+  };
+  final Map<String, String?> _documentIds = {};
+  ProfileDraftDto? _draft;
+  ProfileVerificationStatusDto? _verification;
+  String? _vehicleType;
+  String? _error;
+  bool _loading = true;
+  bool _saving = false;
+
+  bool get _hasTrailer => _vehicleType == 'TractorWithTrailer';
+  bool get _isClarification => _verification?.isClarificationRequested == true;
+  bool get _canEdit => _verification?.canEdit ?? true;
+  List<String> get _targetFields => _verification?.targetedFields ?? const [];
+  List<String> get _targetDocuments =>
+      _verification?.targetedDocuments ?? const [];
 
   @override
   void initState() {
     super.initState();
-    final store = AuthSimulationStore.instance;
-    final currentUser = store.currentUser ?? store.pendingRegistrationUser;
-    final savedVehicle = currentUser?.driverData?.vehicleData;
-
-    _categoryController = TextEditingController(
-      text: savedVehicle?.category ?? 'نقل ثقيل',
-    );
-    _brandController = TextEditingController(
-      text: savedVehicle?.manufacturer ?? 'مرسيدس',
-    );
-    _modelController = TextEditingController(
-      text: savedVehicle?.model ?? 'أكتروس',
-    );
-    _yearController = TextEditingController(text: savedVehicle?.year ?? '2023');
-    _plateNumberController = TextEditingController(
-      text: savedVehicle?.plateNumber ?? '7198 د ح ي',
-    );
-    _colorController = TextEditingController(
-      text: savedVehicle?.color ?? 'أبيض',
-    );
-
-    _maxCapacityController = TextEditingController(
-      text: savedVehicle?.maxCapacity ?? '25',
-    );
-    _volumeController = TextEditingController(
-      text: savedVehicle?.volume ?? '65 م³',
-    );
-
-    _cargoTypesController = TextEditingController(
-      text: savedVehicle != null && savedVehicle.cargoTypes.isNotEmpty
-          ? savedVehicle.cargoTypes.join('، ')
-          : 'بضائع عامة، مواد بناء، أثاث ومعدات',
-    );
-    _serviceAreasController = TextEditingController(
-      text: savedVehicle != null && savedVehicle.serviceAreas.isNotEmpty
-          ? savedVehicle.serviceAreas.join('، ')
-          : 'صنعاء، عدن، تعز، الحديدة، مأرب، كافة المحافظات',
-    );
-    _operatingNotesController = TextEditingController(
-      text:
-          savedVehicle?.operatingNotes ??
-          'جاهز للنقل بين المحافظات مع الالتزام التام بالمواعيد وتأمين الحمولة',
-    );
-
-    if (savedVehicle != null) {
-      if (_vehicleTypes.contains(savedVehicle.vehicleType)) {
-        _vehicleType = savedVehicle.vehicleType;
-      }
-      if (_bodyTypes.contains(savedVehicle.bodyType)) {
-        _bodyType = savedVehicle.bodyType;
-      }
-      if (savedVehicle.frontPhotoPath != null) {
-        _frontPhotoPath = savedVehicle.frontPhotoPath;
-      }
-      if (savedVehicle.backPhotoPath != null) {
-        _backPhotoPath = savedVehicle.backPhotoPath;
-      }
-      if (savedVehicle.sidePhotoPath != null) {
-        _sidePhotoPath = savedVehicle.sidePhotoPath;
-      }
-      if (savedVehicle.platePhotoPath != null) {
-        _platePhotoPath = savedVehicle.platePhotoPath;
-      }
-    }
+    _loadDraft();
   }
 
   @override
   void dispose() {
-    _categoryController.dispose();
-    _brandController.dispose();
-    _modelController.dispose();
-    _yearController.dispose();
-    _plateNumberController.dispose();
-    _colorController.dispose();
-    _maxCapacityController.dispose();
-    _volumeController.dispose();
-    _cargoTypesController.dispose();
-    _serviceAreasController.dispose();
-    _operatingNotesController.dispose();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  void _handlePhotoUploadOrChange(String target) {
-    showModalBottomSheet(
+  Future<void> _loadDraft() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final repository = ProfileRepository.instance;
+      final draft = await repository.getMyDraft(forceRefresh: true);
+      ProfileVerificationStatusDto? status;
+      try {
+        status = await repository.getVerificationStatus();
+      } catch (_) {
+        // The draft is still editable when no verification exists yet.
+      }
+      if (!mounted) return;
+      final vehicle = draft.vehicleData;
+      setState(() {
+        _draft = draft;
+        _verification = status;
+        _vehicleType = vehicle?.vehicleType;
+        _controllers['maximumCapacityKg']!.text =
+            vehicle?.maximumCapacityKg?.toString() ?? '';
+        _controllers['volumeM3']!.text = vehicle?.volumeM3?.toString() ?? '';
+        _applyUnit('unit', vehicle?.unit);
+        _applyUnit('trailer', vehicle?.trailer);
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'تعذر تحميل بيانات المركبة. تحقق من الاتصال وأعد المحاولة.';
+      });
+    }
+  }
+
+  void _applyUnit(String prefix, DriverTransportUnitDataDto? unit) {
+    if (unit == null) return;
+    final values = <String, Object?>{
+      'trailerType': unit.trailerType,
+      'manufacturer': unit.manufacturer,
+      'model': unit.model,
+      'year': unit.year,
+      'plateNumber': unit.plateNumber,
+      'chassisNumber': unit.chassisNumber,
+      'color': unit.color,
+      'bodyType': unit.bodyType,
+      'registrationCardNumber': unit.registrationCardNumber,
+      'registrationIssueDate': unit.registrationIssueDate,
+      'registrationExpiryDate': unit.registrationExpiryDate,
+      'registrationIssuingAuthority': unit.registrationIssuingAuthority,
+    };
+    for (final entry in values.entries) {
+      final key = '$prefix.${entry.key}';
+      if (_controllers[key] != null) {
+        _controllers[key]!.text = entry.value?.toString() ?? '';
+      }
+    }
+    final documentValues = <String, String?>{
+      'Front': unit.frontDocumentId,
+      'Back': unit.backDocumentId,
+      'Side': unit.sideDocumentId,
+      'Plate': unit.plateDocumentId,
+      'RegistrationFront': unit.registrationFrontDocumentId,
+      'RegistrationBack': unit.registrationBackDocumentId,
+      'Ownership': unit.ownershipDocumentId,
+    };
+    for (final entry in documentValues.entries) {
+      _documentIds['$prefix.${entry.key}'] = entry.value;
+    }
+  }
+
+  bool _isTarget(String path) {
+    if (!_isClarification) return true;
+    final normalized = path.toLowerCase().replaceAll('_', '').replaceAll('.', '');
+    return _targetFields.any((field) =>
+        field.toLowerCase().replaceAll('_', '').replaceAll('.', '').endsWith(normalized));
+  }
+
+  bool _isDocumentTarget(String documentType, String fieldPath) {
+    if (!_isClarification) return true;
+    return _targetDocuments.any((item) =>
+            item.toLowerCase() == documentType.toLowerCase()) ||
+        _isTarget(fieldPath);
+  }
+
+  bool _showComponent(String component) {
+    if (!_isClarification) return true;
+    final targets = [
+      ..._targetFields,
+      ..._targetDocuments,
+    ].map((value) => value.toLowerCase()).toList();
+    final hasTrailerTarget = targets.any((value) => value.contains('trailer'));
+    final hasUnitTarget = targets.any((value) =>
+        value.contains('unit') || value.contains('tractor') || value.contains('vehicle'));
+    if (component == 'trailer') return hasTrailerTarget;
+    return hasUnitTarget && !hasTrailerTarget;
+  }
+
+  Future<bool> _saveDraft() async {
+    final current = _draft ?? await ProfileRepository.instance.getMyDraft();
+    final outcome = await ProfileRepository.instance.saveDraft(
+      current.copyWith(
+        vehicleData: _buildVehicleData(),
+      ),
+    );
+    if (outcome.state == ProfileDraftSaveState.synced) {
+      _draft = outcome.draft;
+      return true;
+    }
+    if (outcome.state == ProfileDraftSaveState.savedLocally) {
+      setState(() => _error = 'حُفظت المسودة على هذا الجهاز، وتعذرت مزامنتها. أعد المحاولة عند توفر الاتصال.');
+      return false;
+    }
+    if (!mounted) return false;
+    final keepLocal = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('تعارض في المسودة', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
+        content: Text('توجد نسخة أحدث على الخادم. اختر النسخة التي تريد متابعتها.', style: AppTypography.cairo()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('تحميل الأحدث', style: AppTypography.cairo()),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('الاحتفاظ بتعديلاتي', style: AppTypography.cairo()),
+          ),
+        ],
+      ),
+    );
+    if (keepLocal == null) return false;
+    if (!keepLocal) {
+      _draft = await ProfileRepository.instance.reloadLatestDraft();
+      await _loadDraft();
+      return false;
+    }
+    final rebased = await ProfileRepository.instance.keepLocalDraft();
+    final retry = await ProfileRepository.instance.saveDraft(
+      rebased.copyWith(vehicleData: _buildVehicleData()),
+    );
+    if (retry.state == ProfileDraftSaveState.synced) {
+      _draft = retry.draft;
+      return true;
+    }
+    setState(() => _error = 'تعذرت مزامنة تعديلاتك. أعد المحاولة.');
+    return false;
+  }
+
+  DriverVehicleDataDto _buildVehicleData() {
+    final trailer = _hasTrailer ? _buildUnit('trailer') : null;
+    return DriverVehicleDataDto(
+      vehicleType: _vehicleType,
+      maximumCapacityKg: double.tryParse(_controllers['maximumCapacityKg']!.text.trim()),
+      volumeM3: double.tryParse(_controllers['volumeM3']!.text.trim()),
+      unit: _buildUnit('unit'),
+      trailer: trailer,
+    );
+  }
+
+  DriverTransportUnitDataDto _buildUnit(String prefix) {
+    String? text(String name) {
+      final value = _controllers['$prefix.$name']!.text.trim();
+      return value.isEmpty ? null : value;
+    }
+
+    String? document(String suffix) => _documentIds['$prefix.$suffix'];
+
+    final bodyType = text('bodyType');
+    return DriverTransportUnitDataDto(
+      trailerType: prefix == 'trailer' ? text('trailerType') : null,
+      manufacturer: text('manufacturer'),
+      model: text('model'),
+      year: int.tryParse(text('year') ?? ''),
+      plateNumber: text('plateNumber'),
+      chassisNumber: text('chassisNumber'),
+      color: text('color'),
+      bodyType: bodyType,
+      registrationCardNumber: text('registrationCardNumber'),
+      registrationIssueDate: text('registrationIssueDate'),
+      registrationExpiryDate: text('registrationExpiryDate'),
+      registrationIssuingAuthority: text('registrationIssuingAuthority'),
+      frontDocumentId: document('Front'),
+      backDocumentId: document('Back'),
+      sideDocumentId: document('Side'),
+      plateDocumentId: document('Plate'),
+      registrationFrontDocumentId: document('RegistrationFront'),
+      registrationBackDocumentId: document('RegistrationBack'),
+      ownershipDocumentId: document('Ownership'),
+    );
+  }
+
+  String _unitPrefix() => _vehicleType == 'Tractor' || _hasTrailer ? 'Tractor' : 'Vehicle';
+
+  Future<void> _pickUnitDate(String path) async {
+    if (!_canEdit) return;
+    final controller = _controllers[path]!;
+    final now = DateTime.now();
+    final parsed = DateTime.tryParse(controller.text.trim());
+    final initialDate = (parsed != null &&
+            !parsed.isBefore(DateTime(1990)) &&
+            !parsed.isAfter(DateTime(2060)))
+        ? parsed
+        : now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(1990),
+      lastDate: DateTime(2060),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        final m = picked.month.toString().padLeft(2, '0');
+        final d = picked.day.toString().padLeft(2, '0');
+        controller.text = '${picked.year}-$m-$d';
+      });
+    }
+  }
+
+  Future<void> _uploadDocument(String component, String suffix) async {
+    if (!_canEdit) return;
+    final source = await showModalBottomSheet<ImageSource>(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
       ),
-      builder: (ctx) {
-        return SafeArea(
+      builder: (ctx) => SafeArea(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: 20.0,
-              horizontal: 24.0,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 24.0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'اختيار صورة المركبة',
+                  'اختيار مصدر الصورة',
                   style: AppTypography.cairo(
                     fontSize: 16.0,
                     fontWeight: FontWeight.bold,
@@ -205,10 +410,7 @@ class _DriverVehicleVerificationScreenState
                     'التقاط بالكاميرا الآن',
                     style: AppTypography.cairo(fontWeight: FontWeight.w600),
                   ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
-                  },
+                  onTap: () => Navigator.pop(ctx, ImageSource.camera),
                 ),
                 ListTile(
                   leading: const Icon(
@@ -219,973 +421,455 @@ class _DriverVehicleVerificationScreenState
                     'اختيار من ألبوم الصور',
                     style: AppTypography.cairo(fontWeight: FontWeight.w600),
                   ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
-                  },
+                  onTap: () => Navigator.pop(ctx, ImageSource.gallery),
                 ),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  void _simulatePhotoSelect(String target) {
-    setState(() {
-      if (target == 'front') {
-        _frontPhotoPath = 'assets/images/vehicle_front_preview.jpg';
-      } else if (target == 'back') {
-        _backPhotoPath = 'assets/images/vehicle_back_preview.jpg';
-      } else if (target == 'side') {
-        _sidePhotoPath = 'assets/images/vehicle_side_preview.jpg';
-      } else if (target == 'plate') {
-        _platePhotoPath = 'assets/images/vehicle_plate_preview.jpg';
-      }
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم تحديث الصورة بنجاح', style: AppTypography.cairo()),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
+        ),
       ),
     );
+    if (source == null || !mounted) return;
+
+    final picker = ImagePicker();
+    try {
+      final file = await picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final prefix = component == 'trailer' ? 'Trailer' : _unitPrefix();
+      final documentType = '$prefix$suffix';
+      final fileName = file.name.trim().isEmpty
+          ? '${documentType.toLowerCase()}.jpg'
+          : file.name;
+      final document = await ProfileRepository.instance.uploadDocument(
+        documentType: documentType,
+        fileBytes: await file.readAsBytes(),
+        fileName: fileName,
+      );
+      if (!mounted) return;
+      setState(() {
+        _documentIds['$component.$suffix'] = document.id;
+        _draft = ProfileRepository.instance.cachedDraft ?? _draft;
+        _error = null;
+      });
+    } on PlatformException {
+      if (!mounted) return;
+      setState(
+        () => _error =
+            'تعذر فتح الكاميرا أو معرض الصور. يرجى منح الإذن من إعدادات الجهاز.',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'تعذر رفع المستند. تحقق من الاتصال ثم أعد المحاولة.');
+    }
   }
 
-  void _submitVerification() {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
+  bool _validate() {
+    if (_vehicleType == null) {
+      setState(() => _error = 'اختر نوع المركبة.');
+      return false;
+    }
+    if (!_formKey.currentState!.validate()) return false;
+    final components = <String>[
+      if (!_isClarification || _showComponent('unit')) 'unit',
+      if (_hasTrailer && (!_isClarification || _showComponent('trailer'))) 'trailer',
+    ];
+    for (final component in components) {
+      final suffixes = ['Front', 'Back', 'Side', 'Plate', 'RegistrationFront', 'RegistrationBack'];
+      for (final suffix in suffixes) {
+        if (_documentIds['$component.$suffix'] == null) {
+          setState(() => _error = 'أرفق صور المركبة وكرت التسجيل المطلوبة لكل جزء.');
+          return false;
+        }
+      }
+    }
+    return true;
+  }
 
-    final store = AuthSimulationStore.instance;
-    final user = store.currentUser ?? store.pendingRegistrationUser;
-    final userId = user?.id ?? 'USR-DRIVER-01';
-
-    final cargoList = _cargoTypesController.text
-        .split(RegExp(r'[,،]'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-    final areasList = _serviceAreasController.text
-        .split(RegExp(r'[,،]'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-
-    final vehicleData = DriverVehicleData(
-      vehicleType: _vehicleType,
-      category: _categoryController.text.trim(),
-      manufacturer: _brandController.text.trim(),
-      model: _modelController.text.trim(),
-      year: _yearController.text.trim(),
-      plateNumber: _plateNumberController.text.trim(),
-      color: _colorController.text.trim(),
-      maxCapacity: _maxCapacityController.text.trim(),
-      bodyType: _bodyType,
-      volume: _volumeController.text.trim(),
-      frontPhotoPath: _frontPhotoPath,
-      backPhotoPath: _backPhotoPath,
-      sidePhotoPath: _sidePhotoPath,
-      platePhotoPath: _platePhotoPath,
-      cargoTypes: cargoList.isNotEmpty ? cargoList : const ['بضائع عامة'],
-      serviceAreas: areasList.isNotEmpty ? areasList : const ['كافة المحافظات'],
-      operatingNotes: _operatingNotesController.text.trim(),
-    );
-
-    // Save partial vehicle progress
-    store.saveDriverProgress(userId: userId, vehicleData: vehicleData);
-
-    // Gather overall driver verification data
-    final existingDriverData = user?.driverData;
-    final completeDriverData = DriverVerificationData(
-      identityData: existingDriverData?.identityData,
-      licenseData: existingDriverData?.licenseData,
-      vehicleData: vehicleData,
-      submittedAt: DateTime.now(),
-    );
-
-    // Submit to store -> switches status to pendingReview
-    store.submitDriverVerification(
-      userId: userId,
-      driverData: completeDriverData,
-    );
-
-    Future.delayed(const Duration(milliseconds: 600), () {
+  Future<void> _submitVerification() async {
+    if (_saving || !_validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      if (!await _saveDraft()) {
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+      final status = await ProfileRepository.instance.submitVerification();
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
+      );
+      if (profile != null) {
+        AuthRepository.instance.syncStoreFromProfile(profile);
+      }
       if (!mounted) return;
-      setState(() => _isSubmitting = false);
-
-      showDialog(
+      setState(() {
+        _saving = false;
+        _verification = status;
+      });
+      await showDialog<void>(
         context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20.0),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10.0),
-              Container(
-                width: 64.0,
-                height: 64.0,
-                decoration: const BoxDecoration(
-                  color: AppColors.successBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.verified_rounded,
-                  color: AppColors.successDark,
-                  size: 40.0,
-                ),
-              ),
-              const SizedBox(height: 18.0),
-              Text(
-                'تم توثيق بيانات السائق والمركبة بنجاح ✓',
-                style: AppTypography.cairo(
-                  fontSize: 18.0,
-                  fontWeight: FontWeight.w800,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8.0),
-              Text(
-                'تم إرسال طلب التوثيق والناقلة بنجاح، والطلب الآن قيد المراجعة والتدقيق بواسطة فريق المنصة.',
-                style: AppTypography.cairo(
-                  fontSize: 13.0,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24.0),
-              SizedBox(
-                width: double.infinity,
-                height: 46.0,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    widget.onVerificationComplete?.call(true);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryGold,
-                    foregroundColor: AppColors.navyDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.0),
-                    ),
-                  ),
-                  child: Text(
-                    'متابعة إلى الرئيسية',
-                    style: AppTypography.cairo(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        builder: (dialogContext) => AlertDialog(
+          title: Text(status.isSubmitted ? 'تم إرسال الطلب' : 'تم استلام الطلب', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
+          content: Text(status.publicNotes?.trim().isNotEmpty == true
+              ? status.publicNotes!
+              : 'حُفظت حالة طلبك لدى فريق المراجعة.', style: AppTypography.cairo()),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('متابعة', style: AppTypography.cairo()),
+            ),
+          ],
         ),
       );
-    });
+      widget.onVerificationComplete?.call(status.isSubmitted || status.isApproved);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'تعذر إرسال الطلب. تحقق من البيانات والاتصال ثم أعد المحاولة.';
+      });
+    }
   }
 
-  void _handleSkip() {
-    final store = AuthSimulationStore.instance;
-    final user = store.currentUser ?? store.pendingRegistrationUser;
-    final userId = user?.id ?? 'USR-DRIVER-01';
-
-    final cargoList = _cargoTypesController.text
-        .split(RegExp(r'[,،]'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-    final areasList = _serviceAreasController.text
-        .split(RegExp(r'[,،]'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-
-    final vehicleData = DriverVehicleData(
-      vehicleType: _vehicleType,
-      category: _categoryController.text.trim(),
-      manufacturer: _brandController.text.trim(),
-      model: _modelController.text.trim(),
-      year: _yearController.text.trim(),
-      plateNumber: _plateNumberController.text.trim(),
-      color: _colorController.text.trim(),
-      maxCapacity: _maxCapacityController.text.trim(),
-      bodyType: _bodyType,
-      volume: _volumeController.text.trim(),
-      frontPhotoPath: _frontPhotoPath,
-      backPhotoPath: _backPhotoPath,
-      sidePhotoPath: _sidePhotoPath,
-      platePhotoPath: _platePhotoPath,
-      cargoTypes: cargoList.isNotEmpty ? cargoList : const ['بضائع عامة'],
-      serviceAreas: areasList.isNotEmpty ? areasList : const ['كافة المحافظات'],
-      operatingNotes: _operatingNotesController.text.trim(),
-    );
-
-    store.saveDriverProgress(userId: userId, vehicleData: vehicleData);
-    store.skipDriverVerification(userId);
-
-    if (widget.onSkip != null) {
-      widget.onSkip!();
-    } else {
-      Navigator.maybePop(context);
-    }
+  Future<void> _skip() async {
+    try {
+      await _saveDraft();
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
+      );
+      if (profile != null) {
+        AuthRepository.instance.syncStoreFromProfile(profile);
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    widget.onSkip?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: isDark
-            ? AppColors.navyDark
-            : AppColors.backgroundLight,
+        backgroundColor: isDark ? AppColors.navyDark : const Color(0xFFF7F8FA),
         appBar: AppBar(
-          backgroundColor: isDark ? AppColors.navyDark : Colors.white,
-          elevation: 0.5,
-          leading: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: InkWell(
-              onTap: widget.onBack ?? () => Navigator.maybePop(context),
-              borderRadius: BorderRadius.circular(10.0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.navyMedium
-                      : AppColors.statusNeutralBg,
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
-                child: Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: isDark ? AppColors.textWhite : AppColors.navyDark,
-                  size: 16.0,
-                ),
-              ),
-            ),
-          ),
-          title: Text(
-            'بيانات مركبتك',
-            style: AppTypography.cairo(
-              fontSize: 18.0,
-              fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.textWhite : AppColors.navyDark,
-            ),
-          ),
+          title: Text('بيانات المركبة', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
           centerTitle: true,
+          leading: IconButton(
+            onPressed: widget.onBack ?? () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_forward_rounded),
+          ),
         ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppBreakpoints.compactMax,
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null && _draft == null
+                ? _loadError()
+                : _buildForm(isDark),
+      ),
+    );
+  }
+
+  Widget _loadError() => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error ?? '', textAlign: TextAlign.center, style: AppTypography.cairo()),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _loadDraft,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text('إعادة المحاولة', style: AppTypography.cairo()),
               ),
-              child: Column(
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildForm(bool isDark) {
+    final isCombo = _hasTrailer;
+    final showUnit = _showComponent('unit');
+    final showTrailer = isCombo && _showComponent('trailer');
+    return SafeArea(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
                 children: [
-                  Expanded(
-                    child: RawScrollbar(
-                      thumbColor: AppColors.primaryGold.withValues(alpha: 0.7),
-                      radius: const Radius.circular(4.0),
-                      thickness: 4.0,
-                      thumbVisibility: true,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spaceLg,
-                          vertical: AppDimensions.spaceMd,
-                        ),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Prompt 04 explanatory notice
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 16.0),
-                                padding: const EdgeInsets.all(12.0),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? AppColors.navyMedium
-                                      : AppColors.statusNeutralBg,
-                                  borderRadius: BorderRadius.circular(12.0),
-                                  border: Border.all(
-                                    color: isDark
-                                        ? Colors.white.withValues(alpha: 0.1)
-                                        : AppColors.borderLight,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.local_shipping_rounded,
-                                      color: AppColors.primaryGold,
-                                      size: 20.0,
-                                    ),
-                                    const SizedBox(width: 10.0),
-                                    Expanded(
-                                      child: Text(
-                                        '«أدخل بيانات الناقلة التي ستستخدمها لتقديم خدمات النقل عبر حمولة.»',
-                                        style: AppTypography.cairo(
-                                          fontSize: 12.0,
-                                          fontWeight: FontWeight.w700,
-                                          color: isDark
-                                              ? AppColors.borderLightInput
-                                              : AppColors.slateMedium,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              // Section 1: بيانات المركبة الأساسية
-                              _buildSectionPill(
-                                icon: Icons.local_shipping_outlined,
-                                label: 'بيانات المركبة الأساسية',
-                              ),
-                              const SizedBox(height: 22.0),
-
-                              // 1. نوع المركبة (Dropdown)
-                              _buildDropdownField(
-                                label: 'نوع المركبة',
-                                value: _vehicleType,
-                                items: _vehicleTypes,
-                                onChanged: (val) =>
-                                    setState(() => _vehicleType = val),
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 2. فئة المركبة
-                              _buildFieldCard(
-                                label: 'فئة المركبة',
-                                controller: _categoryController,
-                                icon: Icons.crop_square_rounded,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 3. الماركة
-                              _buildFieldCard(
-                                label: 'الماركة',
-                                controller: _brandController,
-                                icon: Icons.donut_large_rounded,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 4. الموديل
-                              _buildFieldCard(
-                                label: 'الموديل',
-                                controller: _modelController,
-                                icon: Icons.directions_car_outlined,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 5. سنة الصنع
-                              _buildFieldCard(
-                                label: 'سنة الصنع',
-                                controller: _yearController,
-                                icon: Icons.calendar_today_outlined,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 6. رقم اللوحة
-                              _buildFieldCard(
-                                label: 'رقم اللوحة',
-                                controller: _plateNumberController,
-                                icon: Icons.featured_play_list_outlined,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 7. لون المركبة
-                              _buildFieldCard(
-                                label: 'لون المركبة',
-                                controller: _colorController,
-                                icon: Icons.circle_outlined,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 24.0),
-
-                              // Section 2: قدرات المركبة
-                              _buildSectionPill(
-                                icon: Icons.hexagon_outlined,
-                                label: 'قدرات المركبة',
-                              ),
-                              const SizedBox(height: 22.0),
-
-                              // 8. الحمولة القصوى
-                              _buildFieldCard(
-                                label: 'الحمولة القصوى',
-                                controller: _maxCapacityController,
-                                icon: Icons.arrow_upward_rounded,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 9. وحدة القياس (Dropdown)
-                              _buildDropdownField(
-                                label: 'وحدة القياس',
-                                value: _capacityUnit,
-                                items: _capacityUnits,
-                                onChanged: (val) =>
-                                    setState(() => _capacityUnit = val),
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 10. نوع الهيكل (Dropdown)
-                              _buildDropdownField(
-                                label: 'نوع الهيكل',
-                                value: _bodyType,
-                                items: _bodyTypes,
-                                onChanged: (val) =>
-                                    setState(() => _bodyType = val),
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              // 11. سعة المركبة (اختياري)
-                              _buildFieldCard(
-                                label: 'سعة المركبة (اختياري)',
-                                controller: _volumeController,
-                                icon: Icons.check_box_outline_blank_rounded,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 24.0),
-
-                              // Section 3: صور المركبة (4 Cards matching screenshot)
-                              _buildVehiclePhotosSection(isDark),
-                              const SizedBox(height: 24.0),
-
-                              // Section 4: معلومات الخدمة ونطاق العمل (Prompt 04 section 6.d)
-                              _buildSectionPill(
-                                icon: Icons.alt_route_rounded,
-                                label: 'معلومات الخدمة ونطاق العمل',
-                              ),
-                              const SizedBox(height: 22.0),
-
-                              _buildFieldCard(
-                                label: 'أنواع الحمولات التي تستطيع نقلها',
-                                controller: _cargoTypesController,
-                                icon: Icons.inventory_2_outlined,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              _buildFieldCard(
-                                label: 'مناطق ومحافظات الخدمة',
-                                controller: _serviceAreasController,
-                                icon: Icons.map_outlined,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 16.0),
-
-                              _buildFieldCard(
-                                label: 'ملاحظات تشغيلية مختصرة',
-                                controller: _operatingNotesController,
-                                icon: Icons.edit_note_rounded,
-                                isDark: isDark,
-                              ),
-                              const SizedBox(height: 24.0),
-                            ],
-                          ),
-                        ),
+                  if (_isClarification) _statusBanner(),
+                  if (_error != null) _errorBanner(),
+                  if (!_canEdit) _statusBanner(readOnly: true),
+                  if (!_isClarification || _isTarget('vehicleType')) ...[
+                    _sectionTitle('نوع مجموعة النقل'),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: _vehicleLabels.containsKey(_vehicleType) ? _vehicleType : null,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        labelText: 'نوع المركبة',
+                      ),
+                      items: _vehicleLabels.entries.map((entry) => DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value, style: AppTypography.cairo()),
+                      )).toList(),
+                      onChanged: _canEdit ? (value) => setState(() => _vehicleType = value) : null,
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                  if (!_isClarification || _isTarget('maximumCapacityKg')) ...[
+                    _sectionTitle('سعة مجموعة النقل'),
+                    const SizedBox(height: 10),
+                    _textField('maximumCapacityKg', isDark, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                    const SizedBox(height: 12),
+                    if (!_isClarification || _isTarget('volumeM3'))
+                      _textField('volumeM3', isDark, requiredField: false, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                    const SizedBox(height: 18),
+                  ],
+                  if (showUnit) ...[
+                    _sectionTitle(isCombo ? 'بيانات القاطرة' : 'بيانات المركبة'),
+                    if (_draft?.vehicleData?.unit?.verificationStatus != null)
+                      _componentStatus(_draft!.vehicleData!.unit!.verificationStatus!),
+                    const SizedBox(height: 12),
+                    ..._unitFields.where((path) => !_isClarification || _isTarget(path)).map(
+                      (path) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _fieldFor(path, isDark),
                       ),
                     ),
-                  ),
-
-                  // Sticky Bottom Actions
-                  _buildBottomActions(isDark),
+                    if (!_isClarification || _showTargetedComponentDocuments('unit'))
+                      _documentSection('unit', isCombo ? 'Tractor' : _unitPrefix(), isDark),
+                    const SizedBox(height: 18),
+                  ],
+                  if (showTrailer) ...[
+                    _sectionTitle('بيانات المقطورة'),
+                    if (_draft?.vehicleData?.trailer?.verificationStatus != null)
+                      _componentStatus(_draft!.vehicleData!.trailer!.verificationStatus!),
+                    const SizedBox(height: 12),
+                    ..._trailerFields.where((path) => !_isClarification || _isTarget(path)).map(
+                      (path) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _fieldFor(path, isDark),
+                      ),
+                    ),
+                    if (_showTargetedComponentDocuments('trailer'))
+                      _documentSection('trailer', 'Trailer', isDark),
+                  ],
+                  if (_isClarification && !showUnit && !showTrailer)
+                    _errorBanner(text: 'لا تتوفر تفاصيل الحقول المطلوبة. أعد المحاولة لتحميل طلب الاستكمال.'),
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionPill({required IconData icon, required String label}) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
-        decoration: BoxDecoration(
-          color: AppColors.goldLighter,
-          borderRadius: BorderRadius.circular(20.0),
-          border: Border.all(color: AppColors.goldBorder, width: 1.2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                style: AppTypography.cairo(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.goldDark,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8.0),
-            Icon(icon, color: AppColors.goldDark, size: 18.0),
+            _bottomActions(isDark),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildFieldCard({
-    required String label,
-    required TextEditingController controller,
-    required IconData icon,
-    required bool isDark,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.navyMedium : Colors.white,
-            borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.15)
-                  : AppColors.borderLightInput,
-              width: 1.1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: controller,
-                  style: AppTypography.cairo(
-                    fontSize: 14.0,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textWhite : AppColors.navyDark,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 8.0),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10.0),
-              Icon(icon, color: null, size: 20.0),
-            ],
-          ),
+  Widget _sectionTitle(String title) => Padding(
+        padding: const EdgeInsets.only(top: 5),
+        child: Text(title, style: AppTypography.cairo(fontSize: 16, fontWeight: FontWeight.w800)),
+      );
+
+  Widget _fieldFor(String path, bool isDark) {
+    if (path.endsWith('bodyType')) {
+      final controller = _controllers[path]!;
+      final bodyRequired = !(_vehicleType == 'Tractor' && path == 'unit.bodyType');
+      return DropdownButtonFormField<String>(
+        initialValue: _bodyTypes.contains(controller.text) ? controller.text : null,
+        decoration: InputDecoration(
+          labelText: bodyRequired
+              ? _fieldLabels[path]
+              : '${_fieldLabels[path]} — اختياري للقاطرة',
+          border: const OutlineInputBorder(),
         ),
-        Positioned(
-          top: -8.0,
-          right: 14.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0),
-            color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-            child: Text(
-              label,
-              style: AppTypography.cairo(
-                fontSize: 11.0,
-                fontWeight: FontWeight.w700,
-                color: isDark
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : AppColors.navyDark,
-              ),
-            ),
-          ),
+        items: _bodyTypes
+            .map((value) => DropdownMenuItem(value: value, child: Text(value, style: AppTypography.cairo())))
+            .toList(),
+        onChanged: _canEdit ? (value) => controller.text = value ?? '' : null,
+        validator: bodyRequired
+            ? (value) => value == null || value.isEmpty ? 'هذا الحقل مطلوب' : null
+            : null,
+      );
+    }
+    if (path.endsWith('registrationIssueDate') ||
+        path.endsWith('registrationExpiryDate')) {
+      final isOptional = path.endsWith('registrationExpiryDate');
+      return TextFormField(
+        controller: _controllers[path],
+        readOnly: true,
+        onTap: _canEdit ? () => _pickUnitDate(path) : null,
+        style: AppTypography.cairo(),
+        decoration: InputDecoration(
+          labelText: _fieldLabels[path] ?? path,
+          hintText: 'YYYY-MM-DD',
+          suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: isDark ? AppColors.navyMedium : Colors.white,
         ),
-      ],
+        validator: (value) => !isOptional && (value == null || value.trim().isEmpty)
+            ? 'هذا الحقل مطلوب'
+            : null,
+      );
+    }
+    final isOptional = path.endsWith('registrationExpiryDate') ||
+        path == 'trailer.manufacturer' ||
+        path == 'trailer.model' ||
+        path == 'trailer.color';
+    return _textField(
+      path,
+      isDark,
+      requiredField: !isOptional,
+      keyboardType: path.endsWith('.year') ? TextInputType.number : TextInputType.text,
     );
   }
 
-  Widget _buildDropdownField({
-    required String label,
-    required String value,
-    required List<String> items,
-    required ValueChanged<String> onChanged,
-    required bool isDark,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.navyMedium : Colors.white,
-            borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.15)
-                  : AppColors.borderLightInput,
-              width: 1.1,
-            ),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: value,
-              isExpanded: true,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: null),
-              style: AppTypography.cairo(
-                fontSize: 14.0,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.textWhite : AppColors.navyDark,
-              ),
-              items: items.map((t) {
-                return DropdownMenuItem<String>(value: t, child: Text(t));
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  onChanged(val);
-                }
-              },
-            ),
-          ),
+  Widget _textField(
+    String path,
+    bool isDark, {
+    bool requiredField = true,
+    TextInputType keyboardType = TextInputType.text,
+  }) => TextFormField(
+        controller: _controllers[path],
+        readOnly: !_canEdit,
+        keyboardType: keyboardType,
+        style: AppTypography.cairo(),
+        decoration: InputDecoration(
+          labelText: _fieldLabels[path] ?? path,
+          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: isDark ? AppColors.navyMedium : Colors.white,
         ),
-        Positioned(
-          top: -8.0,
-          right: 14.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0),
-            color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-            child: Text(
-              label,
-              style: AppTypography.cairo(
-                fontSize: 11.0,
-                fontWeight: FontWeight.w700,
-                color: isDark
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : AppColors.navyDark,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
+        validator: (value) => requiredField && (value == null || value.trim().isEmpty)
+            ? 'هذا الحقل مطلوب'
+            : null,
+      );
+
+  bool _showTargetedComponentDocuments(String component) {
+    if (!_isClarification) return true;
+    final prefix = component == 'trailer' ? 'Trailer' : (_hasTrailer || _vehicleType == 'Tractor' ? 'Tractor' : 'Vehicle');
+    return _documentSuffixes.any((suffix) => _isDocumentTarget(
+        '$prefix$suffix', '$component.${suffix[0].toLowerCase()}${suffix.substring(1)}DocumentId'));
   }
 
-  Widget _buildVehiclePhotosSection(bool isDark) {
+  Widget _documentSection(String component, String documentPrefix, bool isDark) {
+    final items = <(String, String)>[
+      ('Front', 'صورة أمامية'),
+      ('Back', 'صورة خلفية'),
+      ('Side', 'صورة جانبية'),
+      ('Plate', 'صورة اللوحة'),
+      ('RegistrationFront', 'كرت التسجيل — الوجه الأمامي'),
+      ('RegistrationBack', 'كرت التسجيل — الوجه الخلفي'),
+      ('Ownership', 'إثبات الملكية — اختياري'),
+    ];
+    final visible = items.where((item) => _isDocumentTarget(
+        '$documentPrefix${item.$1}', '$component.${item.$1[0].toLowerCase()}${item.$1.substring(1)}DocumentId')).toList();
+    if (visible.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            'صور المركبة',
-            style: AppTypography.cairo(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.textWhite : AppColors.navyDark,
+        _sectionTitle('الصور والوثائق'),
+        const SizedBox(height: 8),
+        for (final item in visible)
+          Card(
+            color: isDark ? AppColors.navyMedium : Colors.white,
+            child: ListTile(
+              leading: Icon(
+                _documentIds['$component.${item.$1}'] != null ? Icons.check_circle_outline : Icons.upload_file_outlined,
+                color: _documentIds['$component.${item.$1}'] != null ? AppColors.success : AppColors.primaryGold,
+              ),
+              title: Text(item.$2, style: AppTypography.cairo(fontSize: 13, fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                _documentIds['$component.${item.$1}'] != null ? 'تم رفع الملف' : 'لم يرفع ملف',
+                style: AppTypography.cairo(fontSize: 11),
+              ),
+              trailing: _canEdit ? const Icon(Icons.add_a_photo_outlined) : null,
+              onTap: _canEdit ? () => _uploadDocument(component, item.$1) : null,
             ),
           ),
-        ),
-        const SizedBox(height: 14.0),
-
-        // Row 1: صورة المركبة من الخلف & صورة المركبة من الأمام
-        Row(
-          children: [
-            Expanded(
-              child: _buildDocCard(
-                title: 'صورة المركبة من الخلف',
-                photoPath: _backPhotoPath,
-                onDelete: () => setState(() => _backPhotoPath = null),
-                onChange: () => _handlePhotoUploadOrChange('back'),
-                isDark: isDark,
-              ),
-            ),
-            const SizedBox(width: 12.0),
-            Expanded(
-              child: _buildDocCard(
-                title: 'صورة المركبة من الأمام',
-                photoPath: _frontPhotoPath,
-                onDelete: () => setState(() => _frontPhotoPath = null),
-                onChange: () => _handlePhotoUploadOrChange('front'),
-                isDark: isDark,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12.0),
-
-        // Row 2: صورة لوحة المركبة & صورة جانبية للمركبة
-        Row(
-          children: [
-            Expanded(
-              child: _buildDocCard(
-                title: 'صورة لوحة المركبة',
-                photoPath: _platePhotoPath,
-                onDelete: () => setState(() => _platePhotoPath = null),
-                onChange: () => _handlePhotoUploadOrChange('plate'),
-                isDark: isDark,
-              ),
-            ),
-            const SizedBox(width: 12.0),
-            Expanded(
-              child: _buildDocCard(
-                title: 'صورة جانبية للمركبة',
-                photoPath: _sidePhotoPath,
-                onDelete: () => setState(() => _sidePhotoPath = null),
-                onChange: () => _handlePhotoUploadOrChange('side'),
-                isDark: isDark,
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
 
-  Widget _buildDocCard({
-    required String title,
-    required String? photoPath,
-    required VoidCallback onDelete,
-    required VoidCallback onChange,
-    required bool isDark,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(10.0),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.navyMedium : Colors.white,
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.12)
-              : AppColors.borderLight,
-          width: 1.2,
+  Widget _statusBanner({bool readOnly = false}) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: readOnly ? AppColors.infoBg : AppColors.goldLighter,
+          borderRadius: BorderRadius.circular(14),
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 8.0,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            style: AppTypography.cairo(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: isDark ? AppColors.textWhite : AppColors.navyDark,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8.0),
-
-          // Image preview box
-          Stack(
-            children: [
-              Container(
-                height: 80.0,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.navyDark
-                      : AppColors.statusNeutralBg,
-                  borderRadius: BorderRadius.circular(10.0),
-                  border: Border.all(color: AppColors.borderLight),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10.0),
-                  child: photoPath != null
-                      ? Image.asset(
-                          photoPath,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Center(
-                                child: Icon(
-                                  Icons.image_not_supported_outlined,
-                                  color: AppColors.textSubtle,
-                                ),
-                              ),
-                        )
-                      : const Center(
-                          child: Icon(
-                            Icons.camera_alt_outlined,
-                            color: null,
-                            size: 24.0,
-                          ),
-                        ),
-                ),
-              ),
-              if (photoPath != null)
-                Positioned(
-                  top: 6.0,
-                  left: 6.0,
-                  child: InkWell(
-                    onTap: onDelete,
-                    borderRadius: BorderRadius.circular(12.0),
-                    child: Container(
-                      padding: const EdgeInsets.all(4.0),
-                      decoration: const BoxDecoration(
-                        color: Color(0xCC0F172A),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white,
-                        size: 13.0,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8.0),
-
-          // Change photo action button (clean bordered container matching screenshot)
-          InkWell(
-            onTap: onChange,
-            borderRadius: BorderRadius.circular(8.0),
-            child: Container(
-              height: 32.0,
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-                borderRadius: BorderRadius.circular(8.0),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.15)
-                      : AppColors.borderLightInput,
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  'تغيير الصورة',
-                  style: AppTypography.cairo(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textWhite : AppColors.slateMedium,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomActions(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 16.0),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.navyDark : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.1)
-                : AppColors.borderLight,
-          ),
+        child: Text(
+          readOnly
+              ? 'تم إرسال الطلب ولا يمكن تعديله حالياً.'
+              : (_verification?.publicNotes?.trim().isNotEmpty == true
+                  ? _verification!.publicNotes!
+                  : 'يرجى تعديل الجزء المطلوب ثم إعادة الإرسال.'),
+          style: AppTypography.cairo(fontSize: 13, fontWeight: FontWeight.w700),
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            height: 48.0,
-            child: ElevatedButton(
-              onPressed: _isSubmitting ? null : _submitVerification,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGold,
-                foregroundColor: AppColors.navyDark,
-                elevation: 2.0,
-                shadowColor: const Color(0x55E67E22),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.0),
-                ),
-              ),
-              child: _isSubmitting
-                  ? const SizedBox(
-                      width: 20.0,
-                      height: 20.0,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.0,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'إرسال طلب التوثيق',
-                            style: AppTypography.cairo(
-                              fontSize: 15.0,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.navyDark,
-                            ),
-                          ),
-                          const SizedBox(width: 8.0),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6.0,
-                              vertical: 2.0,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.navyDark.withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(6.0),
-                            ),
-                            child: Text(
-                              'توثيق الحساب',
-                              style: AppTypography.cairo(
-                                fontSize: 11.0,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navyDark,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 8.0),
-          SizedBox(
-            width: double.infinity,
-            height: 44.0,
-            child: OutlinedButton(
-              onPressed: _handleSkip,
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.15)
-                      : AppColors.borderLight,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.0),
-                ),
-              ),
-              child: Text(
-                'تخطي الآن',
-                style: AppTypography.cairo(
-                  fontSize: 14.0,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+      );
+
+  Widget _componentStatus(String status) => Padding(
+        padding: const EdgeInsets.only(top: 7),
+        child: Text('حالة الجزء: ${_statusLabel(status)}', style: AppTypography.cairo(fontSize: 12, color: AppColors.info)),
+      );
+
+  String _statusLabel(String status) => switch (status) {
+        'Approved' => 'معتمد',
+        'Submitted' || 'UnderReview' => 'قيد المراجعة',
+        'Rejected' => 'مرفوض',
+        'ClarificationRequested' => 'يحتاج إلى استكمال',
+        _ => status,
+      };
+
+  Widget _errorBanner({String? text}) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: AppColors.errorBg, borderRadius: BorderRadius.circular(12)),
+        child: Text(text ?? _error ?? '', style: AppTypography.cairo(color: AppColors.errorText)),
+      );
+
+  Widget _bottomActions(bool isDark) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.navyDark : Colors.white,
+          border: Border(top: BorderSide(color: isDark ? Colors.white12 : AppColors.borderLight)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_error != null && _draft != null) _errorBanner(),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _saving || !_canEdit ? null : _submitVerification,
+                child: _saving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(_isClarification ? 'إعادة إرسال الجزء المطلوب' : 'إرسال طلب التوثيق', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
+            TextButton(onPressed: _skip, child: Text('لاحقاً', style: AppTypography.cairo())),
+          ],
+        ),
+      );
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_application/features/driver/domain/models/driver_simulation_store.dart';
 import 'package:flutter_application/features/driver/presentation/screens/driver_home_screen.dart';
 
 void main() {
+  setUp(() => DriverSimulationStore.instance.resetToInitialState());
+
   Widget createDriverApp({
     VoidCallback? onNotifications,
     VoidCallback? onSwitchToMerchant,
@@ -29,33 +32,29 @@ void main() {
     );
   }
 
-  group('Hamula Driver Home Screen Prototype Tests', () {
-    testWidgets('Renders all required sections per reference design', (tester) async {
+  group('Driver Home Screen Tests', () {
+    testWidgets('renders operational sections with clean empty data', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
 
       await tester.pumpWidget(createDriverApp());
       await tester.pumpAndSettle();
 
-      // 1. Header: logo, greeting, subtitle, avatar, notification bell (3)
+      // Header has no seeded name, badge, or avatar.
       expect(find.text('حمولة'), findsOneWidget);
-      expect(find.textContaining('أهلاً، أحمد'), findsOneWidget);
+      expect(find.text('أهلاً'), findsOneWidget);
       expect(find.text('سائق في منصة حمولة'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget); // Bell badge
+      expect(find.text('أحمد'), findsNothing);
+      expect(find.text('3'), findsNothing);
 
-      // 2. Availability status card: online state
-      expect(find.text('متاح الآن'), findsOneWidget);
-      expect(find.text('متاح لاستقبال الطلبات'), findsOneWidget);
+      // Availability defaults to offline until a driver profile is loaded.
+      expect(find.text('غير متاح'), findsOneWidget);
       expect(find.byType(Switch), findsOneWidget);
 
-      // 3. Conditional Active Trip Card (TRP-4091)
-      expect(find.text('رحلة جارية الآن'), findsOneWidget);
-      expect(find.text('TRP-4091'), findsOneWidget);
-      expect(find.text('متابعة الرحلة'), findsOneWidget);
-
-      // 4. Hero Banner
-      expect(find.text('فرص نقل جديدة بانتظارك'), findsOneWidget);
-      expect(find.text('اكتشف أفضل الطلبات المناسبة لناقلتك'), findsOneWidget);
-      expect(find.text('عرض الطلبات'), findsOneWidget);
+      expect(find.text('رحلة جارية الآن'), findsNothing);
+      expect(find.text('TRP-4091'), findsNothing);
+      expect(find.text('فرص نقل جديدة بانتظارك'), findsNothing);
 
       // 5. 3 Statistics Cards
       expect(find.text('الطلبات المتاحة'), findsWidgets);
@@ -70,6 +69,8 @@ void main() {
 
       // 7. Available Orders Section & Filter Chips
       expect(find.text('الطلبات المتاحة لك'), findsOneWidget);
+      expect(find.text('لا توجد طلبات مناسبة حاليًا'), findsOneWidget);
+      expect(find.text('عرض التفاصيل'), findsNothing);
       expect(find.text('الكل'), findsOneWidget);
       expect(find.text('العامة'), findsOneWidget);
       expect(find.text('الخاصة'), findsOneWidget);
@@ -81,7 +82,9 @@ void main() {
       expect(find.text('حسابي'), findsOneWidget);
     });
 
-    testWidgets('Availability toggle hides new available orders while preserving active trip', (tester) async {
+    testWidgets('availability cannot be enabled without a vehicle', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
 
       await tester.pumpWidget(createDriverApp());
@@ -90,64 +93,56 @@ void main() {
       final switchFinder = find.byType(Switch);
       expect(switchFinder, findsOneWidget);
 
-      // Initially online -> orders are visible
-      expect(find.text('عرض التفاصيل'), findsWidgets);
-
-      // Toggle to offline
+      // Toggle attempts to go online without a registered vehicle.
       await tester.tap(switchFinder);
       await tester.pumpAndSettle();
 
-      // Status text changes immediately
-      expect(find.text('غير متاح'), findsOneWidget);
-      expect(find.text('غير متاح لاستقبال الطلبات'), findsOneWidget);
-      expect(find.text('أنت غير متاح حالياً لاستقبال الطلبات'), findsOneWidget);
-
-      // Active trip remains visible and fully accessible even when offline
-      expect(find.text('رحلة جارية الآن'), findsOneWidget);
-      expect(find.text('متابعة الرحلة'), findsOneWidget);
-
-      // Toggle back to online
-      await tester.tap(switchFinder);
-      await tester.pumpAndSettle();
-
-      expect(find.text('متاح الآن'), findsOneWidget);
-      expect(find.text('عرض التفاصيل'), findsWidgets);
+      expect(
+        find.text('إضافة مركبة مطلوبة لتفعيل وضع الاستعداد'),
+        findsOneWidget,
+      );
+      expect(tester.widget<Switch>(switchFinder).value, isFalse);
     });
 
-    testWidgets('Quick Actions (+) opens dark navy quadrant card with 4 specific actions and (x) button', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(430, 932));
+    testWidgets(
+      'Quick Actions (+) opens dark navy quadrant card with 4 specific actions and (x) button',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 932));
 
-      await tester.pumpWidget(createDriverApp());
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createDriverApp());
+        await tester.pumpAndSettle();
 
-      // Find center (+) button in bottom navigation
-      final plusBtn = find.byIcon(Icons.add_rounded);
-      expect(plusBtn, findsOneWidget);
+        // Find center (+) button in bottom navigation
+        final plusBtn = find.byIcon(Icons.add_rounded);
+        expect(plusBtn, findsOneWidget);
 
-      // Tap (+) to open Quick Actions modal
-      await tester.tap(plusBtn);
-      await tester.pumpAndSettle();
+        // Tap (+) to open Quick Actions modal
+        await tester.tap(plusBtn);
+        await tester.pumpAndSettle();
 
-      // The icon should now be transformed to (x)
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+        // The icon should now be transformed to (x)
+        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
 
-      // 4 Quadrant actions are visible
-      expect(find.text('تحديث الحالة'), findsOneWidget);
-      expect(find.text('الطلبات المتاحة'), findsWidgets);
-      expect(find.text('طلب مساعدة'), findsOneWidget);
-      expect(find.text('الإبلاغ عن مشكلة'), findsOneWidget);
+        // 4 Quadrant actions are visible
+        expect(find.text('تحديث الحالة'), findsOneWidget);
+        expect(find.text('الطلبات المتاحة'), findsWidgets);
+        expect(find.text('طلب مساعدة'), findsOneWidget);
+        expect(find.text('الإبلاغ عن مشكلة'), findsOneWidget);
 
-      // Tap (x) to close the modal
-      final closeBtn = find.byIcon(Icons.close_rounded);
-      await tester.tap(closeBtn);
-      await tester.pumpAndSettle();
+        // Tap (x) to close the modal
+        final closeBtn = find.byIcon(Icons.close_rounded);
+        await tester.tap(closeBtn);
+        await tester.pumpAndSettle();
 
-      // Quick actions closed, icon restored to (+)
-      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsNothing);
-    });
+        // Quick actions closed, icon restored to (+)
+        expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.close_rounded), findsNothing);
+      },
+    );
 
-    testWidgets('Quick Actions quadrant options open interactive dialogs', (tester) async {
+    testWidgets('Quick Actions quadrant options open interactive dialogs', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
 
       await tester.pumpWidget(createDriverApp());
@@ -207,19 +202,15 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Hero banner "عرض الطلبات" scrolls down to available orders section', (tester) async {
+    testWidgets('does not render a seeded marketplace hero banner', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
 
       await tester.pumpWidget(createDriverApp());
       await tester.pumpAndSettle();
 
-      final viewOrdersBtn = find.text('عرض الطلبات');
-      expect(viewOrdersBtn, findsOneWidget);
-
-      await tester.tap(viewOrdersBtn);
-      await tester.pumpAndSettle();
-
-      // Available orders section header is visible
+      expect(find.text('عرض الطلبات'), findsNothing);
       expect(find.text('الطلبات المتاحة لك'), findsOneWidget);
     });
   });

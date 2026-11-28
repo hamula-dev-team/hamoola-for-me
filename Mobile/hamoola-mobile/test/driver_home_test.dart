@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_application/features/driver/domain/models/driver_simulation_store.dart';
 import 'package:flutter_application/features/driver/presentation/screens/driver_home_screen.dart';
 
 void main() {
+  setUp(() => DriverSimulationStore.instance.resetToInitialState());
+
   Widget createTestWidget({
     VoidCallback? onNotifications,
     VoidCallback? onSwitchToMerchant,
@@ -27,42 +30,43 @@ void main() {
   }
 
   group('DriverHomeScreen Tests', () {
-    testWidgets('renders driver header, captain identity, metrics, active trip, and marketplace', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(430, 932));
+    testWidgets(
+      'renders driver home with no seeded identity, trip, or orders',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 932));
 
-      await tester.pumpWidget(createTestWidget());
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
 
-      // Captain Header
-      expect(find.text('كابتن عبد الله الصبري'), findsOneWidget);
-      expect(find.text('براد مرسيدس 32 طن • 14/5820 ص'), findsOneWidget);
+        expect(find.text('أهلاً'), findsOneWidget);
+        expect(find.textContaining('عبد الله'), findsNothing);
+        expect(find.textContaining('مرسيدس'), findsNothing);
 
-      // Status Bar
-      expect(find.textContaining('متصل • متاح لاستقبال طلبات النقل والمزايدة'), findsOneWidget);
-      expect(find.byType(Switch), findsOneWidget);
+        // Status Bar
+        expect(
+          find.textContaining('غير متاح لاستقبال الطلبات'),
+          findsOneWidget,
+        );
+        expect(find.byType(Switch), findsOneWidget);
 
-      // Metrics
-      expect(find.text('أرباح اليوم'), findsOneWidget);
-      expect(find.text('85,000 ر.ي'), findsOneWidget);
-      expect(find.text('عروضي النشطة'), findsOneWidget);
-      expect(find.text('3 معلقة'), findsOneWidget);
+        expect(find.text('رحلة جارية الآن'), findsNothing);
+        expect(find.textContaining('TRP-4091'), findsNothing);
+        expect(find.text('85,000 ر.ي'), findsNothing);
 
-      // Active Trip Card
-      expect(find.text('رحلة جارية الآن'), findsOneWidget);
-      expect(find.text('TRP-4091'), findsOneWidget);
-      expect(find.textContaining('نقيل سمارة'), findsOneWidget);
+        // Marketplace Section
+        expect(find.text('سوق الحمولات المتاحة'), findsOneWidget);
+        expect(find.text('الكل'), findsOneWidget);
+        expect(find.text('مطابق لشاحنتي'), findsOneWidget);
+        expect(find.widgetWithText(ChoiceChip, 'تحميل فوري'), findsOneWidget);
 
-      // Marketplace Section
-      expect(find.text('سوق الحمولات المتاحة'), findsOneWidget);
-      expect(find.text('الكل'), findsOneWidget);
-      expect(find.text('مطابق لشاحنتي'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'تحميل فوري'), findsOneWidget);
+        expect(find.text('لا توجد طلبات مناسبة حاليًا'), findsOneWidget);
+        expect(find.text('تقديم عرض سعر'), findsNothing);
+      },
+    );
 
-      // Cargo Bid button (may need scroll)
-      expect(find.text('تقديم عرض سعر'), findsWidgets);
-    });
-
-    testWidgets('toggles availability switch between online and offline states', (tester) async {
+    testWidgets('requires registered vehicle before enabling availability', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
 
       await tester.pumpWidget(createTestWidget());
@@ -71,17 +75,15 @@ void main() {
       final switchFinder = find.byType(Switch);
       expect(switchFinder, findsOneWidget);
 
-      // Toggle switch to false
+      // The driver has no vehicle data, so the switch cannot enable availability.
       await tester.tap(switchFinder);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('غير متصل • لن تتلقى تنبيهات'), findsOneWidget);
-
-      // Toggle back to true
-      await tester.tap(switchFinder);
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('متصل • متاح لاستقبال طلبات النقل'), findsOneWidget);
+      expect(
+        find.text('إضافة مركبة مطلوبة لتفعيل وضع الاستعداد'),
+        findsOneWidget,
+      );
+      expect(tester.widget<Switch>(switchFinder).value, isFalse);
     });
 
     testWidgets('filters cargo marketplace by criteria chips', (tester) async {
@@ -98,8 +100,7 @@ void main() {
       await tester.tap(urgentFilter);
       await tester.pumpAndSettle();
 
-      // Should show matching urgent badges
-      expect(find.text('تحميل فوري اليوم'), findsWidgets);
+      expect(find.text('تحميل فوري اليوم'), findsNothing);
 
       // Tap 'مطابق لشاحنتي'
       final matchFilter = find.widgetWithText(ChoiceChip, 'مطابق لشاحنتي');
@@ -109,55 +110,32 @@ void main() {
       await tester.tap(matchFilter);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('براد'), findsWidgets);
+      expect(find.textContaining('براد'), findsNothing);
+      expect(find.text('لا توجد طلبات مناسبة حاليًا'), findsOneWidget);
     });
 
-    testWidgets('opens DriverBidModalSheet and submits bid', (tester) async {
+    testWidgets('does not offer bidding without a real cargo opportunity', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
 
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
-      final firstBidBtn = find.text('تقديم عرض سعر').first;
-      await tester.ensureVisible(firstBidBtn);
-      await tester.pumpAndSettle();
-
-      // Tap first 'تقديم عرض سعر' button
-      await tester.tap(firstBidBtn);
-      await tester.pumpAndSettle();
-
-      // Modal should appear
-      expect(find.text('تقديم عرض سعر (مزايدة)'), findsOneWidget);
-      expect(find.text('سعرك المقترح للشحنة (ريال يمني)'), findsOneWidget);
-      expect(find.text('موعد جاهزيتك للتحميل'), findsOneWidget);
-
-      // Tap quick price chip '-15,000 (تنافسي)'
-      final discountChip = find.text('-15,000 (تنافسي)');
-      expect(discountChip, findsOneWidget);
-      await tester.tap(discountChip);
-      await tester.pumpAndSettle();
-
-      // Submit bid
-      final submitBtn = find.widgetWithText(ElevatedButton, 'إرسال العرض للتاجر');
-      expect(submitBtn, findsOneWidget);
-      await tester.tap(submitBtn);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pumpAndSettle();
-
-      // Modal closed and SnackBar shown
-      expect(find.text('تقديم عرض سعر (مزايدة)'), findsNothing);
-      expect(find.textContaining('تم إرسال عرضك بمبلغ'), findsOneWidget);
+      expect(find.text('تقديم عرض سعر'), findsNothing);
+      expect(find.text('لا توجد طلبات مناسبة حاليًا'), findsOneWidget);
     });
 
-    testWidgets('opens drawer and triggers onSwitchToMerchant callback', (tester) async {
+    testWidgets('opens drawer and triggers onSwitchToMerchant callback', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
 
       bool switchedToMerchant = false;
 
-      await tester.pumpWidget(createTestWidget(
-        onSwitchToMerchant: () => switchedToMerchant = true,
-      ));
+      await tester.pumpWidget(
+        createTestWidget(onSwitchToMerchant: () => switchedToMerchant = true),
+      );
       await tester.pumpAndSettle();
 
       // Open drawer using menu icon

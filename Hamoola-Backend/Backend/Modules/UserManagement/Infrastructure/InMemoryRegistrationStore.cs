@@ -16,6 +16,71 @@ public sealed class InMemoryRegistrationStore : IRegistrationStore
         return new RegistrationStoreLease(_mutex);
     }
 
+    public Task<RegistrationOperation?> FindByIdempotencyKeyAsync(Guid key, DateTimeOffset nowUtc, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindByIdempotencyKey(key, nowUtc));
+
+    public Task<RegistrationOperation?> FindOperationByRegistrationBindingIdAsync(Guid registrationBindingId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindOperationByRegistrationBindingId(registrationBindingId));
+
+    public Task<RegistrationProcess?> FindProcessAsync(Guid registrationBindingId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FindProcess(registrationBindingId));
+
+    public Task CreateAsync(RegistrationOperation operation, CancellationToken cancellationToken = default)
+    {
+        Create(operation);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(RegistrationOperation operation, CancellationToken cancellationToken = default)
+    {
+        Save(operation);
+        return Task.CompletedTask;
+    }
+
+    public Task<int> CleanupExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+    {
+        var removed = 0;
+        foreach (var pair in _byIdempotencyKey.Where(pair => pair.Value.IdempotencyExpiresAtUtc <= nowUtc).ToArray())
+        {
+            if (_byIdempotencyKey.TryRemove(pair.Key, out _))
+            {
+                removed++;
+            }
+        }
+
+        return Task.FromResult(removed);
+    }
+
+    public Task<IReadOnlyList<RegistrationOperation>> GetExpiredPendingRegistrationsAsync(
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var expired = _byRegistrationBinding.Values
+            .Where(op => op.Process.Status == RegistrationProcessStatus.PendingVerification &&
+                         op.IdempotencyExpiresAtUtc <= nowUtc)
+            .ToArray();
+
+        return Task.FromResult<IReadOnlyList<RegistrationOperation>>(expired);
+    }
+
+    public Task<IReadOnlyList<RegistrationOperation>> GetPendingRetryOperationsAsync(
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var retries = _byRegistrationBinding.Values
+            .Where(op => op.Process.IdentityUserId is not null &&
+                         op.Process.Status is (RegistrationProcessStatus.IdentityCreated or
+                             RegistrationProcessStatus.PendingProfileCreation or
+                             RegistrationProcessStatus.RetryPending) &&
+                         (op.Process.NextRetryAtUtc is null || op.Process.NextRetryAtUtc <= nowUtc))
+            .ToArray();
+
+        return Task.FromResult<IReadOnlyList<RegistrationOperation>>(retries);
+    }
+
+    public Task<IReadOnlyCollection<RegistrationOperation>> GetAllOperationsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyCollection<RegistrationOperation>>(GetAllOperations());
+
     public RegistrationOperation? FindByIdempotencyKey(Guid key, DateTimeOffset nowUtc)
     {
         if (!_byIdempotencyKey.TryGetValue(key, out var operation))

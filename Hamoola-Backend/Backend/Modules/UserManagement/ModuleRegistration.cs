@@ -1,4 +1,5 @@
 using Hamoola.UserManagement.APIs;
+using Hamoola.UserManagement.APIs.Endpoints;
 using Hamoola.UserManagement.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -25,6 +26,15 @@ public static class ModuleRegistration
     {
         app.MapUserManagementEndpoints();
         app.MapProfileApiEndpoints();
+        app.MapDraftApiEndpoints();
+        app.MapCommercialActivityEndpoints();
+        app.MapCompanyLegalFormEndpoints();
+        app.MapCommercialMerchantDraftEndpoints();
+        app.MapTransportCompanyRegistrationEndpoints();
+        app.MapTransportCompanyFoundationEndpoints();
+        app.MapTransportCompanyLicenseEndpoints();
+        app.MapTransportCompanyDocumentEndpoints();
+        app.MapTransportCompanyEligibilityEndpoints();
         return app;
     }
 }

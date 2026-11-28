@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../merchant/domain/models/merchant_profile.dart';
-import '../../../../core/database/daos/user_dao.dart';
 import '../../../../core/storage/app_preferences.dart';
 import 'auth_user.dart';
 
@@ -9,214 +8,80 @@ class AuthResult {
   final bool isSuccess;
   final AuthUser? user;
   final String? errorMessage;
+  final bool isDeviceChallengeRequired;
+  final String? challengeId;
+  final String? deviceId;
+  final bool isFirstDevice;
 
-  const AuthResult.success(this.user)
+  const AuthResult.success(this.user, {this.deviceId, this.isFirstDevice = false})
       : isSuccess = true,
-        errorMessage = null;
+        errorMessage = null,
+        isDeviceChallengeRequired = false,
+        challengeId = null;
+
+  const AuthResult.deviceChallengeRequired({required this.challengeId})
+      : isSuccess = false,
+        user = null,
+        errorMessage = null,
+        isDeviceChallengeRequired = true,
+        deviceId = null,
+        isFirstDevice = false;
 
   const AuthResult.failure(this.errorMessage)
       : isSuccess = false,
-        user = null;
+        user = null,
+        isDeviceChallengeRequired = false,
+        challengeId = null,
+        deviceId = null,
+        isFirstDevice = false;
 }
 
-/// Central In-Memory Simulation Store for Hamula Authentication & Multi-Role User State.
-/// Manages demo accounts, registration, role matching, and initial verification status.
+class DeviceVerificationResult {
+  final bool isSuccess;
+  final String? deviceId;
+  final bool isFirstDevice;
+  final String? errorMessage;
+
+  const DeviceVerificationResult.success({
+    this.deviceId,
+    this.isFirstDevice = false,
+  })  : isSuccess = true,
+        errorMessage = null;
+
+  const DeviceVerificationResult.failure(this.errorMessage)
+      : isSuccess = false,
+        deviceId = null,
+        isFirstDevice = false;
+}
+
+/// Legacy in-memory profile adapter for prototype-only screens.
+/// Authentication and verification must use the backend repositories.
 class AuthSimulationStore extends ChangeNotifier {
   static final AuthSimulationStore instance = AuthSimulationStore._internal();
   factory AuthSimulationStore() => instance;
 
-  AuthSimulationStore._internal() {
-    resetToDemo();
-  }
+  AuthSimulationStore._internal() : _users = <AuthUser>[];
 
-  late List<AuthUser> _users;
+  List<AuthUser> _users;
   AuthUser? _currentUser;
   AuthUser? _pendingRegistrationUser;
-  final UserDao _userDao = UserDao();
-
-  /// Loads users from SQLite into memory (preserves registered accounts across restarts)
-  Future<void> loadFromDatabase() async {
-    try {
-      final storedUsers = await _userDao.getAllUsers();
-      if (storedUsers.isNotEmpty) {
-        _users = storedUsers;
-        final activeId = AppPreferences.instance.activeUserId;
-        if (activeId != null && activeId.isNotEmpty) {
-          _currentUser = getUserById(activeId);
-        }
-        notifyListeners();
-      }
-    } catch (e) {
-      debugPrint('AuthSimulationStore loadFromDatabase warning: $e');
-    }
-  }
-
-  void _persistUser(AuthUser user) {
-    try {
-      _userDao.insertOrUpdateUser(user).catchError((_) {});
-    } catch (_) {}
-  }
 
   List<AuthUser> get users => List.unmodifiable(_users);
   AuthUser? get currentUser => _currentUser;
   AuthUser? get pendingRegistrationUser => _pendingRegistrationUser;
 
-  /// Default demo accounts covering Hamula roles (Client, Driver, Merchant)
-  static List<AuthUser> get initialDemoUsers => [
-        AuthUser(
-          id: 'USR-CLIENT-01',
-          name: 'مصطفى صالح طنين',
-          phone: '777123456',
-          countryCode: '+967',
-          password: 'Hamula@123',
-          role: AuthUserRole.client,
-          accountType: 'شخصي',
-          verificationStatus: AccountVerificationStatus.verified,
-          isPhoneVerified: true,
-          createdAt: DateTime(2026, 10, 1),
-          identityData: ClientIdentityData(
-            fullName: 'مصطفى يحيى صالح طنين',
-            idNumber: 'TEST-YE-100245',
-            issuePlace: 'الأحوال المدنية — صنعاء',
-            issueDate: '2022-03-15',
-            expiryDate: '2032-03-14',
-            birthPlace: 'صنعاء',
-            birthDate: '1998-05-12',
-            personalPhotoPath: 'assets/images/avatar_personal_preview.jpg',
-            frontPhotoPath: 'assets/images/id_front_preview.jpg',
-            backPhotoPath: 'assets/images/id_back_preview.jpg',
-            selfiePhotoPath: 'assets/images/id_selfie_preview.jpg',
-            submittedAt: DateTime(2026, 10, 1),
-          ),
-        ),
-        AuthUser(
-          id: 'USR-CLIENT-02',
-          name: 'سالم صالح الكندي (عميل)',
-          phone: '770123456',
-          countryCode: '+967',
-          password: 'password123',
-          role: AuthUserRole.client,
-          accountType: 'شخصي',
-          verificationStatus: AccountVerificationStatus.unverified,
-          isPhoneVerified: true,
-          createdAt: DateTime(2026, 10, 1),
-        ),
-        AuthUser(
-          id: 'USR-DRIVER-01',
-          name: 'أحمد صالح السالمي',
-          phone: '772345678',
-          countryCode: '+967',
-          password: 'Hamula@123',
-          role: AuthUserRole.driver,
-          verificationStatus: AccountVerificationStatus.verified,
-          isPhoneVerified: true,
-          isDriverAvailable: true,
-          createdAt: DateTime(2026, 9, 15),
-          driverData: DriverVerificationData(
-            identityData: ClientIdentityData(
-              fullName: 'أحمد صالح السالمي',
-              idNumber: '11020304050',
-              issuePlace: 'صنعاء - السبعين',
-              issueDate: '2020-05-10',
-              expiryDate: '2030-05-09',
-              birthPlace: 'صنعاء',
-              birthDate: '1988-03-12',
-              personalPhotoPath: 'assets/images/driver_ahmed_avatar.jpg',
-              frontPhotoPath: 'assets/images/id_front_preview.jpg',
-              backPhotoPath: 'assets/images/id_back_preview.jpg',
-              selfiePhotoPath: 'assets/images/id_selfie_preview.jpg',
-              submittedAt: DateTime(2026, 9, 15),
-            ),
-            licenseData: DriverLicenseData(
-              licenseNumber: 'DL-942851',
-              licenseCategory: 'نقل ثقيل (شاحنات وقاطرات)',
-              issuePlace: 'الإدارة العامة للمرور - تعز',
-              issueDate: '2021-09-15',
-              expiryDate: '2026-09-14',
-              frontPhotoPath: 'assets/images/license_front_preview.jpg',
-              backPhotoPath: 'assets/images/license_back_preview.jpg',
-            ),
-            vehicleData: DriverVehicleData(
-              vehicleType: 'شاحنة نقل',
-              category: 'نقل ثقيل',
-              manufacturer: 'مرسيدس',
-              model: 'أكتروس',
-              year: '2023',
-              plateNumber: '7198 د ح ي',
-              color: 'أبيض',
-              maxCapacity: '25',
-              capacityUnit: 'طن',
-              bodyType: 'صندوق مغلق',
-              volume: '65 م³',
-              trailersCount: 1,
-              frontPhotoPath: 'assets/images/vehicle_front_preview.jpg',
-              backPhotoPath: 'assets/images/vehicle_back_preview.jpg',
-              sidePhotoPath: 'assets/images/vehicle_side_preview.jpg',
-              platePhotoPath: 'assets/images/vehicle_plate_preview.jpg',
-              cargoTypes: ['بضائع عامة', 'أثاث وعفش', 'مواد بناء'],
-              serviceAreas: ['صنعاء', 'عدن', 'تعز', 'الحديدة', 'حضرموت'],
-              operatingNotes: 'سائق معتمد ومركبة مفحوصة ومؤمنة بالكامل',
-            ),
-            submittedAt: DateTime(2026, 9, 15),
-          ),
-        ),
-        AuthUser(
-          id: 'USR-MERCHANT-01',
-          name: 'محمد أحمد',
-          phone: '771234567',
-          countryCode: '+967',
-          password: 'Hamula@123',
-          role: AuthUserRole.merchant,
-          verificationStatus: AccountVerificationStatus.verified,
-          isPhoneVerified: true,
-          createdAt: DateTime(2026, 8, 20),
-          merchantData: MerchantEnterpriseData(
-            enterpriseName: 'مؤسسة النور للتجارة العامة',
-            businessType: 'تجارة جملة وتجزئة',
-            crNumber: '1234567890',
-            crIssuer: 'وزارة الصناعة والتجارة - مكتب الأمانة',
-            crIssueDate: '2021-08-10',
-            crExpiryDate: '2026-08-09',
-            address: 'صنعاء - شارع الستين الجنوبي - عمارة الأمل',
-            businessDescription: 'استيراد وتوزيع المواد الغذائية والبضائع التجارية بالجملة',
-            crPhotoPath: 'assets/images/commercial_reg_preview.jpg',
-            frontIdPath: 'assets/images/id_front_preview.jpg',
-            backIdPath: 'assets/images/id_back_preview.jpg',
-            selfieIdPath: 'assets/images/id_selfie_preview.jpg',
-            submittedAt: DateTime(2026, 8, 20),
-          ),
-          identityData: ClientIdentityData(
-            fullName: 'محمد أحمد',
-            idNumber: '1019283746',
-            issuePlace: 'صنعاء - الوحدة',
-            issueDate: '2019-04-12',
-            expiryDate: '2029-04-11',
-            birthPlace: 'صنعاء',
-            birthDate: '1985-07-20',
-            personalPhotoPath: 'assets/images/merchant_company_logo.png',
-            frontPhotoPath: 'assets/images/id_front_preview.jpg',
-            backPhotoPath: 'assets/images/id_back_preview.jpg',
-            selfiePhotoPath: 'assets/images/id_selfie_preview.jpg',
-            submittedAt: DateTime(2026, 8, 20),
-          ),
-        ),
-      ];
-
-  void resetToDemo() {
-    _users = List.from(initialDemoUsers);
+  void resetToInitialState() {
+    _users = <AuthUser>[];
     _currentUser = null;
     _pendingRegistrationUser = null;
     notifyListeners();
   }
-
-  void resetToInitialState() => resetToDemo();
 
   void registerUser(AuthUser user) {
     _users.removeWhere((u) => u.id == user.id);
     _users.add(user);
     _currentUser = user;
     AppPreferences.instance.saveUserSession(user.id);
-    _persistUser(user);
     notifyListeners();
   }
 
@@ -260,14 +125,13 @@ class AuthSimulationStore extends ChangeNotifier {
   /// Retrieves user by unique ID
   AuthUser? getUserById(String id) {
     try {
-      return _users.firstWhere((u) => u.id == id || (id == '783707104' && u.id == 'USR-CLIENT-01'));
+      return _users.firstWhere((u) => u.id == id);
     } catch (_) {
       return null;
     }
   }
 
-  /// Retrieves default demo user for a specific role
-  AuthUser? getDemoUserByRole(AuthUserRole role) {
+  AuthUser? getUserByRole(AuthUserRole role) {
     try {
       return _users.firstWhere((u) => u.role == role);
     } catch (_) {
@@ -275,191 +139,26 @@ class AuthSimulationStore extends ChangeNotifier {
     }
   }
 
-  /// Authenticates a user with credentials and strict role matching
+  /// Legacy simulation entry point. Real authentication uses AuthRepository.
   AuthResult login({
     required String role,
     required String phone,
     required String password,
     bool isOffline = false,
-  }) {
-    final cleanPhone = normalizePhone(phone);
-    if (cleanPhone.isEmpty) {
-      return const AuthResult.failure('يرجى إدخال رقم الهاتف.');
-    }
-    if (password.isEmpty) {
-      return const AuthResult.failure('يرجى إدخال كلمة المرور.');
-    }
+  }) => const AuthResult.failure('تسجيل الدخول متاح عبر الخادم فقط.');
 
-    // Try matching both phone and role first, then fallback to phone lookup
-    AuthUser? matchedUser;
-    try {
-      matchedUser = _users.firstWhere(
-        (u) => normalizePhone(u.phone) == cleanPhone && u.role.label == role.trim(),
-      );
-    } catch (_) {
-      matchedUser = getUserByPhone(cleanPhone);
-    }
-
-    // Prototype demo helper: if client, merchant, or driver logs in with demo credentials
-    if (matchedUser == null || matchedUser.role.label != role.trim()) {
-      if (role.trim() == 'عميل' && (cleanPhone == '777123456' || cleanPhone == '770123456')) {
-        matchedUser = getDemoUserByRole(AuthUserRole.client);
-      } else if (role.trim() == 'تاجر' && (cleanPhone == '771234567' || cleanPhone == '777123456')) {
-        matchedUser = getDemoUserByRole(AuthUserRole.merchant);
-      } else if (role.trim() == 'سائق' && (cleanPhone == '772345678' || cleanPhone == '777123456')) {
-        matchedUser = getDemoUserByRole(AuthUserRole.driver);
-      }
-    }
-
-    if (matchedUser == null) {
-      return const AuthResult.failure(
-        'لا يوجد حساب مسجل بهذا الرقم. يرجى التأكد من الرقم أو إنشاء حساب جديد.',
-      );
-    }
-
-    final isDemoPassMatch = (password == '123456' || password == 'password123' || password == 'Hamula@123');
-    if (matchedUser.password != password && !isDemoPassMatch) {
-      return const AuthResult.failure(
-        'كلمة المرور غير صحيحة. يرجى التحقق وإعادة المحاولة.',
-      );
-    }
-
-    // Role verification: Enforce that selected role matches account role!
-    if (matchedUser.role.label != role.trim()) {
-      return AuthResult.failure(
-        'نوع الحساب المحدد ($role) لا يتطابق مع هذا الحساب المسجل كـ (${matchedUser.role.label}). يرجى اختيار الدور الصحيح.',
-      );
-    }
-
-    _currentUser = matchedUser;
-    AppPreferences.instance.saveUserSession(matchedUser.id);
-    notifyListeners();
-    return AuthResult.success(matchedUser);
-  }
-
-  /// Default demo verification OTP code for prototype simulation
-  static const String defaultDemoOtp = '123456';
-
-  /// Registers a new user in the prototype simulation
+  /// Legacy simulation entry point. Real registration uses RegistrationRepository.
   AuthResult register({
     required AuthUserRole role,
     required String fullName,
     required String phone,
     required String password,
     String countryCode = '+967',
-  }) {
-    final cleanPhone = normalizePhone(phone);
+  }) => const AuthResult.failure('إنشاء الحساب متاح عبر الخادم فقط.');
 
-    if (fullName.trim().isEmpty) {
-      return const AuthResult.failure('يرجى إدخال الاسم بالكامل.');
-    }
-    if (cleanPhone.length < 8) {
-      return const AuthResult.failure('يرجى إدخال رقم هاتف صالح.');
-    }
-    if (password.length < 6) {
-      return const AuthResult.failure('كلمة المرور يجب أن لا تقل عن 6 خانات.');
-    }
-
-    // Check if phone belongs to another established user
-    final existingUser = getUserByPhone(cleanPhone);
-    if (existingUser != null) {
-      // If it's our own pending registration being edited/confirmed, allow it!
-      final isSamePending = _pendingRegistrationUser != null &&
-          _pendingRegistrationUser!.id == existingUser.id &&
-          !existingUser.isPhoneVerified;
-
-      if (!isSamePending) {
-        return const AuthResult.failure(
-          'رقم الهاتف مسجل بالفعل (مسجل مسبقاً)، يرجى تسجيل الدخول أو استخدام رقم آخر.',
-        );
-      }
-    }
-
-    // If updating existing pending unverified user, update in place without duplicating!
-    if (_pendingRegistrationUser != null && !_pendingRegistrationUser!.isPhoneVerified) {
-      final updated = _pendingRegistrationUser!.copyWith(
-        name: fullName.trim(),
-        phone: cleanPhone,
-        countryCode: countryCode,
-        password: password,
-        role: role,
-        verificationStatus: AccountVerificationStatus.unverified,
-        isPhoneVerified: false,
-      );
-
-      final idx = _users.indexWhere((u) => u.id == _pendingRegistrationUser!.id);
-      if (idx != -1) {
-        _users[idx] = updated;
-      } else {
-        _users.insert(0, updated);
-      }
-      _pendingRegistrationUser = updated;
-      notifyListeners();
-      return AuthResult.success(updated);
-    }
-
-    // New registration
-    final newUser = AuthUser(
-      id: 'USR-${1000 + _users.length + 1}',
-      name: fullName.trim(),
-      phone: cleanPhone,
-      countryCode: countryCode,
-      password: password,
-      role: role,
-      verificationStatus: AccountVerificationStatus.unverified,
-      isPhoneVerified: false,
-      createdAt: DateTime.now(),
-    );
-
-    _users.insert(0, newUser);
-    _pendingRegistrationUser = newUser;
-    notifyListeners();
-    return AuthResult.success(newUser);
-  }
-
-  /// Verifies OTP and returns structured AuthResult with error messaging
+  /// OTP verification is only supported by the backend repository.
   AuthResult verifyOtpResult(String phone, String otp) {
-    final cleanOtp = otp.trim();
-    if (cleanOtp.length != 6) {
-      return const AuthResult.failure('يرجى إدخال كامل رمز التحقق (6 أرقام).');
-    }
-    if (cleanOtp != defaultDemoOtp) {
-      return const AuthResult.failure('رمز التحقق غير صحيح، حاول مرة أخرى.');
-    }
-
-    final cleanPhone = normalizePhone(phone);
-    final idx = _users.indexWhere((u) => normalizePhone(u.phone) == cleanPhone);
-    if (idx != -1) {
-      final updated = _users[idx].copyWith(
-        isPhoneVerified: true,
-        // Strict architectural rule: KYC status remains unverified!
-      );
-      _users[idx] = updated;
-      _currentUser = updated;
-      _pendingRegistrationUser = null;
-      _persistUser(updated);
-      notifyListeners();
-      return AuthResult.success(updated);
-    } else {
-      // Prototype fallback: create demo user so isolated screens and widget tests succeed
-      final fallbackUser = AuthUser(
-        id: 'USR-${1000 + _users.length + 1}',
-        name: 'مستخدم تجريبي',
-        phone: cleanPhone,
-        countryCode: '+967',
-        password: 'password123',
-        role: AuthUserRole.merchant,
-        verificationStatus: AccountVerificationStatus.unverified,
-        isPhoneVerified: true,
-        createdAt: DateTime.now(),
-      );
-      _users.insert(0, fallbackUser);
-      _currentUser = fallbackUser;
-      _pendingRegistrationUser = null;
-      _persistUser(fallbackUser);
-      notifyListeners();
-      return AuthResult.success(fallbackUser);
-    }
+    return const AuthResult.failure('تحقق الهاتف متاح عبر الخادم فقط.');
   }
 
   /// Completes OTP verification for a phone number
@@ -488,7 +187,6 @@ class AuthSimulationStore extends ChangeNotifier {
       );
       _users[idx] = updated;
       _currentUser = updated;
-      _persistUser(updated);
       notifyListeners();
       return updated;
     } else if (_currentUser != null) {
@@ -503,7 +201,6 @@ class AuthSimulationStore extends ChangeNotifier {
         _users.insert(0, updated);
       }
       _currentUser = updated;
-      _persistUser(updated);
       notifyListeners();
       return updated;
     }
@@ -557,7 +254,6 @@ class AuthSimulationStore extends ChangeNotifier {
       if (_currentUser?.id == userId) {
         _currentUser = updated;
       }
-      _persistUser(updated);
       notifyListeners();
       return updated;
     } else if (_currentUser != null) {
@@ -565,7 +261,6 @@ class AuthSimulationStore extends ChangeNotifier {
       final cIdx = _users.indexWhere((u) => u.id == _currentUser!.id);
       if (cIdx != -1) _users[cIdx] = updated;
       _currentUser = updated;
-      _persistUser(updated);
       notifyListeners();
       return updated;
     }
@@ -593,7 +288,6 @@ class AuthSimulationStore extends ChangeNotifier {
       );
       _users[idx] = updated;
       _currentUser = updated;
-      _persistUser(updated);
       notifyListeners();
       return updated;
     } else if (_currentUser != null) {
@@ -609,7 +303,6 @@ class AuthSimulationStore extends ChangeNotifier {
         _users.insert(0, updated);
       }
       _currentUser = updated;
-      _persistUser(updated);
       notifyListeners();
       return updated;
     }
@@ -671,7 +364,6 @@ class AuthSimulationStore extends ChangeNotifier {
     if (_currentUser?.id == user.id) {
       _currentUser = updated;
     }
-    _persistUser(updated);
     notifyListeners();
     return updated;
   }
@@ -689,7 +381,6 @@ class AuthSimulationStore extends ChangeNotifier {
       if (_currentUser?.id == userId) {
         _currentUser = updated;
       }
-      _persistUser(updated);
       notifyListeners();
       return updated;
     } else if (_currentUser != null) {
@@ -697,7 +388,6 @@ class AuthSimulationStore extends ChangeNotifier {
       final cIdx = _users.indexWhere((u) => u.id == _currentUser!.id);
       if (cIdx != -1) _users[cIdx] = updated;
       _currentUser = updated;
-      _persistUser(updated);
       notifyListeners();
       return updated;
     }
@@ -810,7 +500,6 @@ class AuthSimulationStore extends ChangeNotifier {
         isVerified: false,
       );
 
-      _persistUser(updated);
       notifyListeners();
       return updated;
     }

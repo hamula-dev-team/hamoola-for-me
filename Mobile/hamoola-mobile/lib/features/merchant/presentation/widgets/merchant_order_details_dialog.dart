@@ -5,6 +5,7 @@ import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/models/merchant_order.dart';
 import '../../domain/models/merchant_simulation_store.dart';
+import '../../domain/models/transport_order_draft.dart';
 import '../screens/merchant_assignment_payment_screen.dart';
 
 /// Professional Modal Dialog displaying complete transport order specifications,
@@ -124,8 +125,8 @@ class _MerchantOrderDetailsDialogState
     final cargoNameCtrl = TextEditingController(text: currentOrder.cargoName);
     final originCtrl = TextEditingController(text: currentOrder.originCity);
     final destCtrl = TextEditingController(text: currentOrder.destinationCity);
-    final vehicleCtrl = TextEditingController(
-      text: currentOrder.vehicleType ?? 'شاحنة',
+    String? selectedVehicleType = TransportOrderDraft.vehicleTypeCodeFor(
+      currentOrder.vehicleType ?? '',
     );
     final priceCtrl = TextEditingController(
       text: currentOrder.expectedPrice != null
@@ -233,13 +234,24 @@ class _MerchantOrderDetailsDialogState
                       ],
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(
-                      controller: vehicleCtrl,
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedVehicleType,
                       decoration: const InputDecoration(
                         labelText: 'نوع المركبة المطلوبة',
                         prefixIcon: Icon(Icons.local_shipping_outlined),
                         border: OutlineInputBorder(),
                       ),
+                      items: TransportOrderDraft.vehicleTypeLabels.entries
+                          .map(
+                            (entry) => DropdownMenuItem(
+                              value: entry.key,
+                              child: Text(entry.value),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => selectedVehicleType = value,
+                      validator: (value) =>
+                          value == null ? 'يرجى اختيار نوع المركبة' : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -285,7 +297,7 @@ class _MerchantOrderDetailsDialogState
                     cargoName: cargoNameCtrl.text.trim(),
                     originCity: originCtrl.text.trim(),
                     destinationCity: destCtrl.text.trim(),
-                    vehicleType: vehicleCtrl.text.trim(),
+                    vehicleType: selectedVehicleType!,
                     expectedPrice: parsedPrice,
                     notes: notesCtrl.text.trim(),
                     timeAgo: 'معدل الآن',
@@ -854,7 +866,9 @@ class _MerchantOrderDetailsDialogState
       {
         'icon': Icons.local_shipping_outlined,
         'label': 'نوع المركبة',
-        'value': currentOrder.vehicleType ?? 'شاحنة نقل عام',
+        'value': TransportOrderDraft.vehicleTypeLabelFor(
+          currentOrder.vehicleType ?? '',
+        ),
       },
       {
         'icon': Icons.podcasts_rounded,
@@ -1060,7 +1074,7 @@ class _MerchantOrderDetailsDialogState
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'رقم التواصل: ${currentOrder.maskedTargetPhone} (مشفر حتى إتمام الدفع)',
+                        'بيانات التواصل محجوبة حتى تأكيد الدفع',
                         style: AppTypography.cairo(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -1087,7 +1101,7 @@ class _MerchantOrderDetailsDialogState
                 },
                 icon: const Icon(Icons.payment_rounded, size: 18),
                 label: Text(
-                  'تأكيد الاتفاق والدفع ($agreedFareVal ر.س)',
+                  'عرض تفاصيل الاتفاق',
                   style: AppTypography.cairo(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
@@ -1224,10 +1238,8 @@ class _MerchantOrderDetailsDialogState
 
     if (currentOrder.status == MerchantOrderStatus.assignedDriver ||
         currentOrder.status == MerchantOrderStatus.inTransit) {
-      final driverName = currentOrder.driverName ?? 'كابتن معتمد';
-      final phoneToDisplay = currentOrder.isPaid
-          ? (currentOrder.targetProviderPhone ?? '+967 771 234 567')
-          : currentOrder.maskedTargetPhone;
+      final driverName = currentOrder.driverName ?? 'غير محدد';
+      final phoneToDisplay = currentOrder.maskedTargetPhone;
 
       return Container(
         padding: const EdgeInsets.all(12.0),
@@ -1262,7 +1274,7 @@ class _MerchantOrderDetailsDialogState
                         ),
                       ),
                       Text(
-                        'السائق المسند للرحلة • مرخص ومعتمد',
+                        'السائق المسند للطلب',
                         style: AppTypography.cairo(
                           fontSize: 10.5,
                           color: isDark
@@ -1284,23 +1296,15 @@ class _MerchantOrderDetailsDialogState
                     : Colors.white.withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color:
-                      (currentOrder.isPaid
-                              ? AppColors.success
-                              : AppColors.primaryGold)
-                          .withValues(alpha: 0.2),
+                  color: AppColors.primaryGold.withValues(alpha: 0.2),
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    currentOrder.isPaid
-                        ? Icons.phone_enabled_rounded
-                        : Icons.lock_clock_outlined,
+                    Icons.lock_clock_outlined,
                     size: 15,
-                    color: currentOrder.isPaid
-                        ? AppColors.success
-                        : AppColors.primaryGold,
+                    color: AppColors.primaryGold,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -1320,21 +1324,17 @@ class _MerchantOrderDetailsDialogState
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color:
-                          (currentOrder.isPaid
-                                  ? AppColors.success
-                                  : AppColors.primaryGold)
-                              .withValues(alpha: 0.15),
+                      color: AppColors.primaryGold.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      currentOrder.isPaid ? 'الدفع مكتمل' : 'مشفر حتى الدفع',
+                      currentOrder.isPaid
+                          ? 'حالة دفع محلية غير مؤكدة'
+                          : 'محجوب حتى الدفع',
                       style: AppTypography.cairo(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
-                        color: currentOrder.isPaid
-                            ? AppColors.success
-                            : AppColors.primaryGold,
+                        color: AppColors.primaryGold,
                       ),
                     ),
                   ),

@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.Identity.Application.DTOs;
 using Hamoola.Identity.Application.Interfaces;
 using Hamoola.Identity.Infrastructure;
@@ -15,7 +17,9 @@ public sealed class AuthService(
     IRefreshTokenOperationTracker refreshTokenOperationTracker,
     IIdentityRoleAssignments roleAssignments,
     IIdentityAccessTokenIssuer accessTokenIssuer,
-    TimeProvider timeProvider) : IAuthService
+    TimeProvider timeProvider,
+    IAdminAuditGovernanceReader? suspensionAuditReader = null,
+    IAdminAuditWriter? adminAuditWriter = null) : IAuthService
 {
     public async Task<AuthenticationResult> LoginAsync(
         LoginRequest request,
@@ -42,7 +46,12 @@ public sealed class AuthService(
 
         await using var userLease = await userOperationLocker.AcquireAsync(user.Id, cancellationToken);
         user = await userManager.FindByIdAsync(user.Id.ToString());
-        if (user is null || !user.IsEnabled || await userManager.IsLockedOutAsync(user))
+        if (user is null || (!user.CanAuthenticate && !user.CanAuthenticateRestricted) || await userManager.IsLockedOutAsync(user))
+        {
+            return Failed(AuthenticationFailure.InvalidCredentials);
+        }
+
+        if (administrativeLogin && user.AccountStatus != AccountStatus.Active)
         {
             return Failed(AuthenticationFailure.InvalidCredentials);
         }
@@ -54,6 +63,8 @@ public sealed class AuthService(
         }
 
         await userManager.ResetAccessFailedCountAsync(user);
+        await EnsureSecurityStampAsync(user);
+
         var roles = administrativeLogin ? roleAssignments.GetRoles(user.Id) : [];
         if (administrativeLogin && !roles.Any(IdentityRoleNames.ApprovedRoles.Contains))
         {
@@ -62,7 +73,7 @@ public sealed class AuthService(
 
         await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
-        sessionStore.RevokeAllSessions(user.Id, now, "ReplacedByNewLogin");
+        await sessionStore.RevokeAllSessionsAsync(user.Id, now, "ReplacedByNewLogin", cancellationToken);
 
         var session = new IdentitySessionRecord
         {
@@ -74,10 +85,10 @@ public sealed class AuthService(
             IsAdministrativeSession = administrativeLogin
         };
         var refreshToken = CreateRefreshToken(session.SessionId, Guid.NewGuid(), now);
-        sessionStore.CreateSession(session);
-        sessionStore.CreateRefreshToken(refreshToken.Record);
+        await sessionStore.CreateSessionAsync(session, cancellationToken);
+        await sessionStore.CreateRefreshTokenAsync(refreshToken.Record, cancellationToken);
 
-        return Succeeded(user.Id, session, refreshToken.Value, now, roles);
+        return Succeeded(user, session, refreshToken.Value, now, user.CanAuthenticate ? roles : null);
     }
 
     public async Task<AuthenticationResult> RefreshAsync(
@@ -99,7 +110,7 @@ public sealed class AuthService(
         try
         {
             await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
-            var oldToken = sessionStore.FindRefreshToken(tokenHash);
+            var oldToken = await sessionStore.FindRefreshTokenAsync(tokenHash, cancellationToken);
             if (oldToken is null)
             {
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
@@ -108,11 +119,11 @@ public sealed class AuthService(
             var now = timeProvider.GetUtcNow();
             if (oldToken.State == RefreshTokenState.Replaced)
             {
-                RevokeSession(oldToken.SessionId, now, "RefreshTokenReuse");
+                await RevokeSessionAsync(oldToken.SessionId, now, "RefreshTokenReuse", cancellationToken);
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
             }
 
-            var session = sessionStore.FindSession(oldToken.SessionId);
+            var session = await sessionStore.FindSessionAsync(oldToken.SessionId, cancellationToken);
             if (oldToken.State != RefreshTokenState.Active || oldToken.ExpiresAtUtc <= now || session is null ||
                 session.RevokedAtUtc is not null || session.RefreshTokenExpiresAtUtc <= now)
             {
@@ -120,31 +131,33 @@ public sealed class AuthService(
             }
 
             var user = await userManager.FindByIdAsync(session.UserId.ToString());
-            if (user is null || !user.IsEnabled)
+            if (user is null || !user.CanAuthenticate)
             {
-                RevokeSession(session.SessionId, now, "AccountDisabledOrMissing");
+                await RevokeSessionAsync(session.SessionId, now, "AccountDisabledOrMissing", cancellationToken);
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
             }
 
             var roles = session.IsAdministrativeSession ? roleAssignments.GetRoles(user.Id) : [];
             if (session.IsAdministrativeSession && !roles.Any(IdentityRoleNames.ApprovedRoles.Contains))
             {
-                RevokeSession(session.SessionId, now, "AdministrativeRoleRemoved");
+                await RevokeSessionAsync(session.SessionId, now, "AdministrativeRoleRemoved", cancellationToken);
                 return Failed(AuthenticationFailure.InvalidRefreshToken);
             }
+
+            await EnsureSecurityStampAsync(user);
 
             var replacement = CreateRefreshToken(session.SessionId, oldToken.TokenFamilyId, now);
             oldToken.State = RefreshTokenState.Replaced;
             oldToken.RotatedAtUtc = now;
             oldToken.ReplacedByTokenId = replacement.Record.TokenId;
-            sessionStore.SaveRefreshToken(oldToken);
+            await sessionStore.SaveRefreshTokenAsync(oldToken, cancellationToken);
 
             session.LastActivityAtUtc = now;
             session.RefreshTokenExpiresAtUtc = replacement.Record.ExpiresAtUtc;
-            sessionStore.SaveSession(session);
-            sessionStore.CreateRefreshToken(replacement.Record);
+            await sessionStore.SaveSessionAsync(session, cancellationToken);
+            await sessionStore.CreateRefreshTokenAsync(replacement.Record, cancellationToken);
 
-            return Succeeded(user.Id, session, replacement.Value, now, roles);
+            return Succeeded(user, session, replacement.Value, now, roles);
         }
         finally
         {
@@ -159,13 +172,13 @@ public sealed class AuthService(
         CancellationToken cancellationToken)
     {
         await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
-        var session = sessionStore.FindSession(sessionId);
+        var session = await sessionStore.FindSessionAsync(sessionId, cancellationToken);
         if (session is null || session.UserId != userId || session.RevokedAtUtc is not null)
         {
             return false;
         }
 
-        RevokeSession(sessionId, timeProvider.GetUtcNow(), reason);
+        await RevokeSessionAsync(sessionId, timeProvider.GetUtcNow(), reason, cancellationToken);
         return true;
     }
 
@@ -175,7 +188,7 @@ public sealed class AuthService(
         CancellationToken cancellationToken)
     {
         await using var lease = await sessionStore.AcquireLockAsync(cancellationToken);
-        return sessionStore.RevokeAllSessions(userId, timeProvider.GetUtcNow(), reason);
+        return await sessionStore.RevokeAllSessionsAsync(userId, timeProvider.GetUtcNow(), reason, cancellationToken);
     }
 
     public async Task<IdentitySessionView?> GetCurrentSessionAsync(
@@ -184,7 +197,7 @@ public sealed class AuthService(
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var session = sessionStore.FindSession(sessionId);
+        var session = await sessionStore.FindSessionAsync(sessionId, cancellationToken);
         return session is null || session.UserId != userId || session.RevokedAtUtc is not null
             ? null
             : new IdentitySessionView(
@@ -198,17 +211,167 @@ public sealed class AuthService(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var user = await userManager.FindByIdAsync(userId.ToString());
-        return user is null ? null : new IdentityCurrentUserView(user.Id, user.IsEnabled, user.PhoneNumberConfirmed);
+        return user is null
+            ? null
+            : new IdentityCurrentUserView(
+                user.Id,
+                user.IsEnabled,
+                user.PhoneNumberConfirmed,
+                user.AccountStatus,
+                user.AccountStatus == AccountStatus.Suspended);
+    }
+
+    public async Task<SuspendedAccountStatusView?> GetSuspendedAccountStatusAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || user.AccountStatus != AccountStatus.Suspended)
+        {
+            return null;
+        }
+
+        var auditInfo = suspensionAuditReader is not null
+            ? await suspensionAuditReader.GetLatestSuspensionAsync(userId, cancellationToken)
+            : null;
+
+        var reason = auditInfo?.Reason;
+        DateTimeOffset? suspendedAtUtc = auditInfo?.SuspendedAtUtc;
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            var sessions = await sessionStore.FindSessionsForUserAsync(userId, cancellationToken);
+            var latestSuspendedSession = sessions
+                .Where(s => !string.IsNullOrWhiteSpace(s.RevocationReason) &&
+                            s.RevocationReason.StartsWith("Account suspended:", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(s => s.RevokedAtUtc)
+                .FirstOrDefault();
+
+            if (latestSuspendedSession is not null)
+            {
+                reason = latestSuspendedSession.RevocationReason!["Account suspended:".Length..].Trim();
+                suspendedAtUtc ??= latestSuspendedSession.RevokedAtUtc;
+            }
+        }
+
+        return new SuspendedAccountStatusView(
+            user.Id,
+            user.AccountStatus,
+            string.IsNullOrWhiteSpace(reason) ? "Administrative suspension." : reason,
+            suspendedAtUtc,
+            "support@hamoola.sa",
+            $"SUSP-{user.Id.ToString("N")[..8].ToUpperInvariant()}");
+    }
+
+    public async Task<SuspensionAppealSubmissionResult> SubmitSuspensionAppealAsync(
+        Guid userId,
+        SubmitSuspensionAppealRequest request,
+        string ipAddress,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (request is null || string.IsNullOrWhiteSpace(request.Message))
+        {
+            return new SuspensionAppealSubmissionResult(false, 400, "APPEAL_MESSAGE_REQUIRED", "Appeal message is required.");
+        }
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return new SuspensionAppealSubmissionResult(false, 404, "USER_NOT_FOUND", "User account was not found.");
+        }
+
+        if (user.AccountStatus != AccountStatus.Suspended)
+        {
+            return new SuspensionAppealSubmissionResult(false, 409, "ACCOUNT_NOT_SUSPENDED", "Suspension appeals can only be submitted for suspended accounts.");
+        }
+
+        if (adminAuditWriter is null)
+        {
+            return new SuspensionAppealSubmissionResult(false, 503, "AUDIT_UNAVAILABLE", "Support appeal logging service is unavailable.");
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var appealId = Guid.NewGuid();
+        var trimmedMessage = request.Message.Trim();
+        var metadataJson = JsonSerializer.Serialize(new
+        {
+            appealReferenceId = appealId,
+            accountStatus = nameof(AccountStatus.Suspended),
+            contactPhone = string.IsNullOrWhiteSpace(request.ContactPhone) ? null : request.ContactPhone.Trim(),
+            correlationId = string.IsNullOrWhiteSpace(correlationId) ? null : correlationId.Trim()
+        });
+
+        await adminAuditWriter.WriteAsync(
+            new AdminAuditWriteRequest(
+                PerformedByUserId: userId,
+                PerformedByRole: "SuspendedAccountHolder",
+                Action: "SuspendedAccountAppealSubmitted",
+                TargetType: "ApplicationUser",
+                TargetId: userId.ToString("D"),
+                Details: $"Suspension review appeal ({appealId:D}): {trimmedMessage}",
+                MetadataJson: metadataJson,
+                IpAddress: string.IsNullOrWhiteSpace(ipAddress) ? "internal" : ipAddress,
+                Severity: AdminAuditWriteSeverity.Info,
+                TimestampUtc: now,
+                SharedTransaction: null,
+                CorrelationId: correlationId),
+            cancellationToken);
+
+        return new SuspensionAppealSubmissionResult(
+            true,
+            200,
+            Appeal: new SuspensionAppealSubmissionView(
+                appealId,
+                userId,
+                now,
+                "support@hamoola.sa",
+                "Submitted"));
+    }
+
+    private async Task EnsureSecurityStampAsync(ApplicationUser user)
+    {
+        if (!userManager.SupportsUserSecurityStamp)
+        {
+            throw new InvalidOperationException(
+                "The configured identity user store must implement IUserSecurityStampStore<ApplicationUser> so issued JWT access tokens are protected by a security stamp.");
+        }
+
+        if (string.IsNullOrWhiteSpace(user.SecurityStamp))
+        {
+            var stampResult = await userManager.UpdateSecurityStampAsync(user);
+            if (!stampResult.Succeeded || string.IsNullOrWhiteSpace(user.SecurityStamp))
+            {
+                throw new InvalidOperationException(
+                    "Failed to establish a valid security stamp for the user; access token issuance cannot proceed without security stamp protection.");
+            }
+        }
     }
 
     private AuthenticationResult Succeeded(
-        Guid userId,
+        ApplicationUser user,
         IdentitySessionRecord session,
         string refreshToken,
         DateTimeOffset now,
         IReadOnlyCollection<string>? roles = null)
     {
-        var accessToken = accessTokenIssuer.Issue(userId, session.SessionId, now, roles);
+        if (string.IsNullOrWhiteSpace(user.SecurityStamp))
+        {
+            throw new InvalidOperationException(
+                "Cannot issue an access token without a valid user security stamp.");
+        }
+
+        var isSuspended = user.AccountStatus == AccountStatus.Suspended;
+        var accessToken = accessTokenIssuer.Issue(
+            user.Id,
+            session.SessionId,
+            now,
+            isSuspended ? null : roles,
+            user.SecurityStamp,
+            user.AccountStatus.ToString(),
+            isSuspended ? IdentityAccessScopes.RestrictedSuspended : IdentityAccessScopes.Full);
         return new AuthenticationResult(
             true,
             AuthenticationFailure.None,
@@ -218,7 +381,7 @@ public sealed class AuthService(
                 "Bearer",
                 (int)IdentityTokenOptions.AccessTokenLifetime.TotalSeconds,
                 accessToken.ExpiresAtUtc),
-            userId);
+            user.Id);
     }
 
     private (string Value, RefreshTokenRecord Record) CreateRefreshToken(
@@ -240,9 +403,9 @@ public sealed class AuthService(
         return (value, record);
     }
 
-    private void RevokeSession(Guid sessionId, DateTimeOffset now, string reason)
+    private async Task RevokeSessionAsync(Guid sessionId, DateTimeOffset now, string reason, CancellationToken cancellationToken)
     {
-        var session = sessionStore.FindSession(sessionId);
+        var session = await sessionStore.FindSessionAsync(sessionId, cancellationToken);
         if (session is null)
         {
             return;
@@ -250,14 +413,15 @@ public sealed class AuthService(
 
         session.RevokedAtUtc ??= now;
         session.RevocationReason ??= reason;
-        sessionStore.SaveSession(session);
-        foreach (var token in sessionStore.FindRefreshTokens(sessionId))
+        await sessionStore.SaveSessionAsync(session, cancellationToken);
+        var tokens = await sessionStore.FindRefreshTokensAsync(sessionId, cancellationToken);
+        foreach (var token in tokens)
         {
             if (token.State is RefreshTokenState.Active or RefreshTokenState.Replaced)
             {
                 token.State = RefreshTokenState.Revoked;
                 token.RevokedAtUtc = now;
-                sessionStore.SaveRefreshToken(token);
+                await sessionStore.SaveRefreshTokenAsync(token, cancellationToken);
             }
         }
     }

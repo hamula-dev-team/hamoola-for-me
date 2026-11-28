@@ -4,10 +4,12 @@ import 'package:flutter_application/core/theme/app_typography.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/buttons/hamula_button.dart';
+import '../../data/repositories/auth_repository.dart';
 
 /// Screen 19 in Prototype: "استعادة كلمة المرور" (Forgot Password).
 /// Faithfully reproduces `#screenForgotPassword` with 3-stage flow:
@@ -27,6 +29,12 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   int _currentStep = 1; // 1 = Phone, 2 = OTP, 3 = New Password, 4 = Success
 
+  String _countryCode = '+967';
+  String? _recoveryRequestId;
+  String? _recoveryToken;
+  bool _isLoading = false;
+  String? _errorMessage;
+
   // Form Controllers
   final _phoneController = TextEditingController();
   final List<TextEditingController> _otpControllers =
@@ -42,6 +50,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   // Countdown timer for OTP resend
   int _secondsRemaining = 59;
   Timer? _countdownTimer;
+
+  String get _phoneDigits =>
+      _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+
+  String get _fullPhoneNumber => '$_countryCode$_phoneDigits';
 
   @override
   void dispose() {
@@ -62,6 +75,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     _secondsRemaining = 59;
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_secondsRemaining > 0) {
         setState(() => _secondsRemaining--);
       } else {
@@ -70,51 +87,270 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
   }
 
-  void _submitPhone() {
-    final phone = _phoneController.text.trim();
-    if (phone.length < 9) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.phoneInvalidError)),
-      );
+  String _friendlyError(Object error, String fallback) =>
+      error is ApiException ? error.message : fallback;
+
+  Future<void> _submitPhone() async {
+    if (_isLoading) return;
+    if (_phoneDigits.length != 9) {
+      setState(() => _errorMessage = AppStrings.phoneInvalidError);
       return;
     }
+
     setState(() {
-      _currentStep = 2;
+      _isLoading = true;
+      _errorMessage = null;
     });
-    _startCountdown();
+
+    try {
+      final result = await AuthRepository.instance.startPasswordRecovery(
+        phoneNumber: _fullPhoneNumber,
+      );
+      if (!mounted) return;
+      for (final c in _otpControllers) {
+        c.clear();
+      }
+      setState(() {
+        _recoveryRequestId = result.recoveryRequestId;
+        _recoveryToken = null;
+        _isLoading = false;
+        _currentStep = 2;
+      });
+      _startCountdown();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = _friendlyError(
+          e,
+          'تعذر إرسال رمز التحقق. تحقق من الاتصال ثم أعد المحاولة.',
+        );
+      });
+    }
   }
 
-  void _submitOtp() {
+  Future<void> _resendOtp() async {
+    if (_isLoading || _secondsRemaining > 0) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final result = await AuthRepository.instance.startPasswordRecovery(
+        phoneNumber: _fullPhoneNumber,
+      );
+      if (!mounted) return;
+      for (final c in _otpControllers) {
+        c.clear();
+      }
+      setState(() {
+        _recoveryRequestId = result.recoveryRequestId;
+        _isLoading = false;
+      });
+      _startCountdown();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال رمز تحقق جديد إلى هاتفك.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = _friendlyError(
+          e,
+          'تعذر إعادة إرسال رمز التحقق. أعد المحاولة.',
+        );
+      });
+    }
+  }
+
+  Future<void> _submitOtp() async {
+    if (_isLoading) return;
     final otp = _otpControllers.map((c) => c.text).join();
     if (otp.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى إدخال رمز التحقق المكون من 6 أرقام')),
+      setState(
+        () => _errorMessage = 'يرجى إدخال رمز التحقق المكون من 6 أرقام.',
       );
       return;
     }
+    final requestId = _recoveryRequestId;
+    if (requestId == null || requestId.isEmpty) {
+      setState(() {
+        _errorMessage = 'انتهت جلسة الاستعادة. يرجى طلب رمز جديد.';
+        _currentStep = 1;
+      });
+      return;
+    }
+
     setState(() {
-      _currentStep = 3;
+      _isLoading = true;
+      _errorMessage = null;
     });
+
+    try {
+      final result = await AuthRepository.instance.verifyPasswordRecoveryOtp(
+        recoveryRequestId: requestId,
+        otp: otp,
+      );
+      if (!mounted) return;
+      setState(() {
+        _recoveryToken = result.recoveryToken;
+        _isLoading = false;
+        _currentStep = 3;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = _friendlyError(
+          e,
+          'رمز التحقق غير صحيح أو منتهي الصلاحية.',
+        );
+      });
+    }
   }
 
-  void _submitNewPassword() {
+  Future<void> _submitNewPassword() async {
+    if (_isLoading) return;
     final pass = _newPasswordController.text;
     final confirm = _confirmPasswordController.text;
     if (pass.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.passwordMinLengthError)),
-      );
+      setState(() => _errorMessage = AppStrings.passwordMinLengthError);
       return;
     }
     if (pass != confirm) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.passwordMismatchError)),
-      );
+      setState(() => _errorMessage = AppStrings.passwordMismatchError);
       return;
     }
+    final token = _recoveryToken;
+    if (token == null || token.isEmpty) {
+      setState(() {
+        _errorMessage = 'انتهت صلاحية جلسة تعيين كلمة المرور. ابدأ من جديد.';
+        _currentStep = 1;
+      });
+      return;
+    }
+
     setState(() {
-      _currentStep = 4; // Success
+      _isLoading = true;
+      _errorMessage = null;
     });
+
+    try {
+      await AuthRepository.instance.completePasswordRecovery(
+        recoveryToken: token,
+        newPassword: pass,
+        confirmNewPassword: confirm,
+        phoneNumberForBiometricSync: _fullPhoneNumber,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _currentStep = 4;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = _friendlyError(
+          e,
+          'تعذر تحديث كلمة المرور. يرجى اختيار كلمة مرور أقوى وإعادة المحاولة.',
+        );
+      });
+    }
+  }
+
+  void _showCountryPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'اختر الدولة',
+                style: AppTypography.cairo(
+                  fontSize: 16.0,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12.0),
+              ListTile(
+                leading: const Text('🇾🇪', style: TextStyle(fontSize: 22.0)),
+                title: Text(
+                  'اليمن (+967)',
+                  style: AppTypography.cairo(fontWeight: FontWeight.w700),
+                ),
+                trailing: _countryCode == '+967'
+                    ? const Icon(Icons.check, color: AppColors.primaryGold)
+                    : null,
+                onTap: () {
+                  setState(() => _countryCode = '+967');
+                  Navigator.pop(ctx);
+                },
+              ),
+              ListTile(
+                leading: const Text('🇸🇦', style: TextStyle(fontSize: 22.0)),
+                title: Text(
+                  'السعودية (+966)',
+                  style: AppTypography.cairo(fontWeight: FontWeight.w700),
+                ),
+                trailing: _countryCode == '+966'
+                    ? const Icon(Icons.check, color: AppColors.primaryGold)
+                    : null,
+                onTap: () {
+                  setState(() => _countryCode = '+966');
+                  Navigator.pop(ctx);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner() {
+    if (_errorMessage == null) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16.0),
+      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+      decoration: BoxDecoration(
+        color: AppColors.errorBg,
+        borderRadius: BorderRadius.circular(10.0),
+        border: Border.all(color: AppColors.errorDarkText),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2.0),
+            child: Icon(
+              Icons.error_outline_rounded,
+              color: AppColors.errorDark,
+              size: 18.0,
+            ),
+          ),
+          const SizedBox(width: 8.0),
+          Expanded(
+            child: Text(
+              _errorMessage!,
+              style: AppTypography.cairo(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.errorText,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -222,40 +458,50 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
           decoration: InputDecoration(
             hintText: AppStrings.phoneHint,
-            prefixIcon: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10.0),
-              margin: const EdgeInsetsDirectional.only(end: 8.0),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                    color: isDark ? AppColors.borderDark : AppColors.borderLightInput,
-                    width: 1.0,
+            prefixIcon: InkWell(
+              onTap: _showCountryPicker,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10.0),
+                margin: const EdgeInsetsDirectional.only(end: 8.0),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      color: isDark ? AppColors.borderDark : AppColors.borderLightInput,
+                      width: 1.0,
+                    ),
                   ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('🇾🇪', style: TextStyle(fontSize: 18.0)),
-                  const SizedBox(width: 6.0),
-                  Text(
-                    AppStrings.yemenCountryCode,
-                    style: AppTypography.cairo(
-                      fontSize: 14.0,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.textWhite : AppColors.navyDark,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _countryCode == '+967' ? '🇾🇪' : '🇸🇦',
+                      style: const TextStyle(fontSize: 18.0),
                     ),
-                    textDirection: TextDirection.ltr,
-                  ),
-                ],
+                    const SizedBox(width: 6.0),
+                    Text(
+                      _countryCode,
+                      style: AppTypography.cairo(
+                        fontSize: 14.0,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.textWhite : AppColors.navyDark,
+                      ),
+                      textDirection: TextDirection.ltr,
+                    ),
+                    const Icon(Icons.keyboard_arrow_down_rounded, size: 16.0),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 28.0),
+        const SizedBox(height: 16.0),
+        _buildErrorBanner(),
+        const SizedBox(height: 12.0),
         HamulaButton(
           label: 'إرسال رمز التحقق',
           onPressed: _submitPhone,
+          isLoading: _isLoading,
           variant: HamulaButtonVariant.primary,
           size: HamulaButtonSize.lg,
         ),
@@ -306,7 +552,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ),
         const SizedBox(height: 4.0),
         Text(
-          '+967 ${_phoneController.text}',
+          '$_countryCode ${_phoneController.text}',
           style: AppTypography.cairo(
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
@@ -344,7 +590,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ],
             ),
             TextButton(
-              onPressed: _secondsRemaining == 0 ? _startCountdown : null,
+              onPressed: (_secondsRemaining == 0 && !_isLoading) ? _resendOtp : null,
               child: Text(
                 'إعادة إرسال الرمز',
                 style: AppTypography.cairo(
@@ -356,17 +602,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 24.0),
+        const SizedBox(height: 16.0),
+        _buildErrorBanner(),
+        const SizedBox(height: 8.0),
         HamulaButton(
           label: 'تحقق ومتابعة',
           onPressed: _submitOtp,
+          isLoading: _isLoading,
           variant: HamulaButtonVariant.primary,
           size: HamulaButtonSize.lg,
         ),
         const SizedBox(height: 12.0),
         Center(
           child: TextButton(
-            onPressed: () => setState(() => _currentStep = 1),
+            onPressed: _isLoading
+                ? null
+                : () => setState(() {
+                      _errorMessage = null;
+                      _currentStep = 1;
+                    }),
             child: Text(
               'تعديل رقم الهاتف',
               style: AppTypography.cairo(
@@ -514,10 +768,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 28.0),
+        const SizedBox(height: 16.0),
+        _buildErrorBanner(),
+        const SizedBox(height: 12.0),
         HamulaButton(
           label: 'حفظ وتحديث كلمة المرور',
           onPressed: _submitNewPassword,
+          isLoading: _isLoading,
           variant: HamulaButtonVariant.primary,
           size: HamulaButtonSize.lg,
         ),

@@ -39,6 +39,9 @@
 | الدليل | مساره | الغرض منه |
 | :--- | :--- | :--- |
 | **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
+| **القرارات المعتمدة الموحدة (V1)** | [approved-product-and-system-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/approved-product-and-system-decisions.md) | المرجع المعتمد الشامل لقرارات الهوية والمستخدمين والتوثيق والجلسات والأجهزة وPWA |
+| **قرارات إدارة السائقين والمركبات (V1)** | [driver-management-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/driver-management-decisions.md) | المرجع الرسمي لقرارات السائق ورخصة القيادة والمركبة والقاطرة والمقطورة (`DR-001` إلى `DR-003`) والتعارضات والنقاط المفتوحة |
+| **مصفوفة تتبع القرارات والشرائح** | [decision-traceability-matrix-and-vertical-slices.md](file:///d:/None/HamoolaProject/docs/architecture/decision-traceability-matrix-and-vertical-slices.md) | مصفوفة مطابقة القرارات مع الكود وقاعدة البيانات وخارطة طريق الشرائح الرأسية 1-5 |
 | **حدود الموديولات والتكامل** | [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
 | **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، استنساخ Subtree، الفروع، وإجراءات PR |
 | **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي والباك إند وقواعد التسمية |

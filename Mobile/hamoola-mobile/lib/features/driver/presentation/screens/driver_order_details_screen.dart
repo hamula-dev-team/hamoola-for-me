@@ -32,8 +32,9 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    // Default to the reference demo opportunity if none provided
-    _cargo = widget.cargo ?? CargoBidOpportunity.demoOpportunities.first;
+    if (widget.cargo != null) {
+      _cargo = widget.cargo!;
+    }
     _imagePageController = PageController();
     DriverSimulationStore.instance.addListener(_onStoreChanged);
   }
@@ -47,19 +48,6 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
 
   void _onStoreChanged() {
     if (mounted) setState(() {});
-  }
-
-  void _handleShare() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'تم نسخ رابط الطلب ${_cargo.id} للمشاركة',
-          style: AppTypography.cairo(fontWeight: FontWeight.bold),
-        ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
   }
 
   void _toggleFavorite() {
@@ -79,108 +67,14 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
   }
 
   void _openSubmitBidModal() {
-    DriverSubmitBidSheet.show(
-      context,
-      cargo: _cargo,
-      onBidSubmitted: (amount) {
-        if (mounted) setState(() {});
-      },
-    );
-  }
-
-  void _handlePrivateAccept() {
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text(
-            'قبول الطلب الخاص',
-            style: AppTypography.cairo(fontWeight: FontWeight.w800),
-          ),
-          content: Text(
-            'هل أنت متأكد من قبول هذا الطلب المباشر من التاجر ${_cargo.merchantName}؟',
-            style: AppTypography.cairo(),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('إلغاء', style: AppTypography.cairo()),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                DriverSimulationStore.instance.acceptDirectRequest(_cargo.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'تم قبول الطلب الخاص بنجاح! بانتظار استكمال الإجراءات.',
-                      style: AppTypography.cairo(fontWeight: FontWeight.bold),
-                    ),
-                    backgroundColor: AppColors.successDark,
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGold,
-                foregroundColor: AppColors.navyDark,
-              ),
-              child: Text('تأكيد القبول', style: AppTypography.cairo()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _handlePrivateDecline() {
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text(
-            'الاعتذار عن الطلب',
-            style: AppTypography.cairo(fontWeight: FontWeight.w800),
-          ),
-          content: Text(
-            'هل تود الاعتذار عن تنفيذ هذا الطلب الخاص؟ سيتم إشعار التاجر بذلك.',
-            style: AppTypography.cairo(),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('تراجع', style: AppTypography.cairo()),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                DriverSimulationStore.instance.declineDirectRequest(_cargo.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'تم الاعتذار عن الطلب الخاص.',
-                      style: AppTypography.cairo(),
-                    ),
-                  ),
-                );
-              },
-              child: Text(
-                'تأكيد الاعتذار',
-                style: AppTypography.cairo(color: AppColors.statusNeutralText),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    DriverSubmitBidSheet.show(context, cargo: _cargo);
   }
 
   void _openInMaps() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'جارٍ فتح مسار النقل (${_cargo.pickupLocationDisplay} ← ${_cargo.dropoffLocationDisplay}) في تطبيق الخرائط...',
+          'موقع النقل غير متاح حالياً',
           style: AppTypography.cairo(),
         ),
         behavior: SnackBarBehavior.floating,
@@ -191,6 +85,36 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (widget.cargo == null) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: isDark
+              ? AppColors.navyDark
+              : AppColors.backgroundLight,
+          appBar: AppBar(
+            title: Text('تفاصيل الطلب', style: AppTypography.cairo()),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed:
+                  widget.onBack ?? () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'لا تتوفر تفاصيل لهذا الطلب حالياً',
+                textAlign: TextAlign.center,
+                style: AppTypography.cairo(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final store = DriverSimulationStore.instance;
     final isFav = store.isFavorite(_cargo.id);
     final hasAlreadyBid = store.hasBidOnCargo(_cargo.id);
@@ -230,17 +154,6 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
           ),
           centerTitle: true,
           actions: [
-            IconButton(
-              icon: Icon(
-                Icons.share_outlined,
-                color: isDark
-                    ? Colors.white70
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
-                size: 22,
-              ),
-              onPressed: _handleShare,
-              tooltip: 'مشاركة الطلب',
-            ),
             IconButton(
               icon: Icon(
                 isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
@@ -458,17 +371,8 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
                 borderRadius: BorderRadius.circular(16),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: PageView.builder(
-                    controller: _imagePageController,
-                    itemCount: images.length,
-                    onPageChanged: (idx) {
-                      setState(() => _currentImageIndex = idx);
-                    },
-                    itemBuilder: (context, index) {
-                      return Image.asset(
-                        images[index],
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
+                  child: images.isEmpty
+                      ? Container(
                           color: isDark
                               ? AppColors.slateMedium
                               : AppColors.borderLight,
@@ -479,47 +383,71 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
                               color: null,
                             ),
                           ),
+                        )
+                      : PageView.builder(
+                          controller: _imagePageController,
+                          itemCount: images.length,
+                          onPageChanged: (idx) {
+                            setState(() => _currentImageIndex = idx);
+                          },
+                          itemBuilder: (context, index) {
+                            return Image.asset(
+                              images[index],
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
+                                    color: isDark
+                                        ? AppColors.slateMedium
+                                        : AppColors.borderLight,
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.inventory_2_outlined,
+                                        size: 48,
+                                        color: null,
+                                      ),
+                                    ),
+                                  ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
               ),
 
               // Image Counter Pill (e.g. 1/3) with image icon in bottom left
-              Positioned(
-                bottom: 12,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.image_outlined,
-                        color: Colors.white,
-                        size: 14,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${_currentImageIndex + 1}/${images.length}',
-                        style: AppTypography.cairo(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+              if (images.isNotEmpty)
+                Positioned(
+                  bottom: 12,
+                  left: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.image_outlined,
                           color: Colors.white,
+                          size: 14,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Text(
+                          '${_currentImageIndex + 1}/${images.length}',
+                          style: AppTypography.cairo(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
 
@@ -554,10 +482,49 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
   // 3. Transport Route Section with Mini Map
   // ---------------------------------------------------------------------------
   Widget _buildTransportRouteSection(bool isDark) {
-    final pickupLat = _cargo.pickupLat ?? 15.3694;
-    final pickupLng = _cargo.pickupLng ?? 44.1910;
-    final dropoffLat = _cargo.dropoffLat ?? 13.5795;
-    final dropoffLng = _cargo.dropoffLng ?? 44.0209;
+    final pickupLat = _cargo.pickupLat;
+    final pickupLng = _cargo.pickupLng;
+    final dropoffLat = _cargo.dropoffLat;
+    final dropoffLng = _cargo.dropoffLng;
+
+    if (pickupLat == null ||
+        pickupLng == null ||
+        dropoffLat == null ||
+        dropoffLng == null) {
+      return Container(
+        color: isDark ? AppColors.navyMedium : Colors.white,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'مواقع النقل',
+              style: AppTypography.cairo(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white : AppColors.navyDark,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildLocationDetailRow(
+              icon: Icons.location_on,
+              iconColor: AppColors.successDark,
+              title: 'نقطة التحميل',
+              subtitle: _cargo.pickupLocationDisplay,
+              isDark: isDark,
+            ),
+            const Divider(height: 16),
+            _buildLocationDetailRow(
+              icon: Icons.location_on,
+              iconColor: AppColors.errorDark,
+              title: 'وجهة التسليم',
+              subtitle: _cargo.dropoffLocationDisplay,
+              isDark: isDark,
+            ),
+          ],
+        ),
+      );
+    }
 
     final pickupPoint = LatLng(pickupLat, pickupLng);
     final dropoffPoint = LatLng(dropoffLat, dropoffLng);
@@ -1051,6 +1018,7 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
   // ---------------------------------------------------------------------------
   Widget _buildAdditionalThumbnailsSection(bool isDark) {
     final images = _cargo.imagesList;
+    if (images.isEmpty) return const SizedBox.shrink();
 
     return Container(
       color: isDark ? AppColors.navyMedium : Colors.white,
@@ -1274,52 +1242,22 @@ class _DriverOrderDetailsScreenState extends State<DriverOrderDetailsScreen> {
 
     // 2. Private direct request
     if (_cargo.isPrivate) {
-      return Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: ElevatedButton(
-              onPressed: _handlePrivateAccept,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGold,
-                foregroundColor: AppColors.navyDark,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                'قبول الطلب',
-                style: AppTypography.cairo(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        decoration: BoxDecoration(
+          color: AppColors.borderLight,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          'الاستجابة للطلب المباشر غير متاحة حالياً',
+          textAlign: TextAlign.center,
+          style: AppTypography.cairo(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 2,
-            child: OutlinedButton(
-              onPressed: _handlePrivateDecline,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.statusNeutralText,
-                side: const BorderSide(color: AppColors.statusNeutralBorder),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                'اعتذار',
-                style: AppTypography.cairo(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       );
     }
 

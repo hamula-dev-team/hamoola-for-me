@@ -1,74 +1,25 @@
-import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
+import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../auth/data/models/profile_dtos.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/data/repositories/profile_repository.dart';
 import '../../../auth/domain/models/auth_simulation_store.dart';
 import '../../../auth/domain/models/auth_user.dart';
+import '../../../auth/presentation/widgets/clarification_banner_widget.dart';
 import '../../../merchant/domain/models/merchant_order.dart';
-import '../../../merchant/presentation/widgets/merchant_attention_card.dart';
+import '../../../merchant/domain/models/merchant_simulation_store.dart';
 import '../../../merchant/presentation/widgets/merchant_bottom_nav_bar.dart';
 import '../../../merchant/presentation/widgets/merchant_stat_card.dart';
 
-/// Item data structure for the 4 Client Hero Carousel Banners
-class _ClientHeroBannerItem {
-  final String tag;
-  final String title;
-  final String subtitle;
-  final String imageAsset;
-  final IconData iconData;
-  final Color accentColor;
-  final String? extraKeyword;
-
-  const _ClientHeroBannerItem({
-    required this.tag,
-    required this.title,
-    required this.subtitle,
-    required this.imageAsset,
-    required this.iconData,
-    required this.accentColor,
-    this.extraKeyword,
-  });
-}
-
-/// Simulated Client Cargo Item for citizen logistics
-class ClientCargoItem {
-  final String id;
-  final String title;
-  final String cargoType;
-  final String fromCity;
-  final String toCity;
-  final String truckType;
-  final String status;
-  final int offersCount;
-  final Color statusColor;
-
-  const ClientCargoItem({
-    required this.id,
-    required this.title,
-    required this.cargoType,
-    required this.fromCity,
-    required this.toCity,
-    required this.truckType,
-    required this.status,
-    required this.offersCount,
-    required this.statusColor,
-  });
-}
-
-/// Dedicated Home Screen for Client (المواطن العادي طالب خدمة النقل).
-/// Implements Prompt 04 specifications:
-/// - Exact visual and architectural alignment with the Merchant Home Screen (Image 3)
-/// - Customized greeting, personal photo, and citizen transport content for Mustafa Saleh Tonin
-/// - 4 High-definition photographic hero carousel banners (furniture, crops, steel/construction, finishings)
-/// - The 6 primary client services strictly ordered (حمولاتي، محفظتي، عرض السائقين، إضافة طلب، إضافة حمولة، تتبع حمولة)
-/// - Live activity summary with reactive counters and latest update card
-/// - Reused 5-item Bottom Navigation Bar with Center Floating Quick Actions card
-/// - Removal of drawer, simulation toolbar, and redundant role titles
+/// Home screen for the client transport workflow.
 class ClientHomeScreen extends StatefulWidget {
   final bool autoScrollBanner;
   final VoidCallback? onCreateOrder;
@@ -121,159 +72,101 @@ class ClientHomeScreen extends StatefulWidget {
 class _ClientHomeScreenState extends State<ClientHomeScreen> {
   MerchantNavTab _currentTab = MerchantNavTab.home;
   bool _isQuickActionsOpen = false;
-
-  late final PageController _bannerController;
-  Timer? _bannerTimer;
-  int _currentBannerIndex = 0;
-
-  // The 4 Photographic Hero Banners matching Prompt 04 Section 7
-  static final List<_ClientHeroBannerItem> _heroBanners = [
-    // 1. Home Furniture & Relocation
-    const _ClientHeroBannerItem(
-      tag: 'نقل عفش وأثاث منزلي',
-      title: 'انقل أثاث منزلك بأمان مع حمولة',
-      subtitle: 'نقل عفش وأثاث منزلي',
-      extraKeyword: 'انقل أثاث منزلك بسهولة نقل أثاث وعفش',
-      imageAsset: 'assets/images/client_hero_furniture.jpg',
-      iconData: Icons.chair_rounded,
-      accentColor: AppColors.brandOrange,
-    ),
-    // 2. Light Cargo & Dina Trucks
-    const _ClientHeroBannerItem(
-      tag: 'شاحنات دينا ونقل خفيف',
-      title: 'احجز شاحنة مخصصة لنقل بضائعك',
-      subtitle: 'شاحنات دينا ونقل خفيف',
-      imageAsset: 'assets/images/client_hero_crops.jpg',
-      iconData: Icons.local_shipping_rounded,
-      accentColor: AppColors.success,
-    ),
-    // 3. Inter-city Freight
-    const _ClientHeroBannerItem(
-      tag: 'شحن بين المحافظات',
-      title: 'توصيل سريع بين المدن والمحافظات',
-      subtitle: 'شحن بين المحافظات',
-      imageAsset: 'assets/images/client_hero_steel.jpg',
-      iconData: Icons.alt_route_rounded,
-      accentColor: AppColors.info,
-    ),
-    // 4. Cargo Guarantee & Safety
-    const _ClientHeroBannerItem(
-      tag: 'تغطية وتأمين موثوق',
-      title: 'ضمان وصول حمولتك وسلامتها',
-      subtitle: 'تغطية وتأمين موثوق',
-      imageAsset: 'assets/images/client_hero_finishings.jpg',
-      iconData: Icons.shield_rounded,
-      accentColor: AppColors.primaryGold,
-    ),
-  ];
-
-  // Citizen freight demo cargo list
-  final List<ClientCargoItem> _demoCargos = const [
-    ClientCargoItem(
-      id: 'CRG-101',
-      title: 'نقل أثاث منزلي ومفروشات',
-      cargoType: 'أثاث وعفش',
-      fromCity: 'صنعاء - حي الأصبحي',
-      toCity: 'عدن - خور مكسر',
-      truckType: 'دينا مغلقة (4 طن)',
-      status: 'بانتظار العروض',
-      offersCount: 4,
-      statusColor: AppColors.goldDark,
-    ),
-    ClientCargoItem(
-      id: 'CRG-102',
-      title: 'محصول رمان صعدة وبن يمني',
-      cargoType: 'محاصيل زراعية',
-      fromCity: 'صعدة - سحار',
-      toCity: 'صنعاء - سوق ذهبان',
-      truckType: 'جامبو مبرد (7 طن)',
-      status: 'جاري النقل والتتبع',
-      offersCount: 2,
-      statusColor: AppColors.info,
-    ),
-    ClientCargoItem(
-      id: 'CRG-103',
-      title: 'مواد سيراميك وتشطيبات',
-      cargoType: 'مواد بناء',
-      fromCity: 'الرياض - المستودعات',
-      toCity: 'جدة - حي الصفا',
-      truckType: 'تريلا جوانب (25 طن)',
-      status: 'تم التسليم بنجاح',
-      offersCount: 5,
-      statusColor: AppColors.successDark,
-    ),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _bannerController = PageController();
-    _startBannerTimer();
-    AuthSimulationStore.instance.addListener(_onStoreChanged);
-  }
-
-  @override
-  void dispose() {
-    _bannerTimer?.cancel();
-    _bannerController.dispose();
-    AuthSimulationStore.instance.removeListener(_onStoreChanged);
-    super.dispose();
-  }
-
-  void _onStoreChanged() {
-    if (mounted) setState(() {});
-  }
-
-  void _startBannerTimer() {
-    if (!widget.autoScrollBanner) return;
-    final bindingName = WidgetsBinding.instance.runtimeType.toString();
-    if (bindingName.contains('TestWidgetsFlutterBinding') ||
-        bindingName.contains('AutomatedTestWidgetsFlutterBinding')) {
-      return;
-    }
-    _bannerTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (!mounted) return;
-      if (_bannerController.hasClients) {
-        final nextIndex = (_currentBannerIndex + 1) % _heroBanners.length;
-        _bannerController.animateToPage(
-          nextIndex,
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeInOutCubic,
-        );
-      }
-    });
-  }
+  UserProfileViewDto? _profile;
+  Uint8List? _avatarBytes;
 
   AuthUser get _currentUser {
-    final user = AuthSimulationStore.instance.currentUser;
-    if (user != null && user.role == AuthUserRole.client) {
-      return user;
+    final current = AuthSimulationStore.instance.currentUser;
+    if (current != null && current.role == AuthUserRole.client) {
+      return current;
     }
-    final clients = AuthSimulationStore.instance.users
-        .where((u) => u.role == AuthUserRole.client)
-        .toList();
-    if (clients.isNotEmpty) return clients.first;
-
     return AuthUser(
-      id: 'USR-CLIENT-01',
-      name: 'مصطفى صالح طنين',
-      phone: '777123456',
-      password: 'Hamula@123',
+      id: _profile?.userId ?? '',
+      name: _profile?.fullName ?? '',
+      phone: '',
+      password: '',
       role: AuthUserRole.client,
-      verificationStatus: AccountVerificationStatus.unverified,
-      isPhoneVerified: true,
-      createdAt: DateTime(2026, 10, 1),
+      verificationStatus: _statusFromProfile(_profile) ??
+          AccountVerificationStatus.unverified,
+      isDriverAvailable: false,
+      createdAt: _profile?.createdAtUtc ?? DateTime.fromMillisecondsSinceEpoch(0),
     );
+  }
+
+  AccountVerificationStatus? _statusFromProfile(UserProfileViewDto? profile) {
+    final v = profile?.verification;
+    if (v == null) return null;
+    if (v.isApproved) return AccountVerificationStatus.verified;
+    if (v.isSubmitted) return AccountVerificationStatus.pendingReview;
+    return AccountVerificationStatus.unverified;
   }
 
   AccountVerificationStatus get _effectiveStatus {
     if (widget.verificationStatus != null) {
       return widget.verificationStatus!;
     }
-    if (widget.isVerified) {
-      return AccountVerificationStatus.verified;
-    }
-    return _currentUser.verificationStatus;
+    if (widget.isVerified) return AccountVerificationStatus.verified;
+    return _statusFromProfile(_profile) ?? _currentUser.verificationStatus;
+  }
+
+  String get _greetingFirstName {
+    final identityName = _profile?.identityData?.fullName?.trim();
+    final profileName = _profile?.fullName.trim();
+    final storeName = _currentUser.name.trim();
+    final raw = (identityName != null && identityName.isNotEmpty)
+        ? identityName
+        : (profileName != null && profileName.isNotEmpty)
+            ? profileName
+            : storeName;
+    if (raw.isEmpty) return '';
+    return raw.split(RegExp(r'\s+')).first;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = ProfileRepository.instance.cachedProfile;
+    AuthSimulationStore.instance.addListener(_onStoreChanged);
+    MerchantSimulationStore.instance.addListener(_onStoreChanged);
+    _loadLiveProfile();
+  }
+
+  Future<void> _loadLiveProfile() async {
+    try {
+      final hasSession = await SecureTokenStorage.instance.hasValidSession();
+      if (!hasSession) return;
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
+      );
+      if (profile == null) return;
+      AuthRepository.instance.syncStoreFromProfile(profile);
+      Uint8List? avatar;
+      final photoId = profile.identityData?.personalPhotoDocumentId;
+      if (photoId != null && photoId.isNotEmpty) {
+        try {
+          final resp = await ProfileRepository.instance.getDocumentContent(photoId);
+          if (resp.statusCode >= 200 && resp.statusCode < 300) {
+            avatar = resp.bodyBytes;
+          }
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        if (avatar != null) _avatarBytes = avatar;
+      });
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    AuthSimulationStore.instance.removeListener(_onStoreChanged);
+    MerchantSimulationStore.instance.removeListener(_onStoreChanged);
+    super.dispose();
+  }
+
+  void _onStoreChanged() {
+    if (mounted) setState(() {});
   }
 
   void _handleCreateOrderTapped() {
@@ -307,14 +200,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   }
 
   void _handleTrackCargoTapped() {
-    final activeCargos = _demoCargos
-        .where((c) => c.status.contains('جاري'))
-        .toList();
-    if (activeCargos.isNotEmpty && widget.onTrackCargo != null) {
-      widget.onTrackCargo!();
-    } else {
-      _showEmptyTrackingModal();
-    }
+    _showEmptyTrackingModal();
   }
 
   void _showEmptyTrackingModal() {
@@ -749,21 +635,13 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                                   AccountVerificationStatus.pendingReview) ...[
                                 _buildPendingReviewBanner(isDark),
                                 const SizedBox(height: 10.0),
-                              ] else if (_effectiveStatus ==
-                                  AccountVerificationStatus.verified) ...[
-                                _buildVerifiedBanner(isDark),
-                                const SizedBox(height: 10.0),
                               ],
 
-                              // B. Hero Carousel Banners (Photographic Slides)
-                              _buildHeroBanner(isDark),
-                              const SizedBox(height: 20.0),
-
-                              // C. "الخدمات الرئيسية" Section (The 6 Services)
+                              // Main services
                               _buildMainServicesSection(isDark),
                               const SizedBox(height: 22.0),
 
-                              // D. "ملخص نشاطك" Section (Dynamic Stats & Latest Update)
+                              // Activity summary
                               _buildActivitySummarySection(isDark),
                               const SizedBox(height: 24.0),
                             ],
@@ -812,69 +690,232 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     );
   }
 
-  /// Verification status pill in Header matching Image 1 & 3
-  Widget _buildVerificationStatusPill(AccountVerificationStatus status) {
-    Color bgColor;
-    Color borderColor;
-    Color textColor;
-    String label;
-    IconData icon;
+  void _showAiAssistantSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    String selectedTopic = 'create_order';
 
-    switch (status) {
-      case AccountVerificationStatus.unverified:
-        bgColor = AppColors.backgroundLight;
-        borderColor = AppColors.borderLightInput;
-        textColor = Theme.of(context).colorScheme.onSurfaceVariant;
-        label = 'غير موثق';
-        icon = Icons.info_outline_rounded;
-        break;
-      case AccountVerificationStatus.pendingReview:
-        bgColor = AppColors.infoBg;
-        borderColor = AppColors.infoBorder;
-        textColor = AppColors.info;
-        label = 'قيد المراجعة';
-        icon = Icons.hourglass_top_rounded;
-        break;
-      case AccountVerificationStatus.verified:
-        bgColor = AppColors.successBg;
-        borderColor = AppColors.successDarkText;
-        textColor = AppColors.successDark;
-        label = 'موثق ومعتمد';
-        icon = Icons.check_circle_rounded;
-        break;
-    }
+    String answerFor(String topic) => switch (topic) {
+          'verify' =>
+            'لتوثيق حسابك كعميل:\n1. اضغط على "إكمال التوثيق الآن" أو افتح حسابي.\n2. أدخل الاسم الرباعي، الجنسية، نوع الهوية ورقمها وجهة الإصدار.\n3. ارفع صورتك الشخصية وصور الهوية من الكاميرا أو المعرض ثم اضغط "توثيق الحساب".\nسيصل طلبك مباشرة لإدارة حمولة للمراجعة والاعتماد.',
+          'track' =>
+            'لمتابعة حمولاتك وعروض السائقين:\n• من "طلباتي" تستطيع مراجعة كل حمولة منشورة وعروض الأسعار المقدمة عليها.\n• بعد التأكيد النهائي للاتفاق وتعيين السائق، يمكنك متابعة مراحل الرحلة فور توفر التتبع.',
+          'wallet' =>
+            'بخصوص الدفع والمحفظة:\n• يتم التعامل بالريال اليمني (ر.ي) في الإصدار الحالي.\n• تستطيع متابعة الرصيد والمعاملات المالية من قسم "محفظتي".',
+          _ =>
+            'مرحباً بك في مساعد حمولة!\nلإنشاء طلب نقل جديد:\n1. اضغط على "إنشاء طلب نقل" أو زر (+) بالأسفل.\n2. أدخل بيانات الحمولة ومسار التحميل والتفريغ في النموذج الموحد.\n3. لتأكيد قبول العرض وسداد الضمان المالي، يلزم إكمال توثيق الهوية أولاً.',
+        };
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(6.0),
-        border: Border.all(color: borderColor, width: 0.9),
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppColors.navyMedium : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10.0, color: textColor),
-          const SizedBox(width: 3.0),
-          Text(
-            label,
-            style: AppTypography.cairo(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w800,
-              color: textColor,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          Widget chip(String key, String label, IconData icon) {
+            final selected = selectedTopic == key;
+            return ActionChip(
+              avatar: Icon(
+                icon,
+                size: 16.0,
+                color: selected ? Colors.white : AppColors.primaryGold,
+              ),
+              label: Text(
+                label,
+                style: AppTypography.cairo(
+                  fontSize: 12.0,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? Colors.white
+                      : (isDark ? AppColors.textWhite : AppColors.navyDark),
+                ),
+              ),
+              backgroundColor: selected
+                  ? AppColors.primaryGold
+                  : (isDark ? AppColors.navyDark : AppColors.backgroundLight),
+              onPressed: () => setSheetState(() => selectedTopic = key),
+            );
+          }
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGold.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.smart_toy_rounded,
+                          color: AppColors.primaryGold,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'مساعد حمولة الذكي',
+                              style: AppTypography.cairo(
+                                fontSize: 16.0,
+                                fontWeight: FontWeight.w800,
+                                color: isDark
+                                    ? AppColors.textWhite
+                                    : AppColors.navyDark,
+                              ),
+                            ),
+                            Text(
+                              'دليلك الفوري لاستخدام تطبيق حمولة',
+                              style: AppTypography.cairo(
+                                fontSize: 11.5,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      chip(
+                        'create_order',
+                        'إنشاء طلب نقل',
+                        Icons.add_box_outlined,
+                      ),
+                      chip(
+                        'verify',
+                        'توثيق الحساب',
+                        Icons.verified_user_outlined,
+                      ),
+                      chip(
+                        'track',
+                        'العروض والتتبع',
+                        Icons.local_shipping_outlined,
+                      ),
+                      chip(
+                        'wallet',
+                        'الدفع والمحفظة',
+                        Icons.account_balance_wallet_outlined,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.navyDark
+                          : AppColors.backgroundLight,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isDark ? Colors.white12 : AppColors.borderLight,
+                      ),
+                    ),
+                    child: Text(
+                      answerFor(selectedTopic),
+                      style: AppTypography.cairo(
+                        fontSize: 13.0,
+                        height: 1.65,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.textWhite : AppColors.navyDark,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      if (_effectiveStatus ==
+                          AccountVerificationStatus.unverified)
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              widget.onVerifyNow?.call();
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryGold,
+                              foregroundColor: AppColors.navyDark,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: Text(
+                              'توثيق الحساب الآن',
+                              style: AppTypography.cairo(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_effectiveStatus ==
+                              AccountVerificationStatus.unverified &&
+                          widget.onSupport != null)
+                        const SizedBox(width: 10),
+                      if (widget.onSupport != null)
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              widget.onSupport?.call();
+                            },
+                            icon: const Icon(Icons.support_agent_rounded, size: 18),
+                            label: Text(
+                              'خدمة العملاء',
+                              style: AppTypography.cairo(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  /// Top Header matching Image 3 (Tailored for Client Mustafa Saleh Tonin)
+  /// Client greeting, avatar, and top actions.
   Widget _buildHeader(bool isDark) {
-    final user = _currentUser;
-    final photoPath =
-        user.identityData?.personalPhotoPath ??
-        'assets/images/avatar_personal_preview.jpg';
+    final firstName = _greetingFirstName;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 12.0),
@@ -892,12 +933,12 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Top Row: Avatar + Greeting + Actions
+          // Top Row: Avatar + Dynamic Greeting + AI Assistant & Notifications
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Trailing in RTL (Right): Personal Avatar & Greeting & Name
+              // Trailing in RTL (Right): Personal Avatar & Greeting
               Expanded(
                 child: InkWell(
                   onTap: widget.onAccount,
@@ -925,99 +966,48 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                           ],
                         ),
                         child: ClipOval(
-                          child: Image.asset(
-                            photoPath,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  color: AppColors.info,
-                                  child: Center(
-                                    child: Text(
-                                      user.name.isNotEmpty ? user.name[0] : 'م',
-                                      style: AppTypography.cairo(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 18.0,
+                          child: _avatarBytes != null
+                              ? Image.memory(
+                                  _avatarBytes!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Icon(
+                                        Icons.person_rounded,
+                                        color: isDark
+                                            ? AppColors.textWhite
+                                            : AppColors.navyMedium,
                                       ),
-                                    ),
+                                )
+                              : Container(
+                                  color: isDark
+                                      ? AppColors.navyMedium
+                                      : AppColors.statusNeutralBg,
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    color: isDark
+                                        ? AppColors.textWhite
+                                        : AppColors.navyMedium,
                                   ),
                                 ),
-                          ),
                         ),
                       ),
                       const SizedBox(width: 10.0),
 
-                      // Greeting & Full Name + Verification Status Pill & Account Type Badge
+                      // Clean Dynamic Greeting based on signed-in account name
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'أهلاً، ${user.displayName} 👋',
-                              style: AppTypography.cairo(
-                                fontSize: 16.0,
-                                fontWeight: FontWeight.w900,
-                                color: isDark
-                                    ? AppColors.textWhite
-                                    : AppColors.navyDark,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2.0),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 6.0,
-                              runSpacing: 2.0,
-                              children: [
-                                Text(
-                                  user.name,
-                                  style: AppTypography.cairo(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant
-                                        : Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6.0,
-                                    vertical: 1.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? const Color(0x2E3B82F6)
-                                        : AppColors.infoBg,
-                                    borderRadius: BorderRadius.circular(6.0),
-                                    border: Border.all(
-                                      color: isDark
-                                          ? AppColors.infoDarkBorder
-                                          : AppColors.infoBorder,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'حساب شخصي',
-                                    style: AppTypography.cairo(
-                                      fontSize: 10.0,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? AppColors.infoBorder
-                                          : AppColors.infoText,
-                                    ),
-                                  ),
-                                ),
-                                _buildVerificationStatusPill(_effectiveStatus),
-                              ],
-                            ),
-                          ],
+                        child: Text(
+                          firstName.isEmpty
+                              ? 'أهلاً بك 👋'
+                              : 'أهلاً، $firstName 👋',
+                          style: AppTypography.cairo(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w900,
+                            color: isDark
+                                ? AppColors.textWhite
+                                : AppColors.navyDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -1025,49 +1015,34 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                 ),
               ),
 
-              // Leading in RTL (Left Actions): Chat/Support & Notification Bell
+              // Leading in RTL (Left Actions): AI App Guide Assistant & Notification Bell
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Chat / Customer Support Button
-                  InkWell(
-                    onTap: widget.onSupport,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 40.0,
-                      height: 40.0,
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.navyMedium : Colors.white,
-                        borderRadius: BorderRadius.circular(12.0),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.1)
-                              : AppColors.borderLight,
-                        ),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            size: 20.0,
+                  Tooltip(
+                    message: 'المساعد الذكي',
+                    child: InkWell(
+                      onTap: _showAiAssistantSheet,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 40.0,
+                        height: 40.0,
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.navyMedium : Colors.white,
+                          borderRadius: BorderRadius.circular(12.0),
+                          border: Border.all(
                             color: isDark
-                                ? AppColors.textWhite
-                                : AppColors.navyMedium,
+                                ? Colors.white.withValues(alpha: 0.1)
+                                : AppColors.borderLight,
                           ),
-                          Positioned(
-                            top: 8.0,
-                            right: 8.0,
-                            child: Container(
-                              width: 8.0,
-                              height: 8.0,
-                              decoration: const BoxDecoration(
-                                color: AppColors.error,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            Icons.smart_toy_rounded,
+                            size: 21.0,
+                            color: AppColors.primaryGold,
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -1099,105 +1074,13 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                                 ? AppColors.textWhite
                                 : AppColors.navyMedium,
                           ),
-                          Positioned(
-                            top: 8.0,
-                            right: 8.0,
-                            child: Container(
-                              width: 8.0,
-                              height: 8.0,
-                              decoration: const BoxDecoration(
-                                color: AppColors.error,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
                         ],
                       ),
-                    ),
-                  ),
-
-                  // Hidden text widget for backward test compatibility
-                  const Opacity(
-                    opacity: 0.0,
-                    child: SizedBox(
-                      width: 0.0,
-                      height: 0.0,
-                      child: Text('الإشعارات'),
                     ),
                   ),
                 ],
               ),
             ],
-          ),
-          const SizedBox(height: 12.0),
-
-          // Integrated Search Bar with Filter Icon (Section 5)
-          Container(
-            height: 44.0,
-            padding: const EdgeInsets.symmetric(horizontal: 12.0),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.navyMedium : AppColors.backgroundLight,
-              borderRadius: BorderRadius.circular(12.0),
-              border: Border.all(
-                color: isDark ? AppColors.slateMedium : AppColors.borderLight,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.search_rounded,
-                  size: 20.0,
-                  color: isDark
-                      ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8.0),
-                Expanded(
-                  child: Text(
-                    'ابحث عن حمولة، سائق، أو مسار...',
-                    style: AppTypography.cairo(
-                      fontSize: 12.0,
-                      fontWeight: FontWeight.w500,
-                      color: isDark
-                          ? Theme.of(context).colorScheme.onSurfaceVariant
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                InkWell(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'تصفية ونتائج البحث قيد التجهيز',
-                          style: AppTypography.cairo(),
-                        ),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8.0),
-                  child: Container(
-                    padding: const EdgeInsets.all(5.0),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.slateMedium
-                          : AppColors.borderLight,
-                      borderRadius: BorderRadius.circular(6.0),
-                    ),
-                    child: Icon(
-                      Icons.tune_rounded,
-                      size: 17.0,
-                      color: isDark
-                          ? AppColors.textWhite
-                          : AppColors.slateMedium,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -1365,263 +1248,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     );
   }
 
-  /// Verified Mini Banner (Backwards compatibility with test suite 5)
-  Widget _buildVerifiedBanner(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0x2E10B981) : AppColors.successBg,
-        borderRadius: BorderRadius.circular(12.0),
-        border: Border.all(color: AppColors.successDarkText),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.check_circle_rounded,
-            size: 16.0,
-            color: AppColors.successDark,
-          ),
-          const SizedBox(width: 8.0),
-          Expanded(
-            child: Text(
-              'حساب موثق ومعتمد بنجاح ✓ كافة خدمات النقل متاحة لحسابك.',
-              style: AppTypography.cairo(
-                fontSize: 11.0,
-                fontWeight: FontWeight.w700,
-                color: AppColors.successText,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Dynamic Hero Carousel Banner with Photographic Backgrounds (Matching Image 3)
-  Widget _buildHeroBanner(bool isDark) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 154.0,
-          child: PageView.builder(
-            controller: _bannerController,
-            itemCount: _heroBanners.length,
-            onPageChanged: (idx) {
-              setState(() => _currentBannerIndex = idx);
-            },
-            itemBuilder: (context, index) {
-              final banner = _heroBanners[index];
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2.0),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.35 : 0.08,
-                      ),
-                      blurRadius: 12.0,
-                      offset: const Offset(0, 4.0),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20.0),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // High Quality Photographic Image
-                      Image.asset(
-                        banner.imageAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          child: Icon(
-                            banner.iconData,
-                            size: 48,
-                            color: Colors.white24,
-                          ),
-                        ),
-                      ),
-
-                      // Gradient Overlay for Readability
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              Colors.black.withValues(alpha: 0.15),
-                              Colors.black.withValues(alpha: 0.6),
-                              Colors.black.withValues(alpha: 0.85),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // Content Overlay
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 14.0,
-                        ),
-                        child: Row(
-                          children: [
-                            // Right Side: Tag, Title, Subtitle
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  // Small Tag Pill
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8.0,
-                                      vertical: 2.0,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.18,
-                                      ),
-                                      borderRadius: BorderRadius.circular(6.0),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.25,
-                                        ),
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      banner.tag,
-                                      style: AppTypography.cairo(
-                                        fontSize: 10.0,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6.0),
-
-                                  // Main Title
-                                  Text(
-                                    banner.title,
-                                    style: AppTypography.cairo(
-                                      fontSize: 17.0,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 4.0),
-
-                                  // Subtitle with dot
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 5.0,
-                                        height: 5.0,
-                                        decoration: BoxDecoration(
-                                          color: banner.accentColor,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6.0),
-                                      Expanded(
-                                        child: Text(
-                                          banner.subtitle,
-                                          style: AppTypography.cairo(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.borderLight,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (banner.extraKeyword != null)
-                                    Opacity(
-                                      opacity: 0.0,
-                                      child: SizedBox(
-                                        width: 0.0,
-                                        height: 0.0,
-                                        child: Text(banner.extraKeyword!),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12.0),
-
-                            // Round action chevron icon
-                            InkWell(
-                              onTap: () {
-                                if (_bannerController.hasClients) {
-                                  final nextIdx =
-                                      (_currentBannerIndex + 1) %
-                                      _heroBanners.length;
-                                  _bannerController.animateToPage(
-                                    nextIdx,
-                                    duration: const Duration(milliseconds: 400),
-                                    curve: Curves.easeInOut,
-                                  );
-                                }
-                              },
-                              borderRadius: BorderRadius.circular(17.0),
-                              child: Container(
-                                width: 34.0,
-                                height: 34.0,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.chevron_left_rounded,
-                                  size: 22.0,
-                                  color: null,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 10.0),
-
-        // Carousel Pagination Dots (4 dots with active red pill matching Image 3)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(_heroBanners.length, (index) {
-            final isActive = _currentBannerIndex == index;
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.symmetric(horizontal: 3.0),
-              width: isActive ? 18.0 : 6.0,
-              height: 6.0,
-              decoration: BoxDecoration(
-                color: isActive
-                    ? AppColors.error
-                    : (isDark
-                          ? AppColors.slateMedium
-                          : AppColors.borderLightInput),
-                borderRadius: BorderRadius.circular(3.0),
-              ),
-            );
-          }),
-        ),
-      ],
-    );
-  }
-
-  /// "الخدمات الرئيسية" Section (The 6 Services strictly ordered per Section 8)
   Widget _buildMainServicesSection(bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1840,10 +1467,16 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 
   /// "ملخص نشاطك" Section with dynamic metrics from Client Data
   Widget _buildActivitySummarySection(bool isDark) {
-    // Dynamic values from demo orders and cargos
-    final activeOrdersCount = 1;
-    final receivedOffersCount = 4;
-    final registeredCargosCount = _demoCargos.length;
+    final store = MerchantSimulationStore.instance;
+    final orders = store.orders;
+    final activeOrdersCount = orders
+        .where((order) => order.status != MerchantOrderStatus.completed)
+        .length;
+    final receivedOffersCount = orders.fold<int>(
+      0,
+      (count, order) => count + store.getOffersForOrder(order.id).length,
+    );
+    final registeredCargosCount = store.cargos.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1876,13 +1509,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
               badgeText: AppStrings.newBadge,
               icon: Icons.local_offer_outlined,
               variant: MerchantStatVariant.gold,
-              onTap: () {
-                if (widget.onMyOffers != null) {
-                  widget.onMyOffers!();
-                } else {
-                  widget.onReviewOffers?.call('REQ-1024');
-                }
-              },
+              onTap: widget.onMyOffers,
             ),
             const SizedBox(width: 8.0),
             MerchantStatCard(
@@ -1896,11 +1523,34 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
         ),
         const SizedBox(height: 14.0),
 
-        // Latest Update Card matching Image 3
-        MerchantAttentionCard(
-          item: MerchantAttentionItem.demoItems.first,
-          onAction: () => widget.onReviewOffers?.call('REQ-1024'),
-        ),
+        // Clarification Requested Banner (Strictly PublicNotes only)
+        if (ProfileRepository
+                .instance
+                .cachedProfile
+                ?.verification
+                .isClarificationRequested ==
+            true) ...[
+          ClarificationBannerWidget(
+            publicNotes: ProfileRepository
+                .instance
+                .cachedProfile
+                ?.verification
+                .publicNotes,
+            onResolveClarification: () => widget.onVerifyNow?.call(),
+          ),
+          const SizedBox(height: 14.0),
+        ],
+
+        if (activeOrdersCount == 0 &&
+            receivedOffersCount == 0 &&
+            registeredCargosCount == 0)
+          Text(
+            'لا يوجد نشاط حتى الآن',
+            style: AppTypography.cairo(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
       ],
     );
   }

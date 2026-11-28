@@ -15,7 +15,7 @@ public sealed class RegistrationSessionService(
         CancellationToken cancellationToken)
     {
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (operation is null)
         {
             return Failed<RegistrationStatusResponse>(RegistrationFailure.RegistrationNotFound);
@@ -37,7 +37,7 @@ public sealed class RegistrationSessionService(
         CancellationToken cancellationToken)
     {
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (operation is null)
         {
             return Failed<StartRegistrationResponse>(RegistrationFailure.RegistrationNotFound);
@@ -58,7 +58,7 @@ public sealed class RegistrationSessionService(
         operation.TokenEncryptionKeyVersion = token.KeyVersion;
         operation.RegistrationAccessTokenExpiresAtUtc = token.ExpiresAtUtc;
         operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
 
         return new RegistrationOperationResult<StartRegistrationResponse>(
             true,
@@ -73,7 +73,7 @@ public sealed class RegistrationSessionService(
     {
         cancellationToken.ThrowIfCancellationRequested();
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         return operation is not null && Validate(operation, accessToken) == RegistrationFailure.None;
     }
 
@@ -82,7 +82,7 @@ public sealed class RegistrationSessionService(
         CancellationToken cancellationToken)
     {
         await using var lease = await registrationStore.AcquireLockAsync(cancellationToken);
-        var operation = registrationStore.FindOperationByRegistrationBindingId(registrationBindingId);
+        var operation = await registrationStore.FindOperationByRegistrationBindingIdAsync(registrationBindingId, cancellationToken);
         if (operation is null || operation.Process.Status != RegistrationProcessStatus.PendingVerification ||
             operation.IdempotencyExpiresAtUtc > timeProvider.GetUtcNow())
         {
@@ -94,7 +94,7 @@ public sealed class RegistrationSessionService(
         operation.Process.UpdatedAtUtc = timeProvider.GetUtcNow();
         operation.EncryptedRegistrationAccessToken = null;
         operation.EncryptedVerificationProof = null;
-        registrationStore.Save(operation);
+        await registrationStore.SaveAsync(operation, cancellationToken);
         return true;
     }
 
@@ -118,7 +118,6 @@ public sealed class RegistrationSessionService(
     internal static RegistrationStatusResponse ToStatus(RegistrationOperation operation) => new(
         operation.Process.RegistrationBindingId,
         operation.Process.AccountType,
-        operation.Process.RequesterProfileType,
         operation.Process.FullName,
         operation.Process.Status,
         operation.MaskedPhoneNumber,

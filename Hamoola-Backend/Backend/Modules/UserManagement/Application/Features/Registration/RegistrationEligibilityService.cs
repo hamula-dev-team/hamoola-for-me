@@ -1,10 +1,11 @@
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Domain.Entities;
 
 namespace Hamoola.UserManagement.Application;
 
 public sealed class RegistrationEligibilityService(RegistrationOptions options) : IRegistrationEligibilityService
 {
-    public RegistrationEligibilityResult Validate(StartRegistrationRequest request)
+    public RegistrationEligibilityResult Validate(StartRegistrationRequest request, ClientChannel? channel = null)
     {
         if (request.IdempotencyKey == Guid.Empty)
         {
@@ -17,20 +18,9 @@ public sealed class RegistrationEligibilityService(RegistrationOptions options) 
             return Rejected(RegistrationFailure.InvalidAccountType);
         }
 
-        RequesterProfileType? requesterProfileType = null;
-        if (accountType == UserAccountType.ServiceRequester)
+        if (channel.HasValue && !ChannelAccountTypePolicy.IsAllowed(accountType, channel.Value))
         {
-            if (!Enum.TryParse<RequesterProfileType>(request.RequesterProfileType, ignoreCase: false, out var parsedType) ||
-                !Enum.IsDefined(parsedType))
-            {
-                return Rejected(RegistrationFailure.InvalidRequesterProfileType);
-            }
-
-            requesterProfileType = parsedType;
-        }
-        else if (!string.IsNullOrWhiteSpace(request.RequesterProfileType))
-        {
-            return Rejected(RegistrationFailure.InvalidRequesterProfileType);
+            return Rejected(RegistrationFailure.AccountTypeNotAllowedForChannel);
         }
 
         var fullName = request.FullName?.Trim();
@@ -51,9 +41,9 @@ public sealed class RegistrationEligibilityService(RegistrationOptions options) 
             return Rejected(RegistrationFailure.TermsVersionNotApproved);
         }
 
-        return new RegistrationEligibilityResult(true, RegistrationFailure.None, accountType, requesterProfileType, fullName);
+        return new RegistrationEligibilityResult(true, RegistrationFailure.None, accountType, fullName, channel);
     }
 
     private static RegistrationEligibilityResult Rejected(RegistrationFailure failure) =>
-        new(false, failure, null, null, null);
+        new(false, failure, null, null);
 }

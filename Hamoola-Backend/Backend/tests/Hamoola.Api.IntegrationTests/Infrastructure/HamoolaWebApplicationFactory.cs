@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Hamoola.BuildingBlocks.Responses;
+using Hamoola.BuildingBlocks.Storage;
 using Hamoola.Identity.Application;
 using Hamoola.Identity.Application.DTOs;
 using Hamoola.Identity.Domain.Entities;
@@ -13,6 +14,8 @@ using Hamoola.UserManagement.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -66,7 +69,38 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        var testStorageDir = Path.Combine(Path.GetTempPath(), "HamoolaIntegrationStorage_" + Guid.NewGuid().ToString("N"));
+        const string testConn = "Host=localhost;Port=5434;Database=hamoola_test;Username=postgres;Password=postgres_dev_password;";
+        if (testConn.Contains("hamoola_dev", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("SAFETY GUARD: Integration tests cannot target 'hamoola_dev'.");
+        }
+
         builder.UseEnvironment("Development");
+        var baseSettings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:DefaultConnection"] = testConn,
+            ["Storage:RootPath"] = testStorageDir,
+            ["IdentitySecurity:OtpHmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            ["IdentitySecurity:OtpEncryptionKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            ["IdentitySecurity:OtpKeyVersion"] = "test-otp-v1",
+            ["IdentitySecurity:ProvisioningHmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            ["RegistrationSecurity:HmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            ["RegistrationSecurity:EncryptionKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            ["RegistrationSecurity:KeyVersion"] = "test-reg-v1",
+            ["DocumentSecurity:PresignedUrlHmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+        };
+        foreach (var kvp in baseSettings)
+        {
+            if (kvp.Value is not null)
+            {
+                builder.UseSetting(kvp.Key, kvp.Value);
+            }
+        }
+        builder.ConfigureAppConfiguration((_, config) =>
+        {
+            config.AddInMemoryCollection(baseSettings);
+        });
         builder.ConfigureServices(services =>
         {
             // Replace OTP delivery provider
@@ -115,6 +149,9 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IUserProfileStore>();
             services.AddSingleton<IUserProfileStore>(sp => new InMemoryUserProfileStore(ProfileData));
 
+            services.RemoveAll<IIndividualProfileStore>();
+            services.AddSingleton<IIndividualProfileStore>(sp => new InMemoryIndividualProfileStore(ProfileData));
+
             services.RemoveAll<ICommercialProfileStore>();
             services.AddSingleton<ICommercialProfileStore>(sp => new InMemoryCommercialProfileStore(ProfileData));
 
@@ -124,11 +161,21 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<ITransportOfficeProfileStore>();
             services.AddSingleton<ITransportOfficeProfileStore>(sp => new InMemoryTransportOfficeProfileStore(ProfileData));
 
+            services.RemoveAll<ITransportCompanyProfileStore>();
+            services.AddSingleton<ITransportCompanyProfileStore>(sp => new InMemoryTransportCompanyProfileStore(ProfileData));
+
             services.RemoveAll<IProfileDocumentStore>();
             services.AddSingleton<IProfileDocumentStore>(sp => new InMemoryProfileDocumentStore(ProfileData));
 
             services.RemoveAll<IProfileVerificationStore>();
             services.AddSingleton<IProfileVerificationStore>(sp => new InMemoryProfileVerificationStore(ProfileData));
+
+            // Isolate physical document storage for integration tests
+            var testStorageDir = Path.Combine(Path.GetTempPath(), "HamoolaIntegrationStorage_" + Guid.NewGuid().ToString("N"));
+            services.Configure<PhysicalStorageOptions>(options =>
+            {
+                options.RootPath = testStorageDir;
+            });
         });
     }
 
@@ -137,12 +184,12 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
         string password,
         string fullName,
         UserAccountType accountType,
-        RequesterProfileType? requesterType = null,
         params string[] roles)
     {
         using var scope = Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var userProfileStore = scope.ServiceProvider.GetRequiredService<IUserProfileStore>();
+        var individualStore = scope.ServiceProvider.GetRequiredService<IIndividualProfileStore>();
         var commercialStore = scope.ServiceProvider.GetRequiredService<ICommercialProfileStore>();
         var driverStore = scope.ServiceProvider.GetRequiredService<IDriverProfileStore>();
         var validator = scope.ServiceProvider.GetRequiredService<IIdentityPhoneNumberValidator>();
@@ -153,8 +200,7 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             Id = Guid.NewGuid(),
             UserName = normalizedPhone,
             PhoneNumber = normalizedPhone,
-            SecurityStamp = Guid.NewGuid().ToString("N"),
-            IsEnabled = true
+            SecurityStamp = Guid.NewGuid().ToString("N")
         };
 
         var result = await userManager.CreateAsync(user, password);
@@ -170,10 +216,12 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
 
         var profileType = accountType switch
         {
+            UserAccountType.Customer => UserProfileType.Customer,
+            UserAccountType.IndividualMerchant => UserProfileType.IndividualMerchant,
             UserAccountType.Driver => UserProfileType.Driver,
             UserAccountType.TransportOffice => UserProfileType.TransportOffice,
-            _ when requesterType == RequesterProfileType.CommercialRequester => UserProfileType.CommercialRequester,
-            _ => UserProfileType.IndividualRequester
+            UserAccountType.TransportCompany => UserProfileType.TransportCompany,
+            _ => throw new ArgumentOutOfRangeException(nameof(accountType), accountType, null)
         };
 
         var profileId = Guid.NewGuid();
@@ -184,7 +232,6 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             UserId = user.Id,
             FullName = fullName,
             AccountType = accountType,
-            RequesterProfileType = requesterType,
             ProfileType = profileType,
             CreatedAtUtc = now,
             UpdatedAtUtc = now
@@ -192,13 +239,47 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
 
         userProfileStore.TryCreate(profile);
 
-        if (profileType == UserProfileType.CommercialRequester)
+        var dbContext = scope.ServiceProvider.GetService<UserManagementDbContext>();
+        if (dbContext is not null)
+        {
+            var existing = await dbContext.UserProfiles.FindAsync(profileId);
+            if (existing is null)
+            {
+                dbContext.UserProfiles.Add(new UserProfile
+                {
+                    Id = profile.Id,
+                    UserId = profile.UserId,
+                    FullName = profile.FullName,
+                    AccountType = profile.AccountType,
+                    ProfileType = profile.ProfileType,
+                    CreatedAtUtc = profile.CreatedAtUtc,
+                    UpdatedAtUtc = profile.UpdatedAtUtc
+                });
+                await dbContext.SaveChangesAsync();
+            }
+        }
+
+        if (profileType == UserProfileType.Customer)
+        {
+            individualStore.TryCreate(new IndividualRequesterProfile(profileId));
+        }
+        else if (profileType == UserProfileType.IndividualMerchant)
         {
             commercialStore.TryCreate(new CommercialRequesterProfile(profileId));
         }
         else if (profileType == UserProfileType.Driver)
         {
             driverStore.TryCreate(new DriverProfile(profileId));
+        }
+        else if (profileType == UserProfileType.TransportOffice)
+        {
+            var officeStore = scope.ServiceProvider.GetRequiredService<ITransportOfficeProfileStore>();
+            officeStore.TryCreate(new TransportOfficeProfile(profileId));
+        }
+        else if (profileType == UserProfileType.TransportCompany)
+        {
+            var companyStore = scope.ServiceProvider.GetRequiredService<ITransportCompanyProfileStore>();
+            companyStore.TryCreate(new TransportCompanyProfile(profileId));
         }
 
         return (user, profile);
@@ -221,8 +302,7 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             UserName = adminPhone,
             PhoneNumber = adminPhone,
             Email = email,
-            SecurityStamp = Guid.NewGuid().ToString("N"),
-            IsEnabled = true
+            SecurityStamp = Guid.NewGuid().ToString("N")
         };
 
         var result = await userManager.CreateAsync(user, password);

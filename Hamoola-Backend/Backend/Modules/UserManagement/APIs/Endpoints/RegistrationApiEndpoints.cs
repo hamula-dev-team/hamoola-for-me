@@ -1,4 +1,5 @@
 using Hamoola.BuildingBlocks;
+using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Application;
 using Hamoola.UserManagement.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
@@ -12,35 +13,55 @@ namespace Hamoola.UserManagement.APIs;
 public static class RegistrationApiEndpoints
 {
     private const string AccessTokenHeader = "X-Registration-Access-Token";
+    private const string ClientChannelHeader = "X-Hamoola-Client-Channel";
 
     public static IEndpointRouteBuilder MapUserManagementEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/user-management/account-types", (IStringLocalizer<SharedResource> localizer) =>
-            Results.Ok(new RegistrationAccountTypesResponse(
-            [
-                new RegistrationAccountTypeOption(
-                    UserAccountType.ServiceRequester.ToString(),
-                    localizer["AccountType_ServiceRequester"].Value,
+        endpoints.MapGet("/api/user-management/account-types", (
+                string? channel,
+                HttpContext context,
+                IStringLocalizer<SharedResource> localizer) =>
+            {
+                var rawChannel = !string.IsNullOrWhiteSpace(channel)
+                    ? channel
+                    : context.Request.Headers[ClientChannelHeader].ToString();
+
+                IReadOnlyList<UserAccountType> allowedTypes;
+                if (!string.IsNullOrWhiteSpace(rawChannel))
+                {
+                    if (!Enum.TryParse<ClientChannel>(rawChannel.Trim(), ignoreCase: false, out var parsedChannel) ||
+                        !Enum.IsDefined(parsedChannel))
+                    {
+                        return Results.Json(new RegistrationApiError(
+                            "InvalidChannel", localizer["Registration_InvalidChannel"].Value), statusCode: 422);
+                    }
+
+                    allowedTypes = ChannelAccountTypePolicy.GetAllowedAccountTypes(parsedChannel);
+                }
+                else
+                {
+                    allowedTypes =
                     [
-                        new RequesterProfileTypeOption(
-                            RequesterProfileType.IndividualRequester.ToString(),
-                            localizer["RequesterProfileType_IndividualRequester"].Value),
-                        new RequesterProfileTypeOption(
-                            RequesterProfileType.CommercialRequester.ToString(),
-                            localizer["RequesterProfileType_CommercialRequester"].Value)
-                    ]),
-                new RegistrationAccountTypeOption(
-                    UserAccountType.Driver.ToString(),
-                    localizer["AccountType_Driver"].Value,
-                    []),
-                new RegistrationAccountTypeOption(
-                    UserAccountType.TransportOffice.ToString(),
-                    localizer["AccountType_TransportOffice"].Value,
-                    [])
-            ])))
+                        UserAccountType.Customer,
+                        UserAccountType.IndividualMerchant,
+                        UserAccountType.CompanyMerchant,
+                        UserAccountType.Driver,
+                        UserAccountType.TransportOffice,
+                        UserAccountType.TransportCompany
+                    ];
+                }
+
+                var options = allowedTypes
+                    .Select(t => new RegistrationAccountTypeOption(
+                        t.ToString(),
+                        localizer[$"AccountType_{t}"].Value))
+                    .ToList();
+
+                return Results.Ok(new RegistrationAccountTypesResponse(options));
+            })
             .WithName("GetRegistrationAccountTypes")
             .WithTags("User Management — Registration")
-            .WithSummary("Get supported account types and requester profile subtypes");
+            .WithSummary("Get supported account types, optionally filtered by client channel");
 
         var registrations = endpoints.MapGroup("/api/user-management/registrations")
             .WithTags("User Management — Registration");
@@ -78,8 +99,22 @@ public static class RegistrationApiEndpoints
                 IStringLocalizer<SharedResource> localizer,
                 CancellationToken cancellationToken) =>
             {
+                ClientChannel? channel = null;
+                var rawChannel = context.Request.Headers[ClientChannelHeader].ToString();
+                if (!string.IsNullOrWhiteSpace(rawChannel))
+                {
+                    if (!Enum.TryParse<ClientChannel>(rawChannel.Trim(), ignoreCase: false, out var parsedChannel) ||
+                        !Enum.IsDefined(parsedChannel))
+                    {
+                        return Results.Json(new RegistrationApiError(
+                            "InvalidChannel", localizer["Registration_InvalidChannel"].Value), statusCode: 422);
+                    }
+
+                    channel = parsedChannel;
+                }
+
                 var result = await service.StartRegistrationAsync(
-                    request, GetClientIpAddress(context), cancellationToken);
+                    request, GetClientIpAddress(context), cancellationToken, channel);
                 return result.Succeeded
                     ? Results.Ok(result.Value)
                     : ToHttpResult(result.Failure, localizer);
@@ -220,9 +255,10 @@ public static class RegistrationApiEndpoints
         var statusCode = failure switch
         {
             RegistrationFailure.InvalidRequest or RegistrationFailure.InvalidAccountType or
-            RegistrationFailure.InvalidRequesterProfileType or RegistrationFailure.InvalidFullName or RegistrationFailure.TermsNotAccepted or
+            RegistrationFailure.InvalidFullName or RegistrationFailure.TermsNotAccepted or
             RegistrationFailure.TermsVersionNotApproved => 400,
-            RegistrationFailure.InvalidPhoneNumber or RegistrationFailure.InvalidOtp or RegistrationFailure.OtpExpired => 422,
+            RegistrationFailure.AccountTypeNotAllowedForChannel => 403,
+            RegistrationFailure.InvalidChannel or RegistrationFailure.InvalidPhoneNumber or RegistrationFailure.InvalidOtp or RegistrationFailure.OtpExpired => 422,
             RegistrationFailure.PhoneNumberAlreadyRegistered or RegistrationFailure.IdempotencyConflict or
             RegistrationFailure.RegistrationNotReady or RegistrationFailure.VerificationProofExpired => 409,
             RegistrationFailure.RegistrationNotFound => 404,
@@ -238,7 +274,8 @@ public static class RegistrationApiEndpoints
         {
             RegistrationFailure.InvalidRequest => "Registration_InvalidRequest",
             RegistrationFailure.InvalidAccountType => "Registration_InvalidAccountType",
-            RegistrationFailure.InvalidRequesterProfileType => "Registration_InvalidRequesterProfileType",
+            RegistrationFailure.InvalidChannel => "Registration_InvalidChannel",
+            RegistrationFailure.AccountTypeNotAllowedForChannel => "Registration_AccountTypeNotAllowedForChannel",
             RegistrationFailure.InvalidFullName => "Registration_InvalidFullName",
             RegistrationFailure.TermsNotAccepted => "Registration_TermsNotAccepted",
             RegistrationFailure.TermsVersionNotApproved => "Registration_TermsVersionNotApproved",
@@ -274,7 +311,8 @@ public static class RegistrationApiEndpoints
         {
             "InvalidRequest" => localizer["Registration_InvalidRequest"].Value,
             "InvalidAccountType" => localizer["Registration_InvalidAccountType"].Value,
-            "InvalidRequesterProfileType" => localizer["Registration_InvalidRequesterProfileType"].Value,
+            "InvalidChannel" => localizer["Registration_InvalidChannel"].Value,
+            "AccountTypeNotAllowedForChannel" => localizer["Registration_AccountTypeNotAllowedForChannel"].Value,
             "InvalidFullName" => localizer["Registration_InvalidFullName"].Value,
             "TermsNotAccepted" => localizer["Registration_TermsNotAccepted"].Value,
             "TermsVersionNotApproved" => localizer["Registration_TermsVersionNotApproved"].Value,
@@ -302,7 +340,6 @@ public static class RegistrationApiEndpoints
         return new RegistrationStatusApiResponse(
             status.RegistrationBindingId,
             status.AccountType,
-            status.RequesterProfileType,
             status.FullName,
             status.Status,
             status.MaskedPhoneNumber,
@@ -320,14 +357,11 @@ public sealed record RegistrationApiError(string Code, string Message);
 public sealed record RegistrationAccountTypesResponse(IReadOnlyList<RegistrationAccountTypeOption> AccountTypes);
 public sealed record RegistrationAccountTypeOption(
     string Code,
-    string DisplayName,
-    IReadOnlyList<RequesterProfileTypeOption> RequesterProfileTypes);
-public sealed record RequesterProfileTypeOption(string Code, string DisplayName);
+    string DisplayName);
 
 public sealed record RegistrationStatusApiResponse(
     Guid RegistrationBindingId,
     UserAccountType AccountType,
-    RequesterProfileType? RequesterProfileType,
     string FullName,
     RegistrationProcessStatus Status,
     string? MaskedPhoneNumber,

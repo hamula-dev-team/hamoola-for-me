@@ -9,20 +9,20 @@ namespace Hamoola.UserManagement.Tests;
 public sealed class UserProfileCreationTests
 {
     [Theory]
-    [InlineData(UserAccountType.ServiceRequester, RequesterProfileType.IndividualRequester, UserProfileType.IndividualRequester)]
-    [InlineData(UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester, UserProfileType.CommercialRequester)]
-    [InlineData(UserAccountType.Driver, null, UserProfileType.Driver)]
-    [InlineData(UserAccountType.TransportOffice, null, UserProfileType.TransportOffice)]
+    [InlineData(UserAccountType.Customer, UserProfileType.Customer)]
+    [InlineData(UserAccountType.IndividualMerchant, UserProfileType.IndividualMerchant)]
+    [InlineData(UserAccountType.Driver, UserProfileType.Driver)]
+    [InlineData(UserAccountType.TransportOffice, UserProfileType.TransportOffice)]
+    [InlineData(UserAccountType.TransportCompany, UserProfileType.TransportCompany)]
     public async Task CreateUserProfile_CreatesOneBaseAndMatchingSpecializedProfile(
         UserAccountType accountType,
-        RequesterProfileType? requesterProfileType,
         UserProfileType expectedType)
     {
         var fixture = new ProfileFixture();
         var userId = Guid.NewGuid();
 
         var result = await fixture.Service.CreateUserProfileAsync(
-            new CreateUserProfileRequest(userId, accountType, requesterProfileType, "  Test User  "), CancellationToken.None);
+            new CreateUserProfileRequest(userId, accountType, "  Test User  "), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         var profile = fixture.UserProfiles.FindByUserId(userId);
@@ -30,7 +30,6 @@ public sealed class UserProfileCreationTests
         Assert.Equal(result.UserProfileId, profile!.Id);
         Assert.Equal("Test User", profile.FullName);
         Assert.Equal(accountType, profile.AccountType);
-        Assert.Equal(requesterProfileType, profile.RequesterProfileType);
         Assert.Equal(expectedType, profile.ProfileType);
         Assert.Equal(DateTimeOffset.Parse("2026-11-20T12:00:00Z"), profile.CreatedAtUtc);
         Assert.Equal(expectedType, fixture.GetCreatedSubtype(expectedType, profile.Id));
@@ -41,7 +40,7 @@ public sealed class UserProfileCreationTests
     public async Task CreateUserProfile_IsIdempotentForSameUserAndRequest()
     {
         var fixture = new ProfileFixture();
-        var request = new CreateUserProfileRequest(Guid.NewGuid(), UserAccountType.Driver, null, "Test User");
+        var request = new CreateUserProfileRequest(Guid.NewGuid(), UserAccountType.Driver, "Test User");
 
         var first = await fixture.Service.CreateUserProfileAsync(request, CancellationToken.None);
         var retry = await fixture.Service.CreateUserProfileAsync(request, CancellationToken.None);
@@ -58,12 +57,12 @@ public sealed class UserProfileCreationTests
         var fixture = new ProfileFixture();
         var userId = Guid.NewGuid();
         var first = await fixture.Service.CreateUserProfileAsync(
-            new CreateUserProfileRequest(userId, UserAccountType.Driver, null, "Test User"), CancellationToken.None);
+            new CreateUserProfileRequest(userId, UserAccountType.Driver, "Test User"), CancellationToken.None);
 
         var wrongType = await fixture.Service.CreateUserProfileAsync(
-            new CreateUserProfileRequest(userId, UserAccountType.TransportOffice, null, "Test User"), CancellationToken.None);
+            new CreateUserProfileRequest(userId, UserAccountType.TransportOffice, "Test User"), CancellationToken.None);
         var wrongName = await fixture.Service.CreateUserProfileAsync(
-            new CreateUserProfileRequest(userId, UserAccountType.Driver, null, "Other Name"), CancellationToken.None);
+            new CreateUserProfileRequest(userId, UserAccountType.Driver, "Other Name"), CancellationToken.None);
 
         Assert.True(first.Succeeded);
         Assert.False(wrongType.Succeeded);
@@ -77,10 +76,10 @@ public sealed class UserProfileCreationTests
         var fixture = new ProfileFixture();
 
         var unknown = await fixture.Service.CreateUserProfileAsync(
-            new CreateUserProfileRequest(Guid.NewGuid(), (UserAccountType)99, null, "Test User"),
+            new CreateUserProfileRequest(Guid.NewGuid(), (UserAccountType)99, "Test User"),
             CancellationToken.None);
         var missingIdentity = await fixture.Service.CreateUserProfileAsync(
-            new CreateUserProfileRequest(Guid.Empty, UserAccountType.Driver, null, "Test User"),
+            new CreateUserProfileRequest(Guid.Empty, UserAccountType.Driver, "Test User"),
             CancellationToken.None);
 
         Assert.Equal(RegistrationFailure.ProfileCreationFailed, unknown.Failure);
@@ -93,7 +92,7 @@ public sealed class UserProfileCreationTests
     {
         var fixture = new ProfileFixture(failFirstDriverWrite: true);
         var userId = Guid.NewGuid();
-        var request = new CreateUserProfileRequest(userId, UserAccountType.Driver, null, "Test User");
+        var request = new CreateUserProfileRequest(userId, UserAccountType.Driver, "Test User");
 
         var failed = await fixture.Service.CreateUserProfileAsync(request, CancellationToken.None);
         var baseAfterFailure = fixture.UserProfiles.FindByUserId(userId);
@@ -113,7 +112,7 @@ public sealed class UserProfileCreationTests
         var fixture = new ProfileFixture();
         var userId = Guid.NewGuid();
         var request = new CreateUserProfileRequest(
-            userId, UserAccountType.ServiceRequester, RequesterProfileType.CommercialRequester, "Test User");
+            userId, UserAccountType.IndividualMerchant, "Test User");
 
         var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
             fixture.Service.CreateUserProfileAsync(request, CancellationToken.None)));
@@ -133,6 +132,7 @@ public sealed class UserProfileCreationTests
             var commercial = new InMemoryCommercialProfileStore(Data);
             IDriverProfileStore driver = new InMemoryDriverProfileStore(Data);
             var office = new InMemoryTransportOfficeProfileStore(Data);
+            var company = new InMemoryTransportCompanyProfileStore(Data);
             IProfileTypeResolver resolver = new ProfileTypeResolver();
             if (failFirstDriverWrite)
             {
@@ -140,11 +140,12 @@ public sealed class UserProfileCreationTests
             }
 
             Service = new UserProfileCreationService(
-                UserProfiles, resolver, individual, commercial, driver, office, new FixedTimeProvider());
+                UserProfiles, resolver, individual, commercial, driver, office, company, new FixedTimeProvider());
             Individual = individual;
             Commercial = commercial;
             Driver = driver;
             Office = office;
+            Company = company;
         }
 
         public InMemoryProfileData Data { get; }
@@ -154,19 +155,22 @@ public sealed class UserProfileCreationTests
         private ICommercialProfileStore Commercial { get; }
         private IDriverProfileStore Driver { get; }
         private ITransportOfficeProfileStore Office { get; }
+        private ITransportCompanyProfileStore Company { get; }
 
         public int SubtypeCount(Guid id) =>
             (Individual.FindByUserProfileId(id) is not null ? 1 : 0) +
             (Commercial.FindByUserProfileId(id) is not null ? 1 : 0) +
             (Driver.FindByUserProfileId(id) is not null ? 1 : 0) +
-            (Office.FindByUserProfileId(id) is not null ? 1 : 0);
+            (Office.FindByUserProfileId(id) is not null ? 1 : 0) +
+            (Company.FindByUserProfileId(id) is not null ? 1 : 0);
 
         public UserProfileType? GetCreatedSubtype(UserProfileType type, Guid id) => type switch
         {
-            UserProfileType.IndividualRequester when Individual.FindByUserProfileId(id) is not null => type,
-            UserProfileType.CommercialRequester when Commercial.FindByUserProfileId(id) is not null => type,
+            UserProfileType.Customer when Individual.FindByUserProfileId(id) is not null => type,
+            UserProfileType.IndividualMerchant when Commercial.FindByUserProfileId(id) is not null => type,
             UserProfileType.Driver when Driver.FindByUserProfileId(id) is not null => type,
             UserProfileType.TransportOffice when Office.FindByUserProfileId(id) is not null => type,
+            UserProfileType.TransportCompany when Company.FindByUserProfileId(id) is not null => type,
             _ => null
         };
     }
@@ -174,6 +178,13 @@ public sealed class UserProfileCreationTests
     private sealed class FailOnceDriverProfileStore(IDriverProfileStore inner) : IDriverProfileStore
     {
         private int _calls;
+        public Task<DriverProfile?> FindByUserProfileIdAsync(Guid userProfileId, CancellationToken cancellationToken = default) =>
+            inner.FindByUserProfileIdAsync(userProfileId, cancellationToken);
+        public Task<bool> TryCreateAsync(DriverProfile profile, CancellationToken cancellationToken = default) =>
+            Interlocked.Increment(ref _calls) == 1 ? Task.FromResult(false) : inner.TryCreateAsync(profile, cancellationToken);
+        public Task<bool> TryUpdateAsync(DriverProfile profile, CancellationToken cancellationToken = default) =>
+            inner.TryUpdateAsync(profile, cancellationToken);
+
         public DriverProfile? FindByUserProfileId(Guid userProfileId) => inner.FindByUserProfileId(userProfileId);
         public bool TryCreate(DriverProfile profile) =>
             Interlocked.Increment(ref _calls) == 1 ? false : inner.TryCreate(profile);

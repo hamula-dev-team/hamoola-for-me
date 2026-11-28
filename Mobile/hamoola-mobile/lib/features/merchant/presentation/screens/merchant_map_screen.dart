@@ -7,25 +7,13 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/models/tracking_models.dart';
+import '../../domain/models/transport_order_draft.dart';
 import '../widgets/driver_filter_modal.dart';
 import '../widgets/driver_search_modal.dart';
 import '../widgets/merchant_bottom_nav_bar.dart';
 import '../widgets/truck_map_marker.dart';
 
-/// Screen representing the full Drivers Map in Hamoola.
-/// Faithfully reproduces Image 2 (Target/Expected Visual Reference):
-/// - Real interactive geographic map via flutter_map with CartoDB/OSM/ESRI tiles
-/// - Default scope: Arabian Peninsula (Saudi Arabia, Yemen, Oman, UAE & transit borders)
-/// - Default filter: Shows ONLY available drivers (86 drivers available now)
-/// - ZERO tractors/harvesters! Only verified heavy cargo trucks
-/// - Marker Clustering: Dense clusters grouped into dark circular badges (e.g. "6" or "8")
-/// - Truck graphics: Clean isometric/flat vector trucks with small green status dot
-/// - Key feature: "متاح للعودة إلى اليمن" Callout speech bubble on trucks in Saudi/Oman
-/// - Floating map tools (Layers, Fullscreen, Zoom In, Zoom Out, GPS Recenter)
-/// - Bottom summary sheet with dynamic counters:
-///   86 سائقاً متاحاً الآن | مركبات نقل في السعودية وعُمان واليمن
-///   السعودية 34, عمان 18, اليمن 25, الإمارات 6, + المزيد
-/// - Bottom navigation bar matching Hamoola design system
+/// Map screen for available transport drivers.
 class MerchantMapScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final ValueChanged<AvailableTruckMarker>? onViewDriverProfile;
@@ -100,8 +88,8 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
   }
 
   List<AvailableTruckMarker> get _filteredTrucks {
-    return AvailableTruckMarker.demoTrucks.where((truck) {
-      // 0. Scope Tab Filter (القريب منك / السعودية / اليمن)
+    return const <AvailableTruckMarker>[].where((truck) {
+      // 0. Country scope filter.
       if (_selectedScope == 'saudi') {
         if (!truck.currentCountry.contains('السعودية')) return false;
       } else if (_selectedScope == 'yemen') {
@@ -220,108 +208,11 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
     });
   }
 
-  void _recenter() {
-    const najran = LatLng(17.55, 44.22);
-    _mapController.move(najran, 6.8);
-    setState(() {
-      _currentZoom = 6.8;
-      _selectedScope = 'nearby';
-      _selectedRegionFilter = 'all';
-      _selectedMarker = null;
-    });
+  void _recenter() => _showLocationUnavailable();
+
+  void _showLocationUnavailable() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم تحديد موقعك الحالي: صنعاء، اليمن'),
-        duration: Duration(seconds: 1),
-      ),
-    );
-  }
-
-  void _handleNearbyScope() {
-    _showNearbyLocationDialog();
-  }
-
-  void _showNearbyLocationDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            const Icon(Icons.near_me_rounded, color: AppColors.error),
-            const SizedBox(width: 8),
-            Text(
-              'تحديد موقعك القريب',
-              style: AppTypography.cairo(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'يمكن للتطبيق ترتيب وعرض السائقين الأقرب إليك. اختر موقعك المرجعي أو استخدم الموقع الحالي:',
-          style: AppTypography.cairo(fontSize: 13, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _simulateUserLocation(
-                const LatLng(15.3694, 44.1910),
-                'صنعاء، اليمن',
-              );
-            },
-            child: Text(
-              'صنعاء',
-              style: AppTypography.cairo(fontWeight: FontWeight.w700),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _simulateUserLocation(
-                const LatLng(24.7136, 46.6753),
-                'الرياض، السعودية',
-              );
-            },
-            child: Text(
-              'الرياض',
-              style: AppTypography.cairo(fontWeight: FontWeight.w700),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _simulateUserLocation(const LatLng(17.55, 44.22), 'صنعاء، اليمن');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.info,
-              foregroundColor: Colors.white,
-            ),
-            child: Text(
-              'موقعي الحالي',
-              style: AppTypography.cairo(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _simulateUserLocation(LatLng location, String label) {
-    _mapController.move(location, 7.2);
-    setState(() {
-      _currentZoom = 7.2;
-      _selectedScope = 'nearby';
-      _selectedRegionFilter = 'all';
-      _selectedMarker = null;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم تحديد موقعك الحالي: $label'),
-        duration: const Duration(seconds: 1),
-      ),
+      const SnackBar(content: Text('خدمة تحديد الموقع غير متاحة حالياً')),
     );
   }
 
@@ -377,66 +268,71 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
               ),
               child: Column(
                 children: [
-                  // 1. Header (خريطة السائقين • السائقين المتاحين بالقرب منك)
+                  // 1. Header.
                   if (!_isFullscreen) _buildHeader(isDark),
 
                   // 2. Search Row with Filter Trigger Button
-                  if (!_isFullscreen) _buildSearchRow(isDark),
+                  if (!_isFullscreen && _filteredTrucks.isNotEmpty)
+                    _buildSearchRow(isDark),
 
-                  // 3. Region Scope Pills (القريب منك • السعودية • اليمن)
-                  if (!_isFullscreen) _buildScopePillsRow(isDark),
+                  // 3. Country scope pills.
+                  if (!_isFullscreen && _filteredTrucks.isNotEmpty)
+                    _buildScopePillsRow(isDark),
 
                   // 4. Category Filter Chips (الكل، شاحنات، قاطرات، دينات، تبريد ❄️، أخرى)
-                  if (!_isFullscreen) _buildCategoryChipsBar(isDark),
+                  if (!_isFullscreen && _filteredTrucks.isNotEmpty)
+                    _buildCategoryChipsBar(isDark),
 
                   // 5. Map Viewport & Interactive Layer
                   Expanded(
-                    child: Stack(
-                      children: [
-                        // FlutterMap Interactive Canvas
-                        Positioned.fill(child: _buildFlutterMap(isDark)),
+                    child: _filteredTrucks.isEmpty
+                        ? _buildUnavailableState(isDark)
+                        : Stack(
+                            children: [
+                              // FlutterMap Interactive Canvas
+                              Positioned.fill(child: _buildFlutterMap(isDark)),
 
-                        // Map Tools Floating Column (Layers, Fullscreen, +, -, GPS) on the LEFT
-                        Positioned(
-                          left: 14,
-                          top: 14,
-                          child: _buildMapToolsFloatingColumn(isDark),
-                        ),
+                              // Map controls.
+                              Positioned(
+                                left: 14,
+                                top: 14,
+                                child: _buildMapToolsFloatingColumn(isDark),
+                              ),
 
-                        // Empty State Banner if 0 trucks match
-                        if (_filteredTrucks.isEmpty)
-                          Positioned(
-                            top: 16,
-                            left: 16,
-                            right: 64,
-                            child: _buildNoResultsBanner(isDark),
+                              // Empty State Banner if 0 trucks match
+                              if (_filteredTrucks.isEmpty)
+                                Positioned(
+                                  top: 16,
+                                  left: 16,
+                                  right: 64,
+                                  child: _buildNoResultsBanner(isDark),
+                                ),
+
+                              // Scale Indicator (0 100 200 300 كم) matching Image 1 on the RIGHT
+                              Positioned(
+                                right: 14,
+                                bottom: _selectedMarker != null
+                                    ? 210
+                                    : (_showDriversPanel ? 305 : 18),
+                                child: _buildMapScaleIndicator(isDark),
+                              ),
+
+                              // Bottom Overlay: Selected Driver Card or Draggable Drivers Panel if opened
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: _selectedMarker != null
+                                    ? _buildSelectedDriverCard(
+                                        _selectedMarker!,
+                                        isDark,
+                                      )
+                                    : (_showDriversPanel
+                                          ? _buildDraggableDriversPanel(isDark)
+                                          : const SizedBox.shrink()),
+                              ),
+                            ],
                           ),
-
-                        // Scale Indicator (0 100 200 300 كم) matching Image 1 on the RIGHT
-                        Positioned(
-                          right: 14,
-                          bottom: _selectedMarker != null
-                              ? 210
-                              : (_showDriversPanel ? 305 : 18),
-                          child: _buildMapScaleIndicator(isDark),
-                        ),
-
-                        // Bottom Overlay: Selected Driver Card or Draggable Drivers Panel if opened
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: _selectedMarker != null
-                              ? _buildSelectedDriverCard(
-                                  _selectedMarker!,
-                                  isDark,
-                                )
-                              : (_showDriversPanel
-                                    ? _buildDraggableDriversPanel(isDark)
-                                    : const SizedBox.shrink()),
-                        ),
-                      ],
-                    ),
                   ),
 
                   // 5. Bottom Navigation Bar matching Image 2
@@ -510,16 +406,6 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
                     color: isDark ? AppColors.textWhite : AppColors.navyDark,
                   ),
                 ),
-                Text(
-                  AppStrings.merchantMapSubtitle,
-                  style: AppTypography.cairo(
-                    fontSize: 11.5,
-                    color: isDark
-                        ? Theme.of(context).colorScheme.onSurfaceVariant
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               ],
             ),
           ),
@@ -528,32 +414,13 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
     );
   }
 
-  /// 3 Prominent Scope Pills matching target reference map:
-  /// [القريب منك] • [السعودية] • [اليمن]
+  /// Country scope filters.
   Widget _buildScopePillsRow(bool isDark) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
       child: Row(
         children: [
-          // 1. القريب منك (Red border & background tint when selected)
-          Expanded(
-            child: _buildScopePill(
-              title: 'القريب منك',
-              icon: Icons.near_me_outlined,
-              isSelected: _selectedScope == 'nearby',
-              isDark: isDark,
-              onTap: () {
-                if (_selectedScope == 'nearby') {
-                  _resetToBothCountries();
-                } else {
-                  _handleNearbyScope();
-                }
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // 2. السعودية
+          // السعودية
           Expanded(
             child: _buildScopePill(
               title: 'السعودية',
@@ -571,7 +438,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
           ),
           const SizedBox(width: 8),
 
-          // 3. اليمن
+          // اليمن
           Expanded(
             child: _buildScopePill(
               title: 'اليمن',
@@ -794,7 +661,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
   void _openSearchModal(BuildContext context) {
     DriverSearchModal.show(
       context,
-      allTrucks: AvailableTruckMarker.demoTrucks,
+      allTrucks: const [],
       initialQuery: _searchController.text,
       currentFilter: _activeFilterCriteria,
       onSelectDriver: (driver) {
@@ -922,51 +789,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
     final trucks = _filteredTrucks;
     final markers = <Marker>[];
 
-    // 1. Pulsing Blue GPS Location Marker (Image reference: Najran / Saudi-Yemen border)
-    markers.add(
-      Marker(
-        point: const LatLng(17.55, 44.22),
-        width: 80,
-        height: 80,
-        child: Center(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.info.withValues(alpha: 0.22),
-                  border: Border.all(
-                    color: AppColors.info.withValues(alpha: 0.45),
-                    width: 1.5,
-                  ),
-                ),
-              ),
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.info,
-                  border: Border.all(color: Colors.white, width: 3.5),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x662563EB),
-                      blurRadius: 8,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    // 2. Clustering & Realistic Vector Truck Markers matching Image 1
+    // Render map markers only for trucks loaded from the user's data.
     final riyadhTrucks = trucks
         .where((t) => t.currentCity.contains('الرياض'))
         .toList();
@@ -1017,8 +840,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
     }
 
     // 2c. Individual Realistic Vector Trucks with Small Green Status Dot
-    for (int i = 0; i < trucks.length; i++) {
-      final t = trucks[i];
+    for (final t in trucks) {
       final inRiyadh = t.currentCity.contains('الرياض');
       final inSanaa = t.currentCity.contains('صنعاء');
 
@@ -1028,16 +850,11 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
         continue;
       }
 
-      final latOffset = ((i % 5) - 2) * 0.035;
-      final lngOffset = (((i ~/ 5) % 5) - 2) * 0.035;
-      final lat = t.latitude + (isClustered ? 0 : latOffset);
-      final lng = t.longitude + (isClustered ? 0 : lngOffset);
-
       final isSelected = _selectedMarker?.id == t.id;
 
       markers.add(
         Marker(
-          point: LatLng(lat, lng),
+          point: LatLng(t.latitude, t.longitude),
           width: 52,
           height: 40,
           child: TruckMapMarker(
@@ -1277,7 +1094,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'لا توجد مركبات مطابقة لمعايير البحث والتصفية المحددة',
+              'لا توجد بيانات سائقين لعرضها حالياً',
               style: AppTypography.cairo(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -1294,7 +1111,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
                 );
                 _selectedCategory = 'all';
                 _selectedRegionFilter = 'all';
-                _selectedScope = 'nearby';
+                _selectedScope = null;
                 _searchController.clear();
               });
             },
@@ -1317,19 +1134,14 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
     );
   }
 
-  /// Sliding Bottom Panel matching Target Reference Map:
-  /// - Top drag handle
-  /// - Header: "السائقين المتاحين بالقرب منك" • "12 سائق متاح"
-  /// - List of available drivers with avatar, online dot, rating, distance, "عرض التفاصيل" button
+  /// Sliding panel with the current driver results.
   Widget _buildDraggableDriversPanel(bool isDark) {
     final availableTrucks = _filteredTrucks
         .where((t) => t.isAvailable)
         .toList();
-    final scopeTitle = _selectedScope == 'nearby'
-        ? 'السائقين المتاحين بالقرب منك'
-        : (_selectedScope == 'saudi'
-              ? 'السائقين المتاحين في السعودية'
-              : 'السائقين المتاحين في اليمن');
+    final scopeTitle = _selectedScope == 'saudi'
+        ? 'السائقون في السعودية'
+        : (_selectedScope == 'yemen' ? 'السائقون في اليمن' : 'السائقون');
 
     return Container(
       height: 295,
@@ -1358,7 +1170,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
           ),
           const SizedBox(height: 10),
 
-          // 2. Header Row: "السائقين المتاحين بالقرب منك" • "12 سائق متاح"
+          // 2. Results heading.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14.0),
             child: Row(
@@ -1526,7 +1338,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  truck.vehicleType,
+                  TransportOrderDraft.vehicleTypeLabelFor(truck.vehicleType),
                   style: AppTypography.cairo(
                     fontSize: 11.0,
                     fontWeight: FontWeight.w600,
@@ -1679,7 +1491,7 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
                       ],
                     ),
                     Text(
-                      '${driver.vehicleType}  •  ${driver.capacity}',
+                      '${TransportOrderDraft.vehicleTypeLabelFor(driver.vehicleType)}  •  ${driver.capacity}',
                       style: AppTypography.cairo(
                         fontSize: 11.5,
                         color: isDark
@@ -1790,6 +1602,34 @@ class _MerchantMapScreenState extends State<MerchantMapScreen>
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUnavailableState(bool isDark) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.location_off_outlined,
+              size: 44,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'مواقع السائقين غير متاحة حالياً',
+              textAlign: TextAlign.center,
+              style: AppTypography.cairo(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.textWhite : AppColors.navyDark,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

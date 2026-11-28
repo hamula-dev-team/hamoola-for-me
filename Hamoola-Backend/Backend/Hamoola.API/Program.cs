@@ -9,7 +9,10 @@ using Hamoola.Administration.APIs;
 using Hamoola.Administration.Infrastructure;
 using Hamoola.Identity.APIs;
 using Hamoola.Identity.Infrastructure;
+using Hamoola.Support;
+using Hamoola.TransportResources;
 using Hamoola.UserManagement.APIs;
+using Hamoola.UserManagement.APIs.Endpoints;
 using Hamoola.UserManagement.Infrastructure;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +33,8 @@ var loginLimit = GetConfiguredLimit(
 builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 builder.Services.AddUserManagementModule(builder.Configuration, builder.Environment);
 builder.Services.AddAdministrationModule(builder.Configuration, builder.Environment);
+builder.Services.RegisterTransportResourcesModule(builder.Configuration, builder.Environment);
+builder.Services.RegisterSupportModule(builder.Configuration, builder.Environment);
 
 builder.Services
     .AddControllers()
@@ -114,6 +119,19 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+
+    using var scope = app.Services.CreateScope();
+    var seeder = scope.ServiceProvider.GetService<DevelopmentIdentityDataSeeder>();
+    if (seeder is not null)
+    {
+        await seeder.SeedAsync();
+    }
+
+    var activitySeeder = scope.ServiceProvider.GetService<Hamoola.UserManagement.Infrastructure.Commercial.CommercialActivityCatalogSeeder>();
+    if (activitySeeder is not null)
+    {
+        await activitySeeder.SeedAsync();
+    }
 }
 
 app.UseHttpsRedirection();
@@ -121,9 +139,26 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseIdentitySuspendedAccountEnforcement();
 app.MapControllers();
 app.MapUserManagementEndpoints();
 app.MapProfileApiEndpoints();
+app.MapDraftApiEndpoints();
+app.MapDriverLicenseDraftEndpoints();
+app.MapCommercialActivityEndpoints();
+app.MapCompanyLegalFormEndpoints();
+app.MapCommercialMerchantDraftEndpoints();
+app.MapTransportLicenseAuthorityEndpoints();
+app.MapTransportOfficeFoundationEndpoints();
+app.MapTransportOfficeLicenseEndpoints();
+app.MapTransportCompanyRegistrationEndpoints();
+app.MapTransportCompanyFoundationEndpoints();
+app.MapTransportCompanyLicenseEndpoints();
+app.MapTransportCompanyDocumentEndpoints();
+app.MapTransportCompanyEligibilityEndpoints();
+app.MapTransportResourcesModuleEndpoints();
+app.MapSupportModuleEndpoints();
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy" })).AllowAnonymous();
 
 app.Run();
 

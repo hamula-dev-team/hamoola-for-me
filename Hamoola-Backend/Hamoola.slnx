@@ -21,8 +21,14 @@
   <Folder Name="/Backend/Modules/OffersAgreements/">
     <Project Path="Backend/Modules/OffersAgreements/Hamoola.OffersAgreements.csproj" />
   </Folder>
+  <Folder Name="/Backend/Modules/Support/">
+    <Project Path="Backend/Modules/Support/Hamoola.Support.csproj" />
+  </Folder>
   <Folder Name="/Backend/Modules/TransportRequests/">
     <Project Path="Backend/Modules/TransportRequests/Hamoola.TransportRequests.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/TransportResources/">
+    <Project Path="Backend/Modules/TransportResources/Hamoola.TransportResources.csproj" />
   </Folder>
   <Folder Name="/Backend/Modules/Trips/">
     <Project Path="Backend/Modules/Trips/Hamoola.Trips.csproj" />

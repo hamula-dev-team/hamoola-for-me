@@ -55,7 +55,15 @@ public sealed class IdentityRoleAuthorizationTests
     public async Task IdentityModuleRegistersVerificationReviewerRolePolicyAndClaimType()
     {
         var services = new ServiceCollection();
-        var configuration = new ConfigurationBuilder().Build();
+        var testKey = Convert.ToBase64String(new byte[32]);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["IdentitySecurity:OtpHmacKey"] = testKey,
+                ["IdentitySecurity:OtpEncryptionKey"] = testKey,
+                ["IdentitySecurity:ProvisioningHmacKey"] = testKey
+            })
+            .Build();
         services.AddIdentityModule(configuration, new TestHostEnvironment());
         using var provider = services.BuildServiceProvider();
 

@@ -19,6 +19,8 @@
     <ProjectReference Include="..\Modules\Identity\Hamoola.Identity.csproj" />
     <ProjectReference Include="..\Modules\UserManagement\Hamoola.UserManagement.csproj" />
     <ProjectReference Include="..\Modules\Administration\Hamoola.Administration.csproj" />
+    <ProjectReference Include="..\Modules\TransportResources\Hamoola.TransportResources.csproj" />
+    <ProjectReference Include="..\Modules\Support\Hamoola.Support.csproj" />
   </ItemGroup>
 
 </Project>

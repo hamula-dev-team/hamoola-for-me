@@ -1,4 +1,4 @@
-﻿
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.Identity.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -17,8 +17,21 @@ public class ApplicationIdentityDbContext
 
     public DbSet<OtpChallenge> OtpChallenges => Set<OtpChallenge>();
 
-    public DbSet<RegistrationSession> RegistrationSessions =>
-        Set<RegistrationSession>();
+    public DbSet<PhoneLockout> PhoneLockouts => Set<PhoneLockout>();
+
+    public DbSet<VerificationProof> VerificationProofs => Set<VerificationProof>();
+
+    public DbSet<ProvisioningRequest> ProvisioningRequests => Set<ProvisioningRequest>();
+
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<OtpSendLog> OtpSendLogs => Set<OtpSendLog>();
+
+    public DbSet<PasswordRecovery> PasswordRecoveries => Set<PasswordRecovery>();
+
+    public DbSet<PasswordRecoverySendLog> PasswordRecoverySendLogs => Set<PasswordRecoverySendLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,41 +39,25 @@ public class ApplicationIdentityDbContext
 
         modelBuilder.HasDefaultSchema("identity");
 
-        modelBuilder.Entity<OtpChallenge>(entity =>
+        modelBuilder.Entity<ApplicationUser>(b =>
         {
-            entity.ToTable("OtpChallenges");
+            b.Property(u => u.AccountStatus)
+                .HasColumnName("account_status")
+                .HasConversion<int>()
+                .HasDefaultValue(AccountStatus.Active)
+                .IsRequired();
 
-            entity.HasKey(otp => otp.Id);
+            b.HasIndex(u => u.AccountStatus)
+                .HasDatabaseName("ix_aspnetusers_account_status");
 
-            entity.Property(otp => otp.PhoneNumber)
-                .IsRequired()
-                .HasMaxLength(20);
-
-            entity.Property(otp => otp.CodeHash)
-                .IsRequired()
-                .HasMaxLength(256);
-
-            entity.HasIndex(otp => otp.PhoneNumber);
+            b.ToTable("AspNetUsers", t =>
+            {
+                t.HasCheckConstraint(
+                    "chk_aspnetusers_account_status_is_enabled_sync",
+                    "(account_status = 3 AND \"IsEnabled\" = false) OR (account_status IN (1, 2) AND \"IsEnabled\" = true)");
+            });
         });
 
-        modelBuilder.Entity<RegistrationSession>(entity =>
-        {
-            entity.ToTable("RegistrationSessions");
-
-            entity.HasKey(session => session.Id);
-
-            entity.Property(session => session.TokenHash)
-                .IsRequired()
-                .HasMaxLength(256);
-
-            entity.HasIndex(session => session.TokenHash)
-                .IsUnique();
-
-            entity.Property(session => session.PhoneNumber)
-                .IsRequired()
-                .HasMaxLength(20);
-
-            entity.HasIndex(session => session.PhoneNumber);
-        });
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationIdentityDbContext).Assembly);
     }
 }

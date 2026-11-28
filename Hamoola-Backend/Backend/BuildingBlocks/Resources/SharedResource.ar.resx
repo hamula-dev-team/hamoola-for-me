@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -215,9 +215,14 @@
   <data name="Registration_InvalidRequest" xml:space="preserve"><value>طلب التسجيل غير صالح.</value></data>
   <data name="Registration_InvalidAccountType" xml:space="preserve"><value>يرجى اختيار نوع حساب صالح.</value></data>
   <data name="Registration_InvalidRequesterProfileType" xml:space="preserve"><value>يرجى اختيار نوع ملف صالح لطالب الخدمة.</value></data>
-  <data name="AccountType_ServiceRequester" xml:space="preserve"><value>طالب خدمة</value></data>
+  <data name="Registration_InvalidChannel" xml:space="preserve"><value>يرجى تحديد قناة عميل صالحة.</value></data>
+  <data name="Registration_AccountTypeNotAllowedForChannel" xml:space="preserve"><value>لا يمكن تسجيل نوع الحساب هذا عبر القناة الحالية.</value></data>
+  <data name="AccountType_Customer" xml:space="preserve"><value>عميل</value></data>
+  <data name="AccountType_IndividualMerchant" xml:space="preserve"><value>تاجر فرد</value></data>
+  <data name="AccountType_CompanyMerchant" xml:space="preserve"><value>شركة تجارية</value></data>
   <data name="AccountType_Driver" xml:space="preserve"><value>سائق</value></data>
   <data name="AccountType_TransportOffice" xml:space="preserve"><value>مكتب نقل</value></data>
+  <data name="AccountType_TransportCompany" xml:space="preserve"><value>شركة نقل</value></data>
   <data name="RequesterProfileType_IndividualRequester" xml:space="preserve"><value>طالب خدمة فردي</value></data>
   <data name="RequesterProfileType_CommercialRequester" xml:space="preserve"><value>طالب خدمة تجاري</value></data>
   <data name="Registration_InvalidFullName" xml:space="preserve"><value>يرجى إدخال اسم كامل صالح.</value></data>

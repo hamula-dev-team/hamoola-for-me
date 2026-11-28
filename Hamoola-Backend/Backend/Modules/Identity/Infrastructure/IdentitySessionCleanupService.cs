@@ -13,7 +13,7 @@ public sealed class IdentitySessionCleanupService(
         {
             await using (var lease = await sessionStore.AcquireLockAsync(stoppingToken))
             {
-                sessionStore.RemoveExpired(timeProvider.GetUtcNow());
+                await sessionStore.RemoveExpiredAsync(timeProvider.GetUtcNow(), stoppingToken);
             }
 
             await Task.Delay(TimeSpan.FromHours(1), stoppingToken);

@@ -18,12 +18,24 @@ public sealed record DriverProfileView(
     DriverLicenseData? LicenseData,
     DriverVehicleData? VehicleData);
 
+public sealed record TransportOfficeProfileView(
+    string? CommercialRegistrationNumber,
+    string? BrokerLicenseNumber,
+    DateOnly? BrokerLicenseExpiryDate,
+    string? OfficeManagerName);
+
+public sealed record TransportCompanyProfileView(
+    string? CommercialRegistrationNumber,
+    string? TaxNumber,
+    string? FleetOperatorLicenseNumber,
+    DateOnly? FleetOperatorLicenseExpiryDate,
+    string? AuthorizedManagerName);
+
 public sealed record UserProfileView(
     Guid ProfileId,
     Guid UserId,
     string FullName,
     UserAccountType AccountType,
-    RequesterProfileType? RequesterProfileType,
     UserProfileType ProfileType,
     IdentityProfileData? IdentityData,
     CommercialRequesterProfileView? CommercialRequester,
@@ -31,7 +43,9 @@ public sealed record UserProfileView(
     IReadOnlyList<ProfileDocumentView> Documents,
     ProfileVerificationStatusView Verification,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    TransportOfficeProfileView? TransportOffice = null,
+    TransportCompanyProfileView? TransportCompany = null);
 
 public sealed record ProfileRequirement(
     string Code,

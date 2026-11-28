@@ -151,16 +151,20 @@ class ReviewOrderModalSheet extends StatelessWidget {
                       isDark: isDark,
                     ),
                   ],
-                  const Divider(height: 16),
-                  _buildSummaryLine(
-                    label: AppStrings.reviewCargoLabel,
-                    value: '${order.cargo.name} · ${order.cargo.weight}',
-                    isDark: isDark,
-                  ),
+                  if (order.cargo != null) ...[
+                    const Divider(height: 16),
+                    _buildSummaryLine(
+                      label: AppStrings.reviewCargoLabel,
+                      value: '${order.cargo!.name} · ${order.cargo!.weight}',
+                      isDark: isDark,
+                    ),
+                  ],
                   const Divider(height: 16),
                   _buildSummaryLine(
                     label: AppStrings.reviewVehicleLabel,
-                    value: order.vehicleType,
+                    value: TransportOrderDraft.vehicleTypeLabelFor(
+                      order.vehicleType,
+                    ),
                     isDark: isDark,
                   ),
                   const Divider(height: 16),

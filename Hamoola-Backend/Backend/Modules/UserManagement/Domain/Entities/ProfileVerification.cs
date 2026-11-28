@@ -3,7 +3,8 @@ namespace Hamoola.UserManagement.Domain.Entities;
 public enum IdentityDocumentType
 {
     NationalId,
-    Passport
+    Passport,
+    NationalIdCard
 }
 
 public enum ProfileDocumentType

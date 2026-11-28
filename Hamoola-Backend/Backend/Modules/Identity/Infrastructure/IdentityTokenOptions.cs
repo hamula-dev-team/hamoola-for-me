@@ -11,6 +11,8 @@ public sealed class IdentityTokenOptions
     public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30);
     public static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
 
+    public TimeSpan RotationGracePeriod { get; init; } = TimeSpan.FromSeconds(30);
+
     public required string Issuer { get; init; }
     public required string Audience { get; init; }
     public required string CurrentKeyId { get; init; }
@@ -76,13 +78,16 @@ public sealed class IdentityTokenOptions
             validationKeys[keyEntry.Key] = previousKey;
         }
 
+        var gracePeriodSeconds = int.TryParse(configuration[$"{SectionName}:RotationGracePeriodSeconds"], out var parsedGrace) ? parsedGrace : 30;
+
         return new IdentityTokenOptions
         {
             Issuer = issuer,
             Audience = audience,
             CurrentKeyId = keyId,
             CurrentSigningKey = key,
-            ValidationKeys = validationKeys
+            ValidationKeys = validationKeys,
+            RotationGracePeriod = TimeSpan.FromSeconds(gracePeriodSeconds)
         };
     }
 

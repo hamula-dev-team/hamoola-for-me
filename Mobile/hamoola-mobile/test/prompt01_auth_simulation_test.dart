@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'support/auth_test_fixtures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_application/core/theme/app_theme.dart';
@@ -14,7 +15,7 @@ void main() {
   });
 
   setUp(() {
-    AuthSimulationStore.instance.resetToDemo();
+    seedAuthTestFixtures();
   });
 
   Widget wrapWidget(Widget child, {Size size = const Size(1080, 2400)}) {
@@ -28,114 +29,26 @@ void main() {
     );
   }
 
-  group('Prompt 01 - Auth Simulation & Store Tests', () {
-    test('1. تسجيل الدخول بحساب تاجر صحيح', () {
-      final res = AuthSimulationStore.instance.login(
-        role: 'تاجر',
-        phone: '771234567',
-        password: 'password123',
+  group('Authentication requires the backend', () {
+    test('the legacy in-memory store cannot authenticate, register, or verify OTP', () {
+      final store = AuthSimulationStore.instance;
+      store.resetToInitialState();
+
+      expect(
+        store.login(role: 'تاجر', phone: '770000000', password: 'test-password').isSuccess,
+        isFalse,
       );
-      expect(res.isSuccess, isTrue);
-      expect(res.user?.role, AuthUserRole.merchant);
-      expect(res.user?.verificationStatus, AccountVerificationStatus.unverified);
-    });
-
-    test('2. تسجيل الدخول بحساب سائق صحيح', () {
-      final res = AuthSimulationStore.instance.login(
-        role: 'سائق',
-        phone: '772345678',
-        password: 'password123',
+      expect(
+        store.register(
+          role: AuthUserRole.merchant,
+          fullName: 'Test Merchant',
+          phone: '770000000',
+          password: 'test-password',
+        ).isSuccess,
+        isFalse,
       );
-      expect(res.isSuccess, isTrue);
-      expect(res.user?.role, AuthUserRole.driver);
-    });
-
-    test('3. محاولة تسجيل الدخول بنوع حساب لا يطابق الحساب (role mismatch)', () {
-      // Trying to log into Driver account (772345678) using 'تاجر' role
-      final res = AuthSimulationStore.instance.login(
-        role: 'تاجر',
-        phone: '772345678',
-        password: 'password123',
-      );
-      expect(res.isSuccess, isFalse);
-      expect(res.errorMessage, contains('لا يتطابق'));
-    });
-
-    test('4. محاولة تسجيل الدخول ببيانات خاطئة', () {
-      // Wrong password
-      final wrongPass = AuthSimulationStore.instance.login(
-        role: 'تاجر',
-        phone: '771234567',
-        password: 'wrong_password_999',
-      );
-      expect(wrongPass.isSuccess, isFalse);
-      expect(wrongPass.errorMessage, contains('كلمة المرور غير صحيحة'));
-
-      // Non-existent phone
-      final nonExistent = AuthSimulationStore.instance.login(
-        role: 'تاجر',
-        phone: '779999999',
-        password: 'password123',
-      );
-      expect(nonExistent.isSuccess, isFalse);
-      expect(nonExistent.errorMessage, contains('لا يوجد حساب'));
-    });
-
-    test('5. إنشاء حساب سائق وتاجر وتأكيد حالة unverified', () {
-      // Driver
-      final driverRes = AuthSimulationStore.instance.register(
-        role: AuthUserRole.driver,
-        fullName: 'طارق السائق',
-        phone: '770999002',
-        password: 'password123',
-      );
-      expect(driverRes.isSuccess, isTrue);
-      expect(driverRes.user?.role, AuthUserRole.driver);
-      expect(driverRes.user?.verificationStatus, AccountVerificationStatus.unverified);
-
-      // Merchant
-      final merchantRes = AuthSimulationStore.instance.register(
-        role: AuthUserRole.merchant,
-        fullName: 'شركة النور التجارية',
-        phone: '770999003',
-        password: 'password123',
-      );
-      expect(merchantRes.isSuccess, isTrue);
-      expect(merchantRes.user?.role, AuthUserRole.merchant);
-      expect(merchantRes.user?.verificationStatus, AccountVerificationStatus.unverified);
-    });
-
-    test('6. منع تكرار التسجيل بنفس رقم الهاتف', () {
-      // 771234567 is already a registered demo merchant
-      expect(AuthSimulationStore.instance.isPhoneRegistered('771234567'), isTrue);
-
-      final dupRes = AuthSimulationStore.instance.register(
-        role: AuthUserRole.merchant,
-        fullName: 'تاجر مكرر',
-        phone: '771234567',
-        password: 'password123',
-      );
-      expect(dupRes.isSuccess, isFalse);
-      expect(dupRes.errorMessage, contains('مسجل بالفعل'));
-    });
-
-    test('7. التحقق من رقم الهاتف عبر OTP لا يغيّر حالة التوثيق إلى verified', () {
-      // Register new user
-      final regRes = AuthSimulationStore.instance.register(
-        role: AuthUserRole.merchant,
-        fullName: 'سمير خلدون',
-        phone: '770888999',
-        password: 'password123',
-      );
-      expect(regRes.isSuccess, isTrue);
-
-      // Verify OTP
-      final verified = AuthSimulationStore.instance.verifyOtp('770888999', '123456');
-      expect(verified, isTrue);
-
-      final user = AuthSimulationStore.instance.getUserByPhone('770888999');
-      expect(user?.isPhoneVerified, isTrue);
-      expect(user?.verificationStatus, AccountVerificationStatus.unverified);
+      expect(store.verifyOtp('770000000', '000000'), isFalse);
+      expect(store.users, isEmpty);
     });
   });
 

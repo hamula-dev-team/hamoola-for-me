@@ -14,6 +14,12 @@ public sealed class InMemoryProvisioningRequestStore : IProvisioningRequestStore
         return new ProvisioningRequestLease(_mutex);
     }
 
+    public Task<ProvisioningRequestRecord?> FindAsync(Guid provisioningRequestId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Find(provisioningRequestId));
+
+    public Task<bool> TryCreateAsync(ProvisioningRequestRecord record, CancellationToken cancellationToken = default) =>
+        Task.FromResult(TryCreate(record));
+
     public ProvisioningRequestRecord? Find(Guid provisioningRequestId) =>
         _records.GetValueOrDefault(provisioningRequestId);
 

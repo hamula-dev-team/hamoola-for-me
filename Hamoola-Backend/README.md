@@ -1,56 +1,56 @@
-# Hamoola
+# Hamoola Backend (`Hamoola-Backend`)
 
-Hamoola is a logistics and transportation platform. This repository contains one .NET backend and three independent client applications.
+Hamoola is a logistics and transportation platform. This directory is the `.NET 10` (`net10.0`) modular monolith backend integrated as a **Git Subtree** inside `HamoolaProject` alongside the three sibling client workspaces:
 
-## Architecture
+- **Mobile:** Flutter and Dart at `../Mobile/hamoola-mobile`
+- **Transport Office Web:** React, TypeScript, and Vite at `../OfficeWeb/hamoola-office-web`
+- **Administration Web:** React, TypeScript, and Vite at `../AdminWeb/hamoola-admin-web`
 
-- **Backend:** .NET 10 and ASP.NET Core, organized as a modular monolith. `Hamoola.API` is the central API project; eight business modules and the optional BuildingBlocks project are grouped under `Backend/`.
-- **Mobile:** Flutter and Dart at `Frontend/Mobile/hamoola-mobile`, initially organized for Trader and Driver features.
-- **Transport Office Web:** React, TypeScript, and Vite at `Frontend/OfficeWeb/hamoola-office-web` for managers, accountants, and operations employees.
-- **Administration Web:** React, TypeScript, and Vite at `Frontend/AdminWeb/hamoola-admin-web` for the central Hamoola administration team.
-- **Solution:** `Hamoola.slnx` is the single .NET backend solution. The frontend applications remain independent of it.
-- **Documentation:** Existing architecture and project documents are in `docs/`.
+---
 
-The eight backend modules are Identity, UserManagement, TransportRequests, OffersAgreements, Trips, Finance, Communication, and Administration.
+## Architecture & Solution Layout (`Hamoola.slnx` — 16 Projects)
 
-## Build and run
+- **Host API:** `Backend/Hamoola.API/Hamoola.API.csproj` (`Program.cs`, Swagger JWT Bearer, rate limiting, bilingual localization `en`/`ar`, MVC controllers + Minimal API endpoints)
+- **Shared Technical Kernel:** `Backend/BuildingBlocks/Hamoola.BuildingBlocks.csproj` (cross-module contracts, `ApiResponse<T>`, `ConfiguredKeyLoader`, `SharedResource` localization, `PhysicalStorageEngine`)
+- **4 Implemented Modules** (PostgreSQL via EF Core, isolated schema & `DbContext` per module, **56 tables** and **17 migrations** across `identity`, `user_management`, `administration`, `transport_resources`):
+  1. `Identity` (`identity` schema, 3 migrations) — see [Identity Module Reference](../docs/architecture/identity/identity-module-reference.md)
+  2. `UserManagement` (`user_management` schema, 8 migrations)
+  3. `Administration` (`administration` schema, 5 migrations)
+  4. `TransportResources` (`transport_resources` schema, 1 migration)
+- **6 Skeleton Modules** (not yet implemented):
+  - `Support`: referenced by `Hamoola.API`, contains `ModuleRegistration.cs` with `// TODO:` stubs only.
+  - `Communication`, `Finance`, `OffersAgreements`, `TransportRequests`, `Trips`: empty `Class1.cs` placeholders in `Hamoola.slnx`, not referenced by `Hamoola.API`.
+- **4 Test Projects:**
+  - `Backend/tests/Hamoola.Identity.Tests/Hamoola.Identity.Tests.csproj` (includes `IdentityArchitectureTests`)
+  - `Backend/tests/Hamoola.UserManagement.Tests/Hamoola.UserManagement.Tests.csproj` (includes `UserManagementArchitectureTests`)
+  - `Backend/tests/Hamoola.Administration.Tests/Hamoola.Administration.Tests.csproj` (includes `AdministrationArchitectureTests`)
+  - `Backend/tests/Hamoola.Api.IntegrationTests/Hamoola.Api.IntegrationTests.csproj`
 
-### Backend
+---
 
-From the repository root:
+## Build, Run & Test
 
-```sh
+From the `Hamoola-Backend/` directory (or adjust solution/project paths when running from the parent repo root):
+
+```powershell
 dotnet build Hamoola.slnx
+dotnet test Hamoola.slnx --no-build
 dotnet run --project Backend/Hamoola.API/Hamoola.API.csproj
 ```
 
-### Mobile
+For local PostgreSQL development/test database isolation (`hamoola_dev`, `hamoola_test`, `hamoola_unit_tests`) and required `dotnet user-secrets` keys, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
-Install Flutter and an Android emulator/device or iOS development target. From `Frontend/Mobile/hamoola-mobile`:
+---
 
-```sh
-flutter pub get
-flutter run
-```
+## Documentation
 
-### Transport Office Web
-
-From `Frontend/OfficeWeb/hamoola-office-web`:
-
-```sh
-npm install
-npm run dev
-npm run build
-```
-
-### Administration Web
-
-From `Frontend/AdminWeb/hamoola-admin-web`:
-
-```sh
-npm install
-npm run dev
-npm run build
-```
-
-These applications establish the initial project structure. Detailed business implementation, application screens, and workflows will be added in later stages.
+- **Subtree Guides:** [AGENTS.md](./AGENTS.md) | [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Subtree Workflow & Git Process:**
+  - [Backend Feature Workflow](docs/agile-scrum/backend-feature-workflow.md)
+  - [Backend Agent Guide](docs/ai/backend-agent-guide.md)
+  - [Subtree Branching Strategy](docs/git/branching-strategy.md)
+  - [Issues & Pull Requests](docs/github/issues-and-pull-requests.md)
+- **Canonical Backend Architecture (Parent Repo `docs/`):**
+  - [Module Boundaries](../docs/architecture/module-boundaries.md)
+  - [Module Folder Structure Standard](../docs/architecture/module-folder-structure-standard.md)
+  - [Identity Module Reference](../docs/architecture/identity/identity-module-reference.md)
