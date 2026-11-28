@@ -11,10 +11,11 @@
 2. **فحص Git Status والمسار:** تحقق دائماً من الفرع الحالي ونظافة الشجرة عبر `git status` قبل إجراء أي تعديل.
 3. **حظر التعديل المباشر على `main`:** يُمنع منعاً باتاً تنفيذ أي Commit مباشر على فرع `main`.
 4. **منع الـ Force Push والحذف التعسفي:** يُحظر استخدام `git push --force`، أو حذف أي فروع نشطة، أو حذف تاريخ Git تحت أي ظرف.
-5. **الالتزام ببنية Git Subtree والتكامل:**
-   - الواجهات وتطبيقات الويب والموبايل مدارة داخل هذا المستودع (`Mobile`, `AdminWeb`, `OfficeWeb`) وتتبع فروع `frontend/*`.
-   - كود الباك إند مدمج بالكامل كـ **Git Subtree** تحت مجلد `Hamoola-Backend/`.
-   - مستودع الباك إند المستقل (`hamula-backend`) يدار بشكل منفصل، ويتم تكامله مع المستودع الرئيسي حصراً عبر فرع `Hamoola/Backend`.
+5. **الالتزام ببنية الفروع المعزولة ومجلدات `git worktree` والتكامل:**
+   - الفرع الرئيسي `main` يضم المنصة كاملة (`Mobile`, `AdminWeb`, `OfficeWeb`, `Hamoola-Backend`, `docs`).
+   - الفروع التطويرية معزولة بمجلداتها فقط: `Hamoola/Backend` للباك إند، و`frontend/mobile` و`frontend/admin-web` و`frontend/office-web` للواجهات، و`docs/backend-decisions-scenarios` لحزمة القرارات والسيناريوهات.
+   - يُمنع عمل `git merge` مباشر من الفروع المعزولة إلى `main`؛ التحديث إلى `main` يتم عبر فرع تجميع (`release/sync-...` باستخدام `scripts/prepare-main-release.ps1`) ثم Pull Request.
+   - يجب تنفيذ العمل اليومي داخل `git worktree` الخاص بكل فرع لتجنب تداخل الملفات (انظر [development-workflow.md](file:///d:/None/HamoolaProject/docs/git/development-workflow.md)).
 6. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
    - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md).
    - المعمارية المعتمدة: Layer-Based على مستوى الموديول (APIs, Application, Domain, Infrastructure) + Feature-Based داخل الطبقات.
@@ -43,9 +44,9 @@
 | **قرارات إدارة السائقين والمركبات (V1)** | [driver-management-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/driver-management-decisions.md) | المرجع الرسمي لقرارات السائق ورخصة القيادة والمركبة والقاطرة والمقطورة (`DR-001` إلى `DR-003`) والتعارضات والنقاط المفتوحة |
 | **مصفوفة تتبع القرارات والشرائح** | [decision-traceability-matrix-and-vertical-slices.md](file:///d:/None/HamoolaProject/docs/architecture/decision-traceability-matrix-and-vertical-slices.md) | مصفوفة مطابقة القرارات مع الكود وقاعدة البيانات وخارطة طريق الشرائح الرأسية 1-5 |
 | **حدود الموديولات والتكامل** | [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
-| **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، استنساخ Subtree، الفروع، وإجراءات PR |
-| **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي والباك إند وقواعد التسمية |
-| **دليل مزامنة Subtree** | [repository-sync-strategy.md](file:///d:/None/HamoolaProject/docs/git/repository-sync-strategy.md) | سحب ودفع تحديثات Subtree بين المستودعين ثنائية الاتجاه |
+| **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، مجلدات العمل، الفروع، وإجراءات PR |
+| **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع الستة المعتمدة وقواعد التسمية والدمج الآمن |
+| **سير عمل Git اليومي والـ Worktrees** | [development-workflow.md](file:///d:/None/HamoolaProject/docs/git/development-workflow.md) | أوامر العمل اليومية لكل مجلد وفرع وكيفية تجميع `main` |
 | **دليل Issues وPull Requests** | [issues-and-pull-requests.md](file:///d:/None/HamoolaProject/docs/github/issues-and-pull-requests.md) | نظام الـ Labels، قوالب الـ Issues، وقواعد ربط الـ PRs |
 | **سير عمل Agile/Scrum** | [scrum-workflow.md](file:///d:/None/HamoolaProject/docs/agile-scrum/scrum-workflow.md) | دورة الـ Sprint، مراسم Scrum، معايير DoR وDoD، ولوحة المشروع |
 | **دليل التخطيط للـ Sprint** | [sprint-planning-guide.md](file:///d:/None/HamoolaProject/docs/agile-scrum/sprint-planning-guide.md) | مقاييس تقدير الجهد والـ Story Points وسعة الفريق |

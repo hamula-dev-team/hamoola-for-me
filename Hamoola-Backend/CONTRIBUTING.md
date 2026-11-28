@@ -1,30 +1,31 @@
-# Hamoola Platform — Contributing Guide (Backend Subtree)
+# Hamoola Platform — Contributing Guide (Backend)
 
-دليل المساهمة الموحد لأعضاء الفريق الهندسي ووكلاء الذكاء الاصطناعي لتطوير واختبار ودمج مشاريع الباك إند في منصة **Hamoola**.
+دليل المساهمة الموحد لأعضاء الفريق الهندسي ووكلاء الذكاء الاصطناعي لتطوير واختبار ودمج مشاريع الباك إند في منصة **Hamoola** (ضمن فرع `Hamoola/Backend`).
 
 ---
 
 ## 1. متطلبات بيئة التطوير (Development Setup)
 
-- **Git:** إصدار 2.40+ مع دعم Git Subtree.
+- **Git:** إصدار 2.40+ (مع استخدام `git worktree` للعمل على `Hamoola/Backend`).
 - **.NET SDK:** 10.0+ للباك إند (`Hamoola-Backend`).
-- **PostgreSQL:** 18 (بيئة التطوير والاختبار المحلية على المنفذ `5434`).
+- **Docker Desktop & PostgreSQL 18:** بيئة التطوير والاختبار المحلية على المنفذ `5434` (راجع [DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md](docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md)).
 - **Flutter:** 3.24+ لتطبيق الموبايل (`../Mobile/hamoola-mobile`).
-- **Node.js:** v20+ مع npm/pnpm لتطبيقات الويب (`../AdminWeb/hamoola-admin-web` و `../OfficeWeb/hamoola-office-web`).
+- **Node.js:** v20+ مع npm لتطبيقات الويب (`../AdminWeb/hamoola-admin-web` و `../OfficeWeb/hamoola-office-web`).
 
 ---
 
-## 2. كيفية استنساخ المشروع بالكامل (Clean Subtree Clone)
+## 2. الاستنساخ والعمل على فرع الباك إند (`git worktree`)
 
-يحتوي المستودع الرئيسي على كامل الكود المصدري للباك إند والواجهات ضمن شجرته، لذلك يكفي تنفيذ استنساخ عادي بأمر واحد دون أي خيارات إضافية:
+يحتوي المستودع الموحد `HamoolaProject` على كامل الكود المصدري للباك إند والواجهات؛ استنسخه على `main` وافتح الباك إند من Worktree مستقل على فرع `Hamoola/Backend`:
 
 ```powershell
-git clone https://github.com/hamula-dev-team/HamoolaProject.git
-cd HamoolaProject
+git clone https://github.com/hamula-dev-team/HamoolaProject.git D:\None\HamoolaProject
+cd D:\None\HamoolaProject
+git worktree add D:\None\Hamoola-Worktrees\Backend Hamoola/Backend
 ```
 
 > [!NOTE]
-> لا حاجة لاستخدام `--recurse-submodules` أو `git submodule update`، حيث تم استبدال Submodule بـ **Git Subtree** بالكامل وأصبحت جميع الملفات متوفرة مباشرة فور عمل Clone.
+> العمل داخل `D:\None\Hamoola-Worktrees\Backend` يبقيك دائماً على فرع `Hamoola/Backend` المعزول دون أي تداخل مع فروع الواجهات (انظر [development-workflow.md](../docs/git/development-workflow.md)).
 
 ---
 
@@ -65,7 +66,11 @@ cd HamoolaProject
   git pull origin frontend/office-web
   git checkout -b feature/office-web/issue-22-cargo-manifest
   ```
-- **كود الباك إند:** يتم التطوير في مستودع الباك إند المستقل (`hamula-backend`) على فروع الموديولات المعنية (`module/identity`, `module/user-management`, `module/transport-resources`, `module/administration`)، وتتم المزامنة إلى المستودع الرئيسي عبر فرع `Hamoola/Backend`.
+- **كود الباك إند:** يتم التطوير داخل `Worktrees/Backend` انطلاقاً من فرع **`Hamoola/Backend`**:
+  ```powershell
+  git checkout -b feature/backend/issue-30-trip-settlement
+  ```
+  ثم فتح Pull Request ودمجه إلى **`Hamoola/Backend`**، والعودة لفرع `Hamoola/Backend` بعد الدمج. (التحديث إلى `main` يتم لاحقاً عبر فرع التجميع `release/sync-...`).
 
 ---
 

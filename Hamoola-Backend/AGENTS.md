@@ -1,4 +1,4 @@
-# Hamoola Platform — AI Agents Master Guidelines & Unified Policy (Backend Subtree)
+# Hamoola Platform — AI Agents Master Guidelines & Unified Policy (Backend)
 
 مرحباً بك في مجلد الباك إند لمنصة **حمولة (Hamoola)** (`Hamoola-Backend/` ضمن مستودع `HamoolaProject`).  
 هذا المستند هو نقطة الدخول الإلزامية لوكلاء الذكاء الاصطناعي والمهندسين العاملين على الباك إند.
@@ -11,10 +11,10 @@
 2. **فحص Git Status والمسار:** تحقق دائماً من الفرع الحالي ونظافة الشجرة عبر `git status` قبل إجراء أي تعديل.
 3. **حظر التعديل المباشر على `main`:** يُمنع منعاً باتاً تنفيذ أي Commit مباشر على فرع `main`.
 4. **منع الـ Force Push والحذف التعسفي:** يُحظر استخدام `git push --force`، أو حذف أي فروع نشطة، أو حذف تاريخ Git تحت أي ظرف.
-5. **الالتزام ببنية Git Subtree والتكامل:**
-   - تطبيقات الواجهات مدارة في المستودع الرئيسي (`../Mobile/`, `../AdminWeb/`, `../OfficeWeb/`) وتتبع فروع `frontend/*`.
-   - كود الباك إند مدمج كـ **Git Subtree** تحت مجلد `Hamoola-Backend/`.
-   - مستودع الباك إند المستقل (`hamula-backend`) يدار بشكل منفصل، ويتم تكامله مع المستودع الرئيسي حصراً عبر فرع `Hamoola/Backend`.
+5. **الالتزام ببنية الفروع المعزولة ومجلدات `git worktree`:**
+   - تطبيقات الواجهات مدارة في المستودع نفسه (`../Mobile/`, `../AdminWeb/`, `../OfficeWeb/`) وتتبع فروع `frontend/*`.
+   - كود الباك إند يدار مباشرة داخل مجلد `Hamoola-Backend/` على فرع **`Hamoola/Backend`** (وفي Worktree مستقل على جهاز المطور لتفادي تداخل الملفات).
+   - يُحظر دمج `Hamoola/Backend` مباشرة في `main`؛ التحديث إلى `main` يتم عبر فرع التجميع `release/sync-...` وPull Request (انظر [development-workflow.md](../docs/git/development-workflow.md)).
 6. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
    - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](../docs/architecture/module-folder-structure-standard.md).
    - المعمارية المعتمدة: Layer-Based على مستوى الموديول (`APIs`, `Application`, `Domain`, `Infrastructure`) + Feature-Based داخل الطبقات.
@@ -48,7 +48,8 @@
 | **سير عمل ميزات الباك إند** | [backend-feature-workflow.md](docs/agile-scrum/backend-feature-workflow.md) | دورة تنفيذ الميزات البرمجية داخل الباك إند |
 | **دليل وكيل الباك إند** | [backend-agent-guide.md](docs/ai/backend-agent-guide.md) | إرشادات العمل الخاصة بوكلاء الباك إند |
 | **دليل وكلاء التطوير العام** | [agent-development-guide.md](../docs/ai/agent-development-guide.md) | قواعد التطوير المشتركة للوكلاء على مستوى المستودع |
-| **استراتيجية الفروع (الباك إند)** | [branching-strategy.md](docs/git/branching-strategy.md) | قواعد تسمية وفصل فروع الباك إند |
-| **استراتيجية الفروع (الموحدة)** | [branching-strategy.md](../docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي وتكامل Subtree |
+| **دليل Docker وبيئة التطوير** | [DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md](docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md) | إعداد المفاتيح، Docker Compose، PostgreSQL `5434`، وVisual Studio `F5` |
+| **استراتيجية الفروع الموحدة** | [branching-strategy.md](../docs/git/branching-strategy.md) | هيكل الفروع الستة في `HamoolaProject` وقواعد التسمية والدمج |
+| **سير عمل Git اليومي والـ Worktrees** | [development-workflow.md](../docs/git/development-workflow.md) | أوامر العمل اليومي لكل مجلد وفرع وكيفية تجميع `main` |
 | **دليل Issues وPull Requests** | [issues-and-pull-requests.md](docs/github/issues-and-pull-requests.md) | قوالب الـ Issues، الـ Labels، وقواعد ربط الـ PRs في الباك إند |
 | **إجراءات الإصدار المستقر** | [stable-release-process.md](../docs/releases/stable-release-process.md) | معايير النسخة المستقرة ودمج فرع التكامل في `main` |
