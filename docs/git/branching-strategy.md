@@ -1,69 +1,59 @@
 # استراتيجية الفروع المعتمدة — Git Branching Strategy
 
+تعتمد منصة **Hamoola** مستودعاً موحداً واحداً (`HamoolaProject`) يضم **6 فروع رسمية دائمة** تجمع بين وضوح المرجع الكامل على `main` وعزل كل تطبيق/مسار في فرعه المستقل.
+
 ---
 
-## 1. الهيكلية التفرعية الموحدة للمستودعين (Unified Branching Strategy)
-
-تعتمد منصة **Hamoola** نموذجاً هجيناً يجمع بين مستودع مجمع للمنصة بالكامل (`HamoolaProject`) ومستودع مستقل متخصص للباك إند (`hamula-backend`)، مع توحيد كامل لأسماء الفروع وقواعد التفرع.
-
-### أولاً: المستودع الرئيسي (`HamoolaProject`)
+## 1. الهيكلية التفرعية المعتمدة (`HamoolaProject`)
 
 ```text
-main (النسخة المستقرة المركزية لجميع مشاريع المنصة - إنتاج)
+main  (المرجع الكامل والأحدث: AdminWeb + OfficeWeb + Mobile + Hamoola-Backend + docs)
 │
-├── Hamoola/Backend (فرع التكامل والمزامنة ثنائية الاتجاه مع الباك إند عبر Subtree)
-│   └── feature/backend/issue-X-<description>
+├── Hamoola/Backend                  [معزول: Hamoola-Backend/ + docs/ + ملفات الميثاق فقط]
+│   ├── feature/backend/issue-X-<desc>
+│   └── bugfix/backend/issue-X-<desc>
 │
-├── frontend/mobile (الفرع الأساسي لتطبيق الموبايل)
-│   └── feature/mobile/issue-X-<description>
+├── frontend/admin-web               [معزول: AdminWeb/ + docs/ فقط]
+│   ├── feature/admin-web/issue-X-<desc>
+│   └── bugfix/admin-web/issue-X-<desc>
 │
-├── frontend/admin-web (الفرع الأساسي للوحة تحكم الإدارة)
-│   └── feature/admin-web/issue-X-<description>
+├── frontend/office-web              [معزول: OfficeWeb/ + docs/ فقط]
+│   ├── feature/office-web/issue-X-<desc>
+│   └── bugfix/office-web/issue-X-<desc>
 │
-└── frontend/office-web (الفرع الأساسي لبوابة مكاتب النقل)
-    └── feature/office-web/issue-X-<description>
+├── frontend/mobile                  [معزول: Mobile/ + docs/ فقط]
+│   ├── feature/mobile/issue-X-<desc>
+│   └── bugfix/mobile/issue-X-<desc>
+│
+└── docs/backend-decisions-scenarios [معزول: backend-decisions-scenarios/ فقط]
 ```
 
-### ثانياً: مستودع الباك إند المستقل (`hamula-backend`)
-
-```text
-main (النسخة المستقرة للباك إند - خط الأساس البرمجي)
-│
-├── module/identity (الفرع الأساسي لموديول الهوية والمصادقة)
-│   └── feature/identity/issue-X-<description>
-│   └── bugfix/identity/issue-X-<description>
-│
-├── module/user-management (الفرع الأساسي لموديول المستخدمين والتحقق)
-│   └── feature/user-management/issue-X-<description>
-│   └── bugfix/user-management/issue-X-<description>
-│
-└── module/administration (الفرع الأساسي لموديول لوحة الإدارة والتدقيق)
-    └── feature/administration/issue-X-<description>
-    └── bugfix/administration/issue-X-<description>
-```
+> [!NOTE]
+> تم إيقاف وحذف مستودع الباك إند المستقل القديم (`hamula-backend`) وألغيت روابط `Git Submodule` و`Git Subtree`. يتم تطوير الباك إند بالكامل الآن مباشرة على فرع **`Hamoola/Backend`** داخل `HamoolaProject`.
 
 ---
 
-## 2. معايير وقواعد تسمية الفروع (Branch Naming Taxonomy)
+## 2. جدول الفروع وقواعد التسمية
 
-| نوع الفرع | نمط التسمية المعتمد | مثال عملي | الوصف |
-| :--- | :--- | :--- | :--- |
-| **الفرع الرئيسي** | `main` | `main` | النسخة المعتمدة والمستقرة فقط |
-| **فروع تكامل المشاريع** | `frontend/<app>` | `frontend/mobile` | الفرع الأساسي لكل تطبيق واجهة |
-| **فرع تكامل الباك إند** | `Hamoola/Backend` | `Hamoola/Backend` | فرع سحب ودفع Subtree واختبار التكامل |
-| **فروع موديولات الباك إند** | `module/<module>` | `module/user-management` | الفرع المستقر لكل موديول في الباك إند |
-| **فروع الميزات** | `feature/<scope>/issue-<id>-<name>` | `feature/identity/issue-10-token-refresh` | فرع مؤقت لتطوير ميزة محددة |
-| **فروع الإصلاحات** | `bugfix/<scope>/issue-<id>-<name>` | `bugfix/user-management/issue-12-cr-pdf` | فرع مؤقت لإصلاح خلل برمجي |
-| **فروع التوثيق والمعمارية** | `docs/<scope>/<name>` | `docs/architecture/review-update` | فرع لتحديث الأدلة والتوثيق |
+| نوع الفرع | نمط التسمية | الغرض والمسؤولية |
+| :--- | :--- | :--- |
+| **الفرع الرئيسي** | `main` | النسخة المستقرة والكاملة لجميع مشاريع المنصة |
+| **فرع الباك إند** | `Hamoola/Backend` | تطوير ودمج واختبار `.NET 10` Backend معزولاً |
+| **فروع الواجهات** | `frontend/<app>` | الفروع المعزولة لـ `admin-web` و`office-web` و`mobile` |
+| **فرع القرارات** | `docs/backend-decisions-scenarios` | المرجع المعزول للقرارات المعتمدة وسيناريوهات الفاعلين |
+| **فروع الميزات** | `feature/<scope>/issue-<id>-<name>` | فرع مؤقت ينشأ من فرع مشروعه المعزول ويُحذف بعد الدمج |
+| **فروع الإصلاحات** | `bugfix/<scope>/issue-<id>-<name>` | فرع مؤقت لإصلاح خلل ضمن مشروعه المعزول ويُحذف بعد الدمج |
+| **فروع التجميع/التوثيق** | `release/sync-YYYY-MM-DD` / `docs/<name>` | فروع مؤقتة لتحديث `main` عبر Pull Request وتُحذف بعد الدمج |
 
 ---
 
-## 3. آلية الدمج والتكامل (Integration & Release Flow)
+## 3. القواعد الإلزامية للدمج والتكامل
 
-1. **لا دمج مباشر على `main` إطلاقاً:**
-   - تدمج فروع الميزات في فروع مشاريعها أو موديولاتها عبر Pull Requests.
-   - تدمج فروع المشاريع في `main` فقط بعد اجتياز معايير الإصدار المستقر (Stable Release Process).
-2. **منع Fast-Forward على الفروع المستقرة:**
-   - يتم الدمج دائماً باستخدام `git merge --no-ff` لضمان وضوح السجل التفرعي وتاريخ الـ Features.
-3. **مزامنة Subtree دورياً:**
-   - يتم سحب تحديثات `hamula-backend/main` إلى `HamoolaProject` عبر فرع `Hamoola/Backend` واختبارها قبل دمجها في `main`.
+1. **لا تعديل ولا دفع مباشر على `main`:** كل تحديث على `main` يتم عبر **Pull Request** بـ **Merge Commit** (`--no-ff`) دون Fast-Forward أو Force Push.
+2. **لا `git merge` مباشر من الفروع المعزولة إلى `main`:**
+   - الفروع المعزولة (`Hamoola/Backend`, `frontend/*`) تحتوي في تاريخها على حذف مجلدات الأنظمة الأخرى؛ لذا دمجها مباشرة في `main` سيحذف بقية المشاريع.
+   - تحديث `main` يتم حصراً عبر فرع تجميع **`release/sync-...`** (عبر [prepare-main-release.ps1](../../scripts/prepare-main-release.ps1)) الذي يستخرج لقطة كل مجلد معزول ثم يُدمج إلى `main` عبر Pull Request.
+3. **الدمج داخل نفس المشروع طبيعي 100%:**
+   - أي فرع `feature/<scope>/...` متفرع من `Hamoola/Backend` أو `frontend/<app>` يُدمج في فرعه المعزول عبر Pull Request بـ **Merge Commit** دون أي تعارضات مجلدات.
+4. **العمل المحلي بـ `git worktree`:**
+   - يُنصح بإبقاء `HamoolaProject` على `main` واستخدام مجلدات `worktree` منفصلة لكل فرع معزول كما هو مفصل في [development-workflow.md](./development-workflow.md).

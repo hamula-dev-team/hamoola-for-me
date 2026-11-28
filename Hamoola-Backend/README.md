@@ -1,6 +1,6 @@
 # Hamoola Backend (`Hamoola-Backend`)
 
-Hamoola is a logistics and transportation platform. This directory is the `.NET 10` (`net10.0`) modular monolith backend integrated as a **Git Subtree** inside `HamoolaProject` alongside the three sibling client workspaces:
+Hamoola is a logistics and transportation platform. This directory is the `.NET 10` (`net10.0`) modular monolith backend developed inside `HamoolaProject` (on isolated branch `Hamoola/Backend` and aggregated into `main`) alongside the three sibling client workspaces:
 
 - **Mobile:** Flutter and Dart at `../Mobile/hamoola-mobile`
 - **Transport Office Web:** React, TypeScript, and Vite at `../OfficeWeb/hamoola-office-web`
@@ -44,11 +44,12 @@ For local PostgreSQL development/test database isolation (`hamoola_dev`, `hamool
 
 ## Documentation
 
-- **Subtree Guides:** [AGENTS.md](./AGENTS.md) | [CONTRIBUTING.md](./CONTRIBUTING.md)
-- **Subtree Workflow & Git Process:**
+- **Backend Guides:** [AGENTS.md](./AGENTS.md) | [CONTRIBUTING.md](./CONTRIBUTING.md) | [Docker & Dev Environment Standardization](docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md)
+- **Backend Workflow & Git Process:**
   - [Backend Feature Workflow](docs/agile-scrum/backend-feature-workflow.md)
   - [Backend Agent Guide](docs/ai/backend-agent-guide.md)
-  - [Subtree Branching Strategy](docs/git/branching-strategy.md)
+  - [Unified Branching Strategy](../docs/git/branching-strategy.md)
+  - [Daily Git & Worktree Workflow](../docs/git/development-workflow.md)
   - [Issues & Pull Requests](docs/github/issues-and-pull-requests.md)
 - **Canonical Backend Architecture (Parent Repo `docs/`):**
   - [Module Boundaries](../docs/architecture/module-boundaries.md)

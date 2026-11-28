@@ -6,13 +6,12 @@
 
 ```mermaid
 flowchart TD
-    A["اختيار Issue من الـ Backlog"] --> B["إنشاء فرع الميزة من فرع الموديول"]
+    A["اختيار Issue من الـ Backlog"] --> B["إنشاء فرع الميزة من Hamoola/Backend داخل Worktree الباك إند"]
     B --> C["كتابة الكود ومطابقة مبادئ SOLID"]
     C --> D["كتابة Unit Tests وHTTP Integration Tests"]
-    D --> E["التحقق من نجاح الـ 150 اختباراً كاملاً"]
-    E --> F["فتح PR ودمجه في فرع الموديول (--no-ff)"]
-    F --> G["دمج فرع الموديول في main بعد اكتمال الحزمة"]
-    G --> H["مزامنة main إلى المستودع الرئيسي عبر Subtree"]
+    D --> E["تشغيل Docker Postgres والتحقق من نجاح البناء والاختبارات"]
+    E --> F["فتح PR ودمجه في Hamoola/Backend (--no-ff)"]
+    F --> G["تجميع التحديثات إلى main عبر release/sync-... عند الإصدار المستقر"]
 ```
 
 ---

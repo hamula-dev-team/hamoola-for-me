@@ -1,54 +1,57 @@
 # منصة حمولة — Hamoola Platform
 
-المستودع الرئيسي لمنصة **حمولة (Hamoola)** الذكية للخدمات اللوجستية ونقل البضائع.
+المستودع الرئيسي الموحد لمنصة **حمولة (Hamoola)** الذكية للخدمات اللوجستية ونقل البضائع.
 
 ---
 
 ## 1. نظرة عامة على بنية المنصة
 
-تتكون منصة حمولة من منظومة متكاملة من التطبيقات والواجهات البرمجية:
+تضم المنصة جميع تطبيقاتها ووثائقها داخل مستودع واحد (`HamoolaProject`):
 
 ```text
-HamoolaProject/ (المستودع الرئيسي)
+HamoolaProject/ (`main` — النسخة الكاملة للمنصة)
 ├── Mobile/                         # تطبيق الموبايل (Flutter) للسائقين والتجار والعملاء
-├── AdminWeb/                       # لوحة تحكم الإدارة والتشغيل المركزية (Web App)
-├── OfficeWeb/                      # بوابة مكاتب النقل والوسطاء والشركات (Web App)
-├── Hamoola-Backend/                # مستودع الباك إند المستقل (Git Submodule - .NET 10)
-├── docs/                           # التوثيق الشامل والمعماري وأدلة التطوير والوكلاء
+├── AdminWeb/                       # لوحة تحكم الإدارة والتشغيل المركزية (React/Vite)
+├── OfficeWeb/                      # بوابة مكاتب وشركات النقل والوسطاء (React/Vite)
+├── Hamoola-Backend/                # الباك إند (.NET 10 Modular Monolith + Docker)
+├── docs/                           # التوثيق المعماري وأدلة العمل والإصدارات
+├── scripts/                        # سكربتات الأتمتة (مثل prepare-main-release.ps1)
 ├── AGENTS.md                       # تعليمات وإرشادات وكلاء الذكاء الاصطناعي
 └── CONTRIBUTING.md                 # دليل المساهمة وإعداد البيئة للفريق الهندسي
 ```
 
 ---
 
-## 2. فروع المستودع الرئيسي الأربعة (Main Project Branches)
+## 2. الفروع الرسمية الستة للمستودع
 
-ينطلق من `main` أربعة فروع مشاريع رئيسية:
-1. `frontend/mobile`: إدارة تطوير تطبيق الموبايل.
-2. `frontend/admin-web`: إدارة تطوير لوحة تحكم الإدارة.
-3. `frontend/office-web`: إدارة تطوير بوابة مكاتب النقل.
-4. `Hamoola/Backend`: إدارة تكامل الباك إند وتحديث مرجع الـ Submodule المستقر.
-
----
-
-## 3. البدء السريع (Quick Start)
-
-### استنساخ المشروع بالكامل
-```powershell
-git clone --recurse-submodules https://github.com/hamula-dev-team/HamoolaProject.git
-cd HamoolaProject
-```
-
-### تحديث الباك إند التابع (Submodule Update)
-```powershell
-git submodule update --remote --merge
-```
+| الفرع | المحتوى المعزول | الغرض |
+| :--- | :--- | :--- |
+| **`main`** | كل المجلدات أعلاه كاملةً | المرجع المستقر والمعتمد للمنصة |
+| **`Hamoola/Backend`** | `Hamoola-Backend/` + `docs/` + ملفات الميثاق | تطوير واختبار الباك إند |
+| **`frontend/admin-web`** | `AdminWeb/` + `docs/` (بوابة الإدارة) | تطوير لوحة الإدارة |
+| **`frontend/office-web`** | `OfficeWeb/` + `docs/` (بوابة النقل) | تطوير بوابة المكاتب والشركات |
+| **`frontend/mobile`** | `Mobile/` + `docs/` (الموبايل) | تطوير تطبيق Flutter |
+| **`docs/backend-decisions-scenarios`** | `backend-decisions-scenarios/` | قرارات الأعمال وسيناريوهات الفاعلين |
 
 ---
 
-## 4. استراتيجية المستودعات
+## 3. البدء السريع (Quick Start مع `git worktree`)
 
-- **`HamoolaProject` (المستودع الحالي):** يدير واجهات المنصة، إعدادات المشروع، الوثائق، وتكامل الأنظمة.
-- **`Hamoola-Backend` (مستودع مستقل):** مستودع مستقل بالكامل على الرابط:  
-  [https://github.com/hamula-dev-team/hamula-backend.git](https://github.com/hamula-dev-team/hamula-backend.git)  
-  يرتبط هنا كـ **Git Submodule** يشير إلى أحدث نسخة مستقرة ومختبرة.
+```powershell
+# 1. استنساخ المستودع الكامل على main (أمر عادي بدون submodules)
+git clone https://github.com/hamula-dev-team/HamoolaProject.git D:\None\HamoolaProject
+cd D:\None\HamoolaProject
+git fetch origin --all --prune
+
+# 2. إنشاء مجلد عمل مستقل لكل فرع معزول لتجنب تداخل IDE
+New-Item -ItemType Directory -Force -Path D:\None\Hamoola-Worktrees | Out-Null
+git worktree add D:\None\Hamoola-Worktrees\Backend   Hamoola/Backend
+git worktree add D:\None\Hamoola-Worktrees\AdminWeb  frontend/admin-web
+git worktree add D:\None\Hamoola-Worktrees\OfficeWeb frontend/office-web
+git worktree add D:\None\Hamoola-Worktrees\Mobile    frontend/mobile
+```
+
+- لتفاصيل خطوات العمل اليومي في كل مجلد وآلية تحديث `main` عبر `scripts/prepare-main-release.ps1`، راجع:  
+  [development-workflow.md](./docs/git/development-workflow.md) و[branching-strategy.md](./docs/git/branching-strategy.md).
+- لإعداد بيئة الباك إند مع Docker وPostgreSQL 18 وتشغيل Visual Studio `F5`، راجع:  
+  [DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md](./Hamoola-Backend/docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md).
