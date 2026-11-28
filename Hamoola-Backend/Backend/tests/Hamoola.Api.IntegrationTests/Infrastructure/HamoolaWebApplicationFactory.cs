@@ -87,7 +87,8 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             ["IdentitySecurity:ProvisioningHmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             ["RegistrationSecurity:HmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             ["RegistrationSecurity:EncryptionKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
-            ["RegistrationSecurity:KeyVersion"] = "test-reg-v1"
+            ["RegistrationSecurity:KeyVersion"] = "test-reg-v1",
+            ["DocumentSecurity:PresignedUrlHmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
         };
         foreach (var kvp in baseSettings)
         {
@@ -199,8 +200,7 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             Id = Guid.NewGuid(),
             UserName = normalizedPhone,
             PhoneNumber = normalizedPhone,
-            SecurityStamp = Guid.NewGuid().ToString("N"),
-            IsEnabled = true
+            SecurityStamp = Guid.NewGuid().ToString("N")
         };
 
         var result = await userManager.CreateAsync(user, password);
@@ -302,8 +302,7 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             UserName = adminPhone,
             PhoneNumber = adminPhone,
             Email = email,
-            SecurityStamp = Guid.NewGuid().ToString("N"),
-            IsEnabled = true
+            SecurityStamp = Guid.NewGuid().ToString("N")
         };
 
         var result = await userManager.CreateAsync(user, password);

@@ -1,6 +1,8 @@
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Xunit;
 
 namespace Hamoola.UserManagement.Tests.Unit.Entities;
@@ -154,6 +156,7 @@ public class UserManagementEntityAndConfigurationTests
             { typeof(IndividualProfile), "individual_profiles" },
             { typeof(IndividualMerchantProfile), "individual_merchant_profiles" },
             { typeof(CompanyMerchantProfile), "company_merchant_profiles" },
+            { typeof(CompanyLegalFormCatalog), "company_legal_form_catalog" },
             { typeof(AuthorizedRepresentative), "authorized_representatives" },
             { typeof(CommercialActivityCatalog), "commercial_activity_catalog" },
             { typeof(MerchantSelectedActivity), "merchant_selected_activities" },
@@ -175,6 +178,56 @@ public class UserManagementEntityAndConfigurationTests
             Assert.Equal(tableName, entity.GetTableName());
             Assert.Equal("user_management", entity.GetSchema());
         }
+    }
+
+    [Fact]
+    public void PhaseC2_CompanyMerchant_And_LegalFormCatalog_ShouldBeConfigured_And_Seeded()
+    {
+        using var dbContext = CreateDbContext();
+        var model = dbContext.Model;
+
+        // 1. CompanyLegalFormCatalog seed & mapping
+        var designTimeModel = dbContext.GetService<IDesignTimeModel>().Model;
+        var legalFormEntity = designTimeModel.FindEntityType(typeof(CompanyLegalFormCatalog));
+        Assert.NotNull(legalFormEntity);
+        var seeds = legalFormEntity.GetSeedData().ToList();
+        Assert.Equal(6, seeds.Count);
+
+        var codes = seeds.Select(s => s["Code"]?.ToString()).ToHashSet();
+        Assert.Contains("LimitedLiabilityCompany", codes);
+        Assert.Contains("JointStockCompany", codes);
+        Assert.Contains("GeneralPartnership", codes);
+        Assert.Contains("LimitedPartnership", codes);
+        Assert.Contains("PartnershipLimitedByShares", codes);
+        Assert.Contains("OtherRegisteredLegalForm", codes);
+
+        var otherSeed = seeds.Single(s => (string)s["Code"]! == "OtherRegisteredLegalForm");
+        Assert.True((bool)otherSeed["RequiresCustomNameInput"]!);
+        Assert.True((bool)otherSeed["RequiresManualAdminReview"]!);
+
+        var gpSeed = seeds.Single(s => (string)s["Code"]! == "GeneralPartnership");
+        Assert.Equal("[\"ArticlesOfAssociation\"]", (string)gpSeed["RequiredDocumentTypesJson"]!);
+
+        // 2. AuthorizedRepresentative defaults to Pending and has immutable identity snapshot fields
+        var rep = new AuthorizedRepresentative();
+        Assert.Equal(RepresentativeStatus.Pending, rep.RepresentativeStatus);
+
+        var repEntity = model.FindEntityType(typeof(AuthorizedRepresentative));
+        Assert.NotNull(repEntity);
+        Assert.NotNull(repEntity.FindProperty(nameof(AuthorizedRepresentative.RepresentationBasis)));
+        Assert.NotNull(repEntity.FindProperty(nameof(AuthorizedRepresentative.ApprovedIdentitySnapshotId)));
+        Assert.NotNull(repEntity.FindProperty(nameof(AuthorizedRepresentative.ApprovedIdentityVersion)));
+
+        // 3. UserProfileDraft has independent CommercialEditVersion concurrency token
+        var draftEntity = model.FindEntityType(typeof(UserProfileDraft));
+        Assert.NotNull(draftEntity);
+        var commercialEditVersionProp = draftEntity.FindProperty(nameof(UserProfileDraft.CommercialEditVersion));
+        Assert.NotNull(commercialEditVersionProp);
+        Assert.True(commercialEditVersionProp.IsConcurrencyToken);
+        Assert.NotNull(draftEntity.FindProperty(nameof(UserProfileDraft.CommercialPayload)));
+        Assert.NotNull(draftEntity.FindProperty(nameof(UserProfileDraft.CommercialDraftStatus)));
+        Assert.NotNull(draftEntity.FindProperty(nameof(UserProfileDraft.CommercialLastActivityAtUtc)));
+        Assert.NotNull(draftEntity.FindProperty(nameof(UserProfileDraft.CommercialUpdatedAtUtc)));
     }
 }
 

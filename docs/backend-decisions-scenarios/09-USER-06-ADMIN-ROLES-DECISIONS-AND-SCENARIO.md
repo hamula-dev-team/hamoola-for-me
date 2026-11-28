@@ -26,7 +26,7 @@
 ### ب) `VerificationReviewer` — مراجع التوثيق والمركبات
 - **القرارات الخاصة به:** `DEC-KYC-01..05`, `DEC-KYC-REOPEN-01`, `ADR-DB-05/07/08`, `DEC-COMP-01`, `DR-001..003`, `VEH-OWN-01`.
 - **السيناريو المرقم:**
-  1. يستعرض طابور التوثيق مفلترًا حسب النوع المستقل (`Customer`, `Merchant`, `Driver`, `TransportOffice`, `TransportCompany`).
+  1. يستعرض طابور التوثيق مفلترًا حسب النوع المستقل (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice`, `TransportCompany`).
   2. يطّلع على البيانات والمرفقات الخاصة (عبر Endpoint آمن) ويفصل `PublicNotes` العلنية للمستخدم عن `InternalNotes` السرية (`ADR-DB-08`).
   3. **لسائقي `TractorWithTrailer` (`DR-003`):** يراجع ويصدر قراراً مستقلاً (`UnderReview`, `Approved`, `Rejected`, `ClarificationRequested`) لكلٍ من **القاطرة** و**المقطورة** كلٌّ على حدة دون إغلاق القضية عند تعثر جزء واحد، مع حفظ حق السائق المستقل وحده لطلب إثبات الملكية عبر **`TargetedDocuments`** (`VEH-OWN-01`).
   4. **لمكاتب وشركات النقل (`VEH-OWN-01`):** يراجع هوية المالك والسجل التجاري والترخيص فقط؛ **ولا يتحقق من مركبات المنشأة ولا يطلب إثبات ملكيتها**.

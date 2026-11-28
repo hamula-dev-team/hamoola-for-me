@@ -38,7 +38,7 @@ public sealed class PasswordManagementService(
 
         await using var userLease = await userOperationLocker.AcquireAsync(userId, cancellationToken);
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsEnabled)
+        if (user is null || !user.CanAuthenticate)
         {
             return Failed(PasswordRecoveryFailure.InvalidRequest);
         }
@@ -76,7 +76,7 @@ public sealed class PasswordManagementService(
             : await userManager.FindByNameAsync(normalizedPhone);
         var recoveryRequestId = Guid.NewGuid();
         var otp = otpGenerator.GenerateOtp();
-        var isEligibleForDelivery = normalizedPhone is not null && user is { IsEnabled: true };
+        var isEligibleForDelivery = normalizedPhone is not null && user is { CanAuthenticate: true };
         var canAttemptDelivery = false;
 
         await using (var lease = await recoveryStore.AcquireLockAsync(cancellationToken))
@@ -168,7 +168,7 @@ public sealed class PasswordManagementService(
         }
 
         var user = await userManager.FindByIdAsync(record.UserId.Value.ToString());
-        if (user is null || !user.IsEnabled)
+        if (user is null || !user.CanAuthenticate)
         {
             return Failed(PasswordRecoveryFailure.InvalidOtp);
         }
@@ -217,7 +217,7 @@ public sealed class PasswordManagementService(
         var userId = record.UserId.Value;
         await using var userLease = await userOperationLocker.AcquireAsync(userId, cancellationToken);
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsEnabled)
+        if (user is null || !user.CanAuthenticate)
         {
             return Failed(PasswordRecoveryFailure.InvalidToken);
         }

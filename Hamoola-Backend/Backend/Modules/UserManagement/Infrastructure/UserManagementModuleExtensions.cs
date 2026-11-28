@@ -3,10 +3,12 @@ using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application;
 using Hamoola.UserManagement.Application.Features.Commercial;
+using Hamoola.UserManagement.Application.Features.TransportOffices;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Infrastructure.Commercial;
 using Hamoola.UserManagement.Infrastructure.Drafts;
 using Hamoola.UserManagement.Infrastructure.Storage;
+using Hamoola.UserManagement.Infrastructure.TransportOffices;
 using Hamoola.UserManagement.Infrastructure.Workers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -57,6 +59,13 @@ public static class UserManagementModuleExtensions
             Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
                 configuration["RegistrationSecurity:EncryptionKey"], "RegistrationSecurity:EncryptionKey"),
             configuration["RegistrationSecurity:KeyVersion"] ?? "v1"));
+        var documentPresignedHmacKey = environment.IsDevelopment() || environment.IsEnvironment("Testing")
+            ? Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveConfiguredOrRandomKey(
+                configuration["DocumentSecurity:PresignedUrlHmacKey"])
+            : Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
+                configuration["DocumentSecurity:PresignedUrlHmacKey"], "DocumentSecurity:PresignedUrlHmacKey");
+        services.AddSingleton(
+            new Application.Features.TransportCompanies.TransportCompanyDocumentSecurityKeys(documentPresignedHmacKey));
         services.AddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddSingleton<InMemoryRegistrationStore>();
@@ -130,14 +139,37 @@ public static class UserManagementModuleExtensions
         services.AddScoped<IDriverLicensePromotionCoordinator, Coordinators.DriverLicensePromotionCoordinator>();
         services.AddScoped<IDriverLicenseActionRequiredCoordinator, Coordinators.DriverLicenseActionRequiredCoordinator>();
         services.AddScoped<ICommercialVerificationCoordinator, Coordinators.CommercialVerificationCoordinator>();
+        services.AddScoped<ICompanyRepresentativeGovernanceCoordinator, Coordinators.CompanyRepresentativeGovernanceCoordinator>();
+        services.AddScoped<ITransportOfficeVerificationCoordinator, Coordinators.TransportOfficeVerificationCoordinator>();
+        services.AddScoped<ITransportOfficeActionRequiredCoordinator, Coordinators.TransportOfficeActionRequiredCoordinator>();
+        services.AddScoped<ITransportOfficeGovernanceCoordinator, Coordinators.TransportOfficeGovernanceCoordinator>();
+        services.AddScoped<ITransportLicenseAuthorityService, TransportLicenseAuthorityService>();
+        services.AddScoped<ITransportOfficeFoundationDraftService, TransportOfficeFoundationDraftService>();
+        services.AddScoped<ITransportOfficeLicenseDraftService, TransportOfficeLicenseDraftService>();
+        services.AddScoped<ITransportOfficeOperationalEligibilityService, TransportOfficeOperationalEligibilityService>();
         services.AddScoped<ICommercialActivityCatalogService, CommercialActivityCatalogService>();
+        services.AddScoped<ICompanyLegalFormCatalogService, CompanyLegalFormCatalogService>();
         services.AddScoped<CommercialActivityCatalogSeeder>();
         services.AddScoped<ICommercialMerchantDraftService, CommercialMerchantDraftService>();
         services.AddScoped<IUserProfileDraftService, UserProfileDraftService>();
         services.AddScoped<IDriverLicenseDraftService, DriverLicenseDraftService>();
+        services.AddScoped<ITransportCompanyVerificationCoordinator, Coordinators.TransportCompanyVerificationCoordinator>();
+        services.AddScoped<ITransportCompanyActionRequiredCoordinator, Coordinators.TransportCompanyActionRequiredCoordinator>();
+        services.AddScoped<ITransportCompanyGovernanceCoordinator, Coordinators.TransportCompanyGovernanceCoordinator>();
+        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyDocumentService, TransportCompanies.TransportCompanyDocumentService>();
+        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyFoundationDraftService, TransportCompanies.TransportCompanyFoundationDraftService>();
+        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyLicenseDraftService, TransportCompanies.TransportCompanyLicenseDraftService>();
+        services.AddScoped<TransportCompanies.TransportCompanyOperationalEligibilityService>();
+        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyOperationalEligibilityService>(
+            sp => sp.GetRequiredService<TransportCompanies.TransportCompanyOperationalEligibilityService>());
+        services.AddScoped<ITransportCompanyOperationalGate>(
+            sp => sp.GetRequiredService<TransportCompanies.TransportCompanyOperationalEligibilityService>());
+        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyRegistrationService, TransportCompanies.TransportCompanyRegistrationService>();
         services.AddHostedService<DocumentCleanupWorker>();
         services.AddHostedService<DocumentUploadRecoveryWorker>();
         services.AddHostedService<DraftInactivityWorker>();
+        services.AddSingleton<DailyTransitionSweeper>();
+        services.AddHostedService(sp => sp.GetRequiredService<DailyTransitionSweeper>());
         services.AddSingleton<VerificationCaseIngestionRetryWorker>();
         services.AddSingleton<IVerificationCaseIngestionRetryService>(sp => sp.GetRequiredService<VerificationCaseIngestionRetryWorker>());
         services.AddHostedService(sp => sp.GetRequiredService<VerificationCaseIngestionRetryWorker>());

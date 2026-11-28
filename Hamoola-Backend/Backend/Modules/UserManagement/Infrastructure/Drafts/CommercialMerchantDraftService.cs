@@ -25,14 +25,8 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         "TaxCard"
     };
 
-    private static readonly HashSet<string> CompanyAllowedDocTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "CommercialRegistryPdf",
-        "CommercialRegistryFront",
-        "CommercialRegistryBack",
-        "TaxCard",
-        "RepresentativeAuthorization"
-    };
+    private static readonly HashSet<string> CompanyAllowedDocTypes =
+        new(CompanyMerchantDocumentTypes.AllAllowed, StringComparer.OrdinalIgnoreCase);
 
     private readonly UserManagementDbContext _dbContext;
     private readonly DocumentUploadCoordinator _uploadCoordinator;
@@ -142,34 +136,49 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
                 "FORBIDDEN_ACCOUNT_TYPE");
         }
 
-        if (draft!.EditVersion != request.ExpectedEditVersion)
+        if (draft!.CommercialEditVersion != request.ExpectedEditVersion)
         {
             return DraftOperationResult<CommercialMerchantDraftViewDto>.Conflict(
-                $"Concurrency conflict: Expected edit version {request.ExpectedEditVersion} does not match current version {draft.EditVersion}.",
+                $"Concurrency conflict: Expected edit version {request.ExpectedEditVersion} does not match current version {draft.CommercialEditVersion}.",
                 "CONCURRENCY_CONFLICT");
         }
 
-        if (!string.IsNullOrWhiteSpace(request.LegalForm) &&
-            (request.LegalForm.Contains("Sole", StringComparison.OrdinalIgnoreCase) ||
-             request.LegalForm.Contains("فرد", StringComparison.OrdinalIgnoreCase)))
+        var rawLegalForm = request.LegalFormCode?.Trim() ?? request.LegalForm?.Trim();
+        if (string.IsNullOrWhiteSpace(rawLegalForm) ||
+            rawLegalForm.Contains("Sole", StringComparison.OrdinalIgnoreCase) ||
+            rawLegalForm.Contains("فرد", StringComparison.OrdinalIgnoreCase) ||
+            rawLegalForm.Contains("محاص", StringComparison.OrdinalIgnoreCase) ||
+            rawLegalForm.Equals("SinglePersonLLC", StringComparison.OrdinalIgnoreCase) ||
+            rawLegalForm.Equals("IndividualEstablishment", StringComparison.OrdinalIgnoreCase))
         {
             return DraftOperationResult<CommercialMerchantDraftViewDto>.BadRequest(
-                "CompanyMerchant cannot have a sole proprietorship legal form.",
+                "CompanyMerchant requires a valid active company legal form from the configurable catalog.",
                 "INVALID_LEGAL_FORM");
         }
 
-        if (request.SelectedActivityIds is not null)
+        var activeLegalForms = await _dbContext.CompanyLegalFormCatalog
+            .AsNoTracking()
+            .Where(x => x.IsActive)
+            .ToListAsync(cancellationToken);
+
+        var matchedLegalForm = activeLegalForms.FirstOrDefault(x =>
+            x.Code.Equals(rawLegalForm, StringComparison.OrdinalIgnoreCase) ||
+            x.NameAr.Equals(rawLegalForm, StringComparison.OrdinalIgnoreCase) ||
+            x.NameEn.Equals(rawLegalForm, StringComparison.OrdinalIgnoreCase));
+
+        if (matchedLegalForm is null)
         {
-            var activityError = await ValidateAndSyncSelectedActivitiesAsync<CommercialMerchantDraftViewDto>(
-                profile.Id, request.SelectedActivityIds, cancellationToken);
-            if (activityError is not null) return activityError;
+            return DraftOperationResult<CommercialMerchantDraftViewDto>.BadRequest(
+                $"Legal form '{rawLegalForm}' is not recognized or not active for CompanyMerchant.",
+                "INVALID_LEGAL_FORM");
         }
 
         var now = _timeProvider.GetUtcNow();
+        var (repFullName, repDocType, repDocNumber) = ExtractApprovedIdentitySummary(profile);
         var data = new CompanyMerchantDraftData(
             request.CompanyLegalName?.Trim(),
             request.TradeName?.Trim(),
-            request.LegalForm?.Trim(),
+            matchedLegalForm.NameAr,
             request.CommercialRegistrationNumber?.Trim(),
             request.TaxNumber?.Trim(),
             request.PrimaryActivityCode?.Trim(),
@@ -183,17 +192,57 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             request.OfficialPhone?.Trim(),
             request.BusinessDescription?.Trim(),
             new AuthorizedRepresentativeDraftData(
-                request.RepresentativeFullName?.Trim(),
-                request.RepresentativeIdentityDocumentType,
-                request.RepresentativeIdentityDocumentNumber?.Trim(),
+                repFullName,
+                repDocType,
+                repDocNumber,
                 request.RepresentativeCapacity?.Trim(),
-                request.RepresentativeAuthorizationExpiryDate));
+                request.RepresentativeAuthorizationExpiryDate,
+                request.RepresentationBasis,
+                request.ProofDocumentType?.Trim(),
+                request.RepresentativeDocumentNumber?.Trim(),
+                request.RepresentativeIssuingAuthority?.Trim(),
+                request.RepresentativeIssueDate,
+                request.RepresentativeValidityStartDate,
+                request.RepresentativeScopeOfPowers?.Trim()),
+            matchedLegalForm.Code,
+            request.OtherLegalFormName?.Trim(),
+            request.District?.Trim(),
+            request.CompanyPurpose?.Trim(),
+            request.RegisteredActivitiesText?.Trim(),
+            request.RegisteredCapital,
+            null);
 
-        draft.SpecializedPayload = JsonSerializer.Serialize(data);
-        draft.DraftStatus = "Draft";
-        draft.EditVersion++;
-        draft.LastActivityAtUtc = now;
-        draft.UpdatedAtUtc = now;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var dateErrors = CompanyDraftDateValidator.Validate(data, today);
+        if (dateErrors.Count > 0)
+        {
+            return DraftOperationResult<CommercialMerchantDraftViewDto>.BadRequest(
+                string.Join(" ", dateErrors),
+                "INVALID_DATE_CONSISTENCY");
+        }
+
+        IReadOnlyList<Guid>? validatedActivityIds = null;
+        if (request.SelectedActivityIds is not null)
+        {
+            var isAlreadyApproved = profile.CompanyMerchantProfile?.IsCommercialApproved ?? false;
+            var (distinctIds, activityError) = await ValidateSelectedActivitiesAsync<CommercialMerchantDraftViewDto>(
+                profile.Id, request.SelectedActivityIds, syncTable: !isAlreadyApproved, cancellationToken);
+            if (activityError is not null) return activityError;
+            validatedActivityIds = distinctIds;
+        }
+        else
+        {
+            var existingDraftData = GetCompanyDraftDataWithFallback(draft);
+            validatedActivityIds = existingDraftData?.DraftSelectedActivityIds;
+        }
+
+        data = data with { DraftSelectedActivityIds = validatedActivityIds };
+
+        draft.CommercialPayload = JsonSerializer.Serialize(data);
+        draft.CommercialDraftStatus = "Draft";
+        draft.CommercialEditVersion++;
+        draft.CommercialLastActivityAtUtc = now;
+        draft.CommercialUpdatedAtUtc = now;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -222,10 +271,14 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
                 "INVALID_DOCUMENT_TYPE");
         }
 
-        if (expectedEditVersion.HasValue && draft!.EditVersion != expectedEditVersion.Value)
+        var currentEditVersion = profile.AccountType == UserAccountType.CompanyMerchant
+            ? draft!.CommercialEditVersion
+            : draft!.EditVersion;
+
+        if (expectedEditVersion.HasValue && currentEditVersion != expectedEditVersion.Value)
         {
             return DraftOperationResult<DraftDocumentViewDto>.Conflict(
-                $"Concurrency conflict: Expected edit version {expectedEditVersion.Value} does not match current version {draft.EditVersion}.",
+                $"Concurrency conflict: Expected edit version {expectedEditVersion.Value} does not match current version {currentEditVersion}.",
                 "CONCURRENCY_CONFLICT");
         }
 
@@ -249,7 +302,7 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             file.FileName,
             file.ContentType,
             stream,
-            expectedEditVersion ?? draft!.EditVersion,
+            expectedEditVersion ?? currentEditVersion,
             existingActive,
             cancellationToken);
 
@@ -265,9 +318,22 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         }
 
         var now = _timeProvider.GetUtcNow();
-        draft!.EditVersion++;
-        draft.LastActivityAtUtc = now;
-        draft.UpdatedAtUtc = now;
+        if (profile.AccountType == UserAccountType.CompanyMerchant)
+        {
+            draft.CommercialEditVersion++;
+            draft.CommercialLastActivityAtUtc = now;
+            draft.CommercialUpdatedAtUtc = now;
+            if (string.IsNullOrWhiteSpace(draft.CommercialDraftStatus) || draft.CommercialDraftStatus == "NotStarted")
+            {
+                draft.CommercialDraftStatus = "Draft";
+            }
+        }
+        else
+        {
+            draft.EditVersion++;
+            draft.LastActivityAtUtc = now;
+            draft.UpdatedAtUtc = now;
+        }
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         var doc = uploadRes.Value.Document;
@@ -304,10 +370,12 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         var (profile, draft, error) = await LoadMerchantAndEnsureDraftAsync<CommercialSubmissionResultDto>(userId, cancellationToken);
         if (error is not null) return error;
 
-        if (draft!.EditVersion != request.ExpectedEditVersion)
+        var isCompany = profile!.AccountType == UserAccountType.CompanyMerchant;
+        var currentVersion = isCompany ? draft!.CommercialEditVersion : draft!.EditVersion;
+        if (currentVersion != request.ExpectedEditVersion)
         {
             return DraftOperationResult<CommercialSubmissionResultDto>.Conflict(
-                $"Concurrency conflict: Expected edit version {request.ExpectedEditVersion} does not match current version {draft.EditVersion}.",
+                $"Concurrency conflict: Expected edit version {request.ExpectedEditVersion} does not match current version {currentVersion}.",
                 "CONCURRENCY_CONFLICT");
         }
 
@@ -324,11 +392,11 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         }
 
         var now = _timeProvider.GetUtcNow();
-        var subjectType = profile!.AccountType == UserAccountType.CompanyMerchant
+        var subjectType = isCompany
             ? DraftSubjectType.CompanyMerchantCommercial
             : DraftSubjectType.IndividualMerchantCommercial;
 
-        var allowedDocTypes = profile.AccountType == UserAccountType.CompanyMerchant
+        var allowedDocTypes = isCompany
             ? CompanyAllowedDocTypes
             : IndividualAllowedDocTypes;
 
@@ -345,7 +413,9 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         var nextSubmissionNumber = maxSubmissionNumber + 1;
 
         var snapshotId = Guid.NewGuid();
-        var payloadJson = draft.SpecializedPayload ?? "{}";
+        var payloadJson = isCompany
+            ? (draft.CommercialPayload ?? JsonSerializer.Serialize(GetCompanyDraftDataWithFallback(draft) ?? new CompanyMerchantDraftData(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)))
+            : (draft.SpecializedPayload ?? "{}");
         var payloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payloadJson))).ToLowerInvariant();
 
         var snapshot = new VerificationSnapshot
@@ -393,9 +463,18 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         _dbContext.VerificationSnapshotDocuments.AddRange(snapshotDocs);
         _dbContext.VerificationRequests.Add(verificationRequest);
 
-        draft.DraftStatus = "Submitted";
-        draft.EditVersion++;
-        draft.UpdatedAtUtc = now;
+        if (isCompany)
+        {
+            draft.CommercialDraftStatus = "Submitted";
+            draft.CommercialEditVersion++;
+            draft.CommercialUpdatedAtUtc = now;
+        }
+        else
+        {
+            draft.DraftStatus = "Submitted";
+            draft.EditVersion++;
+            draft.UpdatedAtUtc = now;
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -435,7 +514,7 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             snapshot.Id,
             verificationRequest.SubmissionNumber,
             verificationRequest.RequestStatus,
-            draft.EditVersion,
+            isCompany ? draft.CommercialEditVersion : draft.EditVersion,
             now));
     }
 
@@ -462,6 +541,13 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
                 "FORBIDDEN_ACCOUNT_TYPE"));
         }
 
+        if (profile.AccountType == UserAccountType.CompanyMerchant && !profile.IsIdentityApproved)
+        {
+            return (null, null, DraftOperationResult<T>.Conflict(
+                "Personal identity approval is required before accessing company commercial verification.",
+                "IDENTITY_APPROVAL_REQUIRED"));
+        }
+
         if (profile.Draft is null)
         {
             var now = _timeProvider.GetUtcNow();
@@ -472,6 +558,8 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
                 FullName = profile.FullName,
                 DraftStatus = "Draft",
                 EditVersion = 1,
+                CommercialDraftStatus = profile.AccountType == UserAccountType.CompanyMerchant ? "NotStarted" : null,
+                CommercialEditVersion = 1,
                 LastActivityAtUtc = now,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
@@ -488,12 +576,22 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         IReadOnlyList<Guid> selectedIds,
         CancellationToken cancellationToken)
     {
+        var (_, error) = await ValidateSelectedActivitiesAsync<T>(userProfileId, selectedIds, syncTable: true, cancellationToken);
+        return error;
+    }
+
+    private async Task<(IReadOnlyList<Guid> DistinctIds, DraftOperationResult<T>? Error)> ValidateSelectedActivitiesAsync<T>(
+        Guid userProfileId,
+        IReadOnlyList<Guid> selectedIds,
+        bool syncTable,
+        CancellationToken cancellationToken)
+    {
         var distinctIds = selectedIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinctIds.Count == 0)
         {
-            return DraftOperationResult<T>.BadRequest(
+            return (Array.Empty<Guid>(), DraftOperationResult<T>.BadRequest(
                 "At least one eligible transport, shipping, or logistics commercial activity must be selected.",
-                "ELIGIBLE_ACTIVITY_REQUIRED");
+                "ELIGIBLE_ACTIVITY_REQUIRED"));
         }
 
         var eligibleCount = await _dbContext.CommercialActivityCatalog
@@ -501,29 +599,32 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
 
         if (eligibleCount != distinctIds.Count)
         {
-            return DraftOperationResult<T>.BadRequest(
+            return (Array.Empty<Guid>(), DraftOperationResult<T>.BadRequest(
                 "One or more selected commercial activities are invalid, inactive, or not eligible for transport/shipping/logistics.",
-                "INELIGIBLE_COMMERCIAL_ACTIVITY");
+                "INELIGIBLE_COMMERCIAL_ACTIVITY"));
         }
 
-        var existing = await _dbContext.MerchantSelectedActivities
-            .Where(x => x.UserProfileId == userProfileId)
-            .ToListAsync(cancellationToken);
-        _dbContext.MerchantSelectedActivities.RemoveRange(existing);
-
-        var now = _timeProvider.GetUtcNow();
-        foreach (var actId in distinctIds)
+        if (syncTable)
         {
-            _dbContext.MerchantSelectedActivities.Add(new MerchantSelectedActivity
+            var existing = await _dbContext.MerchantSelectedActivities
+                .Where(x => x.UserProfileId == userProfileId)
+                .ToListAsync(cancellationToken);
+            _dbContext.MerchantSelectedActivities.RemoveRange(existing);
+
+            var now = _timeProvider.GetUtcNow();
+            foreach (var actId in distinctIds)
             {
-                Id = Guid.NewGuid(),
-                UserProfileId = userProfileId,
-                ActivityCatalogId = actId,
-                CreatedAtUtc = now
-            });
+                _dbContext.MerchantSelectedActivities.Add(new MerchantSelectedActivity
+                {
+                    Id = Guid.NewGuid(),
+                    UserProfileId = userProfileId,
+                    ActivityCatalogId = actId,
+                    CreatedAtUtc = now
+                });
+            }
         }
 
-        return null;
+        return (distinctIds, null);
     }
 
     private async Task<DraftReadinessDto> EvaluateReadinessAsync(
@@ -535,7 +636,11 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         var missingDocs = new List<string>();
         var validationErrors = new List<string>();
 
-        if (profile.AccountType == UserAccountType.IndividualMerchant)
+        var isCompany = profile.AccountType == UserAccountType.CompanyMerchant;
+        CompanyMerchantDraftData? companyData = null;
+        CompanyLegalFormCatalog? legalFormEntry = null;
+
+        if (!isCompany)
         {
             var data = Deserialize<IndividualMerchantDraftData>(draft.SpecializedPayload);
             if (string.IsNullOrWhiteSpace(data?.BusinessName)) missingFields.Add("BusinessName");
@@ -548,43 +653,108 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             if (string.IsNullOrWhiteSpace(data?.RegisteredAddress)) missingFields.Add("RegisteredAddress");
             if (string.IsNullOrWhiteSpace(data?.City)) missingFields.Add("City");
             if (string.IsNullOrWhiteSpace(data?.BusinessDescription)) missingFields.Add("BusinessDescription");
+
+            var hasEligibleActivity = await _dbContext.MerchantSelectedActivities
+                .Join(_dbContext.CommercialActivityCatalog,
+                    s => s.ActivityCatalogId,
+                    c => c.Id,
+                    (s, c) => new { s.UserProfileId, c.IsActive, c.IsEligibleForMerchant })
+                .AnyAsync(x => x.UserProfileId == profile.Id && x.IsActive && x.IsEligibleForMerchant, cancellationToken);
+
+            if (!hasEligibleActivity)
+            {
+                missingFields.Add("SelectedActivityIds");
+            }
         }
         else
         {
-            var data = Deserialize<CompanyMerchantDraftData>(draft.SpecializedPayload);
-            if (string.IsNullOrWhiteSpace(data?.CompanyLegalName)) missingFields.Add("CompanyLegalName");
-            if (string.IsNullOrWhiteSpace(data?.TradeName)) missingFields.Add("TradeName");
-            if (string.IsNullOrWhiteSpace(data?.LegalForm)) missingFields.Add("LegalForm");
-            if (string.IsNullOrWhiteSpace(data?.CommercialRegistrationNumber)) missingFields.Add("CommercialRegistrationNumber");
-            if (string.IsNullOrWhiteSpace(data?.TaxNumber)) missingFields.Add("TaxNumber");
-            if (string.IsNullOrWhiteSpace(data?.PrimaryActivityCode)) missingFields.Add("PrimaryActivityCode");
-            if (string.IsNullOrWhiteSpace(data?.IssuingOffice)) missingFields.Add("IssuingOffice");
-            if (data?.RegistrationDate is null) missingFields.Add("RegistrationDate");
-            if (data?.RenewalOrExpiryDate is null) missingFields.Add("RenewalOrExpiryDate");
-            if (string.IsNullOrWhiteSpace(data?.Governorate)) missingFields.Add("Governorate");
-            if (string.IsNullOrWhiteSpace(data?.RegisteredAddress)) missingFields.Add("RegisteredAddress");
-            if (string.IsNullOrWhiteSpace(data?.OfficialEmail)) missingFields.Add("OfficialEmail");
-            if (string.IsNullOrWhiteSpace(data?.OfficialPhone)) missingFields.Add("OfficialPhone");
-            if (string.IsNullOrWhiteSpace(data?.BusinessDescription)) missingFields.Add("BusinessDescription");
-            if (string.IsNullOrWhiteSpace(data?.Representative?.RepresentativeCapacity)) missingFields.Add("RepresentativeCapacity");
-            if (string.IsNullOrWhiteSpace(data?.Representative?.FullName)) missingFields.Add("RepresentativeFullName");
-            if (data?.Representative?.IdentityDocumentType is null) missingFields.Add("RepresentativeIdentityDocumentType");
-            if (string.IsNullOrWhiteSpace(data?.Representative?.IdentityDocumentNumber)) missingFields.Add("RepresentativeIdentityDocumentNumber");
+            companyData = GetCompanyDraftDataWithFallback(draft);
+            if (string.IsNullOrWhiteSpace(companyData?.CompanyLegalName)) missingFields.Add("CompanyLegalName");
+
+            var rawLegalForm = companyData?.LegalFormCode ?? companyData?.LegalForm;
+            if (string.IsNullOrWhiteSpace(rawLegalForm))
+            {
+                missingFields.Add("LegalFormCode");
+            }
+            else
+            {
+                legalFormEntry = await _dbContext.CompanyLegalFormCatalog
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.IsActive &&
+                        (x.Code == rawLegalForm || x.NameAr == rawLegalForm || x.NameEn == rawLegalForm),
+                        cancellationToken);
+
+                if (legalFormEntry is null)
+                {
+                    validationErrors.Add($"Legal form '{rawLegalForm}' is not valid or active.");
+                }
+                else if (legalFormEntry.RequiresCustomNameInput && string.IsNullOrWhiteSpace(companyData?.OtherLegalFormName))
+                {
+                    missingFields.Add("OtherLegalFormName");
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(companyData?.CommercialRegistrationNumber)) missingFields.Add("CommercialRegistrationNumber");
+            if (companyData?.RegistrationDate is null) missingFields.Add("RegistrationDate");
+            if (string.IsNullOrWhiteSpace(companyData?.IssuingOffice)) missingFields.Add("IssuingOffice");
+            if (string.IsNullOrWhiteSpace(companyData?.Governorate)) missingFields.Add("Governorate");
+            if (string.IsNullOrWhiteSpace(companyData?.District)) missingFields.Add("District");
+            if (string.IsNullOrWhiteSpace(companyData?.RegisteredAddress)) missingFields.Add("RegisteredAddress");
+            if (string.IsNullOrWhiteSpace(companyData?.CompanyPurpose)) missingFields.Add("CompanyPurpose");
+            if (string.IsNullOrWhiteSpace(companyData?.RegisteredActivitiesText)) missingFields.Add("RegisteredActivitiesText");
+
+            // Check SelectedActivityIds (from draft payload if present, else from official MerchantSelectedActivities)
+            bool hasEligibleActivity;
+            if (companyData?.DraftSelectedActivityIds is { Count: > 0 } draftActIds)
+            {
+                hasEligibleActivity = await _dbContext.CommercialActivityCatalog
+                    .AnyAsync(c => draftActIds.Contains(c.Id) && c.IsActive && c.IsEligibleForMerchant, cancellationToken);
+            }
+            else
+            {
+                hasEligibleActivity = await _dbContext.MerchantSelectedActivities
+                    .Join(_dbContext.CommercialActivityCatalog,
+                        s => s.ActivityCatalogId,
+                        c => c.Id,
+                        (s, c) => new { s.UserProfileId, c.IsActive, c.IsEligibleForMerchant })
+                    .AnyAsync(x => x.UserProfileId == profile.Id && x.IsActive && x.IsEligibleForMerchant, cancellationToken);
+            }
+
+            if (!hasEligibleActivity)
+            {
+                missingFields.Add("SelectedActivityIds");
+            }
+
+            var rep = companyData?.Representative;
+            if (string.IsNullOrWhiteSpace(rep?.RepresentativeCapacity)) missingFields.Add("RepresentativeCapacity");
+            if (rep?.RepresentationBasis is null)
+            {
+                missingFields.Add("RepresentationBasis");
+            }
+            else
+            {
+                switch (rep.RepresentationBasis.Value)
+                {
+                    case RepresentationBasis.CompanyDocuments:
+                        break;
+                    case RepresentationBasis.AdministrativeAppointment:
+                        if (string.IsNullOrWhiteSpace(rep.IssuingAuthority)) missingFields.Add("RepresentativeIssuingAuthority");
+                        if (rep.IssueDate is null) missingFields.Add("RepresentativeIssueDate");
+                        break;
+                    case RepresentationBasis.CompanyAuthorization:
+                    case RepresentationBasis.LegalPowerOfAttorney:
+                        if (string.IsNullOrWhiteSpace(rep.IssuingAuthority)) missingFields.Add("RepresentativeIssuingAuthority");
+                        if (rep.IssueDate is null) missingFields.Add("RepresentativeIssueDate");
+                        if (string.IsNullOrWhiteSpace(rep.ScopeOfPowers)) missingFields.Add("RepresentativeScopeOfPowers");
+                        break;
+                }
+            }
+
+            var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+            validationErrors.AddRange(CompanyDraftDateValidator.Validate(companyData, today));
         }
 
-        var hasEligibleActivity = await _dbContext.MerchantSelectedActivities
-            .Join(_dbContext.CommercialActivityCatalog,
-                s => s.ActivityCatalogId,
-                c => c.Id,
-                (s, c) => new { s.UserProfileId, c.IsActive, c.IsEligibleForMerchant })
-            .AnyAsync(x => x.UserProfileId == profile.Id && x.IsActive && x.IsEligibleForMerchant, cancellationToken);
-
-        if (!hasEligibleActivity)
-        {
-            missingFields.Add("SelectedActivityIds");
-        }
-
-        var allowedDocTypes = profile.AccountType == UserAccountType.CompanyMerchant
+        var allowedDocTypes = isCompany
             ? CompanyAllowedDocTypes
             : IndividualAllowedDocTypes;
 
@@ -612,14 +782,83 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             missingDocs.Add("CommercialRegistryDocument");
         }
 
-        if (profile.AccountType == UserAccountType.CompanyMerchant)
+        if (isCompany)
         {
-            if (!activeTypes.Contains("TaxCard")) missingDocs.Add("TaxCard");
-            if (!activeTypes.Contains("RepresentativeAuthorization")) missingDocs.Add("RepresentativeAuthorization");
+            // Formation documents per configurable CompanyLegalFormCatalog
+            if (legalFormEntry is not null)
+            {
+                var hasCombined = legalFormEntry.AllowsCombinedFormationDocument &&
+                                  activeTypes.Contains(CompanyMerchantDocumentTypes.CombinedFormationDocument);
+
+                if (!hasCombined)
+                {
+                    if (legalFormEntry.Code.Equals("OtherRegisteredLegalForm", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var hasAnyOtherFormationDoc =
+                            activeTypes.Contains(CompanyMerchantDocumentTypes.OtherFormationDocument) ||
+                            activeTypes.Contains(CompanyMerchantDocumentTypes.ArticlesOfAssociation) ||
+                            activeTypes.Contains(CompanyMerchantDocumentTypes.Bylaws);
+
+                        if (!hasAnyOtherFormationDoc)
+                        {
+                            missingDocs.Add(CompanyMerchantDocumentTypes.OtherFormationDocument);
+                        }
+                    }
+                    else
+                    {
+                        var requiredFormationDocs = DeserializeStringList(legalFormEntry.RequiredDocumentTypesJson);
+                        foreach (var reqDoc in requiredFormationDocs)
+                        {
+                            if (!activeTypes.Contains(reqDoc))
+                            {
+                                missingDocs.Add(reqDoc);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Representative proof document per RepresentationBasis (with non-duplication across accepted official docs)
+            var basis = companyData?.Representative?.RepresentationBasis;
+            var proofDocType = companyData?.Representative?.ProofDocumentType;
+            var hasAcceptedAlternateProof =
+                !string.IsNullOrWhiteSpace(proofDocType) &&
+                CompanyMerchantDocumentTypes.AcceptedOfficialProofDocumentTypes.Contains(proofDocType) &&
+                (proofDocType.Equals("CommercialRegistryFront", StringComparison.OrdinalIgnoreCase) ||
+                 proofDocType.Equals("CommercialRegistryBack", StringComparison.OrdinalIgnoreCase)
+                    ? activeTypes.Contains("CommercialRegistryFront") && activeTypes.Contains("CommercialRegistryBack")
+                    : activeTypes.Contains(proofDocType));
+
+            if (!hasAcceptedAlternateProof)
+            {
+                switch (basis)
+                {
+                    case RepresentationBasis.AdministrativeAppointment:
+                        if (!activeTypes.Contains(CompanyMerchantDocumentTypes.AdministrativeAppointmentDecision))
+                        {
+                            missingDocs.Add(CompanyMerchantDocumentTypes.AdministrativeAppointmentDecision);
+                        }
+                        break;
+                    case RepresentationBasis.CompanyAuthorization:
+                        if (!activeTypes.Contains(CompanyMerchantDocumentTypes.RepresentativeAuthorization))
+                        {
+                            missingDocs.Add(CompanyMerchantDocumentTypes.RepresentativeAuthorization);
+                        }
+                        break;
+                    case RepresentationBasis.LegalPowerOfAttorney:
+                        if (!activeTypes.Contains(CompanyMerchantDocumentTypes.LegalPowerOfAttorney))
+                        {
+                            missingDocs.Add(CompanyMerchantDocumentTypes.LegalPowerOfAttorney);
+                        }
+                        break;
+                }
+            }
         }
 
         var isReady = missingFields.Count == 0 && missingDocs.Count == 0 && validationErrors.Count == 0;
-        return new DraftReadinessDto(isReady, draft.DraftStatus, draft.EditVersion, missingFields, missingDocs, validationErrors);
+        var status = isCompany ? (draft.CommercialDraftStatus ?? "NotStarted") : draft.DraftStatus;
+        var version = isCompany ? draft.CommercialEditVersion : draft.EditVersion;
+        return new DraftReadinessDto(isReady, status, version, missingFields, missingDocs, validationErrors);
     }
 
     private async Task<CommercialMerchantDraftViewDto> BuildViewAsync(
@@ -627,13 +866,53 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         UserProfileDraft draft,
         CancellationToken cancellationToken)
     {
-        var selectedIds = await _dbContext.MerchantSelectedActivities
-            .AsNoTracking()
-            .Where(x => x.UserProfileId == profile.Id)
-            .Select(x => x.ActivityCatalogId)
-            .ToListAsync(cancellationToken);
+        var isCompany = profile.AccountType == UserAccountType.CompanyMerchant;
+        CompanyMerchantDraftData? companyData = null;
+        IReadOnlyList<Guid> selectedIds;
 
-        var allowedDocTypes = profile.AccountType == UserAccountType.CompanyMerchant
+        if (isCompany)
+        {
+            companyData = GetCompanyDraftDataWithFallback(draft);
+            if (companyData is not null)
+            {
+                var (repName, repDocType, repDocNum) = ExtractApprovedIdentitySummary(profile);
+                if (companyData.Representative is not null)
+                {
+                    companyData = companyData with
+                    {
+                        Representative = companyData.Representative with
+                        {
+                            FullName = repName,
+                            IdentityDocumentType = repDocType,
+                            IdentityDocumentNumber = repDocNum
+                        }
+                    };
+                }
+            }
+
+            if (companyData?.DraftSelectedActivityIds is { Count: > 0 } draftActIds)
+            {
+                selectedIds = draftActIds;
+            }
+            else
+            {
+                selectedIds = await _dbContext.MerchantSelectedActivities
+                    .AsNoTracking()
+                    .Where(x => x.UserProfileId == profile.Id)
+                    .Select(x => x.ActivityCatalogId)
+                    .ToListAsync(cancellationToken);
+            }
+        }
+        else
+        {
+            selectedIds = await _dbContext.MerchantSelectedActivities
+                .AsNoTracking()
+                .Where(x => x.UserProfileId == profile.Id)
+                .Select(x => x.ActivityCatalogId)
+                .ToListAsync(cancellationToken);
+        }
+
+        var allowedDocTypes = isCompany
             ? CompanyAllowedDocTypes
             : IndividualAllowedDocTypes;
 
@@ -657,7 +936,7 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
                 d.CreatedAtUtc))
             .ToListAsync(cancellationToken);
 
-        var isApproved = profile.AccountType == UserAccountType.CompanyMerchant
+        var isApproved = isCompany
             ? profile.CompanyMerchantProfile?.IsCommercialApproved ?? false
             : profile.IndividualMerchantProfile?.IsCommercialApproved ?? false;
 
@@ -665,18 +944,79 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             draft.Id,
             profile.Id,
             profile.AccountType,
-            draft.DraftStatus,
-            draft.EditVersion,
+            isCompany ? (draft.CommercialDraftStatus ?? "NotStarted") : draft.DraftStatus,
+            isCompany ? draft.CommercialEditVersion : draft.EditVersion,
             isApproved,
-            profile.AccountType == UserAccountType.IndividualMerchant
+            !isCompany
                 ? Deserialize<IndividualMerchantDraftData>(draft.SpecializedPayload)
                 : null,
-            profile.AccountType == UserAccountType.CompanyMerchant
-                ? Deserialize<CompanyMerchantDraftData>(draft.SpecializedPayload)
-                : null,
+            companyData,
             selectedIds,
             docs,
-            draft.UpdatedAtUtc);
+            isCompany ? (draft.CommercialUpdatedAtUtc ?? draft.UpdatedAtUtc) : draft.UpdatedAtUtc);
+    }
+
+    private static CompanyMerchantDraftData? GetCompanyDraftDataWithFallback(UserProfileDraft draft)
+    {
+        if (!string.IsNullOrWhiteSpace(draft.CommercialPayload))
+        {
+            return Deserialize<CompanyMerchantDraftData>(draft.CommercialPayload);
+        }
+
+        // Read-only fallback from legacy Phase C1 SpecializedPayload ONLY when CommercialPayload is null,
+        // stripping any embedded personal identity fields.
+        var legacy = Deserialize<CompanyMerchantDraftData>(draft.SpecializedPayload);
+        if (legacy is null) return null;
+
+        return legacy.Representative is null
+            ? legacy
+            : legacy with
+            {
+                Representative = legacy.Representative with
+                {
+                    FullName = null,
+                    IdentityDocumentType = null,
+                    IdentityDocumentNumber = null
+                }
+            };
+    }
+
+    private static (string FullName, IdentityDocumentType? DocType, string? DocNumber) ExtractApprovedIdentitySummary(UserProfile profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile.OfficialIdentityPayload))
+        {
+            return (profile.FullName, IdentityDocumentType.NationalId, null);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(profile.OfficialIdentityPayload);
+            var root = doc.RootElement;
+            var fullName = root.TryGetProperty("fullName", out var fn) && fn.ValueKind == JsonValueKind.String
+                ? fn.GetString() ?? profile.FullName
+                : profile.FullName;
+            var docNum = root.TryGetProperty("nationalId", out var nid) && nid.ValueKind == JsonValueKind.String
+                ? nid.GetString()
+                : null;
+            return (fullName, IdentityDocumentType.NationalId, docNum);
+        }
+        catch
+        {
+            return (profile.FullName, IdentityDocumentType.NationalId, null);
+        }
+    }
+
+    private static IReadOnlyList<string> DeserializeStringList(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Array.Empty<string>();
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
     }
 
     private static T? Deserialize<T>(string? json) where T : class

@@ -49,7 +49,7 @@ public class Phase1PersonalIdentityModelTests
         Assert.True(Enum.IsDefined(NationalityCode.Yemeni));
 
         var subjectNames = Enum.GetNames<DraftSubjectType>();
-        Assert.Equal(7, subjectNames.Length);
+        Assert.Equal(12, subjectNames.Length);
         Assert.Contains("PersonalIdentity", subjectNames);
         Assert.Contains("DriverLicense", subjectNames);
         Assert.Contains("VehicleIntegrated", subjectNames);
@@ -57,6 +57,11 @@ public class Phase1PersonalIdentityModelTests
         Assert.Contains("VehicleTrailer", subjectNames);
         Assert.Contains("IndividualMerchantCommercial", subjectNames);
         Assert.Contains("CompanyMerchantCommercial", subjectNames);
+        Assert.Contains("TransportOfficeFoundation", subjectNames);
+        Assert.Contains("TransportCompanyFoundation", subjectNames);
+        Assert.Contains("TransportCompanyLicense", subjectNames);
+        Assert.Contains("TransportOfficeCargoOfficeLicense", subjectNames);
+        Assert.Contains("TransportOfficeCargoAgencyLicense", subjectNames);
         Assert.DoesNotContain("LegacyCombinedProfile", subjectNames);
     }
 

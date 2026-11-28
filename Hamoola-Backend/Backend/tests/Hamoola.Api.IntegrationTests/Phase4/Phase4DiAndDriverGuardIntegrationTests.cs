@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Hamoola.Api.IntegrationTests.Phase4;
 
-[Collection("PostgreSqlIntegration")]
+[Collection("DatabaseCollection")]
 public sealed class Phase4DiAndDriverGuardIntegrationTests : IClassFixture<PostgreSqlHamoolaWebApplicationFactory>
 {
     private readonly PostgreSqlHamoolaWebApplicationFactory _factory;

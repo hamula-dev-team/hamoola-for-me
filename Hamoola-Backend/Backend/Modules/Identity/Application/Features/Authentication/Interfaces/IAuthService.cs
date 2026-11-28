@@ -11,4 +11,18 @@ public interface IAuthService
     Task<int> RevokeAllSessionsAsync(Guid userId, string reason, CancellationToken cancellationToken);
     Task<IdentitySessionView?> GetCurrentSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken);
     Task<IdentityCurrentUserView?> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken);
+    Task<SuspendedAccountStatusView?> GetSuspendedAccountStatusAsync(Guid userId, CancellationToken cancellationToken);
+    Task<SuspensionAppealSubmissionResult> SubmitSuspensionAppealAsync(
+        Guid userId,
+        SubmitSuspensionAppealRequest request,
+        string ipAddress,
+        string correlationId,
+        CancellationToken cancellationToken);
 }
+
+public sealed record SuspensionAppealSubmissionResult(
+    bool Succeeded,
+    int StatusCode,
+    string? ErrorCode = null,
+    string? ErrorMessage = null,
+    SuspensionAppealSubmissionView? Appeal = null);

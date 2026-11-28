@@ -457,7 +457,7 @@ namespace Hamoola.Administration.Migrations
                         {
                             t.HasCheckConstraint("ck_verification_cases_valid_account_type", "account_type IN ('Customer', 'IndividualMerchant', 'CompanyMerchant', 'Driver', 'TransportOffice', 'TransportCompany')");
 
-                            t.HasCheckConstraint("ck_verification_cases_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer', 'IndividualMerchantCommercial', 'CompanyMerchantCommercial')");
+                            t.HasCheckConstraint("ck_verification_cases_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer', 'IndividualMerchantCommercial', 'CompanyMerchantCommercial', 'TransportOfficeFoundation', 'TransportOfficeCargoOfficeLicense', 'TransportOfficeCargoAgencyLicense', 'TransportCompanyFoundation', 'TransportCompanyLicense')");
                         });
                 });
 
@@ -560,10 +560,27 @@ namespace Hamoola.Administration.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_exhausted");
 
+                    b.Property<DateTimeOffset?>("LastAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_attempt_at_utc");
+
                     b.Property<string>("LastFailureError")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("last_failure_error");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at_utc");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lease_owner");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_token");
 
                     b.Property<DateTimeOffset?>("NextRetryAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -594,10 +611,22 @@ namespace Hamoola.Administration.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("reviewer_name");
 
-                    b.HasKey("Id");
+                    b.Property<string>("TargetActivityKind")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("target_activity_kind");
 
-                    b.HasIndex("CaseId")
-                        .HasDatabaseName("ix_verification_decisions_case_id");
+                    b.Property<Guid?>("TargetDraftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_draft_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
 
                     b.HasIndex("NextRetryAtUtc")
                         .HasDatabaseName("ix_verification_decisions_next_retry_at_utc");
@@ -607,6 +636,15 @@ namespace Hamoola.Administration.Migrations
 
                     b.HasIndex("ReviewerId")
                         .HasDatabaseName("ix_verification_decisions_reviewer_id");
+
+                    b.HasIndex("ProcessingStatus", "IsExhausted", "NextRetryAtUtc", "LeaseExpiresAtUtc")
+                        .HasDatabaseName("ix_verification_decisions_retry_queue");
+
+                    b.HasIndex(new[] { "CaseId" }, "ix_verification_decisions_case_id");
+
+                    b.HasIndex(new[] { "CaseId" }, "uq_verification_decisions_active_case")
+                        .IsUnique()
+                        .HasFilter("processing_status IN ('PendingPromotion', 'PromotionFailed', 'PendingDraftReopen', 'DraftReopenFailed', 'RetryingUnderAdminOverride')");
 
                     b.ToTable("verification_decisions", "administration");
                 });

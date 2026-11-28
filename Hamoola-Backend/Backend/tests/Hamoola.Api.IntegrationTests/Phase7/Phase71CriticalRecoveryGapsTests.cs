@@ -1009,7 +1009,11 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
         foreach (var delta in expectedWait)
         {
             clock.Advance(delta);
-            await retrySvc.ProcessPendingIngestionsAsync();
+            var drainPasses = 0;
+            while (drainPasses < 25 && await retrySvc.ProcessPendingIngestionsAsync() > 0)
+            {
+                drainPasses++;
+            }
         }
 
         var failedReq = await userDb.VerificationRequests.AsNoTracking().FirstAsync(r => r.Id == requestId);

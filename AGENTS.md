@@ -16,7 +16,7 @@
    - كود الباك إند مدمج بالكامل كـ **Git Subtree** تحت مجلد `Hamoola-Backend/`.
    - مستودع الباك إند المستقل (`hamula-backend`) يدار بشكل منفصل، ويتم تكامله مع المستودع الرئيسي حصراً عبر فرع `Hamoola/Backend`.
 6. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
-   - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md).
+   - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](docs/architecture/module-folder-structure-standard.md).
    - المعمارية المعتمدة: Layer-Based على مستوى الموديول (APIs, Application, Domain, Infrastructure) + Feature-Based داخل الطبقات.
    - لكل موديول نقطة تسجيل معمارية واحدة `ModuleRegistration.cs` في جذره.
    - يُمنع إنشاء مجلدات فارغة أو واجهات واستخراجات غير مستخدمة.
@@ -38,15 +38,15 @@
 
 | الدليل | مساره | الغرض منه |
 | :--- | :--- | :--- |
-| **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
-| **سياسة المسؤوليات بين Backend و Flutter** | [backend-flutter-responsibility-separation-policy.md](file:///d:/None/HamoolaProject/docs/architecture/backend-flutter-responsibility-separation-policy.md) | الفصل الصارم بين منطق الأعمال في الخادم وتجربة المستخدم في التطبيق، وضوابط Backend Only |
-| **حدود الموديولات والتكامل** | [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
-| **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، استنساخ Subtree، الفروع، وإجراءات PR |
-| **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي والباك إند وقواعد التسمية |
-| **دليل مزامنة Subtree** | [repository-sync-strategy.md](file:///d:/None/HamoolaProject/docs/git/repository-sync-strategy.md) | سحب ودفع تحديثات Subtree بين المستودعين ثنائية الاتجاه |
-| **دليل Issues وPull Requests** | [issues-and-pull-requests.md](file:///d:/None/HamoolaProject/docs/github/issues-and-pull-requests.md) | نظام الـ Labels، قوالب الـ Issues، وقواعد ربط الـ PRs |
-| **سير عمل Agile/Scrum** | [scrum-workflow.md](file:///d:/None/HamoolaProject/docs/agile-scrum/scrum-workflow.md) | دورة الـ Sprint، مراسم Scrum، معايير DoR وDoD، ولوحة المشروع |
-| **دليل التخطيط للـ Sprint** | [sprint-planning-guide.md](file:///d:/None/HamoolaProject/docs/agile-scrum/sprint-planning-guide.md) | مقاييس تقدير الجهد والـ Story Points وسعة الفريق |
-| **قائمة المهام وخطة Sprint 1** | [initial-product-backlog-sprint-1.md](file:///d:/None/HamoolaProject/docs/agile-scrum/initial-product-backlog-sprint-1.md) | الـ Backlog المستخرج من التدقيق وخطة الـ Sprint الأول |
-| **ميثاق إدارة مهام الوكلاء** | [agent-task-management.md](file:///d:/None/HamoolaProject/docs/ai/agent-task-management.md) | تكليف الوكلاء عبر Issues ومنع تضارب التعديل المتوازي |
-| **إجراءات الإصدار المستقر** | [stable-release-process.md](file:///d:/None/HamoolaProject/docs/releases/stable-release-process.md) | معايير النسخة المستقرة ودمج فرع التكامل في `main` |
+| **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
+| **سياسة المسؤوليات بين Backend و Flutter** | [backend-flutter-responsibility-separation-policy.md](docs/architecture/backend-flutter-responsibility-separation-policy.md) | الفصل الصارم بين منطق الأعمال في الخادم وتجربة المستخدم في التطبيق، وضوابط Backend Only |
+| **حدود الموديولات والتكامل** | [module-boundaries.md](docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
+| **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](CONTRIBUTING.md) | إعداد البيئة، استنساخ Subtree، الفروع، وإجراءات PR |
+| **استراتيجية الفروع الموحدة** | [branching-strategy.md](docs/git/branching-strategy.md) | هيكل الفروع للمستودع الرئيسي والباك إند وقواعد التسمية |
+| **دليل مزامنة Subtree** | [repository-sync-strategy.md](docs/git/repository-sync-strategy.md) | سحب ودفع تحديثات Subtree بين المستودعين ثنائية الاتجاه |
+| **دليل Issues وPull Requests** | [issues-and-pull-requests.md](docs/github/issues-and-pull-requests.md) | نظام الـ Labels، قوالب الـ Issues، وقواعد ربط الـ PRs |
+| **سير عمل Agile/Scrum** | [scrum-workflow.md](docs/agile-scrum/scrum-workflow.md) | دورة الـ Sprint، مراسم Scrum، معايير DoR وDoD، ولوحة المشروع |
+| **دليل التخطيط للـ Sprint** | [sprint-planning-guide.md](docs/agile-scrum/sprint-planning-guide.md) | مقاييس تقدير الجهد والـ Story Points وسعة الفريق |
+| **قائمة المهام وخطة Sprint 1** | [initial-product-backlog-sprint-1.md](docs/agile-scrum/initial-product-backlog-sprint-1.md) | الـ Backlog المستخرج من التدقيق وخطة الـ Sprint الأول |
+| **ميثاق إدارة مهام الوكلاء** | [agent-task-management.md](docs/ai/agent-task-management.md) | تكليف الوكلاء عبر Issues ومنع تضارب التعديل المتوازي |
+| **إجراءات الإصدار المستقر** | [stable-release-process.md](docs/releases/stable-release-process.md) | معايير النسخة المستقرة ودمج فرع التكامل في `main` |

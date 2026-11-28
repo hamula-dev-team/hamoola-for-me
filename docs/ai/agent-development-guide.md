@@ -11,7 +11,7 @@
    - للواجهات: ينطلق من `frontend/mobile` أو `frontend/admin-web` أو `frontend/office-web`.
    - للباك إند: ينطلق داخل مستودع الباك إند من `module/{module-name}`.
 3. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
-   - يلتزم كل وكيل بمراجعة وتطبيق [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) قبل إنشاء أو نقل أي ملف.
+   - يلتزم كل وكيل بمراجعة وتطبيق [module-folder-structure-standard.md](../architecture/module-folder-structure-standard.md) قبل إنشاء أو نقل أي ملف.
    - البنية المعتمدة: Layer-Based على مستوى الموديول + Feature-Based داخل الطبقات.
    - يُمنع إنشاء مجلدات فارغة أو واجهات وهمية غير مستخدمة.
 4. **تكامل الباك إند المركزي:** تتم إدارة تحديثات الباك إند حصراً عبر فرع `Hamoola/Backend` بنظام Git Subtree.

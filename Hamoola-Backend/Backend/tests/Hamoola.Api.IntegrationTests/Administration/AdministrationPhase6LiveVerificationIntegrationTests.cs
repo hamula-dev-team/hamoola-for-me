@@ -468,7 +468,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         Assert.Equal(1, userProfile.OfficialIdentityVersion);
         Assert.NotNull(userProfile.OfficialIdentityPayload);
 
-        if (accountType is "Driver" or "IndividualMerchant" or "CompanyMerchant")
+        if (accountType is "Driver" or "IndividualMerchant" or "CompanyMerchant" or "TransportOffice")
         {
             // Driver (Identity+License+Vehicle) & Merchants (Identity+Commercial) must NOT become Verified by Identity alone
             Assert.Equal("Unverified", userProfile.VerificationStatus);

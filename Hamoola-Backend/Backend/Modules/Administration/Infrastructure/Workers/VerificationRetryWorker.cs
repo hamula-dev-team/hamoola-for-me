@@ -1,5 +1,8 @@
+using System.Data;
+using Hamoola.Administration.Application.Interfaces;
 using Hamoola.Administration.Domain.Enums;
 using Hamoola.Administration.Infrastructure;
+using Hamoola.Administration.Infrastructure.Services;
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,29 +13,28 @@ namespace Hamoola.Administration.Infrastructure.Workers;
 
 public sealed class VerificationRetryWorker : BackgroundService
 {
-    private static readonly TimeSpan[] BackoffSchedule =
-    [
-        TimeSpan.FromSeconds(30),
-        TimeSpan.FromMinutes(2),
-        TimeSpan.FromMinutes(5),
-        TimeSpan.FromMinutes(15),
-        TimeSpan.FromMinutes(30)
-    ];
+    private static readonly TimeSpan[] BackoffSchedule = VerificationDecisionExecutionDispatcher.BackoffSchedule;
 
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<VerificationRetryWorker> _logger;
+    private readonly string _workerInstanceId;
 
     public VerificationRetryWorker(
         IServiceProvider serviceProvider,
-        ILogger<VerificationRetryWorker> logger)
+        ILogger<VerificationRetryWorker> logger,
+        string? workerInstanceId = null)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
+        var rawId = string.IsNullOrWhiteSpace(workerInstanceId)
+            ? $"retry-worker:{Environment.MachineName}:{Guid.NewGuid():N}"
+            : workerInstanceId.Trim();
+        _workerInstanceId = rawId.Length <= 100 ? rawId : rawId[..100];
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("VerificationRetryWorker started.");
+        _logger.LogInformation("VerificationRetryWorker started ({WorkerId}).", _workerInstanceId);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -40,7 +42,7 @@ public sealed class VerificationRetryWorker : BackgroundService
             {
                 await ProcessPendingRetriesAsync(stoppingToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogError(ex, "Error occurred during VerificationRetryWorker execution loop.");
             }
@@ -49,294 +51,166 @@ public sealed class VerificationRetryWorker : BackgroundService
             await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken);
         }
 
-        _logger.LogInformation("VerificationRetryWorker stopped.");
+        _logger.LogInformation("VerificationRetryWorker stopped ({WorkerId}).", _workerInstanceId);
     }
+
+    private const int MaxDecisionsPerCycle = 10;
 
     public async Task ProcessPendingRetriesAsync(CancellationToken cancellationToken = default)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
-        var promotionCoordinator = scope.ServiceProvider.GetService<IVerificationPromotionCoordinator>();
-        var draftReopenCoordinator = scope.ServiceProvider.GetService<IDraftActionRequiredCoordinator>();
-        var licensePromotionCoordinator = scope.ServiceProvider.GetService<IDriverLicensePromotionCoordinator>();
-        var licenseReopenCoordinator = scope.ServiceProvider.GetService<IDriverLicenseActionRequiredCoordinator>();
-        var vehiclePromotionCoordinator = scope.ServiceProvider.GetService<IVehiclePromotionCoordinator>();
-        var vehicleReopenCoordinator = scope.ServiceProvider.GetService<IVehicleActionRequiredCoordinator>();
-        var commercialCoordinator = scope.ServiceProvider.GetService<ICommercialVerificationCoordinator>();
-
-        if (promotionCoordinator is null || draftReopenCoordinator is null)
+        for (var processed = 0; processed < MaxDecisionsPerCycle && !cancellationToken.IsCancellationRequested; processed++)
         {
-            return;
-        }
-
-        var now = DateTimeOffset.UtcNow;
-
-        var retryableDecisions = await dbContext.VerificationDecisions
-            .Include(d => d.Case)
-            .Include(d => d.RejectionReasons)
-            .Where(d => (d.ProcessingStatus == VerificationProcessingStatus.PromotionFailed
-                      || d.ProcessingStatus == VerificationProcessingStatus.DraftReopenFailed
-                      || d.ProcessingStatus == VerificationProcessingStatus.RetryingUnderAdminOverride)
-                     && !d.IsExhausted
-                     && (d.NextRetryAtUtc == null || d.NextRetryAtUtc <= now))
-            .OrderBy(d => d.NextRetryAtUtc)
-            .Take(10)
-            .ToListAsync(cancellationToken);
-
-        foreach (var decision in retryableDecisions)
-        {
-            if (decision.Case is null) continue;
-
-            if (decision.DecisionType == VerificationDecisionType.IdentityApproved)
+            var acquired = await AcquireNextDueDecisionAsync(DateTimeOffset.UtcNow, cancellationToken);
+            if (acquired is null)
             {
-                await RetryPromotionAsync(dbContext, promotionCoordinator, licensePromotionCoordinator, vehiclePromotionCoordinator, commercialCoordinator, decision, now, cancellationToken);
+                break;
             }
-            else if (decision.DecisionType == VerificationDecisionType.IdentityRejected)
+
+            var (decisionId, leaseToken) = acquired.Value;
+
+            // Fresh DI Scope per decision so Scoped DbContexts and Coordinators are never retained across scopes
+            using var execScope = _serviceProvider.CreateScope();
+            var dispatcher = ResolveDispatcher(execScope.ServiceProvider);
+            if (dispatcher is null)
             {
-                await RetryDraftReopenAsync(dbContext, draftReopenCoordinator, licenseReopenCoordinator, vehicleReopenCoordinator, commercialCoordinator, decision, now, cancellationToken);
+                continue;
             }
+
+            // Execute immediately one-by-one; SharedTransaction holds PostgreSQL FOR UPDATE row lock for the entire execution
+            await dispatcher.ExecuteWithLeaseAsync(
+                decisionId,
+                _workerInstanceId,
+                leaseToken,
+                isRetryAttempt: true,
+                nowUtc: DateTimeOffset.UtcNow,
+                cancellationToken: cancellationToken);
         }
     }
 
-    private async Task RetryPromotionAsync(
-        AdministrationDbContext dbContext,
-        IVerificationPromotionCoordinator coordinator,
-        IDriverLicensePromotionCoordinator? licenseCoordinator,
-        IVehiclePromotionCoordinator? vehicleCoordinator,
-        ICommercialVerificationCoordinator? commercialCoordinator,
-        Domain.Entities.VerificationDecision decision,
-        DateTimeOffset now,
+    private async Task<(Guid DecisionId, Guid LeaseToken)?> AcquireNextDueDecisionAsync(
+        DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
-        var vCase = decision.Case!;
-        PromotionExecutionResult result;
-        var promoRequest = new PromotionExecutionRequest(
-            vCase.Id,
-            vCase.VerificationRequestId,
-            vCase.UserId,
-            decision.ReviewerId,
-            decision.ReviewNotes,
-            now);
+        using var acquireScope = _serviceProvider.CreateScope();
+        var dbContext = acquireScope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+        var leaseDuration = TimeSpan.FromMinutes(3);
+        var stalePendingCutoff = nowUtc.Subtract(leaseDuration);
 
-        if (vCase.DraftSubjectType is null || vCase.DraftSubjectType == DraftSubjectType.PersonalIdentity)
-        {
-            try
-            {
-                result = await coordinator.PromoteVerifiedProfileAsync(promoRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else if (vCase.DraftSubjectType == DraftSubjectType.DriverLicense && licenseCoordinator is not null)
-        {
-            try
-            {
-                result = await licenseCoordinator.PromoteDriverLicenseAsync(promoRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else if (vCase.DraftSubjectType is DraftSubjectType.VehicleIntegrated or DraftSubjectType.VehicleTractor or DraftSubjectType.VehicleTrailer
-                 && vehicleCoordinator is not null)
-        {
-            try
-            {
-                result = await vehicleCoordinator.PromoteVehicleAsync(promoRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else if (vCase.DraftSubjectType is DraftSubjectType.IndividualMerchantCommercial or DraftSubjectType.CompanyMerchantCommercial
-                 && commercialCoordinator is not null)
-        {
-            try
-            {
-                result = await commercialCoordinator.PromoteCommercialAsync(
-                    new CommercialPromotionRequest(
-                        vCase.Id,
-                        vCase.VerificationRequestId,
-                        vCase.UserId,
-                        vCase.DraftSubjectType.Value,
-                        decision.ReviewerId,
-                        decision.ReviewNotes,
-                        now),
-                    cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else
-        {
-            result = new PromotionExecutionResult(
-                false,
-                PromotionFailureReason.InvalidState,
-                $"No promotion coordinator is registered for DraftSubjectType '{vCase.DraftSubjectType}'.");
-        }
+        var isRelational = dbContext.Database.IsRelational();
+        await using var acquireTx = isRelational
+            ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+            : null;
 
-        if (result.Succeeded)
+        try
         {
-            decision.ProcessingStatus = VerificationProcessingStatus.Completed;
-            decision.CompletedAtUtc = now;
-            vCase.Status = VerificationCaseStatus.Completed;
-            vCase.CompletedAtUtc = now;
-            vCase.ActiveClaimId = null;
-
-            _logger.LogInformation("Retry succeeded for promotion on case {CaseId}, decision {DecisionId}",
-                vCase.Id, decision.Id);
-        }
-        else
-        {
-            decision.RetryCount++;
-            decision.LastFailureError = result.ErrorMessage;
-
-            if (decision.RetryCount >= BackoffSchedule.Length)
+            Domain.Entities.VerificationDecision? decision;
+            if (isRelational)
             {
-                decision.IsExhausted = true;
-                decision.NextRetryAtUtc = null;
-                _logger.LogWarning("Promotion retry exhausted for decision {DecisionId} on case {CaseId}. Marked as Stuck.",
-                    decision.Id, vCase.Id);
+                var pickedId = await dbContext.Database
+                    .SqlQuery<Guid>($@"
+                        SELECT id AS ""Value""
+                        FROM administration.verification_decisions
+                        WHERE is_exhausted = false
+                          AND (lease_expires_at_utc IS NULL OR lease_expires_at_utc <= {nowUtc})
+                          AND (
+                                (processing_status IN ('PendingPromotion', 'PendingDraftReopen')
+                                 AND ((lease_expires_at_utc IS NOT NULL AND lease_expires_at_utc <= {nowUtc})
+                                      OR (lease_expires_at_utc IS NULL AND decided_at_utc <= {stalePendingCutoff})))
+                             OR (processing_status IN ('PromotionFailed', 'DraftReopenFailed', 'RetryingUnderAdminOverride')
+                                 AND (next_retry_at_utc IS NULL OR next_retry_at_utc <= {nowUtc}))
+                          )
+                        ORDER BY COALESCE(next_retry_at_utc, decided_at_utc) ASC
+                        FOR UPDATE SKIP LOCKED
+                        LIMIT 1")
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                decision = pickedId == Guid.Empty
+                    ? null
+                    : await dbContext.VerificationDecisions.FirstOrDefaultAsync(d => d.Id == pickedId, cancellationToken);
             }
             else
             {
-                decision.NextRetryAtUtc = now.Add(BackoffSchedule[decision.RetryCount]);
+                decision = await dbContext.VerificationDecisions
+                    .Where(d => !d.IsExhausted
+                        && (d.LeaseExpiresAtUtc == null || d.LeaseExpiresAtUtc <= nowUtc)
+                        && ((d.ProcessingStatus == VerificationProcessingStatus.PendingPromotion
+                                || d.ProcessingStatus == VerificationProcessingStatus.PendingDraftReopen)
+                               && ((d.LeaseExpiresAtUtc != null && d.LeaseExpiresAtUtc <= nowUtc)
+                                   || (d.LeaseExpiresAtUtc == null && d.DecidedAtUtc <= stalePendingCutoff))
+                            || (d.ProcessingStatus == VerificationProcessingStatus.PromotionFailed
+                                || d.ProcessingStatus == VerificationProcessingStatus.DraftReopenFailed
+                                || d.ProcessingStatus == VerificationProcessingStatus.RetryingUnderAdminOverride)
+                               && (d.NextRetryAtUtc == null || d.NextRetryAtUtc <= nowUtc)))
+                    .OrderBy(d => d.NextRetryAtUtc ?? d.DecidedAtUtc)
+                    .FirstOrDefaultAsync(cancellationToken);
             }
-        }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+            if (decision is null)
+            {
+                if (acquireTx is not null)
+                {
+                    await acquireTx.RollbackAsync(cancellationToken);
+                }
+                return null;
+            }
+
+            var token = Guid.NewGuid();
+            decision.LeaseOwner = _workerInstanceId;
+            decision.LeaseToken = token;
+            decision.LeaseExpiresAtUtc = nowUtc.Add(leaseDuration);
+            decision.LastAttemptAtUtc = nowUtc;
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            if (acquireTx is not null)
+            {
+                await acquireTx.CommitAsync(cancellationToken);
+            }
+
+            return (decision.Id, token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (acquireTx is not null)
+            {
+                await acquireTx.RollbackAsync(CancellationToken.None);
+            }
+            _logger.LogError(ex, "Failed to acquire next retryable verification decision.");
+            return null;
+        }
     }
 
-    private async Task RetryDraftReopenAsync(
-        AdministrationDbContext dbContext,
-        IDraftActionRequiredCoordinator coordinator,
-        IDriverLicenseActionRequiredCoordinator? licenseCoordinator,
-        IVehicleActionRequiredCoordinator? vehicleCoordinator,
-        ICommercialVerificationCoordinator? commercialCoordinator,
-        Domain.Entities.VerificationDecision decision,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
+    private static IVerificationDecisionExecutionDispatcher? ResolveDispatcher(IServiceProvider sp)
     {
-        var vCase = decision.Case!;
-        var contractReasons = decision.RejectionReasons
-            .Select(r => new RejectionReasonContractItem(
-                r.TargetType.ToString(),
-                r.TargetIdentifier,
-                r.ReasonCode,
-                r.Description,
-                r.RequiresReplacement))
-            .ToList();
-
-        DraftReopenExecutionResult result;
-        var reopenRequest = new DraftReopenExecutionRequest(
-            vCase.Id,
-            vCase.VerificationRequestId,
-            vCase.UserId,
-            decision.ReviewerId,
-            contractReasons,
-            decision.ReviewNotes,
-            now);
-
-        if (vCase.DraftSubjectType is null || vCase.DraftSubjectType == DraftSubjectType.PersonalIdentity)
+        var registered = sp.GetService<IVerificationDecisionExecutionDispatcher>();
+        if (registered is not null)
         {
-            try
-            {
-                result = await coordinator.ReopenDraftForActionRequiredAsync(reopenRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else if (vCase.DraftSubjectType == DraftSubjectType.DriverLicense && licenseCoordinator is not null)
-        {
-            try
-            {
-                result = await licenseCoordinator.ReopenDriverLicenseDraftAsync(reopenRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else if (vCase.DraftSubjectType is DraftSubjectType.VehicleIntegrated or DraftSubjectType.VehicleTractor or DraftSubjectType.VehicleTrailer
-                 && vehicleCoordinator is not null)
-        {
-            try
-            {
-                result = await vehicleCoordinator.ReopenVehicleDraftAsync(reopenRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else if (vCase.DraftSubjectType is DraftSubjectType.IndividualMerchantCommercial or DraftSubjectType.CompanyMerchantCommercial
-                 && commercialCoordinator is not null)
-        {
-            try
-            {
-                result = await commercialCoordinator.ReopenCommercialDraftForActionRequiredAsync(
-                    new CommercialDraftReopenRequest(
-                        vCase.Id,
-                        vCase.VerificationRequestId,
-                        vCase.UserId,
-                        vCase.DraftSubjectType.Value,
-                        decision.ReviewerId,
-                        contractReasons,
-                        decision.ReviewNotes,
-                        now),
-                    cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
-            }
-        }
-        else
-        {
-            result = new DraftReopenExecutionResult(
-                false,
-                DraftReopenFailureReason.InvalidState,
-                $"No draft reopen coordinator is registered for DraftSubjectType '{vCase.DraftSubjectType}'.");
+            return registered;
         }
 
-        if (result.Succeeded)
+        var dbContext = sp.GetService<AdministrationDbContext>();
+        var promotionCoordinator = sp.GetService<IVerificationPromotionCoordinator>();
+        var draftReopenCoordinator = sp.GetService<IDraftActionRequiredCoordinator>();
+        if (dbContext is null || promotionCoordinator is null || draftReopenCoordinator is null)
         {
-            decision.ProcessingStatus = VerificationProcessingStatus.Completed;
-            decision.CompletedAtUtc = now;
-            vCase.Status = VerificationCaseStatus.RejectedWaitingAction;
-            vCase.CompletedAtUtc = now;
-            vCase.ActiveClaimId = null;
-
-            _logger.LogInformation("Retry succeeded for draft reopen on case {CaseId}, decision {DecisionId}",
-                vCase.Id, decision.Id);
-        }
-        else
-        {
-            decision.RetryCount++;
-            decision.LastFailureError = result.ErrorMessage;
-
-            if (decision.RetryCount >= BackoffSchedule.Length)
-            {
-                decision.IsExhausted = true;
-                decision.NextRetryAtUtc = null;
-                _logger.LogWarning("Draft reopen retry exhausted for decision {DecisionId} on case {CaseId}. Marked as Stuck.",
-                    decision.Id, vCase.Id);
-            }
-            else
-            {
-                decision.NextRetryAtUtc = now.Add(BackoffSchedule[decision.RetryCount]);
-            }
+            return null;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        return new VerificationDecisionExecutionDispatcher(
+            dbContext,
+            promotionCoordinator,
+            draftReopenCoordinator,
+            sp.GetService<ILogger<VerificationDecisionExecutionDispatcher>>()
+                ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<VerificationDecisionExecutionDispatcher>.Instance,
+            sp.GetService<DbContextOptions<AdministrationDbContext>>(),
+            sp.GetService<IDriverLicensePromotionCoordinator>(),
+            sp.GetService<IDriverLicenseActionRequiredCoordinator>(),
+            sp.GetService<IVehiclePromotionCoordinator>(),
+            sp.GetService<IVehicleActionRequiredCoordinator>(),
+            sp.GetService<ICommercialVerificationCoordinator>(),
+            sp.GetService<ITransportOfficeVerificationCoordinator>(),
+            sp.GetService<ITransportOfficeActionRequiredCoordinator>(),
+            sp.GetService<ITransportCompanyVerificationCoordinator>(),
+            sp.GetService<ITransportCompanyActionRequiredCoordinator>(),
+            sp.GetService<IVerificationSnapshotReader>());
     }
 }
-

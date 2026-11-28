@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.Identity.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -37,6 +38,25 @@ public class ApplicationIdentityDbContext
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.HasDefaultSchema("identity");
+
+        modelBuilder.Entity<ApplicationUser>(b =>
+        {
+            b.Property(u => u.AccountStatus)
+                .HasColumnName("account_status")
+                .HasConversion<int>()
+                .HasDefaultValue(AccountStatus.Active)
+                .IsRequired();
+
+            b.HasIndex(u => u.AccountStatus)
+                .HasDatabaseName("ix_aspnetusers_account_status");
+
+            b.ToTable("AspNetUsers", t =>
+            {
+                t.HasCheckConstraint(
+                    "chk_aspnetusers_account_status_is_enabled_sync",
+                    "(account_status = 3 AND \"IsEnabled\" = false) OR (account_status IN (1, 2) AND \"IsEnabled\" = true)");
+            });
+        });
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationIdentityDbContext).Assembly);
     }

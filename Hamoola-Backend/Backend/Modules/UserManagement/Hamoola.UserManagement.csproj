@@ -19,4 +19,8 @@
     <ProjectReference Include="..\..\BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hamoola.Api.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

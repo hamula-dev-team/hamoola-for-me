@@ -130,7 +130,8 @@ public sealed class PhaseBDriverLicenseDraftIntegrationTests : IClassFixture<Pos
         var submitData = (await submitResp.Content.ReadFromJsonAsync<ApiResponse<SubmitDriverLicenseDraftResponse>>(JsonOptions))!.Data!;
 
         var reviewerClient = await CreateReviewerClientAsync();
-        var queueResp = await reviewerClient.GetAsync("/api/administration/verification-queue?draftSubjectType=DriverLicense&pageSize=20");
+        var queueResp = await reviewerClient.GetAsync(
+            $"/api/administration/verification-queue?draftSubjectType=DriverLicense&pageSize=20&searchTerm={submitData.RequestId:D}");
         Assert.Equal(HttpStatusCode.OK, queueResp.StatusCode);
         var queue = (await queueResp.Content.ReadFromJsonAsync<ApiResponse<PagedResult<VerificationQueueItemDto>>>(JsonOptions))!.Data!;
         var targetCase = queue.Items.FirstOrDefault(i => i.VerificationRequestId == submitData.RequestId);

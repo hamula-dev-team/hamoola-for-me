@@ -442,7 +442,7 @@ public sealed class Phase8RejectedDocumentGuardIntegrationTests : IClassFixture<
             var profile = await userDb.UserProfiles.FirstAsync(p => p.UserId == userId);
             Assert.True(profile.IsIdentityApproved);
             Assert.Equal(1, profile.OfficialIdentityVersion);
-            if (accountType is "Driver" or "IndividualMerchant" or "CompanyMerchant")
+            if (accountType is "Driver" or "IndividualMerchant" or "CompanyMerchant" or "TransportOffice")
             {
                 Assert.Equal("Unverified", profile.VerificationStatus);
                 Assert.Equal(0, profile.VerifiedVersion);

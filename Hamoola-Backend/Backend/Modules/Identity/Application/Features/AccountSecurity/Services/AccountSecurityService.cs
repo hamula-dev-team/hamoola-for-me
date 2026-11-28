@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.Identity.Application.Interfaces;
 using Hamoola.Identity.Infrastructure;
 using Microsoft.AspNetCore.Identity;
@@ -8,47 +9,59 @@ public sealed class AccountSecurityService(
     UserManager<ApplicationUser> userManager,
     IIdentitySessionStore sessionStore,
     IIdentityUserOperationLocker userOperationLocker,
+    IUserAccountGovernanceCoordinator governanceCoordinator,
     TimeProvider timeProvider) : IAccountSecurityService
 {
     public async Task<bool> DisableAccountAsync(
         Guid userId,
         string reason,
+        Guid? performedByUserId,
+        string performedByRole,
+        string ipAddress,
+        string correlationId = "",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var effectiveReason = string.IsNullOrWhiteSpace(reason) ? "AccountDisabled" : reason.Trim();
         await using var userLease = await userOperationLocker.AcquireAsync(userId, cancellationToken);
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
-        {
-            return false;
-        }
+        var result = await governanceCoordinator.DisableAccountAsync(
+            new UserAccountDisableRequest(
+                userId,
+                performedByUserId ?? Guid.Empty,
+                effectiveReason,
+                timeProvider.GetUtcNow(),
+                string.IsNullOrWhiteSpace(performedByRole) ? "Administrator" : performedByRole,
+                string.IsNullOrWhiteSpace(ipAddress) ? "internal" : ipAddress,
+                correlationId),
+            cancellationToken);
 
-        user.IsEnabled = false;
-
-        await using (await sessionStore.AcquireLockAsync(cancellationToken))
-        {
-            await sessionStore.RevokeAllSessionsAsync(userId, timeProvider.GetUtcNow(), "AccountDisabled", cancellationToken);
-        }
-
-        var updateResult = await userManager.UpdateAsync(user);
-        return updateResult.Succeeded;
+        return result.Succeeded;
     }
 
     public async Task<bool> ReactivateAccountAsync(
         Guid userId,
+        string reason,
+        Guid? performedByUserId,
+        string performedByRole,
+        string ipAddress,
+        string correlationId = "",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var effectiveReason = string.IsNullOrWhiteSpace(reason) ? "AccountReactivated" : reason.Trim();
         await using var userLease = await userOperationLocker.AcquireAsync(userId, cancellationToken);
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
-        {
-            return false;
-        }
+        var result = await governanceCoordinator.ReactivateAccountAsync(
+            new UserAccountReactivateRequest(
+                userId,
+                performedByUserId ?? Guid.Empty,
+                effectiveReason,
+                timeProvider.GetUtcNow(),
+                string.IsNullOrWhiteSpace(performedByRole) ? "Administrator" : performedByRole,
+                string.IsNullOrWhiteSpace(ipAddress) ? "internal" : ipAddress,
+                correlationId),
+            cancellationToken);
 
-        user.IsEnabled = true;
-        var updateResult = await userManager.UpdateAsync(user);
-        return updateResult.Succeeded;
+        return result.Succeeded;
     }
 
     public async Task<AccountSecurityDetails?> GetAccountSecurityAsync(

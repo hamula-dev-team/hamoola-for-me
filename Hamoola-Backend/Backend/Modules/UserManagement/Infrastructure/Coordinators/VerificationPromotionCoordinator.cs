@@ -151,7 +151,7 @@ public sealed class VerificationPromotionCoordinator : IVerificationPromotionCoo
                     profile.ApprovedAtUtc = now;
                 }
             }
-            else if (profile.AccountType != UserAccountType.Driver)
+            else if (profile.AccountType is not UserAccountType.Driver and not UserAccountType.TransportOffice)
             {
                 if (profile.VerificationStatus != "Verified")
                 {

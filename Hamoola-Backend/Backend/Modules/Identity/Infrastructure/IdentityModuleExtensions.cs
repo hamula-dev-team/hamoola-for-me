@@ -1,12 +1,14 @@
 using System.Security.Cryptography;
 using System.Security.Claims;
 using Hamoola.BuildingBlocks;
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.BuildingBlocks.Contracts.Identity;
 using Hamoola.BuildingBlocks.Responses;
 using Hamoola.Identity.Application;
 using Hamoola.Identity.Application.Interfaces;
 using Hamoola.Identity.Application.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -104,9 +106,40 @@ public static class IdentityModuleExtensions
 
                         var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
                         var user = await userManager.FindByIdAsync(userId.ToString());
-                        if (user is null || !user.IsEnabled)
+                        if (user is null || !user.IsEnabled || user.AccountStatus == AccountStatus.Disabled)
                         {
                             context.Fail("The account is not available.");
+                            return;
+                        }
+
+                        var tokenSecurityStamp = context.Principal?.FindFirst(IdentityAccessTokenClaims.SecurityStamp)?.Value;
+                        if (!string.IsNullOrEmpty(user.SecurityStamp) &&
+                            !string.Equals(tokenSecurityStamp, user.SecurityStamp, StringComparison.Ordinal))
+                        {
+                            context.Fail("The authenticated security stamp is no longer valid.");
+                            return;
+                        }
+
+                        var tokenAccountStatus = context.Principal?.FindFirst(IdentityAccessTokenClaims.AccountStatus)?.Value;
+                        var tokenAccessScope = context.Principal?.FindFirst(IdentityAccessTokenClaims.AccessScope)?.Value;
+
+                        if (user.AccountStatus == AccountStatus.Suspended)
+                        {
+                            if (!string.Equals(tokenAccountStatus, nameof(AccountStatus.Suspended), StringComparison.Ordinal) ||
+                                !string.Equals(tokenAccessScope, IdentityAccessScopes.RestrictedSuspended, StringComparison.Ordinal))
+                            {
+                                context.Fail("Access token is not valid while account is suspended.");
+                                return;
+                            }
+                        }
+                        else if (user.AccountStatus == AccountStatus.Active)
+                        {
+                            if (string.Equals(tokenAccessScope, IdentityAccessScopes.RestrictedSuspended, StringComparison.Ordinal) ||
+                                string.Equals(tokenAccountStatus, nameof(AccountStatus.Suspended), StringComparison.Ordinal))
+                            {
+                                context.Fail("Restricted access token is no longer valid; please authenticate again.");
+                                return;
+                            }
                         }
                     },
                     OnChallenge = async context =>
@@ -216,7 +249,47 @@ public static class IdentityModuleExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPasswordManagementService, PasswordManagementService>();
         services.AddScoped<IAccountSecurityService, AccountSecurityService>();
+        services.AddScoped<IUserAccountStatusReader, Services.UserAccountStatusReader>();
+        services.AddScoped<Hamoola.BuildingBlocks.Contracts.Governance.IUserAccountGovernanceCoordinator, Services.UserAccountGovernanceCoordinator>();
 
         return services;
+    }
+
+    public static IApplicationBuilder UseIdentitySuspendedAccountEnforcement(this IApplicationBuilder app)
+    {
+        return app.Use(async (context, next) =>
+        {
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                var isSuspendedPrincipal =
+                    string.Equals(
+                        context.User.FindFirst(IdentityAccessTokenClaims.AccountStatus)?.Value,
+                        nameof(AccountStatus.Suspended),
+                        StringComparison.Ordinal) ||
+                    string.Equals(
+                        context.User.FindFirst(IdentityAccessTokenClaims.AccessScope)?.Value,
+                        IdentityAccessScopes.RestrictedSuspended,
+                        StringComparison.Ordinal);
+
+                if (isSuspendedPrincipal)
+                {
+                    var endpoint = context.GetEndpoint();
+                    var allowDuringSuspension = endpoint?.Metadata.GetMetadata<AllowDuringAccountSuspensionAttribute>() is not null;
+                    if (!allowDuringSuspension)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        context.Response.ContentType = "application/json; charset=utf-8";
+                        await context.Response.WriteAsJsonAsync(
+                            ApiResponse<object>.Fail(
+                                "Account is suspended. Access is restricted to viewing suspension status, submitting an appeal, contacting support, and signing out.",
+                                ["ACCOUNT_SUSPENDED"]),
+                            context.RequestAborted);
+                        return;
+                    }
+                }
+            }
+
+            await next();
+        });
     }
 }

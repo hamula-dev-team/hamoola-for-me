@@ -196,8 +196,7 @@ public sealed class AdminProvisioningAndAuthorizationIntegrationTests
             Id = Guid.NewGuid(),
             UserName = regularPhone,
             PhoneNumber = regularPhone,
-            PhoneNumberConfirmed = true,
-            IsEnabled = true
+            PhoneNumberConfirmed = true
         };
         await userManager.CreateAsync(regularUser, regularPass);
 

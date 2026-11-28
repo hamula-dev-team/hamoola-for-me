@@ -22,7 +22,17 @@ public sealed record AuthorizedRepresentativeDraftData(
     IdentityDocumentType? IdentityDocumentType,
     string? IdentityDocumentNumber,
     string? RepresentativeCapacity,
-    DateOnly? AuthorizationExpiryDate);
+    DateOnly? AuthorizationExpiryDate,
+    RepresentationBasis? RepresentationBasis = null,
+    string? ProofDocumentType = null,
+    string? DocumentNumber = null,
+    string? IssuingAuthority = null,
+    DateOnly? IssueDate = null,
+    DateOnly? ValidityStartDate = null,
+    string? ScopeOfPowers = null,
+    Guid? ApprovedIdentitySnapshotId = null,
+    int ApprovedIdentityVersion = 0,
+    RepresentativeStatus RepresentativeStatus = RepresentativeStatus.Pending);
 
 public sealed record CompanyMerchantDraftData(
     string? CompanyLegalName,
@@ -40,7 +50,14 @@ public sealed record CompanyMerchantDraftData(
     string? OfficialEmail,
     string? OfficialPhone,
     string? BusinessDescription,
-    AuthorizedRepresentativeDraftData? Representative);
+    AuthorizedRepresentativeDraftData? Representative,
+    string? LegalFormCode = null,
+    string? OtherLegalFormName = null,
+    string? District = null,
+    string? CompanyPurpose = null,
+    string? RegisteredActivitiesText = null,
+    decimal? RegisteredCapital = null,
+    IReadOnlyList<Guid>? DraftSelectedActivityIds = null);
 
 public sealed record UpdateIndividualMerchantDraftRequest(
     int ExpectedEditVersion,
@@ -79,7 +96,20 @@ public sealed record UpdateCompanyMerchantDraftRequest(
     IdentityDocumentType? RepresentativeIdentityDocumentType,
     string? RepresentativeIdentityDocumentNumber,
     DateOnly? RepresentativeAuthorizationExpiryDate,
-    IReadOnlyList<Guid>? SelectedActivityIds);
+    IReadOnlyList<Guid>? SelectedActivityIds,
+    string? LegalFormCode = null,
+    string? OtherLegalFormName = null,
+    string? District = null,
+    string? CompanyPurpose = null,
+    string? RegisteredActivitiesText = null,
+    decimal? RegisteredCapital = null,
+    RepresentationBasis? RepresentationBasis = null,
+    string? ProofDocumentType = null,
+    string? RepresentativeDocumentNumber = null,
+    string? RepresentativeIssuingAuthority = null,
+    DateOnly? RepresentativeIssueDate = null,
+    DateOnly? RepresentativeValidityStartDate = null,
+    string? RepresentativeScopeOfPowers = null);
 
 public sealed record CommercialSubmissionResultDto(
     Guid VerificationRequestId,

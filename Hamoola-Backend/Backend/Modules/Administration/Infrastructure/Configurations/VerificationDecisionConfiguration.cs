@@ -14,7 +14,7 @@ public sealed class VerificationDecisionConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.Id).HasColumnName("id");
 
         builder.Property(x => x.CaseId).HasColumnName("case_id").IsRequired();
-        builder.HasIndex(x => x.CaseId).HasDatabaseName("ix_verification_decisions_case_id");
+        builder.HasIndex(x => x.CaseId, "ix_verification_decisions_case_id");
 
         builder.Property(x => x.ReviewerId).HasColumnName("reviewer_id").IsRequired();
         builder.HasIndex(x => x.ReviewerId).HasDatabaseName("ix_verification_decisions_reviewer_id");
@@ -44,6 +44,24 @@ public sealed class VerificationDecisionConfiguration : IEntityTypeConfiguration
         builder.HasIndex(x => x.NextRetryAtUtc).HasDatabaseName("ix_verification_decisions_next_retry_at_utc");
 
         builder.Property(x => x.IsExhausted).HasColumnName("is_exhausted").IsRequired();
+
+        builder.Property(x => x.LeaseOwner).HasColumnName("lease_owner").HasMaxLength(100);
+        builder.Property(x => x.LeaseToken).HasColumnName("lease_token");
+        builder.Property(x => x.LeaseExpiresAtUtc).HasColumnName("lease_expires_at_utc");
+        builder.Property(x => x.LastAttemptAtUtc).HasColumnName("last_attempt_at_utc");
+        builder.Property(x => x.TargetDraftId).HasColumnName("target_draft_id");
+        builder.Property(x => x.TargetActivityKind).HasColumnName("target_activity_kind").HasMaxLength(50);
+
+        // PostgreSQL native row concurrency via xmin (without duplicating ConcurrencyVersion)
+        builder.Property(x => x.xmin).HasColumnName("xmin").IsRowVersion();
+
+        // Enforce at most one non-completed (in-flight) decision per VerificationCase while preserving historical Completed rows across ReopenCase cycles
+        builder.HasIndex(x => x.CaseId, "uq_verification_decisions_active_case")
+            .IsUnique()
+            .HasFilter("processing_status IN ('PendingPromotion', 'PromotionFailed', 'PendingDraftReopen', 'DraftReopenFailed', 'RetryingUnderAdminOverride')");
+
+        builder.HasIndex(x => new { x.ProcessingStatus, x.IsExhausted, x.NextRetryAtUtc, x.LeaseExpiresAtUtc })
+            .HasDatabaseName("ix_verification_decisions_retry_queue");
 
         builder.HasMany(x => x.RejectionReasons)
             .WithOne(r => r.Decision)

@@ -1,4 +1,5 @@
 using Hamoola.Identity.Application;
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -71,9 +72,9 @@ public sealed class DevelopmentIdentityDataSeeder
 
         if (existingUser is not null)
         {
-            if (!existingUser.IsEnabled)
+            if (!existingUser.CanAuthenticate)
             {
-                existingUser.IsEnabled = true;
+                existingUser.ApplyAccountStatus(AccountStatus.Active);
                 await _userManager.UpdateAsync(existingUser);
             }
             return;
@@ -85,7 +86,6 @@ public sealed class DevelopmentIdentityDataSeeder
             UserName = phoneNumber,
             PhoneNumber = phoneNumber,
             PhoneNumberConfirmed = true,
-            IsEnabled = true,
             CreatedAt = DateTime.UtcNow,
             LockoutEnabled = true
         };

@@ -24,7 +24,7 @@
 | **`02`** | [02-DECISIONS-DRIVERS-LICENSES-VEHICLES.md](./02-DECISIONS-DRIVERS-LICENSES-VEHICLES.md) | قرارات السائقين، الرخصة، المركبات، القاطرة والمقطورة (`DR-001..003`, `VEH-OWN-01`, `OPR-TRK-01`) |
 | **`03`** | [03-DECISIONS-CARGO-PUBLISHING-OPERATIONS-FINANCE-RATINGS.md](./03-DECISIONS-CARGO-PUBLISHING-OPERATIONS-FINANCE-RATINGS.md) | قرارات الحمولة، النشر، العروض، الاتفاق (`001–034`), الإسناد، الرحلات، المالية (`FIN-*`), والتقييمات |
 | **`04`** | [04-USER-01-CUSTOMER-DECISIONS-AND-SCENARIO.md](./04-USER-01-CUSTOMER-DECISIONS-AND-SCENARIO.md) | **العميل الفرد (`Customer`)**: قراراته الخاصة + السيناريو الكامل (Mobile) |
-| **`05`** | [05-USER-02-MERCHANT-DECISIONS-AND-SCENARIO.md](./05-USER-02-MERCHANT-DECISIONS-AND-SCENARIO.md) | **التاجر (`Merchant`)**: قراراته + السيناريو الكامل (Mobile) |
+| **`05`** | [05-USER-02-MERCHANT-DECISIONS-AND-SCENARIO.md](./05-USER-02-MERCHANT-DECISIONS-AND-SCENARIO.md) | **التاجر (`IndividualMerchant` عبر `Mobile` و`CompanyMerchant` عبر `CompanyWeb` — `AD-031`)**: قراراته + السيناريو الكامل |
 | **`06`** | [06-USER-03-INDEPENDENT-DRIVER-DECISIONS-AND-SCENARIO.md](./06-USER-03-INDEPENDENT-DRIVER-DECISIONS-AND-SCENARIO.md) | **السائق المستقل (`Driver`)**: قراراته + السيناريو الكامل (Mobile) |
 | **`07`** | [07-USER-04-TRANSPORT-OFFICE-DECISIONS-AND-SCENARIO.md](./07-USER-04-TRANSPORT-OFFICE-DECISIONS-AND-SCENARIO.md) | **مكتب النقل (`TransportOffice`)**: قراراته + السيناريو الكامل (`OfficeWeb`) |
 | **`08`** | [08-USER-05-TRANSPORT-COMPANY-DECISIONS-AND-SCENARIO.md](./08-USER-05-TRANSPORT-COMPANY-DECISIONS-AND-SCENARIO.md) | **شركة النقل (`TransportCompany`)**: قراراتها (`DEC-COMP-01`) + السيناريو الكامل (`OfficeWeb`) |

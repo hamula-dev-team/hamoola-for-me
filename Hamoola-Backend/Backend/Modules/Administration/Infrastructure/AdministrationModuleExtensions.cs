@@ -1,6 +1,7 @@
 using Hamoola.Administration.Application.Interfaces;
 using Hamoola.Administration.Application.Services;
 using Hamoola.Administration.Infrastructure.Services;
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -33,19 +34,24 @@ public static class AdministrationModuleExtensions
             options.UseNpgsql(connectionString, b => b.MigrationsHistoryTable("__EFMigrationsHistory", "administration"));
         });
 
-        // Stores
-        services.AddSingleton<IAdminAuditStore, InMemoryAdminAuditStore>();
+        // Stores (PostgreSQL durable audit storage, Scoped to match AdministrationDbContext)
+        services.AddScoped<PostgreSqlAdminAuditStore>();
+        services.AddScoped<IAdminAuditStore>(sp => sp.GetRequiredService<PostgreSqlAdminAuditStore>());
+        services.AddScoped<IAdminAuditWriter>(sp => sp.GetRequiredService<PostgreSqlAdminAuditStore>());
+        services.AddScoped<IAdminAuditGovernanceReader>(sp => sp.GetRequiredService<PostgreSqlAdminAuditStore>());
         services.AddSingleton<ISystemSettingsStore, InMemorySystemSettingsStore>();
 
         // Application Services
-        services.AddSingleton<IAdminAuditService, AdminAuditService>();
-        services.AddSingleton<IAdministrationStatusService, AdministrationStatusService>();
+        services.AddScoped<IAdminAuditService, AdminAuditService>();
+        services.AddScoped<IAdministrationStatusService, AdministrationStatusService>();
 
         // Verification & Review Services (Phase 1-4)
         services.AddScoped<IVerificationCaseIngestionService, VerificationCaseIngestionService>();
         services.AddScoped<IVerificationQueueService, VerificationQueueService>();
         services.AddScoped<IVerificationClaimService, VerificationClaimService>();
         services.AddScoped<IVerificationReviewService, VerificationReviewService>();
+        services.AddScoped<VerificationDecisionExecutionDispatcher>();
+        services.AddScoped<IVerificationDecisionExecutionDispatcher>(sp => sp.GetRequiredService<VerificationDecisionExecutionDispatcher>());
         services.AddScoped<IVerificationDecisionService, VerificationDecisionService>();
         services.AddScoped<IAdminOverrideService, AdminOverrideService>();
         services.AddHostedService<Workers.VerificationRetryWorker>();

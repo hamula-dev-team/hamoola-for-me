@@ -6,6 +6,7 @@ using System.Text.Json;
 using Hamoola.Api.IntegrationTests.Infrastructure;
 using Hamoola.BuildingBlocks.Responses;
 using Hamoola.UserManagement.Application.Features.Commercial;
+using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,7 @@ using Xunit;
 
 namespace Hamoola.Api.IntegrationTests.PhaseC1;
 
+[Collection("DatabaseCollection")]
 public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreSqlHamoolaWebApplicationFactory>
 {
     private readonly PostgreSqlHamoolaWebApplicationFactory _factory;
@@ -188,15 +190,46 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
         var indSubmitBody = await indSubmitResp.Content.ReadAsStringAsync();
         Assert.True(indSubmitResp.IsSuccessStatusCode, $"Individual submit failed: {indSubmitResp.StatusCode} {indSubmitBody}");
 
-        // 5. CompanyMerchant E2E: Register via CompanyWeb, test isolation, Legal Rep Identity + Company Commercial -> Admin Approve Both -> Verified
+        // 5. CompanyMerchant E2E (AD-032 Strict Gate): Register via CompanyWeb, test isolation, Strict Gate (409), Approve Identity -> Commercial -> Admin Approve -> Verified
         var (compClient, compUserId, _) = await RegisterAndLoginAsync("CompanyMerchant", "CompanyWeb", "Khalid Legal Rep", "CompPass#2026");
 
-        // CompanyMerchant cannot upload TransportAuthorityLicensePdf (400)
-        using var badDocForm = new MultipartFormDataContent();
-        badDocForm.Add(new ByteArrayContent(ValidPdfBytes()), "file", "transport.pdf");
-        badDocForm.Add(new StringContent("TransportAuthorityLicensePdf"), "documentType");
-        var badDocResp = await compClient.PostAsync("/api/user-management/merchants/me/draft/commercial/documents", badDocForm);
-        Assert.Equal(HttpStatusCode.BadRequest, badDocResp.StatusCode);
+        // Strict Gate: before identity approval, GET commercial draft returns 409 IDENTITY_APPROVAL_REQUIRED
+        var gateResp = await compClient.GetAsync("/api/user-management/merchants/me/draft/commercial");
+        Assert.Equal(HttpStatusCode.Conflict, gateResp.StatusCode);
+        var gateBody = await gateResp.Content.ReadAsStringAsync();
+        Assert.Contains("IDENTITY_APPROVAL_REQUIRED", gateBody);
+
+        await FillAndSubmitPersonalIdentityAsync(compClient, "Khalid", "Omar", "Salem", "Al-Amoudi");
+
+        // Still blocked by Strict Gate until Admin approves Personal Identity
+        var gateAfterSubmit = await compClient.PutAsJsonAsync("/api/user-management/merchants/me/draft/commercial/company", new
+        {
+            expectedEditVersion = 1,
+            companyLegalName = "Blocked"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, gateAfterSubmit.StatusCode);
+
+        // 6a. Approve CompanyMerchant Personal Identity FIRST
+        var reviewerClient = await LoginReviewerAsync();
+        var queueResp = await reviewerClient.GetAsync($"/api/administration/verification-queue?searchTerm={Uri.EscapeDataString("Khalid")}&pageSize=50");
+        Assert.Equal(HttpStatusCode.OK, queueResp.StatusCode);
+        var queueDoc = JsonDocument.Parse(await queueResp.Content.ReadAsStringAsync());
+        var identityCase = queueDoc.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()
+            .Single(c => c.GetProperty("userId").GetGuid() == compUserId);
+
+        var identityCaseId = identityCase.GetProperty("caseId").GetGuid();
+        await ClaimAndApproveAsync(reviewerClient, identityCaseId);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
+            var profile = await db.UserProfiles.AsNoTracking().FirstAsync(p => p.UserId == compUserId);
+            Assert.True(profile.IsIdentityApproved);
+            Assert.NotEqual("Verified", profile.VerificationStatus);
+        }
+
+        // Now Strict Gate is open! Verify legal forms endpoint, /individual isolation (403), & save CompanyMerchant draft
+        var legalFormsResp = await compClient.GetAsync("/api/user-management/company-legal-forms");
+        Assert.Equal(HttpStatusCode.OK, legalFormsResp.StatusCode);
 
         // CompanyMerchant cannot call /individual (403)
         var compToIndResp = await compClient.PutAsJsonAsync("/api/user-management/merchants/me/draft/commercial/individual", new
@@ -206,9 +239,15 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
         });
         Assert.Equal(HttpStatusCode.Forbidden, compToIndResp.StatusCode);
 
-        await FillAndSubmitPersonalIdentityAsync(compClient, "Khalid", "Omar", "Salem", "Al-Amoudi");
+        // CompanyMerchant cannot upload TransportAuthorityLicensePdf (400)
+        using var badDocForm = new MultipartFormDataContent();
+        badDocForm.Add(new ByteArrayContent(ValidPdfBytes()), "file", "transport.pdf");
+        badDocForm.Add(new StringContent("TransportAuthorityLicensePdf"), "documentType");
+        var badDocResp = await compClient.PostAsync("/api/user-management/merchants/me/draft/commercial/documents", badDocForm);
+        Assert.Equal(HttpStatusCode.BadRequest, badDocResp.StatusCode);
 
         var compDraftResp = await compClient.GetAsync("/api/user-management/merchants/me/draft/commercial");
+        Assert.Equal(HttpStatusCode.OK, compDraftResp.StatusCode);
         var compEditVer = JsonDocument.Parse(await compDraftResp.Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("editVersion").GetInt32();
 
@@ -216,25 +255,17 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
         {
             expectedEditVersion = compEditVer,
             companyLegalName = "شركة العمودي للخدمات اللوجستية المحدودة",
-            tradeName = "العمودي لوجستكس",
-            legalForm = "شركة ذات مسؤولية محدودة",
+            legalFormCode = "LimitedLiabilityCompany",
             commercialRegistrationNumber = "CR-COMP-7788",
-            taxNumber = "TAX-COMP-7788",
-            primaryActivityCode = "LOG-SUPPLY-CHAIN",
-            secondaryActivitySummary = "توجيه الشحن والتخليص",
             issuingOffice = "وزارة الصناعة والتجارة - عدن",
             registrationDate = "2022-05-01",
-            renewalOrExpiryDate = "2027-05-01",
             governorate = "عدن",
+            district = "المنصورة",
             registeredAddress = "المنصورة - المنطقة الحرة",
-            officialEmail = "legal@alamoudi-logistics.ye",
-            officialPhone = "+9672234567",
-            businessDescription = "إدارة شحنات وخدمات لوجستية",
+            companyPurpose = "إدارة شحنات وخدمات لوجستية",
+            registeredActivitiesText = "خدمات النقل واللوجستيات",
             representativeCapacity = "المدير العام المفوض",
-            representativeFullName = "خالد عمر سالم العمودي",
-            representativeIdentityDocumentType = 0,
-            representativeIdentityDocumentNumber = "01010998877",
-            representativeAuthorizationExpiryDate = "2028-05-01",
+            representationBasis = 1, // CompanyDocuments
             selectedActivityIds = new[] { activityId }
         });
         Assert.Equal(HttpStatusCode.OK, saveCompResp.StatusCode);
@@ -242,8 +273,7 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
             .RootElement.GetProperty("data").GetProperty("editVersion").GetInt32();
 
         compEditVer = await UploadCommercialDocAsync(compClient, "CommercialRegistryPdf", compEditVer, isPdf: true);
-        compEditVer = await UploadCommercialDocAsync(compClient, "TaxCard", compEditVer, isPdf: true);
-        compEditVer = await UploadCommercialDocAsync(compClient, "RepresentativeAuthorization", compEditVer, isPdf: true);
+        compEditVer = await UploadCommercialDocAsync(compClient, "CombinedFormationDocument", compEditVer, isPdf: true);
 
         var compSubmitResp = await compClient.PostAsJsonAsync("/api/user-management/merchants/me/draft/commercial/submit", new
         {
@@ -251,27 +281,15 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
         });
         Assert.Equal(HttpStatusCode.OK, compSubmitResp.StatusCode);
 
-        // 6. Approve CompanyMerchant Identity & Commercial in Administration
-        var reviewerClient = await LoginReviewerAsync();
-        var queueResp = await reviewerClient.GetAsync($"/api/administration/verification-queue?searchTerm={Uri.EscapeDataString("Khalid")}&pageSize=50");
-        Assert.Equal(HttpStatusCode.OK, queueResp.StatusCode);
-        var queueDoc = JsonDocument.Parse(await queueResp.Content.ReadAsStringAsync());
-        var compCases = queueDoc.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()
-            .Where(c => c.GetProperty("userId").GetGuid() == compUserId)
-            .ToList();
-        Assert.Equal(2, compCases.Count);
+        // 6b. Approve CompanyMerchant Commercial Case -> NOW Verified!
+        reviewerClient = await LoginReviewerAsync();
+        var queueResp2 = await reviewerClient.GetAsync($"/api/administration/verification-queue?searchTerm={Uri.EscapeDataString("Khalid")}&pageSize=50");
+        Assert.Equal(HttpStatusCode.OK, queueResp2.StatusCode);
+        var queueDoc2 = JsonDocument.Parse(await queueResp2.Content.ReadAsStringAsync());
+        var commercialCase = queueDoc2.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()
+            .Single(c => c.GetProperty("userId").GetGuid() == compUserId && c.GetProperty("caseId").GetGuid() != identityCaseId);
 
-        // Approve first case -> NOT Verified yet
-        await ClaimAndApproveAsync(reviewerClient, compCases[0].GetProperty("caseId").GetGuid());
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
-            var profile = await db.UserProfiles.AsNoTracking().FirstAsync(p => p.UserId == compUserId);
-            Assert.NotEqual("Verified", profile.VerificationStatus);
-        }
-
-        // Approve second case -> NOW Verified!
-        await ClaimAndApproveAsync(reviewerClient, compCases[1].GetProperty("caseId").GetGuid());
+        await ClaimAndApproveAsync(reviewerClient, commercialCase.GetProperty("caseId").GetGuid());
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
@@ -286,6 +304,7 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
             Assert.True(profile.CompanyMerchantProfile!.IsCommercialApproved);
             Assert.NotNull(profile.CompanyMerchantProfile.Representative);
             Assert.True(profile.CompanyMerchantProfile.Representative!.IsIdentityApproved);
+            Assert.Equal(RepresentativeStatus.Active, profile.CompanyMerchantProfile.Representative.RepresentativeStatus);
         }
     }
 

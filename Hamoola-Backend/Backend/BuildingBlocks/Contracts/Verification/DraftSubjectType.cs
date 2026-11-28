@@ -11,6 +11,11 @@ public enum DraftSubjectType
     VehicleTractor = 4,
     VehicleTrailer = 5,
     IndividualMerchantCommercial = 6,
-    CompanyMerchantCommercial = 7
+    CompanyMerchantCommercial = 7,
+    TransportOfficeFoundation = 8,
+    TransportOfficeCargoOfficeLicense = 9,
+    TransportOfficeCargoAgencyLicense = 10,
+    TransportCompanyFoundation = 11,
+    TransportCompanyLicense = 12
 }
 

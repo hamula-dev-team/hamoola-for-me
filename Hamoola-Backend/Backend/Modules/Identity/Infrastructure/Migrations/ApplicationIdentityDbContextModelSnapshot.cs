@@ -516,6 +516,12 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<int>("AccountStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("account_status");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text");
@@ -568,6 +574,9 @@ namespace Hamoola.Identity.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountStatus")
+                        .HasDatabaseName("ix_aspnetusers_account_status");
+
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -575,7 +584,10 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
-                    b.ToTable("AspNetUsers", "identity");
+                    b.ToTable("AspNetUsers", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_aspnetusers_account_status_is_enabled_sync", "(account_status = 3 AND \"IsEnabled\" = false) OR (account_status IN (1, 2) AND \"IsEnabled\" = true)");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>

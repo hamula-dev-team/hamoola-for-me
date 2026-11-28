@@ -13,20 +13,44 @@ namespace Hamoola.Administration.Infrastructure.Services;
 public sealed class AdminOverrideService : IAdminOverrideService
 {
     private readonly AdministrationDbContext _dbContext;
-    private readonly IVerificationPromotionCoordinator _promotionCoordinator;
-    private readonly IDraftActionRequiredCoordinator _draftReopenCoordinator;
+    private readonly VerificationDecisionExecutionDispatcher _dispatcher;
     private readonly ILogger<AdminOverrideService> _logger;
 
     public AdminOverrideService(
         AdministrationDbContext dbContext,
         IVerificationPromotionCoordinator promotionCoordinator,
         IDraftActionRequiredCoordinator draftReopenCoordinator,
-        ILogger<AdminOverrideService> logger)
+        ILogger<AdminOverrideService> logger,
+        IDriverLicensePromotionCoordinator? licensePromotionCoordinator = null,
+        IDriverLicenseActionRequiredCoordinator? licenseActionRequiredCoordinator = null,
+        IVehiclePromotionCoordinator? vehiclePromotionCoordinator = null,
+        IVehicleActionRequiredCoordinator? vehicleActionRequiredCoordinator = null,
+        ICommercialVerificationCoordinator? commercialVerificationCoordinator = null,
+        ITransportCompanyVerificationCoordinator? transportCompanyVerificationCoordinator = null,
+        ITransportCompanyActionRequiredCoordinator? transportCompanyActionRequiredCoordinator = null,
+        ITransportOfficeVerificationCoordinator? transportOfficePromotionCoordinator = null,
+        ITransportOfficeActionRequiredCoordinator? transportOfficeActionRequiredCoordinator = null,
+        IVerificationSnapshotReader? snapshotReader = null,
+        VerificationDecisionExecutionDispatcher? dispatcher = null)
     {
         _dbContext = dbContext;
-        _promotionCoordinator = promotionCoordinator;
-        _draftReopenCoordinator = draftReopenCoordinator;
         _logger = logger;
+        _dispatcher = dispatcher ?? new VerificationDecisionExecutionDispatcher(
+            dbContext,
+            promotionCoordinator,
+            draftReopenCoordinator,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<VerificationDecisionExecutionDispatcher>.Instance,
+            dbOptions: null,
+            licensePromotionCoordinator: licensePromotionCoordinator,
+            licenseActionRequiredCoordinator: licenseActionRequiredCoordinator,
+            vehiclePromotionCoordinator: vehiclePromotionCoordinator,
+            vehicleActionRequiredCoordinator: vehicleActionRequiredCoordinator,
+            commercialVerificationCoordinator: commercialVerificationCoordinator,
+            transportOfficePromotionCoordinator: transportOfficePromotionCoordinator,
+            transportOfficeActionRequiredCoordinator: transportOfficeActionRequiredCoordinator,
+            transportCompanyVerificationCoordinator: transportCompanyVerificationCoordinator,
+            transportCompanyActionRequiredCoordinator: transportCompanyActionRequiredCoordinator,
+            snapshotReader: snapshotReader);
     }
 
     public async Task<AdminOverrideOperationDto> ReopenCaseAsync(
@@ -228,9 +252,20 @@ public sealed class AdminOverrideService : IAdminOverrideService
 
         var vCase = decision.Case;
 
+        var leaseOwner = $"admin-override:{superAdminId:N}";
+        if (leaseOwner.Length > 100)
+        {
+            leaseOwner = leaseOwner[..100];
+        }
+        var leaseToken = Guid.NewGuid();
+
         decision.IsExhausted = false;
         decision.ProcessingStatus = VerificationProcessingStatus.RetryingUnderAdminOverride;
         decision.NextRetryAtUtc = now;
+        decision.LeaseOwner = leaseOwner;
+        decision.LeaseToken = leaseToken;
+        decision.LeaseExpiresAtUtc = now.Add(_dispatcher.InitialLeaseDuration);
+        decision.LastAttemptAtUtc = now;
 
         var overrideOp = new AdminOverrideOperation
         {
@@ -260,87 +295,15 @@ public sealed class AdminOverrideService : IAdminOverrideService
             TimestampUtc = now
         });
 
-        // Attempt immediate coordination execution
-        if (decision.DecisionType == VerificationDecisionType.IdentityApproved)
-        {
-            var promoRequest = new PromotionExecutionRequest(
-                vCase.Id,
-                vCase.VerificationRequestId,
-                vCase.UserId,
-                decision.ReviewerId,
-                decision.ReviewNotes,
-                now);
-
-            PromotionExecutionResult result;
-            try
-            {
-                result = await _promotionCoordinator.PromoteVerifiedProfileAsync(promoRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new PromotionExecutionResult(false, PromotionFailureReason.DatabaseError, ex.Message);
-            }
-            if (result.Succeeded)
-            {
-                decision.ProcessingStatus = VerificationProcessingStatus.Completed;
-                decision.CompletedAtUtc = now;
-                vCase.Status = VerificationCaseStatus.Completed;
-                vCase.CompletedAtUtc = now;
-                vCase.ActiveClaimId = null;
-            }
-            else
-            {
-                decision.ProcessingStatus = VerificationProcessingStatus.PromotionFailed;
-                decision.LastFailureError = result.ErrorMessage;
-                decision.NextRetryAtUtc = now.AddSeconds(30);
-            }
-        }
-        else if (decision.DecisionType == VerificationDecisionType.IdentityRejected)
-        {
-            var contractReasons = decision.RejectionReasons
-                .Select(r => new RejectionReasonContractItem(
-                    r.TargetType.ToString(),
-                    r.TargetIdentifier,
-                    r.ReasonCode,
-                    r.Description,
-                    r.RequiresReplacement))
-                .ToList();
-
-            var reopenRequest = new DraftReopenExecutionRequest(
-                vCase.Id,
-                vCase.VerificationRequestId,
-                vCase.UserId,
-                decision.ReviewerId,
-                contractReasons,
-                decision.ReviewNotes,
-                now);
-
-            DraftReopenExecutionResult result;
-            try
-            {
-                result = await _draftReopenCoordinator.ReopenDraftForActionRequiredAsync(reopenRequest, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                result = new DraftReopenExecutionResult(false, DraftReopenFailureReason.DatabaseError, ex.Message);
-            }
-            if (result.Succeeded)
-            {
-                decision.ProcessingStatus = VerificationProcessingStatus.Completed;
-                decision.CompletedAtUtc = now;
-                vCase.Status = VerificationCaseStatus.RejectedWaitingAction;
-                vCase.CompletedAtUtc = now;
-                vCase.ActiveClaimId = null;
-            }
-            else
-            {
-                decision.ProcessingStatus = VerificationProcessingStatus.DraftReopenFailed;
-                decision.LastFailureError = result.ErrorMessage;
-                decision.NextRetryAtUtc = now.AddSeconds(30);
-            }
-        }
-
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _dispatcher.ExecuteWithLeaseAsync(
+            decision.Id,
+            leaseOwner,
+            leaseToken,
+            isRetryAttempt: false,
+            nowUtc: now,
+            cancellationToken: cancellationToken);
 
         return new AdminOverrideOperationDto(
             overrideOp.Id,

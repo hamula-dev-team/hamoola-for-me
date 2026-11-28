@@ -30,6 +30,16 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("ApprovedIdentitySnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_identity_snapshot_id");
+
+                    b.Property<int>("ApprovedIdentityVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("approved_identity_version");
+
                     b.Property<Guid?>("AuthorizationDocumentId")
                         .HasColumnType("uuid")
                         .HasColumnName("authorization_document_id");
@@ -41,6 +51,11 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.Property<Guid>("CompanyMerchantProfileId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_merchant_profile_id");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("document_number");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -66,15 +81,59 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_identity_approved");
 
+                    b.Property<DateOnly?>("IssueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("issue_date");
+
+                    b.Property<string>("IssuingAuthority")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("issuing_authority");
+
+                    b.Property<string>("RepresentationBasis")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("representation_basis");
+
                     b.Property<string>("RepresentativeCapacity")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("representative_capacity");
 
+                    b.Property<string>("RepresentativeStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("representative_status");
+
+                    b.Property<string>("ScopeOfPowers")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("scope_of_powers");
+
+                    b.Property<DateTimeOffset?>("SuspendedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspended_at_utc");
+
+                    b.Property<Guid?>("SuspendedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspended_by_admin_id");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("suspension_reason");
+
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
+
+                    b.Property<DateOnly?>("ValidityStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("validity_start_date");
 
                     b.HasKey("Id");
 
@@ -145,6 +204,184 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.ToTable("commercial_activity_catalog", "user_management");
                 });
 
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CompanyLegalFormCatalog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowsCombinedFormationDocument")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("allows_combined_formation_document");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("OptionalDocumentTypesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("optional_document_types_json");
+
+                    b.Property<string>("RequiredDocumentTypesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("required_document_types_json");
+
+                    b.Property<bool>("RequiresCustomNameInput")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("requires_custom_name_input");
+
+                    b.Property<bool>("RequiresManualAdminReview")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("requires_manual_admin_review");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_legal_form_catalog_code");
+
+                    b.ToTable("company_legal_form_catalog", "user_management");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000001"),
+                            AllowsCombinedFormationDocument = true,
+                            Code = "LimitedLiabilityCompany",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 1,
+                            IsActive = true,
+                            NameAr = "شركة ذات مسؤولية محدودة",
+                            NameEn = "Limited Liability Company",
+                            OptionalDocumentTypesJson = "[]",
+                            RequiredDocumentTypesJson = "[\"ArticlesOfAssociation\",\"Bylaws\"]",
+                            RequiresCustomNameInput = false,
+                            RequiresManualAdminReview = false,
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000002"),
+                            AllowsCombinedFormationDocument = true,
+                            Code = "JointStockCompany",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 2,
+                            IsActive = true,
+                            NameAr = "شركة مساهمة",
+                            NameEn = "Joint Stock Company",
+                            OptionalDocumentTypesJson = "[]",
+                            RequiredDocumentTypesJson = "[\"ArticlesOfAssociation\",\"Bylaws\"]",
+                            RequiresCustomNameInput = false,
+                            RequiresManualAdminReview = false,
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000003"),
+                            AllowsCombinedFormationDocument = true,
+                            Code = "GeneralPartnership",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 3,
+                            IsActive = true,
+                            NameAr = "شركة تضامن",
+                            NameEn = "General Partnership",
+                            OptionalDocumentTypesJson = "[\"Bylaws\"]",
+                            RequiredDocumentTypesJson = "[\"ArticlesOfAssociation\"]",
+                            RequiresCustomNameInput = false,
+                            RequiresManualAdminReview = false,
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000004"),
+                            AllowsCombinedFormationDocument = true,
+                            Code = "LimitedPartnership",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 4,
+                            IsActive = true,
+                            NameAr = "شركة توصية بسيطة",
+                            NameEn = "Limited Partnership",
+                            OptionalDocumentTypesJson = "[]",
+                            RequiredDocumentTypesJson = "[\"ArticlesOfAssociation\",\"Bylaws\"]",
+                            RequiresCustomNameInput = false,
+                            RequiresManualAdminReview = false,
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000005"),
+                            AllowsCombinedFormationDocument = true,
+                            Code = "PartnershipLimitedByShares",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 5,
+                            IsActive = true,
+                            NameAr = "شركة توصية بالأسهم",
+                            NameEn = "Partnership Limited by Shares",
+                            OptionalDocumentTypesJson = "[]",
+                            RequiredDocumentTypesJson = "[\"ArticlesOfAssociation\",\"Bylaws\"]",
+                            RequiresCustomNameInput = false,
+                            RequiresManualAdminReview = false,
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000006"),
+                            AllowsCombinedFormationDocument = true,
+                            Code = "OtherRegisteredLegalForm",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 6,
+                            IsActive = true,
+                            NameAr = "شكل قانوني آخر مثبت في السجل التجاري",
+                            NameEn = "Other Registered Legal Form",
+                            OptionalDocumentTypesJson = "[\"ArticlesOfAssociation\",\"Bylaws\"]",
+                            RequiredDocumentTypesJson = "[\"OtherFormationDocument\"]",
+                            RequiresCustomNameInput = true,
+                            RequiresManualAdminReview = true,
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.CompanyMerchantProfile", b =>
                 {
                     b.Property<Guid>("UserProfileId")
@@ -174,6 +411,16 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("company_legal_name");
 
+                    b.Property<string>("CompanyPurpose")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("company_purpose");
+
+                    b.Property<string>("District")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("district");
+
                     b.Property<string>("Governorate")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -195,6 +442,11 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("legal_form");
 
+                    b.Property<string>("LegalFormCode")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("legal_form_code");
+
                     b.Property<string>("OfficialEmail")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -205,15 +457,30 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("official_phone");
 
+                    b.Property<string>("OtherLegalFormName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("other_legal_form_name");
+
                     b.Property<string>("PrimaryActivityCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("primary_activity_code");
 
+                    b.Property<string>("RegisteredActivitiesText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("registered_activities_text");
+
                     b.Property<string>("RegisteredAddress")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("registered_address");
+
+                    b.Property<decimal?>("RegisteredCapital")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("registered_capital");
 
                     b.Property<DateOnly?>("RegistrationDate")
                         .HasColumnType("date")
@@ -1003,11 +1270,529 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.ToTable("registration_processes", "user_management");
                 });
 
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyFoundationDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActionRequiredNotes")
+                        .HasColumnType("text")
+                        .HasColumnName("action_required_notes");
+
+                    b.Property<Guid?>("CommercialRegistrationDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commercial_registration_document_id");
+
+                    b.Property<DateOnly?>("CommercialRegistrationExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("commercial_registration_expiry_date");
+
+                    b.Property<string>("CommercialRegistrationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("commercial_registration_number");
+
+                    b.Property<string>("CompanyNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("company_name_ar");
+
+                    b.Property<string>("CompanyNameEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("company_name_en");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("CycleNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("cycle_number");
+
+                    b.Property<int>("DraftStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("draft_status");
+
+                    b.Property<int>("EditVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("edit_version");
+
+                    b.Property<Guid?>("LegalFormId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_form_id");
+
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_admin_id");
+
+                    b.Property<DateTimeOffset?>("SubmittedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at_utc");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tax_number");
+
+                    b.Property<Guid>("TransportCompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_company_profile_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommercialRegistrationDocumentId");
+
+                    b.HasIndex("DraftStatus")
+                        .HasDatabaseName("ix_company_foundation_drafts_status");
+
+                    b.HasIndex("LegalFormId");
+
+                    b.HasIndex("TransportCompanyProfileId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_single_open_company_foundation_draft")
+                        .HasFilter("draft_status IN (1, 2, 3)");
+
+                    b.ToTable("transport_company_foundation_drafts", "user_management", t =>
+                        {
+                            t.HasCheckConstraint("chk_company_foundation_draft_validity_consistency", "(draft_status IN (1, 3)) OR (draft_status IN (2, 4, 5) AND company_name_ar IS NOT NULL AND BTRIM(company_name_ar) <> '' AND legal_form_id IS NOT NULL AND commercial_registration_number IS NOT NULL AND BTRIM(commercial_registration_number) <> '' AND commercial_registration_expiry_date IS NOT NULL AND tax_number IS NOT NULL AND BTRIM(tax_number) <> '' AND commercial_registration_document_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveEffectiveVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_effective_version_id");
+
+                    b.Property<int>("ActivityKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("activity_kind");
+
+                    b.Property<int>("AuthorizationStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("authorization_status");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("IsCurrent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_current");
+
+                    b.Property<Guid?>("LatestApprovedVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("latest_approved_version_id");
+
+                    b.Property<string>("RevokedReason")
+                        .HasColumnType("text")
+                        .HasColumnName("revoked_reason");
+
+                    b.Property<string>("SuspendedReason")
+                        .HasColumnType("text")
+                        .HasColumnName("suspended_reason");
+
+                    b.Property<Guid>("TransportCompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_company_profile_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActiveEffectiveVersionId");
+
+                    b.HasIndex("AuthorizationStatus")
+                        .HasDatabaseName("ix_transport_company_licenses_status");
+
+                    b.HasIndex("LatestApprovedVersionId");
+
+                    b.HasIndex("TransportCompanyProfileId", "ActivityKind")
+                        .IsUnique()
+                        .HasDatabaseName("uq_single_current_activity_license")
+                        .HasFilter("is_current = true");
+
+                    b.ToTable("transport_company_licenses", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActionRequiredNotes")
+                        .HasColumnType("text")
+                        .HasColumnName("action_required_notes");
+
+                    b.Property<int>("ActivityKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("activity_kind");
+
+                    b.PrimitiveCollection<string[]>("AuthorizedGovernorates")
+                        .HasColumnType("text[]")
+                        .HasColumnName("authorized_governorates");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("CycleNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("cycle_number");
+
+                    b.Property<int>("DraftStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("draft_status");
+
+                    b.Property<int>("EditVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("edit_version");
+
+                    b.Property<DateOnly?>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<int?>("GeographicScopeType")
+                        .HasColumnType("integer")
+                        .HasColumnName("geographic_scope_type");
+
+                    b.Property<bool>("IsIndefinite")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_indefinite");
+
+                    b.Property<DateOnly?>("OfficialDocumentExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("official_document_expiry_date");
+
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_admin_id");
+
+                    b.Property<DateTimeOffset?>("SubmittedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at_utc");
+
+                    b.Property<Guid>("TransportCompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_company_profile_id");
+
+                    b.Property<Guid?>("TransportLicenseDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_license_document_id");
+
+                    b.Property<string>("TransportLicenseNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("transport_license_number");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DraftStatus")
+                        .HasDatabaseName("ix_company_license_drafts_status");
+
+                    b.HasIndex("TransportLicenseDocumentId");
+
+                    b.HasIndex("TransportCompanyProfileId", "ActivityKind")
+                        .IsUnique()
+                        .HasDatabaseName("uq_single_open_company_license_draft")
+                        .HasFilter("draft_status IN (1, 2, 3)");
+
+                    b.ToTable("transport_company_license_drafts", "user_management", t =>
+                        {
+                            t.HasCheckConstraint("chk_company_license_draft_validity_consistency", "(draft_status IN (1, 3)) OR (draft_status IN (2, 4, 5) AND transport_license_number IS NOT NULL AND BTRIM(transport_license_number) <> '' AND effective_from IS NOT NULL AND transport_license_document_id IS NOT NULL AND ((is_indefinite = false AND effective_to IS NOT NULL AND official_document_expiry_date IS NOT NULL AND effective_from <= effective_to AND effective_to <= official_document_expiry_date) OR (is_indefinite = true AND effective_to IS NULL AND official_document_expiry_date IS NULL)))");
+                        });
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseDraftDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("DocumentRole")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("document_role");
+
+                    b.Property<bool>("IsCurrentCertificate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_current_certificate");
+
+                    b.Property<Guid>("LicenseDraftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("license_draft_id");
+
+                    b.Property<string>("ReplacementReason")
+                        .HasColumnType("text")
+                        .HasColumnName("replacement_reason");
+
+                    b.Property<Guid?>("SupersededDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("superseded_document_id");
+
+                    b.Property<DateTimeOffset>("UploadedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("LicenseDraftId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_single_current_primary_certificate_per_draft")
+                        .HasFilter("document_role = 1 AND is_current_certificate = true");
+
+                    b.HasIndex("SupersededDocumentId");
+
+                    b.ToTable("transport_company_license_draft_documents", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("ActivityKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("activity_kind");
+
+                    b.Property<Guid>("ApprovedLicenseDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_license_document_id");
+
+                    b.PrimitiveCollection<string[]>("AuthorizedGovernorates")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("authorized_governorates");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<int>("GeographicScopeType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("geographic_scope_type");
+
+                    b.Property<bool>("IsCurrent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_current");
+
+                    b.Property<bool>("IsIndefinite")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_indefinite");
+
+                    b.Property<bool>("IsLegacyRecord")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_legacy_record");
+
+                    b.Property<DateOnly?>("OfficialDocumentExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("official_document_expiry_date");
+
+                    b.Property<Guid?>("SourceDraftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_draft_id");
+
+                    b.Property<Guid?>("SourceVerificationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_verification_request_id");
+
+                    b.Property<Guid>("TransportCompanyLicenseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_company_license_id");
+
+                    b.Property<Guid>("TransportCompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_company_profile_id");
+
+                    b.Property<string>("TransportLicenseNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("transport_license_number");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_number");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedLicenseDocumentId");
+
+                    b.HasIndex("SourceDraftId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_company_license_version_source_draft")
+                        .HasFilter("source_draft_id IS NOT NULL");
+
+                    b.HasIndex("SourceVerificationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_company_license_version_source_request")
+                        .HasFilter("source_verification_request_id IS NOT NULL");
+
+                    b.HasIndex("TransportCompanyProfileId");
+
+                    b.HasIndex("TransportCompanyLicenseId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_license_versions_license_version");
+
+                    b.ToTable("transport_company_license_versions", "user_management", t =>
+                        {
+                            t.HasCheckConstraint("chk_company_license_version_legacy_guard", "is_legacy_record = false OR (is_indefinite = false AND official_document_expiry_date IS NULL)");
+
+                            t.HasCheckConstraint("chk_company_license_version_validity_consistency", "effective_from IS NOT NULL AND ((is_indefinite = false AND effective_to IS NOT NULL AND effective_to >= effective_from AND (is_legacy_record = true OR (official_document_expiry_date IS NOT NULL AND effective_to <= official_document_expiry_date))) OR (is_indefinite = true AND is_legacy_record = false AND effective_to IS NULL AND official_document_expiry_date IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersionDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("DocumentRole")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("document_role");
+
+                    b.Property<DateTimeOffset>("FrozenAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("frozen_at_utc");
+
+                    b.Property<Guid>("LicenseVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("license_version_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("LicenseVersionId", "DocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_company_license_version_document");
+
+                    b.ToTable("transport_company_license_version_documents", "user_management");
+                });
+
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", b =>
                 {
                     b.Property<Guid>("UserProfileId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_profile_id");
+
+                    b.Property<int>("AccountVerificationStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("account_verification_status");
 
                     b.Property<string>("AuthorizedManagerName")
                         .HasMaxLength(200)
@@ -1019,6 +1804,16 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("commercial_registration_number");
 
+                    b.Property<string>("CompanyNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("company_name_ar");
+
+                    b.Property<string>("CompanyNameEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("company_name_en");
+
                     b.Property<DateOnly?>("FleetOperatorLicenseExpiryDate")
                         .HasColumnType("date")
                         .HasColumnName("fleet_operator_license_expiry_date");
@@ -1027,6 +1822,25 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("fleet_operator_license_number");
+
+                    b.Property<Guid?>("FoundationDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("foundation_document_id");
+
+                    b.Property<bool>("IsFoundationApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_foundation_approved");
+
+                    b.Property<Guid?>("LegalFormId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_form_id");
+
+                    b.PrimitiveCollection<int[]>("SelectedActivityKinds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("selected_activity_kinds");
 
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(50)
@@ -1037,9 +1851,426 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("UserProfileId");
 
+                    b.HasIndex("FoundationDocumentId");
+
+                    b.HasIndex("LegalFormId");
+
                     b.ToTable("transport_company_profiles", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportLicenseAuthorityAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActionType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("action_type");
+
+                    b.Property<Guid>("AdminUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_user_id");
+
+                    b.Property<string>("AfterStateJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("after_state_json");
+
+                    b.Property<string>("BeforeStateJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("before_state_json");
+
+                    b.Property<Guid>("IssuingAuthorityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issuing_authority_id");
+
+                    b.Property<string>("LegalReason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("legal_reason");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuingAuthorityId")
+                        .HasDatabaseName("ix_transport_license_authority_audit_logs_authority_id");
+
+                    b.ToTable("transport_license_authority_audit_logs", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportLicenseIssuingAuthority", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AllowedActivityKindsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("allowed_activity_kinds_json");
+
+                    b.Property<string>("AllowedGovernoratesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("allowed_governorates_json");
+
+                    b.Property<string>("AuthorityNameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("authority_name_ar");
+
+                    b.Property<string>("AuthorityNameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("authority_name_en");
+
+                    b.Property<string>("AuthorityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("authority_type");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("branch_name");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("GeographicScope")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("geographic_scope");
+
+                    b.Property<string>("GovernorateCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("governorate_code");
+
+                    b.Property<string>("LegalBasisReference")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("legal_basis_reference");
+
+                    b.Property<bool>("RequiresExtraVerification")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("requires_extra_verification");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_transport_license_authorities_code");
+
+                    b.ToTable("transport_license_issuing_authority_catalog", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeActivityAuthorization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActivityKind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("activity_kind");
+
+                    b.Property<Guid?>("ApprovedLicenseDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_license_document_id");
+
+                    b.Property<string>("AuthorizationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("NotApproved")
+                        .HasColumnName("authorization_status");
+
+                    b.Property<int>("ConcurrencyVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("concurrency_version");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CurrentApprovedVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_approved_version_id");
+
+                    b.Property<int>("CurrentVersionNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("current_version_number");
+
+                    b.Property<bool>("FoundationChangeReviewRecommended")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("foundation_change_review_recommended");
+
+                    b.Property<Guid?>("GovernanceAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("governance_admin_id");
+
+                    b.Property<string>("GovernanceReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("governance_reason");
+
+                    b.Property<DateTimeOffset?>("GovernanceUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("governance_updated_at_utc");
+
+                    b.Property<Guid?>("LastReviewedFoundationSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_reviewed_foundation_snapshot_id");
+
+                    b.Property<int?>("LastReviewedFoundationVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_reviewed_foundation_version");
+
+                    b.Property<DateOnly?>("LicenseExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_expiry_date");
+
+                    b.Property<Guid>("TransportOfficeProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_office_profile_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransportOfficeProfileId", "ActivityKind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_transport_office_activity_auth_profile_activity");
+
+                    b.ToTable("transport_office_activity_authorizations", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeActivityLicenseVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActivityAuthorizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_authorization_id");
+
+                    b.Property<DateTimeOffset>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<Guid>("ApprovedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_admin_id");
+
+                    b.Property<Guid>("ApprovedLicenseDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_license_document_id");
+
+                    b.Property<string>("CustomIssuingAuthorityName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("custom_issuing_authority_name");
+
+                    b.Property<Guid?>("IssuingAuthorityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issuing_authority_id");
+
+                    b.Property<Guid>("LastReviewedFoundationSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_reviewed_foundation_snapshot_id");
+
+                    b.Property<int>("LastReviewedFoundationVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_reviewed_foundation_version");
+
+                    b.Property<string>("LicenseBranchName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("license_branch_name");
+
+                    b.Property<DateOnly?>("LicenseExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_expiry_date");
+
+                    b.Property<string>("LicenseGovernorateCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("license_governorate_code");
+
+                    b.Property<DateOnly>("LicenseIssueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_issue_date");
+
+                    b.Property<Guid>("LicenseSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("license_snapshot_id");
+
+                    b.Property<string>("LicensedActivityText")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("licensed_activity_text");
+
+                    b.Property<string>("LicensedEntityName")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("licensed_entity_name");
+
+                    b.Property<Guid>("SubmittedAgainstFoundationSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_against_foundation_snapshot_id");
+
+                    b.Property<int>("SubmittedAgainstFoundationVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("submitted_against_foundation_version");
+
+                    b.Property<string>("TransportCategory")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("transport_category");
+
+                    b.Property<string>("TransportLicenseNumber")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("transport_license_number");
+
+                    b.Property<Guid>("VerificationRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verification_request_id");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_number");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityAuthorizationId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_transport_office_license_versions_auth_version");
+
+                    b.ToTable("transport_office_activity_license_versions", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeLicenseDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActivityKind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("activity_kind");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("DraftStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("Draft")
+                        .HasColumnName("draft_status");
+
+                    b.Property<int>("EditVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("edit_version");
+
+                    b.Property<DateTimeOffset?>("LastActivityAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_activity_at_utc");
+
+                    b.Property<string>("LicensePayload")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("license_payload");
+
+                    b.Property<Guid>("SubmissionCycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submission_cycle_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_profile_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserProfileId", "ActivityKind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_transport_office_license_drafts_profile_activity");
+
+                    b.ToTable("transport_office_license_drafts", "user_management");
                 });
 
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeProfile", b =>
@@ -1047,6 +2278,48 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.Property<Guid>("UserProfileId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_profile_id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<Guid?>("ApprovedAuthorizationDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_authorization_document_id");
+
+                    b.Property<Guid?>("ApprovedChamberCardDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_chamber_card_document_id");
+
+                    b.Property<Guid?>("ApprovedCommercialRegistryDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_commercial_registry_document_id");
+
+                    b.Property<Guid?>("ApprovedFormationDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_formation_document_id");
+
+                    b.Property<Guid?>("ApprovedFoundationSnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_foundation_snapshot_id");
+
+                    b.Property<string>("AuthorizationDocumentNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("authorization_document_number");
+
+                    b.Property<DateOnly?>("AuthorizationExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("authorization_expiry_date");
+
+                    b.Property<DateOnly?>("AuthorizationIssueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("authorization_issue_date");
+
+                    b.Property<string>("AuthorizationIssuingAuthority")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("authorization_issuing_authority");
 
                     b.Property<DateOnly?>("BrokerLicenseExpiryDate")
                         .HasColumnType("date")
@@ -1057,15 +2330,98 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("broker_license_number");
 
+                    b.Property<DateOnly?>("ChamberCardExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("chamber_card_expiry_date");
+
+                    b.Property<string>("ChamberIssuingAuthority")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("chamber_issuing_authority");
+
+                    b.Property<string>("ChamberMembershipNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("chamber_membership_number");
+
+                    b.Property<string>("CommercialIssuingOffice")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("commercial_issuing_office");
+
+                    b.Property<DateOnly?>("CommercialRegistrationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("commercial_registration_date");
+
                     b.Property<string>("CommercialRegistrationNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("commercial_registration_number");
 
+                    b.Property<DateOnly?>("CommercialRenewalOrExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("commercial_renewal_or_expiry_date");
+
+                    b.Property<string>("EntityLegalNature")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entity_legal_nature");
+
+                    b.Property<DateOnly?>("FormationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("formation_date");
+
+                    b.Property<string>("FormationDocumentNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("formation_document_number");
+
+                    b.Property<int>("FoundationVerifiedVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("foundation_verified_version");
+
+                    b.Property<bool>("IsFoundationApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_foundation_approved");
+
+                    b.Property<string>("LegalEntityName")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("legal_entity_name");
+
+                    b.Property<string>("LegalFormCode")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("legal_form_code");
+
                     b.Property<string>("OfficeManagerName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("office_manager_name");
+
+                    b.Property<string>("OtherLegalFormName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("other_legal_form_name");
+
+                    b.Property<string>("RegisteredCommercialActivitiesText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("registered_commercial_activities_text");
+
+                    b.Property<string>("RepresentationBasis")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("representation_basis");
+
+                    b.Property<string>("RepresentativeCapacity")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("representative_capacity");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -1167,6 +2523,30 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CommercialDraftStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("commercial_draft_status");
+
+                    b.Property<int>("CommercialEditVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("commercial_edit_version");
+
+                    b.Property<DateTimeOffset?>("CommercialLastActivityAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("commercial_last_activity_at_utc");
+
+                    b.Property<string>("CommercialPayload")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("commercial_payload");
+
+                    b.Property<DateTimeOffset?>("CommercialUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("commercial_updated_at_utc");
+
                     b.Property<string>("CommonIdentityPayload")
                         .HasColumnType("jsonb")
                         .HasColumnName("common_identity_payload");
@@ -1204,6 +2584,34 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_activity_at_utc");
 
+                    b.Property<string>("OfficeFoundationDraftStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("office_foundation_draft_status");
+
+                    b.Property<int>("OfficeFoundationEditVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("office_foundation_edit_version");
+
+                    b.Property<DateTimeOffset?>("OfficeFoundationLastActivityAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("office_foundation_last_activity_at_utc");
+
+                    b.Property<string>("OfficeFoundationPayload")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("office_foundation_payload");
+
+                    b.Property<Guid?>("OfficeFoundationSubmissionCycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("office_foundation_submission_cycle_id");
+
+                    b.Property<DateTimeOffset?>("OfficeFoundationUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("office_foundation_updated_at_utc");
+
                     b.Property<DateTimeOffset?>("ResumedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resumed_at_utc");
@@ -1227,6 +2635,60 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasDatabaseName("ix_user_profile_drafts_user_profile_id");
 
                     b.ToTable("user_profile_drafts", "user_management");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.VerificationDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<long>("FileSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_size_bytes");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<string>("Sha256Checksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256_checksum");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("storage_path");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId")
+                        .HasDatabaseName("ix_verification_documents_owner_user_id");
+
+                    b.HasIndex("Sha256Checksum")
+                        .HasDatabaseName("ix_verification_documents_sha256");
+
+                    b.ToTable("verification_documents", "user_management");
                 });
 
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.VerificationRequest", b =>
@@ -1361,7 +2823,7 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
 
                     b.ToTable("verification_requests", "user_management", t =>
                         {
-                            t.HasCheckConstraint("ck_verification_requests_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer')");
+                            t.HasCheckConstraint("ck_verification_requests_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer', 'IndividualMerchantCommercial', 'CompanyMerchantCommercial', 'TransportOfficeFoundation', 'TransportOfficeCargoOfficeLicense', 'TransportOfficeCargoAgencyLicense', 'TransportCompanyFoundation', 'TransportCompanyLicense')");
                         });
                 });
 
@@ -1413,7 +2875,7 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
 
                     b.ToTable("verification_snapshots", "user_management", t =>
                         {
-                            t.HasCheckConstraint("ck_verification_snapshots_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer')");
+                            t.HasCheckConstraint("ck_verification_snapshots_valid_draft_subject_type", "draft_subject_type IS NULL OR draft_subject_type IN ('PersonalIdentity', 'DriverLicense', 'VehicleIntegrated', 'VehicleTractor', 'VehicleTrailer', 'IndividualMerchantCommercial', 'CompanyMerchantCommercial', 'TransportOfficeFoundation', 'TransportOfficeCargoOfficeLicense', 'TransportOfficeCargoAgencyLicense', 'TransportCompanyFoundation', 'TransportCompanyLicense')");
                         });
                 });
 
@@ -1595,11 +3057,211 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                     b.Navigation("Process");
                 });
 
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyFoundationDraft", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.VerificationDocument", "CommercialRegistrationDocument")
+                        .WithMany()
+                        .HasForeignKey("CommercialRegistrationDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.CompanyLegalFormCatalog", "LegalForm")
+                        .WithMany()
+                        .HasForeignKey("LegalFormId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", "Profile")
+                        .WithMany("FoundationDrafts")
+                        .HasForeignKey("TransportCompanyProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CommercialRegistrationDocument");
+
+                    b.Navigation("LegalForm");
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicense", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersion", "ActiveEffectiveVersion")
+                        .WithMany()
+                        .HasForeignKey("ActiveEffectiveVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersion", "LatestApprovedVersion")
+                        .WithMany()
+                        .HasForeignKey("LatestApprovedVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_transport_company_licenses_transport_company_license_versi~1");
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", "Profile")
+                        .WithMany("Licenses")
+                        .HasForeignKey("TransportCompanyProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ActiveEffectiveVersion");
+
+                    b.Navigation("LatestApprovedVersion");
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseDraft", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", "Profile")
+                        .WithMany("LicenseDrafts")
+                        .HasForeignKey("TransportCompanyProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.VerificationDocument", "TransportLicenseDocument")
+                        .WithMany()
+                        .HasForeignKey("TransportLicenseDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Profile");
+
+                    b.Navigation("TransportLicenseDocument");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseDraftDocument", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.VerificationDocument", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseDraft", "Draft")
+                        .WithMany("DraftDocuments")
+                        .HasForeignKey("LicenseDraftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.VerificationDocument", "SupersededDocument")
+                        .WithMany()
+                        .HasForeignKey("SupersededDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_transport_company_license_draft_documents_verification_doc~1");
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Draft");
+
+                    b.Navigation("SupersededDocument");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersion", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.VerificationDocument", "ApprovedLicenseDocument")
+                        .WithMany()
+                        .HasForeignKey("ApprovedLicenseDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicense", "License")
+                        .WithMany("Versions")
+                        .HasForeignKey("TransportCompanyLicenseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("TransportCompanyProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovedLicenseDocument");
+
+                    b.Navigation("License");
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersionDocument", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.VerificationDocument", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersion", "Version")
+                        .WithMany("VersionDocuments")
+                        .HasForeignKey("LicenseVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Version");
+                });
+
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", b =>
                 {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.VerificationDocument", "FoundationDocument")
+                        .WithMany()
+                        .HasForeignKey("FoundationDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.CompanyLegalFormCatalog", "LegalForm")
+                        .WithMany()
+                        .HasForeignKey("LegalFormId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
                         .WithOne("TransportCompanyProfile")
                         .HasForeignKey("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", "UserProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FoundationDocument");
+
+                    b.Navigation("LegalForm");
+
+                    b.Navigation("UserProfile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportLicenseAuthorityAuditLog", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportLicenseIssuingAuthority", "IssuingAuthority")
+                        .WithMany("AuditLogs")
+                        .HasForeignKey("IssuingAuthorityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("IssuingAuthority");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeActivityAuthorization", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportOfficeProfile", "TransportOfficeProfile")
+                        .WithMany("ActivityAuthorizations")
+                        .HasForeignKey("TransportOfficeProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TransportOfficeProfile");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeActivityLicenseVersion", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.TransportOfficeActivityAuthorization", "ActivityAuthorization")
+                        .WithMany("Versions")
+                        .HasForeignKey("ActivityAuthorizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActivityAuthorization");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeLicenseDraft", b =>
+                {
+                    b.HasOne("Hamoola.UserManagement.Domain.Entities.UserProfile", "UserProfile")
+                        .WithMany()
+                        .HasForeignKey("UserProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1677,6 +3339,45 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.RegistrationProcess", b =>
                 {
                     b.Navigation("Operations");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicense", b =>
+                {
+                    b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseDraft", b =>
+                {
+                    b.Navigation("DraftDocuments");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyLicenseVersion", b =>
+                {
+                    b.Navigation("VersionDocuments");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportCompanyProfile", b =>
+                {
+                    b.Navigation("FoundationDrafts");
+
+                    b.Navigation("LicenseDrafts");
+
+                    b.Navigation("Licenses");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportLicenseIssuingAuthority", b =>
+                {
+                    b.Navigation("AuditLogs");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeActivityAuthorization", b =>
+                {
+                    b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.TransportOfficeProfile", b =>
+                {
+                    b.Navigation("ActivityAuthorizations");
                 });
 
             modelBuilder.Entity("Hamoola.UserManagement.Domain.Entities.UserProfile", b =>

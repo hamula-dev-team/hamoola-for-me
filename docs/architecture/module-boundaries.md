@@ -7,7 +7,7 @@
 1. **استقلالية البيانات:** لا يجوز لأي موديول الوصول المباشر إلى مخازن In-Memory أو الكيانات الداخلية أو قواعد بيانات موديول آخر.
 2. **التكامل عبر العقود (Contract-Based Integration):** يتم تبادل البيانات والتواصل بين الموديولات حصراً عبر واجهات وعقود محايدة معرّفة داخل `Hamoola.BuildingBlocks/Contracts/`.
 3. **منع التبعيات الدائرية:** لا يجوز لموديول أن يعتمد على موديول آخر بصورة دائرية أو مباشرة.
-4. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:** يخضع كل موديول للمعيار المعماري الموثق في [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) والذي يحدد مسؤوليات الطبقات الأربع (APIs, Application, Domain, Infrastructure) وتنظيم الميزات داخلها ونقطة الدخول `ModuleRegistration.cs`.
+4. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:** يخضع كل موديول للمعيار المعماري الموثق في [module-folder-structure-standard.md](module-folder-structure-standard.md) والذي يحدد مسؤوليات الطبقات الأربع (APIs, Application, Domain, Infrastructure) وتنظيم الميزات داخلها ونقطة الدخول `ModuleRegistration.cs`.
 
 ---
 

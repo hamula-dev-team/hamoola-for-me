@@ -80,6 +80,7 @@ public class PostgreSqlHamoolaWebApplicationFactory : WebApplicationFactory<Prog
     private static readonly string DefaultTestProvHmacKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
     private static readonly string DefaultTestRegHmacKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
     private static readonly string DefaultTestRegEncKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    private static readonly string DefaultTestDocPresignedHmacKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
     private readonly string _isolatedStoragePath = Path.Combine(
         Path.GetTempPath(),
@@ -126,7 +127,8 @@ public class PostgreSqlHamoolaWebApplicationFactory : WebApplicationFactory<Prog
             ["IdentitySecurity:ProvisioningHmacKey"] = DefaultTestProvHmacKey,
             ["RegistrationSecurity:HmacKey"] = DefaultTestRegHmacKey,
             ["RegistrationSecurity:EncryptionKey"] = DefaultTestRegEncKey,
-            ["RegistrationSecurity:KeyVersion"] = "test-reg-v1"
+            ["RegistrationSecurity:KeyVersion"] = "test-reg-v1",
+            ["DocumentSecurity:PresignedUrlHmacKey"] = DefaultTestDocPresignedHmacKey
         };
 
         // UseSetting runs BEFORE WebApplication.CreateBuilder(args) reads builder.Configuration in Program.cs

@@ -107,7 +107,6 @@ public sealed class PostgreSqlPersistenceIntegrationTests
                 UserName = testPhone,
                 PhoneNumber = testPhone,
                 PhoneNumberConfirmed = true,
-                IsEnabled = true,
                 CreatedAt = DateTime.UtcNow,
                 LockoutEnabled = true
             };
@@ -175,8 +174,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
                 Id = Guid.NewGuid(),
                 UserName = testPhone,
                 PhoneNumber = testPhone,
-                PhoneNumberConfirmed = true,
-                IsEnabled = true
+                PhoneNumberConfirmed = true
             };
             await userManager1.CreateAsync(user, password);
             userId = user.Id;
@@ -247,8 +245,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
                 Id = Guid.NewGuid(),
                 UserName = testPhone,
                 PhoneNumber = testPhone,
-                PhoneNumberConfirmed = true,
-                IsEnabled = true
+                PhoneNumberConfirmed = true
             };
             await userManager1.CreateAsync(user, password);
             userId = user.Id;
@@ -300,8 +297,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
                 Id = Guid.NewGuid(),
                 UserName = testPhone,
                 PhoneNumber = testPhone,
-                PhoneNumberConfirmed = true,
-                IsEnabled = true
+                PhoneNumberConfirmed = true
             };
             await userManager1.CreateAsync(user, password);
             userId = user.Id;
@@ -366,8 +362,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             Id = Guid.NewGuid(),
             UserName = testPhone,
             PhoneNumber = testPhone,
-            PhoneNumberConfirmed = true,
-            IsEnabled = true
+            PhoneNumberConfirmed = true
         };
         await userManager.CreateAsync(user, password);
         userId = user.Id;
@@ -411,8 +406,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
                 Id = Guid.NewGuid(),
                 UserName = testPhone,
                 PhoneNumber = testPhone,
-                PhoneNumberConfirmed = true,
-                IsEnabled = true
+                PhoneNumberConfirmed = true
             };
             var createResult = await userManager1.CreateAsync(user, password);
             Assert.True(createResult.Succeeded);
@@ -496,8 +490,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             Id = Guid.NewGuid(),
             UserName = freshPhone,
             PhoneNumber = freshPhone,
-            PhoneNumberConfirmed = true,
-            IsEnabled = true
+            PhoneNumberConfirmed = true
         };
         var createResult = await userManager.CreateAsync(freshUser, freshPassword);
         Assert.True(createResult.Succeeded);

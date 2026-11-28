@@ -11,13 +11,12 @@ public sealed class CommercialVerificationCoordinator(
     UserManagementDbContext dbContext,
     ILogger<CommercialVerificationCoordinator> logger) : ICommercialVerificationCoordinator
 {
-    private static readonly string[] CommercialDocumentTypes =
+    private static readonly string[] IndividualDocumentTypes =
     [
         "CommercialRegistryPdf",
         "CommercialRegistryFront",
         "CommercialRegistryBack",
-        "TaxCard",
-        "RepresentativeAuthorization"
+        "TaxCard"
     ];
 
     public async Task<PromotionExecutionResult> PromoteCommercialAsync(
@@ -139,6 +138,8 @@ public sealed class CommercialVerificationCoordinator(
                     company.CompanyLegalName = payload.CompanyLegalName;
                     company.TradeName = payload.TradeName;
                     company.LegalForm = payload.LegalForm;
+                    company.LegalFormCode = payload.LegalFormCode;
+                    company.OtherLegalFormName = payload.OtherLegalFormName;
                     company.CommercialRegistrationNumber = payload.CommercialRegistrationNumber;
                     company.TaxNumber = payload.TaxNumber;
                     company.PrimaryActivityCode = payload.PrimaryActivityCode;
@@ -147,7 +148,11 @@ public sealed class CommercialVerificationCoordinator(
                     company.RegistrationDate = payload.RegistrationDate;
                     company.RenewalOrExpiryDate = payload.RenewalOrExpiryDate;
                     company.Governorate = payload.Governorate;
+                    company.District = payload.District;
                     company.RegisteredAddress = payload.RegisteredAddress;
+                    company.CompanyPurpose = payload.CompanyPurpose;
+                    company.RegisteredActivitiesText = payload.RegisteredActivitiesText;
+                    company.RegisteredCapital = payload.RegisteredCapital;
                     company.OfficialEmail = payload.OfficialEmail;
                     company.OfficialPhone = payload.OfficialPhone;
                     company.BusinessDescription = payload.BusinessDescription;
@@ -167,13 +172,48 @@ public sealed class CommercialVerificationCoordinator(
                             company.Representative = rep;
                         }
 
-                        rep.FullName = payload.Representative.FullName ?? string.Empty;
-                        rep.IdentityDocumentType = payload.Representative.IdentityDocumentType ?? IdentityDocumentType.NationalId;
-                        rep.IdentityDocumentNumber = payload.Representative.IdentityDocumentNumber ?? string.Empty;
+                        var (approvedFullName, approvedDocType, approvedDocNumber) = ExtractApprovedIdentitySnapshot(profile);
+                        rep.FullName = approvedFullName;
+                        rep.IdentityDocumentType = approvedDocType;
+                        rep.IdentityDocumentNumber = approvedDocNumber;
+                        rep.ApprovedIdentitySnapshotId = profile.ApprovedIdentitySnapshotId;
+                        rep.ApprovedIdentityVersion = profile.OfficialIdentityVersion;
+
                         rep.RepresentativeCapacity = payload.Representative.RepresentativeCapacity ?? string.Empty;
+                        rep.RepresentationBasis = payload.Representative.RepresentationBasis;
+                        rep.DocumentNumber = payload.Representative.DocumentNumber;
+                        rep.IssuingAuthority = payload.Representative.IssuingAuthority;
+                        rep.IssueDate = payload.Representative.IssueDate;
+                        rep.ValidityStartDate = payload.Representative.ValidityStartDate;
+                        rep.ScopeOfPowers = payload.Representative.ScopeOfPowers;
                         rep.AuthorizationExpiryDate = payload.Representative.AuthorizationExpiryDate;
                         rep.IsIdentityApproved = profile.IsIdentityApproved;
+                        rep.RepresentativeStatus = profile.IsIdentityApproved
+                            ? RepresentativeStatus.Active
+                            : RepresentativeStatus.Pending;
+                        rep.SuspensionReason = null;
+                        rep.SuspendedByAdminId = null;
+                        rep.SuspendedAtUtc = null;
                         rep.UpdatedAtUtc = now;
+                    }
+
+                    if (payload.DraftSelectedActivityIds is { Count: > 0 } draftActivityIds)
+                    {
+                        var existingActivities = await dbContext.MerchantSelectedActivities
+                            .Where(x => x.UserProfileId == profile.Id)
+                            .ToListAsync(cancellationToken);
+                        dbContext.MerchantSelectedActivities.RemoveRange(existingActivities);
+
+                        foreach (var actId in draftActivityIds.Distinct())
+                        {
+                            dbContext.MerchantSelectedActivities.Add(new MerchantSelectedActivity
+                            {
+                                Id = Guid.NewGuid(),
+                                UserProfileId = profile.Id,
+                                ActivityCatalogId = actId,
+                                CreatedAtUtc = now
+                            });
+                        }
                     }
                 }
 
@@ -196,8 +236,16 @@ public sealed class CommercialVerificationCoordinator(
                 .FirstOrDefaultAsync(d => d.UserProfileId == profile.Id, cancellationToken);
             if (draft is not null)
             {
-                draft.DraftStatus = "Approved";
-                draft.UpdatedAtUtc = now;
+                if (request.DraftSubjectType == DraftSubjectType.CompanyMerchantCommercial)
+                {
+                    draft.CommercialDraftStatus = "Approved";
+                    draft.CommercialUpdatedAtUtc = now;
+                }
+                else
+                {
+                    draft.DraftStatus = "Approved";
+                    draft.UpdatedAtUtc = now;
+                }
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -289,9 +337,18 @@ public sealed class CommercialVerificationCoordinator(
                 vRequest.UpdatedAtUtc = now;
             }
 
-            draft.DraftStatus = "Draft";
-            draft.EditVersion++;
-            draft.UpdatedAtUtc = now;
+            if (request.DraftSubjectType == DraftSubjectType.CompanyMerchantCommercial)
+            {
+                draft.CommercialDraftStatus = "Draft";
+                draft.CommercialEditVersion++;
+                draft.CommercialUpdatedAtUtc = now;
+            }
+            else
+            {
+                draft.DraftStatus = "Draft";
+                draft.EditVersion++;
+                draft.UpdatedAtUtc = now;
+            }
 
             var rejectedDocReasons = request.RejectionReasons
                 .Where(r => r.RequiresReplacement && !string.IsNullOrWhiteSpace(r.TargetIdentifier))
@@ -299,9 +356,13 @@ public sealed class CommercialVerificationCoordinator(
 
             if (rejectedDocReasons.Count > 0)
             {
+                var docTypesToCheck = request.DraftSubjectType == DraftSubjectType.CompanyMerchantCommercial
+                    ? CompanyMerchantDocumentTypes.AllAllowed
+                    : (IReadOnlySet<string>)IndividualDocumentTypes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
                 var activeDocs = await dbContext.ProfileDocuments
                     .Where(d => d.UserProfileId == profile.Id &&
-                                CommercialDocumentTypes.Contains(d.DocumentType) &&
+                                docTypesToCheck.Contains(d.DocumentType) &&
                                 d.DocumentStatus != "Superseded")
                     .ToListAsync(cancellationToken);
 
@@ -328,6 +389,31 @@ public sealed class CommercialVerificationCoordinator(
                 false,
                 DraftReopenFailureReason.DatabaseError,
                 ex.Message);
+        }
+    }
+
+    private static (string FullName, IdentityDocumentType DocType, string DocNumber) ExtractApprovedIdentitySnapshot(UserProfile profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile.OfficialIdentityPayload))
+        {
+            return (profile.FullName, IdentityDocumentType.NationalId, string.Empty);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(profile.OfficialIdentityPayload);
+            var root = doc.RootElement;
+            var fullName = root.TryGetProperty("fullName", out var fn) && fn.ValueKind == JsonValueKind.String
+                ? fn.GetString() ?? profile.FullName
+                : profile.FullName;
+            var docNum = root.TryGetProperty("nationalId", out var nid) && nid.ValueKind == JsonValueKind.String
+                ? nid.GetString() ?? string.Empty
+                : string.Empty;
+            return (fullName, IdentityDocumentType.NationalId, docNum);
+        }
+        catch
+        {
+            return (profile.FullName, IdentityDocumentType.NationalId, string.Empty);
         }
     }
 }

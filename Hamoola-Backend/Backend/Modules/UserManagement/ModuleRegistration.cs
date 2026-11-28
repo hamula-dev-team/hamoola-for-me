@@ -28,7 +28,13 @@ public static class ModuleRegistration
         app.MapProfileApiEndpoints();
         app.MapDraftApiEndpoints();
         app.MapCommercialActivityEndpoints();
+        app.MapCompanyLegalFormEndpoints();
         app.MapCommercialMerchantDraftEndpoints();
+        app.MapTransportCompanyRegistrationEndpoints();
+        app.MapTransportCompanyFoundationEndpoints();
+        app.MapTransportCompanyLicenseEndpoints();
+        app.MapTransportCompanyDocumentEndpoints();
+        app.MapTransportCompanyEligibilityEndpoints();
         return app;
     }
 }

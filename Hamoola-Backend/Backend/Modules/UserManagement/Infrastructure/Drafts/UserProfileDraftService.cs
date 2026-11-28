@@ -434,8 +434,8 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
             }
         }
 
-        // 2. Specialized Payload Check for TransportOffice and TransportCompany (IndividualMerchant & CompanyMerchant use dedicated commercial draft)
-        if (profile.AccountType is UserAccountType.TransportOffice or UserAccountType.TransportCompany)
+        // 2. Specialized Payload Check for TransportCompany only (IndividualMerchant, CompanyMerchant, and TransportOffice use dedicated drafts)
+        if (profile.AccountType == UserAccountType.TransportCompany)
         {
             if (string.IsNullOrWhiteSpace(draft.SpecializedPayload))
             {
@@ -1263,10 +1263,6 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
 
     private static IReadOnlyList<string> GetRequiredDocumentTypes(UserProfile profile)
     {
-        if (profile.AccountType == UserAccountType.TransportOffice)
-            return ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf", "TransportAuthorityLicensePdf"];
-        if (profile.AccountType == UserAccountType.TransportCompany)
-            return ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie", "CommercialRegistryPdf", "TransportAuthorityLicensePdf"];
         return ["PersonalPhoto", "IdentityFront", "IdentityBack", "IdentitySelfie"];
     }
 

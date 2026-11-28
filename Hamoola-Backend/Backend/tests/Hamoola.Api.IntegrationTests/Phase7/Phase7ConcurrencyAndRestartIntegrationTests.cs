@@ -519,8 +519,7 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
                 Id = reviewer2Id,
                 UserName = reviewer2Phone,
                 PhoneNumber = reviewer2Phone,
-                PhoneNumberConfirmed = true,
-                IsEnabled = true
+                PhoneNumberConfirmed = true
             }, reviewer2Password);
             Assert.True(res.Succeeded);
         }

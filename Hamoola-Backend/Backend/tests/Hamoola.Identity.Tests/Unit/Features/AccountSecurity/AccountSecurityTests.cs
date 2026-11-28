@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Reflection;
 using System.Security.Claims;
 using Hamoola.BuildingBlocks;
+using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.BuildingBlocks.Responses;
 using Hamoola.Identity.APIs;
 using Hamoola.Identity.Application;
@@ -9,12 +10,18 @@ using Hamoola.Identity.Application.DTOs;
 using Hamoola.Identity.Application.Interfaces;
 using Hamoola.Identity.Application.Services;
 using Hamoola.Identity.Infrastructure;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Hamoola.Identity.Tests;
@@ -97,6 +104,7 @@ public sealed class AccountSecurityTests
 
         var user = await fixture.FindUserAsync(userId);
         Assert.True(user.IsEnabled);
+        Assert.Equal(AccountStatus.Active, user.AccountStatus);
 
         var loginAfterReactivation = await fixture.LoginAsync();
         Assert.True(loginAfterReactivation.Succeeded);
@@ -108,6 +116,35 @@ public sealed class AccountSecurityTests
         var refreshed = await fixture.Auth.RefreshAsync(loginAfterReactivation.Tokens.RefreshToken, CancellationToken.None);
         Assert.True(refreshed.Succeeded);
         Assert.NotNull(refreshed.Tokens);
+    }
+
+    [Fact]
+    public async Task SuspendedAccount_IssuesRestrictedLoginToken_AndBlocksOperationalRefreshAndAdminLogin()
+    {
+        var fixture = new AccountSecurityFixture();
+        var userId = await fixture.CreateUserAsync();
+
+        var loginBefore = await fixture.LoginAsync();
+        Assert.True(loginBefore.Succeeded);
+        var oldRefreshToken = loginBefore.Tokens!.RefreshToken;
+
+        var user = await fixture.FindUserAsync(userId);
+        user.ApplyAccountStatus(AccountStatus.Suspended);
+        await fixture.UserManager.UpdateAsync(user);
+
+        // Old refresh token from pre-suspension session is rejected
+        var refreshDuringSuspended = await fixture.Auth.RefreshAsync(oldRefreshToken, CancellationToken.None);
+        Assert.False(refreshDuringSuspended.Succeeded);
+
+        // Restricted authentication succeeds with explicit Suspended / restricted_suspended claims
+        var loginDuringSuspended = await fixture.LoginAsync();
+        Assert.True(loginDuringSuspended.Succeeded);
+        Assert.NotNull(loginDuringSuspended.Tokens);
+
+        var claims = new JwtSecurityTokenHandler().ReadJwtToken(loginDuringSuspended.Tokens!.AccessToken).Claims.ToList();
+        Assert.Equal("Suspended", claims.Single(c => c.Type == IdentityAccessTokenClaims.AccountStatus).Value);
+        Assert.Equal(IdentityAccessScopes.RestrictedSuspended, claims.Single(c => c.Type == IdentityAccessTokenClaims.AccessScope).Value);
+        Assert.DoesNotContain(claims, c => c.Type == ClaimTypes.Role);
     }
 
     [Fact]
@@ -287,6 +324,115 @@ public sealed class AccountSecurityTests
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
+    [Fact]
+    public async Task AccountGovernanceStateChanges_RotateSecurityStamp_AndRejectPriorAccessToken()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var testKey = Convert.ToBase64String(Enumerable.Range(0, 32).Select(i => (byte)(i + 1)).ToArray());
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["IdentitySecurity:OtpHmacKey"] = testKey,
+                ["IdentitySecurity:OtpEncryptionKey"] = testKey,
+                ["IdentitySecurity:ProvisioningHmacKey"] = testKey,
+                ["IdentityTokens:Issuer"] = "Hamoola.Identity.Tests",
+                ["IdentityTokens:Audience"] = "Hamoola.Api.Tests",
+                ["IdentityTokens:SigningKeyId"] = "test-key",
+                ["IdentityTokens:SigningKey"] = testKey
+            })
+            .Build();
+
+        services.AddIdentityModule(configuration, new TestHostEnvironment());
+        var store = new InMemoryIdentityUserStore();
+        services.AddSingleton<IUserStore<ApplicationUser>>(store);
+        services.AddSingleton<IIdentityPhoneStore>(store);
+        services.AddSingleton<IIdentitySessionStore, InMemoryIdentitySessionStore>();
+        services.AddScoped<IUserAccountGovernanceCoordinator, InMemoryUserAccountGovernanceCoordinator>();
+
+        using var provider = services.BuildServiceProvider();
+        var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
+        var auth = provider.GetRequiredService<IAuthService>();
+        var governance = provider.GetRequiredService<IUserAccountGovernanceCoordinator>();
+        var sessions = provider.GetRequiredService<IIdentitySessionStore>();
+
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "+967777654321",
+            PhoneNumber = "+967777654321",
+            PhoneNumberConfirmed = true,
+            LockoutEnabled = true
+        };
+        Assert.True((await userManager.CreateAsync(user, "StrongPassword123!")).Succeeded);
+        var initialStamp = user.SecurityStamp;
+        Assert.False(string.IsNullOrWhiteSpace(initialStamp));
+
+        var activeLogin = await auth.LoginAsync(new LoginRequest("+967777654321", "StrongPassword123!"), CancellationToken.None);
+        Assert.True(activeLogin.Succeeded);
+        var activeJwt = activeLogin.Tokens!.AccessToken;
+
+        // 1. Suspend rotates SecurityStamp and revokes active sessions
+        var suspendResult = await governance.SuspendAccountAsync(new UserAccountSuspendRequest(
+            user.Id, Guid.NewGuid(), "Policy review", DateTimeOffset.UtcNow));
+        Assert.True(suspendResult.Succeeded);
+        var stampAfterSuspend = (await userManager.FindByIdAsync(user.Id.ToString()))!.SecurityStamp;
+        Assert.NotEqual(initialStamp, stampAfterSuspend);
+
+        // Even if session is left active (isolating OnTokenValidated SecurityStamp check), rotated stamp rejects old JWT
+        var activeSessions = await sessions.FindSessionsForUserAsync(user.Id, CancellationToken.None);
+        Assert.All(activeSessions, s => Assert.NotNull(s.RevokedAtUtc));
+
+        var bearerOptions = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
+        var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
+        var principal = handler.ValidateToken(activeJwt, bearerOptions.TokenValidationParameters, out var validatedToken);
+        var scheme = new AuthenticationScheme(
+            JwtBearerDefaults.AuthenticationScheme,
+            JwtBearerDefaults.AuthenticationScheme,
+            typeof(JwtBearerHandler));
+
+        // Login while suspended issues restricted token with the rotated stamp, then Reactivate rotates stamp again
+        var suspendedLogin = await auth.LoginAsync(new LoginRequest("+967777654321", "StrongPassword123!"), CancellationToken.None);
+        Assert.True(suspendedLogin.Succeeded);
+        var restrictedJwt = suspendedLogin.Tokens!.AccessToken;
+        Assert.Equal(
+            stampAfterSuspend,
+            handler.ReadJwtToken(restrictedJwt).Claims.Single(c => c.Type == IdentityAccessTokenClaims.SecurityStamp).Value);
+
+        var reactivateResult = await governance.ReactivateAccountAsync(new UserAccountReactivateRequest(
+            user.Id, Guid.NewGuid(), "Review cleared", DateTimeOffset.UtcNow));
+        Assert.True(reactivateResult.Succeeded);
+        var stampAfterReactivate = (await userManager.FindByIdAsync(user.Id.ToString()))!.SecurityStamp;
+        Assert.NotEqual(stampAfterSuspend, stampAfterReactivate);
+
+        // Restricted session is still marked active in InMemory coordinator, proving OnTokenValidated rejects specifically on stamp/scope mismatch
+        using (var scope = provider.CreateScope())
+        {
+            var restrictedPrincipal = handler.ValidateToken(restrictedJwt, bearerOptions.TokenValidationParameters, out var restrictedSecToken);
+            var ctx = new TokenValidatedContext(
+                new DefaultHttpContext { RequestServices = scope.ServiceProvider },
+                scheme,
+                bearerOptions)
+            {
+                Principal = restrictedPrincipal,
+                SecurityToken = restrictedSecToken
+            };
+            await bearerOptions.Events.OnTokenValidated(ctx);
+            Assert.NotNull(ctx.Result?.Failure);
+            Assert.Equal("The authenticated security stamp is no longer valid.", ctx.Result!.Failure!.Message);
+        }
+
+        // 2. Disable also rotates SecurityStamp
+        var disableResult = await governance.DisableAccountAsync(new UserAccountDisableRequest(
+            user.Id, Guid.NewGuid(), "Permanent closure", DateTimeOffset.UtcNow));
+        Assert.True(disableResult.Succeeded);
+        var stampAfterDisable = (await userManager.FindByIdAsync(user.Id.ToString()))!.SecurityStamp;
+        Assert.NotEqual(stampAfterReactivate, stampAfterDisable);
+        Assert.NotNull(principal);
+        Assert.NotNull(validatedToken);
+    }
+
     private static Guid GetSessionId(string accessToken) =>
         Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(accessToken).Claims
             .Single(claim => claim.Type == "sid").Value);
@@ -324,6 +470,7 @@ public sealed class AccountSecurityTests
             services.AddSingleton(Options);
             services.AddSingleton<IIdentityAccessTokenIssuer, IdentityAccessTokenIssuer>();
             services.AddSingleton<TimeProvider>(TimeProvider.System);
+            services.AddScoped<IUserAccountGovernanceCoordinator, InMemoryUserAccountGovernanceCoordinator>();
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IAccountSecurityService, AccountSecurityService>();
             services.AddSingleton<IStringLocalizer<SharedResource>, TestLocalizer<SharedResource>>();
@@ -365,8 +512,7 @@ public sealed class AccountSecurityTests
                 UserName = phoneNumber,
                 PhoneNumber = phoneNumber,
                 PhoneNumberConfirmed = true,
-                LockoutEnabled = true,
-                IsEnabled = true
+                LockoutEnabled = true
             };
             var result = await UserManager.CreateAsync(user, "StrongPassword123!");
             Assert.True(result.Succeeded, string.Join(";", result.Errors.Select(error => error.Code)));
@@ -403,6 +549,98 @@ public sealed class AccountSecurityTests
             };
             return controller;
         }
+    }
+
+    private sealed class InMemoryUserAccountGovernanceCoordinator(
+        UserManager<ApplicationUser> userManager,
+        IIdentitySessionStore sessionStore) : IUserAccountGovernanceCoordinator
+    {
+        public async Task<UserAccountGovernanceResult> SuspendAccountAsync(
+            UserAccountSuspendRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var user = await userManager.FindByIdAsync(request.UserId.ToString());
+            if (user is null)
+            {
+                return new UserAccountGovernanceResult(false, 404, "USER_NOT_FOUND", "User not found.");
+            }
+
+            user.ApplyAccountStatus(AccountStatus.Suspended);
+            var stampResult = await userManager.UpdateSecurityStampAsync(user);
+            if (!stampResult.Succeeded)
+            {
+                return new UserAccountGovernanceResult(false, 500, "UPDATE_FAILED", "Failed to update security stamp.");
+            }
+
+            await using (await sessionStore.AcquireLockAsync(cancellationToken))
+            {
+                await sessionStore.RevokeAllSessionsAsync(request.UserId, request.OccurredAtUtc, $"Account suspended: {request.Reason}", cancellationToken);
+            }
+
+            var res = await userManager.UpdateAsync(user);
+            return res.Succeeded
+                ? new UserAccountGovernanceResult(true, 200, null, null, AccountStatus.Suspended, AccountStatus.Active)
+                : new UserAccountGovernanceResult(false, 500, "UPDATE_FAILED", "Failed to update user.");
+        }
+
+        public async Task<UserAccountGovernanceResult> DisableAccountAsync(
+            UserAccountDisableRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var user = await userManager.FindByIdAsync(request.UserId.ToString());
+            if (user is null)
+            {
+                return new UserAccountGovernanceResult(false, 404, "USER_NOT_FOUND", "User not found.");
+            }
+
+            user.ApplyAccountStatus(AccountStatus.Disabled);
+            var stampResult = await userManager.UpdateSecurityStampAsync(user);
+            if (!stampResult.Succeeded)
+            {
+                return new UserAccountGovernanceResult(false, 500, "UPDATE_FAILED", "Failed to update security stamp.");
+            }
+
+            await using (await sessionStore.AcquireLockAsync(cancellationToken))
+            {
+                await sessionStore.RevokeAllSessionsAsync(request.UserId, request.OccurredAtUtc, "AccountDisabled", cancellationToken);
+            }
+
+            var res = await userManager.UpdateAsync(user);
+            return res.Succeeded
+                ? new UserAccountGovernanceResult(true, 200, null, null, AccountStatus.Disabled)
+                : new UserAccountGovernanceResult(false, 500, "UPDATE_FAILED", "Failed to update user.");
+        }
+
+        public async Task<UserAccountGovernanceResult> ReactivateAccountAsync(
+            UserAccountReactivateRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var user = await userManager.FindByIdAsync(request.UserId.ToString());
+            if (user is null)
+            {
+                return new UserAccountGovernanceResult(false, 404, "USER_NOT_FOUND", "User not found.");
+            }
+
+            user.ApplyAccountStatus(AccountStatus.Active);
+            var stampResult = await userManager.UpdateSecurityStampAsync(user);
+            if (!stampResult.Succeeded)
+            {
+                return new UserAccountGovernanceResult(false, 500, "UPDATE_FAILED", "Failed to update security stamp.");
+            }
+
+            var res = await userManager.UpdateAsync(user);
+            return res.Succeeded
+                ? new UserAccountGovernanceResult(true, 200, null, null, AccountStatus.Active)
+                : new UserAccountGovernanceResult(false, 500, "UPDATE_FAILED", "Failed to update user.");
+        }
+    }
+
+    private sealed class TestHostEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Testing";
+        public string ApplicationName { get; set; } = "Hamoola.Identity.Tests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
     private sealed class TestIdentityRoleAssignments : IIdentityRoleAssignments

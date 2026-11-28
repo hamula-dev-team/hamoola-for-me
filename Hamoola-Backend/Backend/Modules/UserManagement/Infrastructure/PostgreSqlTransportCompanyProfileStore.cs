@@ -19,8 +19,15 @@ public sealed class PostgreSqlTransportCompanyProfileStore(IServiceScopeFactory 
 
         return new TransportCompanyProfile(entity.UserProfileId)
         {
+            LegalFormId = entity.LegalFormId,
+            CompanyNameAr = entity.CompanyNameAr,
+            CompanyNameEn = entity.CompanyNameEn,
             CommercialRegistrationNumber = entity.CommercialRegistrationNumber,
             TaxNumber = entity.TaxNumber,
+            FoundationDocumentId = entity.FoundationDocumentId,
+            IsFoundationApproved = entity.IsFoundationApproved,
+            AccountVerificationStatus = entity.AccountVerificationStatus,
+            SelectedActivityKinds = entity.SelectedActivityKinds,
             FleetOperatorLicenseNumber = entity.FleetOperatorLicenseNumber,
             FleetOperatorLicenseExpiryDate = entity.FleetOperatorLicenseExpiryDate,
             AuthorizedManagerName = entity.AuthorizedManagerName,

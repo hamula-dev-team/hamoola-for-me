@@ -6,6 +6,8 @@ public sealed class CompanyMerchantProfile
     public string? CompanyLegalName { get; set; }
     public string? TradeName { get; set; }
     public string? LegalForm { get; set; }
+    public string? LegalFormCode { get; set; }
+    public string? OtherLegalFormName { get; set; }
     public string? CommercialRegistrationNumber { get; set; }
     public string? TaxNumber { get; set; }
     public string? PrimaryActivityCode { get; set; }
@@ -14,7 +16,11 @@ public sealed class CompanyMerchantProfile
     public DateOnly? RegistrationDate { get; set; }
     public DateOnly? RenewalOrExpiryDate { get; set; }
     public string? Governorate { get; set; }
+    public string? District { get; set; }
     public string? RegisteredAddress { get; set; }
+    public string? CompanyPurpose { get; set; }
+    public string? RegisteredActivitiesText { get; set; }
+    public decimal? RegisteredCapital { get; set; }
     public string? OfficialEmail { get; set; }
     public string? OfficialPhone { get; set; }
     public string? BusinessDescription { get; set; }

@@ -118,7 +118,7 @@ sequenceDiagram
 5. **شركة النقل (`TransportCompany`):** طلبات توثيق الشركات المشغلة للأساطيل (سجل تجاري رئيسي، ترخيص نقل بضائع ثقيل وفق `AD-024`).
 
 > [!IMPORTANT]
-> **إلغاء الازدواجية:** يُحظر تماماً في هذا الطابور استخدام القيمة القديمة `ServiceRequester` أو الحقل الملغى `RequesterProfileType`؛ ويتم تصنيف وفلترة وعرض الحالات حصراً عبر قيم `AccountType` الخمس المعتمدة.
+> **إلغاء الازدواجية:** يُحظر تماماً في هذا الطابور استخدام القيمة القديمة `ServiceRequester` أو الحقل الملغى `RequesterProfileType`؛ ويتم تصنيف وفلترة وعرض الحالات حصراً عبر قيم `AccountType` المعتمدة. *(تحديث `AD-031`: توسّعت القيم لاحقاً من التصنيف الخماسي `Individual`/`Commercial` في `AD-027` إلى التصنيف السداسي المعتمد في الكود: `Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice`, `TransportCompany`).*
 
 ---
 

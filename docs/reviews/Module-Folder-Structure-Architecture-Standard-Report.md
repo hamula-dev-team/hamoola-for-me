@@ -4,7 +4,7 @@
 **الصفة الهندسية:** Software Architect & Lead Backend Engineer (`$engineering-partner`)  
 **النطاق:** كامل موديولات الباك إند (`Hamoola.Identity`, `Hamoola.UserManagement`, `Hamoola.Administration`، والموديولات المستقبلية)  
 **المستودع:** `HamoolaProject` (مع تحديث Subtree في `hamula-backend`)  
-**المرجع الرسمي:** [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md)  
+**المرجع الرسمي:** [module-folder-structure-standard.md](../architecture/module-folder-structure-standard.md)  
 
 ---
 
@@ -211,9 +211,9 @@ tests/
 
 ## 8. فهرس الوثائق المحدثة
 
-1. [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) — المعيار المعماري الرسمي المعتمد.
-2. [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) — حدود الموديولات والتكامل البيني.
-3. [AGENTS.md](file:///d:/None/HamoolaProject/AGENTS.md) — ميثاق الوكلاء والسياسات الموحدة.
-4. [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) — دليل المساهمة المحدث.
-5. [agent-development-guide.md](file:///d:/None/HamoolaProject/docs/ai/agent-development-guide.md) — دليل تنسيق وعمل الوكلاء.
-6. [Module-Folder-Structure-Architecture-Standard-Report.md](file:///d:/None/HamoolaProject/docs/reviews/Module-Folder-Structure-Architecture-Standard-Report.md) — هذا التقرير الشامل.
+1. [module-folder-structure-standard.md](../architecture/module-folder-structure-standard.md) — المعيار المعماري الرسمي المعتمد.
+2. [module-boundaries.md](../architecture/module-boundaries.md) — حدود الموديولات والتكامل البيني.
+3. [AGENTS.md](../../AGENTS.md) — ميثاق الوكلاء والسياسات الموحدة.
+4. [CONTRIBUTING.md](../../CONTRIBUTING.md) — دليل المساهمة المحدث.
+5. [agent-development-guide.md](../ai/agent-development-guide.md) — دليل تنسيق وعمل الوكلاء.
+6. [Module-Folder-Structure-Architecture-Standard-Report.md](Module-Folder-Structure-Architecture-Standard-Report.md) — هذا التقرير الشامل.

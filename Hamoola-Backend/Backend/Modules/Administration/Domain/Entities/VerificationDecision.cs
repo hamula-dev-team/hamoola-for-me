@@ -18,6 +18,14 @@ public sealed class VerificationDecision
     public DateTimeOffset? NextRetryAtUtc { get; set; }
     public bool IsExhausted { get; set; } = false;
 
+    public string? LeaseOwner { get; set; }
+    public Guid? LeaseToken { get; set; }
+    public DateTimeOffset? LeaseExpiresAtUtc { get; set; }
+    public DateTimeOffset? LastAttemptAtUtc { get; set; }
+    public Guid? TargetDraftId { get; set; }
+    public string? TargetActivityKind { get; set; }
+    public uint xmin { get; set; }
+
     public VerificationCase? Case { get; set; }
     public ICollection<RejectionReasonItem> RejectionReasons { get; set; } = [];
 }

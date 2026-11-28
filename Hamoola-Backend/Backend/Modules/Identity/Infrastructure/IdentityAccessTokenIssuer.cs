@@ -12,7 +12,10 @@ public sealed class IdentityAccessTokenIssuer(IdentityTokenOptions options) : II
         Guid userId,
         Guid sessionId,
         DateTimeOffset issuedAtUtc,
-        IReadOnlyCollection<string>? roles = null)
+        IReadOnlyCollection<string>? roles = null,
+        string? securityStamp = null,
+        string? accountStatus = null,
+        string? accessScope = null)
     {
         var tokenId = Guid.NewGuid().ToString("N");
         var expiresAtUtc = issuedAtUtc + IdentityTokenOptions.AccessTokenLifetime;
@@ -24,6 +27,18 @@ public sealed class IdentityAccessTokenIssuer(IdentityTokenOptions options) : II
                 issuedAtUtc.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
             new Claim("sid", sessionId.ToString("D"))
         };
+        if (!string.IsNullOrWhiteSpace(securityStamp))
+        {
+            claims.Add(new Claim(IdentityAccessTokenClaims.SecurityStamp, securityStamp));
+        }
+        if (!string.IsNullOrWhiteSpace(accountStatus))
+        {
+            claims.Add(new Claim(IdentityAccessTokenClaims.AccountStatus, accountStatus));
+        }
+        if (!string.IsNullOrWhiteSpace(accessScope))
+        {
+            claims.Add(new Claim(IdentityAccessTokenClaims.AccessScope, accessScope));
+        }
         if (roles is not null)
         {
             claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));

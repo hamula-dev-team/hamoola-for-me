@@ -30,8 +30,19 @@ public sealed class AccountSecurityController(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DisableAccountRequest? request,
         CancellationToken cancellationToken)
     {
+        var actorId = Guid.TryParse(User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedActorId) ? parsedActorId : (Guid?)null;
+        var actorRole = User.FindFirstValue(ClaimTypes.Role) ?? "Administrator";
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "internal";
+        var correlationId = HttpContext?.TraceIdentifier ?? Guid.NewGuid().ToString("N");
         var reason = !string.IsNullOrWhiteSpace(request?.Reason) ? request.Reason : "AccountDisabled";
-        var succeeded = await accountSecurityService.DisableAccountAsync(userId, reason, cancellationToken);
+        var succeeded = await accountSecurityService.DisableAccountAsync(
+            userId,
+            reason,
+            actorId,
+            actorRole,
+            ipAddress,
+            correlationId,
+            cancellationToken);
         if (!succeeded)
         {
             return NotFound(ApiResponse<object>.Fail(localizer["Auth_AccountNotFound"].Value));
@@ -52,7 +63,18 @@ public sealed class AccountSecurityController(
         [FromRoute] Guid userId,
         CancellationToken cancellationToken)
     {
-        var succeeded = await accountSecurityService.ReactivateAccountAsync(userId, cancellationToken);
+        var actorId = Guid.TryParse(User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedActorId) ? parsedActorId : (Guid?)null;
+        var actorRole = User.FindFirstValue(ClaimTypes.Role) ?? "Administrator";
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "internal";
+        var correlationId = HttpContext?.TraceIdentifier ?? Guid.NewGuid().ToString("N");
+        var succeeded = await accountSecurityService.ReactivateAccountAsync(
+            userId,
+            "AccountReactivated",
+            actorId,
+            actorRole,
+            ipAddress,
+            correlationId,
+            cancellationToken);
         if (!succeeded)
         {
             return NotFound(ApiResponse<object>.Fail(localizer["Auth_AccountNotFound"].Value));

@@ -78,6 +78,19 @@ public interface IRefreshTokenOperationTracker
     void Complete(string tokenHashKey);
 }
 
+public static class IdentityAccessTokenClaims
+{
+    public const string SecurityStamp = "sstamp";
+    public const string AccountStatus = "account_status";
+    public const string AccessScope = "access_scope";
+}
+
+public static class IdentityAccessScopes
+{
+    public const string Full = "full";
+    public const string RestrictedSuspended = "restricted_suspended";
+}
+
 public sealed record IdentityAccessToken(string Value, DateTimeOffset ExpiresAtUtc, string TokenId);
 
 public interface IIdentityAccessTokenIssuer
@@ -86,7 +99,10 @@ public interface IIdentityAccessTokenIssuer
         Guid userId,
         Guid sessionId,
         DateTimeOffset issuedAtUtc,
-        IReadOnlyCollection<string>? roles = null);
+        IReadOnlyCollection<string>? roles = null,
+        string? securityStamp = null,
+        string? accountStatus = null,
+        string? accessScope = null);
 }
 
 public interface IIdentityRoleAssignments
@@ -145,7 +161,31 @@ public sealed record IdentitySessionView(
 public sealed record IdentityCurrentUserView(
     Guid UserId,
     bool IsEnabled,
-    bool PhoneNumberConfirmed);
+    bool PhoneNumberConfirmed,
+    Hamoola.BuildingBlocks.Contracts.Governance.AccountStatus AccountStatus = Hamoola.BuildingBlocks.Contracts.Governance.AccountStatus.Active,
+    bool IsRestrictedAccess = false);
+
+public sealed record SuspendedAccountStatusView(
+    Guid UserId,
+    Hamoola.BuildingBlocks.Contracts.Governance.AccountStatus AccountStatus,
+    string Reason,
+    DateTimeOffset? SuspendedAtUtc,
+    string SupportChannel,
+    string SupportReference);
+
+public sealed record SubmitSuspensionAppealRequest(
+    [Required(ErrorMessage = "Validation_Required")]
+    [MaxLength(1500)]
+    string Message,
+    [MaxLength(32)]
+    string? ContactPhone = null);
+
+public sealed record SuspensionAppealSubmissionView(
+    Guid AppealReferenceId,
+    Guid UserId,
+    DateTimeOffset SubmittedAtUtc,
+    string SupportChannel,
+    string Status);
 
 public sealed record RefreshTokenRequest(
     [Required(ErrorMessage = "Validation_Required")]
