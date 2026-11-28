@@ -6,7 +6,6 @@ import 'package:flutter_application/core/database/daos/cargo_dao.dart';
 import 'package:flutter_application/core/database/daos/order_dao.dart';
 import 'package:flutter_application/core/database/daos/wallet_dao.dart';
 import 'package:flutter_application/core/database/daos/trip_dao.dart';
-import 'package:flutter_application/core/database/database_seeder.dart';
 import 'package:flutter_application/features/auth/domain/models/auth_user.dart';
 import 'package:flutter_application/features/merchant/domain/models/cargo_card_item.dart';
 import 'package:flutter_application/features/merchant/domain/models/merchant_order.dart';
@@ -44,56 +43,18 @@ void main() {
     });
 
     test(
-      'Scenario 1: Database Seeding populates all demo datasets on fresh install',
+      'fresh database starts without seeded users or business data',
       () async {
-        final seeder = DatabaseSeeder(db: appDb);
-        await seeder.seedIfEmpty();
-
-        // 1. Verify Users (Client, Merchant & Driver)
-        final usersCount = await userDao.getUsersCount();
-        expect(usersCount, greaterThanOrEqualTo(3));
-        final clientUser = await userDao.getUserByPhone('777123456');
-        expect(clientUser, isNotNull);
-        expect(clientUser!.role, AuthUserRole.client);
-
-        final merchantUser = await userDao.getUserByPhone('771234567');
-        expect(merchantUser, isNotNull);
-        expect(merchantUser!.role, AuthUserRole.merchant);
-
-        final driverUser = await userDao.getUserByPhone('772345678');
-        expect(driverUser, isNotNull);
-        expect(driverUser!.role, AuthUserRole.driver);
-
-        // 2. Verify Cargos
-        final cargos = await cargoDao.getAllCargos();
-        expect(cargos.length, greaterThanOrEqualTo(3));
-
-        // 3. Verify Orders
-        final orders = await orderDao.getAllOrders();
-        expect(orders.length, greaterThanOrEqualTo(3));
-
-        // 4. Verify Wallet States
-        final clientWallet = await walletDao.getRoleWalletState(
-          AuthUserRole.client,
+        expect(await userDao.getUsersCount(), 0);
+        expect(await cargoDao.getAllCargos(), isEmpty);
+        expect(await orderDao.getAllOrders(), isEmpty);
+        expect(await walletDao.getRoleWalletState(AuthUserRole.client), isNull);
+        expect(
+          await walletDao.getRoleWalletState(AuthUserRole.merchant),
+          isNull,
         );
-        expect(clientWallet, isNotNull);
-        expect(clientWallet!.balance, 15000.0);
-
-        final merchantWallet = await walletDao.getRoleWalletState(
-          AuthUserRole.merchant,
-        );
-        expect(merchantWallet, isNotNull);
-        expect(merchantWallet!.balance, MerchantWalletData.demoWallet.balance);
-
-        final driverWallet = await walletDao.getRoleWalletState(
-          AuthUserRole.driver,
-        );
-        expect(driverWallet, isNotNull);
-        expect(driverWallet!.balance, 25000.0);
-
-        // 5. Verify Driver Trips
-        final driverTrips = await tripDao.getAllDriverTrips();
-        expect(driverTrips.length, greaterThanOrEqualTo(2));
+        expect(await walletDao.getRoleWalletState(AuthUserRole.driver), isNull);
+        expect(await tripDao.getAllDriverTrips(), isEmpty);
       },
     );
 

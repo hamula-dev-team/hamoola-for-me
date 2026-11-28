@@ -1,29 +1,23 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
+import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_dimensions.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/data/repositories/profile_repository.dart';
 import '../../../auth/domain/models/auth_simulation_store.dart';
 import '../../../auth/domain/models/auth_user.dart';
+import '../../../auth/presentation/widgets/clarification_banner_widget.dart';
 import '../../domain/models/merchant_order.dart';
 import '../../domain/models/merchant_profile.dart';
-import '../widgets/merchant_attention_card.dart';
+import '../../domain/models/merchant_simulation_store.dart';
 import '../widgets/merchant_bottom_nav_bar.dart';
 import '../widgets/merchant_drawer.dart';
 import '../widgets/merchant_order_card.dart';
 import '../widgets/merchant_stat_card.dart';
 
-/// Redesigned Merchant Home Screen matching Image 3:
-/// - Top Greeting Header with Notification Bell & Chat Support icons, merchant profile avatar & name
-/// - Dynamic Freight Hero Banner Carousel with 4 auto-rotating slides and pagination dots
-/// - "الخدمات الرئيسية" Section with pastel cards (إنشاء طلب نقل, عرض السائقين, حمولاتي, طلباتي)
-/// - "ملخص نشاطك" Activity Summary Section
-/// - Floating In-Screen Quick Actions Dark Card toggled by center (+) button turning to (X)
-/// - RTL Bottom Navigation Bar with (الرئيسية, الخريطة, (+)/(X), طلباتي, حسابي)
 class MerchantHomeScreen extends StatefulWidget {
   final VoidCallback? onCreateOrder;
   final VoidCallback? onOrders;
@@ -41,7 +35,7 @@ class MerchantHomeScreen extends StatefulWidget {
   final ValueChanged<String>? onOrderDetails;
   final ValueChanged<String>? onReviewOffers;
 
-  final bool isVerified;
+  final bool? isVerified;
   final AccountVerificationStatus? verificationStatus;
 
   const MerchantHomeScreen({
@@ -61,7 +55,7 @@ class MerchantHomeScreen extends StatefulWidget {
     this.onSwitchToDriver,
     this.onOrderDetails,
     this.onReviewOffers,
-    this.isVerified = true,
+    this.isVerified,
     this.verificationStatus,
   });
 
@@ -74,13 +68,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
   MerchantNavTab _currentTab = MerchantNavTab.home;
   bool _isQuickActionsOpen = false;
 
-  final List<MerchantOrder> _orders = MerchantOrder.demoOrders;
-  final List<MerchantAttentionItem> _attentionItems =
-      MerchantAttentionItem.demoItems;
-
-  late final PageController _bannerController;
-  Timer? _bannerTimer;
-  int _currentBannerIndex = 0;
+  List<MerchantOrder> get _orders => MerchantSimulationStore.instance.orders;
 
   AuthUser get _currentMerchantUser {
     final store = AuthSimulationStore.instance;
@@ -91,17 +79,13 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
     return store.users.firstWhere(
       (u) => u.role == AuthUserRole.merchant,
       orElse: () => AuthUser(
-        id: 'USR-MERCHANT-01',
-        name: MerchantProfile.instance.contactName,
-        phone: MerchantProfile.instance.phoneNumber,
-        password: 'password123',
-        createdAt: DateTime(2025, 1, 1),
+        id: '',
+        name: '',
+        phone: '',
+        password: '',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(0),
         role: AuthUserRole.merchant,
-        verificationStatus:
-            widget.verificationStatus ??
-            (widget.isVerified
-                ? AccountVerificationStatus.verified
-                : AccountVerificationStatus.unverified),
+        verificationStatus: AccountVerificationStatus.unverified,
       ),
     );
   }
@@ -110,8 +94,10 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
     if (widget.verificationStatus != null) {
       return widget.verificationStatus!;
     }
-    if (!widget.isVerified) {
-      return AccountVerificationStatus.unverified;
+    if (widget.isVerified != null) {
+      return widget.isVerified!
+          ? AccountVerificationStatus.verified
+          : AccountVerificationStatus.unverified;
     }
     return _currentMerchantUser.verificationStatus;
   }
@@ -136,49 +122,124 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
   }
 
   String _getEnterpriseDisplayName(String name) {
-    if (name.contains('مؤسسة النور')) {
-      return 'مؤسسة النور';
-    }
     if (name.trim().isNotEmpty) {
       return name.split(' للتجارة').first.trim();
     }
-    return 'مؤسسة النور';
+    return '';
   }
 
   @override
   void initState() {
     super.initState();
-    _bannerController = PageController();
-    _startBannerTimer();
     MerchantProfile.instance.addListener(_handleStoreChanged);
     AuthSimulationStore.instance.addListener(_handleStoreChanged);
+    _loadLiveProfile();
+  }
+
+  Future<void> _loadLiveProfile() async {
+    try {
+      final hasSession = await SecureTokenStorage.instance.hasValidSession();
+      if (!hasSession) return;
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
+      );
+      if (profile == null) return;
+      AuthRepository.instance.syncStoreFromProfile(profile);
+      final businessName = profile.commercialRequester?.businessName?.trim();
+      MerchantProfile.instance.updateProfile(
+        companyName: businessName,
+        contactName: profile.fullName,
+        isVerified: profile.verification.isApproved,
+      );
+    } catch (_) {}
   }
 
   void _handleStoreChanged() {
     if (mounted) setState(() {});
   }
 
-  void _startBannerTimer() {
-    _bannerTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (!mounted) return;
-      if (_bannerController.hasClients) {
-        final nextIndex = (_currentBannerIndex + 1) % _heroBanners.length;
-        _bannerController.animateToPage(
-          nextIndex,
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeInOutCubic,
-        );
-      }
-    });
-  }
-
   @override
   void dispose() {
-    _bannerTimer?.cancel();
-    _bannerController.dispose();
     MerchantProfile.instance.removeListener(_handleStoreChanged);
     AuthSimulationStore.instance.removeListener(_handleStoreChanged);
     super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final profile = MerchantProfile.instance;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: isDark
+            ? AppColors.navyDark
+            : AppColors.backgroundLight,
+        drawer: MerchantDrawer(
+          merchantName: _effectiveOwnerName,
+          companyName: _effectiveEnterpriseName,
+          onProfile: widget.onAccount,
+          onCargos: widget.onCargos,
+          onMap: widget.onMap,
+          onWallet: widget.onWallet,
+          onServicePoints: widget.onServicePoints,
+          onSupport: widget.onSupport,
+          onSettings: widget.onSettings,
+          onLogout: widget.onLogout,
+          onSwitchToDriver: widget.onSwitchToDriver,
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.compactMax,
+              ),
+              child: Column(
+                children: [
+                  _buildHeader(isDark, profile),
+                  if (_effectiveStatus == AccountVerificationStatus.unverified)
+                    _buildVerificationNoticeBanner(isDark),
+                  if (_effectiveStatus ==
+                      AccountVerificationStatus.pendingReview)
+                    _buildPendingReviewBanner(isDark),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildMainServicesSection(isDark),
+                          const SizedBox(height: 20),
+                          _buildActivitySummarySection(isDark),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isQuickActionsOpen)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: _buildQuickActionsFloatingCard(isDark),
+              ),
+            MerchantBottomNavBar(
+              currentTab: _currentTab,
+              onTabSelected: _handleTabSelected,
+              onFabPressed: _toggleQuickActions,
+              isQuickActionsOpen: _isQuickActionsOpen,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _handleTabSelected(MerchantNavTab tab) {
@@ -217,7 +278,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
 
   void _handleOffersAction() {
     if (_effectiveStatus == AccountVerificationStatus.verified) {
-      widget.onReviewOffers?.call('REQ-1024');
+      widget.onOrders?.call();
     } else if (_effectiveStatus == AccountVerificationStatus.pendingReview) {
       _showPendingReviewModal(actionName: AppStrings.myOffersQuick);
     } else {
@@ -529,22 +590,22 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
                   ),
                   _buildReviewItem(
                     'رقم السجل التجاري:',
-                    data?.crNumber ?? '10294812',
+                    data?.crNumber ?? 'غير مسجل',
                     Icons.badge_outlined,
                   ),
                   _buildReviewItem(
                     'نوع النشاط:',
-                    data?.businessType ?? 'استيراد وتصدير وتجارة عامة',
+                    data?.businessType ?? 'غير مسجل',
                     Icons.category_outlined,
                   ),
                   _buildReviewItem(
                     'جهة إصدار السجل:',
-                    data?.crIssuer ?? 'وزارة الصناعة والتجارة',
+                    data?.crIssuer ?? 'غير مسجل',
                     Icons.account_balance_outlined,
                   ),
                   _buildReviewItem(
                     'العنوان والمقر:',
-                    data?.address ?? 'صنعاء - شارع الستين الجنوبي',
+                    data?.address ?? 'غير مسجل',
                     Icons.location_on_outlined,
                   ),
                   const SizedBox(height: 14),
@@ -572,39 +633,6 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    height: 44,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        AuthSimulationStore.instance
-                            .simulateApproveMerchantVerification(
-                              _currentMerchantUser.id,
-                            );
-                        setState(() {});
-                      },
-                      icon: const Icon(
-                        Icons.check_circle_outline_rounded,
-                        size: 18,
-                      ),
-                      label: Text(
-                        'اعتماد التوثيق تجريبياً',
-                        style: AppTypography.cairo(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.success,
-                        foregroundColor: Colors.white,
-                        minimumSize: Size.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -646,240 +674,6 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
     );
   }
 
-  Widget _buildSimulationToolbar(AccountVerificationStatus currentStatus) {
-    return Container(
-      color: Theme.of(context).colorScheme.onSurface,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.centerStart,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.tune_rounded,
-              color: AppColors.primaryGold,
-              size: 14,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'محاكاة توثيق التاجر:',
-              style: AppTypography.cairo(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Colors.white70,
-              ),
-            ),
-            const SizedBox(width: 12),
-            _buildSimStatusPill(
-              label: 'غير موثق',
-              isActive: currentStatus == AccountVerificationStatus.unverified,
-              color: AppColors.primaryGold,
-              onTap: () {
-                final store = AuthSimulationStore.instance;
-                store.skipMerchantVerification(_currentMerchantUser.id);
-                setState(() {});
-              },
-            ),
-            const SizedBox(width: 6),
-            _buildSimStatusPill(
-              label: 'قيد المراجعة',
-              isActive:
-                  currentStatus == AccountVerificationStatus.pendingReview,
-              color: AppColors.info,
-              onTap: () {
-                final store = AuthSimulationStore.instance;
-                final user = _currentMerchantUser;
-                store.submitMerchantVerification(
-                  userId: user.id,
-                  merchantData:
-                      user.merchantData ??
-                      MerchantEnterpriseData(
-                        enterpriseName: _effectiveEnterpriseName,
-                        crNumber: '10294812',
-                        businessType: 'استيراد وتصدير وتجارة عامة',
-                        crIssuer: 'وزارة الصناعة والتجارة',
-                        submittedAt: DateTime.now(),
-                      ),
-                );
-                setState(() {});
-              },
-            ),
-            const SizedBox(width: 6),
-            _buildSimStatusPill(
-              label: 'موثق',
-              isActive: currentStatus == AccountVerificationStatus.verified,
-              color: AppColors.success,
-              onTap: () {
-                final store = AuthSimulationStore.instance;
-                store.simulateApproveMerchantVerification(
-                  _currentMerchantUser.id,
-                );
-                setState(() {});
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSimStatusPill({
-    required String label,
-    required bool isActive,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: isActive
-              ? color.withValues(alpha: 0.25)
-              : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: isActive ? color : Colors.white.withValues(alpha: 0.15),
-            width: isActive ? 1.4 : 0.8,
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTypography.cairo(
-            fontSize: 10.5,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-            color: isActive ? color : Colors.white70,
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final profile = MerchantProfile.instance;
-
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        key: _scaffoldKey,
-        backgroundColor: isDark
-            ? AppColors.navyDark
-            : AppColors.backgroundLight,
-        drawer: MerchantDrawer(
-          merchantName: profile.contactName,
-          companyName: profile.companyName,
-          onProfile: widget.onAccount,
-          onCargos: widget.onCargos,
-          onMap: widget.onMap,
-          onWallet: widget.onWallet,
-          onServicePoints: widget.onServicePoints,
-          onSupport: widget.onSupport,
-          onSettings: widget.onSettings,
-          onLogout: widget.onLogout,
-          onSwitchToDriver: widget.onSwitchToDriver,
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppBreakpoints.compactMax,
-              ),
-              child: Stack(
-                children: [
-                  // Main Body Layout
-                  Column(
-                    children: [
-                      // 1. Top Header Matching Image 3
-                      _buildHeader(isDark, profile),
-
-                      // 2. Prototype Simulation Toolbar
-                      _buildSimulationToolbar(_effectiveStatus),
-
-                      // 3. Scrollable Body Content
-                      Expanded(
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppDimensions.spaceMd,
-                            vertical: AppDimensions.spaceSm,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // A. Verification Notice (if unverified or pendingReview)
-                              if (_effectiveStatus ==
-                                  AccountVerificationStatus.unverified) ...[
-                                _buildVerificationNoticeBanner(isDark),
-                                const SizedBox(height: 10.0),
-                              ] else if (_effectiveStatus ==
-                                  AccountVerificationStatus.pendingReview) ...[
-                                _buildPendingReviewBanner(isDark),
-                                const SizedBox(height: 10.0),
-                              ],
-
-                              // B. Hero Carousel Banners
-                              _buildHeroBanner(isDark),
-                              const SizedBox(height: 20.0),
-
-                              // C. "الخدمات الرئيسية" Section
-                              _buildMainServicesSection(isDark),
-                              const SizedBox(height: 22.0),
-
-                              // D. "ملخص نشاطك" Section
-                              _buildActivitySummarySection(isDark, profile),
-                              const SizedBox(height: 24.0),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // 3. Bottom Nav Bar with (+)/(X) FAB toggle
-                      MerchantBottomNavBar(
-                        currentTab: _currentTab,
-                        onTabSelected: _handleTabSelected,
-                        onFabPressed: _toggleQuickActions,
-                        showMapTab: true,
-                        isQuickActionsOpen: _isQuickActionsOpen,
-                      ),
-                    ],
-                  ),
-
-                  // Backdrop Dim Barrier when Quick Actions Card is Open
-                  if (_isQuickActionsOpen)
-                    Positioned.fill(
-                      bottom: 62.0,
-                      child: GestureDetector(
-                        onTap: () =>
-                            setState(() => _isQuickActionsOpen = false),
-                        child: Container(
-                          color: Colors.black.withValues(alpha: 0.35),
-                        ),
-                      ),
-                    ),
-
-                  // Floating In-Screen Quick Actions Dark Card (Image 3)
-                  if (_isQuickActionsOpen)
-                    Positioned(
-                      left: 16.0,
-                      right: 16.0,
-                      bottom: 70.0,
-                      child: _buildQuickActionsFloatingCard(isDark),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Top Header matching Image 3
   Widget _buildHeader(bool isDark, MerchantProfile profile) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 10.0),
@@ -944,95 +738,78 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            AppStrings.goodMorningGreeting,
-                            style: AppTypography.cairo(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w900,
-                              color: isDark
-                                  ? AppColors.textWhite
-                                  : AppColors.navyDark,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              '، ${_getEnterpriseDisplayName(_effectiveEnterpriseName)} 👋',
-                              style: AppTypography.cairo(
-                                fontSize: 15.0,
-                                fontWeight: FontWeight.w800,
-                                color: isDark
-                                    ? AppColors.textWhite
-                                    : AppColors.navyDark,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        _effectiveOwnerName.trim().isEmpty
+                            ? 'أهلاً بك 👋'
+                            : 'أهلاً، ${_effectiveOwnerName.trim().split(RegExp(r'\s+')).first} 👋',
+                        style: AppTypography.cairo(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w900,
+                          color: isDark
+                              ? AppColors.textWhite
+                              : AppColors.navyDark,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _effectiveEnterpriseName,
-                              style: AppTypography.cairo(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (_effectiveStatus ==
-                              AccountVerificationStatus.verified) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.successBg,
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(
-                                  color: AppColors.successDarkText,
+                      if (_effectiveEnterpriseName.trim().isNotEmpty ||
+                          _effectiveStatus == AccountVerificationStatus.verified)
+                        Row(
+                          children: [
+                            if (_effectiveEnterpriseName.trim().isNotEmpty)
+                              Flexible(
+                                child: Text(
+                                  _getEnterpriseDisplayName(_effectiveEnterpriseName),
+                                  style: AppTypography.cairo(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.check_circle_rounded,
-                                    size: 10,
-                                    color: AppColors.successDark,
+                            if (_effectiveStatus ==
+                                AccountVerificationStatus.verified) ...[
+                              if (_effectiveEnterpriseName.trim().isNotEmpty)
+                                const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.successBg,
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: AppColors.successDarkText,
                                   ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    'معتمد ✓',
-                                    style: AppTypography.cairo(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 10,
                                       color: AppColors.successDark,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'معتمد ✓',
+                                      style: AppTypography.cairo(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.successDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
-                      ),
+                        ),
                     ],
                   ),
                 ),
@@ -1040,11 +817,11 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
             ),
           ),
 
-          // Leading in RTL (Left Actions): Verification toggle, Chat, Notification Bell
+          // Leading in RTL (Left Actions): Assistant & Notification Bell
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Chat Support Icon Button with unread indicator
+              // AI App Usage Assistant / Support Icon Button
               InkWell(
                 onTap: widget.onSupport,
                 borderRadius: BorderRadius.circular(12),
@@ -1060,29 +837,12 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
                           : AppColors.borderLight,
                     ),
                   ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Icon(
-                        Icons.chat_bubble_outline_rounded,
-                        size: 20.0,
-                        color: isDark
-                            ? AppColors.textWhite
-                            : AppColors.navyMedium,
-                      ),
-                      Positioned(
-                        top: 8.0,
-                        right: 8.0,
-                        child: Container(
-                          width: 8.0,
-                          height: 8.0,
-                          decoration: const BoxDecoration(
-                            color: AppColors.error,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: const Center(
+                    child: Icon(
+                      Icons.smart_toy_rounded,
+                      size: 21.0,
+                      color: AppColors.primaryGold,
+                    ),
                   ),
                 ),
               ),
@@ -1104,29 +864,14 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
                           : AppColors.borderLight,
                     ),
                   ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Icon(
-                        Icons.notifications_none_rounded,
-                        size: 21.0,
-                        color: isDark
-                            ? AppColors.textWhite
-                            : AppColors.navyMedium,
-                      ),
-                      Positioned(
-                        top: 8.0,
-                        right: 8.0,
-                        child: Container(
-                          width: 8.0,
-                          height: 8.0,
-                          decoration: const BoxDecoration(
-                            color: AppColors.error,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Center(
+                    child: Icon(
+                      Icons.notifications_none_rounded,
+                      size: 21.0,
+                      color: isDark
+                          ? AppColors.textWhite
+                          : AppColors.navyMedium,
+                    ),
                   ),
                 ),
               ),
@@ -1312,233 +1057,6 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
     );
   }
 
-  static final List<_HeroBannerItem> _heroBanners = [
-    // 1. Hero Actros Freight Truck Banner matching Image 3
-    _HeroBannerItem(
-      tag: 'شحن مباشر وسريع',
-      title: 'انقل حمولتك',
-      highlightTitle: 'بكل سهولة',
-      subtitle: 'مع شبكة واسعة من السائقين الموثوقين',
-      imageAsset: 'assets/images/merchant_hero_truck_banner.jpg',
-      iconData: Icons.local_shipping_rounded,
-      accentColor: AppColors.brandOrange,
-    ),
-    // 2. Wide network of drivers
-    _HeroBannerItem(
-      tag: 'أسطول الناقلين',
-      title: 'شبكة واسعة',
-      highlightTitle: 'من السائقين',
-      subtitle: 'استعرض مئات الشاحنات المتاحة لنقل حمولتك فوراً',
-      imageAsset: 'assets/images/driver_hero_actros.jpg',
-      iconData: Icons.map_rounded,
-      accentColor: AppColors.info,
-    ),
-    // 3. Track transport & trip
-    _HeroBannerItem(
-      tag: 'متابعة حية',
-      title: 'تابع طلب النقل',
-      highlightTitle: 'والرحلة',
-      subtitle: 'تتبع مباشر لحركة شحنتك وموقع السائق خطوة بخطوة',
-      imageAsset: 'assets/images/hamula_intercity_cargo.jpg',
-      iconData: Icons.navigation_rounded,
-      accentColor: AppColors.successDark,
-    ),
-    // 4. Manage cargos & orders
-    _HeroBannerItem(
-      tag: 'إدارة متكاملة',
-      title: 'إدارة حمولاتك',
-      highlightTitle: 'وطلباتك',
-      subtitle: 'سجل طرودك وتابع عروض الأسعار في مكان واحد',
-      imageAsset: 'assets/images/hamula_port_cargo.jpg',
-      iconData: Icons.all_inbox_rounded,
-      accentColor: AppColors.goldDark,
-    ),
-  ];
-
-  /// Dynamic Freight Hero Carousel Banner (Image 3)
-  Widget _buildHeroBanner(bool isDark) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 154.0,
-          child: PageView.builder(
-            controller: _bannerController,
-            itemCount: _heroBanners.length,
-            onPageChanged: (idx) {
-              setState(() => _currentBannerIndex = idx);
-            },
-            itemBuilder: (context, index) {
-              final banner = _heroBanners[index];
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2.0),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.35 : 0.08,
-                      ),
-                      blurRadius: 12.0,
-                      offset: const Offset(0, 4.0),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20.0),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Background Image
-                      Image.asset(
-                        banner.imageAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          child: const Icon(
-                            Icons.local_shipping_rounded,
-                            size: 48,
-                            color: Colors.white24,
-                          ),
-                        ),
-                      ),
-
-                      // Gradient Overlay for readability
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              Colors.black.withValues(alpha: 0.1),
-                              Colors.black.withValues(alpha: 0.55),
-                              Colors.black.withValues(alpha: 0.8),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // Text Content Overlay matching Image 3
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 14.0,
-                        ),
-                        child: Row(
-                          children: [
-                            // Right Side: Content
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  // Title + Highlight in Red
-                                  Text.rich(
-                                    TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: '${banner.title} ',
-                                          style: AppTypography.cairo(
-                                            fontSize: 18.0,
-                                            fontWeight: FontWeight.w900,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: banner.highlightTitle,
-                                          style: AppTypography.cairo(
-                                            fontSize: 18.0,
-                                            fontWeight: FontWeight.w900,
-                                            color: AppColors.brandOrange,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6.0),
-
-                                  // Subtitle
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 5.0,
-                                        height: 5.0,
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.brandOrange,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6.0),
-                                      Expanded(
-                                        child: Text(
-                                          banner.subtitle,
-                                          style: AppTypography.cairo(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.borderLight,
-                                          ),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12.0),
-
-                            // Round action chevron icon
-                            Container(
-                              width: 34.0,
-                              height: 34.0,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.chevron_left_rounded,
-                                size: 22.0,
-                                color: null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 10.0),
-
-        // Carousel Pagination Dots (4 dots with active red pill matching Image 3)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(_heroBanners.length, (index) {
-            final isActive = _currentBannerIndex == index;
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.symmetric(horizontal: 3.0),
-              width: isActive ? 18.0 : 6.0,
-              height: 6.0,
-              decoration: BoxDecoration(
-                color: isActive
-                    ? AppColors.error
-                    : (isDark
-                          ? AppColors.slateMedium
-                          : AppColors.borderLightInput),
-                borderRadius: BorderRadius.circular(3.0),
-              ),
-            );
-          }),
-        ),
-      ],
-    );
-  }
-
-  /// "الخدمات الرئيسية" Section matching Image 3 (Clean pastel cards)
   Widget _buildMainServicesSection(bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1772,7 +1290,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
                   iconBg: AppColors.info.withValues(alpha: 0.18),
                   onTap: () {
                     setState(() => _isQuickActionsOpen = false);
-                    widget.onReviewOffers?.call('REQ-1024');
+                    widget.onOrders?.call();
                   },
                 ),
               ),
@@ -1893,7 +1411,18 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
   }
 
   /// "ملخص نشاطك" Section with dynamic metrics from profile
-  Widget _buildActivitySummarySection(bool isDark, MerchantProfile profile) {
+  Widget _buildActivitySummarySection(bool isDark) {
+    final store = MerchantSimulationStore.instance;
+    final orders = store.orders;
+    final activeOrdersCount = orders
+        .where((order) => order.status != MerchantOrderStatus.completed)
+        .length;
+    final offersCount = orders.fold<int>(
+      0,
+      (count, order) => count + store.getOffersForOrder(order.id).length,
+    );
+    final registeredCargosCount = store.cargos.length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1913,7 +1442,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
           children: [
             MerchantStatCard(
               title: AppStrings.activeOrders,
-              count: '${profile.activeOrdersCount}',
+              count: '$activeOrdersCount',
               icon: Icons.local_shipping_outlined,
               variant: MerchantStatVariant.blue,
               onTap: widget.onOrders,
@@ -1921,8 +1450,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
             const SizedBox(width: 8.0),
             MerchantStatCard(
               title: AppStrings.newOffers,
-              count: '5',
-              badgeText: AppStrings.newBadge,
+              count: '$offersCount',
               icon: Icons.local_offer_outlined,
               variant: MerchantStatVariant.gold,
               onTap: _handleOffersAction,
@@ -1930,7 +1458,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
             const SizedBox(width: 8.0),
             MerchantStatCard(
               title: 'حمولات مسجلة',
-              count: '${profile.registeredCargosCount}',
+              count: '$registeredCargosCount',
               icon: Icons.inventory_2_outlined,
               variant: MerchantStatVariant.warning,
               onTap: widget.onCargos,
@@ -1939,14 +1467,36 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
         ),
         const SizedBox(height: 14.0),
 
-        // Needs Attention Item
-        if (_attentionItems.isNotEmpty)
-          MerchantAttentionCard(
-            item: _attentionItems.first,
-            onAction: () =>
-                widget.onReviewOffers?.call(_attentionItems.first.orderId),
+        // Clarification Requested Banner (Strictly PublicNotes only)
+        if (ProfileRepository
+                .instance
+                .cachedProfile
+                ?.verification
+                .isClarificationRequested ==
+            true) ...[
+          ClarificationBannerWidget(
+            publicNotes: ProfileRepository
+                .instance
+                .cachedProfile
+                ?.verification
+                .publicNotes,
+            onResolveClarification: () => widget.onVerifyNow?.call(),
           ),
-        const SizedBox(height: 14.0),
+          const SizedBox(height: 14.0),
+        ],
+
+        if (activeOrdersCount == 0 &&
+            offersCount == 0 &&
+            registeredCargosCount == 0) ...[
+          const SizedBox(height: 12),
+          Text(
+            'لا توجد طلبات أو حمولات مسجلة بعد',
+            style: AppTypography.cairo(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
 
         // Recent Order Card
         if (_orders.isNotEmpty)
@@ -1957,24 +1507,4 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
       ],
     );
   }
-}
-
-class _HeroBannerItem {
-  final String tag;
-  final String title;
-  final String highlightTitle;
-  final String subtitle;
-  final String imageAsset;
-  final IconData iconData;
-  final Color accentColor;
-
-  const _HeroBannerItem({
-    required this.tag,
-    required this.title,
-    required this.highlightTitle,
-    required this.subtitle,
-    required this.imageAsset,
-    required this.iconData,
-    required this.accentColor,
-  });
 }

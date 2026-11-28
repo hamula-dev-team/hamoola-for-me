@@ -34,7 +34,7 @@ class _SelectDriverScreenState extends State<SelectDriverScreen> {
 
   List<DriverProfile> get _filteredDrivers {
     final query = _searchController.text.trim().toLowerCase();
-    var list = DriverProfile.demoDrivers.where((d) {
+    var list = const <DriverProfile>[].where((d) {
       if (!d.isVerified) return false;
       if (query.isEmpty) return true;
       return d.name.toLowerCase().contains(query) ||
@@ -693,7 +693,9 @@ class _SelectDriverScreenState extends State<SelectDriverScreen> {
                         ),
                         const SizedBox(width: 8.0),
                         Text(
-                          driver.vehicleType,
+                          TransportOrderDraft.vehicleTypeLabelFor(
+                            driver.vehicleType,
+                          ),
                           style: AppTypography.cairo(
                             fontSize: 11.0,
                             fontWeight: FontWeight.w700,

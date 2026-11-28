@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
+import 'package:image_picker/image_picker.dart';
+
+import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../domain/models/auth_simulation_store.dart';
-import '../../domain/models/auth_user.dart';
-import '../widgets/smart_id_scanner_modal.dart';
+import '../../data/models/profile_dtos.dart';
+import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/profile_repository.dart';
+import '../widgets/clarification_banner_widget.dart';
 
 /// Screen in Prototype: "توثيق الهوية الشخصية" (Identity Verification Screen).
 /// Implements verification specifications for Driver & Merchant:
@@ -15,7 +20,7 @@ import '../widgets/smart_id_scanner_modal.dart';
 /// - Pre-filled account personal data (Full name, phone)
 /// - Document fields (Type, ID number with smart scanner, issue place/date, expiry, birth place/date)
 /// - Visual photos upload cards (front, back, selfie with ID)
-/// - Primary action: "إرسال طلب التوثيق" (transitions to pending_review)
+/// - Primary action saves the profile and submits verification when complete.
 /// - Secondary action: "تخطي الآن" (retains account with unverified status)
 class IdentityVerificationScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -27,6 +32,7 @@ class IdentityVerificationScreen extends StatefulWidget {
   final String? userName;
   final String? userPhone;
   final String? userRole;
+  final String? publicNotes;
 
   const IdentityVerificationScreen({
     super.key,
@@ -38,6 +44,7 @@ class IdentityVerificationScreen extends StatefulWidget {
     this.userName,
     this.userPhone,
     this.userRole,
+    this.publicNotes,
   });
 
   @override
@@ -78,121 +85,228 @@ class _IdentityVerificationScreenState
     'أخرى',
   ];
 
-  // Form Fields Controllers with demo defaults per Prompt 02
-  late final TextEditingController _fullNameController;
-  final _idNumberController = TextEditingController(text: 'TEST-YE-100245');
-  final _issuePlaceController = TextEditingController(
-    text: 'الأحوال المدنية — بيانات تجريبية',
-  );
-  final _issueDateController = TextEditingController(text: '2022-03-15');
-  final _expiryDateController = TextEditingController(text: '2032-03-14');
-  final _birthPlaceController = TextEditingController(text: 'صنعاء');
-  final _birthDateController = TextEditingController(text: '1998-05-12');
+  final _fullNameController = TextEditingController();
+  final _idNumberController = TextEditingController();
+  final _issuePlaceController = TextEditingController();
+  final _issueDateController = TextEditingController();
+  final _expiryDateController = TextEditingController();
+  final _birthPlaceController = TextEditingController();
+  final _birthDateController = TextEditingController();
 
-  String _idType = 'بطاقة شخصية';
-  String _nationality = 'يمني';
+  String _idType = idTypes.first;
+  String? _nationality;
 
   // Photo States matching Image 5
-  String? _avatarPath = 'assets/images/avatar_personal_preview.jpg';
-  String? _frontPhotoPath = 'assets/images/id_front_preview.jpg';
-  String? _backPhotoPath = 'assets/images/id_back_preview.jpg';
-  String? _selfiePhotoPath = 'assets/images/id_selfie_preview.jpg';
+  String? _frontPhotoPath;
+  String? _backPhotoPath;
+  String? _selfiePhotoPath;
+  Uint8List? _avatarBytes;
+  Uint8List? _frontPhotoBytes;
+  Uint8List? _backPhotoBytes;
+  Uint8List? _selfiePhotoBytes;
+
+  // Backend Document IDs
+  String? _avatarDocId;
+  String? _frontDocId;
+  String? _backDocId;
+  String? _selfieDocId;
 
   bool _isSubmitting = false;
   String? _validationError;
+  ProfileDraftDto? _draft;
+  ProfileVerificationStatusDto? _verificationStatus;
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    final effectiveUser = AuthSimulationStore.instance.currentUser;
-    final isDriver = widget.userRole == 'سائق';
-    final isMerchant = widget.userRole == 'تاجر';
+    _loadDraft();
+  }
 
-    final defaultName =
-        widget.userName ??
-        (effectiveUser != null && effectiveUser.name.isNotEmpty
-            ? effectiveUser.name
-            : (isDriver ? 'أحمد صالح السالمي' : 'محمد أحمد'));
-    _fullNameController = TextEditingController(text: defaultName);
-
-    // If the user already has saved identity data, populate from it
-    final existingData =
-        effectiveUser?.identityData ?? effectiveUser?.driverData?.identityData;
-    if (existingData != null) {
-      final d = existingData;
-      if (d.fullName.isNotEmpty) _fullNameController.text = d.fullName;
-      if (d.idNumber.isNotEmpty) _idNumberController.text = d.idNumber;
-      if (d.issuePlace.isNotEmpty) _issuePlaceController.text = d.issuePlace;
-      if (d.issueDate.isNotEmpty) _issueDateController.text = d.issueDate;
-      if (d.expiryDate != null && d.expiryDate!.isNotEmpty) {
-        _expiryDateController.text = d.expiryDate!;
+  Future<void> _loadDraft() async {
+    try {
+      final draft = await ProfileRepository.instance.getMyDraft();
+      ProfileVerificationStatusDto? status;
+      try {
+        status = await ProfileRepository.instance.getVerificationStatus();
+      } catch (_) {
+        // Profile editing remains available when status lookup is unavailable.
       }
-      if (d.birthPlace.isNotEmpty) _birthPlaceController.text = d.birthPlace;
-      if (d.birthDate.isNotEmpty) _birthDateController.text = d.birthDate;
-      if (d.idType.isNotEmpty && idTypes.contains(d.idType)) _idType = d.idType;
-      if (d.nationality.isNotEmpty) {
-        _nationality = d.nationality == 'اليمن' ? 'يمني' : d.nationality;
-        if (!arabNationalities.contains(_nationality)) {
-          _nationality = 'يمني';
+      final identity = draft.identityData;
+      final photos = await Future.wait([
+        _readPhoto(identity?.personalPhotoDocumentId),
+        _readPhoto(identity?.identityFrontDocumentId),
+        _readPhoto(identity?.identityBackDocumentId),
+        _readPhoto(identity?.selfieDocumentId),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _draft = draft;
+        _verificationStatus = status;
+        _fullNameController.text = identity?.fullName ?? draft.fullName;
+        _idNumberController.text = identity?.documentNumber ?? '';
+        _issuePlaceController.text = identity?.issuingAuthority ?? '';
+        _issueDateController.text = identity?.issueDate ?? '';
+        _expiryDateController.text = identity?.expiryDate ?? '';
+        _birthPlaceController.text = identity?.birthPlace ?? '';
+        _birthDateController.text = identity?.birthDate ?? '';
+        if (identity?.documentType == 'Passport') _idType = idTypes[1];
+        if (identity?.nationality != null &&
+            arabNationalities.contains(identity!.nationality)) {
+          _nationality = identity.nationality;
         }
-      }
-      if (d.frontPhotoPath != null) _frontPhotoPath = d.frontPhotoPath;
-      if (d.backPhotoPath != null) _backPhotoPath = d.backPhotoPath;
-      if (d.personalPhotoPath != null) _avatarPath = d.personalPhotoPath;
-      if (d.selfiePhotoPath != null) _selfiePhotoPath = d.selfiePhotoPath;
-    } else if (isDriver) {
-      _idNumberController.text = '11020304050';
-      _issuePlaceController.text = 'صنعاء - السبعين';
-      _issueDateController.text = '2020-05-10';
-      _expiryDateController.text = '2030-05-09';
-      _birthPlaceController.text = 'صنعاء';
-      _birthDateController.text = '1988-03-12';
-      _avatarPath = 'assets/images/driver_ahmed_avatar.jpg';
-    } else if (isMerchant) {
-      _idNumberController.text = '1019283746';
-      _issuePlaceController.text = 'صنعاء - الوحدة';
-      _issueDateController.text = '2019-04-12';
-      _expiryDateController.text = '2029-04-11';
-      _birthPlaceController.text = 'صنعاء';
-      _birthDateController.text = '1985-07-20';
-      _avatarPath = 'assets/images/merchant_company_logo.png';
-    } else {
-      _idNumberController.text = 'TEST-YE-100245';
-      _issuePlaceController.text = 'الأحوال المدنية — صنعاء';
-      _issueDateController.text = '2022-03-15';
-      _expiryDateController.text = '2032-03-14';
-      _birthPlaceController.text = 'صنعاء';
-      _birthDateController.text = '1998-05-12';
-      _avatarPath = 'assets/images/avatar_personal_preview.jpg';
+        _avatarDocId = identity?.personalPhotoDocumentId;
+        _frontDocId = identity?.identityFrontDocumentId;
+        _backDocId = identity?.identityBackDocumentId;
+        _selfieDocId = identity?.selfieDocumentId;
+        _avatarBytes = photos[0];
+        _frontPhotoBytes = photos[1];
+        _backPhotoBytes = photos[2];
+        _selfiePhotoBytes = photos[3];
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _validationError =
+            'تعذر تحميل بيانات الهوية. تحقق من الاتصال وأعد المحاولة.';
+      });
     }
   }
 
-  void _saveCurrentDraft() {
-    final targetUserId =
-        widget.userId ??
-        AuthSimulationStore.instance.currentUser?.id ??
-        'USR-MERCHANT-01';
-    final identityData = ClientIdentityData(
-      fullName: _fullNameController.text.trim(),
-      nationality: _nationality,
-      idType: _idType,
-      idNumber: _idNumberController.text.trim(),
-      issuePlace: _issuePlaceController.text.trim(),
-      issueDate: _issueDateController.text.trim(),
-      expiryDate: _expiryDateController.text.trim(),
-      birthPlace: _birthPlaceController.text.trim(),
-      birthDate: _birthDateController.text.trim(),
-      frontPhotoPath: _frontPhotoPath,
-      backPhotoPath: _backPhotoPath,
-      personalPhotoPath: _avatarPath,
-      selfiePhotoPath: _selfiePhotoPath,
-      submittedAt: DateTime.now(),
-    );
-    AuthSimulationStore.instance.saveClientIdentityDraft(
-      userId: targetUserId,
-      identityData: identityData,
-    );
+  Future<Uint8List?> _readPhoto(String? documentId) async {
+    if (documentId == null || documentId.isEmpty) return null;
+    try {
+      final response = await ProfileRepository.instance.getDocumentContent(
+        documentId,
+      );
+      return response.statusCode >= 200 && response.statusCode < 300
+          ? response.bodyBytes
+          : null;
+    } catch (_) {
+      return null;
+    }
   }
+
+  String? _nonEmpty(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  IdentityProfileDataDto _buildIdentityDto() => IdentityProfileDataDto(
+    fullName: _nonEmpty(_fullNameController.text),
+    documentType: _idType == 'جواز سفر' ? 'Passport' : 'NationalId',
+    nationality: _nationality,
+    documentNumber: _nonEmpty(_idNumberController.text),
+    issuingAuthority: _nonEmpty(_issuePlaceController.text),
+    issueDate: _nonEmpty(_issueDateController.text),
+    expiryDate: _nonEmpty(_expiryDateController.text),
+    birthPlace: _nonEmpty(_birthPlaceController.text),
+    birthDate: _nonEmpty(_birthDateController.text),
+    personalPhotoDocumentId: _avatarDocId,
+    identityFrontDocumentId: _frontDocId,
+    identityBackDocumentId: _backDocId,
+    selfieDocumentId: _selfieDocId,
+  );
+
+  Future<bool> _saveCurrentDraft() async {
+    try {
+      final repository = ProfileRepository.instance;
+      final current = _draft ?? await repository.getMyDraft();
+      final outcome = await repository.saveDraft(
+        current.copyWith(
+          fullName: _fullNameController.text.trim(),
+          identityData: _buildIdentityDto(),
+        ),
+      );
+      if (outcome.state == ProfileDraftSaveState.conflict) {
+        final keepLocal = await _askConflictResolution();
+        if (keepLocal == null) return false;
+        if (!keepLocal) {
+          _draft = await repository.reloadLatestDraft();
+          _applyDraft(_draft!);
+          return false;
+        }
+        _draft = await repository.keepLocalDraft();
+        final retry = await repository.saveDraft(
+          _draft!.copyWith(
+            fullName: _fullNameController.text.trim(),
+            identityData: _buildIdentityDto(),
+          ),
+        );
+        if (retry.state != ProfileDraftSaveState.synced) {
+          setState(
+            () => _validationError = 'تعذرت مزامنة المسودة. أعد المحاولة.',
+          );
+          return false;
+        }
+        _draft = retry.draft;
+        return true;
+      }
+      if (outcome.state == ProfileDraftSaveState.savedLocally) {
+        setState(
+          () => _validationError =
+              'حُفظت المسودة على الجهاز، وتعذرت مزامنتها. أعد المحاولة عند توفر الاتصال.',
+        );
+        return false;
+      }
+      _draft = outcome.draft;
+      return true;
+    } catch (error) {
+      if (mounted) {
+        setState(() => _validationError = error.toString());
+      }
+      return false;
+    }
+  }
+
+  void _applyDraft(ProfileDraftDto draft) {
+    final identity = draft.identityData;
+    setState(() {
+      _draft = draft;
+      _fullNameController.text = identity?.fullName ?? draft.fullName;
+      _idNumberController.text = identity?.documentNumber ?? '';
+      _issuePlaceController.text = identity?.issuingAuthority ?? '';
+      _issueDateController.text = identity?.issueDate ?? '';
+      _expiryDateController.text = identity?.expiryDate ?? '';
+      _birthPlaceController.text = identity?.birthPlace ?? '';
+      _birthDateController.text = identity?.birthDate ?? '';
+      _nationality = identity?.nationality;
+      _idType = identity?.documentType == 'Passport'
+          ? idTypes[1]
+          : idTypes.first;
+      _avatarDocId = identity?.personalPhotoDocumentId;
+      _frontDocId = identity?.identityFrontDocumentId;
+      _backDocId = identity?.identityBackDocumentId;
+      _selfieDocId = identity?.selfieDocumentId;
+    });
+  }
+
+  Future<bool?> _askConflictResolution() => showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(
+        'تعارض في المسودة',
+        style: AppTypography.cairo(fontWeight: FontWeight.w800),
+      ),
+      content: Text(
+        'حُفظت نسخة أحدث من ملفك على الخادم. اختر النسخة التي تريد متابعتها.',
+        style: AppTypography.cairo(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text('تحميل الأحدث', style: AppTypography.cairo()),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text('الاحتفاظ بتعديلاتي', style: AppTypography.cairo()),
+        ),
+      ],
+    ),
+  );
 
   @override
   void dispose() {
@@ -206,30 +320,17 @@ class _IdentityVerificationScreenState
     super.dispose();
   }
 
-  void _openSmartScanner() {
-    SmartIdScannerModal.show(
-      context,
-      onScannedDataApplied: () {
-        setState(() {
-          _idNumberController.text = 'TEST-YE-100245';
-          _issuePlaceController.text = 'الأحوال المدنية — بيانات تجريبية';
-          _issueDateController.text = '2022-03-15';
-          _expiryDateController.text = '2032-03-14';
-          _birthPlaceController.text = 'صنعاء';
-          _birthDateController.text = '1998-05-12';
-          _frontPhotoPath = 'assets/images/id_front_preview.jpg';
-          _backPhotoPath = 'assets/images/id_back_preview.jpg';
-          _selfiePhotoPath = 'assets/images/id_selfie_preview.jpg';
-        });
-      },
-    );
-  }
-
   Future<void> _selectDate(TextEditingController controller) async {
     final now = DateTime.now();
+    final parsed = DateTime.tryParse(controller.text.trim());
+    final initialDate = (parsed != null &&
+            !parsed.isBefore(DateTime(1950)) &&
+            !parsed.isAfter(DateTime(2050)))
+        ? parsed
+        : now;
     final picked = await showDatePicker(
       context: context,
-      initialDate: now,
+      initialDate: initialDate,
       firstDate: DateTime(1950),
       lastDate: DateTime(2050),
       builder: (context, child) {
@@ -248,7 +349,9 @@ class _IdentityVerificationScreenState
 
     if (picked != null) {
       setState(() {
-        controller.text = '${picked.year}-${picked.month}-${picked.day}';
+        final m = picked.month.toString().padLeft(2, '0');
+        final d = picked.day.toString().padLeft(2, '0');
+        controller.text = '${picked.year}-$m-$d';
       });
     }
   }
@@ -286,9 +389,9 @@ class _IdentityVerificationScreenState
                     'التقاط بالكاميرا الآن',
                     style: AppTypography.cairo(fontWeight: FontWeight.w600),
                   ),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
+                    await _pickAndUploadPhoto(target, ImageSource.camera);
                   },
                 ),
                 ListTile(
@@ -300,9 +403,9 @@ class _IdentityVerificationScreenState
                     'اختيار من ألبوم الصور',
                     style: AppTypography.cairo(fontWeight: FontWeight.w600),
                   ),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(ctx);
-                    _simulatePhotoSelect(target);
+                    await _pickAndUploadPhoto(target, ImageSource.gallery);
                   },
                 ),
               ],
@@ -313,68 +416,140 @@ class _IdentityVerificationScreenState
     );
   }
 
-  void _simulatePhotoSelect(String target) {
-    setState(() {
-      if (target == 'avatar') {
-        _avatarPath = 'assets/images/avatar_personal_preview.jpg';
-      } else if (target == 'front') {
-        _frontPhotoPath = 'assets/images/id_front_preview.jpg';
-      } else if (target == 'back') {
-        _backPhotoPath = 'assets/images/id_back_preview.jpg';
-      } else if (target == 'selfie') {
-        _selfiePhotoPath = 'assets/images/id_selfie_preview.jpg';
+  Future<void> _pickAndUploadPhoto(String target, ImageSource source) async {
+    if (!mounted) return;
+    setState(() => _validationError = null);
+
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        final bytes = await picked.readAsBytes();
+        String docType = 'PersonalPhoto';
+        if (target == 'front') docType = 'IdentityFront';
+        if (target == 'back') docType = 'IdentityBack';
+        if (target == 'selfie') docType = 'IdentitySelfie';
+
+        final rawName = picked.name.trim();
+        final fileName = rawName.isEmpty ? '${docType.toLowerCase()}.jpg' : rawName;
+
+        final doc = await ProfileRepository.instance.uploadDocument(
+          documentType: docType,
+          fileBytes: bytes,
+          fileName: fileName,
+        );
+
+        if (!mounted) return;
+        setState(() {
+          if (target == 'avatar') {
+            _avatarDocId = doc.id;
+            _avatarBytes = bytes;
+          } else if (target == 'front') {
+            _frontPhotoPath = picked.path;
+            _frontDocId = doc.id;
+            _frontPhotoBytes = bytes;
+          } else if (target == 'back') {
+            _backPhotoPath = picked.path;
+            _backDocId = doc.id;
+            _backPhotoBytes = bytes;
+          } else if (target == 'selfie') {
+            _selfiePhotoPath = picked.path;
+            _selfieDocId = doc.id;
+            _selfiePhotoBytes = bytes;
+          }
+        });
       }
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم تحديث الصورة بنجاح', style: AppTypography.cairo()),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  void _handleSkip() {
-    final targetUserId =
-        widget.userId ??
-        AuthSimulationStore.instance.currentUser?.id ??
-        (widget.userRole == 'سائق' ? 'USR-DRIVER-01' : 'USR-MERCHANT-01');
-
-    final partialIdentity = ClientIdentityData(
-      fullName: _fullNameController.text.trim(),
-      nationality: _nationality,
-      idType: _idType,
-      idNumber: _idNumberController.text.trim(),
-      issuePlace: _issuePlaceController.text.trim(),
-      issueDate: _issueDateController.text.trim(),
-      expiryDate: _expiryDateController.text.trim(),
-      birthPlace: _birthPlaceController.text.trim(),
-      birthDate: _birthDateController.text.trim(),
-      frontPhotoPath: _frontPhotoPath,
-      backPhotoPath: _backPhotoPath,
-      personalPhotoPath: _avatarPath,
-      selfiePhotoPath: _selfiePhotoPath,
-      submittedAt: DateTime.now(),
-    );
-
-    if (widget.userRole == 'سائق') {
-      AuthSimulationStore.instance.skipDriverVerification(targetUserId);
-    } else {
-      AuthSimulationStore.instance.skipMerchantVerification(
-        targetUserId,
-        partialIdentity: partialIdentity,
+    } on PlatformException {
+      if (!mounted) return;
+      setState(
+        () => _validationError =
+            'تعذر فتح الكاميرا أو معرض الصور. يرجى منح الإذن من إعدادات الجهاز.',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _validationError = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _validationError =
+            'تعذر رفع الملف. تحقق من الاتصال ثم أعد المحاولة.',
       );
     }
+  }
+
+  Future<void> _removePhoto(String target) async {
+    final documentId = switch (target) {
+      'avatar' => _avatarDocId,
+      'front' => _frontDocId,
+      'back' => _backDocId,
+      _ => _selfieDocId,
+    };
+    if (documentId == null) return;
+    try {
+      await ProfileRepository.instance.deleteDocument(documentId);
+      if (!mounted) return;
+      setState(() {
+        switch (target) {
+          case 'avatar':
+            _avatarDocId = null;
+            _avatarBytes = null;
+            break;
+          case 'front':
+            _frontDocId = null;
+            _frontPhotoPath = null;
+            _frontPhotoBytes = null;
+            break;
+          case 'back':
+            _backDocId = null;
+            _backPhotoPath = null;
+            _backPhotoBytes = null;
+            break;
+          default:
+            _selfieDocId = null;
+            _selfiePhotoPath = null;
+            _selfiePhotoBytes = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _validationError = 'تعذر حذف الملف. أعد المحاولة.');
+      }
+    }
+  }
+
+  Future<void> _handleSkip() async {
+    try {
+      await _saveCurrentDraft();
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
+      );
+      if (profile != null) {
+        AuthRepository.instance.syncStoreFromProfile(profile);
+      }
+    } catch (_) {}
+    if (!mounted) return;
     widget.onSkip?.call();
   }
 
-  void _submitVerification() {
+  Future<void> _submitVerification() async {
     if (_isSubmitting) return;
     setState(() => _validationError = null);
 
+    if (_avatarDocId == null || _avatarDocId!.isEmpty) {
+      setState(() => _validationError = 'يرجى رفع الصورة الشخصية.');
+      return;
+    }
     if (_fullNameController.text.trim().isEmpty) {
       setState(() => _validationError = 'يرجى إدخال الاسم الكامل.');
+      return;
+    }
+    if (_nationality == null || _nationality!.trim().isEmpty) {
+      setState(() => _validationError = 'يرجى اختيار الجنسية.');
       return;
     }
     if (_idNumberController.text.trim().isEmpty) {
@@ -385,8 +560,10 @@ class _IdentityVerificationScreenState
       setState(() => _validationError = 'يرجى إدخال جهة إصدار الهوية.');
       return;
     }
-    if (_frontPhotoPath == null ||
-        (_idType == 'بطاقة شخصية' && _backPhotoPath == null)) {
+    if ((_frontDocId == null && _frontPhotoPath == null) ||
+        (_idType == 'بطاقة شخصية' &&
+            _backDocId == null &&
+            _backPhotoPath == null)) {
       setState(
         () => _validationError =
             'يرجى رفع صور وثيقة الهوية (الوجه الأمامي والخلفي).',
@@ -394,99 +571,29 @@ class _IdentityVerificationScreenState
       return;
     }
 
-    final isDriverFlow = widget.userRole == 'سائق';
-    final isMerchantFlow =
-        widget.userRole == 'تاجر' || (widget.onNext != null && !isDriverFlow);
-    if (isDriverFlow) {
-      final identityData = ClientIdentityData(
-        fullName: _fullNameController.text.trim(),
-        nationality: _nationality,
-        idType: _idType,
-        idNumber: _idNumberController.text.trim(),
-        issuePlace: _issuePlaceController.text.trim(),
-        issueDate: _issueDateController.text.trim(),
-        expiryDate: _expiryDateController.text.trim(),
-        birthPlace: _birthPlaceController.text.trim(),
-        birthDate: _birthDateController.text.trim(),
-        frontPhotoPath: _frontPhotoPath,
-        backPhotoPath: _backPhotoPath,
-        personalPhotoPath: _avatarPath,
-        selfiePhotoPath: _selfiePhotoPath,
-        submittedAt: DateTime.now(),
-      );
-      final targetUserId =
-          widget.userId ??
-          AuthSimulationStore.instance.currentUser?.id ??
-          'USR-DRIVER-01';
-      AuthSimulationStore.instance.saveDriverProgress(
-        userId: targetUserId,
-        identityData: identityData,
-      );
-      widget.onNext?.call();
-      return;
-    }
-
-    if (isMerchantFlow && widget.onNext != null) {
-      final identityData = ClientIdentityData(
-        fullName: _fullNameController.text.trim(),
-        nationality: _nationality,
-        idType: _idType,
-        idNumber: _idNumberController.text.trim(),
-        issuePlace: _issuePlaceController.text.trim(),
-        issueDate: _issueDateController.text.trim(),
-        expiryDate: _expiryDateController.text.trim(),
-        birthPlace: _birthPlaceController.text.trim(),
-        birthDate: _birthDateController.text.trim(),
-        frontPhotoPath: _frontPhotoPath,
-        backPhotoPath: _backPhotoPath,
-        personalPhotoPath: _avatarPath,
-        selfiePhotoPath: _selfiePhotoPath,
-        submittedAt: DateTime.now(),
-      );
-      final targetUserId =
-          widget.userId ??
-          AuthSimulationStore.instance.currentUser?.id ??
-          '783707104';
-      AuthSimulationStore.instance.saveClientIdentityDraft(
-        userId: targetUserId,
-        identityData: identityData,
-      );
-      widget.onNext?.call();
-      return;
-    }
-
     setState(() => _isSubmitting = true);
-
-    Future.delayed(const Duration(milliseconds: 500), () {
+    final isContinuation = widget.onNext != null;
+    try {
+      final saved = await _saveCurrentDraft();
+      if (!mounted) return;
+      if (!saved) {
+        setState(() => _isSubmitting = false);
+        return;
+      }
+      if (isContinuation) {
+        setState(() => _isSubmitting = false);
+        widget.onNext?.call();
+        return;
+      }
+      final status = await ProfileRepository.instance.submitVerification();
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
+      );
+      if (profile != null) {
+        AuthRepository.instance.syncStoreFromProfile(profile);
+      }
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-
-      final identityData = ClientIdentityData(
-        fullName: _fullNameController.text.trim(),
-        nationality: _nationality,
-        idType: _idType,
-        idNumber: _idNumberController.text.trim(),
-        issuePlace: _issuePlaceController.text.trim(),
-        issueDate: _issueDateController.text.trim(),
-        expiryDate: _expiryDateController.text.trim(),
-        birthPlace: _birthPlaceController.text.trim(),
-        birthDate: _birthDateController.text.trim(),
-        frontPhotoPath: _frontPhotoPath,
-        backPhotoPath: _backPhotoPath,
-        personalPhotoPath: _avatarPath,
-        selfiePhotoPath: _selfiePhotoPath,
-        submittedAt: DateTime.now(),
-      );
-
-      final targetUserId =
-          widget.userId ??
-          AuthSimulationStore.instance.currentUser?.id ??
-          'USR-MERCHANT-01';
-
-      AuthSimulationStore.instance.saveMerchantProgress(
-        userId: targetUserId,
-        identityData: identityData,
-      );
 
       showDialog(
         context: context,
@@ -514,7 +621,11 @@ class _IdentityVerificationScreenState
               ),
               const SizedBox(height: 18.0),
               Text(
-                'تم إرسال طلب التوثيق بنجاح ✓',
+                status.isSubmitted
+                    ? 'تم إرسال طلب التوثيق'
+                    : (status.isApproved
+                          ? 'الحساب موثق ومعتمد'
+                          : 'تم استلام طلبك'),
                 style: AppTypography.cairo(
                   fontSize: 18.0,
                   fontWeight: FontWeight.w800,
@@ -524,7 +635,11 @@ class _IdentityVerificationScreenState
               ),
               const SizedBox(height: 8.0),
               Text(
-                'طلب التوثيق قيد المراجعة حالياً من قبل فريق منصة حمولة. يمكنك الآن استعراض الخدمات على الرئيسية.',
+                status.publicNotes?.trim().isNotEmpty == true
+                    ? status.publicNotes!
+                    : (status.isSubmitted
+                          ? 'طلب التوثيق قيد المراجعة.'
+                          : 'حُفظت حالة الطلب على الخادم.'),
                 style: AppTypography.cairo(
                   fontSize: 13.0,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -538,7 +653,9 @@ class _IdentityVerificationScreenState
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    widget.onVerificationComplete?.call(true);
+                    widget.onVerificationComplete?.call(
+                      status.isSubmitted || status.isApproved,
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryGold,
@@ -557,7 +674,15 @@ class _IdentityVerificationScreenState
           ),
         ),
       );
-    });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _validationError = error is ApiException
+            ? error.message
+            : 'تعذر إرسال طلب التوثيق. تحقق من البيانات والاتصال ثم أعد المحاولة.';
+      });
+    }
   }
 
   @override
@@ -569,135 +694,150 @@ class _IdentityVerificationScreenState
       backgroundColor: bgColor,
       appBar: _buildAppBar(isDark),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppBreakpoints.compactMax,
-            ),
-            child: Column(
-              children: [
-                // Scrollable Form Content (Without visible scrollbar indicator per user request)
-                Expanded(
-                  child: ScrollConfiguration(
-                    behavior: ScrollConfiguration.of(
-                      context,
-                    ).copyWith(scrollbars: false),
-                    child: SingleChildScrollView(
-                      primary: false,
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spaceXl,
-                        vertical: AppDimensions.spaceSm,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // 1. Personal Avatar with Camera icon & "+" badge
-                            _buildAvatarSection(isDark),
-                            const SizedBox(height: 12.0),
-
-                            // 2. Status Pill Badge: "توثيق الهوية • حساب مواطن"
-                            _buildStatusPillBadge(),
-                            const SizedBox(height: 10.0),
-
-                            // 3. Section Title with "اختياري" tag
-                            _buildSectionTitle(),
-                            const SizedBox(height: 14.0),
-
-                            // 3.5 الاسم الكامل
-                            _buildTextFieldWithTopLabel(
-                              label: 'الاسم الكامل',
-                              controller: _fullNameController,
-                              icon: Icons.person_outline_rounded,
-                              isDark: isDark,
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppBreakpoints.compactMax,
+                  ),
+                  child: Column(
+                    children: [
+                      // Scrollable Form Content (Without visible scrollbar indicator per user request)
+                      Expanded(
+                        child: ScrollConfiguration(
+                          behavior: ScrollConfiguration.of(
+                            context,
+                          ).copyWith(scrollbars: false),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppDimensions.spaceXl,
+                              vertical: AppDimensions.spaceSm,
                             ),
-                            const SizedBox(height: 12.0),
+                            child: Form(
+                              key: _formKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // 1. Personal Avatar with Camera icon & "+" badge
+                                  _buildAvatarSection(isDark),
+                                  const SizedBox(height: 12.0),
 
-                            // 4. Dropdowns: نوع الهوية & الجنسية
-                            _buildDropdownField(
-                              label: 'نوع الهوية',
-                              value: _idType,
-                              items: idTypes,
-                              onChanged: (val) =>
-                                  setState(() => _idType = val!),
-                              isDark: isDark,
+                                  // Reviewer Clarification Banner (strictly PublicNotes only)
+                                  if ((widget.publicNotes ??
+                                              _verificationStatus
+                                                  ?.publicNotes) !=
+                                          null &&
+                                      (widget.publicNotes ??
+                                              _verificationStatus?.publicNotes)!
+                                          .trim()
+                                          .isNotEmpty) ...[
+                                    ClarificationBannerWidget(
+                                      publicNotes:
+                                          widget.publicNotes ??
+                                          _verificationStatus?.publicNotes,
+                                    ),
+                                    const SizedBox(height: 10.0),
+                                  ],
+
+                                  // Identity section title.
+                                  _buildSectionTitle(),
+                                  const SizedBox(height: 14.0),
+
+                                  // 3.5 الاسم الكامل
+                                  _buildTextFieldWithTopLabel(
+                                    label: 'الاسم الكامل',
+                                    controller: _fullNameController,
+                                    icon: Icons.person_outline_rounded,
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 12.0),
+
+                                  // 4. Dropdowns: نوع الهوية & الجنسية
+                                  _buildDropdownField(
+                                    label: 'نوع الهوية',
+                                    value: _idType,
+                                    items: idTypes,
+                                    onChanged: (val) =>
+                                        setState(() => _idType = val!),
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 12.0),
+
+                                  _buildDropdownField(
+                                    label: 'الجنسية',
+                                    value: _nationality,
+                                    items: arabNationalities,
+                                    onChanged: (val) =>
+                                        setState(() => _nationality = val!),
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 12.0),
+
+                                  // 5. رقم البطاقة الشخصية with Smart Scanner Button ("أو [الماسح]")
+                                  _buildIdNumberField(isDark),
+                                  const SizedBox(height: 12.0),
+
+                                  // 6. جهة إصدار الهوية
+                                  _buildTextFieldWithTopLabel(
+                                    label: 'جهة إصدار الهوية',
+                                    controller: _issuePlaceController,
+                                    icon: Icons.business_outlined,
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 12.0),
+
+                                  // 7. تاريخ إصدار الهوية
+                                  _buildDateFieldWithTopLabel(
+                                    label: 'تاريخ إصدار الهوية',
+                                    controller: _issueDateController,
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 12.0),
+
+                                  // 8. تاريخ إنتهاء الهوية
+                                  _buildDateFieldWithTopLabel(
+                                    label: 'تاريخ إنتهاء الهوية',
+                                    controller: _expiryDateController,
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 12.0),
+
+                                  // 9. مكان الميلاد
+                                  _buildTextFieldWithTopLabel(
+                                    label: 'مكان الميلاد',
+                                    controller: _birthPlaceController,
+                                    icon: Icons.location_on_outlined,
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 12.0),
+
+                                  // 10. تاريخ الميلاد
+                                  _buildDateFieldWithTopLabel(
+                                    label: 'تاريخ الميلاد',
+                                    controller: _birthDateController,
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(height: 16.0),
+
+                                  // 11. Document Photos Upload Section
+                                  _buildDocumentPhotosSection(isDark),
+                                  const SizedBox(height: 18.0),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 12.0),
-
-                            _buildDropdownField(
-                              label: 'الجنسية',
-                              value: _nationality,
-                              items: arabNationalities,
-                              onChanged: (val) =>
-                                  setState(() => _nationality = val!),
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 12.0),
-
-                            // 5. رقم البطاقة الشخصية with Smart Scanner Button ("أو [الماسح]")
-                            _buildIdNumberField(isDark),
-                            const SizedBox(height: 12.0),
-
-                            // 6. جهة إصدار الهوية
-                            _buildTextFieldWithTopLabel(
-                              label: 'جهة إصدار الهوية',
-                              controller: _issuePlaceController,
-                              icon: Icons.business_outlined,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 12.0),
-
-                            // 7. تاريخ إصدار الهوية
-                            _buildDateFieldWithTopLabel(
-                              label: 'تاريخ إصدار الهوية',
-                              controller: _issueDateController,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 12.0),
-
-                            // 8. تاريخ إنتهاء الهوية
-                            _buildDateFieldWithTopLabel(
-                              label: 'تاريخ إنتهاء الهوية',
-                              controller: _expiryDateController,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 12.0),
-
-                            // 9. مكان الميلاد
-                            _buildTextFieldWithTopLabel(
-                              label: 'مكان الميلاد',
-                              controller: _birthPlaceController,
-                              icon: Icons.location_on_outlined,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 12.0),
-
-                            // 10. تاريخ الميلاد
-                            _buildDateFieldWithTopLabel(
-                              label: 'تاريخ الميلاد',
-                              controller: _birthDateController,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 16.0),
-
-                            // 11. Document Photos Upload Section
-                            _buildDocumentPhotosSection(isDark),
-                            const SizedBox(height: 18.0),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
+
+                      // Sticky Bottom Action Bar
+                      _buildStickyBottomActions(isDark),
+                    ],
                   ),
                 ),
-
-                // Sticky Bottom Action Bar
-                _buildStickyBottomActions(isDark),
-              ],
-            ),
-          ),
-        ),
+              ),
       ),
     );
   }
@@ -720,9 +860,8 @@ class _IdentityVerificationScreenState
         Padding(
           padding: const EdgeInsets.only(right: 12.0),
           child: InkWell(
-            onTap: () {
-              _saveCurrentDraft();
-              widget.onBack?.call();
+            onTap: () async {
+              if (await _saveCurrentDraft()) widget.onBack?.call();
             },
             borderRadius: BorderRadius.circular(12.0),
             child: Container(
@@ -776,9 +915,9 @@ class _IdentityVerificationScreenState
                     ),
                   ),
                   child: ClipOval(
-                    child: _avatarPath != null
-                        ? Image.asset(
-                            _avatarPath!,
+                    child: _avatarBytes != null
+                        ? Image.memory(
+                            _avatarBytes!,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) =>
                                 const Icon(
@@ -826,99 +965,24 @@ class _IdentityVerificationScreenState
     );
   }
 
-  Widget _buildStatusPillBadge() {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 5.0),
-        decoration: BoxDecoration(
-          color: AppColors.goldLighter,
-          borderRadius: BorderRadius.circular(20.0),
-          border: Border.all(color: AppColors.goldBorder),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8.0,
-              height: 8.0,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryGold,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8.0),
-            Flexible(
-              child: Text(
-                'توثيق الهوية • حساب مواطن',
-                style: AppTypography.cairo(
-                  fontSize: 12.0,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.brandOrangeText,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildSectionTitle() {
-    return Center(
-      child: Column(
-        children: [
-          Text(
-            'توثيق الهوية',
-            style: AppTypography.cairo(
-              fontSize: 19.0,
-              fontWeight: FontWeight.w800,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 4.0),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10.0,
-              vertical: 2.0,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.statusNeutralBg,
-              borderRadius: BorderRadius.circular(6.0),
-            ),
-            child: Text(
-              'اختياري',
-              style: AppTypography.cairo(
-                fontSize: 11.0,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          // Zero-sized transparent text for test suite compatibility
-          const SizedBox(
-            width: 0,
-            height: 0,
-            child: Opacity(
-              opacity: 0,
-              child: Column(
-                children: [
-                  Text('توثيق الهوية الشخصية'),
-                  Text(
-                    'أكمل بيانات هويتك لتفعيل خدمات حمولة التي تتطلب التوثيق.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        'بيانات الهوية',
+        style: AppTypography.cairo(
+          fontSize: 19.0,
+          fontWeight: FontWeight.w800,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        textAlign: TextAlign.start,
       ),
     );
   }
 
   Widget _buildDropdownField({
     required String label,
-    required String value,
+    required String? value,
     required List<String> items,
     required ValueChanged<String?> onChanged,
     required bool isDark,
@@ -940,6 +1004,10 @@ class _IdentityVerificationScreenState
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: value,
+              hint: Text(
+                'اختر $label',
+                style: AppTypography.cairo(fontSize: 13.0),
+              ),
               isExpanded: true,
               icon: const Icon(Icons.keyboard_arrow_down_rounded, color: null),
               items: items.map((item) {
@@ -1002,49 +1070,6 @@ class _IdentityVerificationScreenState
           ),
           child: Row(
             children: [
-              // Smart scanner button ("أو [الماسح]")
-              Tooltip(
-                message: 'مسح ذكي للبطاقة عبر الكاميرا',
-                child: InkWell(
-                  onTap: _openSmartScanner,
-                  borderRadius: BorderRadius.circular(8.0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8.0,
-                      vertical: 6.0,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.goldLighter,
-                      borderRadius: BorderRadius.circular(8.0),
-                      border: Border.all(color: AppColors.goldBorder),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.qr_code_scanner_rounded,
-                          color: AppColors.primaryGold,
-                          size: 18.0,
-                        ),
-                        const SizedBox(width: 4.0),
-                        Text(
-                          'أو',
-                          style: AppTypography.cairo(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 8.0),
-
               // ID number text input
               Expanded(
                 child: TextFormField(
@@ -1246,7 +1271,8 @@ class _IdentityVerificationScreenState
               child: _buildPhotoUploadCard(
                 title: 'صورة الهوية من الأمام',
                 photoPath: _frontPhotoPath,
-                onDelete: () => setState(() => _frontPhotoPath = null),
+                imageBytes: _frontPhotoBytes,
+                onDelete: () => _removePhoto('front'),
                 onChange: () => _handlePhotoUploadOrChange('front'),
                 isDark: isDark,
               ),
@@ -1258,7 +1284,8 @@ class _IdentityVerificationScreenState
               child: _buildPhotoUploadCard(
                 title: 'صورة الهوية من الخلف',
                 photoPath: _backPhotoPath,
-                onDelete: () => setState(() => _backPhotoPath = null),
+                imageBytes: _backPhotoBytes,
+                onDelete: () => _removePhoto('back'),
                 onChange: () => _handlePhotoUploadOrChange('back'),
                 isDark: isDark,
               ),
@@ -1270,7 +1297,8 @@ class _IdentityVerificationScreenState
               child: _buildPhotoUploadCard(
                 title: 'صورة سيلفي مع الهوية',
                 photoPath: _selfiePhotoPath,
-                onDelete: () => setState(() => _selfiePhotoPath = null),
+                imageBytes: _selfiePhotoBytes,
+                onDelete: () => _removePhoto('selfie'),
                 onChange: () => _handlePhotoUploadOrChange('selfie'),
                 isDark: isDark,
               ),
@@ -1284,6 +1312,7 @@ class _IdentityVerificationScreenState
   Widget _buildPhotoUploadCard({
     required String title,
     required String? photoPath,
+    required Uint8List? imageBytes,
     required VoidCallback onDelete,
     required VoidCallback onChange,
     required bool isDark,
@@ -1328,9 +1357,9 @@ class _IdentityVerificationScreenState
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8.0),
-                  child: photoPath != null
-                      ? Image.asset(
-                          photoPath,
+                  child: imageBytes != null
+                      ? Image.memory(
+                          imageBytes,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) =>
                               const Center(
@@ -1505,15 +1534,6 @@ class _IdentityVerificationScreenState
                             fontSize: 15.5,
                             fontWeight: FontWeight.w800,
                             color: AppColors.navyDark,
-                          ),
-                        ),
-                        // Zero-sized transparent text for test suite compatibility
-                        const SizedBox(
-                          width: 0,
-                          height: 0,
-                          child: Opacity(
-                            opacity: 0,
-                            child: Text('إرسال طلب التوثيق'),
                           ),
                         ),
                       ],

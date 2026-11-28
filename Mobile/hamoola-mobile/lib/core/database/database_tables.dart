@@ -4,7 +4,27 @@ class DatabaseTables {
   DatabaseTables._();
 
   static const String databaseName = 'hamoola_app.db';
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 3;
+
+  // ===========================================================================
+  // Encrypted profile draft payloads
+  // ===========================================================================
+  static const String tableProfileDrafts = 'profile_drafts_local';
+  static const String colDraftUserId = 'user_id';
+  static const String colDraftEncryptedPayload = 'encrypted_payload';
+  static const String colDraftServerRevision = 'server_revision';
+  static const String colDraftSyncState = 'sync_state';
+  static const String colDraftUpdatedAt = 'updated_at';
+
+  static const String createProfileDraftsTable = '''
+    CREATE TABLE IF NOT EXISTS $tableProfileDrafts (
+      $colDraftUserId TEXT PRIMARY KEY,
+      $colDraftEncryptedPayload TEXT NOT NULL,
+      $colDraftServerRevision INTEGER NOT NULL DEFAULT 0,
+      $colDraftSyncState TEXT NOT NULL DEFAULT 'pending',
+      $colDraftUpdatedAt TEXT NOT NULL
+    )
+  ''';
 
   // ===========================================================================
   // 1. Users Table

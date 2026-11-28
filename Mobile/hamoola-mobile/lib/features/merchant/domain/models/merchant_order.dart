@@ -62,20 +62,17 @@ class MerchantOrder {
   String get orderNumber => id;
   String get cargoTitle => cargoName;
   double? get budget => expectedPrice ?? maxBudget ?? minBudget;
-  double get weightTons => 25.0;
   String? get assignedDriverName => driverName;
   String? get assignedDriverPhone => targetProviderPhone;
   double? get directFee => agreedFare ?? expectedPrice ?? maxBudget;
 
-  bool get isDirectOrder => broadcastScope == 'driver' || broadcastScope == 'office';
+  bool get isDirectOrder =>
+      broadcastScope == 'driver' || broadcastScope == 'office';
 
   bool get isContactRevealed => isPaid;
 
   String get maskedTargetPhone {
-    if (isContactRevealed) {
-      return targetProviderPhone ?? '+967 771 234 567';
-    }
-    return '+967 77*** ***';
+    return 'محجوب حتى تأكيد الدفع';
   }
 
   bool get isEditable =>
@@ -163,58 +160,8 @@ class MerchantOrder {
       targetProviderId: targetProviderId ?? this.targetProviderId,
     );
   }
-
-  /// Default demo orders from Hamoola prototype
-  static List<MerchantOrder> get demoOrders => [
-        const MerchantOrder(
-          id: 'REQ-1024',
-          cargoName: 'مواد غذائية',
-          originCity: 'صنعاء',
-          destinationCity: 'عدن',
-          status: MerchantOrderStatus.pendingDriver,
-          offersCount: 4,
-          timeAgo: 'منذ ساعتين',
-          iconData: Icons.all_inbox_rounded,
-          vehicleType: 'دينا تبريد 10 طن',
-          broadcastScope: 'all_drivers',
-          notes: 'حمولة مواد غذائية تتطلب تبريد خفيف مع تفريغ في مستودعات المعلا.',
-          expectedPrice: 380000,
-        ),
-        const MerchantOrder(
-          id: 'REQ-1023',
-          cargoName: 'بضائع تجارية',
-          originCity: 'تعز',
-          destinationCity: 'صنعاء',
-          status: MerchantOrderStatus.assignedDriver,
-          driverName: 'كابتن أحمد صالح النجار',
-          timeAgo: 'أمس',
-          iconData: Icons.local_shipping_outlined,
-          vehicleType: 'شاحنة نقل عام 20 طن',
-          broadcastScope: 'driver',
-          notes: 'بضائع تجارية كراتين مغلفة ومحكمة الإغلاق.',
-          expectedPrice: 320000,
-          agreedFare: 380000.0,
-          isPaid: true,
-          targetProviderPhone: '+967 771 998 877',
-        ),
-        const MerchantOrder(
-          id: 'REQ-1025',
-          cargoName: 'حديد ومواد بناء وإنشاءات',
-          originCity: 'الحديدة',
-          destinationCity: 'صنعاء',
-          status: MerchantOrderStatus.pendingDriver,
-          offersCount: 3,
-          timeAgo: 'منذ نصف ساعة',
-          iconData: Icons.foundation_outlined,
-          vehicleType: 'تريلا جوانب 35 طن',
-          broadcastScope: 'all_drivers',
-          notes: 'حمولة حديد تسليح ومعدات بناء من ميناء الحديدة.',
-          expectedPrice: 450000,
-        ),
-      ];
 }
 
-/// Domain model representing an urgent action requiring the merchant's attention
 class MerchantAttentionItem {
   final String id;
   final String orderId;
@@ -233,26 +180,4 @@ class MerchantAttentionItem {
     required this.isOffers,
     required this.actionText,
   });
-
-  /// Default demo attention items matching the prototype
-  static List<MerchantAttentionItem> get demoItems => [
-        const MerchantAttentionItem(
-          id: 'ATT-001',
-          orderId: 'REQ-1024',
-          title: 'وصلت عروض جديدة',
-          description: 'لديك 4 عروض جديدة على الطلب REQ-1024',
-          timeAgo: 'منذ 25 دقيقة',
-          isOffers: true,
-          actionText: 'مراجعة العروض',
-        ),
-        const MerchantAttentionItem(
-          id: 'ATT-002',
-          orderId: 'REQ-1023',
-          title: 'طلب عربون بانتظار موافقتك',
-          description: 'السائق طلب عربوناً للرحلة على الطلب REQ-1023',
-          timeAgo: 'منذ ساعتين',
-          isOffers: false,
-          actionText: 'مراجعة الطلب',
-        ),
-      ];
 }

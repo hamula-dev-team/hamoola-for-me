@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
@@ -275,7 +278,7 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
       handlingRequirement: handlingStr,
       imageAsset: _photos.isNotEmpty
           ? _photos.first
-          : widget.initialCargo?.imageAsset ?? 'assets/images/cargo_ref_1.jpg',
+          : widget.initialCargo?.imageAsset,
       isSpecialHandling:
           _selectedHandling.isNotEmpty ||
           _isPerishable == true ||
@@ -310,7 +313,7 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
       final isEditing = widget.initialCargo != null;
       final cargo = _buildCargoObject();
 
-      // Save to singleton simulation store so other screens reactively update
+      // Save the cargo locally so other merchant screens can display it.
       if (isEditing) {
         MerchantSimulationStore.instance.updateCargo(cargo);
       } else {
@@ -337,7 +340,7 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
     if (_formKey.currentState?.validate() ?? false) {
       final cargo = _buildCargoObject();
 
-      // 1. Save cargo to simulation store first to preserve data
+      // Save the cargo locally before returning to the cargo list.
       if (widget.initialCargo != null) {
         MerchantSimulationStore.instance.updateCargo(cargo);
       } else {
@@ -389,202 +392,27 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
     return Icons.view_in_ar_rounded;
   }
 
-  void _openImagePickerModal() {
-    final availableSampleImages = [
-      {'name': 'حديد تسليح', 'path': 'assets/images/cargo_ref_1.jpg'},
-      {'name': 'إسمنت بورتلاندي', 'path': 'assets/images/cargo_ref_2.jpg'},
-      {'name': 'بلاط وسيراميك', 'path': 'assets/images/cargo_ref_3.jpg'},
-      {'name': 'حديد إنشائي ثقيل', 'path': 'assets/images/cargo_ref_4.jpg'},
-      {'name': 'بضائع ميناء', 'path': 'assets/images/hamula_port_cargo.jpg'},
-      {
-        'name': 'أثاث ومفروشات',
-        'path': 'assets/images/hamula_furniture_trucks.jpg',
-      },
-      {
-        'name': 'بضائع تجارية مجففة',
-        'path': 'assets/images/hamula_intercity_cargo.jpg',
-      },
-    ];
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40.0,
-                  height: 4.0,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderLightInput,
-                    borderRadius: BorderRadius.circular(2.0),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14.0),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'اختر صور الحمولة (حد أقصى 5)',
-                    style: AppTypography.cairo(
-                      fontSize: 15.0,
-                      fontWeight: FontWeight.w800,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  Text(
-                    '${_photos.length}/5',
-                    style: AppTypography.cairo(
-                      fontSize: 13.0,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryGold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12.0),
-              Text(
-                'اختر صورة لتضمينها في ملف الحمولة ومعاينتها للمشغلين والسائقين:',
-                style: AppTypography.cairo(
-                  fontSize: 12.0,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 16.0),
-              SizedBox(
-                height: 140.0,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: availableSampleImages.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(width: 10.0),
-                  itemBuilder: (context, index) {
-                    final item = availableSampleImages[index];
-                    final path = item['path']!;
-                    final isAlreadyAdded = _photos.contains(path);
-
-                    return InkWell(
-                      onTap: () {
-                        if (_photos.length >= 5 && !isAlreadyAdded) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('الحد الأقصى للصور هو 5 صور'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                          return;
-                        }
-                        setState(() {
-                          if (isAlreadyAdded) {
-                            _photos.remove(path);
-                          } else {
-                            _photos.add(path);
-                          }
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(12.0),
-                      child: Container(
-                        width: 110.0,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12.0),
-                          border: Border.all(
-                            color: isAlreadyAdded
-                                ? AppColors.primaryGold
-                                : AppColors.borderLight,
-                            width: isAlreadyAdded ? 2.0 : 1.0,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(11.0),
-                                ),
-                                child: Image.asset(
-                                  path,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      Container(
-                                        color: AppColors.statusNeutralBg,
-                                        child: const Icon(Icons.image_outlined),
-                                      ),
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6.0,
-                                vertical: 6.0,
-                              ),
-                              color: isAlreadyAdded
-                                  ? AppColors.goldLight
-                                  : Colors.white,
-                              child: Text(
-                                item['name']!,
-                                style: AppTypography.cairo(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: isAlreadyAdded
-                                      ? AppColors.goldText
-                                      : AppColors.slateMedium,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 18.0),
-              ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.statusNeutralBg,
-                  foregroundColor: AppColors.statusNeutralText,
-                  padding: const EdgeInsets.symmetric(vertical: 12.0),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10.0),
-                  ),
-                ),
-                child: Text(
-                  'تم وتطبيق الصور',
-                  style: AppTypography.cairo(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10.0),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _openImagePickerModal() async {
+    try {
+      final selectedImages = await ImagePicker().pickMultiImage();
+      if (!mounted || selectedImages.isEmpty) return;
+      setState(() {
+        for (final image in selectedImages) {
+          if (_photos.length >= 5) break;
+          if (!_photos.contains(image.path)) _photos.add(image.path);
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر اختيار الصور. حاول مرة أخرى.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -600,40 +428,21 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
               ),
               child: Column(
                 children: [
-                  // 1. Screen Header
                   _buildHeader(isDark),
-
-                  // 2. Scrollable Body
                   Expanded(
                     child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14.0,
-                        vertical: 12.0,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // CARD 1: بيانات الحمولة
-                            _buildCargoDataCard(isDark),
-                            const SizedBox(height: 14.0),
-
-                            // CARD 2: تفاصيل إضافية
-                            _buildAdditionalDetailsCard(isDark),
-                            const SizedBox(height: 14.0),
-
-                            // CARD 3: صور الحمولة (اختياري)
-                            _buildCargoPhotosCard(isDark),
-                            const SizedBox(height: 24.0),
-                          ],
-                        ),
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+                      child: Column(
+                        children: [
+                          _buildCargoDataCard(isDark),
+                          const SizedBox(height: 12),
+                          _buildAdditionalDetailsCard(isDark),
+                          const SizedBox(height: 12),
+                          _buildCargoPhotosCard(isDark),
+                        ],
                       ),
                     ),
                   ),
-
-                  // 3. Bottom Sticky Action Buttons
                   _buildBottomActionButtons(isDark),
                 ],
               ),
@@ -644,9 +453,6 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
     );
   }
 
-  // ===========================================================================
-  // 1. HEADER
-  // ===========================================================================
   Widget _buildHeader(bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
@@ -1631,6 +1437,13 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
   // ===========================================================================
   // CARD 3: صور الحمولة (اختياري)
   // ===========================================================================
+  Widget _buildPhotoPlaceholder() {
+    return Container(
+      color: AppColors.statusNeutralBg,
+      child: const Icon(Icons.image_outlined),
+    );
+  }
+
   Widget _buildCargoPhotosCard(bool isDark) {
     return Container(
       padding: const EdgeInsets.all(16.0),
@@ -1769,75 +1582,6 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
             ),
           ),
 
-          // Quick Sample Attachment Chips (Satisfying testing & convenience)
-          Padding(
-            padding: const EdgeInsets.only(top: 10.0),
-            child: Wrap(
-              spacing: 6.0,
-              runSpacing: 6.0,
-              children: [
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (!_photos.contains(
-                        'assets/images/hamula_port_cargo.jpg',
-                      )) {
-                        if (_photos.length < 5) {
-                          _photos.add('assets/images/hamula_port_cargo.jpg');
-                        }
-                      }
-                    });
-                  },
-                  child: Chip(
-                    label: const Text(AppStrings.cargoSamplePort),
-                    avatar: const Icon(
-                      Icons.photo_camera_back_outlined,
-                      size: 14.0,
-                    ),
-                    backgroundColor: AppColors.statusNeutralBg,
-                  ),
-                ),
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (!_photos.contains(
-                        'assets/images/hamula_intercity_cargo.jpg',
-                      )) {
-                        if (_photos.length < 5) {
-                          _photos.add(
-                            'assets/images/hamula_intercity_cargo.jpg',
-                          );
-                        }
-                      }
-                    });
-                  },
-                  child: Chip(
-                    label: const Text(AppStrings.cargoSampleIntercity),
-                    avatar: const Icon(
-                      Icons.photo_library_outlined,
-                      size: 14.0,
-                    ),
-                    backgroundColor: AppColors.statusNeutralBg,
-                  ),
-                ),
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (!_docs.contains(AppStrings.cargoSampleWaybill)) {
-                        _docs.add(AppStrings.cargoSampleWaybill);
-                      }
-                    });
-                  },
-                  child: Chip(
-                    label: const Text(AppStrings.cargoSampleWaybill),
-                    avatar: const Icon(Icons.description_outlined, size: 14.0),
-                    backgroundColor: AppColors.statusNeutralBg,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
           // Thumbnails Strip
           if (_photos.isNotEmpty) ...[
             const SizedBox(height: 14.0),
@@ -1904,15 +1648,19 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(11.0),
-                          child: Image.asset(
-                            photoPath,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  color: AppColors.statusNeutralBg,
-                                  child: const Icon(Icons.image_outlined),
+                          child: photoPath.startsWith('assets/')
+                              ? Image.asset(
+                                  photoPath,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      _buildPhotoPlaceholder(),
+                                )
+                              : Image.file(
+                                  File(photoPath),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      _buildPhotoPlaceholder(),
                                 ),
-                          ),
                         ),
                       ),
                       // Delete (X) Icon Button

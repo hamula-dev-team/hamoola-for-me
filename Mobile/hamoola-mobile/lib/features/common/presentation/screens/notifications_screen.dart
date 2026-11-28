@@ -28,7 +28,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _notifications = List.from(AppNotification.demoNotifications);
+    _notifications = [];
   }
 
   int get _unreadCount => _notifications.where((n) => !n.isRead).length;

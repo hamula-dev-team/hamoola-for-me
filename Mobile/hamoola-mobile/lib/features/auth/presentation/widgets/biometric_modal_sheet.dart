@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
+import 'package:local_auth/local_auth.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 
 /// Interactive Biometric Authentication Modal Sheet.
-/// Matches prototype `#biometricModal` with glowing sensor, haptic animation,
-/// simulation of success, and automatic transition.
+/// Uses [local_auth] to trigger real fingerprint / Face ID authentication.
 class BiometricModalSheet extends StatefulWidget {
   final VoidCallback onSuccess;
 
@@ -34,11 +34,14 @@ class BiometricModalSheet extends StatefulWidget {
 
 class _BiometricModalSheetState extends State<BiometricModalSheet>
     with SingleTickerProviderStateMixin {
+  final LocalAuthentication _auth = LocalAuthentication();
+
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
-  Timer? _autoVerifyTimer;
-  Timer? _popTimer;
+
   bool _isVerified = false;
+  bool _isAuthenticating = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -52,26 +55,85 @@ class _BiometricModalSheetState extends State<BiometricModalSheet>
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
-    // Auto-verify simulation after 1.5 seconds (or user can tap immediately)
-    _autoVerifyTimer = Timer(const Duration(milliseconds: 1500), _verifyBiometrics);
+    // Trigger biometric prompt automatically on open
+    WidgetsBinding.instance.addPostFrameCallback((_) => _triggerBiometric());
   }
 
-  void _verifyBiometrics() {
-    if (_isVerified || !mounted) return;
-    setState(() => _isVerified = true);
-    _pulseController.stop();
-
-    _popTimer = Timer(const Duration(milliseconds: 400), () {
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      widget.onSuccess();
+  Future<void> _triggerBiometric() async {
+    if (_isAuthenticating || _isVerified || !mounted) return;
+    setState(() {
+      _isAuthenticating = true;
+      _errorMessage = null;
     });
+
+    try {
+      final canCheck = await _auth.canCheckBiometrics;
+      final isDeviceSupported = await _auth.isDeviceSupported();
+
+      if (!mounted) return;
+
+      if (!canCheck && !isDeviceSupported) {
+        setState(() {
+          _errorMessage = 'جهازك لا يدعم تسجيل الدخول بالبصمة.';
+          _isAuthenticating = false;
+        });
+        return;
+      }
+
+      final authenticated = await _auth.authenticate(
+        localizedReason: 'المس مستشعر البصمة لتسجيل الدخول إلى حمولة',
+        biometricOnly: false,
+        persistAcrossBackgrounding: true,
+      );
+
+      if (!mounted) return;
+
+      if (authenticated) {
+        setState(() => _isVerified = true);
+        _pulseController.stop();
+        await Future.delayed(const Duration(milliseconds: 400));
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        widget.onSuccess();
+      } else {
+        setState(() {
+          _errorMessage = 'لم يتم التحقق من البصمة. يرجى المحاولة مجدداً.';
+          _isAuthenticating = false;
+        });
+      }
+    } on LocalAuthException catch (e) {
+      if (!mounted) return;
+      final message = switch (e.code) {
+        LocalAuthExceptionCode.userCanceled ||
+        LocalAuthExceptionCode.systemCanceled =>
+          'تم إلغاء التحقق بالبصمة.',
+        LocalAuthExceptionCode.noBiometricsEnrolled ||
+        LocalAuthExceptionCode.noCredentialsSet =>
+          'لم يتم إعداد بصمة أو رمز قفل في هذا الجهاز بعد.',
+        LocalAuthExceptionCode.noBiometricHardware ||
+        LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable =>
+          'مستشعر البصمة غير متوفر حالياً على هذا الجهاز.',
+        LocalAuthExceptionCode.temporaryLockout ||
+        LocalAuthExceptionCode.biometricLockout =>
+          'تم قفل التحقق بالبصمة مؤقتاً لكثرة المحاولات. يرجى فتح القفل بكلمة مرور الجهاز أولاً.',
+        _ => 'تعذّر التحقق بالبصمة. يرجى المحاولة مجدداً أو الدخول بكلمة المرور.',
+      };
+      setState(() {
+        _errorMessage = message;
+        _isAuthenticating = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'تعذّر تسجيل الدخول بالبصمة. يرجى المحاولة مجدداً.';
+        _isAuthenticating = false;
+      });
+    }
   }
 
   @override
   void dispose() {
-    _autoVerifyTimer?.cancel();
-    _popTimer?.cancel();
+    _auth.stopAuthentication();
     _pulseController.dispose();
     super.dispose();
   }
@@ -134,15 +196,17 @@ class _BiometricModalSheetState extends State<BiometricModalSheet>
               style: AppTypography.cairo(
                 fontSize: 13.0,
                 fontWeight: FontWeight.w400,
-                color: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+                color: isDark
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 28.0),
 
-            // Animated Sensor Target
+            // Animated Sensor Target (tap to retry)
             GestureDetector(
-              onTap: _verifyBiometrics,
+              onTap: _isAuthenticating ? null : _triggerBiometric,
               child: AnimatedBuilder(
                 animation: _pulseAnimation,
                 builder: (context, child) => Transform.scale(
@@ -182,16 +246,78 @@ class _BiometricModalSheetState extends State<BiometricModalSheet>
                 ),
               ),
             ),
-            const SizedBox(height: 32.0),
+
+            // Error Message
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 14.0),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
+                decoration: BoxDecoration(
+                  color: AppColors.errorBg,
+                  borderRadius: BorderRadius.circular(10.0),
+                  border: Border.all(color: AppColors.errorDarkText),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, color: AppColors.errorDark, size: 16.0),
+                    const SizedBox(width: 8.0),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: AppTypography.cairo(
+                          fontSize: 12.0,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.errorText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 20.0),
+
+            // Retry button (shown on error)
+            if (_errorMessage != null)
+              SizedBox(
+                width: double.infinity,
+                height: AppDimensions.buttonHeightMd,
+                child: ElevatedButton.icon(
+                  onPressed: _triggerBiometric,
+                  icon: const Icon(Icons.refresh_rounded, size: 18.0),
+                  label: Text(
+                    'المحاولة مجدداً',
+                    style: AppTypography.cairo(
+                      fontSize: 14.0,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryGold,
+                    foregroundColor: AppColors.navyDark,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10.0),
+                    ),
+                  ),
+                ),
+              ),
+
+            if (_errorMessage == null) const SizedBox(height: 12.0),
 
             // Cancel action button
             SizedBox(
               width: double.infinity,
               height: AppDimensions.buttonHeightMd,
               child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  _auth.stopAuthentication();
+                  Navigator.of(context).pop();
+                },
                 style: TextButton.styleFrom(
-                  foregroundColor: isDark ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurfaceVariant,
+                  foregroundColor: isDark
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   shape: const RoundedRectangleBorder(
                     borderRadius: AppDimensions.borderSm,
                   ),

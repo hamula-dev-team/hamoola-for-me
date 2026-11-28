@@ -9,9 +9,7 @@ import '../../../../core/database/daos/cargo_dao.dart';
 import '../../../../core/database/daos/order_dao.dart';
 import '../../../../core/database/daos/wallet_dao.dart';
 
-/// Central In-Memory Simulation Store for the Merchant Experience.
-/// Manages reactive state across Cargos, Orders, Offers, Wallet, and Trip Tracking.
-/// Zero backend required — pure reactive local state.
+/// Local state store for merchant cargo, orders, offers, wallet, and trips.
 class MerchantSimulationStore extends ChangeNotifier {
   static final MerchantSimulationStore instance =
       MerchantSimulationStore._internal();
@@ -27,7 +25,6 @@ class MerchantSimulationStore extends ChangeNotifier {
   late List<MerchantOrder> _orders;
   late Map<String, List<DriverOffer>> _orderOffers;
   late double _walletBalance;
-  late double _pendingBalance;
   late List<MerchantTransaction> _transactions;
   late Map<AuthUserRole, RoleWalletState> _roleWallets;
   late Map<String, int> _tripStageIndexes;
@@ -38,35 +35,18 @@ class MerchantSimulationStore extends ChangeNotifier {
   final OrderDao _orderDao = OrderDao();
   final WalletDao _walletDao = WalletDao();
 
-  /// Loads stored cargos, orders, offers, and wallet balances from SQLite into memory
+  /// Loads local cargo and draft data. Backend-owned data stays out of local state.
   Future<void> loadFromDatabase() async {
     try {
-      final storedCargos = await _cargoDao.getAllCargos();
-      if (storedCargos.isNotEmpty) {
-        _cargos = storedCargos;
-      }
-
+      _cargos = await _cargoDao.getAllCargos();
       final storedOrders = await _orderDao.getAllOrders();
-      if (storedOrders.isNotEmpty) {
-        _orders = storedOrders;
-      }
+      _orders = storedOrders
+          .where((order) => order.status == MerchantOrderStatus.draft)
+          .toList();
 
-      final storedOffers = await _orderDao.getAllOffersMap();
-      if (storedOffers.isNotEmpty) {
-        _orderOffers.addAll(storedOffers);
-      }
-
-      for (final role in AuthUserRole.values) {
-        final roleState = await _walletDao.getRoleWalletState(role);
-        if (roleState != null) {
-          _roleWallets[role] = roleState;
-          if (role == AuthUserRole.merchant) {
-            _walletBalance = roleState.balance;
-            _pendingBalance = roleState.pendingBalance;
-            _transactions = roleState.transactions;
-          }
-        }
-      }
+      // Previously stored offers and balances came from local simulations.
+      _orderOffers.clear();
+      _initializeWallets();
       notifyListeners();
     } catch (e) {
       debugPrint('MerchantSimulationStore loadFromDatabase warning: $e');
@@ -89,13 +69,15 @@ class MerchantSimulationStore extends ChangeNotifier {
     try {
       final w = _roleWallets[role];
       if (w != null) {
-        _walletDao.saveRoleWalletState(
-          role: role,
-          balance: w.balance,
-          pendingBalance: w.pendingBalance,
-          totalWithdrawn: w.totalWithdrawn,
-          totalPaid: w.totalPaid,
-        ).catchError((_) {});
+        _walletDao
+            .saveRoleWalletState(
+              role: role,
+              balance: w.balance,
+              pendingBalance: w.pendingBalance,
+              totalWithdrawn: w.totalWithdrawn,
+              totalPaid: w.totalPaid,
+            )
+            .catchError((_) {});
       }
     } catch (_) {}
   }
@@ -107,142 +89,35 @@ class MerchantSimulationStore extends ChangeNotifier {
   }
 
   void _initialize() {
-    _cargos = List.from(CargoCardItem.demoCargos);
-    _orders = List.from(MerchantOrder.demoOrders);
-    _orderOffers = {
-      'REQ-1024': List.from(DriverOffer.demoOffers),
-    };
-    _walletBalance = MerchantWalletData.demoWallet.balance;
-    _pendingBalance = MerchantWalletData.demoWallet.pendingBalance;
-    _transactions = List.from(MerchantWalletData.demoWallet.transactions);
-
-    _roleWallets = {
-      AuthUserRole.client: RoleWalletState(
-        balance: 15000.0,
-        pendingBalance: 0.0,
-        totalWithdrawn: 0.0,
-        totalPaid: 8000.0,
-        transactions: [
-          const MerchantTransaction(
-            id: 'TXN-CL-101',
-            type: TransactionType.deposit,
-            title: 'شحن رصيد — محفظة جيب',
-            date: 'أمس، 02:30 م',
-            amount: 15000.0,
-            status: TransactionStatus.completed,
-            statusLabel: 'مكتملة',
-            wallet: 'محفظة جيب',
-            ref: 'REF-CL-101',
-          ),
-          const MerchantTransaction(
-            id: 'TXN-CL-100',
-            type: TransactionType.payment,
-            title: 'دفع نقل أثاث منزلي',
-            date: 'منذ 3 أيام',
-            amount: -8000.0,
-            status: TransactionStatus.completed,
-            statusLabel: 'مكتملة',
-            wallet: 'محفظة حمولة',
-            ref: 'ORD-CL-88',
-          ),
-        ],
-      ),
-      AuthUserRole.merchant: RoleWalletState(
-        balance: _walletBalance,
-        pendingBalance: _pendingBalance,
-        totalWithdrawn: 0.0,
-        totalPaid: 35000.0,
-        transactions: _transactions,
-      ),
-      AuthUserRole.driver: RoleWalletState(
-        balance: 25000.0,
-        pendingBalance: 5000.0,
-        totalWithdrawn: 40000.0,
-        totalPaid: 0.0,
-        transactions: [
-          const MerchantTransaction(
-            id: 'TXN-DR-1042',
-            type: TransactionType.payment,
-            title: 'مستحقات رحلة',
-            date: '12 أكتوبر 2026 • 10:30 ص',
-            amount: 8000.0,
-            status: TransactionStatus.completed,
-            statusLabel: 'متاحة للسحب',
-            wallet: 'المحفظة الداخلية',
-            ref: 'رحلة #HM-1042',
-          ),
-          const MerchantTransaction(
-            id: 'TXN-DR-WD204',
-            type: TransactionType.withdrawal,
-            title: 'طلب سحب',
-            date: '11 أكتوبر 2026 • 04:15 م',
-            amount: -5000.0,
-            status: TransactionStatus.pending,
-            statusLabel: 'قيد المعالجة',
-            wallet: 'حساب بنكي معتمد',
-            ref: 'عملية #WD-204',
-          ),
-          const MerchantTransaction(
-            id: 'TXN-DR-1038',
-            type: TransactionType.payment,
-            title: 'مستحقات رحلة',
-            date: '10 أكتوبر 2026 • 09:20 ص',
-            amount: 4500.0,
-            status: TransactionStatus.completed,
-            statusLabel: 'مكتملة',
-            wallet: 'المحفظة الداخلية',
-            ref: 'رحلة #HM-1038',
-          ),
-          const MerchantTransaction(
-            id: 'TXN-DR-WD203',
-            type: TransactionType.withdrawal,
-            title: 'طلب سحب',
-            date: '8 أكتوبر 2026 • 11:48 ص',
-            amount: -3200.0,
-            status: TransactionStatus.completed,
-            statusLabel: 'مكتملة',
-            wallet: 'حساب بنكي معتمد',
-            ref: 'عملية #WD-203',
-          ),
-          const MerchantTransaction(
-            id: 'TXN-DR-1029',
-            type: TransactionType.payment,
-            title: 'مستحقات رحلة',
-            date: '5 أكتوبر 2026 • 03:10 م',
-            amount: 6750.0,
-            status: TransactionStatus.completed,
-            statusLabel: 'مكتملة',
-            wallet: 'المحفظة الداخلية',
-            ref: 'رحلة #HM-1029',
-          ),
-        ],
-      ),
-    };
-
-    _tripStageIndexes = {
-      'REQ-1023': 6, // In transit (Stage 6)
-      'REQ-1024': 0, // Pending agreement & payment (Stage 0)
-    };
-    _providerSettlements = {
-      'REQ-1023': ProviderSettlementRecord(
-        orderId: 'REQ-1023',
-        providerName: 'كابتن أحمد صالح النجار',
-        requesterPaidAmount: 395000.0,
-        providerDueAmount: 380000.0,
-        platformFee: 15000.0,
-        status: ProviderSettlementStatus.pendingCompletion,
-        createdAt: DateTime.now().subtract(const Duration(hours: 3)),
-      ),
-    };
+    _cargos = [];
+    _orders = [];
+    _orderOffers = {};
+    _initializeWallets();
+    _tripStageIndexes = {};
+    _providerSettlements = {};
     _orderRatings = {};
   }
 
-  void resetToDemo() {
+  void _initializeWallets() {
+    _walletBalance = 0;
+    _transactions = [];
+    _roleWallets = {
+      for (final role in AuthUserRole.values)
+        role: RoleWalletState(
+          balance: 0,
+          pendingBalance: 0,
+          totalWithdrawn: 0,
+          totalPaid: 0,
+          transactions: [],
+        ),
+    };
+  }
+
+  /// Resets the in-memory operational data to an empty state.
+  void resetToInitialState() {
     _initialize();
     notifyListeners();
   }
-
-  void resetToInitialState() => resetToDemo();
 
   // ===========================================================================
   // CARGOS MANAGEMENT (حمولاتي)
@@ -262,8 +137,7 @@ class MerchantSimulationStore extends ChangeNotifier {
     if (cargo == null) return false;
     for (final orderId in cargo.linkedOrderIds) {
       final order = getOrderById(orderId);
-      if (order != null &&
-          order.status != MerchantOrderStatus.completed) {
+      if (order != null && order.status != MerchantOrderStatus.completed) {
         return true;
       }
     }
@@ -301,11 +175,15 @@ class MerchantSimulationStore extends ChangeNotifier {
   // ===========================================================================
   // ORDERS MANAGEMENT (طلباتي)
   // ===========================================================================
-  List<MerchantOrder> get orders => List.unmodifiable(_orders);
+  List<MerchantOrder> get orders => List.unmodifiable(
+    _orders.where((order) => order.status == MerchantOrderStatus.draft),
+  );
 
   MerchantOrder? getOrderById(String orderId) {
     try {
-      return _orders.firstWhere((o) => o.id == orderId);
+      return _orders.firstWhere(
+        (o) => o.id == orderId && o.status == MerchantOrderStatus.draft,
+      );
     } catch (_) {
       return null;
     }
@@ -423,94 +301,9 @@ class MerchantSimulationStore extends ChangeNotifier {
     String? targetProviderPhone,
     String? driverName,
   }) {
-    final orderId = generateNextOrderId();
-    final isDirect = broadcastScope == 'driver' || broadcastScope == 'office';
-
-    final newOrder = MerchantOrder(
-      id: orderId,
-      cargoName: cargoName,
-      originCity: originCity,
-      destinationCity: destinationCity,
-      status: MerchantOrderStatus.pendingDriver,
-      offersCount: isDirect ? 0 : 3,
-      driverName: driverName,
-      timeAgo: 'الآن',
-      iconData: Icons.local_shipping_outlined,
-      vehicleType: vehicleType,
-      broadcastScope: broadcastScope,
-      notes: notes,
-      expectedPrice: minBudget,
-      minBudget: minBudget,
-      maxBudget: maxBudget,
-      directStatus: isDirect ? 'pending' : null,
-      targetProviderId: targetProviderId,
-      targetProviderPhone: targetProviderPhone,
+    throw UnsupportedError(
+      'Order publishing is unavailable until the API exists.',
     );
-
-    _orders.insert(0, newOrder);
-
-    if (isDirect) {
-      _orderOffers[orderId] = [];
-    } else {
-      _orderOffers[orderId] = [
-        DriverOffer(
-          id: 'OFF-${DateTime.now().millisecondsSinceEpoch % 1000}',
-          orderId: orderId,
-          driverId: 'DRV-201',
-          driverName: 'كابتن أحمد السالمي',
-          rating: 4.8,
-          tripsCount: 140,
-          vehicleName: vehicleType ?? 'دينا تبريد 10 طن — إيسوزو NPR',
-          vehiclePlate: '$originCity 12-4521',
-          price: (minBudget != null && minBudget > 0) ? minBudget : 380000,
-          pickupTimeText: 'اليوم خلال ساعتين',
-          deliveryTimeText: 'غداً صباحاً',
-          isVerified: true,
-          isBestPrice: true,
-          notes: 'جاهز فوراً مع جميع أحزمة التثبيت والمظلات الواقية.',
-          driverPhone: '+967 775 112 345',
-        ),
-        DriverOffer(
-          id: 'OFF-${(DateTime.now().millisecondsSinceEpoch + 1) % 1000}',
-          orderId: orderId,
-          driverId: 'DRV-202',
-          driverName: 'كابتن علي الحارثي',
-          rating: 5.0,
-          tripsCount: 220,
-          vehicleName: 'سطحة تريلا هيدروليك 32 طن — مرسيدس أكتروس',
-          vehiclePlate: '$originCity 18-9923',
-          price: (minBudget != null && minBudget > 0) ? minBudget + 30000 : 410000,
-          pickupTimeText: 'اليوم 4:00 عصراً',
-          deliveryTimeText: 'غداً 10:00 صباحاً',
-          isVerified: true,
-          isHighestRated: true,
-          notes: 'تأمين كامل على البضاعة ومتابعة بنظام التتبع المباشر لحظة بلحظة.',
-          driverPhone: '+967 771 990 882',
-        ),
-        DriverOffer(
-          id: 'OFF-${(DateTime.now().millisecondsSinceEpoch + 2) % 1000}',
-          orderId: orderId,
-          driverId: 'DRV-203',
-          driverName: 'كابتن محمد الشهري',
-          rating: 4.8,
-          tripsCount: 94,
-          vehicleName: 'شاحنة صندوق مقفل 25 طن — فولفو FH',
-          vehiclePlate: '$originCity 09-3120',
-          price: (minBudget != null && minBudget > 0) ? minBudget + 15000 : 395000,
-          pickupTimeText: 'خلال ساعة واحدة',
-          deliveryTimeText: 'غداً فجراً',
-          isVerified: true,
-          isFastest: true,
-          notes: 'متواجد على مقربة من موقع التحميل وجاهز للبدء فوراً.',
-          driverPhone: '+967 773 400 191',
-        ),
-      ];
-    }
-
-    _tripStageIndexes[orderId] = 0;
-    _persistOrder(newOrder, offers: _orderOffers[orderId]);
-    notifyListeners();
-    return newOrder;
   }
 
   /// Creates and publishes a new transport order
@@ -527,108 +320,9 @@ class MerchantSimulationStore extends ChangeNotifier {
     String? notes,
     String? vehicleType,
   }) {
-    final orderId = generateNextOrderId();
-    final isDirect = broadcastScope == 'driver' || broadcastScope == 'office';
-
-    final newOrder = MerchantOrder(
-      id: orderId,
-      cargoName: cargo.name,
-      originCity: originCity,
-      destinationCity: destinationCity,
-      status: MerchantOrderStatus.pendingDriver,
-      offersCount: isDirect ? 0 : 3,
-      driverName: targetDriverName,
-      timeAgo: 'الآن',
-      iconData: cargo.categoryIcon,
-      vehicleType: vehicleType,
-      broadcastScope: broadcastScope,
-      notes: notes,
-      expectedPrice: expectedPrice,
-      minBudget: minBudget,
-      maxBudget: maxBudget,
-      directStatus: isDirect ? 'pending' : null,
-      targetProviderPhone: targetDriverPhone,
+    throw UnsupportedError(
+      'Order publishing is unavailable until the API exists.',
     );
-
-    _orders.insert(0, newOrder);
-
-    // Link cargo to this new order
-    final updatedCargo = cargo.copyWith(
-      linkedOrderIds: [...cargo.linkedOrderIds, orderId],
-      status: isDirect ? 'بانتظار قبول السائق' : 'بانتظار العروض',
-    );
-    updateCargo(updatedCargo);
-
-    if (isDirect) {
-      // Direct request to specific driver: strictly NO bidding/offers loop
-      _orderOffers[orderId] = [];
-    } else {
-      // Public broadcast to all drivers: receives independent bids
-      _orderOffers[orderId] = [
-        DriverOffer(
-          id: 'OFF-${DateTime.now().millisecondsSinceEpoch % 1000}',
-          orderId: orderId,
-          driverId: 'DRV-201',
-          driverName: 'كابتن أحمد السالمي',
-          rating: 4.8,
-          tripsCount: 140,
-          vehicleName: vehicleType ?? 'دينا تبريد 10 طن — إيسوزو NPR',
-          vehiclePlate: '$originCity 12-4521',
-          price: (expectedPrice != null && expectedPrice > 0)
-              ? expectedPrice
-              : 380000,
-          pickupTimeText: 'اليوم خلال ساعتين',
-          deliveryTimeText: 'غداً صباحاً',
-          isVerified: true,
-          isBestPrice: true,
-          notes: 'جاهز فوراً مع جميع أحزمة التثبيت والمظلات الواقية.',
-          driverPhone: '+967 775 112 345',
-        ),
-        DriverOffer(
-          id: 'OFF-${(DateTime.now().millisecondsSinceEpoch + 1) % 1000}',
-          orderId: orderId,
-          driverId: 'DRV-202',
-          driverName: 'كابتن علي الحارثي',
-          rating: 5.0,
-          tripsCount: 220,
-          vehicleName: 'سطحة تريلا هيدروليك 32 طن — مرسيدس أكتروس',
-          vehiclePlate: '$originCity 18-9923',
-          price: (expectedPrice != null && expectedPrice > 0)
-              ? expectedPrice + 30000
-              : 410000,
-          pickupTimeText: 'اليوم 4:00 عصراً',
-          deliveryTimeText: 'غداً 10:00 صباحاً',
-          isVerified: true,
-          isHighestRated: true,
-          notes: 'تأمين كامل على البضاعة ومتابعة بنظام التتبع المباشر لحظة بلحظة.',
-          driverPhone: '+967 771 990 882',
-        ),
-        DriverOffer(
-          id: 'OFF-${(DateTime.now().millisecondsSinceEpoch + 2) % 1000}',
-          orderId: orderId,
-          driverId: 'DRV-203',
-          driverName: 'كابتن محمد الشهري',
-          rating: 4.8,
-          tripsCount: 94,
-          vehicleName: 'شاحنة صندوق مقفل 25 طن — فولفو FH',
-          vehiclePlate: '$originCity 09-3120',
-          price: (expectedPrice != null && expectedPrice > 0)
-              ? expectedPrice + 15000
-              : 395000,
-          pickupTimeText: 'خلال ساعة واحدة',
-          deliveryTimeText: 'غداً فجراً',
-          isVerified: true,
-          isFastest: true,
-          notes: 'متواجد على مقربة من موقع التحميل وجاهز للبدء فوراً.',
-          driverPhone: '+967 773 400 191',
-        ),
-      ];
-    }
-
-    _tripStageIndexes[orderId] = 0;
-    _persistOrder(newOrder, offers: _orderOffers[orderId]);
-    notifyListeners();
-    return newOrder;
   }
 
   /// Accepts a direct request (by targeted driver)
@@ -638,43 +332,13 @@ class MerchantSimulationStore extends ChangeNotifier {
     String? providerName,
     String? providerPhone,
   }) {
-    final idx = _orders.indexWhere((o) => o.id == orderId);
-    if (idx == -1) return false;
-    final current = _orders[idx];
-    if (!current.isDirectOrder) return false;
-
-    final finalFare = agreedPrice ??
-        current.expectedPrice ??
-        current.maxBudget ??
-        current.minBudget ??
-        350000.0;
-
-    _orders[idx] = current.copyWith(
-      directStatus: 'accepted',
-      agreedFare: finalFare,
-      driverName: providerName ?? current.driverName,
-      targetProviderPhone:
-          providerPhone ?? current.targetProviderPhone ?? '+967 771 234 567',
-    );
-    _persistOrder(_orders[idx]);
-    notifyListeners();
-    return true;
+    return false;
   }
 
   /// Rejects a direct request (by targeted driver)
   /// Crucial rule: Does NOT automatically re-assign to anyone else.
   bool rejectDirectOrder(String orderId) {
-    final idx = _orders.indexWhere((o) => o.id == orderId);
-    if (idx == -1) return false;
-    final current = _orders[idx];
-    if (!current.isDirectOrder) return false;
-
-    _orders[idx] = current.copyWith(
-      directStatus: 'rejected',
-    );
-    _persistOrder(_orders[idx]);
-    notifyListeners();
-    return true;
+    return false;
   }
 
   void updateOrderStatus(
@@ -682,6 +346,7 @@ class MerchantSimulationStore extends ChangeNotifier {
     MerchantOrderStatus newStatus, {
     String? driverName,
   }) {
+    if (newStatus != MerchantOrderStatus.draft) return;
     final idx = _orders.indexWhere((o) => o.id == orderId);
     if (idx != -1) {
       final current = _orders[idx];
@@ -696,6 +361,7 @@ class MerchantSimulationStore extends ChangeNotifier {
   }
 
   void updateOrder(MerchantOrder updated) {
+    if (updated.status != MerchantOrderStatus.draft) return;
     final idx = _orders.indexWhere((o) => o.id == updated.id);
     if (idx != -1) {
       _orders[idx] = updated;
@@ -719,46 +385,17 @@ class MerchantSimulationStore extends ChangeNotifier {
   // OFFERS MANAGEMENT (مراجعة العروض)
   // ===========================================================================
   List<DriverOffer> getOffersForOrder(String orderId) {
-    return _orderOffers[orderId] ?? const [];
+    return const [];
   }
 
   void rejectOffer(String orderId, String offerId) {
-    if (_orderOffers.containsKey(orderId)) {
-      _orderOffers[orderId]!.removeWhere((o) => o.id == offerId);
-      // Update order offersCount
-      final idx = _orders.indexWhere((o) => o.id == orderId);
-      if (idx != -1) {
-        final current = _orders[idx];
-        _orders[idx] = MerchantOrder(
-          id: current.id,
-          cargoName: current.cargoName,
-          originCity: current.originCity,
-          destinationCity: current.destinationCity,
-          status: current.status,
-          offersCount: _orderOffers[orderId]!.length,
-          driverName: current.driverName,
-          timeAgo: current.timeAgo,
-          iconData: current.iconData,
-        );
-      }
-      notifyListeners();
-    }
+    return;
   }
 
   /// Accepts a driver quote/offer for a public broadcast order,
   /// establishing binding agreement and assigning the provider.
   bool acceptQuote(String orderId, DriverOffer offer) {
-    final idx = _orders.indexWhere((o) => o.id == orderId);
-    if (idx == -1) return false;
-    _orders[idx] = _orders[idx].copyWith(
-      status: MerchantOrderStatus.assignedDriver,
-      agreedFare: offer.price,
-      driverName: offer.driverName,
-      targetProviderPhone: offer.driverPhone,
-    );
-    _persistOrder(_orders[idx]);
-    notifyListeners();
-    return true;
+    return false;
   }
 
   // ===========================================================================
@@ -767,26 +404,7 @@ class MerchantSimulationStore extends ChangeNotifier {
   /// Returns orders that are available for a truck driver to view and submit bids on,
   /// or direct orders targeted specifically to this driver. Excludes drafts and assigned orders.
   List<MerchantOrder> getAvailableOrdersForDriver([String? driverIdentifier]) {
-    return _orders.where((o) {
-      if (o.status == MerchantOrderStatus.draft ||
-          o.status == MerchantOrderStatus.assignedDriver ||
-          o.status == MerchantOrderStatus.completed ||
-          o.status == MerchantOrderStatus.inTransit) {
-        return false;
-      }
-      // If direct order targeted to driver:
-      if (o.isDirectOrder) {
-        if (o.broadcastScope != 'driver') return false;
-        if (driverIdentifier != null &&
-            o.targetProviderId != null &&
-            o.targetProviderId != driverIdentifier) {
-          return false;
-        }
-        return true;
-      }
-      // Public broadcast targeted to all drivers
-      return o.broadcastScope == 'all_drivers';
-    }).toList();
+    return const [];
   }
 
   // ===========================================================================
@@ -794,11 +412,7 @@ class MerchantSimulationStore extends ChangeNotifier {
   // ===========================================================================
   RoleWalletState getWalletForRole(AuthUserRole role) {
     return _roleWallets[role] ??
-        RoleWalletState(
-          balance: 0.0,
-          pendingBalance: 0.0,
-          transactions: [],
-        );
+        RoleWalletState(balance: 0.0, pendingBalance: 0.0, transactions: []);
   }
 
   double getBalanceForRole(AuthUserRole role) =>
@@ -874,7 +488,6 @@ class MerchantSimulationStore extends ChangeNotifier {
 
     if (role == AuthUserRole.merchant) {
       _walletBalance = wallet.balance;
-      _pendingBalance = wallet.pendingBalance;
       _transactions = wallet.transactions;
     }
 
@@ -952,7 +565,8 @@ class MerchantSimulationStore extends ChangeNotifier {
     wallet.balance -= amount;
     wallet.totalWithdrawn += amount;
 
-    final refNum = 'WD-${1000 + (DateTime.now().millisecondsSinceEpoch % 9000)}';
+    final refNum =
+        'WD-${1000 + (DateTime.now().millisecondsSinceEpoch % 9000)}';
     final isSubscriber = methodType == 'subscriber';
     final title = isSubscriber ? 'سحب - تحويل لمشترك' : 'سحب - دفع مشتريات';
     final walletDetail = isSubscriber
@@ -1003,7 +617,6 @@ class MerchantSimulationStore extends ChangeNotifier {
 
         if (role == AuthUserRole.merchant) {
           _walletBalance = wallet.balance;
-          _pendingBalance = wallet.pendingBalance;
           _transactions = wallet.transactions;
         }
 
@@ -1019,8 +632,9 @@ class MerchantSimulationStore extends ChangeNotifier {
     final wallet = _roleWallets[role];
     if (wallet == null) return false;
 
-    final pendingIdx =
-        wallet.transactions.indexWhere((t) => t.status == TransactionStatus.pending);
+    final pendingIdx = wallet.transactions.indexWhere(
+      (t) => t.status == TransactionStatus.pending,
+    );
     if (pendingIdx != -1) {
       simulateApproveDepositForRole(role, wallet.transactions[pendingIdx].id);
       return true;
@@ -1056,12 +670,13 @@ class MerchantSimulationStore extends ChangeNotifier {
     }
 
     final order = idx != -1 ? _orders[idx] : null;
-    final paymentAmount = amount ??
+    final paymentAmount =
+        amount ??
         ((order?.agreedFare != null)
             ? (order!.agreedFare! + 15000.0)
             : (order?.expectedPrice != null)
-                ? (order!.expectedPrice! + 15000.0)
-                : (order?.maxBudget ?? 0.0));
+            ? (order!.expectedPrice! + 15000.0)
+            : (order?.maxBudget ?? 0.0));
 
     if (!canPay(paymentAmount)) {
       if (throwOnError ?? (amount != null)) {
@@ -1086,7 +701,8 @@ class MerchantSimulationStore extends ChangeNotifier {
 
     _transactions.insert(0, paymentTxn);
 
-    final assignedDriverName = driverName ??
+    final assignedDriverName =
+        driverName ??
         (idx != -1 ? _orders[idx].driverName : null) ??
         'الجهة المنفذة المعتمدة';
 
@@ -1096,7 +712,8 @@ class MerchantSimulationStore extends ChangeNotifier {
         status: MerchantOrderStatus.assignedDriver,
         driverName: assignedDriverName,
         isPaid: true,
-        agreedFare: current.agreedFare ??
+        agreedFare:
+            current.agreedFare ??
             (paymentAmount > 15000 ? paymentAmount - 15000 : paymentAmount),
         targetProviderPhone: driverPhone ?? current.targetProviderPhone,
       );
@@ -1110,8 +727,9 @@ class MerchantSimulationStore extends ChangeNotifier {
 
     // Initialize provider financial settlement record (Section 6)
     const platformFee = 15000.0;
-    final netProvider =
-        paymentAmount > platformFee ? paymentAmount - platformFee : paymentAmount;
+    final netProvider = paymentAmount > platformFee
+        ? paymentAmount - platformFee
+        : paymentAmount;
     _providerSettlements[orderId] = ProviderSettlementRecord(
       orderId: orderId,
       providerName: assignedDriverName,
@@ -1273,11 +891,7 @@ class MerchantSimulationStore extends ChangeNotifier {
   /// Submits rating for the trip (Section 12)
   /// Enabled ONLY after trip closure (Stage 9).
   /// Strictly prevents duplicate ratings for the same order.
-  bool submitTripRating(
-    String orderId,
-    double rating, {
-    String comment = '',
-  }) {
+  bool submitTripRating(String orderId, double rating, {String comment = ''}) {
     final order = getOrderById(orderId);
     if (order == null || !order.isPaid) return false;
     final current = getTripStageIndex(orderId);

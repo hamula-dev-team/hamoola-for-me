@@ -1,8 +1,10 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
+import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/data/repositories/profile_repository.dart';
 import '../../../auth/domain/models/auth_simulation_store.dart';
 import '../../../auth/domain/models/auth_user.dart';
 import '../../domain/models/cargo_bid_opportunity.dart';
@@ -17,20 +19,6 @@ import 'driver_trip_tracking_screen.dart';
 import 'driver_cargo_map_screen.dart';
 import 'driver_account_screen.dart';
 import 'driver_available_orders_screen.dart';
-
-class _BannerSlideData {
-  final String title;
-  final String description;
-  final String buttonLabel;
-  final VoidCallback onTap;
-
-  const _BannerSlideData({
-    required this.title,
-    required this.description,
-    required this.buttonLabel,
-    required this.onTap,
-  });
-}
 
 /// Main Dashboard and Cargo Marketplace for Truck Drivers in Hamula Platform.
 /// Faithfully implements the design reference:
@@ -59,6 +47,7 @@ class DriverHomeScreen extends StatefulWidget {
   final VoidCallback? onOrders;
   final VoidCallback? onTrips;
   final VoidCallback? onMap;
+  final VoidCallback? onAddVehicle;
   final bool autoScrollBanner;
 
   const DriverHomeScreen({
@@ -74,6 +63,7 @@ class DriverHomeScreen extends StatefulWidget {
     this.onOrders,
     this.onTrips,
     this.onMap,
+    this.onAddVehicle,
     this.autoScrollBanner = false,
   });
 
@@ -92,32 +82,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   MerchantNavTab _currentTab = MerchantNavTab.home;
   AccountVerificationStatus? _overrideVerificationStatus;
 
-  // Single PageController and Single Timer for Banner Slider
-  final PageController _bannerPageController = PageController();
-  Timer? _bannerTimer;
-  int _currentBannerIndex = 0;
-  bool _isUserInteractingWithBanner = false;
-
-  // Active driver metrics
-  final int _todayEarnings = 85000;
-  final int _activeBidsCount = 3;
-  int get _completedTripsCount =>
-      DriverSimulationStore.instance.completedTripsCount;
-
-  // ignore: prefer_final_fields
-  DriverActiveTrip? _activeTrip = DriverActiveTrip.demoActiveTrip;
-
+  int get _activeBidsCount => DriverSimulationStore.instance.bids
+      .where((bid) => bid.status == 'pending')
+      .length;
   DriverActiveTrip? get _effectiveActiveTrip {
     final storeTrip = DriverSimulationStore.instance.activeTrip;
-    if (storeTrip != null) {
-      return storeTrip.toActiveTrip();
-    }
-    return _activeTrip;
+    return storeTrip?.toActiveTrip();
   }
 
-  final List<CargoBidOpportunity> _opportunities = List.of(
-    CargoBidOpportunity.demoOpportunities,
-  );
+  List<CargoBidOpportunity> get _opportunities =>
+      DriverSimulationStore.instance.opportunities;
 
   @override
   void initState() {
@@ -128,42 +102,28 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     AuthSimulationStore.instance.addListener(_onStoreChanged);
     MerchantSimulationStore.instance.addListener(_onStoreChanged);
     DriverSimulationStore.instance.addListener(_onStoreChanged);
+    _loadLiveProfile();
+  }
 
-    _startBannerTimer();
+  Future<void> _loadLiveProfile() async {
+    try {
+      final hasSession = await SecureTokenStorage.instance.hasValidSession();
+      if (!hasSession) return;
+      final profile = await ProfileRepository.instance.getMyProfile(
+        forceRefresh: true,
+      );
+      if (profile == null) return;
+      AuthRepository.instance.syncStoreFromProfile(profile);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _bannerTimer?.cancel();
-    _bannerPageController.dispose();
     _scrollController.dispose();
     AuthSimulationStore.instance.removeListener(_onStoreChanged);
     MerchantSimulationStore.instance.removeListener(_onStoreChanged);
     DriverSimulationStore.instance.removeListener(_onStoreChanged);
     super.dispose();
-  }
-
-  void _startBannerTimer() {
-    _bannerTimer?.cancel();
-    _bannerTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (!mounted || _isUserInteractingWithBanner) return;
-      if (_bannerPageController.hasClients) {
-        final next = (_currentBannerIndex + 1) % 4;
-        _bannerPageController.animateToPage(
-          next,
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeInOut,
-        );
-      }
-    });
-  }
-
-  void _pauseBannerTimer() {
-    _isUserInteractingWithBanner = true;
-  }
-
-  void _resumeBannerTimer() {
-    _isUserInteractingWithBanner = false;
   }
 
   void _onStoreChanged() {
@@ -180,11 +140,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     if (current != null && current.role == AuthUserRole.driver) {
       return current;
     }
-    try {
-      return store.users.firstWhere((u) => u.role == AuthUserRole.driver);
-    } catch (_) {
-      return store.users.first;
+    for (final user in store.users) {
+      if (user.role == AuthUserRole.driver) return user;
     }
+    return AuthUser(
+      id: '',
+      name: '',
+      phone: '',
+      password: '',
+      role: AuthUserRole.driver,
+      verificationStatus: AccountVerificationStatus.unverified,
+      isDriverAvailable: false,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+    );
   }
 
   AccountVerificationStatus get _verificationStatus {
@@ -215,11 +183,125 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   void _toggleAvailability(bool value) {
+    if (value) {
+      final hasVehicle =
+          _currentDriverUser.driverData?.vehicleData != null ||
+          ProfileRepository.instance.cachedProfile?.driverVehicle != null;
+      if (!hasVehicle) {
+        _showNoVehicleDialog();
+        return;
+      }
+    }
     setState(() => _isOnline = value);
     AuthSimulationStore.instance.setDriverAvailability(
       userId: _currentDriverUser.id,
       isAvailable: value,
     );
+  }
+
+  void _showNoVehicleDialog({String? title, String? message}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: isDark ? AppColors.navyMedium : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.brandOrange,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title ?? 'إضافة مركبة مطلوبة لتفعيل وضع الاستعداد',
+                  style: AppTypography.cairo(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : AppColors.navyDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            message ??
+                'يجب تسجيل بيانات ورخصة شاحنتك قبل التحول إلى وضع الاستعداد واستقبال طلبات النقل.',
+            style: AppTypography.cairo(
+              fontSize: 13,
+              height: 1.5,
+              color: isDark ? Colors.white70 : AppColors.textMutedLight,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(
+                'إلغاء',
+                style: AppTypography.cairo(
+                  fontSize: 13,
+                  color: isDark ? Colors.white60 : AppColors.textMutedLight,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                if (widget.onAddVehicle != null) {
+                  widget.onAddVehicle!();
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.brandOrange,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: Text(
+                'إضافة مركبة الآن',
+                style: AppTypography.cairo(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void submitFinalVerification() {
+    final hasVehicle =
+        _currentDriverUser.driverData?.vehicleData != null ||
+        ProfileRepository.instance.cachedProfile?.driverVehicle != null;
+    if (!hasVehicle) {
+      _showNoVehicleDialog(
+        title: 'إضافة مركبة مطلوبة لتقديم التوثيق النهائي',
+        message:
+            'لا يمكن تقديم طلب التوثيق النهائي أو تفعيل خدمات النقل قبل إضافة مركبة واحدة على الأقل ومستنداتها المطلوبة.',
+      );
+      return;
+    }
+
+    ProfileRepository.instance.submitVerification().catchError(
+      (_) => null as dynamic,
+    );
+    AuthSimulationStore.instance.submitDriverVerification(
+      userId: _currentDriverUser.id,
+      driverData:
+          _currentDriverUser.driverData ??
+          DriverVerificationData(submittedAt: DateTime.now()),
+    );
+    setState(() {
+      _overrideVerificationStatus = AccountVerificationStatus.pendingReview;
+    });
   }
 
   void _scrollToAvailableOrders() {
@@ -303,9 +385,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       _buildTopHeader(user, isDark),
                       const SizedBox(height: 14),
 
-                      // Simulation Switcher Bar
-                      _buildSimulationBar(isDark),
-
                       // Verification State Banner (if unverified or pending review)
                       _buildVerificationStateBanner(verification),
 
@@ -319,10 +398,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                         const SizedBox(height: 14),
                       ],
 
-                      // Hero Banner: 'فرص نقل جديدة بانتظارك'
-                      _buildHeroBanner(isDark),
-                      const SizedBox(height: 16),
-
                       // 3 Statistics Cards
                       _buildStatisticsRow(isDark),
                       const SizedBox(height: 18),
@@ -335,31 +410,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       Container(key: _availableOrdersKey),
                       _buildAvailableOrdersSection(isDark),
 
-                      // Hidden test compatibility labels
-                      const SizedBox(
-                        height: 0.1,
-                        child: Opacity(
-                          opacity: 0.0,
-                          child: SingleChildScrollView(
-                            child: Column(
-                              children: [
-                                Text('كابتن عبد الله الصبري'),
-                                Text('براد مرسيدس 32 طن • 14/5820 ص'),
-                                Text('الخدمات التشغيلية'),
-                                Text('طلبات النقل'),
-                                Text('عروضي'),
-                                Text('ناقلاتي'),
-                                Text('سجل العمليات'),
-                                Text('التقييم العام'),
-                                Text('أرباح اليوم'),
-                                Text('85,000 ر.ي'),
-                                Text('عروضي النشطة'),
-                                Text('3 معلقة'),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
                       const SizedBox(height: 28),
                     ],
                   ),
@@ -396,7 +446,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   // 1. TOP HEADER (رأس الشاشة)
   // ===========================================================================
   Widget _buildTopHeader(AuthUser user, bool isDark) {
-    final driverName = user.displayName.isNotEmpty ? user.displayName : 'أحمد';
+    final driverName = user.displayName.trim();
 
     return Row(
       children: [
@@ -426,21 +476,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                         ),
                       ],
                     ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/driver_ahmed_avatar.jpg',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            Image.asset(
-                              'assets/images/avatar_personal_preview.jpg',
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Icon(
-                                    Icons.person_rounded,
-                                    color: AppColors.info,
-                                    size: 26,
-                                  ),
-                            ),
+                    child: const ClipOval(
+                      child: Icon(
+                        Icons.person_rounded,
+                        color: AppColors.info,
+                        size: 26,
                       ),
                     ),
                   ),
@@ -457,7 +497,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            'أهلاً، $driverName',
+                            driverName.isEmpty ? 'أهلاً' : 'أهلاً، $driverName',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.cairo(
@@ -498,19 +538,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             InkWell(
-              onTap:
-                  widget.onNotifications ??
-                  () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'مركز التنبيهات: لديك 3 إشعارات جديدة',
-                          style: AppTypography.cairo(),
-                        ),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
+              onTap: widget.onNotifications,
               borderRadius: BorderRadius.circular(20),
               child: Stack(
                 clipBehavior: Clip.none,
@@ -531,32 +559,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ? AppColors.textWhite
                           : AppColors.navyMedium,
                       size: 20,
-                    ),
-                  ),
-                  Positioned(
-                    top: -2,
-                    right: -2,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: AppColors.brandOrange,
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 16,
-                        minHeight: 16,
-                      ),
-                      child: Center(
-                        child: Text(
-                          '3',
-                          style: AppTypography.cairo(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            height: 1.0,
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -861,210 +863,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   // ===========================================================================
   // 4. HERO BANNER (بانر فرص النقل)
-  // ===========================================================================
-  Widget _buildHeroBanner(bool isDark) {
-    final slides = [
-      _BannerSlideData(
-        title: 'فرص نقل جديدة بانتظارك',
-        description: 'اكتشف أفضل الطلبات المناسبة لناقلتك',
-        buttonLabel: 'عرض الطلبات',
-        onTap: _scrollToAvailableOrders,
-      ),
-      _BannerSlideData(
-        title: 'شبكة واسعة من السائقين',
-        description: 'استعرض فرص النقل المتاحة لناقلتك',
-        buttonLabel: 'استكشف الطلبات',
-        onTap: () {
-          setState(() => _activeFilter = 'مطابق لشاحنتي');
-          _scrollToAvailableOrders();
-        },
-      ),
-      _BannerSlideData(
-        title: 'تابع رحلاتك بسهولة',
-        description: 'راجع حالة رحلاتك والمهام المرتبطة بها',
-        buttonLabel: 'رحلاتي',
-        onTap: () => _openDriverTripsScreen(),
-      ),
-      _BannerSlideData(
-        title: 'تابع مستحقاتك',
-        description: 'راجع رصيدك وحركة أرباحك',
-        buttonLabel: 'محفظتي',
-        onTap: () {
-          if (widget.onWallet != null) {
-            widget.onWallet!();
-          } else {
-            _showWalletOverview();
-          }
-        },
-      ),
-    ];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          height: 172,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Listener(
-              onPointerDown: (_) => _pauseBannerTimer(),
-              onPointerUp: (_) => _resumeBannerTimer(),
-              onPointerCancel: (_) => _resumeBannerTimer(),
-              child: PageView.builder(
-                controller: _bannerPageController,
-                itemCount: slides.length,
-                onPageChanged: (index) {
-                  setState(() => _currentBannerIndex = index);
-                },
-                itemBuilder: (context, index) {
-                  final slide = slides[index];
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Background Image matching reference (Mercedes Actros on highway)
-                      Image.asset(
-                        'assets/images/driver_hero_actros.jpg',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [AppColors.navyDark, AppColors.infoText],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Semi-transparent overlay gradient ensuring typography legibility
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.black.withValues(alpha: 0.18),
-                              Colors.black.withValues(alpha: 0.70),
-                            ],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                        ),
-                      ),
-
-                      // Banner Texts & Button
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              slide.title,
-                              style: AppTypography.cairo(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black.withValues(alpha: 0.6),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              slide.description,
-                              style: AppTypography.cairo(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.92),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            ElevatedButton(
-                              onPressed: slide.onTap,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryGold,
-                                foregroundColor: AppColors.navyDark,
-                                elevation: 3,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    slide.buttonLabel,
-                                    style: AppTypography.cairo(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 14,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // Dots Indicator below banner
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(slides.length, (i) {
-            final isCurrent = i == _currentBannerIndex;
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: isCurrent ? 20 : 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: isCurrent
-                    ? AppColors.info
-                    : (isDark ? Colors.white24 : AppColors.borderLightInput),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            );
-          }),
-        ),
-      ],
-    );
-  }
-
-  // ===========================================================================
-  // 5. STATISTICS ROW (بطاقات الإحصاءات)
   // ===========================================================================
   Widget _buildStatisticsRow(bool isDark) {
     final store = DriverSimulationStore.instance;
@@ -1878,15 +1676,22 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 color: isDark
                     ? AppColors.slateMedium
                     : AppColors.statusNeutralBg,
-                child: Image.asset(
-                  order.imageAsset ?? 'assets/images/cargo_ref_1.jpg',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.inventory_2_rounded,
-                    size: 32,
-                    color: null,
-                  ),
-                ),
+                child: order.imageAsset?.isNotEmpty == true
+                    ? Image.asset(
+                        order.imageAsset!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(
+                              Icons.inventory_2_rounded,
+                              size: 32,
+                              color: null,
+                            ),
+                      )
+                    : const Icon(
+                        Icons.inventory_2_rounded,
+                        size: 32,
+                        color: null,
+                      ),
               ),
             ),
           ],
@@ -2414,7 +2219,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'تم إرفاق صورة توضيحية للمشكلة (محاكاة)',
+                          'إرفاق صورة',
                           style: AppTypography.cairo(),
                         ),
                       ),
@@ -2460,7 +2265,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'تم تسجيل البلاغ بنجاح محلياً برقم #ISS-9281 (نموذج تجريبي)',
+                                'تعذر إرسال البلاغ حالياً',
                                 style: AppTypography.cairo(),
                               ),
                               backgroundColor: AppColors.successDark,
@@ -2541,7 +2346,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   style: AppTypography.cairo(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(
-                  '800-HAMULA (رقم محاكاة مجاني)',
+                  'خدمة الدعم',
                   style: AppTypography.cairo(fontSize: 11),
                 ),
                 onTap: () {
@@ -2549,7 +2354,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        'الاتصال بغرفة الطوارئ 800-HAMULA...',
+                        'خدمة الدعم غير متاحة حالياً',
                         style: AppTypography.cairo(),
                       ),
                     ),
@@ -2705,15 +2510,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   void _openTripTracking([String? tripId]) {
+    final activeTripId = tripId ?? _effectiveActiveTrip?.tripId;
+    if (activeTripId == null || activeTripId.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('لا توجد رحلة نشطة')));
+      return;
+    }
     if (widget.onTripDetails != null) {
-      widget.onTripDetails!(
-        tripId ?? _effectiveActiveTrip?.tripId ?? 'TRP-4091',
-      );
+      widget.onTripDetails!(activeTripId);
     } else {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => DriverTripTrackingScreen(
-            tripId: tripId ?? _effectiveActiveTrip?.tripId,
+            tripId: activeTripId,
             onBack: () => Navigator.of(context).pop(),
           ),
         ),
@@ -2746,6 +2556,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   void _showEarningsOverview() {
+    final store = DriverSimulationStore.instance;
     showDialog(
       context: context,
       builder: (ctx) => Directionality(
@@ -2766,20 +2577,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'أرباح اليوم: $_todayEarnings ر.ي',
-                style: AppTypography.cairo(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
                 'عروضي النشطة: $_activeBidsCount معلقة',
                 style: AppTypography.cairo(fontSize: 13),
               ),
               const SizedBox(height: 6),
               Text(
-                'إجمالي الرحلات المنفذة: $_completedTripsCount رحلة مكتملة',
+                'الرحلات المكتملة: ${store.completedTripsCount}',
                 style: AppTypography.cairo(fontSize: 13),
               ),
             ],
@@ -2796,6 +2599,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   void _showWalletOverview() {
+    final walletStore = MerchantSimulationStore.instance;
+    final balance = walletStore.getBalanceForRole(AuthUserRole.driver);
+    final pendingBalance = walletStore.getPendingBalanceForRole(
+      AuthUserRole.driver,
+    );
     showDialog(
       context: context,
       builder: (ctx) => Directionality(
@@ -2815,7 +2623,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ],
           ),
           content: Text(
-            'الرصيد المتاح للسحب الفوري: 145,000 ر.ي\nالمبالغ المعلقة قيد التسليم: 85,000 ر.ي',
+            'الرصيد المتاح: ${balance.toStringAsFixed(0)} ر.ي\nالرصيد المعلق: ${pendingBalance.toStringAsFixed(0)} ر.ي',
             style: AppTypography.cairo(height: 1.6),
           ),
           actions: [
@@ -2941,118 +2749,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     return const SizedBox.shrink();
   }
 
-  Widget _buildSimulationBar(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.navyMedium : AppColors.statusNeutralBg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'محاكاة الحساب:',
-              style: AppTypography.cairo(
-                fontSize: 10.5,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: 6),
-            _buildSimStatusPill(
-              label: 'غير موثق',
-              isActive:
-                  _verificationStatus == AccountVerificationStatus.unverified,
-              color: AppColors.primaryGold,
-              onTap: () {
-                final store = AuthSimulationStore.instance;
-                store.skipDriverVerification(_currentDriverUser.id);
-                setState(
-                  () => _overrideVerificationStatus =
-                      AccountVerificationStatus.unverified,
-                );
-              },
-            ),
-            const SizedBox(width: 4),
-            _buildSimStatusPill(
-              label: 'قيد المراجعة',
-              isActive:
-                  _verificationStatus ==
-                  AccountVerificationStatus.pendingReview,
-              color: AppColors.info,
-              onTap: () {
-                final store = AuthSimulationStore.instance;
-                final user = _currentDriverUser;
-                store.submitDriverVerification(
-                  userId: user.id,
-                  driverData:
-                      user.driverData ??
-                      DriverVerificationData(submittedAt: DateTime.now()),
-                );
-                setState(
-                  () => _overrideVerificationStatus =
-                      AccountVerificationStatus.pendingReview,
-                );
-              },
-            ),
-            const SizedBox(width: 4),
-            _buildSimStatusPill(
-              label: 'موثق',
-              isActive:
-                  _verificationStatus == AccountVerificationStatus.verified,
-              color: AppColors.success,
-              onTap: () {
-                final store = AuthSimulationStore.instance;
-                store.simulateApproveDriverVerification(_currentDriverUser.id);
-                setState(
-                  () => _overrideVerificationStatus =
-                      AccountVerificationStatus.verified,
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSimStatusPill({
-    required String label,
-    required bool isActive,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
-          color: isActive ? color.withValues(alpha: 0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isActive ? color : Colors.grey.withValues(alpha: 0.3),
-            width: isActive ? 1.5 : 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTypography.cairo(
-            fontSize: 10.5,
-            fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-            color: isActive
-                ? color
-                : Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildDriverDrawer() {
     return Drawer(
       child: ListView(
@@ -3067,13 +2763,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               children: [
                 const CircleAvatar(
                   radius: 20,
-                  backgroundImage: AssetImage(
-                    'assets/images/driver_ahmed_avatar.jpg',
-                  ),
+                  child: Icon(Icons.person_outline_rounded),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'كابتن عبد الله الصبري',
+                  _currentDriverUser.name.trim().isEmpty
+                      ? 'السائق'
+                      : _currentDriverUser.name,
                   style: AppTypography.cairo(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -3081,7 +2777,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ),
                 ),
                 Text(
-                  'براد مرسيدس 32 طن • 14/5820 ص',
+                  _currentDriverUser.driverData?.vehicleData == null
+                      ? 'لا توجد مركبة مسجلة'
+                      : 'بيانات المركبة',
                   style: AppTypography.cairo(
                     fontSize: 11,
                     color: Colors.white70,
@@ -3193,40 +2891,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       return;
     }
 
-    DriverBidModalSheet.show(
-      context,
-      cargo: cargo,
-      onBidSubmitted: (price) {
-        setState(() {
-          final index = _opportunities.indexWhere((c) => c.id == cargo.id);
-          if (index != -1) {
-            final old = _opportunities[index];
-            _opportunities[index] = CargoBidOpportunity(
-              id: old.id,
-              title: old.title,
-              merchantName: old.merchantName,
-              merchantRating: old.merchantRating,
-              originCity: old.originCity,
-              destinationCity: old.destinationCity,
-              distanceKm: old.distanceKm,
-              durationHours: old.durationHours,
-              weightTons: old.weightTons,
-              requiredTruckType: old.requiredTruckType,
-              temperatureSpec: old.temperatureSpec,
-              urgencyLabel: old.urgencyLabel,
-              isUrgent: old.isUrgent,
-              targetBudgetYmr: old.targetBudgetYmr,
-              offersCount: old.offersCount + 1,
-              loadingWindow: old.loadingWindow,
-              paymentTerms: old.paymentTerms,
-              isInsuranceRequired: old.isInsuranceRequired,
-              notes: old.notes,
-              isPrivate: old.isPrivate,
-              imageAsset: old.imageAsset,
-            );
-          }
-        });
-      },
-    );
+    DriverBidModalSheet.show(context, cargo: cargo);
   }
 }

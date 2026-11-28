@@ -1,9 +1,6 @@
 /// Domain models for Merchant Wallet, Transactions, and Payment Wallets
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter_application/core/theme/app_colors.dart';
-
 enum TransactionType { deposit, payment, refund, withdrawal }
 
 enum TransactionStatus { completed, pending, rejected }
@@ -32,81 +29,6 @@ class MerchantTransaction {
   });
 }
 
-class PaymentWallet {
-  final String id;
-  final String name;
-  final String point;
-  final Color brandColor;
-  final IconData icon;
-
-  const PaymentWallet({
-    required this.id,
-    required this.name,
-    required this.point,
-    required this.brandColor,
-    required this.icon,
-  });
-
-  static const List<PaymentWallet> supportedWallets = [
-    PaymentWallet(
-      id: 'jeeb',
-      name: 'محفظة جيب',
-      point: '905027',
-      brandColor: AppColors.primaryGold,
-      icon: Icons.account_balance_wallet_rounded,
-    ),
-    PaymentWallet(
-      id: 'floosak',
-      name: 'محفظة فلوسك',
-      point: '812045',
-      brandColor: AppColors.success,
-      icon: Icons.monetization_on_rounded,
-    ),
-    PaymentWallet(
-      id: 'jawali',
-      name: 'محفظة جوالي',
-      point: '774512',
-      brandColor: AppColors.info,
-      icon: Icons.phone_android_rounded,
-    ),
-    PaymentWallet(
-      id: 'kuraimi',
-      name: 'كريمي جوال',
-      point: '553901',
-      brandColor: AppColors.info,
-      icon: Icons.credit_card_rounded,
-    ),
-    PaymentWallet(
-      id: 'onecash',
-      name: 'محفظة ون كاش',
-      point: '620194',
-      brandColor: AppColors.goldDark,
-      icon: Icons.toll_rounded,
-    ),
-    PaymentWallet(
-      id: 'cash',
-      name: 'محفظة كاش',
-      point: '431088',
-      brandColor: AppColors.successDark,
-      icon: Icons.payments_rounded,
-    ),
-    PaymentWallet(
-      id: 'mobilemoney',
-      name: 'موبايل موني',
-      point: '329014',
-      brandColor: AppColors.info,
-      icon: Icons.smartphone_rounded,
-    ),
-    PaymentWallet(
-      id: 'snb',
-      name: 'البنك الأهلي',
-      point: '108923',
-      brandColor: AppColors.info,
-      icon: Icons.account_balance_rounded,
-    ),
-  ];
-}
-
 class MerchantWalletData {
   final double balance;
   final double pendingBalance;
@@ -121,71 +43,8 @@ class MerchantWalletData {
     this.totalPaid = 0.0,
     required this.transactions,
   });
-
-  static const MerchantWalletData demoWallet = MerchantWalletData(
-    balance: 2000.0,
-    pendingBalance: 10000.0,
-    transactions: [
-      MerchantTransaction(
-        id: 'TXN-902144',
-        type: TransactionType.deposit,
-        title: 'شحن رصيد — محفظة جيب',
-        date: 'اليوم، 10:30 م',
-        amount: 10000.0,
-        status: TransactionStatus.pending,
-        statusLabel: 'قيد المراجعة',
-        wallet: 'محفظة جيب',
-        ref: 'TXN-902144',
-      ),
-      MerchantTransaction(
-        id: 'TXN-894120',
-        type: TransactionType.payment,
-        title: 'دفع أجرة نقل (طلب #REQ-1024)',
-        date: 'أمس، 04:15 م',
-        amount: -5000.0,
-        status: TransactionStatus.completed,
-        statusLabel: 'مكتملة',
-        wallet: 'المحفظة الداخلية',
-        ref: 'REQ-1024',
-      ),
-      MerchantTransaction(
-        id: 'TXN-881200',
-        type: TransactionType.refund,
-        title: 'استرداد تأمين رحلة (#REQ-1018)',
-        date: '18 سبتمبر 2026، 02:00 م',
-        amount: 3000.0,
-        status: TransactionStatus.completed,
-        statusLabel: 'مكتملة',
-        wallet: 'المحفظة الداخلية',
-        ref: 'REF-1018',
-      ),
-      MerchantTransaction(
-        id: 'TXN-874510',
-        type: TransactionType.payment,
-        title: 'دفع نقل بضائع موانئ (#REQ-1012)',
-        date: '15 سبتمبر 2026، 11:20 ص',
-        amount: -12000.0,
-        status: TransactionStatus.completed,
-        statusLabel: 'مكتملة',
-        wallet: 'المحفظة الداخلية',
-        ref: 'REQ-1012',
-      ),
-      MerchantTransaction(
-        id: 'TXN-861099',
-        type: TransactionType.deposit,
-        title: 'شحن رصيد — محفظة فلوسك',
-        date: '10 سبتمبر 2026، 09:00 ص',
-        amount: 25000.0,
-        status: TransactionStatus.rejected,
-        statusLabel: 'مرفوضة (رقم مرجع غير مطابق)',
-        wallet: 'محفظة فلوسك',
-        ref: 'TXN-861099',
-      ),
-    ],
-  );
 }
 
-/// Status of provider financial settlement (Section 6)
 enum ProviderSettlementStatus { pendingCompletion, settled, refunded }
 
 /// Provider Financial Settlement Record (Section 6)

@@ -18,7 +18,7 @@ class MerchantWalletScreen extends StatefulWidget {
   final VoidCallback? onAddBalance;
   final VoidCallback? onWithdraw;
   final ValueChanged<MerchantTransaction>? onTransactionTap;
-  final MerchantWalletData walletData;
+  final MerchantWalletData? walletData;
   final AuthUserRole? userRole;
 
   const MerchantWalletScreen({
@@ -27,7 +27,7 @@ class MerchantWalletScreen extends StatefulWidget {
     this.onAddBalance,
     this.onWithdraw,
     this.onTransactionTap,
-    this.walletData = MerchantWalletData.demoWallet,
+    this.walletData,
     this.userRole,
   });
 
@@ -47,8 +47,9 @@ class _MerchantWalletScreenState extends State<MerchantWalletScreen> {
       AuthUserRole.merchant;
 
   MerchantWalletData get _effectiveData {
-    if (widget.walletData != MerchantWalletData.demoWallet) {
-      return widget.walletData;
+    final providedData = widget.walletData;
+    if (providedData != null) {
+      return providedData;
     }
     final store = MerchantSimulationStore.instance;
     return MerchantWalletData(
@@ -132,35 +133,38 @@ class _MerchantWalletScreenState extends State<MerchantWalletScreen> {
                       // 1. Header
                       _buildHeader(isDark),
 
-                      // 2. Scrollable Body
+                      // 2. Wallet data or unavailable state
                       Expanded(
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppDimensions.spaceMd,
-                            vertical: 12,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // A. Main Navy Gradient Balance Card
-                              _buildPrimaryBalanceCard(isDark),
-                              const SizedBox(height: 14),
+                        child: widget.walletData == null
+                            ? _buildWalletUnavailableState(isDark)
+                            : SingleChildScrollView(
+                                physics: const BouncingScrollPhysics(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppDimensions.spaceMd,
+                                  vertical: 12,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    // A. Main Navy Gradient Balance Card
+                                    _buildPrimaryBalanceCard(isDark),
+                                    const SizedBox(height: 14),
 
-                              // B. Action Card (Withdrawal for Driver / Add Balance for Merchant)
-                              _buildActionCard(isDark),
-                              const SizedBox(height: 20),
+                                    // B. Action Card (Withdrawal for Driver / Add Balance for Merchant)
+                                    _buildActionCard(isDark),
+                                    const SizedBox(height: 20),
 
-                              // C. Transactions Header & Filters
-                              _buildTransactionsHeaderAndFilters(isDark),
-                              const SizedBox(height: 14),
+                                    // C. Transactions Header & Filters
+                                    _buildTransactionsHeaderAndFilters(isDark),
+                                    const SizedBox(height: 14),
 
-                              // D. Transaction Cards List
-                              _buildTransactionsList(isDark),
-                              const SizedBox(height: 20),
-                            ],
-                          ),
-                        ),
+                                    // D. Transaction Cards List
+                                    _buildTransactionsList(isDark),
+                                    const SizedBox(height: 20),
+                                  ],
+                                ),
+                              ),
                       ),
                     ],
                   ),
@@ -170,6 +174,86 @@ class _MerchantWalletScreenState extends State<MerchantWalletScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildWalletUnavailableState(bool isDark) {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(AppDimensions.spaceMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.navyMedium : AppColors.infoBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark ? AppColors.infoDarkBorder : AppColors.infoBorder,
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: AppColors.info,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'الإيداع والسحب غير متاحين حالياً؛ لا توجد أرصدة مؤكدة لعرضها.',
+                    style: AppTypography.cairo(
+                      fontSize: 12,
+                      color: isDark ? AppColors.textWhite : AppColors.navyDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            'سجل العمليات',
+            style: AppTypography.cairo(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: isDark ? AppColors.textWhite : AppColors.navyDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.navyMedium : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark ? Colors.white12 : AppColors.borderLight,
+              ),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.receipt_long_outlined,
+                  size: 32,
+                  color: AppColors.textMutedLight,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'لا توجد عمليات لعرضها',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.cairo(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.textWhite : AppColors.navyDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1094,451 +1178,11 @@ class _MerchantWalletScreenState extends State<MerchantWalletScreen> {
   // INTERACTIVE WITHDRAWAL REQUEST SHEET FOR DRIVER (طلب سحب الرصيد)
   // ===========================================================================
   void _showDriverWithdrawalSheet(BuildContext context) {
-    final available = _effectiveData.balance;
-    final amountController = TextEditingController(
-      text: available > 0
-          ? (available >= 5000 ? '5000' : available.toInt().toString())
-          : '0',
-    );
-    String selectedBank = 'بنك الكريمي للتمويل الأصغر الإسلامي';
-    String selectedAccount = '300458112';
-
-    final accounts = [
-      {
-        'bank': 'بنك الكريمي للتمويل الأصغر الإسلامي',
-        'account': '300458112',
-        'icon': Icons.credit_card_rounded,
-      },
-      {
-        'bank': 'البنك الأهلي اليمني',
-        'account': '10892344',
-        'icon': Icons.account_balance_rounded,
-      },
-      {
-        'bank': 'محفظة ون كاش',
-        'account': '770123456',
-        'icon': Icons.phone_android_rounded,
-      },
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final isDark = Theme.of(context).brightness == Brightness.dark;
-            final sheetBg = isDark ? AppColors.navyMedium : Colors.white;
-
-            return Directionality(
-              textDirection: TextDirection.rtl,
-              child: Container(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-                  top: 20,
-                  left: 20,
-                  right: 20,
-                ),
-                decoration: BoxDecoration(
-                  color: sheetBg,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'طلب سحب المستحقات المالية',
-                              style: AppTypography.cairo(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
-                                color: isDark
-                                    ? AppColors.textWhite
-                                    : AppColors.navyDark,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () => Navigator.pop(ctx),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Balance banner
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.successBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.successBorder),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                'الرصيد المتاح للسحب:',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.cairo(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.successText,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${available.toInt()} ${AppStrings.currencyYerShort}',
-                              style: AppTypography.cairo(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.successDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Bank selector label
-                      Text(
-                        'الحساب البنكي / المحفظة المعتمدة',
-                        style: AppTypography.cairo(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? AppColors.textWhite
-                              : AppColors.navyDark,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Bank accounts list
-                      ...accounts.map((acc) {
-                        final isSelected = selectedAccount == acc['account'];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.successBg
-                                : (isDark
-                                      ? AppColors.navyDark
-                                      : AppColors.backgroundLight),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.successDark
-                                  : (isDark
-                                        ? Colors.white12
-                                        : AppColors.borderLight),
-                              width: isSelected ? 1.5 : 1.0,
-                            ),
-                          ),
-                          child: InkWell(
-                            onTap: () {
-                              setModalState(() {
-                                selectedBank = acc['bank'] as String;
-                                selectedAccount = acc['account'] as String;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    acc['icon'] as IconData,
-                                    color: isSelected
-                                        ? AppColors.successDark
-                                        : (isDark
-                                              ? AppColors.textSubtle
-                                              : AppColors.textMutedLight),
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          acc['bank'] as String,
-                                          style: AppTypography.cairo(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: isDark
-                                                ? AppColors.textWhite
-                                                : AppColors.navyDark,
-                                          ),
-                                        ),
-                                        Text(
-                                          'رقم الحساب: ${acc['account']}',
-                                          style: AppTypography.cairo(
-                                            fontSize: 11,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (isSelected)
-                                    const Icon(
-                                      Icons.check_circle_rounded,
-                                      color: AppColors.successDark,
-                                      size: 20,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                      const SizedBox(height: 12),
-
-                      // Amount input
-                      Text(
-                        'المبلغ المطلوب سحبه',
-                        style: AppTypography.cairo(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? AppColors.textWhite
-                              : AppColors.navyDark,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextFormField(
-                        controller: amountController,
-                        keyboardType: TextInputType.number,
-                        style: AppTypography.cairo(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        decoration: InputDecoration(
-                          suffixText: AppStrings.currencyYerShort,
-                          suffixStyle: AppTypography.cairo(
-                            fontWeight: FontWeight.w700,
-                          ),
-                          hintText: 'أدخل المبلغ',
-                          filled: true,
-                          fillColor: isDark
-                              ? AppColors.navyDark
-                              : AppColors.backgroundLight,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.borderLight,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.borderLight,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.successDark,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Quick Amount Chips
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        child: Row(
-                          children:
-                              [5000, 10000, 20000].map((amt) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: ActionChip(
-                                    label: Text(
-                                      '${amt ~/ 1000}k',
-                                      style: AppTypography.cairo(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      setModalState(() {
-                                        amountController.text = amt.toString();
-                                      });
-                                    },
-                                    backgroundColor: isDark
-                                        ? AppColors.navyDark
-                                        : AppColors.statusNeutralBg,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                );
-                              }).toList()..add(
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: ActionChip(
-                                    label: Text(
-                                      'كامل الرصيد',
-                                      style: AppTypography.cairo(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.successDark,
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      setModalState(() {
-                                        amountController.text = available
-                                            .toInt()
-                                            .toString();
-                                      });
-                                    },
-                                    backgroundColor: AppColors.successBg,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Notice
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.goldLight.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              size: 16,
-                              color: AppColors.goldDark,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'يتم إيداع الحوالة المصرفية في حسابك المعتمد خلال 24 ساعة عمل بدون رسوم تحويل.',
-                                style: AppTypography.cairo(
-                                  fontSize: 10.5,
-                                  color: AppColors.goldText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-
-                      // Confirm Submit Button
-                      SizedBox(
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            final parsed =
-                                double.tryParse(amountController.text.trim()) ??
-                                0.0;
-                            if (parsed <= 0) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'يرجى إدخال مبلغ صحيح للسحب',
-                                    style: AppTypography.cairo(),
-                                  ),
-                                  backgroundColor: AppColors.error,
-                                ),
-                              );
-                              return;
-                            }
-                            if (parsed > available) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'المبلغ المطلوب يتجاوز الرصيد المتاح للسحب',
-                                    style: AppTypography.cairo(),
-                                  ),
-                                  backgroundColor: AppColors.error,
-                                ),
-                              );
-                              return;
-                            }
-
-                            Navigator.pop(ctx);
-                            MerchantSimulationStore.instance
-                                .requestDriverWithdrawal(
-                                  amount: parsed,
-                                  bankName: selectedBank,
-                                  accountNumber: selectedAccount,
-                                );
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'تم تقديم طلب سحب ${parsed.toInt()} ر.ي بنجاح وهو قيد المعالجة',
-                                  style: AppTypography.cairo(),
-                                ),
-                                backgroundColor: AppColors.successDark,
-                              ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryGold,
-                            foregroundColor: AppColors.navyDark,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: Text(
-                            'تأكيد إرسال طلب السحب',
-                            style: AppTypography.cairo(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('خدمة السحب غير متاحة حالياً')),
     );
   }
 
-  // ===========================================================================
-  // TRANSACTION DETAILS BOTTOM SHEET (تفاصيل الحركة المالية عند الضغط عليها)
-  // ===========================================================================
   void _showTransactionDetailsSheet(
     BuildContext context,
     MerchantTransaction tx,

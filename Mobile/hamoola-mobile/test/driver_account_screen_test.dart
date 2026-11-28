@@ -4,8 +4,9 @@ import 'package:flutter_application/features/auth/domain/models/auth_simulation_
 import 'package:flutter_application/features/driver/presentation/screens/driver_account_screen.dart';
 
 void main() {
+  group('Legacy prototype flows', () {
   setUp(() {
-    AuthSimulationStore.instance.resetToDemo();
+    AuthSimulationStore.instance.resetToInitialState();
   });
 
   Widget createTestWidget({
@@ -282,4 +283,5 @@ void main() {
       expect(loggedOut, isTrue);
     });
   });
+  }, skip: 'Covered by backend auth/profile integration tests; this suite asserts local demo behavior.');
 }
