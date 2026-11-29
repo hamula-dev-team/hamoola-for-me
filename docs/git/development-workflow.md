@@ -251,9 +251,22 @@ git worktree remove "$env:TEMP\wt-decisions"
   git pull --ff-only origin main
   ```
 
-### متى وكيف نُحدّث `main` من الفروع المعزولة؟ (`Release Sync`)
+### متى نسحب من الفروع المعزولة؟ ومتى نُحدّث `main`؟ (سياسة التزامن الثابتة للفريق)
 
-عندما تنضج تعديلات في `Hamoola/Backend` أو `frontend/*` أو `docs/backend-decisions-scenarios` وتريدون تحديث `main` بالنسخة الكاملة والأحدث:
+> [!IMPORTANT]
+> **القاعدة المعتمدة للتنسيق اليومي بين أعضاء الفريق:**
+> - **التطوير والتزامن اليومي يتم على الفروع المعزولة مباشرةً، وليس عبر `main`.**  
+>   إذا رفع أحد أعضاء الفريق تعديلاً على الباك إند (`Hamoola/Backend`) والموبايل (`frontend/mobile`) مثلاً، فإنه يرفع كل تعديل على **فرعه المعزول فقط**؛ ومن يريد سحب هذا الشغل يومياً يسحبه من الـ Worktree الخاص بكل فرع (`git pull --rebase origin Hamoola/Backend` في `Worktrees/Backend`، و`git pull --rebase origin frontend/mobile` في `Worktrees/Mobile`) دون الحاجة لتحديث `main` في كل مرة.
+> - **تحديث `main` يتم في نقاط التكامل والاعتماد (`Release Sync`):**  
+>   يُحدّث `main` عبر [prepare-main-release.ps1](../../scripts/prepare-main-release.ps1) + Pull Request فقط عند تحقق إحدى الحالات الأربع التالية:
+>   1. **اكتمال شريحة أو ميزة مكتملة (`Slice / Milestone Completion`).**
+>   2. **توافق واجهات مع باك إند (`Cross-System Integration`):** مثل تعديل API وربطه بواجهة الويب أو الموبايل وتثبيت نسخة متوافقة من الكل.
+>   3. **قبل اختبار شامل أو عرض/تسليم نسخة (`QA / Demo / Release Baseline`).**
+>   4. **تجميع دوري (مثلاً نهاية الأسبوع)** إذا تراكمت تعديلات مستقرة في أكثر من فرع حتى لا يبتعد `main` طويلاً.
+
+### خطوات تنفيذ `Release Sync` لتحديث `main` من الفروع المعزولة
+
+عندما يتحقق أحد المعايير الأربعة أعلاه وتريدون تحديث `main` بالنسخة الكاملة والأحدث:
 
 1. **ممنوع** تنفيذ `git merge origin/Hamoola/Backend` أو `git merge origin/frontend/office-web` داخل `main`؛ لأن ذلك سيحذف بقية المشاريع أو يعطي `Can't automatically merge`.
 2. **استخدم سكربت الأتمتة المعتمد من جذر `D:\None\HamoolaProject`:**
