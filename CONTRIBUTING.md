@@ -6,10 +6,16 @@
 
 ## 1. متطلبات بيئة التطوير (Development Setup)
 
-- **Git:** إصدار 2.40+ (مع استخدام `git worktree`).
-- **.NET SDK:** 10.0+ و**Docker Desktop** للباك إند (`Hamoola-Backend`).
-- **Flutter:** 3.24+ لتطبيق الموبايل (`Mobile/hamoola-mobile`).
-- **Node.js:** v20+ مع `npm` لتطبيقات الويب (`AdminWeb/hamoola-admin-web` و`OfficeWeb/hamoola-office-web`).
+> **دور الوثائق المرجعية (Single Source of Truth):**
+> - **الفهرس المركزي لكل التوثيق:** [docs/README.md](./docs/README.md)
+> - **تثبيت البيئة وDocker والأسرار والواجهات:** [docs/DEVELOPMENT_WORKFLOW.md](./docs/DEVELOPMENT_WORKFLOW.md)
+> - **عمليات Git والفروع والـ PRs اليومية:** [docs/git/development-workflow.md](./docs/git/development-workflow.md)
+> - **مرجع المنافذ والتشغيل السريع:** [docs/testing/LOCAL_RUNBOOK.md](./docs/testing/LOCAL_RUNBOOK.md)
+
+- **Git:** إصدار `2.40+` (`git worktree` اختياري لمن يعمل على أكثر من نظام بالتوازي).
+- **.NET SDK & Database:** `.NET SDK 10.0.100+` (`rollForward: latestFeature` في `global.json`) و**PostgreSQL 18 (`postgres:18-alpine`)** عبر Docker Desktop أو تشغيل محلي متوافق.
+- **Flutter & Android:** **`Flutter 3.38.2`** (`Dart ^3.10.0`، مثبّت في `Mobile/hamoola-mobile/.fvmrc` و`pubspec.yaml`) و**`Java JDK 17`** لبناء Android (Gradle `8.14` / AGP `8.11.1`).
+- **Node.js & Web:** **`Node.js 22 LTS`** (`.nvmrc = 22`؛ المتوافق الأدنى `^20.19.0 || >=22.13.0` و`npm 10+`) لتطبيقات الويب (`AdminWeb/hamoola-admin-web` و`OfficeWeb/hamoola-office-web`).
 
 ---
 
@@ -65,7 +71,7 @@ git worktree add D:\None\Hamoola-Worktrees\Mobile    frontend/mobile
 1. **الباك إند (مع تشغيل Docker PostgreSQL على المنفذ `5434`):**
    - `dotnet build Hamoola-Backend/Hamoola.slnx` (`0 Errors`)
    - `dotnet test Hamoola-Backend/Hamoola.slnx --no-build` (Unit + Integration + ArchitectureTests)
-   - راجع [DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md](./Hamoola-Backend/docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md) لإعداد المفاتيح وDocker والـ Migrations.
+   - راجع [docs/DEVELOPMENT_WORKFLOW.md](./docs/DEVELOPMENT_WORKFLOW.md) و[DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md](./Hamoola-Backend/docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md) لإعداد المفاتيح وDocker والـ Migrations.
 2. **تطبيقات الويب (`AdminWeb` / `OfficeWeb`):** `npm run build` واختبارات Playwright إن وُجدت.
 3. **تطبيق الموبايل (`Mobile`):** `flutter analyze` و`flutter test`.
 4. **ربط الـ PR بالـ Issue:** تضمين `Fixes #X` أو `Relates to #X`.

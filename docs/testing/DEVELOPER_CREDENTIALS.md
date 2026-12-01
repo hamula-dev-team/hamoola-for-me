@@ -1,60 +1,48 @@
-# Hamoola Platform — Dedicated Development Credentials Reference
-# مرجع بيانات حسابات التطوير المعتمدة لمنصة حمولة
+# Hamoola Platform — Development Credentials & Account Provisioning Guide
+# دليل حسابات التطوير وآلية تهيئتها لمنصة حمولة
 
-> **Environment:** Development (`http://localhost:5223` / PostgreSQL: `hamoola`)  
-> **Last Verified:** 2026-11-23  
-> **Status:** 100% Genuine, Active & Verified (Zero Mocks)
-
----
-
-## 1. جدول الحسابات المعتمدة (Credentials Matrix)
-
-| نوع الحساب (Persona) | رقم الهاتف (Phone) | كلمة المرور (Password) | الدور (Role) | الواجهة المعتمدة (Portal) | الحالة الحالية (Current Status) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **SuperAdmin (الإدارة العليا)** | `+967770000001` | `Hamoola@DevAdmin2026!` | `SuperAdmin` | `AdminWeb` (`http://localhost:3000`) | حساب رئيسي نشط ومفعل عبر User Secrets |
-| **Admin (مشرف إدارة)** | `+967770000010` | `Admin@Dev2026!` | `Admin` | `AdminWeb` (`http://localhost:3000`) | منشأ عبر واجهة SuperAdmin |
-| **VerificationReviewer (مراجع توثيق)** | `+967770000020` | `Reviewer@Dev2026!` | `VerificationReviewer` | `AdminWeb` (`http://localhost:3000`) | منشأ عبر واجهة SuperAdmin |
-| **Customer (العميل الفردي)** | `+967770000002` | `Customer@Dev2026!` | `IndividualRequester` | تطبيق `Flutter Mobile` | مسجل، يدعم التخطي، خاضع لـ Gate 1 |
-| **Driver (السائق)** | `+967770000003` | `Driver@Dev2026!` | `Driver` | تطبيق `Flutter Mobile` | مسجل، بدون مركبة، خاضع لـ Gate 3 |
-| **Merchant (التاجر)** | `+967770000004` | `Merchant@Dev2026!` | `CommercialRequester` | تطبيق `Flutter Mobile` | مسجل، يدعم الرقم الضريبي الاختياري |
-| **TransportOffice (مكتب النقل)** | `+967770000005` | `Office@Dev2026!` | `TransportOffice` | `OfficeWeb` (`http://localhost:3001`) | مسجل وجاهز لاستكمال الترخيص |
+> **البيئة المستهدفة:** `Development` (`http://localhost:5223`)  
+> **قاعدة البيانات المعتمدة:** PostgreSQL 18 — `hamoola_dev` على المنفذ `5434` (وقواعد الاختبار المعزولة `hamoola_test` و`hamoola_unit_tests`)  
+> **السياسة الأمنية:** لا يضم هذا المستند أي كلمات مرور أو مفاتيح تشفير فعلية؛ تُضبط الأسرار محلياً خارج Git.
 
 ---
 
-## 2. آلية استخراج كود OTP في بيئة التطوير (Dev OTP Mechanism)
+## 1. الحسابات الإدارية المُنشأة تلقائياً في بيئة التطوير (`DevelopmentIdentityDataSeeder`)
 
-1. **عبر استدعاء API المباشر (HTTP GET):**
-   ```http
-   GET http://localhost:5223/api/dev/otp/{phoneNumber}
-   ```
-   *مثال:*
-   ```bash
-   curl http://localhost:5223/api/dev/otp/%2B967770000002
-   ```
-   *الاستجابة:*
-   ```json
-   {
-     "phoneNumber": "+967770000002",
-     "code": "482903",
-     "expiresAtUtc": "2026-11-23T01:13:55Z"
-   }
-   ```
+عند تشغيل `Hamoola.API` في بيئة `Development`، ينشئ `DevelopmentIdentityDataSeeder` حسابَي الإدارة التاليين في مخطط `identity` تلقائياً (وهو معطَّل تماماً خارج بيئة `Development`):
 
-2. **عبر مخرجات كونسول خادم ASP.NET Core:**
-   يقوم موفر الخدمة المحلي `LocalOtpDeliveryProvider` بطباعة الرمز فوراً:
-   ```text
-   [DEV OTP DELIVERY] OTP for +967770000002 is 482903 (valid for 5 mins)
-   ```
+| الدور / الوظيفة (`Role`) | رقم الهاتف المهيأ | مصدر كلمة المرور المحلية (دون تخزينها هنا) | البوابة المستهدفة |
+| :--- | :--- | :--- | :--- |
+| **`VerificationReviewer`** (مراجع التوثيق) | `+967770000001` | متغير البيئة `HAMOOLA_DEV_REVIEWER_PASS` أو المفتاح المحلي `DevelopmentAdministrativeAccounts:Reviewer:DefaultPassword` في `appsettings.Development.json` / `user-secrets` | `AdminWeb` (`http://localhost:3000`) |
+| **`SuperAdmin`** (الإدارة العليا) | `+967770000002` | متغير البيئة `HAMOOLA_DEV_SUPERADMIN_PASS` أو المفتاح المحلي `DevelopmentAdministrativeAccounts:SuperAdmin:DefaultPassword` في `appsettings.Development.json` / `user-secrets` | `AdminWeb` (`http://localhost:3000`) |
+
+*(كما يقوم `CommercialActivityCatalogSeeder` عند الإقلاع في `Development` ببذر كتالوج الأنشطة التجارية تلقائياً.)*
 
 ---
 
-## 3. أدوات التحقق وإعادة التهيئة الآمنة
+## 2. حسابات المستخدمين الخارجيين في الاختبار اليدوي (Customer / Merchant / Driver / TransportOffice / TransportCompany)
 
-- **فحص وتوليد الحسابات تلقائياً دون حذف أي بيانات:**
+- **لا يوجد حالياً سكربت تلقائي لبذر هذه الحسابات** (تمت إزالة الإشارات القديمة غير الموجودة).
+- لتهيئة حساب اختباري جديد محلياً:
+  1. سجّل الحساب عبر واجهة التطبيق (`Mobile` أو `OfficeWeb`) أو عبر نقاط نهاية التسجيل والـ OTP في Swagger (`http://localhost:5223/swagger`).
+  2. استخرج رمز التحقق (OTP) في بيئة **`Development` فقط**:
+     - **لا يوجد endpoint `/api/dev/otp/{phoneNumber}`** في الكود الحالي للباك إند.
+     - يتم التسليم التطويري حصراً عبر سجلات الخادم / حاوية `Hamoola.API` بصيغة `[DEV-OTP]` من خلال `DevelopmentLoggingOtpDeliveryProvider` (والذي يرمي استثناءً ويرفض العمل خارج بيئة `Development`، بينما يُفعَّل `LocalOtpDeliveryProvider` بنمط Fail-Closed خارج `Development`).
+     - لا تضمّن أي رموز OTP فعلية أو كلمات مرور في الوثائق أو Git.
+  3. في حالة اختبارات Playwright (`AdminWeb` و`OfficeWeb`), مرّر كلمة مرور `SuperAdmin` عبر متغير البيئة `HAMOOLA_DEV_SUPERADMIN_PASS` عند التشغيل (أو اترك الإعداد يقرأ القيمة الافتراضية المهيأة في `playwright.config.ts` على بيئة التطوير المحلية).
+
+---
+
+## 3. تهيئة الأسرار المحلية وقواعد الاختبار المعزولة (السكربتات الفعلية المعتمدة)
+
+- **تهيئة `.env` ومفاتيح التشفير المحلية و`dotnet user-secrets`:**
   ```powershell
-  powershell -ExecutionPolicy Bypass -File Hamoola-Backend/scripts/seed-dev-accounts.ps1
+  powershell -ExecutionPolicy Bypass -File Hamoola-Backend/scripts/setup-dev-secrets.ps1
   ```
-- **تصفير حسابات الاختبار السبعة فقط (Scoped Reset):**
+- **تطبيق الـ EF Core Migrations (`26` ترحيلاً) على قواعد التطوير والاختبار:**
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts/testing/run-test-fixtures.ps1 -Reset
+  powershell -ExecutionPolicy Bypass -File Hamoola-Backend/scripts/apply-migrations.ps1 -Database hamoola_dev
+  powershell -ExecutionPolicy Bypass -File Hamoola-Backend/scripts/apply-migrations.ps1 -Database hamoola_test -NoBuild
+  powershell -ExecutionPolicy Bypass -File Hamoola-Backend/scripts/apply-migrations.ps1 -Database hamoola_unit_tests -NoBuild
   ```
+- تحمي اختبارات التكامل والوحدة قاعدة `hamoola_dev` عبر حارسي `EnsureIsolatedTestDatabase` و`EnsureIsolatedUnitDatabase` لمنع تشغيل الاختبارات على بيانات التطوير المحلية.

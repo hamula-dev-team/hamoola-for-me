@@ -35,7 +35,9 @@ HamoolaProject/ (`main` — النسخة الكاملة للمنصة)
 
 ---
 
-## 3. البدء السريع (Quick Start مع `git worktree`)
+## 3. البدء السريع وتوحيد بيئة التطوير (Quick Start)
+
+> **الدليل الرسمي الموحد للفريق:** ابدأ دائماً من **[docs/DEVELOPMENT_WORKFLOW.md](./docs/DEVELOPMENT_WORKFLOW.md)** لإعداد الجهاز الجديد، أسرار التشفير المحلية، Docker وPostgreSQL (`5434`)، تشغيل الأنظمة الأربعة، وحفظ/جلب التعديلات في Git.
 
 ```powershell
 # 1. استنساخ المستودع الكامل على main (أمر عادي بدون submodules)
@@ -43,7 +45,7 @@ git clone https://github.com/hamula-dev-team/HamoolaProject.git D:\None\HamoolaP
 cd D:\None\HamoolaProject
 git fetch origin --all --prune
 
-# 2. إنشاء مجلد عمل مستقل لكل فرع معزول لتجنب تداخل IDE
+# 2. (اختياري لمن يعمل على أكثر من نظام بالتوازي) إنشاء Worktree لكل فرع معزول:
 New-Item -ItemType Directory -Force -Path D:\None\Hamoola-Worktrees | Out-Null
 git worktree add D:\None\Hamoola-Worktrees\Backend   Hamoola/Backend
 git worktree add D:\None\Hamoola-Worktrees\AdminWeb  frontend/admin-web
@@ -51,7 +53,8 @@ git worktree add D:\None\Hamoola-Worktrees\OfficeWeb frontend/office-web
 git worktree add D:\None\Hamoola-Worktrees\Mobile    frontend/mobile
 ```
 
-- لتفاصيل خطوات العمل اليومي في كل مجلد وآلية تحديث `main` عبر `scripts/prepare-main-release.ps1`، راجع:  
-  [development-workflow.md](./docs/git/development-workflow.md) و[branching-strategy.md](./docs/git/branching-strategy.md).
-- لإعداد بيئة الباك إند مع Docker وPostgreSQL 18 وتشغيل Visual Studio `F5`، راجع:  
-  [DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md](./Hamoola-Backend/docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md).
+- **الفهرس المركزي للتوثيق:** [docs/README.md](./docs/README.md)
+- **الدليل الشامل لبيئة التطوير والعمل اليومي:** [docs/DEVELOPMENT_WORKFLOW.md](./docs/DEVELOPMENT_WORKFLOW.md)
+- **مرجع المنافذ والتشغيل السريع:** [docs/testing/LOCAL_RUNBOOK.md](./docs/testing/LOCAL_RUNBOOK.md)
+- **استراتيجية الفروع وإصدارات `main`:** [branching-strategy.md](./docs/git/branching-strategy.md) و[development-workflow.md](./docs/git/development-workflow.md)
+- **التوثيق المعماري للباك إند وDocker:** [DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md](./Hamoola-Backend/docs/DEVELOPMENT_ENVIRONMENT_AND_DOCKER_STANDARDIZATION.md)
