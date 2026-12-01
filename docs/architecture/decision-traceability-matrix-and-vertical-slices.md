@@ -13,8 +13,8 @@
 ## 1. الملخص التنفيذي والسياق المعماري (Executive Summary)
 
 تم بناء هذه المصفوفة وخارطة الطريق التنفيذية بناءً على التدقيق الفني الشامل الذي نفذه 7 وكلاء متخصصين (Agents A through G) عبر كافة مكونات المشروع:
-1. **الباك إند (.NET 10 Modular Monolith):** تم فحص 207 اختبارات آلية ناجحة بنسبة 100%، والتأكد من صمود اختبار عزل المخططات بقاعدة البيانات (`SchemaIsolation_ZeroCrossSchemaForeignKeys`).
-2. **قاعدة البيانات (PostgreSQL 18):** تم فحص المخططات الثلاثة (`identity`, `user_management`, `administration`) والتأكد من استقلاليتها وعدم وجود أي مفاتيح أجنبية عابرة للمخططات.
+1. **الباك إند (.NET 10 Modular Monolith):** في تدقيق المرحلة التأسيسية (24 نوفمبر 2026) تم فحص 207 اختبارات آلية ناجحة، والتأكد من صمود اختبار عزل المخططات بقاعدة البيانات (`SchemaIsolation_ZeroCrossSchemaForeignKeys`) *(بلغ إجمالي حالات الاختبار المكتشفة في `Hamoola.slnx` لاحقاً 594 حالة عبر المشاريع الأربعة)*.
+2. **قاعدة البيانات (PostgreSQL 18):** تم فحص مخططات الباك إند (`identity`, `user_management`, `administration`, ولاحقاً `transport_resources`) والتأكد من استقلاليتها وعدم وجود أي مفاتيح أجنبية عابرة للمخططات.
 3. **تطبيقات فلاتر للموبايل (`Mobile/hamoola-mobile`):** فحص 7 بوابات للمستخدمين، وتخزين SQLite، والواجهات.
 4. **تطبيقات الويب المستقلة (`OfficeWeb` و `AdminWeb`):** فحص شاشات React 19، ومطابقة DTOs، ومتطلبات PWA.
 
@@ -346,7 +346,7 @@ flowchart TD
 ## 4. الجزء الثالث: تقييم المخاطر المعمارية وضوابط الحوكمة (Architecture Governance & Safe Execution)
 
 ### 1. الالتزام المطلق بسلامة البيانات المحلية (Zero DB Reset Policy)
-- يُحظر كلياً استخدام `DropDatabase` أو مسح جداول قاعدة البيانات الحالية (`hamoola` على منفذ 5432).
+- يُحظر كلياً استخدام `DropDatabase` أو مسح جداول قاعدة بيانات التطوير المحلية (`hamoola_dev` على منفذ `5434` ضمن Docker؛ مع عزل اختبارات التكامل والوحدة في `hamoola_test` و`hamoola_unit_tests` على نفس المنفذ).
 - كافة التعديلات على المخططات تُنفذ عبر سكربتات ترحيل إلحاقية آمنة (Idempotent Migrations مع `CREATE TABLE IF NOT EXISTS` و `ADD COLUMN IF NOT EXISTS`).
 
 ### 2. عزل المخططات الصارم (Schema Isolation & Cross-Module Boundaries)
@@ -371,7 +371,7 @@ flowchart TD
 | **وثيقة القرارات المعتمدة الموحدة (V1)** | [approved-product-and-system-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/approved-product-and-system-decisions.md) |
 | **تقرير تدقيق الهوية والمصادقة (Agent A)** | [identity-auth-impact-analysis-v1.md](file:///d:/None/HamoolaProject/docs/architecture/identity-auth-impact-analysis-v1.md) |
 | **تقرير تدقيق إدارة المستخدمين والتوثيق (Agent B)** | [impact-analysis-user-management-verification.md](file:///d:/None/HamoolaProject/docs/architecture/impact-analysis-user-management-verification.md) |
-| **تقرير تدقيق الإدارة والصلاحيات (Agent C)** | [agent_c_administration_rbac_impact_analysis.md](file:///c:/Users/Mostafa%20Tonin/.gemini/antigravity/brain/322afe7d-e63d-48e3-8718-62a588471fff/agent_c_administration_rbac_impact_analysis.md) |
+| **تقرير تدقيق الإدارة والصلاحيات (Agent C)** | [approved-product-and-system-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/approved-product-and-system-decisions.md) *(تقرير Agent C الأولي غير مضمَّن في المستودع؛ القرارات المعتمدة مدمجة هنا)* |
 | **تقرير تدقيق تطبيقات الويب و PWA (Agent E)** | [pwa-portals-impact-analysis.md](file:///d:/None/HamoolaProject/docs/architecture/pwa-portals-impact-analysis.md) |
 | **تقرير تدقيق قاعدة البيانات والمعمارية (Agent F)** | [database-and-cross-module-architecture-analysis.md](file:///d:/None/HamoolaProject/docs/architecture/database-and-cross-module-architecture-analysis.md) |
 | **تقرير تدقيق الجودة ومصفوفة الاختبارات (Agent G)** | [qa-impact-analysis-and-acceptance-matrix.md](file:///d:/None/HamoolaProject/docs/testing/qa-impact-analysis-and-acceptance-matrix.md) |

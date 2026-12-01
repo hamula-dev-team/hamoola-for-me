@@ -15,7 +15,7 @@
    - الفرع الرئيسي `main` يضم المنصة كاملة (`Mobile`, `AdminWeb`, `OfficeWeb`, `Hamoola-Backend`, `docs`).
    - الفروع التطويرية معزولة بمجلداتها فقط: `Hamoola/Backend` للباك إند، و`frontend/mobile` و`frontend/admin-web` و`frontend/office-web` للواجهات، و`docs/backend-decisions-scenarios` لحزمة القرارات والسيناريوهات.
    - يُمنع عمل `git merge` مباشر من الفروع المعزولة إلى `main`؛ التحديث إلى `main` يتم عبر فرع تجميع (`release/sync-...` باستخدام `scripts/prepare-main-release.ps1`) ثم Pull Request.
-   - يجب تنفيذ العمل اليومي داخل `git worktree` الخاص بكل فرع لتجنب تداخل الملفات (انظر [development-workflow.md](file:///d:/None/HamoolaProject/docs/git/development-workflow.md)).
+   - يُنصح باستخدام `git worktree` الخاص بكل فرع عند العمل على أكثر من نظام بالتوازي لتجنب تداخل الملفات، مع بقائه اختيارياً لمن يعمل على فرع واحد معزول (انظر [development-workflow.md](file:///d:/None/HamoolaProject/docs/git/development-workflow.md)).
 6. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
    - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md).
    - المعمارية المعتمدة: Layer-Based على مستوى الموديول (APIs, Application, Domain, Infrastructure) + Feature-Based داخل الطبقات.
@@ -27,7 +27,7 @@
 8. **الالتزام الصارم بتعريف الاكتمال (DoD):**
    - مطابقة مبادئ SOLID وClean Architecture وخضوع الكود لاختبارات `ArchitectureTests`.
    - بناء الحل بنسبة 100% (0 Errors).
-   - نجاح 100% لجميع اختبارات الـ Unit واختبارات الـ HTTP Integration (158/158 اختباراً حالياً).
+   - نجاح 100% لجميع اختبارات الـ Unit واختبارات الـ HTTP Integration (بلغ إجمالي حالات الاختبار المكتشفة في `Hamoola.slnx` `594` حالة عبر `Identity.Tests` `95`، `UserManagement.Tests` `234`، `Administration.Tests` `55`، و`Api.IntegrationTests` `210`) مع تطبيق الترحيلات على `hamoola_test` و`hamoola_unit_tests` وتمرير `-- xunit.parallelizeTestCollections=false`.
 9. **الرجوع لمهارة المشروع الأساسية:** مهارة المشروع الأساسية هي `$engineering-partner`.
 10. **حدود التوقف وطلب الموافقة:**
     - اتخذ القرارات الهندسية والبرمجية الروتينية باستقلالية.
@@ -39,6 +39,8 @@
 
 | الدليل | مساره | الغرض منه |
 | :--- | :--- | :--- |
+| **الفهرس المركزي للتوثيق** | [docs/README.md](file:///d:/None/HamoolaProject/docs/README.md) | خريطة الدخول الموحدة لجميع أدلة التثبيت والتشغيل والمعمارية والاختبار |
+| **دليل بيئة التطوير الموحدة** | [DEVELOPMENT_WORKFLOW.md](file:///d:/None/HamoolaProject/docs/DEVELOPMENT_WORKFLOW.md) | المرجع الرسمي لتهيئة Docker والأسرار والمنافذ (`5434`, `5223`, `3000`, `3001`) وFlutter |
 | **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
 | **القرارات المعتمدة الموحدة (V1)** | [approved-product-and-system-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/approved-product-and-system-decisions.md) | المرجع المعتمد الشامل لقرارات الهوية والمستخدمين والتوثيق والجلسات والأجهزة وPWA |
 | **قرارات إدارة السائقين والمركبات (V1)** | [driver-management-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/driver-management-decisions.md) | المرجع الرسمي لقرارات السائق ورخصة القيادة والمركبة والقاطرة والمقطورة (`DR-001` إلى `DR-003`) والتعارضات والنقاط المفتوحة |
