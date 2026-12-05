@@ -73,9 +73,35 @@ if ($Step2CleanupAndPushSubsystems) {
         'frontend/mobile'
     )
 
+    $wtLines = & git worktree list --porcelain
+    $branchWorktrees = @{}
+    $currentWt = $null
+    foreach ($line in $wtLines) {
+        if ($line -match '^worktree (.+)$') {
+            $currentWt = $Matches[1].Trim()
+        }
+        elseif ($line -match '^branch refs/heads/(.+)$' -and $currentWt) {
+            $branchWorktrees[$Matches[1].Trim()] = $currentWt
+            $currentWt = $null
+        }
+    }
+
     foreach ($b in $keepBranches) {
         Write-Host "Aligning and pushing $b from main..."
-        Invoke-Git -Args @('branch', '-f', $b, 'main')
+        if ($branchWorktrees.ContainsKey($b)) {
+            $wtPath = $branchWorktrees[$b]
+            $dirty = & git -C $wtPath status --porcelain
+            if ($dirty) {
+                throw "Worktree '$wtPath' ($b) has uncommitted changes. Commit or stash them before syncing."
+            }
+            & git -C $wtPath merge --ff-only main 2>$null
+            if ($LASTEXITCODE -ne 0) {
+                Invoke-Git -Args @('-C', $wtPath, 'merge', '--no-edit', 'main')
+            }
+        }
+        else {
+            Invoke-Git -Args @('branch', '-f', $b, 'main')
+        }
         Invoke-Git -Args @('push', '-u', 'origin', $b)
     }
 
