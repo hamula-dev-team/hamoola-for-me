@@ -16,7 +16,12 @@ export const deviceStorage = {
   getDeviceSecretToken: (): string | null => localStorage.getItem(DEVICE_SECRET_TOKEN_KEY),
   setDeviceSecretToken: (token: string) => localStorage.setItem(DEVICE_SECRET_TOKEN_KEY, token),
   clearDeviceSecretToken: () => localStorage.removeItem(DEVICE_SECRET_TOKEN_KEY),
-  getDeviceName: (): string => localStorage.getItem(DEVICE_NAME_KEY) || 'إدارة النظام (متصفح الويب)',
+  getDeviceName: (): string => localStorage.getItem(DEVICE_NAME_KEY) || 'Hamoola Admin Web',
+  getHttpSafeDeviceName: (): string => {
+    const raw = (localStorage.getItem(DEVICE_NAME_KEY) || 'Hamoola Admin Web').trim();
+    const ascii = raw.replace(/[^\x20-\x7E]/g, '').trim();
+    return ascii.length >= 2 ? ascii : 'Hamoola Admin Web';
+  },
 };
 /**
  * Centralized API Client with Bearer Token & Auto Refresh
@@ -53,79 +58,88 @@ export class ApiError extends Error {
   }
 }
 
-let isRefreshing = false;
-let refreshSubscribers: ((token: string) => void)[] = [];
+let inFlightRefreshPromise: Promise<string | null> | null = null;
 
-function onRefreshed(token: string) {
-  refreshSubscribers.forEach((cb) => cb(token));
-  refreshSubscribers = [];
-}
-
-function addRefreshSubscriber(cb: (token: string) => void) {
-  refreshSubscribers.push(cb);
-}
-
-async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = tokenService.getRefreshToken();
-  if (!refreshToken) {
-    tokenService.clearTokens();
-    return null;
+export async function refreshAccessToken(): Promise<string | null> {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise;
   }
 
-  try {
-    const res = await fetch(API_ENDPOINTS.IDENTITY.REFRESH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-
-    if (!res.ok) {
-      let refreshJson: any = null;
-      try {
-        refreshJson = await res.json();
-      } catch (_) {}
-
-      const errCode = refreshJson?.data?.errorCode || refreshJson?.errors?.[0];
-      if (
-        errCode === 'SESSION_TERMINATED_BY_NEW_LOGIN' ||
-        errCode === 'SESSION_REVOKED_BY_ADMIN' ||
-        errCode === 'SESSION_EXPIRED'
-      ) {
-        tokenService.clearTokens();
-        window.dispatchEvent(
-          new CustomEvent('hamoola:session:evicted', {
-            detail: {
-              errorCode: errCode,
-              reason: refreshJson?.data?.reason || errCode,
-              message: refreshJson?.message || 'تم إنهاء الجلسة.',
-              replacementDeviceName: refreshJson?.data?.replacementDeviceName,
-              replacedAtUtc: refreshJson?.data?.replacedAtUtc,
-            },
-          })
-        );
-        return null;
-      }
-
+  inFlightRefreshPromise = (async () => {
+    const refreshToken = tokenService.getRefreshToken();
+    if (!refreshToken) {
       tokenService.clearTokens();
       return null;
     }
 
-    const data = (await res.json()) as ApiResponse<{
-      accessToken: string;
-      refreshToken: string;
-    }>;
+    try {
+      const res = await fetch(API_ENDPOINTS.IDENTITY.REFRESH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Device-Id': deviceStorage.getDeviceId(),
+          'X-Device-Name': deviceStorage.getHttpSafeDeviceName(),
+          'X-Device-Platform': 'WebAdmin',
+          'X-Hamoola-Client-Channel': 'AdminWeb',
+          ...(deviceStorage.getDeviceSecretToken()
+            ? { 'X-Device-Token': deviceStorage.getDeviceSecretToken()! }
+            : {}),
+        },
+        body: JSON.stringify({ refreshToken }),
+      });
 
-    if (data.succeeded && data.data) {
-      tokenService.setTokens(data.data.accessToken, data.data.refreshToken);
-      return data.data.accessToken;
+      if (!res.ok) {
+        let refreshJson: any = null;
+        try {
+          refreshJson = await res.json();
+        } catch (_) {}
+
+        const errCode = refreshJson?.data?.errorCode || refreshJson?.errors?.[0];
+        if (
+          errCode === 'SESSION_TERMINATED_BY_NEW_LOGIN' ||
+          errCode === 'SESSION_REVOKED_BY_ADMIN' ||
+          errCode === 'SESSION_EXPIRED'
+        ) {
+          tokenService.clearTokens();
+          window.dispatchEvent(
+            new CustomEvent('hamoola:session:evicted', {
+              detail: {
+                errorCode: errCode,
+                reason: refreshJson?.data?.reason || errCode,
+                message: refreshJson?.message || 'تم إنهاء الجلسة.',
+                replacementDeviceName: refreshJson?.data?.replacementDeviceName,
+                replacedAtUtc: refreshJson?.data?.replacedAtUtc,
+              },
+            })
+          );
+          return null;
+        }
+
+        tokenService.clearTokens();
+        return null;
+      }
+
+      const data = (await res.json()) as ApiResponse<{
+        accessToken: string;
+        refreshToken: string;
+      }>;
+
+      if (data.succeeded && data.data) {
+        tokenService.setTokens(data.data.accessToken, data.data.refreshToken);
+        return data.data.accessToken;
+      }
+
+      tokenService.clearTokens();
+      return null;
+    } catch {
+      tokenService.clearTokens();
+      return null;
+    } finally {
+      inFlightRefreshPromise = null;
     }
+  })();
 
-    tokenService.clearTokens();
-    return null;
-  } catch {
-    tokenService.clearTokens();
-    return null;
-  }
+  return inFlightRefreshPromise;
 }
 
 async function request<T>(
@@ -148,8 +162,9 @@ async function request<T>(
 
   try {
     headers.set('X-Device-Id', deviceStorage.getDeviceId());
-    headers.set('X-Device-Name', deviceStorage.getDeviceName());
+    headers.set('X-Device-Name', deviceStorage.getHttpSafeDeviceName());
     headers.set('X-Device-Platform', 'WebAdmin');
+    headers.set('X-Hamoola-Client-Channel', 'AdminWeb');
     const devToken = deviceStorage.getDeviceSecretToken();
     if (devToken) {
       headers.set('X-Device-Token', devToken);
@@ -160,8 +175,8 @@ async function request<T>(
 
   const response = await fetch(url, { ...options, headers });
 
-  // 401 Unauthorized handling & Token Refresh
-  if (response.status === 401 && !isRetry) {
+  // 401 Unauthorized handling & Token Refresh (only for authenticated calls where a token existed)
+  if (response.status === 401 && !isRetry && accessToken) {
     let evictionData: any = null;
     try {
       const cloned = response.clone();
@@ -189,35 +204,15 @@ async function request<T>(
       throw new ApiError(401, evictionData?.message || 'تم إنهاء الجلسة.', [errCode], errCode);
     }
 
-    if (!isRefreshing) {
-      isRefreshing = true;
-      const newToken = await refreshAccessToken();
-      isRefreshing = false;
-
-      if (newToken) {
-        onRefreshed(newToken);
-        headers.set('Authorization', `Bearer ${newToken}`);
-        return request<T>(url, { ...options, headers }, true);
-      } else {
-        // Refresh failed, clear session and dispatch auth change
-        tokenService.clearTokens();
-        window.dispatchEvent(new CustomEvent('hamoola-auth-expired'));
-        throw new ApiError(401, 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً.');
-      }
-    } else {
-      // Wait for existing refresh to complete
-      return new Promise((resolve, reject) => {
-        addRefreshSubscriber(async (newToken) => {
-          headers.set('Authorization', `Bearer ${newToken}`);
-          try {
-            const retryRes = await request<T>(url, { ...options, headers }, true);
-            resolve(retryRes);
-          } catch (err) {
-            reject(err);
-          }
-        });
-      });
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      headers.set('Authorization', `Bearer ${newToken}`);
+      return request<T>(url, { ...options, headers }, true);
     }
+
+    tokenService.clearTokens();
+    window.dispatchEvent(new CustomEvent('hamoola-auth-expired'));
+    throw new ApiError(401, 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً.');
   }
 
   // Handle No Content response
@@ -275,18 +270,48 @@ export const apiClient = {
   },
 
   /**
-   * Fetch binary document content with Authorization Bearer header
+   * Fetch binary document content with Authorization Bearer header and optional custom headers (e.g. X-Claim-Id)
    */
-  async getDocumentBlob(url: string): Promise<{ blob: Blob; objectUrl: string; contentType: string }> {
-    const headers = new Headers();
-    const token = tokenService.getAccessToken();
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
+  async getDocumentBlob(
+    url: string,
+    extraHeaders?: HeadersInit
+  ): Promise<{ blob: Blob; objectUrl: string; contentType: string }> {
+    const buildHeaders = (bearer?: string | null) => {
+      const headers = new Headers(extraHeaders || {});
+      const token = bearer ?? tokenService.getAccessToken();
+      if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      try {
+        headers.set('X-Device-Id', deviceStorage.getDeviceId());
+        headers.set('X-Device-Name', deviceStorage.getHttpSafeDeviceName());
+        headers.set('X-Device-Platform', 'WebAdmin');
+        headers.set('X-Hamoola-Client-Channel', 'AdminWeb');
+      } catch {
+        // Ignore
+      }
+      return headers;
+    };
+
+    let response = await fetch(url, { headers: buildHeaders() });
+    if (response.status === 401 && tokenService.hasRefreshToken()) {
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        response = await fetch(url, { headers: buildHeaders(newToken) });
+      }
     }
 
-    const response = await fetch(url, { headers });
     if (!response.ok) {
-      throw new ApiError(response.status, 'فشل في تحميل مستند التحقق');
+      let message = 'فشل في تحميل مستند التحقق';
+      let errors: string[] = [];
+      try {
+        const errBody = (await response.json()) as ApiErrorResponse;
+        if (errBody?.message) message = errBody.message;
+        if (Array.isArray(errBody?.errors)) errors = errBody.errors;
+      } catch {
+        // Ignore non-JSON error body
+      }
+      throw new ApiError(response.status, message, errors);
     }
 
     const contentType = response.headers.get('content-type') || 'application/octet-stream';

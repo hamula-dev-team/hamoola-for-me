@@ -10,6 +10,7 @@ import {
   HeartPulse,
 } from 'lucide-react';
 import { apiClient, type ApiResponse } from '../../../core/api/apiClient';
+import { useAuth } from '../../../core/auth/AuthContext';
 import { API_ENDPOINTS } from '../../../core/api/endpoints';
 import { verificationService } from '../../verification/services/verificationService';
 import { auditService, type AdminAuditSummaryDto } from '../../audit/services/auditService';
@@ -29,6 +30,8 @@ interface SystemStatusSummary {
 
 export const DashboardOverviewPage: React.FC = () => {
   const navigate = useNavigate();
+  const { hasRole } = useAuth();
+  const canViewAdminMetrics = hasRole(['Admin', 'SuperAdmin']);
 
   const [systemStatus, setSystemStatus] = useState<SystemStatusSummary | null>(null);
   const [auditSummary, setAuditSummary] = useState<AdminAuditSummaryDto | null>(null);
@@ -38,17 +41,39 @@ export const DashboardOverviewPage: React.FC = () => {
   const fetchDashboardData = async () => {
     setIsLoading(true);
     try {
+      const isMockMode = import.meta.env.VITE_API_MODE !== 'live';
       const [statusRes, auditRes, queueRes] = await Promise.allSettled([
-        apiClient.get<ApiResponse<SystemStatusSummary>>(API_ENDPOINTS.ADMINISTRATION.STATUS_SUMMARY),
-        auditService.getSummary(),
+        canViewAdminMetrics
+          ? isMockMode
+            ? Promise.resolve({
+                succeeded: true,
+                data: {
+                  status: 'FrontendReady',
+                  environment: 'Frontend-Only Mock',
+                  timestampUtc: new Date().toISOString(),
+                  uptime: '02:14:00',
+                  startedAtUtc: new Date().toISOString(),
+                  modulesStatus: {
+                    MainWeb: 'Ready (3004)',
+                    ShipperWeb: 'Ready (3003)',
+                    PartnerWeb: 'Ready (3001)',
+                    AdminWeb: 'Ready (3000)',
+                  },
+                  totalAuditLogsRecorded: 3,
+                  totalSystemSettingsConfigured: 3,
+                } satisfies SystemStatusSummary,
+              })
+            : apiClient.get<ApiResponse<SystemStatusSummary>>(API_ENDPOINTS.ADMINISTRATION.STATUS_SUMMARY)
+          : Promise.resolve(null),
+        canViewAdminMetrics ? auditService.getSummary() : Promise.resolve(null),
         verificationService.getReviewQueue(1, 1),
       ]);
 
-      if (statusRes.status === 'fulfilled' && statusRes.value.succeeded && statusRes.value.data) {
+      if (statusRes.status === 'fulfilled' && statusRes.value && statusRes.value.succeeded && statusRes.value.data) {
         setSystemStatus(statusRes.value.data);
       }
 
-      if (auditRes.status === 'fulfilled') {
+      if (auditRes.status === 'fulfilled' && auditRes.value) {
         setAuditSummary(auditRes.value);
       }
 
@@ -61,8 +86,8 @@ export const DashboardOverviewPage: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    void fetchDashboardData();
+  }, [canViewAdminMetrics]);
 
   return (
     <div className="space-y-8 pb-12">
@@ -115,30 +140,32 @@ export const DashboardOverviewPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Audit Logs Card */}
-        <div
-          onClick={() => navigate('/audit-logs')}
-          className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-amber-500/60 transition-all cursor-pointer group flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              سجلات التدقيق الإداري
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <ShieldCheck className="w-5 h-5" />
+        {/* Audit Logs Card (Admin / SuperAdmin only) */}
+        {canViewAdminMetrics && (
+          <div
+            onClick={() => navigate('/audit-logs')}
+            className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-amber-500/60 transition-all cursor-pointer group flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                سجلات التدقيق الإداري
+              </span>
+              <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+            </div>
+            <div className="mt-4">
+              <span className="text-3xl font-black text-slate-900 dark:text-white">
+                {auditSummary?.totalCount ?? systemStatus?.totalAuditLogsRecorded ?? 0}
+              </span>
+              <span className="text-xs text-slate-400 mr-2">عملية موثقة</span>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
+              <span>استعراض السجلات</span>
+              <ArrowRight className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
             </div>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-black text-slate-900 dark:text-white">
-              {auditSummary?.totalCount ?? systemStatus?.totalAuditLogsRecorded ?? 0}
-            </span>
-            <span className="text-xs text-slate-400 mr-2">عملية موثقة</span>
-          </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
-            <span>استعراض السجلات</span>
-            <ArrowRight className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          </div>
-        </div>
+        )}
 
         {/* System Health Card */}
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
@@ -167,25 +194,27 @@ export const DashboardOverviewPage: React.FC = () => {
         </div>
 
         {/* Security Alerts Card */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              تنبيهات الأمان والرقابة
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <Activity className="w-5 h-5" />
+        {canViewAdminMetrics && (
+          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                تنبيهات الأمان والرقابة
+              </span>
+              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <Activity className="w-5 h-5" />
+              </div>
+            </div>
+            <div className="mt-4">
+              <span className="text-3xl font-black text-slate-900 dark:text-white">
+                {(auditSummary?.bySeverity?.Critical || 0) + (auditSummary?.bySeverity?.SecurityAlert || 0)}
+              </span>
+              <span className="text-xs text-slate-400 mr-2">أحداث حرجة</span>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
+              {auditSummary?.bySeverity?.Warning || 0} تحذيرات عادية
             </div>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-black text-slate-900 dark:text-white">
-              {(auditSummary?.bySeverity?.Critical || 0) + (auditSummary?.bySeverity?.SecurityAlert || 0)}
-            </span>
-            <span className="text-xs text-slate-400 mr-2">أحداث حرجة</span>
-          </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
-            {auditSummary?.bySeverity?.Warning || 0} تحذيرات عادية
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Modules Status Overview */}

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { tokenService, type ParsedUserSession } from './tokenService';
-import { apiClient, deviceStorage, type ApiResponse } from '../api/apiClient';
+import { apiClient, deviceStorage, refreshAccessToken, type ApiResponse } from '../api/apiClient';
 import { API_ENDPOINTS } from '../api/endpoints';
 import { AdminSessionEvictionModal, type AdminSessionEvictionDetails } from '../../shared/components/AdminSessionEvictionModal';
 
@@ -25,28 +25,47 @@ interface LoginResponseData {
   isFirstDevice?: boolean;
 }
 
-export interface AdminLoginResult {
-  requiresDeviceVerification: boolean;
-  challengeId?: string;
-  maskedPhoneNumber?: string;
-}
-
 interface AuthContextValue {
+  apiMode: 'mock' | 'live';
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (phoneNumber: string, password: string) => Promise<AdminLoginResult>;
-  verifyDeviceChallenge: (
-    challengeId: string,
-    otp: string
-  ) => Promise<{ succeeded: boolean; isFirstDevice?: boolean; deviceId?: string }>;
-  resendDeviceChallenge: (challengeId: string) => Promise<boolean>;
-  setPrimaryDevice: (deviceId: string) => Promise<boolean>;
+  login: (phoneNumber: string, password: string) => Promise<void>;
+  loginDemoAdmin: (role: 'SuperAdmin' | 'Admin' | 'VerificationReviewer' | 'FinanceAdmin') => Promise<void>;
   logout: () => Promise<void>;
   hasRole: (role: string | string[]) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function clearVerificationClaimStorage() {
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (key && key.startsWith('hamoola_verification_claim_')) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((key) => store.removeItem(key));
+  }
+}
+
+function buildMockJwt(role: string): string {
+  const header = btoa(JSON.stringify({ alg: 'none', typ: 'JWT' }));
+  const payloadObj = {
+    sub: `adm-mock-${role.toLowerCase()}`,
+    sid: `sid-mock-${Date.now()}`,
+    role: [role],
+    exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600,
+  };
+  const json = JSON.stringify(payloadObj);
+  const payload = btoa(unescape(encodeURIComponent(json)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `${header}.${payload}.mock`;
+}
 
 function mapSessionToUser(session: ParsedUserSession): AuthUser {
   const roles = session.roles;
@@ -64,53 +83,91 @@ function mapSessionToUser(session: ParsedUserSession): AuthUser {
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const apiMode: 'mock' | 'live' = import.meta.env.VITE_API_MODE === 'live' ? 'live' : 'mock';
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [eviction, setEviction] = useState<AdminSessionEvictionDetails | null>(null);
 
-  const initAuth = useCallback(() => {
-    const session = tokenService.getUserSession();
-    if (session) {
-      setUser(mapSessionToUser(session));
-    } else {
-      setUser(null);
-      tokenService.clearTokens();
+  const initAuth = useCallback(async () => {
+    try {
+      let session = tokenService.getUserSession();
+      if (!session && apiMode === 'live' && tokenService.hasRefreshToken()) {
+        await refreshAccessToken();
+        session = tokenService.getUserSession();
+      }
+
+      if (session) {
+        setUser(mapSessionToUser(session));
+      } else {
+        setUser(null);
+        tokenService.clearTokens();
+      }
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
-  }, []);
+  }, [apiMode]);
 
   useEffect(() => {
-    initAuth();
+    void initAuth();
 
     const handleAuthExpired = () => {
+      tokenService.clearTokens();
+      clearVerificationClaimStorage();
       setUser(null);
+      setIsLoading(false);
+    };
+
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key === 'hamoola_admin_access_token' && !e.newValue) {
+        handleAuthExpired();
+      }
     };
 
     const handleEviction = (e: Event) => {
       const customEvent = e as CustomEvent<AdminSessionEvictionDetails>;
       setUser(null);
       tokenService.clearTokens();
+      clearVerificationClaimStorage();
       setIsLoading(false);
       setEviction(customEvent.detail);
     };
 
     window.addEventListener('hamoola-auth-expired', handleAuthExpired);
     window.addEventListener('hamoola:session:evicted', handleEviction);
+    window.addEventListener('storage', handleStorageSync);
     return () => {
       window.removeEventListener('hamoola-auth-expired', handleAuthExpired);
       window.removeEventListener('hamoola:session:evicted', handleEviction);
+      window.removeEventListener('storage', handleStorageSync);
     };
   }, [initAuth]);
 
-  const login = async (phoneNumber: string, password: string): Promise<AdminLoginResult> => {
+  const loginDemoAdmin = async (
+    role: 'SuperAdmin' | 'Admin' | 'VerificationReviewer' | 'FinanceAdmin'
+  ): Promise<void> => {
+    const token = buildMockJwt(role);
+    tokenService.setTokens(token, `mock-refresh-${role}`);
+    const session = tokenService.getUserSession();
+    if (session) {
+      setUser(mapSessionToUser(session));
+    }
+  };
+
+  const login = async (phoneNumber: string, password: string): Promise<void> => {
+    if (apiMode === 'mock') {
+      const role = phoneNumber.endsWith('0001') ? 'VerificationReviewer' : 'SuperAdmin';
+      await loginDemoAdmin(role);
+      return;
+    }
+
     const deviceId = deviceStorage.getDeviceId();
-    const deviceName = deviceStorage.getDeviceName();
+    const deviceName = deviceStorage.getHttpSafeDeviceName();
     const deviceSecretToken = deviceStorage.getDeviceSecretToken();
 
-    const res = await apiClient.post<ApiResponse<LoginResponseData & { requiresDeviceVerification?: boolean; challengeId?: string; maskedPhoneNumber?: string }>>(
+    const res = await apiClient.post<ApiResponse<LoginResponseData>>(
       API_ENDPOINTS.IDENTITY.ADMIN_LOGIN,
       {
-        phoneNumber,
+        phoneNumber: phoneNumber.trim(),
         password,
         deviceId,
         deviceName,
@@ -118,15 +175,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...(deviceSecretToken ? { deviceSecretToken } : {}),
       }
     );
-
-    const resAny = res as unknown as { requiresDeviceVerification?: boolean; challengeId?: string; maskedPhoneNumber?: string; data?: { requiresDeviceVerification?: boolean; challengeId?: string; maskedPhoneNumber?: string } };
-    if (resAny.requiresDeviceVerification || resAny.data?.requiresDeviceVerification) {
-      return {
-        requiresDeviceVerification: true,
-        challengeId: resAny.challengeId || resAny.data?.challengeId,
-        maskedPhoneNumber: resAny.maskedPhoneNumber || resAny.data?.maskedPhoneNumber,
-      };
-    }
 
     if (res.succeeded && res.data) {
       tokenService.setTokens(res.data.accessToken, res.data.refreshToken);
@@ -139,79 +187,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         throw new Error('تعذر قراءة بيانات الجلسة من التوكن.');
       }
-      return { requiresDeviceVerification: false };
     } else {
       throw new Error(res.message || 'فشل تسجيل الدخول.');
     }
   };
 
-  const verifyDeviceChallenge = async (
-    challengeId: string,
-    otp: string
-  ): Promise<{ succeeded: boolean; isFirstDevice?: boolean; deviceId?: string }> => {
-    setIsLoading(true);
-    try {
-      const res = await apiClient.post<ApiResponse<LoginResponseData>>(
-        API_ENDPOINTS.IDENTITY.VERIFY_DEVICE_CHALLENGE,
-        { challengeId, otp }
-      );
-
-      if (!res.succeeded || !res.data) {
-        throw new Error(res.message || 'رمز التحقق غير صحيح.');
-      }
-
-      tokenService.setTokens(res.data.accessToken, res.data.refreshToken);
-      if (res.data.deviceSecretToken) {
-        deviceStorage.setDeviceSecretToken(res.data.deviceSecretToken);
-      }
-      const session = tokenService.getUserSession();
-      if (session) {
-        setUser(mapSessionToUser(session));
-      }
-
-      return {
-        succeeded: true,
-        isFirstDevice: res.data.isFirstDevice,
-        deviceId: res.data.deviceId,
-      };
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const resendDeviceChallenge = async (challengeId: string): Promise<boolean> => {
-    try {
-      const res = await apiClient.post<ApiResponse<unknown>>(
-        API_ENDPOINTS.IDENTITY.RESEND_DEVICE_CHALLENGE,
-        { challengeId }
-      );
-      return res.succeeded;
-    } catch {
-      return false;
-    }
-  };
-
-  const setPrimaryDevice = async (deviceId: string): Promise<boolean> => {
-    try {
-      const res = await apiClient.post<ApiResponse<unknown>>(
-        API_ENDPOINTS.IDENTITY.SET_PRIMARY_DEVICE(deviceId)
-      );
-      return res.succeeded;
-    } catch {
-      return false;
-    }
-  };
-
   const logout = async (): Promise<void> => {
     try {
-      if (tokenService.getAccessToken()) {
+      if (apiMode === 'live' && tokenService.getAccessToken()) {
         await apiClient.post(API_ENDPOINTS.IDENTITY.LOGOUT);
       }
     } catch {
       // Ignore network errors on logout
     } finally {
       tokenService.clearTokens();
-      setUser(null);
+      clearVerificationClaimStorage();
+      window.location.replace('/login');
     }
   };
 
@@ -228,13 +219,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <AuthContext.Provider
       value={{
+        apiMode,
         user,
         isAuthenticated: !!user,
         isLoading,
         login,
-        verifyDeviceChallenge,
-        resendDeviceChallenge,
-        setPrimaryDevice,
+        loginDemoAdmin,
         logout,
         hasRole,
       }}

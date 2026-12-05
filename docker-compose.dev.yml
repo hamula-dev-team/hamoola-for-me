@@ -1,0 +1,167 @@
+name: ${COMPOSE_PROJECT_NAME:-hamoola-dev}
+
+networks:
+  hamoola_net:
+    driver: bridge
+
+services:
+  admin-web:
+    image: hamoola-dev-admin-web:latest
+    build:
+      context: ${ADMIN_WEB_DIR:-./AdminWeb/hamoola-admin-web}
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    networks:
+      - hamoola_net
+    environment:
+      VITE_API_MODE: ${VITE_API_MODE:-mock}
+      VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://host.docker.internal:5223}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${ADMIN_WEB_HOST_PORT:-3000}:3000"
+    volumes:
+      - ${ADMIN_WEB_DIR:-./AdminWeb/hamoola-admin-web}:/app
+      - dev_admin_node_modules:/app/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  partner-web:
+    image: hamoola-dev-partner-web:latest
+    build:
+      context: ${PARTNER_WEB_ROOT:-.}
+      dockerfile: PartnerWeb/hamoola-partner-web/Dockerfile.dev
+    restart: unless-stopped
+    networks:
+      - hamoola_net
+    environment:
+      VITE_API_MODE: ${VITE_API_MODE:-mock}
+      VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://host.docker.internal:5223}
+      VITE_MAIN_PORTAL_URL: ${VITE_MAIN_PORTAL_URL:-http://localhost:3004}
+      VITE_SHIPPER_PORTAL_URL: ${VITE_SHIPPER_PORTAL_URL:-http://localhost:3003/shipper/dashboard}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${PARTNER_WEB_HOST_PORT:-3001}:3001"
+    volumes:
+      - ${PARTNER_WEB_DIR:-./PartnerWeb/hamoola-partner-web}:/workspace/PartnerWeb/hamoola-partner-web
+      - ${WEB_SHARED_DIR:-./WebShared}:/workspace/WebShared:ro
+      - dev_partner_node_modules:/workspace/PartnerWeb/hamoola-partner-web/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/partner/"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  shipper-web:
+    image: hamoola-dev-shipper-web:latest
+    build:
+      context: ${SHIPPER_WEB_ROOT:-.}
+      dockerfile: ShipperWeb/hamoola-shipper-web/Dockerfile.dev
+    restart: unless-stopped
+    networks:
+      - hamoola_net
+    environment:
+      VITE_API_MODE: ${VITE_API_MODE:-mock}
+      VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://host.docker.internal:5223}
+      VITE_MAIN_PORTAL_URL: ${VITE_MAIN_PORTAL_URL:-http://localhost:3004}
+      VITE_PARTNER_PORTAL_URL: ${VITE_PARTNER_PORTAL_URL:-http://localhost:3001/partner/}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${SHIPPER_WEB_HOST_PORT:-3003}:3003"
+    volumes:
+      - ${SHIPPER_WEB_DIR:-./ShipperWeb/hamoola-shipper-web}:/workspace/ShipperWeb/hamoola-shipper-web
+      - ${WEB_SHARED_DIR:-./WebShared}:/workspace/WebShared:ro
+      - dev_shipper_node_modules:/workspace/ShipperWeb/hamoola-shipper-web/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3003/shipper/"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  main-web:
+    image: hamoola-dev-main-web:latest
+    build:
+      context: ${MAIN_WEB_ROOT:-.}
+      dockerfile: MainWeb/hamoola-main-web/Dockerfile.dev
+    restart: unless-stopped
+    networks:
+      - hamoola_net
+    depends_on:
+      partner-web:
+        condition: service_started
+      shipper-web:
+        condition: service_started
+    environment:
+      VITE_API_MODE: ${VITE_API_MODE:-mock}
+      VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://host.docker.internal:5223}
+      VITE_PARTNER_PROXY_TARGET: http://partner-web:3001
+      VITE_SHIPPER_PROXY_TARGET: http://shipper-web:3003
+      VITE_PARTNER_PORTAL_URL: ${VITE_PARTNER_PORTAL_URL:-/partner}
+      VITE_SHIPPER_PORTAL_URL: ${VITE_SHIPPER_PORTAL_URL:-/shipper}
+      VITE_ADMIN_PORTAL_URL: ${VITE_ADMIN_PORTAL_URL:-http://localhost:3000/login}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${MAIN_WEB_HOST_PORT:-3004}:3004"
+    volumes:
+      - ${MAIN_WEB_DIR:-./MainWeb/hamoola-main-web}:/workspace/MainWeb/hamoola-main-web
+      - ${WEB_SHARED_DIR:-./WebShared}:/workspace/WebShared:ro
+      - dev_main_node_modules:/workspace/MainWeb/hamoola-main-web/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3004/"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  mobile:
+    image: hamoola-dev-mobile:latest
+    build:
+      context: ${MOBILE_DIR:-./Mobile/hamoola-mobile}
+      dockerfile: Dockerfile.dev
+    profiles:
+      - mobile
+    restart: "no"
+    networks:
+      - hamoola_net
+    working_dir: /app
+    environment:
+      MOBILE_GRADLE_JVMARGS: ${MOBILE_GRADLE_JVMARGS:--Xmx3g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError}
+      PUB_CACHE: /opt/pub-cache
+      GRADLE_USER_HOME: /opt/gradle-home
+    mem_limit: ${MOBILE_MEM_LIMIT:-6g}
+    cpus: ${MOBILE_CPUS:-4}
+    volumes:
+      - ${MOBILE_DIR:-./Mobile/hamoola-mobile}:/src:ro
+      - dev_mobile_workspace:/app
+      - dev_mobile_pub_cache:/opt/pub-cache
+      - dev_mobile_gradle_home:/opt/gradle-home
+      - dev_mobile_dart_tool:/app/.dart_tool
+      - dev_mobile_build:/app/build
+      - dev_mobile_android_gradle:/app/android/.gradle
+
+volumes:
+  dev_admin_node_modules:
+    driver: local
+  dev_partner_node_modules:
+    driver: local
+  dev_shipper_node_modules:
+    driver: local
+  dev_main_node_modules:
+    driver: local
+  dev_mobile_workspace:
+    driver: local
+  dev_mobile_pub_cache:
+    driver: local
+  dev_mobile_gradle_home:
+    driver: local
+  dev_mobile_dart_tool:
+    driver: local
+  dev_mobile_build:
+    driver: local
+  dev_mobile_android_gradle:
+    driver: local

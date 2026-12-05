@@ -1,6 +1,0 @@
-@Hamoola.API_HostAddress = http://localhost:5223
-
-GET {{Hamoola.API_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

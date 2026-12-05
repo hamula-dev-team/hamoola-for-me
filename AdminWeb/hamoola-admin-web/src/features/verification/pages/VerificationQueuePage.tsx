@@ -10,27 +10,61 @@ import {
   Building2,
   Briefcase,
   User,
+  Store,
   ArrowLeft,
   X,
   Copy,
   Check,
+  Lock,
 } from 'lucide-react';
 import { verificationService } from '../services/verificationService';
-import type { UserProfileType, VerificationQueueItem } from '../types';
+import type {
+  AccountType,
+  VerificationCaseStatus,
+  VerificationQueueItem,
+} from '../types';
+import {
+  getAccountTypeLabel,
+  getCaseStatusInfo,
+  getDraftSubjectTypeLabel,
+} from '../components/verificationUtils';
 import { formatDateTime, formatRelativeTimeAr } from '../../../shared/utils/dateUtils';
 import { Badge } from '../../../shared/components/ui/Badge';
 import { Button } from '../../../shared/components/ui/Button';
 import { useI18n } from '../../../core/i18n';
 import { VerificationQueueSkeleton } from '../components/VerificationQueueSkeleton';
 
-type ProfileTabKey = 'all' | UserProfileType;
+type AccountTabKey = 'all' | AccountType;
+type StatusFilterKey = 'all' | VerificationCaseStatus;
 
-const PROFILE_TABS: { key: ProfileTabKey; labelKey: 'all' | 'driver' | 'commercialRequester' | 'transportOffice' | 'individualRequester'; icon: React.FC<{ className?: string }> }[] = [
+const ACCOUNT_TABS: {
+  key: AccountTabKey;
+  labelKey:
+    | 'all'
+    | 'driver'
+    | 'individualMerchant'
+    | 'companyMerchant'
+    | 'transportOffice'
+    | 'transportCompany'
+    | 'customer';
+  icon: React.FC<{ className?: string }>;
+}[] = [
   { key: 'all', labelKey: 'all', icon: Inbox },
   { key: 'Driver', labelKey: 'driver', icon: Truck },
-  { key: 'CommercialRequester', labelKey: 'commercialRequester', icon: Building2 },
+  { key: 'IndividualMerchant', labelKey: 'individualMerchant', icon: Store },
+  { key: 'CompanyMerchant', labelKey: 'companyMerchant', icon: Building2 },
   { key: 'TransportOffice', labelKey: 'transportOffice', icon: Briefcase },
-  { key: 'IndividualRequester', labelKey: 'individualRequester', icon: User },
+  { key: 'TransportCompany', labelKey: 'transportCompany', icon: Building2 },
+  { key: 'Customer', labelKey: 'customer', icon: User },
+];
+
+const STATUS_OPTIONS: { key: StatusFilterKey; label: string }[] = [
+  { key: 'all', label: 'كل الحالات' },
+  { key: 'Open', label: 'مفتوحة' },
+  { key: 'Claimed', label: 'مستلمة (قيد المراجعة)' },
+  { key: 'Reopened', label: 'أعيد فتحها' },
+  { key: 'RejectedWaitingAction', label: 'مرفوضة (بانتظار المستخدم)' },
+  { key: 'Completed', label: 'معتمدة ومكتملة' },
 ];
 
 export const VerificationQueuePage: React.FC = () => {
@@ -49,12 +83,12 @@ export const VerificationQueuePage: React.FC = () => {
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<ProfileTabKey>('all');
+  const [activeTab, setActiveTab] = useState<AccountTabKey>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('all');
 
   // Copy feedback tracking
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Debounce search query changes
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(searchQuery);
@@ -62,7 +96,6 @@ export const VerificationQueuePage: React.FC = () => {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Fetch queue from backend (server-side filtering, searching, FIFO sorting)
   const fetchQueue = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -70,8 +103,9 @@ export const VerificationQueuePage: React.FC = () => {
       const data = await verificationService.getReviewQueue({
         page,
         pageSize,
-        profileType: activeTab === 'all' ? undefined : activeTab,
-        search: debouncedSearch.trim() || undefined,
+        accountType: activeTab === 'all' ? undefined : activeTab,
+        status: statusFilter === 'all' ? undefined : statusFilter,
+        searchTerm: debouncedSearch.trim() || undefined,
       });
       setItems(data.items || []);
       setTotalCount(data.totalCount || 0);
@@ -81,19 +115,23 @@ export const VerificationQueuePage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [page, pageSize, activeTab, debouncedSearch, t]);
+  }, [page, pageSize, activeTab, statusFilter, debouncedSearch, t]);
 
   useEffect(() => {
     fetchQueue();
   }, [fetchQueue]);
 
-  // Reset to page 1 on tab or search change
-  const handleTabChange = (newTab: ProfileTabKey) => {
+  const handleTabChange = (newTab: AccountTabKey) => {
     if (newTab === activeTab) return;
     startTransition(() => {
       setActiveTab(newTab);
       setPage(1);
     });
+  };
+
+  const handleStatusChange = (newStatus: StatusFilterKey) => {
+    setStatusFilter(newStatus);
+    setPage(1);
   };
 
   const handleSearchChange = (value: string) => {
@@ -111,6 +149,7 @@ export const VerificationQueuePage: React.FC = () => {
     setSearchQuery('');
     setDebouncedSearch('');
     setActiveTab('all');
+    setStatusFilter('all');
     setPage(1);
   };
 
@@ -123,46 +162,65 @@ export const VerificationQueuePage: React.FC = () => {
     }, 2000);
   };
 
+  const openCase = (item: VerificationQueueItem) => {
+    navigate(`/verifications/${item.caseId}`, { state: { queueItem: item } });
+  };
+
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const fromRecord = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const toRecord = Math.min(page * pageSize, totalCount);
 
-  // Render profile badge with icon
-  const renderProfileBadge = (profileType: UserProfileType) => {
-    switch (profileType) {
+  const renderAccountBadge = (accountType: AccountType) => {
+    const label = getAccountTypeLabel(accountType);
+    switch (accountType) {
       case 'Driver':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60">
             <Truck className="w-3.5 h-3.5 shrink-0" />
-            {t('verification.types.Driver')}
+            {label}
           </span>
         );
-      case 'CommercialRequester':
+      case 'IndividualMerchant':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
+            <Store className="w-3.5 h-3.5 shrink-0" />
+            {label}
+          </span>
+        );
+      case 'CompanyMerchant':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-700 border border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60">
             <Building2 className="w-3.5 h-3.5 shrink-0" />
-            {t('verification.types.CommercialRequester')}
+            {label}
           </span>
         );
       case 'TransportOffice':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60">
             <Briefcase className="w-3.5 h-3.5 shrink-0" />
-            {t('verification.types.TransportOffice')}
+            {label}
           </span>
         );
-      case 'IndividualRequester':
+      case 'TransportCompany':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60">
+            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            {label}
+          </span>
+        );
+      case 'Customer':
       default:
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
             <User className="w-3.5 h-3.5 shrink-0" />
-            {t('verification.types.IndividualRequester')}
+            {label}
           </span>
         );
     }
   };
 
-  const isFiltered = activeTab !== 'all' || debouncedSearch.trim() !== '';
+  const isFiltered =
+    activeTab !== 'all' || statusFilter !== 'all' || debouncedSearch.trim() !== '';
 
   return (
     <div className="space-y-6">
@@ -208,9 +266,8 @@ export const VerificationQueuePage: React.FC = () => {
 
       {/* Segmented Tabs & Search Controls */}
       <div className="space-y-3">
-        {/* Segmented Tabs */}
         <div className="flex items-center overflow-x-auto pb-1 sm:pb-0 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl w-full sm:w-fit border border-slate-200 dark:border-slate-700/60 scrollbar-none">
-          {PROFILE_TABS.map((tab) => {
+          {ACCOUNT_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
             return (
@@ -224,15 +281,21 @@ export const VerificationQueuePage: React.FC = () => {
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-700/40'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'}`} />
+                <Icon
+                  className={`w-4 h-4 ${
+                    isActive
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                />
                 <span>{t(`verification.queue.tabs.${tab.labelKey}`)}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Search Input Bar */}
-        <div className="flex items-center gap-3">
+        {/* Search & Status Filter Bar */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
@@ -253,6 +316,19 @@ export const VerificationQueuePage: React.FC = () => {
               </button>
             )}
           </div>
+
+          <select
+            aria-label="تصفية حسب الحالة"
+            value={statusFilter}
+            onChange={(e) => handleStatusChange(e.target.value as StatusFilterKey)}
+            className="px-3 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+          >
+            {STATUS_OPTIONS.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
 
           {isFiltered && (
             <Button
@@ -323,146 +399,172 @@ export const VerificationQueuePage: React.FC = () => {
                   <tr>
                     <th className="py-3.5 px-6">{t('verification.queue.table.colApplicant')}</th>
                     <th className="py-3.5 px-4">{t('verification.queue.table.colProfileType')}</th>
+                    <th className="py-3.5 px-4">{t('verification.queue.table.colStatus')}</th>
                     <th className="py-3.5 px-4">{t('verification.queue.table.colSubmittedAt')}</th>
                     <th className="py-3.5 px-4">{t('verification.queue.table.colPriority')}</th>
                     <th className="py-3.5 px-6 text-center">{t('verification.queue.table.colAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                  {items.map((item) => (
-                    <tr
-                      key={item.verificationId}
-                      className="hover:bg-amber-50/30 dark:hover:bg-slate-800/40 transition-colors group"
-                    >
-                      {/* Applicant & Case ID */}
-                      <td className="py-4 px-6">
-                        <div className="font-bold text-slate-900 dark:text-white text-sm">
-                          {item.fullName || '—'}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                            {item.verificationId.slice(0, 8)}...
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => handleCopyId(e, item.verificationId)}
-                            title={t('verification.queue.table.copyId')}
-                            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 rounded transition-colors cursor-pointer"
+                  {items.map((item) => {
+                    const statusInfo = getCaseStatusInfo(item.status);
+                    const subjectLabel = getDraftSubjectTypeLabel(item.draftSubjectType);
+                    return (
+                      <tr
+                        key={item.caseId}
+                        className="hover:bg-amber-50/30 dark:hover:bg-slate-800/40 transition-colors group"
+                      >
+                        <td className="py-4 px-6">
+                          <div className="font-bold text-slate-900 dark:text-white text-sm">
+                            {item.fullName || '—'}
+                          </div>
+                          {item.phoneNumber && (
+                            <div className="text-[11px] font-mono text-slate-500 mt-0.5" dir="ltr">
+                              {item.phoneNumber}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                              {item.caseId.slice(0, 8)}...
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => handleCopyId(e, item.caseId)}
+                              title={t('verification.queue.table.copyId')}
+                              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 rounded transition-colors cursor-pointer"
+                            >
+                              {copiedId === item.caseId ? (
+                                <Check className="w-3 h-3 text-emerald-500" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4 space-y-1">
+                          <div>{renderAccountBadge(item.accountType)}</div>
+                          {subjectLabel && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {subjectLabel}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-4 space-y-1">
+                          <Badge variant={statusInfo.variant} size="sm" dot>
+                            {statusInfo.label}
+                          </Badge>
+                          {item.isClaimActive && item.activeReviewerName && (
+                            <div className="flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
+                              <Lock className="w-3 h-3 shrink-0" />
+                              <span>مستلمة: {item.activeReviewerName}</span>
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-4">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <span>{formatRelativeTimeAr(item.submittedAtUtc)}</span>
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
+                            {formatDateTime(item.submittedAtUtc)}
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {!item.isResubmission && item.submissionNumber === 1 ? (
+                            <Badge variant="amber" size="sm">
+                              {t('verification.queue.priority.initial')}
+                            </Badge>
+                          ) : (
+                            <Badge variant="warning" size="sm">
+                              {t('verification.queue.priority.resubmission', {
+                                number: item.submissionNumber,
+                              })}
+                            </Badge>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-6 text-center">
+                          <Button
+                            variant="amber"
+                            size="sm"
+                            onClick={() => openCase(item)}
+                            icon={<ArrowLeft className="w-3.5 h-3.5" />}
+                            className="font-bold"
                           >
-                            {copiedId === item.verificationId ? (
-                              <Check className="w-3 h-3 text-emerald-500" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-
-                      {/* Profile Type */}
-                      <td className="py-4 px-4">
-                        {renderProfileBadge(item.profileType)}
-                      </td>
-
-                      {/* Submitted At (Relative + Exact) */}
-                      <td className="py-4 px-4">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                          <span>{formatRelativeTimeAr(item.submittedAtUtc)}</span>
-                        </div>
-                        <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500 mt-0.5" title="التوقيت الدقيق">
-                          {formatDateTime(item.submittedAtUtc)}
-                        </div>
-                      </td>
-
-                      {/* Submission Number / Priority */}
-                      <td className="py-4 px-4">
-                        {item.submissionNumber === 1 ? (
-                          <Badge variant="amber" size="sm">
-                            {t('verification.queue.priority.initial')}
-                          </Badge>
-                        ) : (
-                          <Badge variant="warning" size="sm">
-                            {t('verification.queue.priority.resubmission', { number: item.submissionNumber })}
-                          </Badge>
-                        )}
-                      </td>
-
-                      {/* Action Button */}
-                      <td className="py-4 px-6 text-center">
-                        <Button
-                          variant="amber"
-                          size="sm"
-                          onClick={() => navigate(`/verifications/${item.verificationId}`)}
-                          icon={<ArrowLeft className="w-3.5 h-3.5" />}
-                          className="font-bold"
-                        >
-                          {t('verification.queue.table.actionStartReview')}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                            {item.isClaimActive
+                              ? t('verification.queue.table.actionContinueReview')
+                              : t('verification.queue.table.actionStartReview')}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {/* Mobile Cards View */}
             <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
-              {items.map((item) => (
-                <div
-                  key={item.verificationId}
-                  onClick={() => navigate(`/verifications/${item.verificationId}`)}
-                  className="p-4 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-slate-900 dark:text-white text-sm">
-                        {item.fullName || '—'}
+              {items.map((item) => {
+                const statusInfo = getCaseStatusInfo(item.status);
+                return (
+                  <div
+                    key={item.caseId}
+                    onClick={() => openCase(item)}
+                    className="p-4 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white text-sm">
+                          {item.fullName || '—'}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                            ID: {item.caseId.slice(0, 8)}...
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                          ID: {item.verificationId.slice(0, 8)}...
+                      {renderAccountBadge(item.accountType)}
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                      <Badge variant={statusInfo.variant} size="sm" dot>
+                        {statusInfo.label}
+                      </Badge>
+                      <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                        <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span className="font-medium">
+                          {formatRelativeTimeAr(item.submittedAtUtc)}
                         </span>
                       </div>
                     </div>
-                    {renderProfileBadge(item.profileType)}
+
+                    <Button
+                      variant="amber"
+                      size="sm"
+                      className="w-full mt-2 font-bold"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openCase(item);
+                      }}
+                      icon={<ArrowLeft className="w-3.5 h-3.5" />}
+                    >
+                      {item.isClaimActive
+                        ? t('verification.queue.table.actionContinueReview')
+                        : t('verification.queue.table.actionStartReview')}
+                    </Button>
                   </div>
-
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800/60">
-                    <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                      <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      <span className="font-medium">{formatRelativeTimeAr(item.submittedAtUtc)}</span>
-                    </div>
-
-                    {item.submissionNumber === 1 ? (
-                      <Badge variant="amber" size="sm">
-                        {t('verification.queue.priority.initial')}
-                      </Badge>
-                    ) : (
-                      <Badge variant="warning" size="sm">
-                        {t('verification.queue.priority.resubmission', { number: item.submissionNumber })}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <Button
-                    variant="amber"
-                    size="sm"
-                    className="w-full mt-2 font-bold"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(`/verifications/${item.verificationId}`);
-                    }}
-                    icon={<ArrowLeft className="w-3.5 h-3.5" />}
-                  >
-                    {t('verification.queue.table.actionStartReview')}
-                  </Button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
 
-        {/* Real Pagination Footer */}
+        {/* Pagination Footer */}
         {totalCount > 0 && (
           <div className="px-6 py-4 bg-slate-50/60 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs select-none">
             <span className="text-slate-500 dark:text-slate-400 font-medium">

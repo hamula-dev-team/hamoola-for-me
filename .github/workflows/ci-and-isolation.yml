@@ -1,0 +1,262 @@
+name: Hamoola CI & Architecture Guard
+
+on:
+  push:
+    branches:
+      - main
+      - Hamoola/Backend
+      - frontend/main-web
+      - frontend/shipper-web
+      - frontend/partner-web
+      - frontend/admin-web
+      - frontend/mobile
+  pull_request:
+    branches:
+      - main
+      - Hamoola/Backend
+      - frontend/main-web
+      - frontend/shipper-web
+      - frontend/partner-web
+      - frontend/admin-web
+      - frontend/mobile
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-and-structure-guard:
+    name: Security, Single-Docs & Branch Scope Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify no secrets, prototypes, or nested docs exist
+        run: |
+          set -e
+          FORBIDDEN=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Tracked .env secret file(s) found:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+
+          RESTRICTED=$(git ls-files | grep -iE 'google-maps-key|HamoolaStorage|\.(pfx|pem|key|keystore|jks|zip)$' || true)
+          if [ -n "$RESTRICTED" ]; then
+            echo "::error::Restricted key/archive artifact tracked in Git:"
+            echo "$RESTRICTED"
+            exit 1
+          fi
+
+          NESTED_DOCS=$(git ls-files | grep -E '^(MainWeb|ShipperWeb|PartnerWeb|AdminWeb|Mobile)/docs/' || true)
+          if [ -n "$NESTED_DOCS" ]; then
+            echo "::error::Nested docs/ directories inside apps are forbidden (single docs/ lives at root on main):"
+            echo "$NESTED_DOCS"
+            exit 1
+          fi
+
+          if [ -d "OfficeWeb" ]; then
+            echo "::error::Legacy directory OfficeWeb/ must not exist."
+            exit 1
+          fi
+
+      - name: Enforce PR branch path-scope isolation
+        if: github.event_name == 'pull_request'
+        run: |
+          set -e
+          HEAD_REF="${{ github.head_ref }}"
+          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || true)
+          echo "Checking PR scope for branch: $HEAD_REF"
+
+          case "$HEAD_REF" in
+            Hamoola/Backend|backend/*)
+              DISALLOWED=$(echo "$CHANGED" | grep -vE '^(Hamoola-Backend/|docker-compose\.dev\.yml)' || true)
+              ;;
+            frontend/main-web|feat/main-web/*)
+              DISALLOWED=$(echo "$CHANGED" | grep -vE '^(MainWeb/|WebShared/)' || true)
+              ;;
+            frontend/shipper-web|feat/shipper-web/*)
+              DISALLOWED=$(echo "$CHANGED" | grep -vE '^(ShipperWeb/)' || true)
+              ;;
+            frontend/partner-web|feat/partner-web/*)
+              DISALLOWED=$(echo "$CHANGED" | grep -vE '^(PartnerWeb/)' || true)
+              ;;
+            frontend/admin-web|feat/admin-web/*)
+              DISALLOWED=$(echo "$CHANGED" | grep -vE '^(AdminWeb/)' || true)
+              ;;
+            frontend/mobile|feat/mobile/*)
+              DISALLOWED=$(echo "$CHANGED" | grep -vE '^(Mobile/)' || true)
+              ;;
+            *)
+              DISALLOWED=""
+              ;;
+          esac
+
+          if [ -n "$DISALLOWED" ]; then
+            echo "::error::Branch '$HEAD_REF' modified files outside its allowed scope:"
+            echo "$DISALLOWED"
+            exit 1
+          fi
+
+  detect-scope:
+    name: Detect Affected Subsystems
+    runs-on: ubuntu-latest
+    outputs:
+      web_shared: ${{ steps.scope.outputs.web_shared }}
+      main_web: ${{ steps.scope.outputs.main_web }}
+      shipper_web: ${{ steps.scope.outputs.shipper_web }}
+      partner_web: ${{ steps.scope.outputs.partner_web }}
+      admin_web: ${{ steps.scope.outputs.admin_web }}
+      mobile: ${{ steps.scope.outputs.mobile }}
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine changed subsystems
+        id: scope
+        run: |
+          set -e
+          SHARED=false
+          MAIN=false
+          SHIPPER=false
+          PARTNER=false
+          ADMIN=false
+          MOBILE=false
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || true)
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff --name-only "${{ github.event.before }}..${{ github.sha }}" || true)
+          else
+            CHANGED=""
+          fi
+
+          if [ -z "$CHANGED" ]; then
+            SHARED=true
+            MAIN=true
+            SHIPPER=true
+            PARTNER=true
+            ADMIN=true
+            MOBILE=true
+          else
+            echo "$CHANGED" | grep -qE '^(WebShared/|\.github/workflows/)' && SHARED=true && MAIN=true && SHIPPER=true && PARTNER=true
+            echo "$CHANGED" | grep -qE '^(MainWeb/)' && MAIN=true
+            echo "$CHANGED" | grep -qE '^(ShipperWeb/)' && SHIPPER=true
+            echo "$CHANGED" | grep -qE '^(PartnerWeb/)' && PARTNER=true
+            echo "$CHANGED" | grep -qE '^(AdminWeb/|\.github/workflows/)' && ADMIN=true
+            echo "$CHANGED" | grep -qE '^(Mobile/|\.github/workflows/)' && MOBILE=true
+          fi
+
+          echo "web_shared=$SHARED" >> "$GITHUB_OUTPUT"
+          echo "main_web=$MAIN" >> "$GITHUB_OUTPUT"
+          echo "shipper_web=$SHIPPER" >> "$GITHUB_OUTPUT"
+          echo "partner_web=$PARTNER" >> "$GITHUB_OUTPUT"
+          echo "admin_web=$ADMIN" >> "$GITHUB_OUTPUT"
+          echo "mobile=$MOBILE" >> "$GITHUB_OUTPUT"
+
+  web-shared-ci:
+    name: WebShared Unit Tests
+    needs: [security-and-structure-guard, detect-scope]
+    if: needs.detect-scope.outputs.web_shared == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test WebShared/core/tests/validators.test.mjs
+
+  main-web-ci:
+    name: MainWeb Build & Test
+    needs: [security-and-structure-guard, detect-scope]
+    if: needs.detect-scope.outputs.main_web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: MainWeb/hamoola-main-web/package-lock.json
+      - run: npm ci
+        working-directory: MainWeb/hamoola-main-web
+      - run: npm run build
+        working-directory: MainWeb/hamoola-main-web
+      - run: npm test
+        working-directory: MainWeb/hamoola-main-web
+
+  shipper-web-ci:
+    name: ShipperWeb Build
+    needs: [security-and-structure-guard, detect-scope]
+    if: needs.detect-scope.outputs.shipper_web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: ShipperWeb/hamoola-shipper-web/package-lock.json
+      - run: npm ci
+        working-directory: ShipperWeb/hamoola-shipper-web
+      - run: npm run build
+        working-directory: ShipperWeb/hamoola-shipper-web
+
+  partner-web-ci:
+    name: PartnerWeb Build & Test
+    needs: [security-and-structure-guard, detect-scope]
+    if: needs.detect-scope.outputs.partner_web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: PartnerWeb/hamoola-partner-web/package-lock.json
+      - run: npm ci
+        working-directory: PartnerWeb/hamoola-partner-web
+      - run: npm run build
+        working-directory: PartnerWeb/hamoola-partner-web
+      - run: npm test
+        working-directory: PartnerWeb/hamoola-partner-web
+
+  admin-web-ci:
+    name: AdminWeb Build
+    needs: [security-and-structure-guard, detect-scope]
+    if: needs.detect-scope.outputs.admin_web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: AdminWeb/hamoola-admin-web/package-lock.json
+      - run: npm ci
+        working-directory: AdminWeb/hamoola-admin-web
+      - run: npm run build
+        working-directory: AdminWeb/hamoola-admin-web
+
+  mobile-ci:
+    name: Mobile Analyze & Test (Flutter)
+    needs: [security-and-structure-guard, detect-scope]
+    if: needs.detect-scope.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+        working-directory: Mobile/hamoola-mobile
+      - run: flutter analyze
+        working-directory: Mobile/hamoola-mobile
+      - run: flutter test
+        working-directory: Mobile/hamoola-mobile

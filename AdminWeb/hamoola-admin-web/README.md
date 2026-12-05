@@ -4,9 +4,16 @@ React, TypeScript, and Vite application for the central Hamoola platform adminis
 
 ## Run locally
 
+Requires the Hamoola Backend API running on `http://localhost:5223` (recommended via Docker Compose from `Hamoola-Backend/`). Vite runs on **`http://localhost:3000`** and proxies `/api` to `http://localhost:5223`.
+
 ```sh
 npm install
 npm run dev
 ```
 
-Create a production build with `npm run build`.
+Available scripts in `package.json`:
+- `npm run build` — runs `tsc -b && vite build`
+- `npm run preview` — previews the production build
+- `npm run test:e2e` — runs Playwright E2E tests (`e2e/`)
+
+> **Unified Team Workflow:** For Docker setup, secrets, database migrations, and Git team rules, see `docs/DEVELOPMENT_WORKFLOW.md` on the `main` branch (`HamoolaProject/docs/DEVELOPMENT_WORKFLOW.md`).

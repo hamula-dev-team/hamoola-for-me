@@ -42,6 +42,10 @@ export const tokenService = {
     localStorage.removeItem(REFRESH_TOKEN_KEY);
   },
 
+  hasRefreshToken(): boolean {
+    return Boolean(this.getRefreshToken());
+  },
+
   decodeToken(token: string): DecodedJwtPayload | null {
     try {
       const parts = token.split('.');
