@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Admin Employee Management & RBAC Governance Flow', () => {
-  const superAdminPhone = '+967770000001';
-  const superAdminPassword = 'Hamoola@DevAdmin2026!';
+  const superAdminPhone = '+967770000002';
+  const superAdminPassword = process.env.HAMOOLA_DEV_SUPERADMIN_PASS || 'Hamoola@DevAdmin2026!';
 
   test('SuperAdmin can provision admin staff, and newly created reviewer is restricted by RBAC', async ({
     page,

@@ -1,0 +1,24 @@
+# Standardize line endings across Windows (VS Code) and Linux (Docker / CI)
+* text=auto
+
+# Keep Linux shell scripts and Dockerfiles strictly LF
+*.sh text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+.dockerignore text eol=lf
+
+# Keep PowerShell scripts CRLF-friendly on Windows
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary

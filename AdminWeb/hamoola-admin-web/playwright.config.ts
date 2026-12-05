@@ -36,7 +36,7 @@ export default defineConfig({
       timeout: 120 * 1000,
       env: {
         ASPNETCORE_ENVIRONMENT: 'Development',
-        HAMOOLA_SUPERADMIN_PASSWORD: 'Hamoola@DevAdmin2026!',
+        HAMOOLA_DEV_SUPERADMIN_PASS: 'Hamoola@DevAdmin2026!',
       },
     },
     {

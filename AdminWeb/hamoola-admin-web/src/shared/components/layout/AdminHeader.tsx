@@ -2,6 +2,7 @@ import React from 'react';
 import { Sun, Moon, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { useTheme } from '../../../core/theme/ThemeContext';
+import { AdminAvatar3D } from '../ui/Avatar3D';
 import { Badge } from '../ui/Badge';
 
 export const AdminHeader: React.FC = () => {
@@ -34,8 +35,13 @@ export const AdminHeader: React.FC = () => {
 
         <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
 
-        {/* User Badges */}
-        <div className="flex items-center gap-2">
+        {/* User Avatar & Badges */}
+        <div className="flex items-center gap-2.5">
+          <AdminAvatar3D
+            variant={user?.isAdmin ? 'Admin' : 'Reviewer'}
+            name={user?.isSuperAdmin ? 'SuperAdmin' : user?.isAdmin ? 'Admin' : 'Reviewer'}
+            size="xs"
+          />
           {user?.isSuperAdmin ? (
             <Badge variant="warning" size="sm">
               <ShieldCheck className="w-3.5 h-3.5 ml-1 inline" />

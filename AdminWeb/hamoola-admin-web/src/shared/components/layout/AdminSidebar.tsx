@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, UserCheck, ShieldCheck, Truck, Users } from 'lucide-react';
+import { LayoutDashboard, UserCheck, ShieldCheck, Truck, Users, Building2, Sliders, Layers } from 'lucide-react';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { cn } from '../../utils/cn';
 
@@ -28,6 +28,18 @@ export const AdminSidebar: React.FC = () => {
       roles: ['VerificationReviewer', 'Admin', 'SuperAdmin'],
     },
     {
+      name: 'حسابات المنصة',
+      path: '/users',
+      icon: Building2,
+      roles: ['Admin', 'SuperAdmin'],
+    },
+    {
+      name: 'حوكمة الحمولات والكتالوج',
+      path: '/loads-governance',
+      icon: Layers,
+      roles: ['Admin', 'FinanceAdmin', 'SuperAdmin'],
+    },
+    {
       name: 'سجلات الرقابة والتدقيق',
       path: '/audit-logs',
       icon: ShieldCheck,
@@ -37,6 +49,12 @@ export const AdminSidebar: React.FC = () => {
       name: 'إدارة موظفي النظام',
       path: '/admin-users',
       icon: Users,
+      roles: ['SuperAdmin'],
+    },
+    {
+      name: 'إعدادات النظام',
+      path: '/settings',
+      icon: Sliders,
       roles: ['SuperAdmin'],
     },
   ];

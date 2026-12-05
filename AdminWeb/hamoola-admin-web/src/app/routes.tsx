@@ -7,6 +7,9 @@ import { VerificationQueuePage } from '../features/verification/pages/Verificati
 import { VerificationReviewDetailPage } from '../features/verification/pages/VerificationReviewDetailPage';
 import { AuditLogsPage } from '../features/audit/pages/AuditLogsPage';
 import { AdminUsersPage } from '../features/admin-management/pages/AdminUsersPage';
+import { PlatformUsersPage } from '../features/admin-management/pages/PlatformUsersPage';
+import { SystemSettingsPage } from '../features/admin-management/pages/SystemSettingsPage';
+import { LoadsGovernancePage } from '../features/governance/pages/LoadsGovernancePage';
 
 export const router = createBrowserRouter([
   {
@@ -44,6 +47,22 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: '/users',
+            element: (
+              <RoleGuard requiredRoles={['Admin', 'SuperAdmin']}>
+                <PlatformUsersPage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: '/loads-governance',
+            element: (
+              <RoleGuard requiredRoles={['Admin', 'FinanceAdmin', 'SuperAdmin']}>
+                <LoadsGovernancePage />
+              </RoleGuard>
+            ),
+          },
+          {
             path: '/audit-logs',
             element: (
               <RoleGuard requiredRoles={['Admin', 'SuperAdmin']}>
@@ -56,6 +75,14 @@ export const router = createBrowserRouter([
             element: (
               <RoleGuard requiredRoles={['SuperAdmin']}>
                 <AdminUsersPage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: '/settings',
+            element: (
+              <RoleGuard requiredRoles={['SuperAdmin']}>
+                <SystemSettingsPage />
               </RoleGuard>
             ),
           },

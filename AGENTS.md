@@ -1,57 +1,54 @@
-# Hamoola Platform — AI Agents Master Guidelines & Unified Policy
+# Hamoola Platform — AI Agents Master Guidelines (`AGENTS.md`)
 
-مرحباً بك في المستودع الرئيسي لمنصة **حمولة (Hamoola)** (`HamoolaProject`).  
-هذا المستند هو نقطة الدخول والميثاق الإلزامي لجميع وكلاء الذكاء الاصطناعي (AI Agents) والمساعدين البرمجيين والمهندسين.
-
----
-
-## 1. القواعد العامة غير القابلة للتفاوض (Non-Negotiable Rules)
-
-1. **قراءة هذا الملف أولاً:** قبل بدء أي عمل أو كتابة أي كود، يجب قراءة هذا الملف والرجوع إلى الأدلة المتخصصة في مجلد `docs/`.
-2. **فحص Git Status والمسار:** تحقق دائماً من الفرع الحالي ونظافة الشجرة عبر `git status` قبل إجراء أي تعديل.
-3. **حظر التعديل المباشر على `main`:** يُمنع منعاً باتاً تنفيذ أي Commit مباشر على فرع `main`.
-4. **منع الـ Force Push والحذف التعسفي:** يُحظر استخدام `git push --force`، أو حذف أي فروع نشطة، أو حذف تاريخ Git تحت أي ظرف.
-5. **الالتزام ببنية الفروع المعزولة ومجلدات `git worktree` والتكامل:**
-   - الفرع الرئيسي `main` يضم المنصة كاملة (`Mobile`, `AdminWeb`, `OfficeWeb`, `Hamoola-Backend`, `docs`).
-   - الفروع التطويرية معزولة بمجلداتها فقط: `Hamoola/Backend` للباك إند، و`frontend/mobile` و`frontend/admin-web` و`frontend/office-web` للواجهات، و`docs/backend-decisions-scenarios` لحزمة القرارات والسيناريوهات.
-   - يُمنع عمل `git merge` مباشر من الفروع المعزولة إلى `main`؛ التحديث إلى `main` يتم عبر فرع تجميع (`release/sync-...` باستخدام `scripts/prepare-main-release.ps1`) ثم Pull Request.
-   - يُنصح باستخدام `git worktree` الخاص بكل فرع عند العمل على أكثر من نظام بالتوازي لتجنب تداخل الملفات، مع بقائه اختيارياً لمن يعمل على فرع واحد معزول (انظر [development-workflow.md](file:///d:/None/HamoolaProject/docs/git/development-workflow.md)).
-6. **الالتزام بالمعيار المعماري الموحد للمجلدات والملفات:**
-   - يجب الالتزام الصارم بدليل [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md).
-   - المعمارية المعتمدة: Layer-Based على مستوى الموديول (APIs, Application, Domain, Infrastructure) + Feature-Based داخل الطبقات.
-   - لكل موديول نقطة تسجيل معمارية واحدة `ModuleRegistration.cs` في جذره.
-   - يُمنع إنشاء مجلدات فارغة أو واجهات واستخراجات غير مستخدمة.
-7. **إدارة المهام عبر GitHub Issues:**
-   - لا كود بدون Issue مسجلة مسبقاً.
-   - الالتزام بربط فروع الميزات ورسائل الـ Commit بأرقام الـ Issues (`Fixes #X`, `Relates to #X`).
-8. **الالتزام الصارم بتعريف الاكتمال (DoD):**
-   - مطابقة مبادئ SOLID وClean Architecture وخضوع الكود لاختبارات `ArchitectureTests`.
-   - بناء الحل بنسبة 100% (0 Errors).
-   - نجاح 100% لجميع اختبارات الـ Unit واختبارات الـ HTTP Integration (بلغ إجمالي حالات الاختبار المكتشفة في `Hamoola.slnx` `594` حالة عبر `Identity.Tests` `95`، `UserManagement.Tests` `234`، `Administration.Tests` `55`، و`Api.IntegrationTests` `210`) مع تطبيق الترحيلات على `hamoola_test` و`hamoola_unit_tests` وتمرير `-- xunit.parallelizeTestCollections=false`.
-9. **الرجوع لمهارة المشروع الأساسية:** مهارة المشروع الأساسية هي `$engineering-partner`.
-10. **حدود التوقف وطلب الموافقة:**
-    - اتخذ القرارات الهندسية والبرمجية الروتينية باستقلالية.
-    - توقف واطلب الموافقة فقط عند: القرارات التجارية/الوظيفية، سياسات الصلاحيات، التغييرات المعمارية الكبرى، أو أي خطر يمس أمان وسلامة البيانات.
+مرحباً بك في مستودع **منصة حمولة (`HamoolaProject`)**.  
+هذا المستند هو نقطة الدخول الإلزامية لجميع وكلاء الذكاء الاصطناعي والمهندسين، ويعمل بالتكامل مع [.antigravity/rules.md](./.antigravity/rules.md) وسياق المشروع في [docs/AI_CONTEXT.md](./docs/AI_CONTEXT.md).
 
 ---
 
-## 2. خريطة الأدلة التفصيلية (Documentation Index)
+## 1. القواعد غير القابلة للتفاوض (Non-Negotiable Rules)
 
-| الدليل | مساره | الغرض منه |
+1. **اقرأ المراجع الأربعة أولاً:**
+   - [.antigravity/rules.md](./.antigravity/rules.md) (الدستور والقواعد الملزمة).
+   - [docs/AI_CONTEXT.md](./docs/AI_CONTEXT.md) (الحالة الحية والمكونات).
+   - [docs/WORKFLOW.md](./docs/WORKFLOW.md) (سير العمل لـ Git وWorktrees وDocker وCI و`WebShared`).
+   - [docs/القرارات/DEC-BE-001-دورة-حياة-الحمولة-الكاملة.md](./docs/%D8%A7%D9%84%D9%82%D8%B1%D8%A7%D8%B1%D8%A7%D8%AA/DEC-BE-001-%D8%AF%D9%88%D8%B1%D8%A9-%D8%AD%D9%8A%D8%A7%D8%A9-%D8%A7%D9%84%D8%AD%D9%85%D9%88%D9%84%D8%A9-%D8%A7%D9%84%D9%83%D8%A7%D9%85%D9%84%D8%A9.md) (المرجع الوظيفي المعتمد لدورة حياة الحمولة).
+2. **فحص Git قبل أي تعديل:** تحقق من الفرع الحالي عبر `git status` ومسار الـ Worktree الذي تعمل داخله.
+3. **حظر التعديل المباشر على `main`:** كل تغيير يتم عبر فرع مخصص أو فرع البوابة، ويُدمج عبر Pull Request.
+4. **ممنوع `git push --force` أو حذف التاريخ أو تسريب الأسرار (`.env`, `*.key`, `google-maps-key.js`).**
+5. **الالتزام بنطاق كل Worktree/Branch:**
+   - بوابات الويب تستهلك `WebShared/` من الجذر مباشرة.
+   - لا تنشئ مجلدات `docs/` أو `Prototype/` داخل تطبيقات الويب أو الموبايل؛ التوثيق يعيش في `docs/` على `main` فقط.
+   - لا تربط الواجهات أو الموبايل بباك إند غير معتمد؛ حافظ على طبقة العقود ووضع `Mock` في الويب واترك `Mobile/` كما هو حالياً.
+6. **تعريف الاكتمال (DoD):**
+   - نجاح فحص TypeScript والبناء (`npm run build`) في كل تطبيق ويب متأثر وفي `WebShared`.
+   - نجاح اختبارات الوحدة (`npm test`) واختبارات الموبايل (`flutter analyze` و`flutter test` عند لمس `Mobile/`).
+   - عدم وجود أخطاء في CI (`ci-and-isolation.yml`).
+   - تحديث `docs/AI_CONTEXT.md` أو `docs/FRONTEND_API_HANDOFF.md` إذا تغيرت العقود أو البنية.
+
+---
+
+## 2. دليل استخدام المهارات المعتمدة (Skills Playbook)
+
+يحدد الجدول التالي **متى يجب على الوكيل تفعيل كل مهارة** أثناء العمل على مشروع حمولة:
+
+| المهارة (Skill) | متى تُستخدم في هذا المشروع؟ | أمثلة تطبيقية |
 | :--- | :--- | :--- |
-| **الفهرس المركزي للتوثيق** | [docs/README.md](file:///d:/None/HamoolaProject/docs/README.md) | خريطة الدخول الموحدة لجميع أدلة التثبيت والتشغيل والمعمارية والاختبار |
-| **دليل بيئة التطوير الموحدة** | [DEVELOPMENT_WORKFLOW.md](file:///d:/None/HamoolaProject/docs/DEVELOPMENT_WORKFLOW.md) | المرجع الرسمي لتهيئة Docker والأسرار والمنافذ (`5434`, `5223`, `3000`, `3001`) وFlutter |
-| **المعيار المعماري للمجلدات** | [module-folder-structure-standard.md](file:///d:/None/HamoolaProject/docs/architecture/module-folder-structure-standard.md) | المعيار المعتمد لهيكلية الموديولات، تنظيم الطبقات والـ Features، ونقطة التسجيل |
-| **القرارات المعتمدة الموحدة (V1)** | [approved-product-and-system-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/approved-product-and-system-decisions.md) | المرجع المعتمد الشامل لقرارات الهوية والمستخدمين والتوثيق والجلسات والأجهزة وPWA |
-| **قرارات إدارة السائقين والمركبات (V1)** | [driver-management-decisions.md](file:///d:/None/HamoolaProject/docs/architecture/driver-management-decisions.md) | المرجع الرسمي لقرارات السائق ورخصة القيادة والمركبة والقاطرة والمقطورة (`DR-001` إلى `DR-003`) والتعارضات والنقاط المفتوحة |
-| **مصفوفة تتبع القرارات والشرائح** | [decision-traceability-matrix-and-vertical-slices.md](file:///d:/None/HamoolaProject/docs/architecture/decision-traceability-matrix-and-vertical-slices.md) | مصفوفة مطابقة القرارات مع الكود وقاعدة البيانات وخارطة طريق الشرائح الرأسية 1-5 |
-| **حدود الموديولات والتكامل** | [module-boundaries.md](file:///d:/None/HamoolaProject/docs/architecture/module-boundaries.md) | قواعد عزل الموديولات، استقلالية البيانات، والتكامل عبر العقود |
-| **دليل المساهمة وسير العمل** | [CONTRIBUTING.md](file:///d:/None/HamoolaProject/CONTRIBUTING.md) | إعداد البيئة، مجلدات العمل، الفروع، وإجراءات PR |
-| **استراتيجية الفروع الموحدة** | [branching-strategy.md](file:///d:/None/HamoolaProject/docs/git/branching-strategy.md) | هيكل الفروع الستة المعتمدة وقواعد التسمية والدمج الآمن |
-| **سير عمل Git اليومي والـ Worktrees** | [development-workflow.md](file:///d:/None/HamoolaProject/docs/git/development-workflow.md) | أوامر العمل اليومية لكل مجلد وفرع وكيفية تجميع `main` |
-| **دليل Issues وPull Requests** | [issues-and-pull-requests.md](file:///d:/None/HamoolaProject/docs/github/issues-and-pull-requests.md) | نظام الـ Labels، قوالب الـ Issues، وقواعد ربط الـ PRs |
-| **سير عمل Agile/Scrum** | [scrum-workflow.md](file:///d:/None/HamoolaProject/docs/agile-scrum/scrum-workflow.md) | دورة الـ Sprint، مراسم Scrum، معايير DoR وDoD، ولوحة المشروع |
-| **دليل التخطيط للـ Sprint** | [sprint-planning-guide.md](file:///d:/None/HamoolaProject/docs/agile-scrum/sprint-planning-guide.md) | مقاييس تقدير الجهد والـ Story Points وسعة الفريق |
-| **قائمة المهام وخطة Sprint 1** | [initial-product-backlog-sprint-1.md](file:///d:/None/HamoolaProject/docs/agile-scrum/initial-product-backlog-sprint-1.md) | الـ Backlog المستخرج من التدقيق وخطة الـ Sprint الأول |
-| **ميثاق إدارة مهام الوكلاء** | [agent-task-management.md](file:///d:/None/HamoolaProject/docs/ai/agent-task-management.md) | تكليف الوكلاء عبر Issues ومنع تضارب التعديل المتوازي |
-| **إجراءات الإصدار المستقر** | [stable-release-process.md](file:///d:/None/HamoolaProject/docs/releases/stable-release-process.md) | معايير النسخة المستقرة ودمج فرع التكامل في `main` |
+| **`engineering-partner`** *(أساسية دائماً)* | عند أي مهمة تحتوي غموضاً، تعارضاً مع `DEC-BE-001`، قراراً معمارياً، تغيير عقود، أو بناء ميزة عبر عدة ملفات. | مراجعة تطابق `ShipperWeb` مع `DEC-BE-001`، أو حسم حدود `PartnerWeb` قبل التعديل. |
+| **`visual-design-studio`** | عند تصميم أو تحسين الواجهات، التخطيطات، الهوية البصرية، الألوان، التجاوب (RTL/Mobile/Desktop)، أو حالات العرض في بوابات الويب. | تطوير الصفحة الرئيسية في `MainWeb`، تحسين تجربة إنشاء الحمولة في `ShipperWeb`، أو صقل لوحات `PartnerWeb` و`AdminWeb`. |
+| **`flutter-product-engineering`** | عند إجراء مراجعة معمارية، تدقيق جودة، أو تخطيط مستقبلي لتطبيق `Mobile/hamoola-mobile` (فقط عند الطلب الصريح). | تدقيق قابلية الصيانة في `Mobile` أو تجهيز خريطة الربط المستقبلية دون تعديل التصميم الحالي. |
+| **`flutter-build-responsive-layout` / `flutter-fix-layout-issues` / `flutter-add-widget-test`** | عند معالجة مهام UI أو اختبارات مكونات محددة داخل `Mobile/hamoola-mobile`. | إصلاح overflow في شاشة Flutter أو إضافة Widget test. |
+| **`dart-run-static-analysis` / `dart-add-unit-test`** | قبل إغلاق أي تعديل على `Mobile/hamoola-mobile` للتحقق من خلوه من أخطاء Dart. | تشغيل التحليل الساكن واختبارات الوحدة على الموبايل. |
+| **`create-rule` / `create-skill`** | عند الحاجة لتحويل قاعدة متكررة أو مسار عمل خاص بحمولة إلى Rule أو Skill دائم. | توثيق نمط قياسي لإنشاء صفحات `Mock-to-Live` في بوابات الويب. |
+
+---
+
+## 3. خريطة التوثيق الموحدة (على `main` فقط)
+
+| الملف | الغرض |
+| :--- | :--- |
+| [README.md](./README.md) | مدخل المشروع السريع، البنية، المنافذ، وأوامر التشغيل |
+| [.antigravity/rules.md](./.antigravity/rules.md) | القواعد الدستورية غير القابلة للتفاوض |
+| [docs/AI_CONTEXT.md](./docs/AI_CONTEXT.md) | السياق الحي للأنظمة الخمسة وحالة التطوير |
+| [docs/WORKFLOW.md](./docs/WORKFLOW.md) | الدليل الشامل لـ Git, Worktrees, `WebShared`, Docker, CI |
+| [docs/FRONTEND_API_HANDOFF.md](./docs/FRONTEND_API_HANDOFF.md) | دليل الزميل لربط الباك إند ببوابات الويب الجاهزة |
+| [docs/القرارات/DEC-BE-001-دورة-حياة-الحمولة-الكاملة.md](./docs/%D8%A7%D9%84%D9%82%D8%B1%D8%A7%D8%B1%D8%A7%D8%AA/DEC-BE-001-%D8%AF%D9%88%D8%B1%D8%A9-%D8%AD%D9%8A%D8%A7%D8%A9-%D8%A7%D9%84%D8%AD%D9%85%D9%88%D9%84%D8%A9-%D8%A7%D9%84%D9%83%D8%A7%D9%85%D9%84%D8%A9.md) | المرجع الوظيفي المعتمد لدورة حياة الحمولة الكاملة |

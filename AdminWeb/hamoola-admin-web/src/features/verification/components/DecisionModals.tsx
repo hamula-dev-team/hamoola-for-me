@@ -1,8 +1,23 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, XCircle, HelpCircle, RotateCcw, AlertTriangle, Shield, User } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  XCircle,
+  Plus,
+  Trash2,
+  FileCheck2,
+  AlertTriangle,
+} from 'lucide-react';
 import { Modal } from '../../../shared/components/ui/Modal';
 import { Button } from '../../../shared/components/ui/Button';
-import type { ProfileDocumentType, UserProfileType } from '../types';
+import type {
+  DocumentAuditItem,
+  DocumentAuditStatus,
+  RejectionReasonInput,
+  RejectionTargetType,
+  RejectVerificationCaseRequest,
+  ReviewDocumentRequest,
+} from '../types';
+import { getDocumentTypeLabel } from './verificationUtils';
 
 // ----------------------------------------------------------------------------
 // 1. APPROVE MODAL
@@ -10,7 +25,7 @@ import type { ProfileDocumentType, UserProfileType } from '../types';
 interface ApproveModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: (notes?: string) => Promise<void>;
   applicantName: string;
 }
 
@@ -20,13 +35,19 @@ export const ApproveModal: React.FC<ApproveModalProps> = ({
   onConfirm,
   applicantName,
 }) => {
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleConfirm = async () => {
     setIsLoading(true);
+    setError(null);
     try {
-      await onConfirm();
+      await onConfirm(notes.trim() || undefined);
+      setNotes('');
       onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'فشل اعتماد الحالة.');
     } finally {
       setIsLoading(false);
     }
@@ -36,7 +57,7 @@ export const ApproveModal: React.FC<ApproveModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="تأكيد اعتماد طلب التحقق"
+      title="تأكيد اعتماد حالة التحقق"
       size="sm"
       footer={
         <>
@@ -56,54 +77,153 @@ export const ApproveModal: React.FC<ApproveModalProps> = ({
       }
     >
       <div className="space-y-3">
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 font-medium">
+            {error}
+          </div>
+        )}
         <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-7 h-7" />
         </div>
         <p className="text-sm text-slate-700 dark:text-slate-300 text-center leading-relaxed">
-          هل أنت متأكد من مطابقة جميع الوثائق والبيانات واعتماد حساب{' '}
+          هل أنت متأكد من مطابقة جميع الوثائق والبيانات واعتماد حالة{' '}
           <strong className="text-slate-900 dark:text-white font-bold">{applicantName}</strong>؟
         </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          سيتم تسجيل اسمك كمراجع إداري في سجل التدقيق وإشعار المستخدم باعتماد حسابه.
-        </p>
+        <div>
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            ملاحظات الاعتماد (اختياري)
+          </label>
+          <textarea
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="مثال: تم التحقق من جميع الوثائق والبيانات بنجاح..."
+            className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+          />
+        </div>
       </div>
     </Modal>
   );
 };
 
 // ----------------------------------------------------------------------------
-// 2. REJECT MODAL (Strict Separation: InternalReason vs PublicNotes)
+// 2. REJECT MODAL (Structured RejectionReasons required by Backend)
 // ----------------------------------------------------------------------------
 interface RejectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (internalReason: string, publicNotes?: string) => Promise<void>;
+  onConfirm: (request: RejectVerificationCaseRequest) => Promise<void>;
   applicantName: string;
+  documents: DocumentAuditItem[];
 }
+
+const DEFAULT_REASON: RejectionReasonInput = {
+  targetType: 'Document',
+  targetIdentifier: '',
+  reasonCode: 'BLURRY_IMAGE',
+  description: '',
+  requiresReplacement: true,
+};
+
+const COMMON_REASON_CODES = [
+  { code: 'BLURRY_IMAGE', label: 'صورة غير واضحة (BLURRY_IMAGE)' },
+  { code: 'EXPIRED_DOCUMENT', label: 'وثيقة منتهية الصلاحية (EXPIRED_DOCUMENT)' },
+  { code: 'MISMATCHED_DATA', label: 'بيانات غير مطابقة (MISMATCHED_DATA)' },
+  { code: 'INCOMPLETE_DOCUMENT', label: 'وثيقة ناقصة أو مقصوصة (INCOMPLETE_DOCUMENT)' },
+  { code: 'INVALID_DOCUMENT', label: 'وثيقة غير صالحة (INVALID_DOCUMENT)' },
+  { code: 'MISSING_CLARIFICATION', label: 'يتطلب توضيحاً إضافياً (MISSING_CLARIFICATION)' },
+];
 
 export const RejectModal: React.FC<RejectModalProps> = ({
   isOpen,
   onClose,
   onConfirm,
   applicantName,
+  documents,
 }) => {
-  const [internalReason, setInternalReason] = useState('');
-  const [publicNotes, setPublicNotes] = useState('');
+  const [notes, setNotes] = useState('');
+  const [reasons, setReasons] = useState<RejectionReasonInput[]>([{ ...DEFAULT_REASON }]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const documentsRef = useRef(documents);
+  documentsRef.current = documents;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const currentDocuments = documentsRef.current;
+    const flaggedDocs = currentDocuments.filter(
+      (d) =>
+        d.auditStatus === 'Rejected' ||
+        d.auditStatus === 'RequiresResubmissionOrClarification'
+    );
+    if (flaggedDocs.length > 0) {
+      setReasons(
+        flaggedDocs.map((d) => ({
+          targetType: 'Document',
+          targetIdentifier: d.documentId,
+          reasonCode: d.reasonCode || 'BLURRY_IMAGE',
+          description: d.reviewerNotes || `${getDocumentTypeLabel(d.documentType)} يتطلب إعادة رفع`,
+          requiresReplacement: true,
+        }))
+      );
+    } else {
+      setReasons([
+        {
+          ...DEFAULT_REASON,
+          targetIdentifier: currentDocuments[0]?.documentId || '',
+        },
+      ]);
+    }
+    setNotes('');
+    setError(null);
+  }, [isOpen]);
+
+  const updateReason = (index: number, patch: Partial<RejectionReasonInput>) => {
+    setReasons((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item))
+    );
+  };
+
+  const addReason = () => {
+    setReasons((prev) => [
+      ...prev,
+      {
+        ...DEFAULT_REASON,
+        targetIdentifier: documents[0]?.documentId || '',
+      },
+    ]);
+  };
+
+  const removeReason = (index: number) => {
+    setReasons((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== index) : prev));
+  };
 
   const handleConfirm = async () => {
-    if (!internalReason.trim()) {
-      setError('السبب الداخلي للرفض إلزامي لأغراض الرقابة والتدقيق.');
+    const validReasons = reasons.map((r) => ({
+      ...r,
+      targetIdentifier: r.targetIdentifier?.trim() || null,
+      reasonCode: r.reasonCode.trim(),
+      description: r.description.trim(),
+    }));
+
+    if (validReasons.length === 0) {
+      setError('يجب إضافة سبب رفض واحد على الأقل.');
+      return;
+    }
+
+    const incomplete = validReasons.find((r) => !r.reasonCode || !r.description);
+    if (incomplete) {
+      setError('يرجى إدخال رمز السبب والوصف لكل بند رفض.');
       return;
     }
 
     setIsLoading(true);
     setError(null);
     try {
-      await onConfirm(internalReason.trim(), publicNotes.trim() || undefined);
-      setInternalReason('');
-      setPublicNotes('');
+      await onConfirm({
+        notes: notes.trim() || undefined,
+        rejectionReasons: validReasons,
+      });
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'فشل تنفيذ الرفض.');
@@ -116,9 +236,9 @@ export const RejectModal: React.FC<RejectModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="رفض طلب التحقق"
-      description={`الطلب المقدم من: ${applicantName}`}
-      size="md"
+      title="رفض حالة التحقق وإعادة فتح المسودة"
+      description={`الحالة الخاصة بـ: ${applicantName}`}
+      size="lg"
       footer={
         <>
           <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
@@ -131,7 +251,7 @@ export const RejectModal: React.FC<RejectModalProps> = ({
             isLoading={isLoading}
             icon={<XCircle className="w-4 h-4" />}
           >
-            تأكيد الرفض
+            تأكيد الرفض وإرسال الأسباب
           </Button>
         </>
       }
@@ -143,41 +263,179 @@ export const RejectModal: React.FC<RejectModalProps> = ({
           </div>
         )}
 
-        {/* Internal Reason (Mandatory) */}
-        <div>
-          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white mb-1.5">
-            <Shield className="w-3.5 h-3.5 text-rose-600" />
-            <span>السبب الداخلي للرفض (سري للمراجعين والإدارة)</span>
-            <span className="text-rose-500 mr-1">*</span>
-          </label>
-          <textarea
-            rows={3}
-            value={internalReason}
-            onChange={(e) => setInternalReason(e.target.value)}
-            placeholder="مثال: وثيقة رخصة القيادة مشتبه في تعديلها رقمياً أو غير مطابقة لقاعدة بيانات المرور..."
-            className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-          />
-          <p className="text-[11px] text-slate-500 mt-1">
-            هذا الحقل مسجل حصرياً في سجلات التدقيق الإداري الداخلي (Audit Trail) ولا يظهر للمستخدم نهائياً.
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <AlertTriangle className="w-4 h-4 text-rose-500" />
+            أسباب الرفض المهيكلة (إلزامي بند واحد على الأقل)
           </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addReason}
+            icon={<Plus className="w-3.5 h-3.5" />}
+          >
+            إضافة سبب
+          </Button>
         </div>
 
-        {/* Public Notes (Optional) */}
+        <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
+          {reasons.map((reason, idx) => (
+            <div
+              key={idx}
+              className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-500">
+                  بند الرفض #{idx + 1}
+                </span>
+                {reasons.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeReason(idx)}
+                    className="text-rose-500 hover:text-rose-700 p-1 rounded-lg"
+                    title="حذف البند"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    نوع الهدف (TargetType)
+                  </label>
+                  <select
+                    value={reason.targetType}
+                    onChange={(e) =>
+                      updateReason(idx, {
+                        targetType: e.target.value as RejectionTargetType,
+                        targetIdentifier:
+                          e.target.value === 'Document'
+                            ? documents[0]?.documentId || ''
+                            : '',
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-xs"
+                  >
+                    <option value="Document">مستند (Document)</option>
+                    <option value="Field">حقل بيانات (Field)</option>
+                    <option value="GeneralClarification">توضيح عام (GeneralClarification)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {reason.targetType === 'Document'
+                      ? 'المستند المستهدف'
+                      : 'معرّف الهدف (اختياري)'}
+                  </label>
+                  {reason.targetType === 'Document' && documents.length > 0 ? (
+                    <select
+                      value={reason.targetIdentifier || ''}
+                      onChange={(e) => updateReason(idx, { targetIdentifier: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-xs"
+                    >
+                      <option value="">— اختر مستنداً —</option>
+                      {documents.map((doc) => (
+                        <option key={doc.documentId} value={doc.documentId}>
+                          {getDocumentTypeLabel(doc.documentType)} ({doc.fileName})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={reason.targetIdentifier || ''}
+                      onChange={(e) => updateReason(idx, { targetIdentifier: e.target.value })}
+                      placeholder={
+                        reason.targetType === 'Field'
+                          ? 'مثال: IdentityData.DocumentNumber'
+                          : 'معرّف إضافي إن وجد'
+                      }
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-xs"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    رمز السبب (ReasonCode) *
+                  </label>
+                  <select
+                    value={
+                      COMMON_REASON_CODES.some((c) => c.code === reason.reasonCode)
+                        ? reason.reasonCode
+                        : 'CUSTOM'
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== 'CUSTOM') {
+                        updateReason(idx, { reasonCode: e.target.value });
+                      }
+                    }}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-xs mb-1"
+                  >
+                    {COMMON_REASON_CODES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                    <option value="CUSTOM">رمز مخصص...</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={reason.reasonCode}
+                    onChange={(e) => updateReason(idx, { reasonCode: e.target.value })}
+                    placeholder="ReasonCode"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-xs font-mono"
+                  />
+                </div>
+
+                <div className="flex items-end pb-2">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={reason.requiresReplacement}
+                      onChange={(e) =>
+                        updateReason(idx, { requiresReplacement: e.target.checked })
+                      }
+                      className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                    />
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      يتطلب استبدال / إعادة رفع (RequiresReplacement)
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  وصف السبب للمستخدم (Description) *
+                </label>
+                <textarea
+                  rows={2}
+                  value={reason.description}
+                  onChange={(e) => updateReason(idx, { description: e.target.value })}
+                  placeholder="مثال: صورة الهوية الوطنية غير واضحة ومقصوصة من الأطراف، يرجى إعادة تصويرها بوضوح."
+                  className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-2.5"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
         <div>
-          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white mb-1.5">
-            <User className="w-3.5 h-3.5 text-amber-600" />
-            <span>ملاحظات عامة للمستخدم (اختياري)</span>
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            ملاحظات المراجع العامة (Notes — اختياري)
           </label>
           <textarea
             rows={2}
-            value={publicNotes}
-            onChange={(e) => setPublicNotes(e.target.value)}
-            placeholder="مثال: نأسف لعدم قبول الطلب لعدم وضوح صورة رخصة القيادة. يمكنك رفع صورة أوضح عند إعادة التقديم."
-            className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="ملاحظات إضافية حول قرار الرفض..."
+            className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-2.5"
           />
-          <p className="text-[11px] text-slate-500 mt-1">
-            هذا النص سيظهر للمستخدم في تطبيق الموبايل لتوضيح سبب رفض طلبه.
-          </p>
         </div>
       </div>
     </Modal>
@@ -185,114 +443,57 @@ export const RejectModal: React.FC<RejectModalProps> = ({
 };
 
 // ----------------------------------------------------------------------------
-// 3. CLARIFICATION MODAL (Mandatory PublicNotes)
+// 3. DOCUMENT REVIEW MODAL (PUT /{id}/documents/{documentId}/review)
 // ----------------------------------------------------------------------------
-interface ClarificationModalProps {
-  isOpen: boolean;
+interface DocumentReviewModalProps {
+  document: DocumentAuditItem | null;
   onClose: () => void;
-  onConfirm: (publicNotes: string, internalReason: string | undefined, targetedFields: string[], targetedDocuments: ProfileDocumentType[]) => Promise<void>;
-  applicantName: string;
-  profileType: UserProfileType;
+  onConfirm: (documentId: string, request: ReviewDocumentRequest) => Promise<void>;
 }
 
-const CLARIFICATION_FIELDS: Record<UserProfileType, { path: string; label: string }[]> = {
-  IndividualRequester: [
-    ['IdentityData.FullName', 'الاسم الكامل'], ['IdentityData.DocumentType', 'نوع الهوية'],
-    ['IdentityData.Nationality', 'الجنسية'], ['IdentityData.DocumentNumber', 'رقم الهوية'],
-    ['IdentityData.IssuingAuthority', 'جهة الإصدار'], ['IdentityData.IssueDate', 'تاريخ الإصدار'],
-    ['IdentityData.ExpiryDate', 'تاريخ الانتهاء'], ['IdentityData.BirthPlace', 'مكان الميلاد'], ['IdentityData.BirthDate', 'تاريخ الميلاد'],
-  ].map(([path, label]) => ({ path, label })),
-  CommercialRequester: [
-    ['IdentityData.FullName', 'الاسم الكامل'], ['IdentityData.DocumentNumber', 'رقم الهوية'],
-    ['IdentityData.Nationality', 'الجنسية'], ['IdentityData.IssuingAuthority', 'جهة إصدار الهوية'],
-    ['CommercialRegistryData.BusinessName', 'اسم المنشأة'], ['CommercialRegistryData.RegistrationNumber', 'رقم السجل التجاري'],
-    ['CommercialRegistryData.LegalForm', 'الشكل القانوني'], ['CommercialRegistryData.BusinessActivity', 'النشاط التجاري'],
-    ['CommercialRegistryData.IssuingOffice', 'جهة إصدار السجل'], ['CommercialRegistryData.RegistrationDate', 'تاريخ القيد'],
-    ['CommercialRegistryData.RenewalOrExpiryDate', 'تاريخ التجديد أو الانتهاء'], ['CommercialRegistryData.RegisteredAddress', 'العنوان المسجل'],
-    ['CommercialRegistryData.TaxNumber', 'الرقم الضريبي'], ['RepresentativeData.FullName', 'اسم المفوض'],
-    ['RepresentativeData.IdentityDocumentNumber', 'رقم هوية المفوض'],
-  ].map(([path, label]) => ({ path, label })),
-  Driver: [
-    ['IdentityData.FullName', 'الاسم الكامل'], ['IdentityData.DocumentNumber', 'رقم الهوية'],
-    ['IdentityData.Nationality', 'الجنسية'], ['IdentityData.IssuingAuthority', 'جهة إصدار الهوية'],
-    ['DriverLicenseData.LicenseNumber', 'رقم رخصة القيادة'], ['DriverLicenseData.LicenseType', 'نوع الرخصة'],
-    ['DriverLicenseData.LicenseStatus', 'حالة الرخصة'], ['DriverLicenseData.IssuingAuthority', 'جهة إصدار الرخصة'],
-    ['DriverLicenseData.IssueDate', 'تاريخ إصدار الرخصة'], ['DriverLicenseData.ExpiryDate', 'تاريخ انتهاء الرخصة'],
-    ['VehicleData.VehicleType', 'نوع المركبة'], ['VehicleData.MaximumCapacityKg', 'الحمولة القصوى'], ['VehicleData.VolumeM3', 'السعة الحجمية'],
-  ].map(([path, label]) => ({ path, label })),
-  TransportOffice: [
-    ['IdentityData.FullName', 'اسم المالك'], ['IdentityData.DocumentNumber', 'رقم هوية المالك'],
-    ['CommercialRegistryData.BusinessName', 'اسم المنشأة'], ['CommercialRegistryData.RegistrationNumber', 'رقم السجل التجاري'],
-    ['CommercialRegistryData.LegalForm', 'الشكل القانوني'], ['CommercialRegistryData.BusinessActivity', 'النشاط التجاري'],
-    ['CommercialRegistryData.RegisteredAddress', 'العنوان المسجل'], ['TransportLicenseData.LicenseNumber', 'رقم ترخيص النقل'],
-    ['TransportLicenseData.ExpiryDate', 'تاريخ انتهاء ترخيص النقل'],
-  ].map(([path, label]) => ({ path, label })),
-};
-
-const CLARIFICATION_DOCUMENTS: Record<UserProfileType, { type: ProfileDocumentType; label: string }[]> = {
-  IndividualRequester: [
-    ['PersonalPhoto', 'الصورة الشخصية'], ['IdentityFront', 'وجه الهوية الأمامي'], ['IdentityBack', 'وجه الهوية الخلفي'], ['IdentitySelfie', 'صورة التحقق الذاتي'],
-  ].map(([type, label]) => ({ type: type as ProfileDocumentType, label })),
-  CommercialRequester: [
-    ['PersonalPhoto', 'الصورة الشخصية'], ['IdentityFront', 'وجه الهوية الأمامي'], ['IdentityBack', 'وجه الهوية الخلفي'], ['IdentitySelfie', 'صورة التحقق الذاتي'],
-    ['CommercialRegistryFront', 'وجه السجل الأمامي'], ['CommercialRegistryBack', 'وجه السجل الخلفي'],
-    ['CommercialRegistryPdf', 'ملف السجل التجاري'], ['TaxCard', 'البطاقة الضريبية'], ['RepresentativeAuthorization', 'تفويض الممثل'],
-  ].map(([type, label]) => ({ type: type as ProfileDocumentType, label })),
-  Driver: [
-    ['PersonalPhoto', 'الصورة الشخصية'], ['IdentityFront', 'وجه الهوية الأمامي'], ['IdentityBack', 'وجه الهوية الخلفي'], ['IdentitySelfie', 'صورة التحقق الذاتي'],
-    ['DriverLicenseFront', 'وجه رخصة القيادة الأمامي'], ['DriverLicenseBack', 'وجه رخصة القيادة الخلفي'],
-  ].map(([type, label]) => ({ type: type as ProfileDocumentType, label })),
-  TransportOffice: [
-    ['PersonalPhoto', 'الصورة الشخصية'], ['IdentityFront', 'وجه الهوية الأمامي'], ['IdentityBack', 'وجه الهوية الخلفي'], ['IdentitySelfie', 'صورة التحقق الذاتي'],
-    ['CommercialRegistryFront', 'وجه السجل الأمامي'], ['CommercialRegistryBack', 'وجه السجل الخلفي'],
-    ['CommercialRegistryPdf', 'ملف السجل التجاري'], ['TransportLicenseDocument', 'ترخيص مزاولة نشاط النقل'],
-  ].map(([type, label]) => ({ type: type as ProfileDocumentType, label })),
-};
-
-export const ClarificationModal: React.FC<ClarificationModalProps> = ({
-  isOpen,
+export const DocumentReviewModal: React.FC<DocumentReviewModalProps> = ({
+  document,
   onClose,
   onConfirm,
-  applicantName,
-  profileType,
 }) => {
-  const [publicNotes, setPublicNotes] = useState('');
-  const [internalReason, setInternalReason] = useState('');
-  const [targetedFields, setTargetedFields] = useState<string[]>([]);
-  const [targetedDocuments, setTargetedDocuments] = useState<ProfileDocumentType[]>([]);
+  const [status, setStatus] = useState<DocumentAuditStatus>('Rejected');
+  const [reasonCode, setReasonCode] = useState('BLURRY_IMAGE');
+  const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
-    setPublicNotes('');
-    setInternalReason('');
-    setTargetedFields([]);
-    setTargetedDocuments([]);
+    if (!document) return;
+    setStatus(
+      document.auditStatus === 'PendingReview' ? 'Rejected' : document.auditStatus
+    );
+    setReasonCode(document.reasonCode || 'BLURRY_IMAGE');
+    setNotes(document.reviewerNotes || '');
     setError(null);
-  }, [isOpen]);
+  }, [document]);
 
-  const handleConfirm = async () => {
-    if (!publicNotes.trim()) {
-      setError('الملاحظات والتعليمات العامة للمستخدم إلزامية لتوضيح المطلوب منه بدقة.');
-      return;
-    }
-    if (targetedFields.length === 0 && targetedDocuments.length === 0) {
-      setError('حدد حقلًا أو مستندًا واحدًا على الأقل لفتحه للتصحيح.');
+  if (!document) return null;
+
+  const requiresReasonCode =
+    status === 'Rejected' || status === 'RequiresResubmissionOrClarification';
+
+  const handleSubmit = async () => {
+    if (requiresReasonCode && !reasonCode.trim()) {
+      setError('رمز السبب (ReasonCode) إلزامي عند رفض المستند أو طلب إعادة رفعه.');
       return;
     }
 
     setIsLoading(true);
     setError(null);
     try {
-      await onConfirm(publicNotes.trim(), internalReason.trim() || undefined, targetedFields, targetedDocuments);
-      setPublicNotes('');
-      setInternalReason('');
-      setTargetedFields([]);
-      setTargetedDocuments([]);
+      await onConfirm(document.documentId, {
+        status,
+        reasonCode: requiresReasonCode ? reasonCode.trim() : null,
+        notes: notes.trim() || null,
+      });
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'فشل إرسال طلب الاستيضاح.');
+      setError(err instanceof Error ? err.message : 'تعذر حفظ تقييم المستند.');
     } finally {
       setIsLoading(false);
     }
@@ -300,146 +501,10 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
 
   return (
     <Modal
-      isOpen={isOpen}
+      isOpen={Boolean(document)}
       onClose={onClose}
-      title="طلب استيضاح وإعادة رفع مستندات"
-      description={`الطلب المقدم من: ${applicantName}`}
-      size="xl"
-      footer={
-        <>
-          <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
-            إلغاء
-          </Button>
-          <Button
-            variant="amber"
-            size="sm"
-            onClick={handleConfirm}
-            isLoading={isLoading}
-            icon={<HelpCircle className="w-4 h-4" />}
-          >
-            إرسال طلب الاستيضاح
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 font-medium">
-            {error}
-          </div>
-        )}
-
-        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-            سيُفتح للمستخدم تصحيح الحقول والوثائق المحددة أدناه فقط، ويبقى باقي الملف مقفلاً أثناء المراجعة.
-          </p>
-        </div>
-
-        <div>
-          <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-2">الحقول المطلوب تصحيحها</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {CLARIFICATION_FIELDS[profileType].map((field) => (
-              <label key={field.path} className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-xs cursor-pointer">
-                <input type="checkbox" checked={targetedFields.includes(field.path)} onChange={() => setTargetedFields((current) => current.includes(field.path) ? current.filter((path) => path !== field.path) : [...current, field.path])} />
-                <span>{field.label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-2">الوثائق المطلوب استبدالها</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {CLARIFICATION_DOCUMENTS[profileType].map((document) => (
-              <label key={document.type} className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-xs cursor-pointer">
-                <input type="checkbox" checked={targetedDocuments.includes(document.type)} onChange={() => setTargetedDocuments((current) => current.includes(document.type) ? current.filter((type) => type !== document.type) : [...current, document.type])} />
-                <span>{document.label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {/* Public Notes (Mandatory) */}
-        <div>
-          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white mb-1.5">
-            <User className="w-3.5 h-3.5 text-amber-600" />
-            <span>تعليمات واضحة للمستخدم (تظهر في التطبيق)</span>
-            <span className="text-rose-500 mr-1">*</span>
-          </label>
-          <textarea
-            rows={3}
-            value={publicNotes}
-            onChange={(e) => setPublicNotes(e.target.value)}
-            placeholder="مثال: يرجى رفع صورة واضحة للوجه الخلفي من رخصة القيادة، مع التأكد من إظهار تاريخ الانتهاء وختم المرور."
-            className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
-          />
-        </div>
-
-        {/* Internal Reason (Optional) */}
-        <div>
-          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-            <Shield className="w-3.5 h-3.5 text-slate-500" />
-            <span>سبب الاستيضاح الداخلي (سجل التدقيق فقط - اختياري)</span>
-          </label>
-          <textarea
-            rows={2}
-            value={internalReason}
-            onChange={(e) => setInternalReason(e.target.value)}
-            placeholder="مثال: صورة الرخصة غير مقروءة جزئياً في قسم القيود الطبية."
-            className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 focus:outline-none focus:ring-2 focus:ring-slate-500/20"
-          />
-        </div>
-      </div>
-    </Modal>
-  );
-};
-
-// ----------------------------------------------------------------------------
-// 4. REOPEN MODAL (Mandatory InternalReason)
-// ----------------------------------------------------------------------------
-interface ReopenModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onConfirm: (internalReason: string) => Promise<void>;
-  applicantName: string;
-}
-
-export const ReopenModal: React.FC<ReopenModalProps> = ({
-  isOpen,
-  onClose,
-  onConfirm,
-  applicantName,
-}) => {
-  const [internalReason, setInternalReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleConfirm = async () => {
-    if (!internalReason.trim()) {
-      setError('سبب إعادة فتح الطلب إلزامي لتوثيقه في سجل التدقيق.');
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    try {
-      await onConfirm(internalReason.trim());
-      setInternalReason('');
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'فشل إعادة فتح الطلب.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="إعادة فتح ملف تحقق مرفوض"
-      description={`الطلب المقدم من: ${applicantName}`}
+      title="تقييم المستند"
+      description={getDocumentTypeLabel(document.documentType)}
       size="sm"
       footer={
         <>
@@ -449,32 +514,64 @@ export const ReopenModal: React.FC<ReopenModalProps> = ({
           <Button
             variant="amber"
             size="sm"
-            onClick={handleConfirm}
+            onClick={handleSubmit}
             isLoading={isLoading}
-            icon={<RotateCcw className="w-4 h-4" />}
+            icon={<FileCheck2 className="w-4 h-4" />}
           >
-            تأكيد إعادة الفتح
+            حفظ التقييم
           </Button>
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3 text-xs">
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 font-medium">
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-medium">
             {error}
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-bold text-slate-900 dark:text-white mb-1.5">
-            سبب إعادة فتح الملف <span className="text-rose-500 mr-1">*</span>
+          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+            حالة فحص المستند
+          </label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as DocumentAuditStatus)}
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5"
+          >
+            <option value="Accepted">مقبول (Accepted)</option>
+            <option value="Rejected">مرفوض (Rejected)</option>
+            <option value="RequiresResubmissionOrClarification">
+              يتطلب إعادة رفع / توضيح (RequiresResubmissionOrClarification)
+            </option>
+          </select>
+        </div>
+
+        {requiresReasonCode && (
+          <div>
+            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+              رمز السبب (ReasonCode) *
+            </label>
+            <input
+              type="text"
+              value={reasonCode}
+              onChange={(e) => setReasonCode(e.target.value)}
+              placeholder="مثال: BLURRY_IMAGE"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 font-mono"
+            />
+          </div>
+        )}
+
+        <div>
+          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+            ملاحظات المراجع (اختياري)
           </label>
           <textarea
-            rows={3}
-            value={internalReason}
-            onChange={(e) => setInternalReason(e.target.value)}
-            placeholder="مثال: تم التواصل من قبل الإدارة العليا وقبول التوضيح المقدم، أو تم تحديث المستند من جهة الإصدار..."
-            className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="ملاحظات حول وضوح المستند أو صحته..."
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5"
           />
         </div>
       </div>
