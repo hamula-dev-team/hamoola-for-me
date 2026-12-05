@@ -20,7 +20,7 @@ Usage:
   1) Push the restructure branch and open PR to main:
      powershell -ExecutionPolicy Bypass -File ./scripts/sync-github-branches.ps1 -Step1PushRestructurePr
 
-  2) AFTER merging the PR into main on GitHub, pull main and clean obsolete remote branches + push the 5 clean frontend/* branches:
+  2) AFTER merging the PR into main on GitHub, pull main and clean obsolete remote branches + push the 6 clean branches (5 frontend/* + Hamoola/Backend):
      powershell -ExecutionPolicy Bypass -File ./scripts/sync-github-branches.ps1 -Step2CleanupAndPushSubsystems
 "@
     exit 0
@@ -70,7 +70,8 @@ if ($Step2CleanupAndPushSubsystems) {
         'frontend/shipper-web',
         'frontend/partner-web',
         'frontend/admin-web',
-        'frontend/mobile'
+        'frontend/mobile',
+        'Hamoola/Backend'
     )
 
     $wtLines = & git worktree list --porcelain

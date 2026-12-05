@@ -39,9 +39,12 @@
    - البوابات الأربع (`MainWeb`, `ShipperWeb`, `PartnerWeb`, `AdminWeb`) تعمل كـ **Frontend كامل مستقل بدون ربط فعلي بباك إند** (`VITE_API_MODE=mock` افتراضياً)، عبر طبقة عقود (`Contracts`) و`Mock Adapters` جاهزة للتبديل الفوري إلى `live` عند ربط الزميل للباك إند.
 2. **نطاق الموبايل (`Mobile/hamoola-mobile`):**
    - **لا يُعدَّل أو يُربط بباك إند حالياً**؛ يظل التصميم الحالي كما هو.
-3. **الباك إند:**
-   - الباك إند الخاص بالحسابات والمصادقة من مسؤولية الزميل في مستودعه/بيئته؛ ولا تُنشأ ملفات باك إند قديمة داخل هذا المستودع.
-4. **مجلد التوثيق الوحيد (`docs/`):**
+3. **الباك إند (`Hamoola/Backend`):**
+   - يوجد مجلد نظيف `Hamoola-Backend/` وفرع دائم `Hamoola/Backend` (`D:\None\Hamoola-Worktrees\Backend`) مخصص لزميلك ليستكمل فيه الباك إند الحالي خارج الكود القديم المؤرشف في `archive/pre-restructure-2026-12-05-backend`.
+4. **بوابة الدخول الموحدة (`MainWeb`):**
+   - `MainWeb` (`:3004`) هو نقطة الدخول والتسجيل والخروج الوحيدة للويب العام؛ تحويل `/shipper/auth/*` و`/partner/auth/*` إليه تلقائياً.
+   - `AdminWeb` (`:3000`) تبقى معزولة تماماً.
+5. **مجلد التوثيق الوحيد (`docs/`):**
    - يوجد **مجلد `docs/` واحد فقط على فرع `main` فقط**؛ يُمنع إنشاء مجلدات `docs/` أو `Prototype/` داخل مجلدات التطبيقات الفرعية (`MainWeb`, `ShipperWeb`, `PartnerWeb`, `AdminWeb`, `Mobile`).
 
 ---
@@ -57,6 +60,7 @@
    - `frontend/partner-web` — بوابة شريك النقل الموحدة (`PartnerWeb/`).
    - `frontend/admin-web` — بوابة الإدارة (`AdminWeb/`).
    - `frontend/mobile` — تطبيق Flutter (`Mobile/`).
+   - `Hamoola/Backend` — الباك إند النظيف الخاص بالزميل (`Hamoola-Backend/`).
 4. **العمل عبر `git worktree`:** يتم التطوير داخل `D:\None\Hamoola-Worktrees\<Portal>` لكل بوابة لتجنب تداخل الملفات، مع التزام كل فرع بنطاق مجلده فقط.
 5. **`WebShared/` مصدر واحد فقط:** جميع بوابات الويب تستهلك `../../WebShared/...` مباشرة؛ تُعدّل حزمة `WebShared/` عبر PR إلى `main` ثم يُعاد مزامنة الفروع من `main`.
 

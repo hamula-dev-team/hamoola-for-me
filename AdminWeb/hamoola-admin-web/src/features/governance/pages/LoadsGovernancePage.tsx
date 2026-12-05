@@ -1,7 +1,20 @@
-import React, { useState } from 'react';
-import { Layers, ShieldAlert, Scale, Wallet, ToggleLeft, ToggleRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Layers, ShieldAlert, Scale, Wallet, ToggleLeft, ToggleRight, PackageCheck } from 'lucide-react';
 import { Badge } from '../../../shared/components/ui/Badge';
 import { Button } from '../../../shared/components/ui/Button';
+
+interface SharedLoadSummary {
+  id: string;
+  code: string;
+  title: string;
+  originKind: string;
+  status: string;
+  pickup?: { cityName?: string };
+  dropoff?: { cityName?: string };
+  offers?: Array<{ id: string }>;
+}
+
+const MARKETPLACE_STORAGE_KEY = 'hamoola_web_marketplace_v1';
 
 interface CatalogCategory {
   code: string;
@@ -23,7 +36,58 @@ const INITIAL_CATEGORIES: CatalogCategory[] = [
 
 export const LoadsGovernancePage: React.FC = () => {
   const [categories, setCategories] = useState<CatalogCategory[]>(INITIAL_CATEGORIES);
-  const [tab, setTab] = useState<'catalog' | 'holds' | 'reviews' | 'compensation'>('catalog');
+  const [tab, setTab] = useState<'live' | 'catalog' | 'holds' | 'reviews' | 'compensation'>('live');
+  const [liveLoads, setLiveLoads] = useState<SharedLoadSummary[]>([]);
+
+  useEffect(() => {
+    const loadFromStorage = () => {
+      try {
+        const raw = localStorage.getItem(MARKETPLACE_STORAGE_KEY);
+        if (raw) {
+          setLiveLoads(JSON.parse(raw) as SharedLoadSummary[]);
+          return;
+        }
+      } catch {
+        // Fallback below
+      }
+      setLiveLoads([
+        {
+          id: 'ld-1001',
+          code: 'HML-2026-1001',
+          title: 'شحنة مواد غذائية جافة — الحديدة إلى صنعاء',
+          originKind: 'ShipperLoad',
+          status: 'Published',
+          pickup: { cityName: 'الحديدة' },
+          dropoff: { cityName: 'صنعاء' },
+          offers: [{ id: 'off-201' }, { id: 'off-202' }],
+        },
+        {
+          id: 'ld-1003',
+          code: 'HML-2026-1003',
+          title: 'حديد تسليح ومواد بناء — عدن إلى تعز',
+          originKind: 'ShipperLoad',
+          status: 'Awarded',
+          pickup: { cityName: 'عدن' },
+          dropoff: { cityName: 'تعز' },
+          offers: [{ id: 'off-301' }],
+        },
+        {
+          id: 'ld-2001',
+          code: 'HML-OUT-9001',
+          title: 'حمولات تجارية لعميل خارجي — المكلا إلى عدن',
+          originKind: 'TransportPartnerOutbound',
+          status: 'Published',
+          pickup: { cityName: 'المكلا' },
+          dropoff: { cityName: 'عدن' },
+          offers: [],
+        },
+      ]);
+    };
+
+    loadFromStorage();
+    window.addEventListener('storage', loadFromStorage);
+    return () => window.removeEventListener('storage', loadFromStorage);
+  }, []);
 
   const toggleCategory = (code: string) => {
     setCategories((prev) =>
@@ -44,6 +108,7 @@ export const LoadsGovernancePage: React.FC = () => {
 
       <div className="flex flex-wrap gap-2">
         {[
+          { key: 'live', label: `سجل الحمولات (${liveLoads.length})`, icon: PackageCheck },
           { key: 'catalog', label: 'كتالوج التصنيفات (8)', icon: Layers },
           { key: 'holds', label: 'التعليقات الإدارية (LoadHolds)', icon: ShieldAlert },
           { key: 'reviews', label: 'مراجعات ما بعد الضمان والاعتراضات', icon: Scale },
@@ -64,6 +129,34 @@ export const LoadsGovernancePage: React.FC = () => {
           );
         })}
       </div>
+
+      {tab === 'live' && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">مراقبة حمولات المنصة والمسارات</h2>
+            <Badge variant="info">مراقبة معزولة — Yemen Corridors</Badge>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {liveLoads.map((load) => (
+              <div key={load.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-xs font-bold text-slate-500">{load.code}</span>
+                    <Badge variant={load.originKind === 'TransportPartnerOutbound' ? 'warning' : 'info'}>
+                      {load.originKind === 'TransportPartnerOutbound' ? 'Outbound (للسائق المستقل)' : 'ShipperLoad'}
+                    </Badge>
+                    <Badge variant="neutral">{load.status}</Badge>
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">{load.title}</div>
+                  <div className="text-xs text-slate-500">
+                    {load.pickup?.cityName || '—'} ⟵ {load.dropoff?.cityName || '—'} • العروض: {load.offers?.length ?? 0}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {tab === 'catalog' && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">

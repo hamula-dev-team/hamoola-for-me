@@ -8,10 +8,11 @@
 
 ```text
 HamoolaProject/ (main — المرجع الموحد الكامل)
-├── MainWeb/hamoola-main-web/        # البوابة التعريفية والدخول الموحد للويب (منفذ 3001)
-├── ShipperWeb/hamoola-shipper-web/  # بوابة الشاحن الموحدة: عادي + ملف تجاري (منفذ 3002)
-├── PartnerWeb/hamoola-partner-web/  # بوابة شريك النقل الموحدة: شركة / مكتب (منفذ 3003)
+├── MainWeb/hamoola-main-web/        # البوابة التعريفية والدخول الموحد للويب (منفذ 3004)
+├── ShipperWeb/hamoola-shipper-web/  # بوابة الشاحن الموحدة: عادي + ملف تجاري (منفذ 3003)
+├── PartnerWeb/hamoola-partner-web/  # بوابة شريك النقل الموحدة: شركة / مكتب (منفذ 3001)
 ├── AdminWeb/hamoola-admin-web/      # لوحة تحكم الإدارة المعزولة أمنياً (منفذ 3000)
+├── Hamoola-Backend/                 # مساحة الباك إند النظيفة على فرع Hamoola/Backend (منفذ 5223)
 ├── Mobile/hamoola-mobile/           # تطبيق الموبايل Flutter (التصميم الحالي دون ربط باك إند)
 ├── WebShared/                       # المكونات والرموز والعقود المشتركة (@hamoola/tokens, web-ui, web-core)
 ├── docs/                            # مجلد التوثيق الوحيد على main
@@ -34,9 +35,9 @@ HamoolaProject/ (main — المرجع الموحد الكامل)
 ```powershell
 docker compose -f docker-compose.dev.yml up -d --build
 ```
-- **البوابة الرئيسية والدخول الموحد (`MainWeb`):** `http://localhost:3001`
-- **بوابة الشاحن (`ShipperWeb`):** `http://localhost:3002`
-- **بوابة شريك النقل (`PartnerWeb`):** `http://localhost:3003`
+- **البوابة الرئيسية والدخول الموحد (`MainWeb`):** `http://localhost:3004` *(تفتح منه تلقائياً `/shipper` و`/partner` تحت نفس الأصل)*
+- **بوابة الشاحن (`ShipperWeb` مباشر):** `http://localhost:3003/shipper/`
+- **بوابة شريك النقل (`PartnerWeb` مباشر):** `http://localhost:3001/partner/`
 - **بوابة الإدارة المعزولة (`AdminWeb`):** `http://localhost:3000` *(وصول مباشر مستقل دون روابط من البوابة العامة)*
 
 ### ب. تشغيل بوابة واحدة محلياً بدون Docker

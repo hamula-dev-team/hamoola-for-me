@@ -155,7 +155,7 @@ export const PortalLoginPage: React.FC<PortalLoginPageProps> = ({ mode }) => {
             type="tel"
             dir="ltr"
             autoComplete="tel"
-            placeholder="+9665XXXXXXXX أو 05XXXXXXXX"
+            placeholder="+96777XXXXXXX أو 77XXXXXXX"
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
             rightIcon={<Phone className="w-4 h-4" />}

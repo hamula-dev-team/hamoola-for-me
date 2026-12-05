@@ -12,22 +12,48 @@ import {
   Truck,
   X,
   ZoomIn,
+  Send,
+  CheckCircle2,
 } from 'lucide-react'
+import { formatYerCurrency, submitPartnerOffer, type LoadRecord } from '@hamoola/web-core'
 import type { LoadListItem } from '../types/loads.types'
 import { LoadStatusBadge } from './LoadStatusBadge'
 import { LoadAttachmentLightbox } from './LoadAttachmentLightbox'
 
 interface LoadDetailsDrawerProps {
   load: LoadListItem | null
+  marketplaceRecord?: LoadRecord | null
+  providerAccountId?: string
+  providerDisplayName?: string
   onClose: () => void
 }
 
-export const LoadDetailsDrawer: React.FC<LoadDetailsDrawerProps> = ({ load, onClose }) => {
+export const LoadDetailsDrawer: React.FC<LoadDetailsDrawerProps> = ({
+  load,
+  marketplaceRecord = null,
+  providerAccountId = 'acc-partner-001',
+  providerDisplayName = 'شركة روافد اليمن للنقل الموحد',
+  onClose,
+}) => {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [offerPrice, setOfferPrice] = useState('')
+  const [proposedTruck, setProposedTruck] = useState('')
+  const [offerNotes, setOfferNotes] = useState('')
+  const [offerSentBanner, setOfferSentBanner] = useState<string | null>(null)
+  const [offerError, setOfferError] = useState<string | null>(null)
 
   useEffect(() => {
     setLightboxIndex(null)
-  }, [load?.id])
+    setOfferSentBanner(null)
+    setOfferError(null)
+    if (marketplaceRecord) {
+      const initialPrice =
+        marketplaceRecord.fixedPriceSar ?? marketplaceRecord.indicativeBudgetSar ?? 1850000
+      setOfferPrice(String(initialPrice))
+      setProposedTruck(marketplaceRecord.preferredTruckType || '')
+      setOfferNotes('')
+    }
+  }, [load?.id, marketplaceRecord])
 
   useEffect(() => {
     if (!load) return
@@ -359,6 +385,95 @@ export const LoadDetailsDrawer: React.FC<LoadDetailsDrawerProps> = ({ load, onCl
               )}
             </section>
           </div>
+
+          {marketplaceRecord && marketplaceRecord.status === 'Published' && (
+            <div className="px-5 py-4 border-t border-[#E2E8F0] bg-[#ECFDF5]/60 space-y-3 shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-black text-[#065F46]">
+                  {marketplaceRecord.pricingMode === 'FixedPriceInstantBook'
+                    ? 'حجز فوري (تنفيذ بالأسطول — CONF-02)'
+                    : 'تقديم عرض سعر مباشر للشاحن'}
+                </h4>
+                <span className="text-[11px] font-bold text-[#047857]">
+                  العروض الحالية: {marketplaceRecord.offers.length}
+                </span>
+              </div>
+
+              {offerError && (
+                <p className="text-[11px] font-bold text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-1.5">
+                  {offerError}
+                </p>
+              )}
+              {offerSentBanner && (
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[#065F46] bg-white border border-[#A7F3D0] rounded-lg px-3 py-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0" />
+                  <span>{offerSentBanner}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  dir="ltr"
+                  disabled={marketplaceRecord.pricingMode === 'FixedPriceInstantBook'}
+                  value={offerPrice}
+                  onChange={(e) => setOfferPrice(e.target.value)}
+                  placeholder="السعر بالريال اليمني"
+                  className="h-9 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-mono disabled:bg-[#F1F5F9]"
+                />
+                <input
+                  type="text"
+                  value={proposedTruck}
+                  onChange={(e) => setProposedTruck(e.target.value)}
+                  placeholder="نوع الشاحنة المقترحة"
+                  className="h-9 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={offerNotes}
+                  onChange={(e) => setOfferNotes(e.target.value)}
+                  placeholder="ملاحظات العرض وموعد التحميل..."
+                  className="flex-1 h-9 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOfferError(null)
+                    try {
+                      const numeric = Number(offerPrice)
+                      if (!Number.isFinite(numeric) || numeric <= 0) {
+                        setOfferError('يرجى إدخال سعر عرض صالح أكبر من الصفر.')
+                        return
+                      }
+                      submitPartnerOffer(marketplaceRecord.id, {
+                        providerAccountId,
+                        providerDisplayName,
+                        providerType: 'TransportPartner',
+                        priceYer: numeric,
+                        proposedTruckType: proposedTruck,
+                        notes: offerNotes,
+                      })
+                      setOfferSentBanner(
+                        `تم إرسال عرضك (${formatYerCurrency(numeric)}) وسيظهر فوراً في بوابة الشاحن.`
+                      )
+                    } catch (err) {
+                      setOfferError(err instanceof Error ? err.message : 'تعذر إرسال العرض.')
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#047857] hover:bg-[#065F46] text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {marketplaceRecord.pricingMode === 'FixedPriceInstantBook'
+                      ? 'اعتماد الحجز الفوري'
+                      : 'إرسال العرض'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Drawer Footer (Clean Close Only - No Unapproved Operational Mutations) */}
           <footer className="px-5 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">

@@ -21,7 +21,7 @@ import {
 } from '@hamoola/web-ui'
 import { useCommercialAuth } from '../state/CommercialAuthContext'
 import { useCommercialWorkspace } from '../state/CommercialWorkspaceContext'
-import { shipperLoadsService } from '../services/shipperLoadsService'
+import { shipperLoadsService, subscribeMarketplaceUpdates } from '../services/shipperLoadsService'
 
 const STATUS_BADGE: Record<string, { label: string; variant: 'neutral' | 'info' | 'warning' | 'success' | 'error' }> = {
   Draft: { label: 'مسودة', variant: 'neutral' },
@@ -45,8 +45,12 @@ export const DashboardPage: React.FC = () => {
   const [walletBalance, setWalletBalance] = useState<number>(0)
 
   useEffect(() => {
-    void shipperLoadsService.listLoads().then(setLoads)
-    setWalletBalance(shipperLoadsService.getWalletBalance())
+    const sync = () => {
+      void shipperLoadsService.listLoads().then(setLoads)
+      setWalletBalance(shipperLoadsService.getWalletBalance())
+    }
+    sync()
+    return subscribeMarketplaceUpdates(sync)
   }, [])
 
   const status = user?.verification?.status
@@ -68,7 +72,7 @@ export const DashboardPage: React.FC = () => {
     { label: 'مسودات ومنشورة', value: activeLoadsCount, sub: 'في السوق أو الإعداد', icon: Package, href: '/cargos' },
     { label: 'عروض بانتظار القرار', value: pendingOffersCount, sub: 'من شركاء وسائقين', icon: Tag, href: '/offers' },
     { label: 'قيد الضمان والتنفيذ', value: inExecutionCount, sub: 'رحلات وضمانات نشطة', icon: ClipboardList, href: '/orders' },
-    { label: 'الرصيد المتاح (المحفظة)', value: `${walletBalance.toLocaleString('en-US')} ر.س`, sub: `${completedCount} شحنة مكتملة`, icon: Wallet, href: '/orders' },
+    { label: 'الرصيد المتاح (المحفظة)', value: `${walletBalance.toLocaleString('en-US')} ر.ي`, sub: `${completedCount} شحنة مكتملة`, icon: Wallet, href: '/orders' },
   ]
 
   const recentLoads = loads.slice(0, 5)
@@ -197,7 +201,7 @@ export const DashboardPage: React.FC = () => {
                     <div className="text-[11px] text-[#64748B] truncate mt-0.5">{load.title}</div>
                   </div>
                   <div className="text-left shrink-0">
-                    <div className="text-sm font-black text-[#047857]">{offer.priceSar.toLocaleString('en-US')} ر.س</div>
+                    <div className="text-sm font-black text-[#047857]">{offer.priceSar.toLocaleString('en-US')} ر.ي</div>
                     <div className="text-[10px] text-[#64748B]">{offer.providerType === 'TransportPartner' ? 'شريك نقل' : 'سائق مستقل'}</div>
                   </div>
                 </div>

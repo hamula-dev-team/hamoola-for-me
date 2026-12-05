@@ -1,5 +1,6 @@
 import React from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
+import { resolveMainPortalPath } from '@hamoola/web-core'
 import {
   ClipboardList,
   LayoutDashboard,
@@ -24,7 +25,6 @@ import { useCommercialAuth } from '../state/CommercialAuthContext'
 import { useCommercialWorkspace } from '../state/CommercialWorkspaceContext'
 
 export const CommercialShell: React.FC = () => {
-  const navigate = useNavigate()
   const { user, isCommercialApproved, logout, fetchBusinessLogoBlob } = useCommercialAuth()
   const { companyName, toastMessage, clearToast } = useCommercialWorkspace()
   const persistedLogoUrl = usePersistedBusinessLogo(user?.businessLogoDocumentId, fetchBusinessLogoBlob)
@@ -68,9 +68,17 @@ export const CommercialShell: React.FC = () => {
         brandLogo={<EntityLogo3D entityKind="CompanyMerchant" name={companyName} logoUrl={persistedLogoUrl} size="sm" />}
         avatar={<Avatar3D variant="CompanyMerchant" name={user?.fullName} size="xs" />}
         navGroups={navGroups}
+        homeHref={resolveMainPortalPath('/', {
+          mainPortalEnvUrl: import.meta.env.VITE_MAIN_PORTAL_URL,
+        })}
+        homeLabel="منصة حمولة الرئيسية"
         onLogout={async () => {
           await logout()
-          navigate('/auth/login', { replace: true })
+          window.location.replace(
+            resolveMainPortalPath('/auth/login/shipper', {
+              mainPortalEnvUrl: import.meta.env.VITE_MAIN_PORTAL_URL,
+            })
+          )
         }}
         headerExtra={<VerificationStatusBadge status={user?.verification?.status} size="sm" />}
       >

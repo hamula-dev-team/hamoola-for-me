@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import type { LoadOffer, LoadRecord } from '@hamoola/web-core'
 import { Badge, Button, Card, Dialog, EmptyState } from '@hamoola/web-ui'
-import { shipperLoadsService } from '../services/shipperLoadsService'
+import { shipperLoadsService, subscribeMarketplaceUpdates } from '../services/shipperLoadsService'
 import { useCommercialWorkspace } from '../state/CommercialWorkspaceContext'
 
 export const CargoDetailsPage: React.FC = () => {
@@ -36,6 +36,9 @@ export const CargoDetailsPage: React.FC = () => {
 
   useEffect(() => {
     void refresh()
+    return subscribeMarketplaceUpdates(() => {
+      void refresh()
+    })
   }, [id])
 
   if (!load) {
@@ -127,8 +130,8 @@ export const CargoDetailsPage: React.FC = () => {
             </div>
             <p className="text-xs text-[#78350F]">
               الفائز: <strong>{load.awardedProviderName}</strong> • مبلغ الضمان الكامل:{' '}
-              <strong>{load.escrow.grossAmountSar.toLocaleString('en-US')} ر.س</strong> • رصيدك المتاح:{' '}
-              <strong>{walletBalance.toLocaleString('en-US')} ر.س</strong>
+              <strong>{load.escrow.grossAmountSar.toLocaleString('en-US')} ر.ي</strong> • رصيدك المتاح:{' '}
+              <strong>{walletBalance.toLocaleString('en-US')} ر.ي</strong>
             </p>
           </div>
           <Button variant="primary" onClick={() => setEscrowModalOpen(true)} leftIcon={<ShieldCheck className="w-4 h-4" />}>
@@ -184,10 +187,10 @@ export const CargoDetailsPage: React.FC = () => {
           <h2 className="text-sm font-black text-[#0B1120] mb-2">الوزن والتسعير والضمان</h2>
           <p><strong>سياسة الوزن:</strong> {load.weightPolicy}</p>
           <p><strong>الوزن المعتمد:</strong> {load.totalWeightKg.toLocaleString('en-US')} KG</p>
-          <p><strong>نمط التسعير:</strong> {load.pricingMode} {load.fixedPriceSar ? `(${load.fixedPriceSar} ر.س)` : load.indicativeBudgetSar ? `(ميزانية: ${load.indicativeBudgetSar} ر.س)` : ''}</p>
+          <p><strong>نمط التسعير:</strong> {load.pricingMode} {load.fixedPriceSar ? `(${load.fixedPriceSar.toLocaleString('en-US')} ر.ي)` : load.indicativeBudgetSar ? `(ميزانية: ${load.indicativeBudgetSar.toLocaleString('en-US')} ر.ي)` : ''}</p>
           <p><strong>الجمهور المستهدف:</strong> {load.targetAudience}</p>
           {load.escrow && (
-            <p><strong>حالة الضمان:</strong> {load.escrow.status} ({load.escrow.grossAmountSar.toLocaleString('en-US')} ر.س)</p>
+            <p><strong>حالة الضمان:</strong> {load.escrow.status} ({load.escrow.grossAmountSar.toLocaleString('en-US')} ر.ي)</p>
           )}
         </Card>
       </div>
@@ -227,7 +230,7 @@ export const CargoDetailsPage: React.FC = () => {
                   <p className="text-xs text-[#64748B]">{offer.notes || 'لا توجد ملاحظات إضافية'}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-base font-black text-[#047857]">{offer.priceSar.toLocaleString('en-US')} ر.س</span>
+                  <span className="text-base font-black text-[#047857]">{offer.priceSar.toLocaleString('en-US')} ر.ي</span>
                   {load.status === 'Published' && offer.status === 'Pending' && (
                     <Button variant="emerald" size="sm" onClick={() => setConfirmOffer(offer)}>
                       قبول العرض والترسية
@@ -250,7 +253,7 @@ export const CargoDetailsPage: React.FC = () => {
           <div className="space-y-4 text-xs">
             <p className="text-[#334155]">
               سيتم ترسية الحمولة <strong>{load.code}</strong> على <strong>{confirmOffer.providerDisplayName}</strong> بمبلغ{' '}
-              <strong>{confirmOffer.priceSar.toLocaleString('en-US')} ر.س</strong>، ثم الانتقال لتأكيد حجز الضمان المالي.
+              <strong>{confirmOffer.priceSar.toLocaleString('en-US')} ر.ي</strong>، ثم الانتقال لتأكيد حجز الضمان المالي.
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => setConfirmOffer(null)}>إلغاء</Button>
@@ -270,12 +273,12 @@ export const CargoDetailsPage: React.FC = () => {
           <div className="space-y-4 text-xs">
             <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
               <div className="flex justify-between"><span>مقدم الخدمة الفائز:</span><strong>{load.awardedProviderName}</strong></div>
-              <div className="flex justify-between"><span>مبلغ الضمان المطلوب (100%):</span><strong>{load.escrow.grossAmountSar.toLocaleString('en-US')} ر.س</strong></div>
-              <div className="flex justify-between"><span>الرصيد المتاح حالياً:</span><strong>{walletBalance.toLocaleString('en-US')} ر.س</strong></div>
+              <div className="flex justify-between"><span>مبلغ الضمان المطلوب (100%):</span><strong>{load.escrow.grossAmountSar.toLocaleString('en-US')} ر.ي</strong></div>
+              <div className="flex justify-between"><span>الرصيد المتاح حالياً:</span><strong>{walletBalance.toLocaleString('en-US')} ر.ي</strong></div>
               <div className="flex justify-between border-t pt-1.5">
                 <span>الرصيد المتبقي بعد الحجز:</span>
                 <strong className={walletBalance >= load.escrow.grossAmountSar ? 'text-[#047857]' : 'text-[#DC2626]'}>
-                  {(walletBalance - load.escrow.grossAmountSar).toLocaleString('en-US')} ر.س
+                  {(walletBalance - load.escrow.grossAmountSar).toLocaleString('en-US')} ر.ي
                 </strong>
               </div>
             </div>

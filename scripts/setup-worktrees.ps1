@@ -43,7 +43,8 @@ $targets = @(
     @{ Name = 'ShipperWeb'; Branch = 'frontend/shipper-web' },
     @{ Name = 'PartnerWeb'; Branch = 'frontend/partner-web' },
     @{ Name = 'AdminWeb';   Branch = 'frontend/admin-web' },
-    @{ Name = 'Mobile';     Branch = 'frontend/mobile' }
+    @{ Name = 'Mobile';     Branch = 'frontend/mobile' },
+    @{ Name = 'Backend';    Branch = 'Hamoola/Backend' }
 )
 
 $existingWorktrees = Invoke-Git -Args @('worktree', 'list', '--porcelain') -WorkingDir $repoRoot

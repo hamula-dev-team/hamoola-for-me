@@ -21,13 +21,14 @@
 | النظام / الدور | الفرع الدائم | مجلد العمل المحلي (`Worktree`) | المنفذ |
 | :--- | :--- | :--- | :--- |
 | **التكامل والتوثيق والـ Docker** | `main` | `D:\None\HamoolaProject` | — |
-| **البوابة التعريفية والدخول الموحد** | `frontend/main-web` | `D:\None\Hamoola-Worktrees\MainWeb` | `3001` |
-| **بوابة الشاحن (عادي + تجاري)** | `frontend/shipper-web` | `D:\None\Hamoola-Worktrees\ShipperWeb` | `3002` |
-| **بوابة شريك النقل (شركة + مكتب)** | `frontend/partner-web` | `D:\None\Hamoola-Worktrees\PartnerWeb` | `3003` |
+| **البوابة التعريفية والدخول الموحد** | `frontend/main-web` | `D:\None\Hamoola-Worktrees\MainWeb` | `3004` |
+| **بوابة الشاحن (عادي + تجاري)** | `frontend/shipper-web` | `D:\None\Hamoola-Worktrees\ShipperWeb` | `3003` |
+| **بوابة شريك النقل (شركة + مكتب)** | `frontend/partner-web` | `D:\None\Hamoola-Worktrees\PartnerWeb` | `3001` |
 | **لوحة تحكم الإدارة المركزية** | `frontend/admin-web` | `D:\None\Hamoola-Worktrees\AdminWeb` | `3000` |
 | **تطبيق الموبايل (Flutter)** | `frontend/mobile` | `D:\None\Hamoola-Worktrees\Mobile` | — |
+| **الباك إند (النسخة النظيفة للزميل)** | `Hamoola/Backend` | `D:\None\Hamoola-Worktrees\Backend` | `5223` |
 
-> **ملاحظة:** لا تُنشأ أي فروع دائمة قديمة مثل `frontend/office-web` أو `frontend/transport-company-web` أو `frontend/commercial-web` أو `docs/backend-decisions-scenarios` أو `Hamoola/Backend`.
+> **ملاحظة:** لا تُنشأ أي فروع قديمة مهجورة مثل `frontend/office-web` أو `frontend/transport-company-web` أو `frontend/commercial-web` أو `docs/backend-decisions-scenarios`. أما `Hamoola/Backend` فهو فرع نظيف متفرع من `main` الجديد دون الكود القديم المؤرشف في `archive/pre-restructure-2026-12-05-backend`.
 
 ---
 
@@ -115,9 +116,9 @@ git push -u origin docs/update-decisions
 | الخدمة | المنفذ | الرابط المحلي |
 | :--- | :--- | :--- |
 | `admin-web` | `3000` | `http://localhost:3000` *(دخول معزول للإدارة)* |
-| `main-web` | `3001` | `http://localhost:3001` *(البوابة التعريفية والدخول الموحد)* |
-| `shipper-web` | `3002` | `http://localhost:3002` *(بوابة الشاحن)* |
-| `partner-web` | `3003` | `http://localhost:3003` *(بوابة شريك النقل)* |
+| `partner-web` | `3001` | `http://localhost:3004/partner/` *(أو مباشر `http://localhost:3001/partner/`)* |
+| `shipper-web` | `3003` | `http://localhost:3004/shipper/` *(أو مباشر `http://localhost:3003/shipper/`)* |
+| `main-web` | `3004` | `http://localhost:3004` *(البوابة التعريفية والدخول الموحد وبروكسي للويب العام)* |
 
 ### أوامر التشغيل اليومية
 ```powershell

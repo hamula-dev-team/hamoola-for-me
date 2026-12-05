@@ -453,7 +453,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
               name="phoneNumber"
               type="tel"
               dir="ltr"
-              placeholder="+9665XXXXXXXX"
+              placeholder="+96777XXXXXXX"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
               rightIcon={<Phone className="w-4 h-4" />}

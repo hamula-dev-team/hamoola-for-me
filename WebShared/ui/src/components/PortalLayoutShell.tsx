@@ -29,6 +29,8 @@ export interface PortalLayoutShellProps {
   brandLogo?: React.ReactNode
   avatar?: React.ReactNode
   headerExtra?: React.ReactNode
+  homeHref?: string
+  homeLabel?: string
   onLogout?: () => void
   logoutLabel?: string
   children: React.ReactNode
@@ -46,6 +48,8 @@ export const PortalLayoutShell: React.FC<PortalLayoutShellProps> = ({
   brandLogo,
   avatar,
   headerExtra,
+  homeHref,
+  homeLabel = 'بوابة حمولة الرئيسية',
   onLogout,
   logoutLabel = 'تسجيل الخروج',
   children,
@@ -132,16 +136,27 @@ export const PortalLayoutShell: React.FC<PortalLayoutShellProps> = ({
         ))}
       </nav>
 
-      {onLogout && (
-        <div className="p-3 border-t border-[#E2E8F0]">
-          <button
-            type="button"
-            onClick={onLogout}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-[#EF4444] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {!isCompact && <span>{logoutLabel}</span>}
-          </button>
+      {(homeHref || onLogout) && (
+        <div className="p-3 border-t border-[#E2E8F0] space-y-1.5">
+          {homeHref && (
+            <a
+              href={homeHref}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#334155] hover:bg-[#F1F5F9] hover:text-[#0B1120] transition-colors"
+            >
+              <ChevronRight className="w-4 h-4 shrink-0" />
+              {!isCompact && <span>{homeLabel}</span>}
+            </a>
+          )}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-[#EF4444] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              {!isCompact && <span>{logoutLabel}</span>}
+            </button>
+          )}
         </div>
       )}
     </div>

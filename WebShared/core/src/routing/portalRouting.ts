@@ -201,3 +201,44 @@ export function resolveAuthoritativePortalTarget(
 
   return { kind: 'unknown', accountType }
 }
+
+export interface MainPortalUrlResolveOptions {
+  pathname?: string
+  mainPortalEnvUrl?: string
+}
+
+/**
+ * Resolves central MainWeb paths (`/`, `/auth/login`, `/auth/register`, etc.) cleanly
+ * across unified-proxy (`/shipper/*`, `/partner/*` on port 3004) and standalone portal dev ports.
+ */
+export function resolveMainPortalPath(
+  mainPath:
+    | '/'
+    | '/services'
+    | '/auth/login'
+    | '/auth/login/shipper'
+    | '/auth/login/partner'
+    | '/auth/register'
+    | '/auth/register/shipper'
+    | '/auth/register/partner'
+    | '/auth/forgot-password' = '/auth/login',
+  options: MainPortalUrlResolveOptions = {}
+): string {
+  const configured = options.mainPortalEnvUrl?.trim()
+  const currentPath =
+    options.pathname ??
+    (typeof globalThis !== 'undefined' && 'location' in globalThis && globalThis.location
+      ? globalThis.location.pathname
+      : '/')
+
+  if (currentPath.startsWith('/shipper') || currentPath.startsWith('/partner')) {
+    return mainPath
+  }
+
+  if (configured) {
+    const base = configured.endsWith('/') ? configured.slice(0, -1) : configured
+    return `${base}${mainPath}`
+  }
+
+  return `http://localhost:3004${mainPath}`
+}

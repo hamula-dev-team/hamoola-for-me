@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   DEFAULT_CARGO_CATEGORY_CATALOG,
+  YEMENI_CITIES,
   type LoadItem,
   type PricingMode,
   type StructuredValidationError,
@@ -27,8 +28,8 @@ import {
   type ShipperLoadDraftInput,
 } from '../services/shipperLoadsService'
 
-const CITIES = ['الرياض', 'جدة', 'الدمام', 'مكة المكرمة', 'المدينة المنورة', 'بريدة', 'أبها', 'تبوك', 'حائل']
-const TRUCK_TYPES = ['تريلا سطحة', 'تريلا مبردة', 'تريلا ستائر', 'لوري مغلق', 'دينا مغلقة', 'غير محدد / يقترحه الناقل']
+const CITIES = YEMENI_CITIES.map((c) => c.nameAr)
+const TRUCK_TYPES = ['قاطرة كبيرة (سطحة)', 'براد مبرد (+4°)', 'قاطرة ستائر', 'دينا صندوق مغلق', 'شاحنة متوسطة مغطاة', 'غير محدد / يقترحه الناقل']
 
 export const CreateCargoPage: React.FC = () => {
   const navigate = useNavigate()
@@ -43,16 +44,16 @@ export const CreateCargoPage: React.FC = () => {
   const [estimatedInputWeightUnit, setEstimatedInputWeightUnit] = useState<WeightUnit>('Ton')
 
   const [items, setItems] = useState<LoadItem[]>([])
-  const [pickupCityName, setPickupCityName] = useState('الرياض')
+  const [pickupCityName, setPickupCityName] = useState('صنعاء')
   const [pickupAddressLine, setPickupAddressLine] = useState('')
   const [pickupContactName, setPickupContactName] = useState('')
   const [pickupContactPhone, setPickupContactPhone] = useState('')
-  const [dropoffCityName, setDropoffCityName] = useState('جدة')
+  const [dropoffCityName, setDropoffCityName] = useState('عدن')
   const [dropoffAddressLine, setDropoffAddressLine] = useState('')
   const [dropoffContactName, setDropoffContactName] = useState('')
   const [dropoffContactPhone, setDropoffContactPhone] = useState('')
 
-  const [preferredTruckType, setPreferredTruckType] = useState('تريلا سطحة')
+  const [preferredTruckType, setPreferredTruckType] = useState('قاطرة كبيرة (سطحة)')
   const [pricingMode, setPricingMode] = useState<PricingMode>('OpenBidding')
   const [fixedPriceSar, setFixedPriceSar] = useState<string>('')
   const [indicativeBudgetSar, setIndicativeBudgetSar] = useState<string>('')
@@ -240,7 +241,7 @@ export const CreateCargoPage: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
             label="عنوان الحمولة *"
-            placeholder="مثال: شحنة مواد غذائية من الرياض إلى جدة"
+            placeholder="مثال: شحنة مواد غذائية من الحديدة إلى صنعاء"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
@@ -406,7 +407,7 @@ export const CreateCargoPage: React.FC = () => {
             </div>
             <Input label="العنوان التفصيلي *" value={pickupAddressLine} onChange={(e) => setPickupAddressLine(e.target.value)} />
             <Input label="اسم المرسل / جهة الاتصال *" value={pickupContactName} onChange={(e) => setPickupContactName(e.target.value)} />
-            <Input label="جوال المرسل *" dir="ltr" placeholder="+9665XXXXXXXX" value={pickupContactPhone} onChange={(e) => setPickupContactPhone(e.target.value)} />
+            <Input label="جوال المرسل *" dir="ltr" placeholder="+96777XXXXXXX" value={pickupContactPhone} onChange={(e) => setPickupContactPhone(e.target.value)} />
           </div>
 
           <div className="space-y-3 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
@@ -423,7 +424,7 @@ export const CreateCargoPage: React.FC = () => {
             </div>
             <Input label="العنوان التفصيلي *" value={dropoffAddressLine} onChange={(e) => setDropoffAddressLine(e.target.value)} />
             <Input label="اسم المستلم الرسمي *" value={dropoffContactName} onChange={(e) => setDropoffContactName(e.target.value)} />
-            <Input label="جوال المستلم *" dir="ltr" placeholder="+9665XXXXXXXX" value={dropoffContactPhone} onChange={(e) => setDropoffContactPhone(e.target.value)} />
+            <Input label="جوال المستلم *" dir="ltr" placeholder="+96777XXXXXXX" value={dropoffContactPhone} onChange={(e) => setDropoffContactPhone(e.target.value)} />
           </div>
         </div>
       </Card>
@@ -457,7 +458,7 @@ export const CreateCargoPage: React.FC = () => {
 
           {pricingMode === 'FixedPriceInstantBook' ? (
             <Input
-              label="السعر الفوري المحدد (ر.س) *"
+              label="السعر الفوري المحدد (ر.ي) *"
               type="number"
               dir="ltr"
               value={fixedPriceSar}
@@ -465,7 +466,7 @@ export const CreateCargoPage: React.FC = () => {
             />
           ) : (
             <Input
-              label="الميزانية الاسترشادية (اختيارية — ر.س)"
+              label="الميزانية الاسترشادية (اختيارية — ر.ي)"
               type="number"
               dir="ltr"
               value={indicativeBudgetSar}

@@ -37,6 +37,7 @@ import {
   getEntityTheme,
   resolveEffectiveEntityKind,
 } from '../utils/entityTheme'
+import { resolveMainPortalPath } from '@hamoola/web-core'
 import { resolveMainAuthEntryUrl } from '../utils/partnerNavigation'
 import { EntityLogo } from '../components/EntityLogo'
 import { HamoolaLogo } from '../components/HamoolaLogo'
@@ -996,6 +997,17 @@ const AppShellInner: React.FC<AppShellProps> = ({
                   )}
 
                   <div className="border-t border-[#F1F5F9] mt-1 pt-1">
+                    <a
+                      href={resolveMainPortalPath('/', {
+                        mainPortalEnvUrl: import.meta.env.VITE_MAIN_PORTAL_URL,
+                      })}
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] hover:text-[#0B1120]"
+                    >
+                      <Building2 className="w-4 h-4 text-[#64748B]" />
+                      <span>منصة حمولة الرئيسية</span>
+                    </a>
                     <button
                       type="button"
                       role="menuitem"

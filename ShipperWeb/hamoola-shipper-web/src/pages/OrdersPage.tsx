@@ -2,20 +2,24 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LoadRecord } from '@hamoola/web-core'
 import { Badge, Button, Card, EmptyState } from '@hamoola/web-ui'
-import { shipperLoadsService } from '../services/shipperLoadsService'
+import { shipperLoadsService, subscribeMarketplaceUpdates } from '../services/shipperLoadsService'
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate()
   const [loads, setLoads] = useState<LoadRecord[]>([])
 
   useEffect(() => {
-    void shipperLoadsService.listLoads().then((all) =>
-      setLoads(
-        all.filter((l) =>
-          ['Awarded', 'PaymentExpired', 'Assigned', 'EnRouteToPickup', 'LoadingStarted', 'InTransit', 'DeliveredPendingConfirmation', 'Completed', 'Closed'].includes(l.status)
+    const sync = () => {
+      void shipperLoadsService.listLoads().then((all) =>
+        setLoads(
+          all.filter((l) =>
+            ['Awarded', 'PaymentExpired', 'Assigned', 'EnRouteToPickup', 'LoadingStarted', 'InTransit', 'DeliveredPendingConfirmation', 'Completed', 'Closed'].includes(l.status)
+          )
         )
       )
-    )
+    }
+    sync()
+    return subscribeMarketplaceUpdates(sync)
   }, [])
 
   return (
@@ -43,7 +47,7 @@ export const OrdersPage: React.FC = () => {
                 </div>
                 <h3 className="text-sm font-black text-[#0B1120]">{load.title}</h3>
                 <p className="text-xs text-[#64748B]">
-                  الناقل الفائز: {load.awardedProviderName || '—'} {load.escrow ? `• ${load.escrow.grossAmountSar.toLocaleString('en-US')} ر.س` : ''}
+                  الناقل الفائز: {load.awardedProviderName || '—'} {load.escrow ? `• ${load.escrow.grossAmountSar.toLocaleString('en-US')} ر.ي` : ''}
                 </p>
               </div>
               <Button variant="emerald" size="sm" onClick={() => navigate(`/cargos/${load.id}`)}>

@@ -2,14 +2,18 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LoadRecord } from '@hamoola/web-core'
 import { Badge, Button, Card, EmptyState } from '@hamoola/web-ui'
-import { shipperLoadsService } from '../services/shipperLoadsService'
+import { shipperLoadsService, subscribeMarketplaceUpdates } from '../services/shipperLoadsService'
 
 export const OffersPage: React.FC = () => {
   const navigate = useNavigate()
   const [loads, setLoads] = useState<LoadRecord[]>([])
 
   useEffect(() => {
-    void shipperLoadsService.listLoads().then(setLoads)
+    const sync = () => {
+      void shipperLoadsService.listLoads().then(setLoads)
+    }
+    sync()
+    return subscribeMarketplaceUpdates(sync)
   }, [])
 
   const rows = loads.flatMap((load) =>
@@ -45,7 +49,7 @@ export const OffersPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-3 shrink-0">
                 <div className="text-left">
-                  <div className="text-base font-black text-[#047857]">{offer.priceSar.toLocaleString('en-US')} ر.س</div>
+                  <div className="text-base font-black text-[#047857]">{offer.priceSar.toLocaleString('en-US')} ر.ي</div>
                   <div className="text-[10px] text-[#64748B]">{offer.providerType === 'TransportPartner' ? 'شريك نقل' : 'سائق مستقل'}</div>
                 </div>
                 <Button variant="emerald" size="sm" onClick={() => navigate(`/cargos/${load.id}`)}>

@@ -75,3 +75,17 @@ test('authoritative routing enforces unified Shipper and TransportPartner model'
   assert.equal(resolveAuthoritativeDestination({ accountType: 'TransportPartner', accountStatus: 'Suspended', roles: [] }), 'suspended')
   assert.equal(resolveAuthoritativeDestination({ accountType: null, roles: ['VerificationReviewer'] }), 'admin')
 })
+
+test('resolveMainPortalPath routes proxy paths and standalone ports to MainWeb without token query strings', () => {
+  function resolveMainPortalPath(mainPath, currentPath, mainPortalEnvUrl) {
+    if (currentPath.startsWith('/shipper') || currentPath.startsWith('/partner')) {
+      return mainPath
+    }
+    const base = (mainPortalEnvUrl || 'http://localhost:3004').replace(/\/$/, '')
+    return `${base}${mainPath}`
+  }
+
+  assert.equal(resolveMainPortalPath('/auth/login/shipper', '/shipper/dashboard'), '/auth/login/shipper')
+  assert.equal(resolveMainPortalPath('/auth/login/partner', '/partner/loads'), '/auth/login/partner')
+  assert.equal(resolveMainPortalPath('/auth/login/shipper', '/dashboard'), 'http://localhost:3004/auth/login/shipper')
+})

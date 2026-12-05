@@ -20,8 +20,8 @@ export function buildDemoUser(persona: MockDemoPersonaKey): CurrentUserInfo {
       return {
         userId: 'usr-shipper-001',
         ownerAccountId: 'acc-shipper-001',
-        phoneNumber: '+966501112233',
-        fullName: 'عبدالله السبيعي',
+        phoneNumber: '+967771112233',
+        fullName: 'عبدالله أحمد السالمي',
         accountType: 'Shipper',
         profileType: 'Shipper',
         shipperKind: 'Individual',
@@ -46,8 +46,8 @@ export function buildDemoUser(persona: MockDemoPersonaKey): CurrentUserInfo {
       return {
         userId: 'usr-shipper-002',
         ownerAccountId: 'acc-shipper-002',
-        phoneNumber: '+966502223344',
-        fullName: 'شركة المدار للتجارة والتوريد',
+        phoneNumber: '+967772223344',
+        fullName: 'شركة المدار للتجارة والتوريد (صنعاء)',
         accountType: 'Shipper',
         profileType: 'Shipper',
         shipperKind: 'Establishment',
@@ -78,8 +78,8 @@ export function buildDemoUser(persona: MockDemoPersonaKey): CurrentUserInfo {
       return {
         userId: 'usr-partner-001',
         ownerAccountId: 'acc-partner-001',
-        phoneNumber: '+966503334455',
-        fullName: 'شركة روافد النقل الموحد',
+        phoneNumber: '+967773334455',
+        fullName: 'شركة روافد اليمن للنقل الموحد',
         accountType: 'TransportPartner',
         profileType: 'TransportPartner',
         partnerType: 'Company',
@@ -103,8 +103,8 @@ export function buildDemoUser(persona: MockDemoPersonaKey): CurrentUserInfo {
       return {
         userId: 'usr-partner-002',
         ownerAccountId: 'acc-partner-002',
-        phoneNumber: '+966504445566',
-        fullName: 'مكتب النخبة للخدمات اللوجستية',
+        phoneNumber: '+967774445566',
+        fullName: 'مكتب النخبة للخدمات اللوجستية (الحديدة)',
         accountType: 'TransportPartner',
         profileType: 'TransportPartner',
         partnerType: 'Office',
@@ -128,8 +128,8 @@ export function buildDemoUser(persona: MockDemoPersonaKey): CurrentUserInfo {
       return {
         userId: 'usr-driver-001',
         ownerAccountId: 'acc-driver-001',
-        phoneNumber: '+966505556677',
-        fullName: 'سعد القحطاني',
+        phoneNumber: '+967775556677',
+        fullName: 'سعد علي الحاشدي',
         accountType: 'IndependentDriver',
         profileType: 'IndependentDriver',
         roles: ['IndependentDriver'],
@@ -144,8 +144,8 @@ export function buildDemoUser(persona: MockDemoPersonaKey): CurrentUserInfo {
       return {
         userId: 'usr-admin-001',
         ownerAccountId: 'acc-admin-001',
-        phoneNumber: '+966500000001',
-        fullName: 'مشرف المنصة',
+        phoneNumber: '+967770000001',
+        fullName: 'مشرف منصة حمولة',
         accountType: 'SuperAdmin',
         profileType: 'Admin',
         roles: ['SuperAdmin'],
@@ -192,7 +192,7 @@ export const mockSessionStore = {
   buildUserFromRegistration(): CurrentUserInfo {
     const ss = typeof globalThis !== 'undefined' ? globalThis.sessionStorage : undefined
     const fullName = ss?.getItem(MOCK_REG_NAME_KEY) || 'مستخدم جديد'
-    const phoneNumber = ss?.getItem(MOCK_REG_PHONE_KEY) || '+966500000000'
+    const phoneNumber = ss?.getItem(MOCK_REG_PHONE_KEY) || '+967770000000'
     const accountType = ss?.getItem(MOCK_REG_TYPE_KEY) || 'Shipper'
 
     const isPartner = accountType === 'TransportPartner'
@@ -248,7 +248,7 @@ export const mockSessionStore = {
     }
     return {
       ...buildDemoUser('shipper_regular'),
-      phoneNumber: clean || '+966501112233',
+      phoneNumber: clean || '+967771112233',
     }
   },
 

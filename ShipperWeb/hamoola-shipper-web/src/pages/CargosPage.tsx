@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Eye, PackagePlus, Search, Trash2 } from 'lucide-react'
 import type { LoadRecord } from '@hamoola/web-core'
 import { Badge, Button, Card, EmptyState, cn } from '@hamoola/web-ui'
-import { shipperLoadsService } from '../services/shipperLoadsService'
+import { shipperLoadsService, subscribeMarketplaceUpdates } from '../services/shipperLoadsService'
 import { useCommercialWorkspace } from '../state/CommercialWorkspaceContext'
 
 const TABS = [
@@ -29,6 +29,9 @@ export const CargosPage: React.FC = () => {
 
   useEffect(() => {
     void reload()
+    return subscribeMarketplaceUpdates(() => {
+      void reload()
+    })
   }, [])
 
   const filtered = useMemo(() => {

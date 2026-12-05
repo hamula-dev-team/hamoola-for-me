@@ -13,11 +13,12 @@
 
 | المكون | المسار | التقنية | المنفذ المحلي | الحالة الحالية |
 | :--- | :--- | :--- | :--- | :--- |
-| **البوابة الرئيسية والدخول الموحد** | `MainWeb/hamoola-main-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3001` | **Frontend-Only مكتمل/جاهز للربط** (تعريف بالمنصة + بوابة دخول وتسجيل للشاحن وشريك النقل) |
-| **بوابة الشاحن الموحدة** | `ShipperWeb/hamoola-shipper-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3002` | **Frontend-Only جاهز للربط** (حساب `Shipper` واحد + ترقية `CommercialProfile` + دورة `Load` الموحدة) |
-| **بوابة شريك النقل الموحدة** | `PartnerWeb/hamoola-partner-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3003` | **Frontend-Only جاهز للربط** (`Company` / `Office`، `Inbound` أسطول، `Outbound` للسائق المستقل) |
-| **بوابة الإدارة المركزية** | `AdminWeb/hamoola-admin-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3000` | **Frontend-Only جاهز للربط** (مراجعات التوثيق، المستخدمون، الكتالوج، التعليقات، النزاعات، `SystemSettings`) |
+| **البوابة الرئيسية والدخول الموحد** | `MainWeb/hamoola-main-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3004` | **Frontend-Only مكتمل/جاهز للربط** (تعريف + دخول وتسجيل وحيد للويب العام + بروكسي `/shipper` و`/partner`) |
+| **بوابة الشاحن الموحدة** | `ShipperWeb/hamoola-shipper-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3003` | **Frontend-Only جاهز للربط** (حساب `Shipper` + ترقية `CommercialProfile` + دورة `Load`، متصلة بناقل البيانات الموحد) |
+| **بوابة شريك النقل الموحدة** | `PartnerWeb/hamoola-partner-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3001` | **Frontend-Only جاهز للربط** (`Company` / `Office`، `Inbound` أسطول، `Outbound` للسائق المستقل) |
+| **بوابة الإدارة المركزية** | `AdminWeb/hamoola-admin-web` | React 19 + Vite + TS + Tailwind v4 + PWA | `3000` | **Frontend-Only جاهز للربط** (مراجعات التوثيق، المستخدمون، حوكمة الحمولات، `SystemSettings`) |
 | **تطبيق الموبايل** | `Mobile/hamoola-mobile` | Flutter / Dart | — | **تصميم حالي محفوظ بدون ربط باك إند** (يُحظر ربطه أو تغيير تصميمه الآن) |
+| **مساحة الباك إند النظيفة** | `Hamoola-Backend/` (`Hamoola/Backend`) | ASP.NET Core (يديره الزميل) | `5223` | **مساحة نظيفة جاهزة لرفع الباك إند الحالي الخاص بالزميل** |
 | **الحزمة المشتركة للويب** | `WebShared/` | `@hamoola/tokens`, `@hamoola/web-ui`, `@hamoola/web-core` | — | مصدر مشترك وحيد للتصميم، المصادقة الموحدة، العقود، ووضع `Mock/Live` |
 | **الوثيقة المرجعية الوحيدة للقرارات** | `docs/القرارات/DEC-BE-001-دورة-حياة-الحمولة-الكاملة.md` | Markdown | — | المرجع الوظيفي المعتمد لدورة حياة الحمولة الكاملة |
 
@@ -45,10 +46,10 @@
    - وصول معزول عبر منفذ/نطاق مستقل (`http://localhost:3000` محلياً، و`https://admin.<domain>` في الإنتاج).
    - **ممنوع** وضع أي زر أو رابط يؤدي إلى `AdminWeb` داخل `MainWeb` العام؛ وإذا حاول حساب إداري تسجيل الدخول من `MainWeb` يظهر له تنبيه إرشادي يوضح أن دخول الإدارة مقتصر على بوابتها المستقلة.
 3. **كيف تتكامل `MainWeb` و`ShipperWeb` و`PartnerWeb`؟**
-   - `MainWeb` (`:3001`) هي الواجهة التعريفية وبوابة الدخول والتسجيل الموحدة.
+   - `MainWeb` (`http://localhost:3004`) هي الواجهة التعريفية وبوابة الدخول والتسجيل والخروج الوحيدة للويب العام، وتعرض `/shipper/*` و`/partner/*` تحت نفس الأصل لتوحيد الجلسة ومخزن البيانات التجريبية (اليمن: صنعاء، عدن، الحديدة، تعز، المكلا — `YER` / `ر.ي` — `+967`).
    - بعد نجاح المصادقة، يعتمد التوجيه على نوع الحساب المرجع من الخادم (أو الحساب التجريبي في `mock` mode):
-     - `Shipper` (عادي أو بملف تجاري `CommercialProfile`) ⟵ `ShipperWeb` (`:3002`).
-     - `TransportPartner` (`Company` | `Office`) ⟵ `PartnerWeb` (`:3003`).
+     - `Shipper` (عادي أو بملف تجاري `CommercialProfile`) ⟵ `ShipperWeb` (`/shipper/` — منفذ `3003`).
+     - `TransportPartner` (`Company` | `Office`) ⟵ `PartnerWeb` (`/partner/` — منفذ `3001`).
      - حسابات الموبايل فقط (`Driver` / `IndependentDriver` / `FleetDriver`) ⟵ تُرفض جلستها على الويب برسالة توجيه لتطبيق الموبايل.
 4. **ثوابت `DEC-BE-001` المطبقة في واجهات الويب:**
    - نموذج الحمولة الموحد `Load` (مع `LoadItems`, `CargoCategoryCatalog` الثمانية، و`WeightPolicy`: `ItemizedWeightRequired` vs `EstimatedTotalWeightAllowed`).

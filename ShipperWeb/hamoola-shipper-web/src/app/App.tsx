@@ -1,13 +1,11 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { isShipperAccountType, usePwaPrompt } from '@hamoola/web-core'
+import { isShipperAccountType, resolveMainPortalPath, usePwaPrompt } from '@hamoola/web-core'
 import { PwaUpdateBanner } from '@hamoola/web-ui'
 import { CommercialAuthProvider, useCommercialAuth } from '../state/CommercialAuthContext'
 import { CommercialWorkspaceProvider } from '../state/CommercialWorkspaceContext'
 import { CommercialShell } from '../components/CommercialShell'
-import { LoginPage } from '../pages/LoginPage'
-import { RegisterPage } from '../pages/RegisterPage'
-import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
+import { tokenStorage } from '../core/api/apiClient'
 import { OnboardingPage } from '../pages/OnboardingPage'
 import { WelcomeAfterRegisterPage } from '../pages/WelcomeAfterRegisterPage'
 import {
@@ -31,6 +29,32 @@ function getRouterBasename(): string | undefined {
   return base.endsWith('/') ? base.slice(0, -1) : base
 }
 
+const RedirectToMainAuth: React.FC<{
+  target: '/auth/login/shipper' | '/auth/register/shipper' | '/auth/forgot-password'
+}> = ({ target }) => {
+  const { isAuthenticated, isLoading, user } = useCommercialAuth()
+  useEffect(() => {
+    if (!isLoading && (!isAuthenticated || !user)) {
+      window.location.replace(
+        resolveMainPortalPath(target, {
+          mainPortalEnvUrl: import.meta.env.VITE_MAIN_PORTAL_URL,
+        })
+      )
+    }
+  }, [isAuthenticated, isLoading, user, target])
+
+  if (isAuthenticated && user && isShipperAccountType(user.accountType)) {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4 text-center">
+      <div className="w-9 h-9 border-4 border-[#047857] border-t-transparent rounded-full animate-spin mb-3" />
+      <p className="text-sm font-bold text-[#0F172A]">جاري التحويل إلى بوابة الدخول الموحدة لمنصة حمولة...</p>
+    </div>
+  )
+}
+
 const ProtectedShipperRoute: React.FC = () => {
   const { isAuthenticated, isLoading, user } = useCommercialAuth()
   const location = useLocation()
@@ -44,7 +68,7 @@ const ProtectedShipperRoute: React.FC = () => {
   }
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/auth/login" replace />
+    return <RedirectToMainAuth target="/auth/login/shipper" />
   }
 
   if (user.isRestrictedAccess || user.accountStatus === 'Suspended') {
@@ -64,37 +88,21 @@ const ProtectedShipperRoute: React.FC = () => {
         <button
           type="button"
           onClick={() => {
-            localStorage.clear()
-            window.location.href = `${import.meta.env.BASE_URL}auth/login`
+            tokenStorage.clearTokens()
+            window.location.assign(
+              resolveMainPortalPath('/auth/login', {
+                mainPortalEnvUrl: import.meta.env.VITE_MAIN_PORTAL_URL,
+              })
+            )
           }}
           className="text-xs font-bold text-[#047857] hover:underline cursor-pointer"
         >
-          تبديل الحساب
+          العودة لبوابة الدخول الموحدة وتبديل الحساب
         </button>
       </div>
     )
   }
 
-  return <Outlet />
-}
-
-const PublicOnlyShipperRoute: React.FC = () => {
-  const { isAuthenticated, isLoading, user } = useCommercialAuth()
-  const location = useLocation()
-  if (isLoading) return null
-  if (isAuthenticated) {
-    const status = user?.verification?.status
-    const needsWelcome =
-      location.pathname === '/auth/register' &&
-      !user?.verificationDeferredAtUtc &&
-      status !== 'Submitted' &&
-      status !== 'UnderReview' &&
-      status !== 'Approved' &&
-      status !== 'Rejected' &&
-      status !== 'ActionRequired' &&
-      status !== 'ClarificationRequested'
-    return <Navigate to={needsWelcome ? '/onboarding/welcome' : '/dashboard'} replace />
-  }
   return <Outlet />
 }
 
@@ -106,11 +114,9 @@ export const App: React.FC = () => {
       <CommercialWorkspaceProvider>
         <BrowserRouter basename={getRouterBasename()}>
           <Routes>
-            <Route element={<PublicOnlyShipperRoute />}>
-              <Route path="/auth/login" element={<LoginPage />} />
-              <Route path="/auth/register" element={<RegisterPage />} />
-              <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
-            </Route>
+            <Route path="/auth/login" element={<RedirectToMainAuth target="/auth/login/shipper" />} />
+            <Route path="/auth/register" element={<RedirectToMainAuth target="/auth/register/shipper" />} />
+            <Route path="/auth/forgot-password" element={<RedirectToMainAuth target="/auth/forgot-password" />} />
 
             <Route element={<ProtectedShipperRoute />}>
               <Route path="/onboarding/welcome" element={<WelcomeAfterRegisterPage />} />

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, MapPin, Truck } from 'lucide-react'
 import type { LoadRecord } from '@hamoola/web-core'
 import { Badge, Button, Card, EmptyState } from '@hamoola/web-ui'
-import { shipperLoadsService } from '../services/shipperLoadsService'
+import { shipperLoadsService, subscribeMarketplaceUpdates } from '../services/shipperLoadsService'
 
 const MILESTONES = [
   'Assigned',
@@ -21,13 +21,26 @@ export const TrackingPage: React.FC = () => {
   const [loads, setLoads] = useState<LoadRecord[]>([])
 
   useEffect(() => {
-    void shipperLoadsService.listLoads().then((all) =>
-      setLoads(
-        all.filter((l) =>
-          ['Assigned', 'EnRouteToPickup', 'ArrivedAtPickup', 'LoadingStarted', 'InTransit', 'ArrivedAtDropoff', 'DeliveredPendingConfirmation', 'Completed'].includes(l.status)
+    const sync = () => {
+      void shipperLoadsService.listLoads().then((all) =>
+        setLoads(
+          all.filter((l) =>
+            [
+              'Assigned',
+              'EnRouteToPickup',
+              'ArrivedAtPickup',
+              'LoadingStarted',
+              'InTransit',
+              'ArrivedAtDropoff',
+              'DeliveredPendingConfirmation',
+              'Completed',
+            ].includes(l.status)
+          )
         )
       )
-    )
+    }
+    sync()
+    return subscribeMarketplaceUpdates(sync)
   }, [])
 
   return (

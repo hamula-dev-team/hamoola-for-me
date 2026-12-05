@@ -1,4 +1,12 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+  DEFAULT_CARGO_CATEGORY_CATALOG,
+  estimateYemeniRouteMetrics,
+  formatYerCurrency,
+  listMarketplaceLoads,
+  subscribeMarketplaceUpdates,
+  type LoadRecord,
+} from '@hamoola/web-core'
 import { useAuth } from '../../../core/auth/AuthContext'
 import { resolveEffectiveEntityKind } from '../../../shared/utils/entityTheme'
 import { useDashboardShell } from '../../dashboard/context/DashboardShellContext'
@@ -59,7 +67,105 @@ const LoadsPagePreview: React.FC<LoadsPageProps> = ({ previewMode = false }) => 
     previewEntityKind: shellCtx?.previewEntityKind,
   })
 
-  const dataset = useMemo(() => getLoadsDataset(resolvedAccountType), [resolvedAccountType])
+  const baseDataset = useMemo(() => getLoadsDataset(resolvedAccountType), [resolvedAccountType])
+  const [sharedLoads, setSharedLoads] = useState<LoadRecord[]>(() => listMarketplaceLoads())
+
+  useEffect(() => {
+    const sync = () => setSharedLoads(listMarketplaceLoads())
+    sync()
+    return subscribeMarketplaceUpdates(sync)
+  }, [])
+
+  const sharedRecordsById = useMemo(() => {
+    const map = new Map<string, LoadRecord>()
+    for (const r of sharedLoads) {
+      map.set(r.id, r)
+    }
+    return map
+  }, [sharedLoads])
+
+  const dataset = useMemo(() => {
+    const livePublished: LoadListItem[] = sharedLoads
+      .filter(
+        (r) =>
+          r.originKind === 'ShipperLoad' &&
+          r.status === 'Published' &&
+          r.targetAudience !== 'IndependentDriversOnly'
+      )
+      .map((r) => {
+        const categoryName =
+          DEFAULT_CARGO_CATEGORY_CATALOG.find((c) => c.code === r.categoryCode)?.nameAr ?? r.categoryCode
+        const hasPendingOffers = r.offers.some((o) => o.status === 'Pending')
+        const status = hasPendingOffers ? 'offer_review' : 'available'
+        const metric = estimateYemeniRouteMetrics(r.pickup.cityName, r.dropoff.cityName)
+        const weightTons = Math.max(0.1, Math.round((r.totalWeightKg / 1000) * 10) / 10)
+        const expectedPrice = r.fixedPriceSar ?? r.indicativeBudgetSar ?? 1850000
+
+        return {
+          id: r.id,
+          loadNumber: r.code,
+          cargoType: categoryName,
+          cargoDescription: r.title,
+          cargoWeight: `${weightTons.toLocaleString('en-US')} طن`,
+          cargoWeightTons: weightTons,
+          pickupCity: r.pickup.cityName,
+          pickupRegion: r.pickup.addressLine || r.pickup.cityName,
+          pickupPoint: `${r.pickup.cityName} — نقطة التحميل الموثقة`,
+          dropoffCity: r.dropoff.cityName,
+          dropoffRegion: r.dropoff.addressLine || r.dropoff.cityName,
+          dropoffPoint: `${r.dropoff.cityName} — نقطة التسليم الموثقة`,
+          loadingDateLabel: 'حسب الموعد المجدول',
+          publishedAt: r.createdAtUtc.slice(0, 10),
+          publishedDateIso: '2026-11-27',
+          publishedRelative: 'مباشر من بوابة الشاحن',
+          status,
+          statusLabel: hasPendingOffers ? 'قيد مراجعة العروض' : 'متاح للتقديم',
+          vehicleRequired: r.preferredTruckType || 'حسب المواصفات',
+          merchantName: 'شاحن موثق — منصة حمولة (محجوب حتى الترسية)',
+          merchantCity: r.pickup.cityName,
+          merchantVerified: true,
+          estimatedRate: formatYerCurrency(expectedPrice),
+          notes:
+            r.pricingMode === 'FixedPriceInstantBook'
+              ? 'حجز فوري بالسعر المعتمد — يتبع تعهد التنفيذ بالأسطول فقط (CONF-02).'
+              : 'مزايدة مفتوحة — يمكنك تقديم عرض سعر أو تعديله.',
+          specialRequirements: [
+            r.pricingMode === 'FixedPriceInstantBook' ? 'حجز فوري (InstantBook)' : 'مزايدة مفتوحة',
+            r.targetAudience === 'TransportPartnersOnly' ? 'لشركاء النقل فقط' : 'جميع المزودين',
+          ],
+          coordinates: metric,
+          attachments: [],
+        }
+      })
+
+    const existingCodes = new Set(livePublished.map((l) => l.loadNumber))
+    const mergedLoads = [
+      ...livePublished,
+      ...baseDataset.loads.filter((l) => !existingCodes.has(l.loadNumber)),
+    ]
+
+    return {
+      ...baseDataset,
+      loads: mergedLoads,
+      summaryCounts: {
+        total: mergedLoads.length,
+        available: mergedLoads.filter((l) => l.status === 'available').length,
+        offerReview: mergedLoads.filter((l) => l.status === 'offer_review').length,
+        awaitingPickup: mergedLoads.filter((l) => l.status === 'awaiting_pickup').length,
+        inTransit: mergedLoads.filter((l) => l.status === 'in_transit').length,
+        completed: mergedLoads.filter((l) => l.status === 'completed').length,
+      },
+      pickupCities: Array.from(new Set(mergedLoads.map((l) => l.pickupCity))).sort((a, b) =>
+        a.localeCompare(b, 'ar')
+      ),
+      dropoffCities: Array.from(new Set(mergedLoads.map((l) => l.dropoffCity))).sort((a, b) =>
+        a.localeCompare(b, 'ar')
+      ),
+      cargoTypes: Array.from(new Set(mergedLoads.map((l) => l.cargoType))).sort((a, b) =>
+        a.localeCompare(b, 'ar')
+      ),
+    }
+  }, [baseDataset, sharedLoads])
 
   // Toolbar search + filters + sorting + pagination
   const [searchQuery, setSearchQuery] = useState('')
@@ -275,7 +381,18 @@ const LoadsPagePreview: React.FC<LoadsPageProps> = ({ previewMode = false }) => 
       </div>
 
       {/* 5. Right-Side Load Details Drawer + Image Lightbox (outside transform container so fixed covers full viewport) */}
-      <LoadDetailsDrawer load={selectedLoad} onClose={() => setSelectedLoad(null)} />
+      <LoadDetailsDrawer
+        load={selectedLoad}
+        marketplaceRecord={selectedLoad ? sharedRecordsById.get(selectedLoad.id) ?? null : null}
+        providerAccountId={user?.ownerAccountId || (resolvedAccountType === 'TransportOffice' ? 'acc-partner-002' : 'acc-partner-001')}
+        providerDisplayName={
+          user?.fullName ||
+          (resolvedAccountType === 'TransportOffice'
+            ? 'مكتب النخبة للخدمات اللوجستية (الحديدة)'
+            : 'شركة روافد اليمن للنقل الموحد')
+        }
+        onClose={() => setSelectedLoad(null)}
+      />
     </div>
   )
 }
