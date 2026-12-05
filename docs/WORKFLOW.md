@@ -7,10 +7,10 @@
 ## 1. فلسفة البنية الجديدة (Unified Tree + Isolated Worktrees)
 
 اعتمدنا بنية تجمع بين **بساطة المستودع الموحّد** و**عزل مجلدات العمل اليومي**:
-1. **المستودع الكامل على `main`:** يحتوي جميع تطبيقات الواجهة الخمسة + `WebShared/` + `docs/` (مجلد التوثيق الوحيد) + `docker-compose.dev.yml` + `scripts/` + `.github/`.
-2. **فروع البوابات الدائمة لا تحذف بقية المجلدات:** كل فرع (`frontend/*`) متفرع بنظافة من `main`، مما يلغي الحاجة لسكربتات الأرشفة اليدوية (`tar`) ويسمح بالدمج عبر Pull Request قياسي في GitHub.
-3. **العزل يُفرض عبر العمل بالـ Worktrees + فحص CI (`Path-Scope Guard`):**
-   - كل مطور أو وكيل يعمل في الـ Worktree المخصص لبوابته فقط.
+1. **المستودع الكامل على `main`:** يحتوي جميع تطبيقات الواجهة الخمسة + `Hamoola-Backend/` + `WebShared/` + `docs/` (مجلد التوثيق الوحيد) + `docker-compose.dev.yml` + `scripts/` + `.github/`.
+2. **فروع البوابات الدائمة لا تحذف بقية المجلدات من تاريخ Git:** كل فرع (`frontend/*` و`Hamoola/Backend`) متفرع بنظافة من `main` ليسمح بالدمج عبر Pull Request قياسي على GitHub دون حذف بقية المنصة.
+3. **العزل المادي للمجلدات (`git sparse-checkout --cone`) + فحص CI (`Path-Scope Guard`):**
+   - يفعّل `scripts/setup-worktrees.ps1` العزل المادي داخل كل Worktree بحيث لا يظهر في `AdminWeb` إلا `AdminWeb/`، وفي `Mobile` إلا `Mobile/`، وفي `Backend` إلا `Hamoola-Backend/`، وفي كل بوابة ويب إلا مجلدها + `WebShared/`.
    - يقوم GitHub Actions تلقائياً بمنع أي PR من فرع بوابة معينة من تعديل مجلدات بوابة أخرى أو لمس `docs/` مباشرة.
 4. **مجلد `docs/` واحد فقط على `main`:** أي تحديث للتوثيق أو القرارات يتم عبر فرع `docs/*` ← Pull Request إلى `main`.
 
