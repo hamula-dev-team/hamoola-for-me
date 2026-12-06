@@ -1,0 +1,10 @@
+global using Hamoola.BuildingBlocks.Contracts.Drafts;
+global using Hamoola.BuildingBlocks.Contracts.Verification;
+global using Hamoola.DriverManagement.Application.DTOs;
+global using Hamoola.DriverManagement.Application.Interfaces;
+global using Hamoola.DriverManagement.Domain.Enums;
+global using Hamoola.MerchantManagement.Application.Features.Commercial;
+global using Hamoola.MerchantManagement.Domain.Enums;
+global using Hamoola.TransportPartnerManagement.Application.Features.TransportCompanies;
+global using Hamoola.TransportPartnerManagement.Application.Features.TransportOffices;
+global using Hamoola.TransportPartnerManagement.Domain.Enums;

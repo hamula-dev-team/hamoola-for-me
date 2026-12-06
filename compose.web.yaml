@@ -1,0 +1,136 @@
+name: hamoola-web
+
+services:
+  main-web:
+    build:
+      context: .
+      dockerfile: MainWeb/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8080
+      VITE_PARTNER_PROXY_TARGET: http://partner-web:3001
+      VITE_SHIPPER_PROXY_TARGET: http://shipper-web:3003
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${MAIN_WEB_HOST_PORT:-3004}:3004"
+    volumes:
+      - ./MainWeb:/workspace/MainWeb
+      - ./WebShared:/workspace/WebShared
+      - main_web_node_modules:/workspace/MainWeb/node_modules
+    networks:
+      - hamoola_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3004/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  shipper-web:
+    build:
+      context: .
+      dockerfile: ShipperWeb/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8080
+      VITE_MAIN_PORTAL_URL: http://localhost:${MAIN_WEB_HOST_PORT:-3004}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${SHIPPER_WEB_HOST_PORT:-3003}:3003"
+    volumes:
+      - ./ShipperWeb:/workspace/ShipperWeb
+      - ./WebShared:/workspace/WebShared
+      - shipper_web_node_modules:/workspace/ShipperWeb/node_modules
+    networks:
+      - hamoola_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3003/shipper/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  partner-web:
+    build:
+      context: .
+      dockerfile: PartnerWeb/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8080
+      VITE_MAIN_PORTAL_URL: http://localhost:${MAIN_WEB_HOST_PORT:-3004}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${PARTNER_WEB_HOST_PORT:-3001}:3001"
+    volumes:
+      - ./PartnerWeb:/workspace/PartnerWeb
+      - ./WebShared:/workspace/WebShared
+      - partner_web_node_modules:/workspace/PartnerWeb/node_modules
+    networks:
+      - hamoola_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/partner/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  admin-web:
+    build:
+      context: .
+      dockerfile: AdminWeb/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8080
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${ADMIN_WEB_HOST_PORT:-3000}:3000"
+    volumes:
+      - ./AdminWeb:/workspace/AdminWeb
+      - admin_web_node_modules:/workspace/AdminWeb/node_modules
+    networks:
+      - hamoola_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+networks:
+  hamoola_net:
+    external: true
+    name: hamoola-dev_hamoola_net
+
+volumes:
+  main_web_node_modules:
+    driver: local
+  shipper_web_node_modules:
+    driver: local
+  partner_web_node_modules:
+    driver: local
+  admin_web_node_modules:
+    driver: local

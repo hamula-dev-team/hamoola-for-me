@@ -1,0 +1,79 @@
+{
+  "featureId": "CAND-001",
+  "standardVersion": "3.0.0",
+  "archiveName": "CAND-001-design-structure.zip",
+  "files": [
+    {
+      "archivePath": "CAND-001/DATABASE-DESIGN.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/DATABASE-DESIGN.md"
+    },
+    {
+      "archivePath": "CAND-001/IMPLEMENTATION-AND-TESTS.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/IMPLEMENTATION-AND-TESTS.md"
+    },
+    {
+      "archivePath": "CAND-001/PACKAGE-MANIFEST.json",
+      "sourcePath": "feature-structure-workspace/CAND-001/PACKAGE-MANIFEST.json"
+    },
+    {
+      "archivePath": "CAND-001/README.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/README.md"
+    },
+    {
+      "archivePath": "CAND-001/TECHNICAL-DESIGN.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/TECHNICAL-DESIGN.md"
+    },
+    {
+      "archivePath": "CAND-001/الميزة.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/الميزة.md"
+    },
+    {
+      "archivePath": "CAND-001/platforms/cross-platform.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/cross-platform.md"
+    },
+    {
+      "archivePath": "CAND-001/platforms/driver-app.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/driver-app.md"
+    },
+    {
+      "archivePath": "CAND-001/platforms/mobile-shared.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/mobile-shared.md"
+    },
+    {
+      "archivePath": "CAND-001/platforms/shipper-app.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/shipper-app.md"
+    },
+    {
+      "archivePath": "CAND-001/platforms/web.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/web.md"
+    },
+    {
+      "archivePath": "standards/FEATURE-DOCUMENTATION-STANDARD.md",
+      "sourcePath": "features/FEATURE-DOCUMENTATION-STANDARD.md"
+    },
+    {
+      "archivePath": "standards/FEATURE-PLATFORM-MATRIX.md",
+      "sourcePath": "features/FEATURE-PLATFORM-MATRIX.md"
+    },
+    {
+      "archivePath": "standards/قواعد-توثيق-الميزات.md",
+      "sourcePath": "features/قواعد-توثيق-الميزات.md"
+    },
+    {
+      "archivePath": "standards/فهرس-الميزات.md",
+      "sourcePath": "features/فهرس-الميزات.md"
+    },
+    {
+      "archivePath": "standards/APPLICATION-ECOSYSTEM-STRATEGY.md",
+      "sourcePath": "docs/architecture/APPLICATION-ECOSYSTEM-STRATEGY.md"
+    },
+    {
+      "archivePath": "standards/SHIPPER-DRIVER-APP-SEPARATION-ROADMAP.md",
+      "sourcePath": "docs/architecture/SHIPPER-DRIVER-APP-SEPARATION-ROADMAP.md"
+    },
+    {
+      "archivePath": "standards/MOBILE-APP-SEPARATION-ARCHITECTURE.md",
+      "sourcePath": "docs/architecture/MOBILE-APP-SEPARATION-ARCHITECTURE.md"
+    }
+  ]
+}

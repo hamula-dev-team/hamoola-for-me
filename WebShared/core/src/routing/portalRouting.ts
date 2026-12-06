@@ -230,14 +230,29 @@ export function resolveMainPortalPath(
     (typeof globalThis !== 'undefined' && 'location' in globalThis && globalThis.location
       ? globalThis.location.pathname
       : '/')
-
-  if (currentPath.startsWith('/shipper') || currentPath.startsWith('/partner')) {
-    return mainPath
-  }
+  const currentOrigin =
+    typeof globalThis !== 'undefined' && 'location' in globalThis && globalThis.location
+      ? globalThis.location.origin
+      : ''
+  const currentPort =
+    typeof globalThis !== 'undefined' && 'location' in globalThis && globalThis.location
+      ? globalThis.location.port
+      : ''
 
   if (configured) {
     const base = configured.endsWith('/') ? configured.slice(0, -1) : configured
+    if (currentOrigin === base) {
+      return mainPath
+    }
     return `${base}${mainPath}`
+  }
+
+  if (
+    (currentPath.startsWith('/shipper') || currentPath.startsWith('/partner')) &&
+    currentPort !== '3003' &&
+    currentPort !== '3001'
+  ) {
+    return mainPath
   }
 
   return `http://localhost:3004${mainPath}`

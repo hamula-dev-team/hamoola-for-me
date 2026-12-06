@@ -1,54 +1,61 @@
 # منصة حمولة — Hamoola Platform
 
-المستودع الرئيسي الموحد لواجهات الويب، تطبيق الموبايل، الحزمة المشتركة، والوثائق المرجعية المعتمدة لمنصة **حمولة (Hamoola)** للخدمات اللوجستية ونقل البضائع.
+المستودع الرئيسي لمنصة **حمولة (Hamoola)** الذكية للخدمات اللوجستية ونقل البضائع.
 
 ---
 
-## 1. بنية المنصة المعتمدة
+## 1. نظرة عامة على بنية المنصة
+
+تتكون منصة حمولة من منظومة متكاملة من التطبيقات والواجهات البرمجية:
 
 ```text
-HamoolaProject/ (main — المرجع الموحد الكامل)
-├── MainWeb/hamoola-main-web/        # البوابة التعريفية والدخول الموحد للويب (منفذ 3004)
-├── ShipperWeb/hamoola-shipper-web/  # بوابة الشاحن الموحدة: عادي + ملف تجاري (منفذ 3003)
-├── PartnerWeb/hamoola-partner-web/  # بوابة شريك النقل الموحدة: شركة / مكتب (منفذ 3001)
-├── AdminWeb/hamoola-admin-web/      # لوحة تحكم الإدارة المعزولة أمنياً (منفذ 3000)
-├── Hamoola-Backend/                 # مساحة الباك إند النظيفة على فرع Hamoola/Backend (منفذ 5223)
-├── Mobile/hamoola-mobile/           # تطبيق الموبايل Flutter (التصميم الحالي دون ربط باك إند)
-├── WebShared/                       # المكونات والرموز والعقود المشتركة (@hamoola/tokens, web-ui, web-core)
-├── docs/                            # مجلد التوثيق الوحيد على main
-│   ├── القرارات/DEC-BE-001-دورة-حياة-الحمولة-الكاملة.md
-│   ├── WORKFLOW.md                  # الدليل الشامل للعمل (Git, Worktrees, WebShared, Docker, CI)
-│   ├── AI_CONTEXT.md                # السياق المعماري للوكلاء والمطورين
-│   └── FRONTEND_API_HANDOFF.md      # دليل ربط الباك إند بالواجهات الجاهزة
-├── .antigravity/rules.md            # القواعد الدستورية غير القابلة للتفاوض
-├── AGENTS.md                        # إرشادات الوكلاء ومصفوفة المهارات (Skills)
-├── docker-compose.dev.yml           # تشغيل بوابات الويب الأربع عبر Docker
-├── scripts/                         # سكربتات الأتمتة (setup-worktrees.ps1, ...)
-└── .github/                         # بوابات الحماية وCI وقوالب PRs وIssues
+HamoolaProject/ (المستودع الرئيسي)
+├── Mobile/                         # تطبيق الموبايل (Flutter) للسائقين والتجار والعملاء
+├── AdminWeb/                       # لوحة تحكم الإدارة والتشغيل المركزية (Web App)
+├── OfficeWeb/                      # بوابة مكاتب النقل والوسطاء والشركات (Web App)
+├── Hamoola-Backend/                # مستودع الباك إند المستقل (Git Submodule - .NET 10)
+├── docs/                           # التوثيق الشامل والمعماري وأدلة التطوير والوكلاء
+├── AGENTS.md                       # تعليمات وإرشادات وكلاء الذكاء الاصطناعي
+└── CONTRIBUTING.md                 # دليل المساهمة وإعداد البيئة للفريق الهندسي
 ```
 
 ---
 
-## 2. التشغيل السريع (Quick Start)
+## 2. فروع المستودع الرئيسي الأربعة (Main Project Branches)
 
-### أ. تشغيل جميع بوابات الويب عبر Docker (وضع Frontend Mock الجاهز)
-```powershell
-docker compose -f docker-compose.dev.yml up -d --build
-```
-- **البوابة الرئيسية والدخول الموحد (`MainWeb`):** `http://localhost:3004` *(تفتح منه تلقائياً `/shipper` و`/partner` تحت نفس الأصل)*
-- **بوابة الشاحن (`ShipperWeb` مباشر):** `http://localhost:3003/shipper/`
-- **بوابة شريك النقل (`PartnerWeb` مباشر):** `http://localhost:3001/partner/`
-- **بوابة الإدارة المعزولة (`AdminWeb`):** `http://localhost:3000` *(وصول مباشر مستقل دون روابط من البوابة العامة)*
+ينطلق من `main` أربعة فروع مشاريع رئيسية:
+1. `frontend/mobile`: إدارة تطوير تطبيق الموبايل.
+2. `frontend/admin-web`: إدارة تطوير لوحة تحكم الإدارة.
+3. `frontend/office-web`: إدارة تطوير بوابة مكاتب النقل.
+4. `Hamoola/Backend`: إدارة تكامل الباك إند وتحديث مرجع الـ Submodule المستقر.
 
-### ب. تشغيل بوابة واحدة محلياً بدون Docker
+---
+
+## 3. البدء السريع (Quick Start)
+
+### استنساخ المشروع بالكامل
 ```powershell
-cd MainWeb/hamoola-main-web   # أو ShipperWeb / PartnerWeb / AdminWeb
-npm install
-npm run dev
+git clone --recurse-submodules https://github.com/hamula-dev-team/HamoolaProject.git
+cd HamoolaProject
 ```
 
-### ج. إعداد بيئة التطوير مع `git worktree`
+### تحديث الباك إند التابع (Submodule Update)
 ```powershell
-powershell -ExecutionPolicy Bypass -File ./scripts/setup-worktrees.ps1
+git submodule update --remote --merge
 ```
-للتفاصيل الكاملة حول الفروع، `WebShared`، الـ CI، وآلية الربط بالباك إند لاحقاً: راجع [docs/WORKFLOW.md](./docs/WORKFLOW.md) و[docs/FRONTEND_API_HANDOFF.md](./docs/FRONTEND_API_HANDOFF.md).
+
+---
+
+## 4. استراتيجية المستودعات
+
+- **`HamoolaProject` (المستودع الحالي):** يدير واجهات المنصة، إعدادات المشروع، الوثائق، وتكامل الأنظمة.
+- **`Hamoola-Backend` (مستودع مستقل):** مستودع مستقل بالكامل على الرابط:  
+  [https://github.com/hamula-dev-team/hamula-backend.git](https://github.com/hamula-dev-team/hamula-backend.git)  
+  يرتبط هنا كـ **Git Submodule** يشير إلى أحدث نسخة مستقرة ومختبرة.
+
+---
+
+## 5. قواعد الفروع وبيئات العمل (Git Branching & Worktrees)
+
+- راجع الدليل الرسمي المعتمد لإنشاء الفروع وإدارة بيئات العمل المركزية في:
+  [GIT-BRANCHING-AND-WORKTREE-RULES.md](docs/git/GIT-BRANCHING-AND-WORKTREE-RULES.md)

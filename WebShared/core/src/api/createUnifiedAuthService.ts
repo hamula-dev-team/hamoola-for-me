@@ -207,9 +207,13 @@ export function createUnifiedAuthService(deps: {
     }
   }
 
-  const login = async (phoneNumber: string, password: string): Promise<CurrentUserInfo> => {
+  const login = async (
+    phoneNumber: string,
+    password: string,
+    preferredPortal?: 'shipper' | 'partner'
+  ): Promise<CurrentUserInfo> => {
     if (mode === 'mock') {
-      const demoUser = mockSessionStore.loginByPhone(phoneNumber)
+      const demoUser = mockSessionStore.loginByPhone(phoneNumber, preferredPortal)
       tokenStorage.setTokens('mock-access-token', 'mock-refresh-token')
       mockSessionStore.setStoredUser(demoUser)
       return demoUser
