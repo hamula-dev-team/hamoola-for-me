@@ -20,7 +20,13 @@ services:
     networks:
       - hamoola_net
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3004/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -44,7 +50,13 @@ services:
     networks:
       - hamoola_net
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/shipper/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3003/shipper/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -68,7 +80,41 @@ services:
     networks:
       - hamoola_net
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/partner/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/partner/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  admin-web:
+    build:
+      context: .
+      dockerfile: AdminWeb/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8080
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${ADMIN_WEB_HOST_PORT:-3000}:3000"
+    volumes:
+      - ./AdminWeb:/workspace/AdminWeb
+      - admin_web_node_modules:/workspace/AdminWeb/node_modules
+    networks:
+      - hamoola_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -85,4 +131,6 @@ volumes:
   shipper_web_node_modules:
     driver: local
   partner_web_node_modules:
+    driver: local
+  admin_web_node_modules:
     driver: local

@@ -13,9 +13,14 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    strictPort: true,
+    allowedHosts: true,
+    watch: {
+      usePolling: process.env.CHOKIDAR_USEPOLLING === 'true',
+    },
     proxy: {
       '/api': {
-        target: 'http://localhost:5223',
+        target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:5223',
         changeOrigin: true,
         secure: false,
       },
