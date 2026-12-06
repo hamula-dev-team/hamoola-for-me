@@ -1,7 +1,6 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
@@ -10,6 +9,8 @@ import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/utils/safe_media_picker.dart';
+import '../../../../core/widgets/centered_error_overlay.dart';
 import '../../../auth/data/models/profile_dtos.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../auth/data/repositories/profile_repository.dart';
@@ -444,23 +445,14 @@ class _CommercialVerificationScreenState
 
   Future<void> _pickAndUploadCrPdf() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final picked = await SafeMediaPicker.pickFile(
         allowedExtensions: const ['pdf'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
-      final picked = result.files.first;
-      final bytes = picked.bytes ??
-          (picked.path != null ? await File(picked.path!).readAsBytes() : null);
-      if (bytes == null || bytes.isEmpty) {
-        if (!mounted) return;
-        setState(() => _submissionError = 'تعذر قراءة ملف PDF المحدد.');
-        return;
-      }
-      final fileName = picked.name.trim().isEmpty
+      if (picked == null) return;
+      final bytes = picked.bytes;
+      final fileName = picked.fileName.trim().isEmpty
           ? 'commercial_registry.pdf'
-          : picked.name;
+          : picked.fileName;
       final document = await ProfileRepository.instance.uploadDocument(
         documentType: 'CommercialRegistryPdf',
         fileBytes: bytes,
@@ -549,7 +541,10 @@ class _CommercialVerificationScreenState
   Future<void> _submitVerification() async {
     if (_isSubmitting || _isLoading || _loadError != null) return;
     setState(() => _submissionError = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      CenteredErrorOverlay.showMissingFields(context);
+      return;
+    }
 
     final ownerName = _ownerNameController.text.trim();
     final idType = _idType ?? 'NationalId';
@@ -566,16 +561,13 @@ class _CommercialVerificationScreenState
         nationality.trim().isEmpty ||
         _idNumberController.text.trim().isEmpty ||
         _idIssuePlaceController.text.trim().isEmpty) {
-      setState(() => _submissionError = 'يرجى استكمال جميع بيانات الهوية والجنسية.');
+      CenteredErrorOverlay.showMissingFields(context);
       return;
     }
     if (personalPhotoId == null ||
         idFrontId == null ||
         (idType != 'Passport' && idBackId == null)) {
-      setState(
-        () => _submissionError =
-            'يرجى رفع الصورة الشخصية وصور وثيقة الهوية المطلوبة.',
-      );
+      CenteredErrorOverlay.showMissingFields(context);
       return;
     }
 
@@ -588,10 +580,7 @@ class _CommercialVerificationScreenState
         _crIssuerController.text.trim().isEmpty ||
         _crIssueDateController.text.trim().isEmpty ||
         _addressController.text.trim().isEmpty) {
-      setState(
-        () => _submissionError =
-            'يرجى استكمال اسم المنشأة والشكل القانوني ونوع النشاط ورقم وتاريخ وجهة السجل التجاري والعنوان.',
-      );
+      CenteredErrorOverlay.showMissingFields(context);
       return;
     }
 
@@ -605,10 +594,7 @@ class _CommercialVerificationScreenState
     final hasCrSides =
         crFrontId != null && crFrontId.isNotEmpty && crBackId != null && crBackId.isNotEmpty;
     if (!hasCrPdf && !hasCrSides) {
-      setState(
-        () => _submissionError =
-            'يرجى رفع صورتي السجل التجاري (الأمامي والخلفي) أو إرفاق ملف السجل بصيغة PDF.',
-      );
+      CenteredErrorOverlay.showMissingFields(context);
       return;
     }
 
@@ -618,10 +604,7 @@ class _CommercialVerificationScreenState
       if (_repFullNameController.text.trim().isEmpty ||
           _repIdNumberController.text.trim().isEmpty ||
           repAuthId == null) {
-        setState(
-          () => _submissionError =
-              'يرجى إدخال بيانات المفوّض وإرفاق مستند التفويض الرسمي.',
-        );
+        CenteredErrorOverlay.showMissingFields(context);
         return;
       }
     }

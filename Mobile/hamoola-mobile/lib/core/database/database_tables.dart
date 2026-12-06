@@ -4,7 +4,7 @@ class DatabaseTables {
   DatabaseTables._();
 
   static const String databaseName = 'hamoola_app.db';
-  static const int databaseVersion = 3;
+  static const int databaseVersion = 4;
 
   // ===========================================================================
   // Encrypted profile draft payloads
@@ -23,6 +23,31 @@ class DatabaseTables {
       $colDraftServerRevision INTEGER NOT NULL DEFAULT 0,
       $colDraftSyncState TEXT NOT NULL DEFAULT 'pending',
       $colDraftUpdatedAt TEXT NOT NULL
+    )
+  ''';
+
+  // ===========================================================================
+  // Encrypted isolated driver drafts (driver_license / driver_vehicle)
+  // ===========================================================================
+  static const String tableDriverDrafts = 'driver_drafts_local';
+  static const String colDriverDraftUserId = 'user_id';
+  static const String colDriverDraftSectionType = 'section_type';
+  static const String colDriverDraftScopeId = 'draft_scope_id';
+  static const String colDriverDraftEncryptedPayload = 'encrypted_payload';
+  static const String colDriverDraftServerRevision = 'server_revision';
+  static const String colDriverDraftSyncState = 'sync_state';
+  static const String colDriverDraftUpdatedAt = 'updated_at';
+
+  static const String createDriverDraftsTable = '''
+    CREATE TABLE IF NOT EXISTS $tableDriverDrafts (
+      $colDriverDraftUserId TEXT NOT NULL,
+      $colDriverDraftSectionType TEXT NOT NULL,
+      $colDriverDraftScopeId TEXT NOT NULL,
+      $colDriverDraftEncryptedPayload TEXT NOT NULL,
+      $colDriverDraftServerRevision INTEGER NOT NULL DEFAULT 0,
+      $colDriverDraftSyncState TEXT NOT NULL DEFAULT 'pending',
+      $colDriverDraftUpdatedAt TEXT NOT NULL,
+      PRIMARY KEY ($colDriverDraftUserId, $colDriverDraftSectionType, $colDriverDraftScopeId)
     )
   ''';
 

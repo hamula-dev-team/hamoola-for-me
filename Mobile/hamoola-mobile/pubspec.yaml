@@ -4,7 +4,7 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.10.0
+  sdk: ^3.9.2
 
 dependencies:
   flutter:
@@ -41,8 +41,11 @@ dependencies:
   cryptography: ^2.9.0
   image_picker: ^1.1.2
   file_picker: ^8.1.4
+  pdfx: ^2.11.1
   local_auth: ^3.0.2
 
+  material_ui: any
+  cupertino_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

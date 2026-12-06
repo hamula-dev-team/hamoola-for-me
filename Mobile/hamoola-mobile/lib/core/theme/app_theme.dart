@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_dimensions.dart';
@@ -10,7 +10,9 @@ abstract final class AppTheme {
   // ---------------------------------------------------------------------------
   // 1. Light Theme (الثيم الفاتح - الافتراضي)
   // ---------------------------------------------------------------------------
-  static ThemeData get lightTheme {
+  static final ThemeData lightTheme = _buildLightTheme();
+
+  static ThemeData _buildLightTheme() {
     final textTheme = AppTypography.createTextTheme(
       AppColors.textMainLight,
       AppColors.textMutedLight,
@@ -182,7 +184,9 @@ abstract final class AppTheme {
   // ---------------------------------------------------------------------------
   // 2. Dark Theme (الثيم الداكن)
   // ---------------------------------------------------------------------------
-  static ThemeData get darkTheme {
+  static final ThemeData darkTheme = _buildDarkTheme();
+
+  static ThemeData _buildDarkTheme() {
     final textTheme = AppTypography.createTextTheme(
       AppColors.textWhite,
       AppColors.textSubtle,

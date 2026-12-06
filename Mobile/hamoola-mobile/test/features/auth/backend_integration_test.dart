@@ -76,7 +76,7 @@ void main() {
       expect(json.containsKey('serviceAreas'), isFalse);
     });
 
-    test('stale backend revision returns conflict and keeps the local draft', () async {
+    test('stale backend editVersion returns CONCURRENCY_CONFLICT and keeps the local draft', () async {
       final secureValues = <String, String>{};
       final tokenStorage = SecureTokenStorage.forTesting(
         read: (key) async => secureValues[key],
@@ -93,23 +93,30 @@ void main() {
       );
 
       var draftReads = 0;
-      var expectedRevision = -1;
+      var expectedEditVersion = -1;
+      var putPath = '';
       final client = MockClient((request) async {
         if (request.method == 'GET') {
-          final revision = draftReads++ == 0 ? 4 : 5;
+          final editVersion = draftReads++ == 0 ? 4 : 5;
           return http.Response(
-            jsonEncode({'data': _draftJson(revision: revision)}),
+            jsonEncode({
+              'succeeded': true,
+              'data': _draftJson(editVersion: editVersion),
+            }),
             200,
             headers: {'content-type': 'application/json'},
           );
         }
         if (request.method == 'PUT') {
-          expectedRevision =
-              (jsonDecode(request.body) as Map<String, dynamic>)['expectedRevision'] as int;
+          putPath = request.url.path;
+          expectedEditVersion =
+              (jsonDecode(request.body) as Map<String, dynamic>)['expectedEditVersion']
+                  as int;
           return http.Response(
             jsonEncode({
-              'code': 'DraftRevisionConflict',
-              'message': 'A newer revision exists.',
+              'succeeded': false,
+              'message': 'A newer editVersion exists.',
+              'errors': ['CONCURRENCY_CONFLICT'],
             }),
             409,
             headers: {'content-type': 'application/json'},
@@ -133,15 +140,16 @@ void main() {
       final current = await repository.getMyDraft(forceRefresh: true);
       final outcome = await repository.saveDraft(current.copyWith(fullName: 'Local edit'));
 
-      expect(expectedRevision, 4);
+      expect(putPath, '/api/user-management/profiles/me/draft/identity');
+      expect(expectedEditVersion, 4);
       expect(outcome.state, ProfileDraftSaveState.conflict);
       expect(outcome.draft.fullName, 'Local edit');
-      expect(outcome.latestServerDraft?.revision, 5);
+      expect(outcome.latestServerDraft?.editVersion, 5);
       expect(repository.hasDraftConflict, isTrue);
 
       final retained = await repository.keepLocalDraft();
       expect(retained.fullName, 'Local edit');
-      expect(retained.revision, 5);
+      expect(retained.editVersion, 5);
       expect(repository.hasUnsyncedDraft, isTrue);
     });
 
@@ -165,10 +173,15 @@ void main() {
   });
 }
 
-Map<String, dynamic> _draftJson({required int revision}) => {
+Map<String, dynamic> _draftJson({required int editVersion}) => {
       'draftId': 'draft-1',
-      'revision': revision,
-      'updatedAtUtc': '2026-11-25T10:00:00Z',
+      'draftStatus': 'Draft',
+      'accountType': 'Customer',
+      'editVersion': editVersion,
+      'lastActivityAtUtc': '2026-11-25T10:00:00Z',
       'fullName': 'Server name',
+      'commonIdentity': null,
+      'specializedData': null,
+      'rejectionInfo': null,
       'documents': <dynamic>[],
     };

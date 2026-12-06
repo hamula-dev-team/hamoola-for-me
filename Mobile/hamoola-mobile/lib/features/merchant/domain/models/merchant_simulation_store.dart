@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'cargo_card_item.dart';
 import 'driver_offer.dart';

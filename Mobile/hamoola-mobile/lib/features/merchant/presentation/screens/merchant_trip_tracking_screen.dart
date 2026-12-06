@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
 import '../../domain/models/tracking_models.dart';

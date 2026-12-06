@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'support/auth_test_fixtures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -81,7 +81,7 @@ void main() {
       await tester.pumpWidget(
         wrapWidget(
           DriverVehicleVerificationScreen(
-            onVerificationComplete: (val) => vehicleCompleteCalled = val,
+            onSubmitted: () => vehicleCompleteCalled = true,
           ),
         ),
       );

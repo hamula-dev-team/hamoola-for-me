@@ -6,6 +6,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_constants.dart';
 import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/storage/secure_token_storage.dart';
+import '../../../../core/utils/password_policy.dart';
 import '../../domain/models/auth_user.dart';
 import '../models/registration_dtos.dart';
 
@@ -67,8 +68,8 @@ class RegistrationRepository {
     _otpVerified = false;
 
     final (accountType, requesterProfileType) = switch (role) {
-      AuthUserRole.client => ('ServiceRequester', 'IndividualRequester'),
-      AuthUserRole.merchant => ('ServiceRequester', 'CommercialRequester'),
+      AuthUserRole.client => ('Customer', null),
+      AuthUserRole.merchant => ('IndividualMerchant', null),
       AuthUserRole.driver => ('Driver', null),
     };
 
@@ -77,7 +78,8 @@ class RegistrationRepository {
       body: {
         'idempotencyKey': idempotencyKey ?? _newUuid(),
         'accountType': accountType,
-        'requesterProfileType': requesterProfileType,
+        if (requesterProfileType != null)
+          'requesterProfileType': requesterProfileType,
         'fullName': fullName.trim(),
         'phoneNumber': phoneNumber.trim(),
         'termsAccepted': true,
@@ -135,12 +137,24 @@ class RegistrationRepository {
       );
     }
     final (bindingId, accessToken) = await _registrationSession();
-    final response = await _apiClient.post(
-      ApiConstants.completeRegistration(bindingId),
-      body: {'password': password},
-      registrationToken: accessToken,
-      requiresAuth: false,
-    );
+    final dynamic response;
+    try {
+      response = await _apiClient.post(
+        ApiConstants.completeRegistration(bindingId),
+        body: {'password': password},
+        registrationToken: accessToken,
+        requiresAuth: false,
+      );
+    } on ApiException catch (e) {
+      final localized = PasswordPolicy.localizeBackendError(e);
+      if (localized != null) {
+        throw BadRequestException(
+          code: e.code.isEmpty ? 'PasswordValidationError' : e.code,
+          message: localized,
+        );
+      }
+      rethrow;
+    }
     final result = CompleteRegistrationResultDto.fromJson(_dataObject(response));
     if (result.registrationBindingId != bindingId || result.status != 'Completed') {
       throw const ServerException(message: 'لم يكتمل إنشاء الحساب. أعد المحاولة.');

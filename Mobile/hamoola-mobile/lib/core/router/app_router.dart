@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../storage/app_preferences.dart';
 import '../theme/app_typography.dart';
@@ -14,6 +14,7 @@ import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/terms_screen.dart';
 import '../../features/auth/data/repositories/auth_repository.dart';
 import '../../features/auth/data/repositories/profile_repository.dart';
+import '../../features/auth/domain/models/auth_simulation_store.dart';
 import '../../features/auth/domain/models/auth_user.dart';
 import '../../features/auth/presentation/widgets/toll_free_dialer_modal_sheet.dart';
 import '../../features/client/presentation/screens/client_account_screen.dart';
@@ -25,12 +26,14 @@ import '../../features/driver/presentation/screens/driver_account_screen.dart';
 import '../../features/driver/presentation/screens/driver_home_screen.dart';
 import '../../features/driver/presentation/screens/driver_license_verification_screen.dart';
 import '../../features/driver/presentation/screens/driver_vehicle_verification_screen.dart';
+import '../../features/driver/presentation/screens/driver_vehicles_hub_screen.dart';
 import '../../features/driver/presentation/screens/driver_orders_screen.dart';
 import '../../features/driver/presentation/screens/driver_trips_screen.dart';
 import '../../features/driver/presentation/screens/driver_trip_tracking_screen.dart';
 import '../../features/driver/presentation/screens/driver_cargo_map_screen.dart';
 import '../../features/driver/presentation/screens/driver_available_orders_screen.dart';
 import '../../features/driver/presentation/screens/driver_order_details_screen.dart';
+import '../../features/driver/presentation/widgets/driver_main_shell.dart';
 import '../../features/driver/domain/models/cargo_bid_opportunity.dart';
 import '../../features/driver/domain/models/driver_simulation_store.dart';
 import '../../features/merchant/domain/models/transport_order_draft.dart';
@@ -39,6 +42,7 @@ import '../../features/merchant/domain/models/driver_offer.dart';
 import '../../features/merchant/domain/models/merchant_simulation_store.dart';
 import '../../features/merchant/presentation/screens/commercial_verification_screen.dart';
 import '../../features/merchant/presentation/screens/driver_profile_screen.dart';
+import '../../features/merchant/presentation/screens/individual_merchant_verification_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_account_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_add_balance_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_assignment_payment_screen.dart';
@@ -84,7 +88,10 @@ abstract final class AppRoutes {
   static const String identityVerification = '/auth/identity-verify';
   static const String merchantCommercialVerification =
       '/merchant/commercial-verify';
+  static const String individualMerchantVerification =
+      '/merchant/individual-verify';
   static const String driverLicenseVerification = '/driver/verify-license';
+  static const String driverVehiclesHub = '/driver/vehicles-hub';
   static const String driverVehicleVerification = '/driver/verify-vehicle';
   static const String merchantHome = '/merchant/home';
   static const String merchantOrders = '/merchant/orders';
@@ -136,6 +143,60 @@ void _setupEvictionListener() {
   });
 }
 
+/// Resolves the authoritative current role from authenticated session state.
+AuthUserRole? _resolveCurrentRole() {
+  return AppPreferences.instance.authenticatedRole ??
+      ProfileRepository.instance.cachedProfile?.authRole ??
+      AuthSimulationStore.instance.currentUser?.role;
+}
+
+/// Resolves the Home route matching the current authenticated role.
+String _resolveHomeRoute() {
+  final role = _resolveCurrentRole();
+  if (role == null) return AppRoutes.login;
+  return AppPreferences.resolveHomeRoute(role);
+}
+
+/// Resolves the Account route matching the current authenticated role.
+String _resolveAccountRoute() {
+  switch (_resolveCurrentRole()) {
+    case AuthUserRole.client:
+      return AppRoutes.clientAccount;
+    case AuthUserRole.driver:
+      return AppRoutes.driverAccount;
+    case AuthUserRole.merchant:
+      return AppRoutes.merchantAccount;
+    case null:
+      return AppRoutes.login;
+  }
+}
+
+/// Resolves the Orders route matching the current authenticated role.
+String _resolveOrdersRoute() {
+  switch (_resolveCurrentRole()) {
+    case AuthUserRole.driver:
+      return AppRoutes.driverOrders;
+    case AuthUserRole.client:
+    case AuthUserRole.merchant:
+      return AppRoutes.merchantOrders;
+    case null:
+      return AppRoutes.login;
+  }
+}
+
+/// Resolves the user role for shared wallet screens.
+AuthUserRole _resolveWalletRole(
+  GoRouterState state, {
+  required AuthUserRole defaultRole,
+}) {
+  final roleParam = state.uri.queryParameters['role'];
+  if (roleParam == 'driver') return AuthUserRole.driver;
+  if (roleParam == 'merchant') return AuthUserRole.merchant;
+  if (roleParam == 'client') return AuthUserRole.client;
+  if (state.extra is AuthUserRole) return state.extra as AuthUserRole;
+  return _resolveCurrentRole() ?? defaultRole;
+}
+
 /// Factory to generate AppRouter Configuration with dynamic initialLocation & redirect guard
 GoRouter createAppRouter({
   String? initialLocation,
@@ -151,11 +212,7 @@ GoRouter createAppRouter({
       // If user has already completed onboarding, do NOT allow navigating to splash or onboarding
       if (AppPreferences.instance.isOnboardingCompleted) {
         if (loc == AppRoutes.splash || loc.startsWith('/onboarding')) {
-          final role = AppPreferences.instance.authenticatedRole;
-          if (role != null) {
-            return AppPreferences.resolveHomeRoute(role);
-          }
-          return AppRoutes.login;
+          return _resolveHomeRoute();
         }
       }
       return null;
@@ -271,23 +328,12 @@ GoRouter createAppRouter({
                   AppRoutes.identityVerification,
                   extra: {
                     'phone': phone,
-                    'role':
-                        AppPreferences.instance.authenticatedRole?.label ??
-                        role,
+                    'role': _resolveCurrentRole()?.label ?? role,
                   },
                 );
                 return;
               }
-              switch (AppPreferences.instance.authenticatedRole) {
-                case AuthUserRole.driver:
-                  context.go(AppRoutes.driverHome);
-                case AuthUserRole.client:
-                  context.go(AppRoutes.clientHome);
-                case AuthUserRole.merchant:
-                  context.go(AppRoutes.merchantHome);
-                case null:
-                  context.go(AppRoutes.login);
-              }
+              context.go(_resolveHomeRoute());
             },
             onBack: () => context.go(AppRoutes.login),
           );
@@ -370,6 +416,8 @@ GoRouter createAppRouter({
           final extra = state.extra as Map<String, dynamic>?;
           final role =
               state.uri.queryParameters['role'] ?? extra?['role'] as String?;
+          final isolated = extra?['isolated'] == true ||
+              state.uri.queryParameters['isolated'] == '1';
           final isDriver = role == 'سائق';
           final isMerchant = role == 'تاجر';
           final isClient = role == 'عميل' || (!isDriver && !isMerchant);
@@ -378,27 +426,38 @@ GoRouter createAppRouter({
             userName: extra?['userName'] as String?,
             userPhone: extra?['phone'] as String?,
             userRole: role,
+            isolated: isolated,
             onBack: () =>
                 context.canPop() ? context.pop() : context.go(AppRoutes.login),
-            onNext: isDriver
-                ? () => context.push(AppRoutes.driverLicenseVerification)
-                : (isMerchant
-                      ? () => context.push(
-                          '${AppRoutes.merchantCommercialVerification}?role=تاجر',
-                          extra: {
-                            'phone': extra?['phone'],
-                            'role': 'تاجر',
-                            'userName': extra?['userName'],
-                            'userId': extra?['userId'],
-                          },
-                        )
-                      : null),
+            onNext: isolated
+                ? null
+                : (isDriver
+                    ? () => context.push(AppRoutes.driverLicenseVerification)
+                    : (isMerchant
+                          ? () => context.push(
+                              AppRoutes.individualMerchantVerification,
+                            )
+                          : null)),
             onSkip: () => isDriver
                 ? context.go(AppRoutes.driverHome)
                 : (isClient
                       ? context.go(AppRoutes.clientHome)
                       : context.go(AppRoutes.merchantHome)),
             onVerificationComplete: (isApproved) {
+              if (isolated) {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(
+                    isDriver
+                        ? AppRoutes.driverAccount
+                        : (isClient
+                              ? AppRoutes.clientHome
+                              : AppRoutes.merchantAccount),
+                  );
+                }
+                return;
+              }
               if (isDriver) {
                 context.go(AppRoutes.driverHome);
               } else if (isClient) {
@@ -441,24 +500,54 @@ GoRouter createAppRouter({
         },
       ),
       GoRoute(
-        path: AppRoutes.driverLicenseVerification,
-        builder: (context, state) => DriverLicenseVerificationScreen(
+        path: AppRoutes.individualMerchantVerification,
+        builder: (context, state) => IndividualMerchantVerificationScreen(
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.driverHome),
-          onNext: () => context.push(AppRoutes.driverVehicleVerification),
+              : context.go(AppRoutes.merchantAccount),
+          onSubmitted: () => context.canPop()
+              ? context.pop()
+              : context.go(AppRoutes.merchantAccount),
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.driverLicenseVerification,
+        builder: (context, state) {
+          final isolated = state.uri.queryParameters['isolated'] == '1';
+          return DriverLicenseVerificationScreen(
+            isolated: isolated,
+            onBack: () => context.canPop()
+                ? context.pop()
+                : context.go(AppRoutes.driverHome),
+            onNext: isolated
+                ? null
+                : () => context.push(AppRoutes.driverVehiclesHub),
+            onSkip: () => context.go(AppRoutes.driverHome),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.driverVehiclesHub,
+        builder: (context, state) {
+          final isolated = state.uri.queryParameters['isolated'] == '1';
+          return DriverVehiclesHubScreen(
+            onBack: () => context.canPop()
+                ? context.pop()
+                : context.go(AppRoutes.driverHome),
+            onFinish: () => isolated && context.canPop()
+                ? context.pop()
+                : context.go(AppRoutes.driverHome),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.driverVehicleVerification,
         builder: (context, state) => DriverVehicleVerificationScreen(
+          draftId: state.extra is String ? state.extra as String : null,
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.driverLicenseVerification),
-          onSkip: () => context.go(AppRoutes.driverHome),
-          onVerificationComplete: (isApproved) {
-            context.go(AppRoutes.driverHome);
-          },
+              : context.go(AppRoutes.driverVehiclesHub),
+          onSubmitted: () => context.go(AppRoutes.driverVehiclesHub),
         ),
       ),
       GoRoute(
@@ -480,22 +569,25 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.servicePoints,
         builder: (context, state) => ServicePointsScreen(
-          onBack: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.login),
+          onBack: () => context.canPop()
+              ? context.pop()
+              : context.go(_resolveHomeRoute()),
         ),
       ),
       GoRoute(
         path: AppRoutes.customerSupport,
         builder: (context, state) => CustomerSupportScreen(
-          onBack: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.login),
+          onBack: () => context.canPop()
+              ? context.pop()
+              : context.go(_resolveHomeRoute()),
         ),
       ),
       GoRoute(
         path: AppRoutes.notifications,
         builder: (context, state) => NotificationsScreen(
-          onBack: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.login),
+          onBack: () => context.canPop()
+              ? context.pop()
+              : context.go(_resolveHomeRoute()),
           onNotificationTap: (item) {
             if (item.targetRoute != null) {
               if (item.routeArgument != null) {
@@ -518,6 +610,12 @@ GoRouter createAppRouter({
           },
           onServicePoints: () => context.push(AppRoutes.servicePoints),
           onSupport: () => context.push(AppRoutes.customerSupport),
+          onVerifyIdentity: () => context.push(
+            AppRoutes.identityVerification,
+            extra: {'role': 'تاجر'},
+          ),
+          onVerifyCommercial: () =>
+              context.push(AppRoutes.individualMerchantVerification),
           onVerifyNow: () {
             final identity = ProfileRepository.instance.cachedProfile?.identityData;
             final hasBasicIdentity =
@@ -525,7 +623,7 @@ GoRouter createAppRouter({
                 (identity?.nationality?.isNotEmpty == true) &&
                 (identity?.documentNumber?.isNotEmpty == true);
             if (hasBasicIdentity) {
-              context.push(AppRoutes.merchantCommercialVerification);
+              context.push(AppRoutes.individualMerchantVerification);
             } else {
               context.push(
                 AppRoutes.identityVerification,
@@ -552,10 +650,10 @@ GoRouter createAppRouter({
         builder: (context, state) => MerchantOrdersScreen(
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.merchantHome),
-          onHome: () => context.go(AppRoutes.merchantHome),
+              : context.go(_resolveHomeRoute()),
+          onHome: () => context.go(_resolveHomeRoute()),
           onMap: () => context.push(AppRoutes.merchantMap),
-          onAccount: () => context.push(AppRoutes.merchantAccount),
+          onAccount: () => context.push(_resolveAccountRoute()),
           onCreateOrder: () => context.push(AppRoutes.merchantCreateOrder),
           onOrderDetails: (id) =>
               context.push(AppRoutes.merchantTripTracking, extra: id),
@@ -567,8 +665,8 @@ GoRouter createAppRouter({
         builder: (context, state) => MerchantCargosScreen(
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.merchantHome),
-          onHome: () => context.go(AppRoutes.merchantHome),
+              : context.go(_resolveHomeRoute()),
+          onHome: () => context.go(_resolveHomeRoute()),
           onAddCargo: () => context.push(AppRoutes.merchantCreateCargo),
           onCargoSelected: (cargo) {
             MerchantCargoDetailsDialog.show(context, cargo);
@@ -602,7 +700,7 @@ GoRouter createAppRouter({
             cargo: cargo,
             onBack: () => context.canPop()
                 ? context.pop()
-                : context.go(AppRoutes.merchantOrders),
+                : context.go(_resolveOrdersRoute()),
             onCreateOrder: (selectedCargo) {
               context.push(AppRoutes.merchantCreateOrder, extra: selectedCargo);
             },
@@ -619,13 +717,14 @@ GoRouter createAppRouter({
               ? context.pop()
               : context.go(AppRoutes.merchantCargos),
           onSubmitCargo: (cargo) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            final messenger = ScaffoldMessenger.of(context);
+            context.pop(cargo);
+            messenger.showSnackBar(
               SnackBar(
                 content: Text('تم إنشاء الحمولة بنجاح: ${cargo.name}'),
                 duration: const Duration(seconds: 2),
               ),
             );
-            context.pop(cargo);
           },
         ),
       ),
@@ -640,13 +739,14 @@ GoRouter createAppRouter({
               : null,
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.merchantOrders),
+              : context.go(_resolveOrdersRoute()),
           onAddNewCargo: () => context.push(AppRoutes.merchantCreateCargo),
           onSelectDriver: () => context.push(AppRoutes.merchantDriverProfile),
-          onOrderPublishedHome: () => context.go(AppRoutes.merchantOrders),
+          onOrderPublishedHome: () => context.go(_resolveOrdersRoute()),
           onOrderPublishedOffers: () {
-            context.go(AppRoutes.merchantOrders);
-            ScaffoldMessenger.of(context).showSnackBar(
+            final messenger = ScaffoldMessenger.of(context);
+            context.go(_resolveOrdersRoute());
+            messenger.showSnackBar(
               const SnackBar(
                 content: Text('الانتقال لقائمة العروض الواردة للطلب'),
                 duration: Duration(seconds: 2),
@@ -662,13 +762,14 @@ GoRouter createAppRouter({
               ? context.pop()
               : context.go(AppRoutes.merchantCreateOrder),
           onDriverSelected: (driver) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            final messenger = ScaffoldMessenger.of(context);
+            context.pop(driver);
+            messenger.showSnackBar(
               SnackBar(
                 content: Text('تم اختيار السائق: ${driver.name}'),
                 duration: const Duration(seconds: 2),
               ),
             );
-            context.pop(driver);
           },
         ),
       ),
@@ -714,8 +815,9 @@ GoRouter createAppRouter({
                 ? context.pop()
                 : context.go(AppRoutes.merchantSelectDriver),
             onDirectOrder: (driver) {
-              context.go(AppRoutes.merchantOrders);
-              ScaffoldMessenger.of(context).showSnackBar(
+              final messenger = ScaffoldMessenger.of(context);
+              context.go(_resolveOrdersRoute());
+              messenger.showSnackBar(
                 SnackBar(
                   content: Text('تم إسناد الطلب للسائق: ${driver.name}'),
                   duration: const Duration(seconds: 2),
@@ -749,10 +851,10 @@ GoRouter createAppRouter({
         builder: (context, state) => MerchantMapScreen(
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.merchantHome),
-          onHome: () => context.go(AppRoutes.merchantHome),
-          onOrders: () => context.push(AppRoutes.merchantOrders),
-          onAccount: () => context.push(AppRoutes.merchantAccount),
+              : context.go(_resolveHomeRoute()),
+          onHome: () => context.go(_resolveHomeRoute()),
+          onOrders: () => context.push(_resolveOrdersRoute()),
+          onAccount: () => context.push(_resolveAccountRoute()),
           onCreateOrder: () => context.push(AppRoutes.merchantCreateOrder),
           onViewDriverProfile: (truck) {
             final profile = DriverProfile(
@@ -799,7 +901,7 @@ GoRouter createAppRouter({
             orderId: orderId,
             onBack: () => context.canPop()
                 ? context.pop()
-                : context.go(AppRoutes.merchantOrders),
+                : context.go(_resolveOrdersRoute()),
             onCallDriver: (phone) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -824,24 +926,32 @@ GoRouter createAppRouter({
         builder: (context, state) => MerchantAccountScreen(
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.merchantHome),
-          onHome: () => context.go(AppRoutes.merchantHome),
-          onOrders: () => context.push(AppRoutes.merchantOrders),
+              : context.go(_resolveHomeRoute()),
+          onHome: () => context.go(_resolveHomeRoute()),
+          onOrders: () => context.push(_resolveOrdersRoute()),
           onCargos: () => context.push(AppRoutes.merchantCargos),
           onMap: () => context.push(AppRoutes.merchantMap),
-          onWallet: () => context.push(AppRoutes.merchantWallet),
-          onVerification: () {
+          onWallet: () => context.push(
+            '${AppRoutes.merchantWallet}?role=${(_resolveCurrentRole() ?? AuthUserRole.merchant).name}',
+          ),
+          onIdentityVerification: () => context.push(
+            AppRoutes.identityVerification,
+            extra: {'role': 'تاجر', 'isolated': true},
+          ),
+          onCommercialVerification: () =>
+              context.push(AppRoutes.individualMerchantVerification),
+          onVerification: () async {
             final identity = ProfileRepository.instance.cachedProfile?.identityData;
             final hasBasicIdentity =
                 (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
                 (identity?.nationality?.isNotEmpty == true) &&
                 (identity?.documentNumber?.isNotEmpty == true);
             if (hasBasicIdentity) {
-              context.push(AppRoutes.merchantCommercialVerification);
+              await context.push(AppRoutes.individualMerchantVerification);
             } else {
-              context.push(
+              await context.push(
                 AppRoutes.identityVerification,
-                extra: {'role': 'تاجر'},
+                extra: {'role': 'تاجر', 'isolated': true},
               );
             }
           },
@@ -867,7 +977,7 @@ GoRouter createAppRouter({
         builder: (context, state) => MerchantVerificationScreen(
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.merchantAccount),
+              : context.go(_resolveAccountRoute()),
           onVerificationComplete: (isApproved) {
             context.pop();
           },
@@ -881,7 +991,7 @@ GoRouter createAppRouter({
             orderId: orderId,
             onBack: () => context.canPop()
                 ? context.pop()
-                : context.go(AppRoutes.merchantOrders),
+                : context.go(_resolveOrdersRoute()),
             onDriverProfile: (driverId) =>
                 context.push(AppRoutes.merchantDriverProfile),
             onVerifyNow: () {
@@ -939,17 +1049,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.merchantWallet,
         builder: (context, state) {
-          AuthUserRole role = AuthUserRole.merchant;
-          final roleParam = state.uri.queryParameters['role'];
-          if (roleParam == 'driver') {
-            role = AuthUserRole.driver;
-          } else if (roleParam == 'merchant') {
-            role = AuthUserRole.merchant;
-          } else if (state.extra is AuthUserRole) {
-            role = state.extra as AuthUserRole;
-          } else if (AppPreferences.instance.authenticatedRole != null) {
-            role = AppPreferences.instance.authenticatedRole!;
-          }
+          final role = _resolveWalletRole(
+            state,
+            defaultRole: AuthUserRole.merchant,
+          );
 
           return MerchantWalletScreen(
             userRole: role,
@@ -957,17 +1060,7 @@ GoRouter createAppRouter({
               if (context.canPop()) {
                 context.pop();
               } else {
-                switch (role) {
-                  case AuthUserRole.driver:
-                    context.go(AppRoutes.driverHome);
-                    break;
-                  case AuthUserRole.client:
-                    context.go(AppRoutes.clientHome);
-                    break;
-                  case AuthUserRole.merchant:
-                    context.go(AppRoutes.merchantHome);
-                    break;
-                }
+                context.go(AppPreferences.resolveHomeRoute(role));
               }
             },
             onAddBalance: () => context.push(
@@ -989,17 +1082,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.merchantAddBalance,
         builder: (context, state) {
-          AuthUserRole role = AuthUserRole.merchant;
-          final roleParam = state.uri.queryParameters['role'];
-          if (roleParam == 'driver') {
-            role = AuthUserRole.driver;
-          } else if (roleParam == 'merchant') {
-            role = AuthUserRole.merchant;
-          } else if (state.extra is AuthUserRole) {
-            role = state.extra as AuthUserRole;
-          } else if (AppPreferences.instance.authenticatedRole != null) {
-            role = AppPreferences.instance.authenticatedRole!;
-          }
+          final role = _resolveWalletRole(
+            state,
+            defaultRole: AuthUserRole.merchant,
+          );
 
           final initialAmount = state.uri.queryParameters['amount'];
 
@@ -1019,17 +1105,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.withdrawBalance,
         builder: (context, state) {
-          AuthUserRole role = AuthUserRole.driver;
-          final roleParam = state.uri.queryParameters['role'];
-          if (roleParam == 'merchant') {
-            role = AuthUserRole.merchant;
-          } else if (roleParam == 'driver') {
-            role = AuthUserRole.driver;
-          } else if (state.extra is AuthUserRole) {
-            role = state.extra as AuthUserRole;
-          } else if (AppPreferences.instance.authenticatedRole != null) {
-            role = AppPreferences.instance.authenticatedRole!;
-          }
+          final role = _resolveWalletRole(
+            state,
+            defaultRole: AuthUserRole.driver,
+          );
 
           final initialAmount = state.uri.queryParameters['amount'];
 
@@ -1046,55 +1125,100 @@ GoRouter createAppRouter({
           );
         },
       ),
-      GoRoute(
-        path: AppRoutes.driverHome,
-        builder: (context, state) => DriverHomeScreen(
-          onNotifications: () => context.push(AppRoutes.notifications),
-          onSwitchToMerchant: () => context.go(AppRoutes.merchantHome),
-          onWallet: () =>
-              context.push('${AppRoutes.merchantWallet}?role=driver'),
-          onSupport: () => context.push(AppRoutes.customerSupport),
-          onLogout: () async {
-            await AuthRepository.instance.logout();
-            if (context.mounted) context.go(AppRoutes.login);
-          },
-          onTripDetails: (tripId) =>
-              context.push(AppRoutes.driverTripTracking, extra: tripId),
-          onVerifyLicense: () {
-            final identity = ProfileRepository.instance.cachedProfile?.identityData;
-            final hasBasicIdentity =
-                (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
-                (identity?.nationality?.isNotEmpty == true) &&
-                (identity?.documentNumber?.isNotEmpty == true);
-            if (hasBasicIdentity) {
-              context.push(AppRoutes.driverLicenseVerification);
-            } else {
-              context.push(
-                AppRoutes.identityVerification,
-                extra: {'role': 'سائق'},
-              );
-            }
-          },
-          onAccount: () => context.push(AppRoutes.driverAccount),
-          onOrders: () => context.push(AppRoutes.driverOrders),
-          onAddVehicle: () => context.push(AppRoutes.driverVehicleVerification),
-          onTrips: () => context.push(AppRoutes.driverTrips),
-          onMap: () => context.push(AppRoutes.driverCargoMap),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.driverOrders,
-        builder: (context, state) {
-          final initialCategory = state.extra as String?;
-          return DriverOrdersScreen(
-            initialCategory: initialCategory,
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRoutes.driverHome),
-            onTripDetails: (tripId) =>
-                context.push(AppRoutes.driverTripTracking, extra: tripId),
-          );
-        },
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            DriverMainShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.driverHome,
+                builder: (context, state) => DriverHomeScreen(
+                  showBottomNavBar: false,
+                  onNotifications: () => context.push(AppRoutes.notifications),
+                  onSwitchToMerchant: () => context.go(AppRoutes.merchantHome),
+                  onWallet: () =>
+                      context.push('${AppRoutes.merchantWallet}?role=driver'),
+                  onSupport: () => context.push(AppRoutes.customerSupport),
+                  onLogout: () async {
+                    await AuthRepository.instance.logout();
+                    if (context.mounted) context.go(AppRoutes.login);
+                  },
+                  onTripDetails: (tripId) =>
+                      context.push(AppRoutes.driverTripTracking, extra: tripId),
+                  onVerifyIdentity: () => context.push(
+                    AppRoutes.identityVerification,
+                    extra: {'role': 'سائق'},
+                  ),
+                  onVerifyLicense: () =>
+                      context.push(AppRoutes.driverLicenseVerification),
+                  onAccount: () => context.go(AppRoutes.driverAccount),
+                  onOrders: () => context.go(AppRoutes.driverOrders),
+                  onAddVehicle: () => context.push(AppRoutes.driverVehiclesHub),
+                  onTrips: () => context.push(AppRoutes.driverTrips),
+                  onMap: () => context.go(AppRoutes.driverCargoMap),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.driverCargoMap,
+                builder: (context, state) => DriverCargoMapScreen(
+                  onBack: () => context.go(AppRoutes.driverHome),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.driverOrders,
+                builder: (context, state) {
+                  final initialCategory = state.extra as String?;
+                  return DriverOrdersScreen(
+                    initialCategory: initialCategory,
+                    onBack: () => context.go(AppRoutes.driverHome),
+                    onTripDetails: (tripId) =>
+                        context.push(AppRoutes.driverTripTracking, extra: tripId),
+                  );
+                },
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.driverAccount,
+                builder: (context, state) => DriverAccountScreen(
+                  showBottomNavBar: false,
+                  onBack: () => context.go(AppRoutes.driverHome),
+                  onHome: () => context.go(AppRoutes.driverHome),
+                  onOrders: () => context.go(AppRoutes.driverOrders),
+                  onMap: () => context.go(AppRoutes.driverCargoMap),
+                  onWallet: () =>
+                      context.push('${AppRoutes.merchantWallet}?role=driver'),
+                  onSupport: () => context.push(AppRoutes.customerSupport),
+                  onNotifications: () => context.push(AppRoutes.notifications),
+                  onLogout: () async {
+                    await AuthRepository.instance.logout();
+                    if (context.mounted) context.go(AppRoutes.login);
+                  },
+                  onVerifyIdentity: () => context.push(
+                    AppRoutes.identityVerification,
+                    extra: {'role': 'سائق', 'isolated': true},
+                  ),
+                  onVerifyLicense: () => context.push(
+                    '${AppRoutes.driverLicenseVerification}?isolated=1',
+                  ),
+                  onVerifyVehicle: () =>
+                      context.push('${AppRoutes.driverVehiclesHub}?isolated=1'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.driverTrips,
@@ -1121,14 +1245,6 @@ GoRouter createAppRouter({
                 : context.go(AppRoutes.driverHome),
           );
         },
-      ),
-      GoRoute(
-        path: AppRoutes.driverCargoMap,
-        builder: (context, state) => DriverCargoMapScreen(
-          onBack: () => context.canPop()
-              ? context.pop()
-              : context.go(AppRoutes.driverHome),
-        ),
       ),
       GoRoute(
         path: AppRoutes.driverAvailableOrders,
@@ -1168,42 +1284,6 @@ GoRouter createAppRouter({
         },
       ),
       GoRoute(
-        path: AppRoutes.driverAccount,
-        builder: (context, state) => DriverAccountScreen(
-          onBack: () => context.canPop()
-              ? context.pop()
-              : context.go(AppRoutes.driverHome),
-          onHome: () => context.go(AppRoutes.driverHome),
-          onOrders: () => context.push(AppRoutes.driverOrders),
-          onMap: () => context.push(AppRoutes.driverCargoMap),
-          onWallet: () =>
-              context.push('${AppRoutes.merchantWallet}?role=driver'),
-          onSupport: () => context.push(AppRoutes.customerSupport),
-          onNotifications: () => context.push(AppRoutes.notifications),
-          onLogout: () async {
-            await AuthRepository.instance.logout();
-            if (context.mounted) context.go(AppRoutes.login);
-          },
-          onVerifyLicense: () {
-            final identity = ProfileRepository.instance.cachedProfile?.identityData;
-            final hasBasicIdentity =
-                (identity?.personalPhotoDocumentId?.isNotEmpty == true) &&
-                (identity?.nationality?.isNotEmpty == true) &&
-                (identity?.documentNumber?.isNotEmpty == true);
-            if (hasBasicIdentity) {
-              context.push(AppRoutes.driverLicenseVerification);
-            } else {
-              context.push(
-                AppRoutes.identityVerification,
-                extra: {'role': 'سائق'},
-              );
-            }
-          },
-          onVerifyVehicle: () =>
-              context.push(AppRoutes.driverVehicleVerification),
-        ),
-      ),
-      GoRoute(
         path: AppRoutes.clientHome,
         builder: (context, state) => ClientHomeScreen(
           onCreateOrder: () => context.push(AppRoutes.merchantCreateOrder),
@@ -1227,9 +1307,9 @@ GoRouter createAppRouter({
         builder: (context, state) => ClientAccountScreen(
           onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRoutes.clientHome),
-          onHome: () => context.go(AppRoutes.clientHome),
-          onOrders: () => context.push(AppRoutes.merchantOrders),
+              : context.go(_resolveHomeRoute()),
+          onHome: () => context.go(_resolveHomeRoute()),
+          onOrders: () => context.push(_resolveOrdersRoute()),
           onWallet: () =>
               context.push('${AppRoutes.merchantWallet}?role=client'),
           onIdentityUpdate: () => context.push(

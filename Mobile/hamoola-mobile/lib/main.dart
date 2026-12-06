@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:ui';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'app.dart';
 import 'core/database/app_database.dart';
@@ -7,6 +9,17 @@ import 'features/auth/data/repositories/auth_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSize = 50;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 20 * 1024 * 1024;
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('Hamoola FlutterError: ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Hamoola UnhandledError: $error\n$stack');
+    return true;
+  };
 
   // 1. Lock orientation strictly to portrait across the entire application
   await SystemChrome.setPreferredOrientations([

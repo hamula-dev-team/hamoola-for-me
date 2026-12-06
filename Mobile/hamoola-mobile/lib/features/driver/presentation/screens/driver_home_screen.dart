@@ -1,12 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
+import '../../../../core/database/driver_draft_migrator.dart';
 import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../auth/data/repositories/profile_repository.dart';
 import '../../../auth/domain/models/auth_simulation_store.dart';
 import '../../../auth/domain/models/auth_user.dart';
+import '../../data/models/driver_operational_eligibility_dto.dart';
+import '../../data/repositories/driver_license_repository.dart';
 import '../../domain/models/cargo_bid_opportunity.dart';
 import '../../domain/models/driver_simulation_store.dart';
 import '../../../merchant/domain/models/merchant_simulation_store.dart';
@@ -42,6 +45,7 @@ class DriverHomeScreen extends StatefulWidget {
   final VoidCallback? onSupport;
   final VoidCallback? onLogout;
   final ValueChanged<String>? onTripDetails;
+  final VoidCallback? onVerifyIdentity;
   final VoidCallback? onVerifyLicense;
   final VoidCallback? onAccount;
   final VoidCallback? onOrders;
@@ -49,6 +53,9 @@ class DriverHomeScreen extends StatefulWidget {
   final VoidCallback? onMap;
   final VoidCallback? onAddVehicle;
   final bool autoScrollBanner;
+  final bool showBottomNavBar;
+  final DriverLicenseRepository? licenseRepository;
+  final DriverDraftMigrator? draftMigrator;
 
   const DriverHomeScreen({
     super.key,
@@ -58,6 +65,7 @@ class DriverHomeScreen extends StatefulWidget {
     this.onSupport,
     this.onLogout,
     this.onTripDetails,
+    this.onVerifyIdentity,
     this.onVerifyLicense,
     this.onAccount,
     this.onOrders,
@@ -65,6 +73,9 @@ class DriverHomeScreen extends StatefulWidget {
     this.onMap,
     this.onAddVehicle,
     this.autoScrollBanner = false,
+    this.showBottomNavBar = true,
+    this.licenseRepository,
+    this.draftMigrator,
   });
 
   @override
@@ -81,6 +92,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   bool _isQuickActionsOpen = false;
   MerchantNavTab _currentTab = MerchantNavTab.home;
   AccountVerificationStatus? _overrideVerificationStatus;
+  DriverOperationalEligibilityDto? _eligibility;
 
   int get _activeBidsCount => DriverSimulationStore.instance.bids
       .where((bid) => bid.status == 'pending')
@@ -109,11 +121,37 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     try {
       final hasSession = await SecureTokenStorage.instance.hasValidSession();
       if (!hasSession) return;
-      final profile = await ProfileRepository.instance.getMyProfile(
-        forceRefresh: true,
-      );
-      if (profile == null) return;
-      AuthRepository.instance.syncStoreFromProfile(profile);
+      final userId = await SecureTokenStorage.instance.getUserId();
+      if (userId != null && userId.isNotEmpty) {
+        try {
+          if (widget.draftMigrator != null) {
+            await widget.draftMigrator!.migrateLegacySections(userId);
+          } else {
+            await DriverDraftMigrator.migrateIfNeeded(userId);
+          }
+        } catch (_) {}
+      }
+
+      final licenseRepo =
+          widget.licenseRepository ?? DriverLicenseRepository.instance;
+      late DriverOperationalEligibilityDto eligibility;
+      await Future.wait([
+        ProfileRepository.instance.getMyProfile(forceRefresh: true).then((p) {
+          if (p != null) {
+            AuthRepository.instance.syncStoreFromProfile(p);
+          }
+        }),
+        licenseRepo.getOperationalEligibility(forceRefresh: true).then((e) {
+          eligibility = e;
+        }),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _eligibility = eligibility;
+        if (!eligibility.isEligible && _isOnline) {
+          _isOnline = false;
+        }
+      });
     } catch (_) {}
   }
 
@@ -183,14 +221,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   void _toggleAvailability(bool value) {
-    if (value) {
-      final hasVehicle =
-          _currentDriverUser.driverData?.vehicleData != null ||
-          ProfileRepository.instance.cachedProfile?.driverVehicle != null;
-      if (!hasVehicle) {
-        _showNoVehicleDialog();
-        return;
-      }
+    if (value && !(_eligibility?.isEligible ?? false)) {
+      _showNoVehicleDialog(
+        title: 'توثيق الحساب مطلوب',
+        message: 'يرجى إكمال توثيق حسابك أولاً لتفعيل استقبال الطلبات.',
+      );
+      return;
     }
     setState(() => _isOnline = value);
     AuthSimulationStore.instance.setDriverAvailability(
@@ -341,31 +377,33 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           backgroundColor: isDark
               ? AppColors.navyDark
               : AppColors.backgroundLight,
-          bottomNavigationBar: MerchantBottomNavBar(
-            currentTab: _currentTab,
-            isQuickActionsOpen: _isQuickActionsOpen,
-            onTabSelected: (tab) {
-              if (_isQuickActionsOpen) {
-                setState(() => _isQuickActionsOpen = false);
-              }
-              if (tab == MerchantNavTab.home) {
-                setState(() => _currentTab = tab);
-              } else if (tab == MerchantNavTab.map) {
-                _openFreightMap();
-              } else if (tab == MerchantNavTab.orders) {
-                _openDriverOrdersModal();
-              } else if (tab == MerchantNavTab.account) {
-                if (widget.onAccount != null) {
-                  widget.onAccount!();
-                } else {
-                  _openDriverAccountModal();
-                }
-              }
-            },
-            onFabPressed: () {
-              setState(() => _isQuickActionsOpen = !_isQuickActionsOpen);
-            },
-          ),
+          bottomNavigationBar: widget.showBottomNavBar
+              ? MerchantBottomNavBar(
+                  currentTab: _currentTab,
+                  isQuickActionsOpen: _isQuickActionsOpen,
+                  onTabSelected: (tab) {
+                    if (_isQuickActionsOpen) {
+                      setState(() => _isQuickActionsOpen = false);
+                    }
+                    if (tab == MerchantNavTab.home) {
+                      setState(() => _currentTab = tab);
+                    } else if (tab == MerchantNavTab.map) {
+                      _openFreightMap();
+                    } else if (tab == MerchantNavTab.orders) {
+                      _openDriverOrdersModal();
+                    } else if (tab == MerchantNavTab.account) {
+                      if (widget.onAccount != null) {
+                        widget.onAccount!();
+                      } else {
+                        _openDriverAccountModal();
+                      }
+                    }
+                  },
+                  onFabPressed: () {
+                    setState(() => _isQuickActionsOpen = !_isQuickActionsOpen);
+                  },
+                )
+              : null,
           body: Stack(
             children: [
               // 1. Main Scrollable Dashboard Content
@@ -388,9 +426,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       // Verification State Banner (if unverified or pending review)
                       _buildVerificationStateBanner(verification),
 
-                      // Availability Status Card
-                      _buildAvailabilityCard(isDark),
-                      const SizedBox(height: 14),
+                      // Availability Status Card (shown only after operational eligibility is verified)
+                      if (_eligibility?.isEligible == true) ...[
+                        _buildAvailabilityCard(isDark),
+                        const SizedBox(height: 14),
+                      ],
 
                       // Conditional Active Trip Card (Only rendered when there's an ongoing trip)
                       if (_effectiveActiveTrip != null) ...[
@@ -1204,8 +1244,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         ),
         const SizedBox(height: 14),
 
-        // If offline: inform driver that orders are hidden
-        if (!_isOnline)
+        // If eligible & offline: inform driver that orders are hidden
+        if (_eligibility?.isEligible == true && !_isOnline)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2447,7 +2487,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             style: AppTypography.cairo(fontWeight: FontWeight.w800),
           ),
           content: Text(
-            'طلبك قيد المراجعة والتدقيق حالياً. سيتم إتاحة تقديم عروض الأسعار فور اعتماد الحساب من إدارة حمولة.',
+            'طلبك قيد المراجعة حالياً. سيتم تفعيل تقديم عروض الأسعار فور اكتمال المراجعة.',
             style: AppTypography.cairo(),
           ),
           actions: [
@@ -2667,9 +2707,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (widget.onVerifyLicense != null) widget.onVerifyLicense!();
-              },
+              onPressed: _openNextVerificationStep,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.goldDark,
                 foregroundColor: Colors.white,
@@ -2789,20 +2827,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(
-              Icons.swap_horiz_rounded,
-              color: AppColors.info,
-            ),
-            title: Text(
-              'التبديل إلى واجهة التاجر',
-              style: AppTypography.cairo(fontWeight: FontWeight.w700),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              widget.onSwitchToMerchant?.call();
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.account_balance_wallet_outlined),
             title: Text('محفظتي', style: AppTypography.cairo()),
             onTap: () {
@@ -2837,6 +2861,27 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
+  void _openNextVerificationStep() {
+    final elig = _eligibility;
+    if (elig == null || !elig.isIdentityApproved) {
+      if (widget.onVerifyIdentity != null) {
+        widget.onVerifyIdentity!();
+        return;
+      }
+    }
+    if (elig != null && !elig.isDriverLicenseValid) {
+      if (widget.onVerifyLicense != null) {
+        widget.onVerifyLicense!();
+        return;
+      }
+    }
+    if (widget.onAddVehicle != null) {
+      widget.onAddVehicle!();
+      return;
+    }
+    widget.onVerifyIdentity?.call();
+  }
+
   void _openBidModal(CargoBidOpportunity cargo) {
     if (_verificationStatus == AccountVerificationStatus.unverified) {
       showDialog(
@@ -2858,9 +2903,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                if (widget.onVerifyLicense != null) widget.onVerifyLicense!();
+                _openNextVerificationStep();
               },
-              child: Text('استكمال التوثيق', style: AppTypography.cairo()),
+              child: Text('استكمال البيانات', style: AppTypography.cairo()),
             ),
           ],
         ),

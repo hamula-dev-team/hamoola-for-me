@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application/core/storage/secure_token_storage.dart';
 import 'package:flutter_application/features/auth/data/models/auth_dtos.dart';

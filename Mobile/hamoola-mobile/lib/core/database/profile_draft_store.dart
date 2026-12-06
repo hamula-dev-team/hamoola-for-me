@@ -108,6 +108,20 @@ class ProfileDraftStore {
     );
   }
 
+  /// Encrypts a payload for transactional updates inside the same SQLite transaction.
+  Future<String> encryptPayload(String userId, Map<String, dynamic> payload) =>
+      _encrypt(userId, payload);
+
+  /// Decrypts a raw serialized envelope read inside a transaction.
+  Future<Map<String, dynamic>> decryptPayload(
+    String userId,
+    String serialized,
+  ) =>
+      _decrypt(userId, serialized);
+
+  /// Exposes database instance for transactional migration checks.
+  Future<Database> openDatabaseForMigration() => _database.database;
+
   Future<String> _encrypt(String userId, Map<String, dynamic> payload) async {
     final keyBytes = await _secureStorage
         .getOrCreateProfileDraftEncryptionKey();

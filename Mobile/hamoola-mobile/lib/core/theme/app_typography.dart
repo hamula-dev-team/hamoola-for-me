@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Hamoola Design System Typography Tokens
 /// Unified typography scale using Cairo for every application text style.

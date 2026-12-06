@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/centered_error_overlay.dart';
 import '../../domain/models/cargo_card_item.dart';
 import '../../domain/models/merchant_simulation_store.dart';
 import '../../domain/models/transport_order_draft.dart';
@@ -274,6 +275,7 @@ class _MerchantCreateOrderScreenState extends State<MerchantCreateOrderScreen> {
   // Publishing remains unavailable until the backend workflow is connected.
   void _handlePublishOrder() {
     if (!_validateForm()) {
+      CenteredErrorOverlay.showMissingFields(context);
       _scrollController.animateTo(
         0,
         duration: const Duration(milliseconds: 300),

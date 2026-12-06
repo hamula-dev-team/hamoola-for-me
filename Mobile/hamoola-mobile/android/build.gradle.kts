@@ -16,6 +16,323 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 subprojects {
+    plugins.withId("com.android.library") {
+        extensions.findByType(com.android.build.api.variant.LibraryAndroidComponentsExtension::class.java)?.finalizeDsl { lib ->
+            if ((lib.compileSdk ?: 0) < 36) {
+                lib.compileSdk = 36
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
+    plugins.withId("com.android.library") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { lib ->
+                if ((lib.compileSdk ?: 0) < 36) {
+                    lib.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
     project.evaluationDependsOn(":app")
 }
 

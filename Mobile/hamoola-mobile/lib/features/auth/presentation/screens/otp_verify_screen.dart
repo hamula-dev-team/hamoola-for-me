@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +8,7 @@ import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/network/api_exceptions.dart';
+import '../../../../core/widgets/centered_error_overlay.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/registration_repository.dart';
 
@@ -163,7 +164,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   Future<void> _verifyOtp() async {
     if (_isLoading) return;
     if (!_isComplete) {
-      setState(() => _errorMessage = 'يرجى إدخال كامل رمز التحقق (6 أرقام).');
+      CenteredErrorOverlay.showMissingFields(context);
       return;
     }
 
@@ -209,16 +210,30 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      final msg = e is ApiException
+          ? e.message
+          : 'تعذر إكمال التسجيل. أعد المحاولة.';
       setState(() {
-        _errorMessage = e is ApiException
-            ? e.message
-            : 'تعذر إكمال التسجيل. أعد المحاولة.';
+        _isLoading = false;
+        _errorMessage = msg;
       });
+      CenteredErrorOverlay.show(
+        context,
+        msg,
+        code: e is ApiException ? e.code : null,
+      );
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    // Save a reference to ScaffoldMessenger BEFORE calling onVerified,
+    // because onVerified calls context.go() which replaces the widget tree
+    // and invalidates this context — using context after go() causes the
+    // '_dependents.isEmpty is not true' assertion in framework.dart.
+    final messenger = ScaffoldMessenger.of(context);
+    widget.onVerified?.call();
+
+    // Show the success snackbar on the saved messenger reference (safe after go).
+    messenger.showSnackBar(
       SnackBar(
         content: Row(
           children: [
@@ -240,8 +255,6 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
-
-    widget.onVerified?.call();
   }
 
   void _onDigitChanged(int index, String value) {

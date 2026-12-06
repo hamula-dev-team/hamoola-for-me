@@ -40,8 +40,10 @@ class SecureTokenStorage {
   final Future<String?> Function(String key)? _strictReadOverride;
   final Future<void> Function(String key, String value)? _strictWriteOverride;
 
-  // In-memory test cache/fallback
+  // In-memory test cache/fallback & production read cache
   final Map<String, String> _inMemoryStore = {};
+  final Map<String, String?> _readCache = {};
+  List<int>? _cachedDraftEncryptionKey;
   bool _useMemoryFallback = false;
   bool _allowDraftKeyMemoryFallbackForTesting = false;
 
@@ -77,13 +79,19 @@ class SecureTokenStorage {
       return;
     }
     await _storage.write(key: key, value: value);
+    _readCache[key] = value;
   }
 
   Future<String?> _read(String key) async {
     if (_useMemoryFallback) {
       return _inMemoryStore[key];
     }
-    return _storage.read(key: key);
+    if (_readCache.containsKey(key)) {
+      return _readCache[key];
+    }
+    final value = await _storage.read(key: key);
+    _readCache[key] = value;
+    return value;
   }
 
   Future<void> _delete(String key) async {
@@ -92,6 +100,7 @@ class SecureTokenStorage {
       return;
     }
     await _storage.delete(key: key);
+    _readCache.remove(key);
   }
 
   // --- Auth Session Tokens ---
@@ -207,6 +216,9 @@ class SecureTokenStorage {
   /// The key is kept in platform secure storage and survives account logout so
   /// an account can restore its local draft after signing in again.
   Future<List<int>> getOrCreateProfileDraftEncryptionKey() async {
+    if (_strictReadOverride == null && _cachedDraftEncryptionKey != null) {
+      return _cachedDraftEncryptionKey!;
+    }
     if (_allowDraftKeyMemoryFallbackForTesting && _useMemoryFallback) {
       final existing = _inMemoryStore[_keyProfileDraftEncryptionKey];
       final decoded = _decodeDraftKey(existing);
@@ -219,12 +231,20 @@ class SecureTokenStorage {
     final existing = await _readSecurely(_keyProfileDraftEncryptionKey);
     if (existing != null && existing.isNotEmpty) {
       final decoded = _decodeDraftKey(existing);
-      if (decoded != null) return decoded;
+      if (decoded != null) {
+        if (_strictReadOverride == null) {
+          _cachedDraftEncryptionKey = decoded;
+        }
+        return decoded;
+      }
       await _deleteSecurely(_keyProfileDraftEncryptionKey);
     }
     final bytes = _generateDraftEncryptionKey();
     final encoded = base64Url.encode(bytes);
     await _writeSecurely(_keyProfileDraftEncryptionKey, encoded);
+    if (_strictReadOverride == null) {
+      _cachedDraftEncryptionKey = bytes;
+    }
     return bytes;
   }
 

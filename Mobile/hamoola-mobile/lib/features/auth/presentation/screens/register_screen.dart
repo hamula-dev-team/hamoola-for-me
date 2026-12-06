@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +7,9 @@ import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/network/api_exceptions.dart';
+import '../../../../core/utils/form_validation_controller.dart';
+import '../../../../core/utils/password_policy.dart';
+import '../../../../core/widgets/centered_error_overlay.dart';
 import '../../data/repositories/registration_repository.dart';
 import '../../domain/models/auth_user.dart';
 
@@ -85,7 +88,8 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _validation = FormValidationController();
+  GlobalKey<FormState> get _formKey => _validation.formKey;
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -127,8 +131,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _errorMessage = null;
     });
 
-    final isFormValid = _formKey.currentState?.validate() ?? false;
+    final isFormValid = _validation.validateOnSubmit();
     if (!isFormValid || !_agreeToTerms) {
+      final hasEmpty =
+          _nameController.text.trim().isEmpty ||
+          _phoneController.text.trim().isEmpty ||
+          _passwordController.text.isEmpty ||
+          _confirmPasswordController.text.isEmpty ||
+          !_agreeToTerms;
+      if (hasEmpty) {
+        CenteredErrorOverlay.showMissingFields(context);
+      } else {
+        final phoneErr = _phoneController.text.trim().length < 9
+            ? AppStrings.phoneInvalidError
+            : null;
+        final passErr = PasswordPolicy.validate(_passwordController.text);
+        final matchErr =
+            _confirmPasswordController.text != _passwordController.text
+                ? AppStrings.passwordMismatchError
+                : null;
+        CenteredErrorOverlay.show(
+          context,
+          phoneErr ?? passErr ?? matchErr ?? 'يرجى التحقق من صحة البيانات المدخلة.',
+        );
+      }
       return;
     }
 
@@ -141,12 +167,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final validation = await RegistrationRepository.instance.validatePhone(phone);
       if (!validation.isValid || !validation.isAvailable) {
         if (!mounted) return;
+        final msg = validation.isValid
+            ? 'رقم الهاتف مسجل مسبقاً، يرجى تسجيل الدخول أو استخدام رقم آخر.'
+            : 'تحقق من رقم الهاتف وأعد المحاولة.';
         setState(() {
           _isLoading = false;
-          _errorMessage = validation.isValid
-              ? 'رقم الهاتف مسجل مسبقاً، يرجى تسجيل الدخول أو استخدام رقم آخر.'
-              : 'تحقق من رقم الهاتف وأعد المحاولة.';
+          _errorMessage = msg;
         });
+        CenteredErrorOverlay.show(context, msg);
         return;
       }
 
@@ -167,12 +195,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      final msg = e is ApiException
+          ? e.message
+          : 'تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.';
       setState(() {
         _isLoading = false;
-        _errorMessage = e is ApiException
-            ? e.message
-            : 'تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.';
+        _errorMessage = msg;
       });
+      CenteredErrorOverlay.show(
+        context,
+        msg,
+        code: e is ApiException ? e.code : null,
+      );
     }
   }
 
@@ -518,7 +552,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
           child: TextFormField(
+            key: _validation.fieldKey<String>('name'),
             controller: _nameController,
+            onTap: () => _validation.clearErrorOnTap('name'),
             style: AppTypography.cairo(
               fontSize: 14.0,
               fontWeight: FontWeight.w600,
@@ -541,12 +577,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 vertical: 14.0,
               ),
             ),
-            validator: (value) {
+            validator: _validation.wrap<String>('name', (value) {
               if (value == null || value.trim().isEmpty) {
                 return AppStrings.nameRequiredError;
               }
               return null;
-            },
+            }),
           ),
         ),
       ],
@@ -632,7 +668,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               // Phone text input
               Expanded(
                 child: TextFormField(
+                  key: _validation.fieldKey<String>('phone'),
                   controller: _phoneController,
+                  onTap: () => _validation.clearErrorOnTap('phone'),
                   keyboardType: TextInputType.phone,
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
@@ -660,7 +698,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       vertical: 14.0,
                     ),
                   ),
-                  validator: (value) {
+                  validator: _validation.wrap<String>('phone', (value) {
                     if (value == null || value.trim().isEmpty) {
                       return AppStrings.phoneRequiredError;
                     }
@@ -668,7 +706,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       return AppStrings.phoneInvalidError;
                     }
                     return null;
-                  },
+                  }),
                 ),
               ),
             ],
@@ -702,7 +740,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
           child: TextFormField(
+            key: _validation.fieldKey<String>('password'),
             controller: _passwordController,
+            onTap: () => _validation.clearErrorOnTap('password'),
             obscureText: _isPasswordObscured,
             style: AppTypography.cairo(
               fontSize: 14.0,
@@ -737,15 +777,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 vertical: 14.0,
               ),
             ),
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return AppStrings.passwordRequiredError;
-              }
-              if (value.length < 6) {
-                return AppStrings.passwordMinLengthError;
-              }
-              return null;
-            },
+            validator: _validation.wrap<String>('password', PasswordPolicy.validate),
           ),
         ),
       ],
@@ -776,7 +808,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
           child: TextFormField(
+            key: _validation.fieldKey<String>('confirmPassword'),
             controller: _confirmPasswordController,
+            onTap: () => _validation.clearErrorOnTap('confirmPassword'),
             obscureText: _isConfirmPasswordObscured,
             style: AppTypography.cairo(
               fontSize: 14.0,
@@ -813,7 +847,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 vertical: 14.0,
               ),
             ),
-            validator: (value) {
+            validator: _validation.wrap<String>('confirmPassword', (value) {
               if (value == null || value.isEmpty) {
                 return AppStrings.passwordRequiredError;
               }
@@ -821,7 +855,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 return AppStrings.passwordMismatchError;
               }
               return null;
-            },
+            }),
           ),
         ),
       ],

@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/safe_media_picker.dart';
 import '../../domain/models/cargo_card_item.dart';
 import '../../domain/models/merchant_simulation_store.dart';
 import 'merchant_create_order_screen.dart';
@@ -394,7 +394,7 @@ class _MerchantCreateCargoScreenState extends State<MerchantCreateCargoScreen> {
 
   Future<void> _openImagePickerModal() async {
     try {
-      final selectedImages = await ImagePicker().pickMultiImage();
+      final selectedImages = await SafeMediaPicker.pickMultiImages();
       if (!mounted || selectedImages.isEmpty) return;
       setState(() {
         for (final image in selectedImages) {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -19,6 +19,7 @@ class ClientAccountScreen extends StatefulWidget {
   final VoidCallback? onTerms;
   final VoidCallback? onLogout;
   final VoidCallback? onFab;
+  final ProfileRepository? profileRepository;
 
   const ClientAccountScreen({
     super.key,
@@ -34,6 +35,7 @@ class ClientAccountScreen extends StatefulWidget {
     this.onTerms,
     this.onLogout,
     this.onFab,
+    this.profileRepository,
   });
 
   @override
@@ -45,7 +47,6 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
   ProfileDraftDto? _draft;
   ProfileVerificationStatusDto? _verification;
   bool _loading = true;
-  bool _saving = false;
   String? _error;
 
   @override
@@ -60,7 +61,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
       _error = null;
     });
     try {
-      final repository = ProfileRepository.instance;
+      final repository = widget.profileRepository ?? ProfileRepository.instance;
       final profile = await repository.getMyProfile(forceRefresh: true);
       if (profile == null) throw StateError('Profile not returned');
       final draft = await repository.getMyDraft(forceRefresh: true);
@@ -99,88 +100,6 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
       : (_verification?.isSubmitted == true
           ? AppColors.primaryGold
           : AppColors.textSubtle);
-
-  Future<void> _editName() async {
-    final controller = TextEditingController(text: _draft?.fullName ?? '');
-    final name = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('تعديل الاسم', style: AppTypography.cairo(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'الاسم الكامل', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, controller.text.trim()),
-                child: Text('حفظ', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    controller.dispose();
-    if (name == null || name.isEmpty || _draft == null) return;
-    await _saveName(name);
-  }
-
-  Future<void> _saveName(String name) async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      final repository = ProfileRepository.instance;
-      final outcome = await repository.saveDraft(_draft!.copyWith(fullName: name));
-      if (outcome.state == ProfileDraftSaveState.conflict) {
-        final keepLocal = await _resolveConflict();
-        if (keepLocal == null) return;
-        if (!keepLocal) {
-          _draft = await repository.reloadLatestDraft();
-        } else {
-          final rebased = await repository.keepLocalDraft();
-          final retry = await repository.saveDraft(rebased.copyWith(fullName: name));
-          if (retry.state != ProfileDraftSaveState.synced) {
-            throw StateError('تعذرت مزامنة التعديلات.');
-          }
-          _draft = retry.draft;
-        }
-      } else if (outcome.state == ProfileDraftSaveState.savedLocally) {
-        throw StateError('حُفظت المسودة على الجهاز، وتعذرت مزامنتها. أعد المحاولة عند توفر الاتصال.');
-      } else {
-        _draft = outcome.draft;
-      }
-    } catch (error) {
-      _error = error.toString();
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<bool?> _resolveConflict() => showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: Text('تعارض في المسودة', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
-          content: Text('توجد نسخة أحدث من ملف الحساب. اختر النسخة التي تريد متابعتها.', style: AppTypography.cairo()),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text('تحميل الأحدث', style: AppTypography.cairo())),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('الاحتفاظ بتعديلي', style: AppTypography.cairo())),
-          ],
-        ),
-      );
 
   Future<void> _logout() async {
     if (widget.onLogout != null) {
@@ -262,8 +181,6 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                 Center(child: Chip(avatar: Icon(_verification?.isApproved == true ? Icons.verified_rounded : Icons.info_outline, color: _statusColor, size: 18), label: Text(_statusText, style: AppTypography.cairo(fontWeight: FontWeight.w700)), side: BorderSide(color: _statusColor.withValues(alpha: .35)))),
                 const SizedBox(height: 8),
                 Text('معرّف الملف: ${_profile?.profileId ?? '—'}', textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: AppTypography.cairo(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                const SizedBox(height: 14),
-                OutlinedButton.icon(onPressed: _saving ? null : _editName, icon: const Icon(Icons.edit_outlined), label: Text(_saving ? 'جارٍ الحفظ…' : 'تعديل الاسم', style: AppTypography.cairo(fontWeight: FontWeight.w700))),
               ]),
             ),
           ),

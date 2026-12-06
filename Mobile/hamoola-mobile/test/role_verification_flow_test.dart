@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_application/core/theme/app_theme.dart';
@@ -195,15 +195,14 @@ void main() {
       });
 
       bool backTapped = false;
-      bool skipTapped = false;
+      const bool skipTapped = false;
       bool verificationCompleted = false;
 
       await tester.pumpWidget(
         wrapWidget(
           DriverVehicleVerificationScreen(
             onBack: () => backTapped = true,
-            onSkip: () => skipTapped = true,
-            onVerificationComplete: (val) => verificationCompleted = val,
+            onSubmitted: () => verificationCompleted = true,
           ),
         ),
       );

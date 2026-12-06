@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/utils/form_validation_controller.dart';
+import '../../../../core/widgets/centered_error_overlay.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/models/auth_user.dart';
 import '../widgets/biometric_modal_sheet.dart';
@@ -55,7 +57,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _validation = FormValidationController();
+  GlobalKey<FormState> get _formKey => _validation.formKey;
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -81,67 +84,57 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_isLoading) return;
     setState(() => _errorMessage = null);
 
-    if (_formKey.currentState?.validate() ?? false) {
-      setState(() => _isLoading = true);
-
-      final enteredPhone = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
-      final phone = '$_countryCode$enteredPhone';
-      final authResult = await AuthRepository.instance.login(
-        phone: phone,
-        password: _passwordController.text,
-        enableBiometrics: _rememberForBiometric,
-      );
-
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-
-      if (authResult.isDeviceChallengeRequired) {
-        widget.onRequireDeviceVerification?.call(
-          authResult.challengeId ?? '',
-          phone,
-          '',
+    if (!_validation.validateOnSubmit()) {
+      final hasEmpty =
+          _phoneController.text.trim().isEmpty ||
+          _passwordController.text.isEmpty;
+      if (hasEmpty) {
+        CenteredErrorOverlay.showMissingFields(context);
+      } else {
+        CenteredErrorOverlay.show(
+          context,
+          'يرجى إدخال رقم هاتف يمني صحيح (9 أرقام)',
         );
-        return;
       }
-
-      if (!authResult.isSuccess) {
-        setState(() {
-          _errorMessage = authResult.errorMessage;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.error_outline_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    authResult.errorMessage ?? 'فشل تسجيل الدخول.',
-                    style: AppTypography.cairo(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 4),
-          ),
-        );
-        return;
-      }
-
-      final resolvedRole = authResult.user?.role.label ?? '';
-      widget.onSubmitLogin?.call(
-        resolvedRole,
-        phone,
-        _passwordController.text,
-        false,
-      );
+      return;
     }
+
+    setState(() => _isLoading = true);
+
+    final enteredPhone = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+    final phone = '$_countryCode$enteredPhone';
+    final authResult = await AuthRepository.instance.login(
+      phone: phone,
+      password: _passwordController.text,
+      enableBiometrics: _rememberForBiometric,
+    );
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (authResult.isDeviceChallengeRequired) {
+      widget.onRequireDeviceVerification?.call(
+        authResult.challengeId ?? '',
+        phone,
+        '',
+      );
+      return;
+    }
+
+    if (!authResult.isSuccess) {
+      final msg = authResult.errorMessage ?? 'فشل تسجيل الدخول.';
+      setState(() => _errorMessage = msg);
+      CenteredErrorOverlay.show(context, msg);
+      return;
+    }
+
+    final resolvedRole = authResult.user?.role.label ?? '';
+    widget.onSubmitLogin?.call(
+      resolvedRole,
+      phone,
+      _passwordController.text,
+      false,
+    );
   }
 
   Future<void> _handleBiometricPressed() async {
@@ -526,7 +519,9 @@ class _LoginScreenState extends State<LoginScreen> {
               // Phone text input
               Expanded(
                 child: TextFormField(
+                  key: _validation.fieldKey<String>('phone'),
                   controller: _phoneController,
+                  onTap: () => _validation.clearErrorOnTap('phone'),
                   keyboardType: TextInputType.phone,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   style: AppTypography.cairo(
@@ -551,7 +546,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       vertical: 14.0,
                     ),
                   ),
-                  validator: (val) {
+                  validator: _validation.wrap<String>('phone', (val) {
                     if (val == null || val.trim().isEmpty) {
                       return 'يرجى إدخال رقم الهاتف';
                     }
@@ -559,7 +554,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       return 'يرجى إدخال رقم هاتف يمني صحيح (9 أرقام)';
                     }
                     return null;
-                  },
+                  }),
                 ),
               ),
             ],
@@ -593,7 +588,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           child: TextFormField(
+            key: _validation.fieldKey<String>('password'),
             controller: _passwordController,
+            onTap: () => _validation.clearErrorOnTap('password'),
             obscureText: _isPasswordObscured,
             style: AppTypography.cairo(
               fontSize: 14.0,
@@ -628,12 +625,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 vertical: 14.0,
               ),
             ),
-            validator: (val) {
+            validator: _validation.wrap<String>('password', (val) {
               if (val == null || val.isEmpty) {
                 return 'يرجى إدخال كلمة المرور';
               }
               return null;
-            },
+            }),
           ),
         ),
       ],

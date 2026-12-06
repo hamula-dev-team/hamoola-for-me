@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +9,7 @@ import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/buttons/hamula_button.dart';
+import '../../../../core/widgets/centered_error_overlay.dart';
 import '../../data/repositories/auth_repository.dart';
 
 /// Screen 19 in Prototype: "استعادة كلمة المرور" (Forgot Password).
@@ -167,9 +168,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (_isLoading) return;
     final otp = _otpControllers.map((c) => c.text).join();
     if (otp.length < 6) {
-      setState(
-        () => _errorMessage = 'يرجى إدخال رمز التحقق المكون من 6 أرقام.',
-      );
+      CenteredErrorOverlay.showMissingFields(context);
       return;
     }
     final requestId = _recoveryRequestId;

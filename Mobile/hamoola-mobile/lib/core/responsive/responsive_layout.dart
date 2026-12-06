@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'breakpoints.dart';
 
 /// Builder widget that renders different layouts based on current breakpoint.

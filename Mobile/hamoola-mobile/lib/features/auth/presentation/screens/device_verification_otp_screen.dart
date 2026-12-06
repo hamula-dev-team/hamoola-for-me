@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -216,19 +216,20 @@ class _DeviceVerificationOtpScreenState
               onPressed: () async {
                 Navigator.of(dialogContext).pop();
                 await AuthRepository.instance.setPrimaryDevice(deviceId: deviceId);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'تم تعيين هذا الجهاز كجهاز رئيسي بنجاح.',
-                        style: AppTypography.cairo(fontWeight: FontWeight.w700),
-                      ),
-                      backgroundColor: AppColors.success,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
+                if (!mounted) return;
+                // Save messenger ref before onVerified navigates away (destroys widget tree)
+                final messenger = ScaffoldMessenger.of(context);
                 widget.onVerified?.call();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'تم تعيين هذا الجهاز كجهاز رئيسي بنجاح.',
+                      style: AppTypography.cairo(fontWeight: FontWeight.w700),
+                    ),
+                    backgroundColor: AppColors.success,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
               },
               child: Text(
                 'نعم، تعيين كجهاز رئيسي',

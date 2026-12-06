@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application/core/network/api_exceptions.dart';
 import 'package:flutter_application/core/network/session_eviction_notifier.dart';

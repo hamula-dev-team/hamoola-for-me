@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
 import '../../../../core/constants/app_strings.dart';
@@ -106,7 +106,17 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
       return widget.verificationStatus!;
     }
     if (widget.isVerified) return AccountVerificationStatus.verified;
-    return _statusFromProfile(_profile) ?? _currentUser.verificationStatus;
+    final profileStatus = _statusFromProfile(_profile);
+    final storeStatus = _currentUser.verificationStatus;
+    if (profileStatus == AccountVerificationStatus.verified ||
+        storeStatus == AccountVerificationStatus.verified) {
+      return AccountVerificationStatus.verified;
+    }
+    if (profileStatus == AccountVerificationStatus.pendingReview ||
+        storeStatus == AccountVerificationStatus.pendingReview) {
+      return AccountVerificationStatus.pendingReview;
+    }
+    return profileStatus ?? storeStatus;
   }
 
   String get _greetingFirstName {
@@ -166,7 +176,13 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   }
 
   void _onStoreChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      final cached = ProfileRepository.instance.cachedProfile;
+      if (cached != null) {
+        _profile = cached;
+      }
+    });
   }
 
   void _handleCreateOrderTapped() {
@@ -970,6 +986,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                               ? Image.memory(
                                   _avatarBytes!,
                                   fit: BoxFit.cover,
+                                  cacheWidth: 200,
                                   errorBuilder: (context, error, stackTrace) =>
                                       Icon(
                                         Icons.person_rounded,

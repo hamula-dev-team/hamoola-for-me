@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Hamoola Design System Color Tokens
 /// Direct 1-to-1 extraction from CSS design tokens and prototype specifications.

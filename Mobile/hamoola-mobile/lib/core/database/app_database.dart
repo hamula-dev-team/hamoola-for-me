@@ -25,14 +25,19 @@ class AppDatabase {
 
   /// Initializes the SQLite database.
   /// If [isInMemory] is true (e.g. during automated tests), uses in-memory SQLite database.
-  Future<Database> initDatabase({bool isInMemory = false}) async {
+  Future<Database> initDatabase({
+    bool isInMemory = false,
+    String? customPath,
+  }) async {
     // 1. Setup SQLite Factory for Desktop (Windows/Linux/macOS) and Testing
     if (kIsWeb) {
-      // In web or mock environments, fallback safely
-    } else if (Platform.isWindows ||
+      throw UnsupportedError('SQLite local database is not supported on web.');
+    }
+    if (Platform.isWindows ||
         Platform.isLinux ||
         Platform.isMacOS ||
-        isInMemory) {
+        isInMemory ||
+        customPath != null) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
@@ -51,7 +56,9 @@ class AppDatabase {
 
     // 2. Resolve database file path on device
     String dbPath;
-    if (Platform.isAndroid) {
+    if (customPath != null && customPath.isNotEmpty) {
+      dbPath = customPath;
+    } else if (Platform.isAndroid) {
       dbPath = p.join(await getDatabasesPath(), DatabaseTables.databaseName);
     } else if (Platform.isIOS) {
       final dir = await getLibraryDirectory();
@@ -88,6 +95,7 @@ class AppDatabase {
     await db.execute(DatabaseTables.createWalletTransactionsTable);
     await db.execute(DatabaseTables.createRoleWalletsTable);
     await db.execute(DatabaseTables.createProfileDraftsTable);
+    await db.execute(DatabaseTables.createDriverDraftsTable);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -112,6 +120,7 @@ class AppDatabase {
     await db.delete(DatabaseTables.tableWalletTransactions);
     await db.delete(DatabaseTables.tableRoleWallets);
     await db.delete(DatabaseTables.tableProfileDrafts);
+    await db.delete(DatabaseTables.tableDriverDrafts);
   }
 
 }

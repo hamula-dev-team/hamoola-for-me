@@ -1,10 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:flutter_application/core/database/driver_draft_migrator.dart';
+import 'package:flutter_application/core/storage/secure_token_storage.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
+import 'package:flutter_application/features/driver/data/models/driver_license_draft_dtos.dart';
+import 'package:flutter_application/features/driver/data/models/driver_operational_eligibility_dto.dart';
+import 'package:flutter_application/features/driver/data/models/vehicle_draft_dtos.dart';
+import 'package:flutter_application/features/driver/data/repositories/driver_license_repository.dart';
+import 'package:flutter_application/features/driver/data/repositories/driver_vehicle_repository.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/data/models/profile_dtos.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../auth/data/repositories/profile_repository.dart';
+import '../../../merchant/presentation/widgets/merchant_bottom_nav_bar.dart';
 
 class DriverAccountScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -15,11 +23,17 @@ class DriverAccountScreen extends StatefulWidget {
   final VoidCallback? onSupport;
   final VoidCallback? onNotifications;
   final VoidCallback? onLogout;
+  final VoidCallback? onVerifyIdentity;
   final VoidCallback? onVerifyLicense;
   final VoidCallback? onVerifyVehicle;
   final int? transportedCargos;
   final int? activeOrders;
   final int? completedTrips;
+  final ProfileRepository? profileRepository;
+  final DriverLicenseRepository? licenseRepository;
+  final DriverVehicleRepository? vehicleRepository;
+  final DriverDraftMigrator? draftMigrator;
+  final bool showBottomNavBar;
 
   const DriverAccountScreen({
     super.key,
@@ -31,11 +45,17 @@ class DriverAccountScreen extends StatefulWidget {
     this.onSupport,
     this.onNotifications,
     this.onLogout,
+    this.onVerifyIdentity,
     this.onVerifyLicense,
     this.onVerifyVehicle,
     this.transportedCargos,
     this.activeOrders,
     this.completedTrips,
+    this.profileRepository,
+    this.licenseRepository,
+    this.vehicleRepository,
+    this.draftMigrator,
+    this.showBottomNavBar = true,
   });
 
   @override
@@ -43,22 +63,15 @@ class DriverAccountScreen extends StatefulWidget {
 }
 
 class _DriverAccountScreenState extends State<DriverAccountScreen> {
-  static const Map<String, String> _vehicleLabels = {
-    'Tractor': 'قاطرة',
-    'TractorWithTrailer': 'قاطرة مع مقطورة',
-    'HeavyTruck': 'شاحنة نقل ثقيل',
-    'DumpTruck': 'شاحنة قلاب',
-    'RefrigeratedTruck': 'شاحنة مبردة (براد)',
-    'Dyna': 'دينا',
-    'TankerTruck': 'شاحنة صهريجية (تانكر)',
-    'HeavyEquipmentTransportTruck': 'شاحنة نقل معدات ثقيلة',
-  };
-
   UserProfileViewDto? _profile;
   ProfileDraftDto? _draft;
   ProfileVerificationStatusDto? _verification;
+  DriverLicenseDraftViewDto? _licenseDraft;
+  DriverOperationalEligibilityDto? _eligibility;
+  DriverVehiclesOverviewDto _vehiclesOverview =
+      const DriverVehiclesOverviewDto();
+  List<VehicleDraftViewDto> _vehicleDrafts = const [];
   bool _loading = true;
-  bool _saving = false;
   String? _error;
 
   @override
@@ -73,21 +86,86 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
       _error = null;
     });
     try {
-      final repository = ProfileRepository.instance;
-      final profile = await repository.getMyProfile(forceRefresh: true);
+      final profileRepo = widget.profileRepository ?? ProfileRepository.instance;
+      final licenseRepo =
+          widget.licenseRepository ?? DriverLicenseRepository.instance;
+      final vehicleRepo =
+          widget.vehicleRepository ?? DriverVehicleRepository.instance;
+
+      final profile = await profileRepo.getMyProfile(forceRefresh: true);
       if (profile == null) throw StateError('Profile not returned');
-      final draft = await repository.getMyDraft(forceRefresh: true);
-      ProfileVerificationStatusDto? status;
-      try {
-        status = await repository.getVerificationStatus();
-      } catch (_) {
-        status = profile.verification;
+
+      String userId = profile.userId;
+      if (userId.isEmpty) {
+        try {
+          userId = await SecureTokenStorage.instance.getUserId() ?? '';
+        } catch (_) {}
       }
+      if (userId.isNotEmpty) {
+        try {
+          if (widget.draftMigrator != null) {
+            await widget.draftMigrator!.migrateLegacySections(userId);
+          } else {
+            await DriverDraftMigrator.migrateIfNeeded(userId);
+          }
+        } catch (_) {
+          // Non-fatal: keep source intact and proceed with live server reads.
+        }
+      }
+
+      ProfileDraftDto? draft;
+      ProfileVerificationStatusDto? status = profile.verification;
+      DriverLicenseDraftViewDto? licenseDraft;
+      DriverOperationalEligibilityDto? eligibility;
+      DriverVehiclesOverviewDto overview = const DriverVehiclesOverviewDto();
+      List<VehicleDraftViewDto> vDrafts = const [];
+
+      await Future.wait<void>([
+        () async {
+          try {
+            draft = await profileRepo.getMyDraft(forceRefresh: true);
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            status = await profileRepo.getVerificationStatus();
+          } catch (_) {
+            status = profile.verification;
+          }
+        }(),
+        () async {
+          try {
+            licenseDraft = await licenseRepo.getDraft(forceRefresh: true);
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            eligibility = await licenseRepo.getOperationalEligibility(
+              forceRefresh: true,
+            );
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            overview = await vehicleRepo.getVehiclesOverview();
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            vDrafts = await vehicleRepo.getDrafts();
+          } catch (_) {}
+        }(),
+      ]);
+
       if (!mounted) return;
       setState(() {
         _profile = profile;
         _draft = draft;
         _verification = status;
+        _licenseDraft = licenseDraft;
+        _eligibility = eligibility;
+        _vehiclesOverview = overview;
+        _vehicleDrafts = vDrafts;
         _loading = false;
       });
     } catch (_) {
@@ -99,90 +177,25 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
     }
   }
 
-  String get _statusText => switch (_verification?.status) {
-        'Approved' => 'موثق ومعتمد',
-        'Submitted' || 'UnderReview' => 'قيد المراجعة',
-        'ClarificationRequested' => 'يتطلب استكمال بيانات',
-        'Rejected' => 'مرفوض — يمكنك تعديل البيانات وإعادة الإرسال',
-        _ => 'غير موثق',
-      };
+  String get _statusText {
+    if (_eligibility?.isEligible == true) return 'حسابك موثق وجاهز للعمل';
+    return switch (_verification?.status) {
+      'Approved' => 'الهوية معتمدة',
+      'Submitted' || 'UnderReview' => 'بياناتك قيد المراجعة',
+      'ActionRequired' ||
+      'ClarificationRequested' =>
+        'يرجى استكمال البيانات المطلوبة',
+      'Rejected' => 'مرفوض — يمكنك التعديل وإعادة الإرسال',
+      _ => 'الحساب غير موثق بعد',
+    };
+  }
 
-  Color get _statusColor => _verification?.isApproved == true
+  Color get _statusColor => (_eligibility?.isEligible == true ||
+          _verification?.isApproved == true)
       ? AppColors.success
-      : (_verification?.isSubmitted == true ? AppColors.primaryGold : AppColors.textSubtle);
-
-  Future<void> _editName() async {
-    if (_draft == null) return;
-    final controller = TextEditingController(text: _draft!.fullName);
-    final name = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('تعديل الاسم', style: AppTypography.cairo(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 16),
-              TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'الاسم الكامل', border: OutlineInputBorder())),
-              const SizedBox(height: 14),
-              FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: Text('حفظ', style: AppTypography.cairo(fontWeight: FontWeight.w800))),
-            ],
-          ),
-        ),
-      ),
-    );
-    controller.dispose();
-    if (name == null || name.isEmpty) return;
-    await _saveName(name);
-  }
-
-  Future<void> _saveName(String name) async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      final repository = ProfileRepository.instance;
-      final outcome = await repository.saveDraft(_draft!.copyWith(fullName: name));
-      if (outcome.state == ProfileDraftSaveState.conflict) {
-        final keepLocal = await _resolveConflict();
-        if (keepLocal == null) return;
-        if (!keepLocal) {
-          _draft = await repository.reloadLatestDraft();
-        } else {
-          final rebased = await repository.keepLocalDraft();
-          final retry = await repository.saveDraft(rebased.copyWith(fullName: name));
-          if (retry.state != ProfileDraftSaveState.synced) throw StateError('تعذرت مزامنة التعديلات.');
-          _draft = retry.draft;
-        }
-      } else if (outcome.state == ProfileDraftSaveState.savedLocally) {
-        throw StateError('حُفظت المسودة على الجهاز، وتعذرت مزامنتها. أعد المحاولة عند توفر الاتصال.');
-      } else {
-        _draft = outcome.draft;
-      }
-    } catch (error) {
-      _error = error.toString();
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<bool?> _resolveConflict() => showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: Text('تعارض في المسودة', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
-          content: Text('توجد نسخة أحدث من ملف الحساب. اختر النسخة التي تريد متابعتها.', style: AppTypography.cairo()),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text('تحميل الأحدث', style: AppTypography.cairo())),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('الاحتفاظ بتعديلي', style: AppTypography.cairo())),
-          ],
-        ),
-      );
+      : (_verification?.isSubmitted == true
+          ? AppColors.primaryGold
+          : AppColors.textSubtle);
 
   Future<void> _logout() async {
     if (widget.onLogout != null) {
@@ -200,32 +213,38 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
       child: Scaffold(
         backgroundColor: isDark ? AppColors.navyDark : const Color(0xFFF7F8FA),
         appBar: AppBar(
-          title: Text('حساب السائق', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
+          title: Text(
+            'حساب السائق',
+            style: AppTypography.cairo(fontWeight: FontWeight.w800),
+          ),
           centerTitle: true,
-          leading: IconButton(onPressed: widget.onBack, icon: const Icon(Icons.arrow_forward_rounded)),
-          actions: [IconButton(onPressed: widget.onNotifications, icon: const Icon(Icons.notifications_none_rounded))],
+          leading: IconButton(
+            onPressed: widget.onBack,
+            icon: const Icon(Icons.arrow_forward_rounded),
+          ),
+          actions: [
+            IconButton(
+              onPressed: widget.onNotifications,
+              icon: const Icon(Icons.notifications_none_rounded),
+            ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null && _profile == null
                 ? _retryState()
-                : RefreshIndicator(onRefresh: _load, child: _accountBody(isDark)),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: 4,
-          onDestinationSelected: (index) {
-            if (index == 0) widget.onHome?.call();
-            if (index == 1) widget.onOrders?.call();
-            if (index == 2) widget.onMap?.call();
-            if (index == 3) widget.onWallet?.call();
-          },
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), label: 'الرئيسية'),
-            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'الطلبات'),
-            NavigationDestination(icon: Icon(Icons.map_outlined), label: 'الخريطة'),
-            NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'المحفظة'),
-            NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
-          ],
-        ),
+                : RefreshIndicator(onRefresh: _load, child: _accountBody()),
+        bottomNavigationBar: widget.showBottomNavBar
+            ? MerchantBottomNavBar(
+                currentTab: MerchantNavTab.account,
+                onTabSelected: (tab) {
+                  if (tab == MerchantNavTab.home) widget.onHome?.call();
+                  if (tab == MerchantNavTab.orders) widget.onOrders?.call();
+                  if (tab == MerchantNavTab.map) widget.onMap?.call();
+                },
+                onFabPressed: () => widget.onHome?.call(),
+              )
+            : null,
       ),
     );
   }
@@ -233,40 +252,167 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
   Widget _retryState() => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_error ?? '', textAlign: TextAlign.center, style: AppTypography.cairo()),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded), label: Text('إعادة المحاولة', style: AppTypography.cairo())),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _error ?? '',
+                textAlign: TextAlign.center,
+                style: AppTypography.cairo(),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text('إعادة المحاولة', style: AppTypography.cairo()),
+              ),
+            ],
+          ),
         ),
       );
 
-  Widget _accountBody(bool isDark) {
-    final license = _draft?.driverLicenseData;
-    final vehicle = _draft?.vehicleData;
-    final unit = vehicle?.unit;
-    final trailer = vehicle?.trailer;
+  Widget _accountBody() {
+    final license = _licenseDraft;
+    final officialLic = license?.officialLicense;
+    final useOfficialLic = license?.isApproved == true &&
+        officialLic != null &&
+        officialLic.isDriverLicenseApproved;
+
+    final identityStatus = _resolveSectionStatus(
+      isApproved: _draft?.isApproved == true || _verification?.isApproved == true,
+      isSubmitted:
+          _draft?.isSubmitted == true || _verification?.isSubmitted == true,
+      isActionRequired:
+          _draft?.isActionRequired == true ||
+          _verification?.isActionRequired == true ||
+          _verification?.isRejected == true,
+    );
+    final licenseStatus = _resolveSectionStatus(
+      isApproved: license?.isApproved == true || useOfficialLic,
+      isSubmitted: license?.isSubmitted == true,
+      isActionRequired: license?.isActionRequired == true ||
+          license?.draftStatus == 'Rejected',
+    );
+    final vehicleApprovedCount = _vehiclesOverview.vehicles.length;
+    final vehicleSubmittedCount =
+        _vehicleDrafts.where((v) => v.isSubmitted).length;
+    final vehicleActionRequired = _vehicleDrafts
+        .any((v) => v.isActionRequired || v.draftStatus == 'Rejected');
+    final vehicleStatus = _resolveSectionStatus(
+      isApproved: vehicleApprovedCount > 0,
+      isSubmitted: vehicleSubmittedCount > 0,
+      isActionRequired: vehicleActionRequired,
+    );
+
+    final idNumber = _draft?.identityData?.documentNumber?.trim();
+    final licNumber = (useOfficialLic
+            ? officialLic.driverLicenseNumber
+            : license?.licenseNumber)
+        ?.trim();
+    final licType = (useOfficialLic
+            ? officialLic.licenseType
+            : license?.licenseType?.arabicLabel)
+        ?.trim();
+    final licSummary = [
+      if (licNumber != null && licNumber.isNotEmpty) licNumber,
+      if (licType != null && licType.isNotEmpty) licType,
+    ].join(' — ');
+    final totalVehiclesCount = vehicleApprovedCount + vehicleSubmittedCount;
+
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         if (_error != null) _errorBanner(),
-        if (_error != null) _errorBanner(),
-        Card(
-          elevation: 0,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              CircleAvatar(radius: 38, backgroundColor: AppColors.infoBg, child: const Icon(Icons.local_shipping_outlined, color: AppColors.info, size: 34)),
+        // Hamoola Signature Navy Profile Header Card
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.navyDark, AppColors.navyLight],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navyDark.withValues(alpha: 0.16),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: AppColors.brandOrange.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.brandOrange.withValues(alpha: 0.6),
+                    width: 1.8,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.local_shipping_rounded,
+                  color: AppColors.brandOrange,
+                  size: 32,
+                ),
+              ),
               const SizedBox(height: 12),
-              Text(_draft?.fullName.isNotEmpty == true ? _draft!.fullName : 'الاسم غير مسجل', textAlign: TextAlign.center, style: AppTypography.cairo(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              Center(child: Chip(avatar: Icon(_verification?.isApproved == true ? Icons.verified_rounded : Icons.info_outline, color: _statusColor, size: 18), label: Text(_statusText, style: AppTypography.cairo(fontWeight: FontWeight.w700)), side: BorderSide(color: _statusColor.withValues(alpha: .35)))),
-              const SizedBox(height: 8),
-              Text('معرّف الملف: ${_profile?.profileId ?? '—'}', textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: AppTypography.cairo(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(onPressed: _saving ? null : _editName, icon: const Icon(Icons.edit_outlined), label: Text(_saving ? 'جارٍ الحفظ…' : 'تعديل الاسم', style: AppTypography.cairo(fontWeight: FontWeight.w700))),
-            ]),
+              Text(
+                _draft?.fullName.isNotEmpty == true
+                    ? _draft!.fullName
+                    : (_profile?.fullName.isNotEmpty == true
+                        ? _profile!.fullName
+                        : 'السائق'),
+                textAlign: TextAlign.center,
+                style: AppTypography.cairo(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: _statusColor.withValues(alpha: 0.65),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _eligibility?.isEligible == true ||
+                              _verification?.isApproved == true
+                          ? Icons.verified_rounded
+                          : Icons.schedule_rounded,
+                      color: _eligibility?.isEligible == true ||
+                              _verification?.isApproved == true
+                          ? AppColors.success
+                          : AppColors.brandOrange,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _statusText,
+                      style: AppTypography.cairo(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         if (_verification?.publicNotes?.trim().isNotEmpty == true) ...[
@@ -274,81 +420,324 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
           _note(_verification!.publicNotes!),
         ],
         const SizedBox(height: 16),
-        _section('بيانات الهوية', [
-          _dataRow('نوع الوثيقة', _draft?.identityData?.documentType),
-          _dataRow('رقم الوثيقة', _draft?.identityData?.documentNumber),
-          _dataRow('جهة الإصدار', _draft?.identityData?.issuingAuthority),
-          _dataRow('تاريخ الانتهاء', _draft?.identityData?.expiryDate),
-        ]),
+        _buildPolishedSectionCard(
+          icon: Icons.badge_outlined,
+          accentColor: AppColors.royalBlue,
+          title: '1. الهوية الشخصية',
+          statusLabel: identityStatus.label,
+          statusColor: identityStatus.color,
+          buttonLabel: identityStatus.actionLabel,
+          isPrimaryAction: identityStatus.isPrimary,
+          onPressed: widget.onVerifyIdentity,
+          summaryText: identityStatus.hasData &&
+                  idNumber != null &&
+                  idNumber.isNotEmpty
+              ? 'رقم الهوية: $idNumber'
+              : null,
+        ),
         const SizedBox(height: 12),
-        _section('رخصة القيادة', [
-          _dataRow('رقم الرخصة', license?.licenseNumber),
-          _dataRow('نوع الرخصة', license?.licenseType ?? license?.category),
-          _dataRow('حالة الرخصة', license?.licenseStatus),
-          _dataRow('جهة الإصدار', license?.issuingAuthority),
-          _dataRow('تاريخ الإصدار', license?.issueDate),
-          _dataRow('تاريخ الانتهاء', license?.expiryDate),
-          if (license == null) Text('لم تُضف بيانات الرخصة بعد.', style: AppTypography.cairo(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: widget.onVerifyLicense, icon: const Icon(Icons.badge_outlined), label: Text('إدارة رخصة القيادة', style: AppTypography.cairo()))),
-        ]),
+        _buildPolishedSectionCard(
+          icon: Icons.credit_card_rounded,
+          accentColor: AppColors.brandOrange,
+          title: '2. رخصة القيادة',
+          statusLabel: licenseStatus.label,
+          statusColor: licenseStatus.color,
+          buttonLabel: licenseStatus.actionLabel,
+          isPrimaryAction: licenseStatus.isPrimary,
+          onPressed: widget.onVerifyLicense,
+          summaryText:
+              licenseStatus.hasData && licSummary.isNotEmpty ? licSummary : null,
+        ),
         const SizedBox(height: 12),
-        _section('المركبة ومجموعة النقل', [
-          _dataRow('نوع المركبة', _vehicleLabels[vehicle?.vehicleType] ?? vehicle?.vehicleType),
-          _dataRow('الحمولة القصوى', vehicle?.maximumCapacityKg == null ? null : '${vehicle!.maximumCapacityKg} كجم'),
-          _dataRow('السعة الحجمية', vehicle?.volumeM3 == null ? null : '${vehicle!.volumeM3} م³'),
-          if (unit != null) ...[
-            const SizedBox(height: 8),
-            Text(vehicle?.vehicleType == 'TractorWithTrailer' ? 'القاطرة' : 'المركبة', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
-            _dataRow('الماركة والموديل', [unit.manufacturer, unit.model].whereType<String>().where((value) => value.isNotEmpty).join(' ')),
-            _dataRow('سنة الصنع', unit.year?.toString()),
-            _dataRow('رقم اللوحة', unit.plateNumber),
-            _dataRow('رقم الهيكل', unit.chassisNumber),
-            _dataRow('نوع الهيكل', unit.bodyType),
-            _dataRow('حالة التحقق', unit.verificationStatus == null ? null : _unitStatus(unit.verificationStatus!)),
-          ],
-          if (trailer != null) ...[
-            const SizedBox(height: 8),
-            Text('المقطورة', style: AppTypography.cairo(fontWeight: FontWeight.w800)),
-            _dataRow('نوع المقطورة', trailer.trailerType),
-            _dataRow('الماركة والموديل', [trailer.manufacturer, trailer.model].whereType<String>().where((value) => value.isNotEmpty).join(' ')),
-            _dataRow('سنة الصنع', trailer.year?.toString()),
-            _dataRow('رقم اللوحة', trailer.plateNumber),
-            _dataRow('رقم الهيكل', trailer.chassisNumber),
-            _dataRow('نوع الهيكل', trailer.bodyType),
-            _dataRow('حالة التحقق', trailer.verificationStatus == null ? null : _unitStatus(trailer.verificationStatus!)),
-          ],
-          if (vehicle == null) Text('لم تُضف بيانات المركبة بعد.', style: AppTypography.cairo(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: widget.onVerifyVehicle, icon: const Icon(Icons.local_shipping_outlined), label: Text('إدارة بيانات المركبة', style: AppTypography.cairo()))),
-        ]),
+        _buildPolishedSectionCard(
+          icon: Icons.local_shipping_rounded,
+          accentColor: AppColors.success,
+          title: '3. المركبات',
+          statusLabel: vehicleStatus.label,
+          statusColor: vehicleStatus.color,
+          buttonLabel: vehicleStatus.hasData ? 'عرض المركبات' : 'قم بالتوثيق',
+          isPrimaryAction: vehicleStatus.isPrimary,
+          onPressed: widget.onVerifyVehicle,
+          summaryText: vehicleStatus.hasData && totalVehiclesCount > 0
+              ? '$totalVehiclesCount مركبة مسجلة'
+              : null,
+        ),
         const SizedBox(height: 12),
-        _section('المساعدة', [
-          ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.support_agent_outlined, color: AppColors.info), title: Text('الدعم والمساعدة', style: AppTypography.cairo(fontSize: 13, fontWeight: FontWeight.w700)), trailing: const Icon(Icons.chevron_left_rounded), onTap: widget.onSupport),
-        ]),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout_rounded, color: AppColors.errorText), label: Text('تسجيل الخروج', style: AppTypography.cairo(color: AppColors.errorText, fontWeight: FontWeight.w700))),
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppColors.borderLight),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.infoBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.support_agent_rounded,
+                color: AppColors.royalBlue,
+                size: 20,
+              ),
+            ),
+            title: Text(
+              'الدعم والمساعدة',
+              style: AppTypography.cairo(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.navyDark,
+              ),
+            ),
+            trailing: const Icon(
+              Icons.chevron_left_rounded,
+              color: AppColors.textMutedLight,
+            ),
+            onTap: widget.onSupport,
+          ),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: _logout,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.error,
+              side: const BorderSide(color: AppColors.errorBorder),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.logout_rounded),
+            label: Text(
+              'تسجيل الخروج',
+              style: AppTypography.cairo(
+                color: AppColors.error,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  String _unitStatus(String value) => switch (value) {
-        'Approved' => 'معتمد',
-        'Submitted' || 'UnderReview' => 'قيد المراجعة',
-        'Rejected' => 'مرفوض',
-        'ClarificationRequested' => 'يتطلب استكمال بيانات',
-        _ => value,
-      };
+  ({
+    String label,
+    Color color,
+    String actionLabel,
+    bool isPrimary,
+    bool hasData,
+  }) _resolveSectionStatus({
+    required bool isApproved,
+    required bool isSubmitted,
+    required bool isActionRequired,
+  }) {
+    if (isApproved) {
+      return (
+        label: 'معتمدة',
+        color: AppColors.success,
+        actionLabel: 'عرض البيانات',
+        isPrimary: false,
+        hasData: true,
+      );
+    }
+    if (isSubmitted) {
+      return (
+        label: 'قيد المراجعة',
+        color: AppColors.primaryGold,
+        actionLabel: 'عرض البيانات',
+        isPrimary: false,
+        hasData: true,
+      );
+    }
+    if (isActionRequired) {
+      return (
+        label: 'مطلوب تعديل',
+        color: AppColors.error,
+        actionLabel: 'تعديل البيانات',
+        isPrimary: true,
+        hasData: true,
+      );
+    }
+    return (
+      label: 'لم تُرفع بعد',
+      color: AppColors.textMutedLight,
+      actionLabel: 'قم بالتوثيق',
+      isPrimary: true,
+      hasData: false,
+    );
+  }
 
-  Widget _section(String title, List<Widget> children) => Card(
-        elevation: 0,
-        child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(title, style: AppTypography.cairo(fontSize: 15, fontWeight: FontWeight.w800)), const Divider(height: 20), ...children])),
+  Widget _buildPolishedSectionCard({
+    required IconData icon,
+    required Color accentColor,
+    required String title,
+    required String statusLabel,
+    required Color statusColor,
+    required String buttonLabel,
+    required bool isPrimaryAction,
+    required VoidCallback? onPressed,
+    String? summaryText,
+  }) =>
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: statusColor == AppColors.success
+                ? AppColors.success.withValues(alpha: 0.35)
+                : AppColors.borderLight,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, color: accentColor, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: AppTypography.cairo(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navyDark,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: AppTypography.cairo(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor == AppColors.primaryGold
+                          ? const Color(0xFFB45309)
+                          : statusColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (summaryText != null && summaryText.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                summaryText,
+                style: AppTypography.cairo(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMutedLight,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 40,
+              child: isPrimaryAction
+                  ? ElevatedButton(
+                      onPressed: onPressed,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: statusColor == AppColors.error
+                            ? AppColors.error
+                            : AppColors.primaryGold,
+                        foregroundColor: statusColor == AppColors.error
+                            ? Colors.white
+                            : AppColors.navyDark,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        buttonLabel,
+                        style: AppTypography.cairo(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: statusColor == AppColors.error
+                              ? Colors.white
+                              : AppColors.navyDark,
+                        ),
+                      ),
+                    )
+                  : OutlinedButton(
+                      onPressed: onPressed,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.navyDark,
+                        side: const BorderSide(color: AppColors.borderLight),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        buttonLabel,
+                        style: AppTypography.cairo(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navyDark,
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       );
 
-  Widget _dataRow(String title, String? value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(children: [Expanded(child: Text(title, style: AppTypography.cairo(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),), const SizedBox(width: 8), Flexible(child: Text(value?.isNotEmpty == true ? value! : '—', style: AppTypography.cairo(fontSize: 13, fontWeight: FontWeight.w700), textAlign: TextAlign.left))]),
+  Widget _note(String text) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.goldLighter,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          text,
+          style: AppTypography.cairo(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       );
 
-  Widget _note(String text) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: AppColors.goldLighter, borderRadius: BorderRadius.circular(12)), child: Text(text, style: AppTypography.cairo(fontSize: 13, fontWeight: FontWeight.w600)));
-
-  Widget _errorBanner() => Container(margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: AppColors.errorBg, borderRadius: BorderRadius.circular(12)), child: Text(_error!, style: AppTypography.cairo(color: AppColors.errorText)));
+  Widget _errorBanner() => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.errorBg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          _error!,
+          style: AppTypography.cairo(color: AppColors.errorText),
+        ),
+      );
 }

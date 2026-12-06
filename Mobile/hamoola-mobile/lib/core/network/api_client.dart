@@ -51,6 +51,7 @@ class ApiClient {
     final headers = <String, String>{
       ApiConstants.headerAccept: ApiConstants.contentTypeJson,
       ApiConstants.headerContentType: ApiConstants.contentTypeJson,
+      ApiConstants.headerClientChannel: ApiConstants.clientChannelMobile,
     };
 
     if (registrationToken != null && registrationToken.isNotEmpty) {
@@ -198,9 +199,10 @@ class ApiClient {
     }, requiresAuth: requiresAuth);
   }
 
-  /// Uploads binary file via Multipart/form-data
+  /// Uploads binary file via Multipart/form-data (supports POST and PUT)
   Future<dynamic> uploadMultipart(
     String path, {
+    String method = 'POST',
     required String fileField,
     required List<int> fileBytes,
     required String fileName,
@@ -210,9 +212,18 @@ class ApiClient {
     bool requiresAuth = true,
     String? registrationToken,
   }) async {
+    final normalizedMethod = method.toUpperCase();
+    if (normalizedMethod != 'POST' && normalizedMethod != 'PUT') {
+      throw ArgumentError.value(
+        method,
+        'method',
+        'Multipart upload supports only POST and PUT.',
+      );
+    }
+
     return _sendWithRetry(() async {
       final uri = _resolveUri(path);
-      final request = http.MultipartRequest('POST', uri);
+      final request = http.MultipartRequest(normalizedMethod, uri);
 
       final authHeaders = await _buildHeaders(
         extraHeaders: headers,
@@ -227,11 +238,16 @@ class ApiClient {
         request.fields.addAll(fields);
       }
 
+      final parsedContentType = (contentType != null && contentType.trim().isNotEmpty)
+          ? http.MediaType.parse(contentType.trim())
+          : null;
+
       request.files.add(
         http.MultipartFile.fromBytes(
           fileField,
           fileBytes,
           filename: fileName,
+          contentType: parsedContentType,
         ),
       );
 
@@ -280,6 +296,7 @@ class ApiClient {
         headers: {
           ApiConstants.headerAccept: ApiConstants.contentTypeJson,
           ApiConstants.headerContentType: ApiConstants.contentTypeJson,
+          ApiConstants.headerClientChannel: ApiConstants.clientChannelMobile,
         },
         body: jsonEncode({'refreshToken': refreshToken}),
       );
@@ -362,15 +379,19 @@ class ApiClient {
     List<String>? errors;
 
     if (jsonBody is Map<String, dynamic>) {
-      code = jsonBody['code']?.toString() ??
-          jsonBody['lastErrorCode']?.toString() ??
-          'Error_$statusCode';
-      message = jsonBody['message']?.toString() ??
-          jsonBody['lastErrorMessage']?.toString() ??
-          message;
       if (jsonBody['errors'] is List) {
         errors = (jsonBody['errors'] as List).map((e) => e.toString()).toList();
       }
+      final rawCode = jsonBody['code']?.toString() ??
+          jsonBody['lastErrorCode']?.toString() ??
+          jsonBody['errorCode']?.toString() ??
+          (errors != null && errors.isNotEmpty ? errors.first : null);
+      code = (rawCode != null && rawCode.trim().isNotEmpty)
+          ? rawCode.trim()
+          : 'Error_$statusCode';
+      message = jsonBody['message']?.toString() ??
+          jsonBody['lastErrorMessage']?.toString() ??
+          message;
     }
 
     switch (statusCode) {

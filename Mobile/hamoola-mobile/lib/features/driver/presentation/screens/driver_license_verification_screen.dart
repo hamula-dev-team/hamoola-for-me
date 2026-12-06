@@ -1,27 +1,58 @@
-import 'dart:io';
-
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:flutter_application/core/network/api_exceptions.dart';
+import 'package:flutter_application/core/theme/app_colors.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
+import 'package:flutter_application/core/utils/error_localizer.dart';
+import 'package:flutter_application/core/utils/form_validation_controller.dart';
+import 'package:flutter_application/core/utils/safe_media_picker.dart';
+import 'package:flutter_application/core/widgets/centered_error_overlay.dart';
+import 'package:flutter_application/features/auth/data/models/profile_dtos.dart';
+import 'package:flutter_application/features/driver/data/models/driver_license_draft_dtos.dart';
+import 'package:flutter_application/features/driver/data/models/driver_verification_enums.dart';
+import 'package:flutter_application/features/driver/data/repositories/driver_license_repository.dart';
+import 'package:flutter_application/features/driver/presentation/widgets/document_upload_card.dart';
+import 'package:flutter_application/features/driver/presentation/widgets/draft_status_banner.dart';
+import 'package:flutter_application/features/driver/presentation/widgets/protected_document_preview_sheet.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/network/api_exceptions.dart';
-import '../../../../core/responsive/breakpoints.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_dimensions.dart';
-import '../../../auth/data/models/profile_dtos.dart';
-import '../../../auth/data/repositories/profile_repository.dart';
-import '../../../auth/presentation/widgets/clarification_banner_widget.dart';
+class PickedLicenseImage {
+  final String fileName;
+  final Uint8List bytes;
+  final String contentType;
 
-/// Driver license profile step backed by the encrypted revisioned draft and API.
+  const PickedLicenseImage({
+    required this.fileName,
+    required this.bytes,
+    required this.contentType,
+  });
+}
+
+typedef DriverLicenseImagePicker = Future<PickedLicenseImage?> Function(
+  ImageSource source,
+);
+
+/// Driver License Verification Screen backed strictly by [DriverLicenseRepository].
+/// - 5 structured fields: licenseNumber, licenseType, issueDate, expiryDate (+5y), issuingAuthority
+/// - 2 image-only documents: LicenseFrontImage, LicenseBackImage (JPG/JPEG/PNG up to 15 MiB)
+/// - Full PendingUploadOperations, ActionRequired (RejectionReasonSummary + doc RejectionReason),
+///   Frozen (preview-only, NO resume button), and Approved (read-only OfficialLicense).
 class DriverLicenseVerificationScreen extends StatefulWidget {
   final VoidCallback? onBack;
-  final VoidCallback? onNext; // Proceed to vehicle verification
+  final VoidCallback? onNext;
+  final VoidCallback? onSkip;
+  final bool isolated;
+  final DriverLicenseRepository? repository;
+  final DriverLicenseImagePicker? imagePicker;
 
   const DriverLicenseVerificationScreen({
     super.key,
     this.onBack,
     this.onNext,
+    this.onSkip,
+    this.isolated = false,
+    this.repository,
+    this.imagePicker,
   });
 
   @override
@@ -31,31 +62,37 @@ class DriverLicenseVerificationScreen extends StatefulWidget {
 
 class _DriverLicenseVerificationScreenState
     extends State<DriverLicenseVerificationScreen> {
-  final _formKey = GlobalKey<FormState>();
+  static const int _maxFileSizeBytes = 15 * 1024 * 1024;
+  static const List<String> _allowedExtensions = ['jpg', 'jpeg', 'png'];
 
-  final TextEditingController _licenseNumberController = TextEditingController();
-  final TextEditingController _licenseIssuerController = TextEditingController();
-  final TextEditingController _licenseIssueDateController = TextEditingController();
-  final TextEditingController _licenseExpiryDateController = TextEditingController();
+  final _validation = FormValidationController();
+  GlobalKey<FormState> get _formKey => _validation.formKey;
+  final _licenseNumberController = TextEditingController();
+  final _issuingAuthorityController = TextEditingController();
+  final _issueDateController = TextEditingController();
+  final _expiryDateController = TextEditingController();
 
-  String? _licenseType;
-  String? _licenseStatus;
-  final List<String> _licenseTypes = [
-    'نقل ثقيل',
-    'مركبات أشغال عامة',
-  ];
-  final List<String> _licenseStatuses = ['سارية', 'منتهية', 'موقوفة', 'مسحوبة'];
-
-  String? _frontLicensePath;
-  String? _backLicensePath;
-  String? _frontDocumentId;
-  String? _backDocumentId;
-  ProfileDraftDto? _draft;
-  ProfileVerificationStatusDto? _verification;
+  DriverLicenseType? _licenseType;
+  DriverLicenseDraftViewDto? _draft;
   bool _isLoading = true;
   bool _isSaving = false;
-  bool _canEdit = true;
-  String? _error;
+  bool _isSubmitting = false;
+  final Set<String> _busyDocTypes = <String>{};
+  final Map<String, String?> _docErrors = <String, String?>{};
+  String? _loadError;
+  String? _validationError;
+  String? _infoMessage;
+
+  DriverLicenseRepository get _repo =>
+      widget.repository ?? DriverLicenseRepository.instance;
+
+  bool get _isFrozen => _draft?.isFrozen == true;
+  bool get _isSubmittedOrUnderReview => _draft?.isSubmitted == true;
+  bool get _isApproved =>
+      _draft?.isApproved == true ||
+      _draft?.officialLicense?.isDriverLicenseApproved == true;
+  bool get _isReadOnly =>
+      _isFrozen || _isSubmittedOrUnderReview || _isApproved;
 
   @override
   void initState() {
@@ -63,984 +100,965 @@ class _DriverLicenseVerificationScreenState
     _loadDraft();
   }
 
-  Future<void> _loadDraft() async {
-    try {
-      final draft = await ProfileRepository.instance.getMyDraft(forceRefresh: true);
-      final verification = await ProfileRepository.instance.getVerificationStatus();
-      if (!mounted) return;
-      final license = draft.driverLicenseData;
-      final clarifyTargets = <String>[...verification.targetedFields, ...verification.targetedDocuments]
-          .map((value) => value.toLowerCase())
-          .toList();
-      final targetsLicense = clarifyTargets.any((value) =>
-          value.contains('license') || value.contains('driverlicensedata') || value.contains('driver_license'));
-      setState(() {
-        _draft = draft;
-        _verification = verification;
-        _licenseNumberController.text = license?.licenseNumber ?? '';
-        _licenseIssuerController.text = license?.issuingAuthority ?? '';
-        _licenseIssueDateController.text = license?.issueDate ?? '';
-        _licenseExpiryDateController.text = license?.expiryDate ?? '';
-        _licenseType = license?.licenseType ?? license?.category;
-        _licenseStatus = license?.licenseStatus;
-        _frontDocumentId = license?.frontDocumentId;
-        _backDocumentId = license?.backDocumentId;
-        _frontLicensePath = _frontDocumentId == null ? null : 'document:$_frontDocumentId';
-        _backLicensePath = _backDocumentId == null ? null : 'document:$_backDocumentId';
-        _canEdit = verification.canEdit &&
-            (verification.status != 'ClarificationRequested' || targetsLicense);
-        _isLoading = false;
-        _error = null;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _error = 'تعذر تحميل بيانات الرخصة. تحقق من تسجيل الدخول والاتصال ثم أعد المحاولة.';
-      });
-    }
-  }
-
   @override
   void dispose() {
     _licenseNumberController.dispose();
-    _licenseIssuerController.dispose();
-    _licenseIssueDateController.dispose();
-    _licenseExpiryDateController.dispose();
+    _issuingAuthorityController.dispose();
+    _issueDateController.dispose();
+    _expiryDateController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickDate(TextEditingController controller) async {
-    if (!_canEdit) return;
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2045),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primaryGold,
-              onPrimary: Colors.white,
-              onSurface: AppColors.navyDark,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null) {
+  Future<void> _loadDraft() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final draft = await _repo.getDraft(forceRefresh: true);
+      if (!mounted) return;
+      _applyDraft(draft);
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
-        controller.text =
-            '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        _isLoading = false;
+        _loadError = e is ApiException
+            ? e.message
+            : 'تعذر تحميل بيانات رخصة القيادة. تحقق من الاتصال وأعد المحاولة.';
       });
     }
   }
 
-  void _handlePhotoUploadOrChange(String target) {
-    if (!_canEdit || _isLoading || _isSaving) return;
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: 20.0,
-              horizontal: 24.0,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'اختيار صورة رخصة القيادة',
-                  style: AppTypography.cairo(
-                    fontSize: 16.0,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 16.0),
-                ListTile(
-                  leading: const Icon(
-                    Icons.camera_alt_rounded,
-                    color: AppColors.primaryGold,
-                  ),
-                  title: Text(
-                    'التقاط بالكاميرا الآن',
-                    style: AppTypography.cairo(fontWeight: FontWeight.w600),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _pickAndUploadPhoto(target, ImageSource.camera);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(
-                    Icons.photo_library_rounded,
-                    color: AppColors.navyLight,
-                  ),
-                  title: Text(
-                    'اختيار من ألبوم الصور',
-                    style: AppTypography.cairo(fontWeight: FontWeight.w600),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _pickAndUploadPhoto(target, ImageSource.gallery);
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  void _applyDraft(DriverLicenseDraftViewDto draft) {
+    final official = draft.officialLicense;
+    final useOfficial =
+        draft.isApproved && official != null && official.isDriverLicenseApproved;
 
-  Future<void> _pickAndUploadPhoto(String target, ImageSource source) async {
-    try {
-      final file = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 85,
-      );
-      if (file == null) return;
-      final fileName = file.name.trim().isEmpty
-          ? 'license_$target.jpg'
-          : file.name;
-      final document = await ProfileRepository.instance.uploadDocument(
-        documentType: target == 'front' ? 'DriverLicenseFront' : 'DriverLicenseBack',
-        fileBytes: await file.readAsBytes(),
-        fileName: fileName,
-      );
-      if (!mounted) return;
-      if (target == 'front') {
-        _frontDocumentId = document.id;
-        _frontLicensePath = file.path;
-      } else {
-        _backDocumentId = document.id;
-        _backLicensePath = file.path;
-      }
-      await _persistDraft(navigateToVehicle: false);
-    } on PlatformException {
-      if (!mounted) return;
-      setState(
-        () => _error =
-            'تعذر فتح الكاميرا أو معرض الصور. يرجى منح الإذن من إعدادات الجهاز.',
-      );
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _error = 'تعذر رفع صورة الرخصة. أعد المحاولة.');
-    }
-  }
+    _licenseNumberController.text =
+        (useOfficial ? official.driverLicenseNumber : draft.licenseNumber) ??
+            draft.licenseNumber ??
+            '';
+    _issuingAuthorityController.text =
+        (useOfficial ? official.issuingAuthority : draft.issuingAuthority) ??
+            draft.issuingAuthority ??
+            '';
+    _issueDateController.text =
+        (useOfficial ? official.issueDate : draft.issueDate) ??
+            draft.issueDate ??
+            '';
+    _expiryDateController.text =
+        (useOfficial ? official.expiryDate : draft.expiryDate) ??
+            draft.expiryDate ??
+            '';
+    _licenseType = useOfficial
+        ? (DriverLicenseType.tryParse(official.licenseType) ??
+            draft.licenseType)
+        : draft.licenseType;
 
-  DriverLicenseDataDto _licenseFromForm() => DriverLicenseDataDto(
-        licenseNumber: _licenseNumberController.text.trim(),
-        licenseType: _licenseType,
-        licenseStatus: _licenseStatus,
-        issuingAuthority: _licenseIssuerController.text.trim(),
-        issueDate: _licenseIssueDateController.text.trim(),
-        expiryDate: _licenseExpiryDateController.text.trim(),
-        frontDocumentId: _frontDocumentId,
-        backDocumentId: _backDocumentId,
-      );
-
-  Future<void> _handleContinue() async {
-    if (!_canEdit) {
-      widget.onNext?.call();
-      return;
-    }
-    if (!_formKey.currentState!.validate()) return;
-    if (!_licenseTypes.contains(_licenseType) ||
-        !_licenseStatuses.contains(_licenseStatus)) {
-      setState(() => _error = 'اختر نوع الرخصة وحالتها.');
-      return;
-    }
-    final issueDate = DateTime.tryParse(_licenseIssueDateController.text.trim());
-    final expiryDate = DateTime.tryParse(_licenseExpiryDateController.text.trim());
-    if (issueDate == null || expiryDate == null) {
-      setState(() => _error = 'أدخل تاريخي إصدار وانتهاء الرخصة بالتقويم الميلادي.');
-      return;
-    }
-    if (expiryDate.isBefore(issueDate)) {
-      setState(() => _error = 'تاريخ انتهاء الرخصة يجب أن يأتي بعد تاريخ إصدارها.');
-      return;
-    }
-    if (_frontDocumentId == null || _backDocumentId == null) {
-      setState(() => _error = 'أرفق وجهي رخصة القيادة قبل المتابعة.');
-      return;
-    }
-    await _persistDraft(navigateToVehicle: true);
-  }
-
-  Future<void> _persistDraft({required bool navigateToVehicle}) async {
-    final base = _draft;
-    if (base == null || !_canEdit) return;
-    setState(() {
-      _isSaving = true;
-      _error = null;
-    });
-    try {
-      final updated = base.copyWith(driverLicenseData: _licenseFromForm());
-      var outcome = await ProfileRepository.instance.saveDraft(updated);
-      if (outcome.state == ProfileDraftSaveState.conflict) {
-        final keepLocal = await _showConflictChoice();
-        if (!mounted || keepLocal == null) return;
-        if (!keepLocal) {
-          final latest = outcome.latestServerDraft ??
-              await ProfileRepository.instance.reloadLatestDraft();
-          _applyDraft(latest);
-          return;
-        }
-        final rebased = await ProfileRepository.instance.keepLocalDraft();
-        outcome = await ProfileRepository.instance.saveDraft(
-          updated.copyWith(revision: rebased.revision),
-        );
-      }
-      if (outcome.state != ProfileDraftSaveState.synced) {
-        setState(() => _error = 'حُفظت المسودة المشفرة على هذا الجهاز، لكن تعذرت مزامنتها. أعد المحاولة قبل المتابعة.');
-        return;
-      }
-      if (!mounted) return;
-      _applyDraft(outcome.draft);
-      if (navigateToVehicle) widget.onNext?.call();
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'تعذر حفظ بيانات الرخصة على الخادم. أعد المحاولة.');
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  Future<bool?> _showConflictChoice() => showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('تغيّرت المسودة على الخادم'),
-          content: const Text('يمكنك تحميل آخر نسخة أو الاحتفاظ بتعديلاتك وإعادة حفظها فوق الإصدار الأحدث.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('تحميل الأحدث')),
-            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('الاحتفاظ بتعديلاتي')),
-          ],
-        ),
-      );
-
-  void _applyDraft(ProfileDraftDto draft) {
-    final license = draft.driverLicenseData;
     setState(() {
       _draft = draft;
-      _licenseNumberController.text = license?.licenseNumber ?? '';
-      _licenseIssuerController.text = license?.issuingAuthority ?? '';
-      _licenseIssueDateController.text = license?.issueDate ?? '';
-      _licenseExpiryDateController.text = license?.expiryDate ?? '';
-      _licenseType = license?.licenseType ?? license?.category;
-      _licenseStatus = license?.licenseStatus;
-      _frontDocumentId = license?.frontDocumentId;
-      _backDocumentId = license?.backDocumentId;
-      _frontLicensePath = _frontDocumentId == null ? null : 'document:$_frontDocumentId';
-      _backLicensePath = _backDocumentId == null ? null : 'document:$_backDocumentId';
+      _isLoading = false;
+      _loadError = null;
     });
   }
 
-  Future<void> _removeLicenseDocument(String side) async {
-    final documentId = side == 'front' ? _frontDocumentId : _backDocumentId;
-    if (documentId == null || !_canEdit) return;
-    final previous = side == 'front' ? _frontDocumentId : _backDocumentId;
-    if (side == 'front') {
-      _frontDocumentId = null;
-    } else {
-      _backDocumentId = null;
-    }
-    await _persistDraft(navigateToVehicle: false);
-    if (_error != null) {
-      if (side == 'front') {
-        _frontDocumentId = previous;
-      } else {
-        _backDocumentId = previous;
+  ProfileDocumentDto? _findDoc(String docType) {
+    final docs = _draft?.documents ?? const [];
+    for (final d in docs) {
+      if (d.documentType.toLowerCase() == docType.toLowerCase()) {
+        return d;
       }
+    }
+    return null;
+  }
+
+  PendingDocumentUploadOperationDto? _findPendingOp(String docType) {
+    final ops = _draft?.pendingUploadOperations ?? const [];
+    for (final op in ops) {
+      if (op.documentType.toLowerCase() == docType.toLowerCase()) {
+        return op;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _pickIssueDate() async {
+    if (_isReadOnly) return;
+    final parsed = DateTime.tryParse(_issueDateController.text.trim());
+    final initial = parsed ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1980),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked == null || !mounted) return;
+    final expiry = DateTime(picked.year + 5, picked.month, picked.day);
+    setState(() {
+      _issueDateController.text = _formatDate(picked);
+      _expiryDateController.text = _formatDate(expiry);
+      _validationError = null;
+    });
+  }
+
+  Future<void> _pickExpiryDate() async {
+    if (_isReadOnly) return;
+    final parsed = DateTime.tryParse(_expiryDateController.text.trim());
+    final initial = parsed ?? DateTime.now().add(const Duration(days: 365 * 5));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1985),
+      lastDate: DateTime(2060),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _expiryDateController.text = _formatDate(picked);
+      _validationError = null;
+    });
+  }
+
+  String _formatDate(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-'
+      '${dt.month.toString().padLeft(2, '0')}-'
+      '${dt.day.toString().padLeft(2, '0')}';
+
+  String? _validateFiveYearRule() {
+    final issueStr = _issueDateController.text.trim();
+    final expiryStr = _expiryDateController.text.trim();
+    if (issueStr.isEmpty || expiryStr.isEmpty) {
+      return 'يرجى تحديد تاريخ الإصدار وتاريخ الانتهاء.';
+    }
+    final issue = DateTime.tryParse(issueStr);
+    final expiry = DateTime.tryParse(expiryStr);
+    if (issue == null || expiry == null) {
+      return 'صيغة التاريخ غير صحيحة (yyyy-MM-dd).';
+    }
+    final expectedExpiry = DateTime(issue.year + 5, issue.month, issue.day);
+    if (expiry.year != expectedExpiry.year ||
+        expiry.month != expectedExpiry.month ||
+        expiry.day != expectedExpiry.day) {
+      return 'يجب أن يكون تاريخ الانتهاء بعد تاريخ الإصدار بـ 5 سنوات بالضبط (${_formatDate(expectedExpiry)}).';
+    }
+    return null;
+  }
+
+  Future<bool> _saveDraft({bool showMessage = false}) async {
+    final draft = _draft;
+    if (draft == null || _isReadOnly) return false;
+    setState(() {
+      _isSaving = true;
+      _validationError = null;
+      _infoMessage = null;
+    });
+    try {
+      final updated = await _repo.saveDraft(
+        UpdateDriverLicenseDraftRequestDto(
+          expectedEditVersion: draft.editVersion,
+          licenseNumber: _nullIfEmpty(_licenseNumberController.text),
+          licenseType: _licenseType,
+          issueDate: _nullIfEmpty(_issueDateController.text),
+          expiryDate: _nullIfEmpty(_expiryDateController.text),
+          issuingAuthority: _nullIfEmpty(_issuingAuthorityController.text),
+        ),
+      );
+      if (!mounted) return false;
+      _applyDraft(updated);
+      if (showMessage) {
+        setState(() {
+          _isSaving = false;
+          _infoMessage = 'تم حفظ بيانات رخصة القيادة بنجاح.';
+        });
+      } else {
+        setState(() => _isSaving = false);
+      }
+      return true;
+    } on ApiException catch (e) {
+      if (!mounted) return false;
+      _handleDraftApiError(e);
+      setState(() => _isSaving = false);
+      return false;
+    } catch (_) {
+      if (!mounted) return false;
+      setState(() {
+        _isSaving = false;
+        _validationError = 'تعذر حفظ بيانات الرخصة. تحقق من الاتصال وأعد المحاولة.';
+      });
+      return false;
+    }
+  }
+
+  Future<void> _uploadOrReplaceDocument(String docType) async {
+    final draft = _draft;
+    if (draft == null || _isReadOnly) return;
+
+    final picked = await _pickImage();
+    if (picked == null || !mounted) return;
+
+    final validationMsg = _validateImageFile(picked.fileName, picked.bytes);
+    if (validationMsg != null) {
+      setState(() => _docErrors[docType] = validationMsg);
       return;
     }
+
+    setState(() {
+      _busyDocTypes.add(docType);
+      _docErrors[docType] = null;
+      _validationError = null;
+    });
+
     try {
-      await ProfileRepository.instance.deleteDocument(documentId);
+      final existing = _findDoc(docType);
+      final result = await _repo.uploadOrReplaceDocument(
+        documentType: docType,
+        fileBytes: picked.bytes,
+        fileName: picked.fileName,
+        contentType: picked.contentType,
+        expectedEditVersion: draft.editVersion,
+        existingDocumentId: existing?.id,
+      );
+      if (!mounted) return;
+      _applyDraft(result.latestDraft);
+      setState(() {
+        _busyDocTypes.remove(docType);
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _handleDraftApiError(e);
+      // Even on 500 STORAGE_PROMOTION_FAILED, refresh draft to see PendingUploadOperations
+      try {
+        final refreshed = await _repo.getDraft(forceRefresh: true);
+        if (mounted) _applyDraft(refreshed);
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
-        if (side == 'front') {
-          _frontLicensePath = null;
-        } else {
-          _backLicensePath = null;
-        }
+        _busyDocTypes.remove(docType);
+        _docErrors[docType] = e.message;
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'تعذر حذف صورة الرخصة. أعد المحاولة.');
+      if (!mounted) return;
+      setState(() {
+        _busyDocTypes.remove(docType);
+        _docErrors[docType] = 'تعذر رفع الوثيقة. يرجى التحقق من الاتصال والمحاولة.';
+      });
     }
+  }
+
+  Future<void> _deleteDocument(String docType, ProfileDocumentDto doc) async {
+    final draft = _draft;
+    if (draft == null || _isReadOnly) return;
+
+    setState(() {
+      _busyDocTypes.add(docType);
+      _docErrors[docType] = null;
+    });
+    try {
+      final refreshed = await _repo.deleteDocument(
+        documentId: doc.id,
+        expectedEditVersion: draft.editVersion,
+      );
+      if (!mounted) return;
+      _applyDraft(refreshed);
+      setState(() => _busyDocTypes.remove(docType));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _handleDraftApiError(e);
+      setState(() {
+        _busyDocTypes.remove(docType);
+        _docErrors[docType] = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busyDocTypes.remove(docType);
+        _docErrors[docType] = 'تعذر حذف الوثيقة.';
+      });
+    }
+  }
+
+  Future<void> _previewDocument(String title, ProfileDocumentDto doc) async {
+    await ProtectedDocumentPreviewSheet.show(
+      context,
+      title: title,
+      fileName: doc.fileName,
+      mimeType: doc.mimeType,
+      fetchBytes: () async {
+        final response = await _repo.streamDocument(doc.id);
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw ApiException(
+            statusCode: response.statusCode,
+            code: 'DOCUMENT_STREAM_ERROR',
+            message: 'تعذر جلب الوثيقة (${response.statusCode})',
+          );
+        }
+        return response.bodyBytes;
+      },
+    );
+  }
+
+  Future<PickedLicenseImage?> _pickImage() async {
+    if (widget.imagePicker != null) {
+      return widget.imagePicker!(ImageSource.gallery);
+    }
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('اختيار من المعرض'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('التقاط بالكاميرا'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null) return null;
+
+    try {
+      final picked = await SafeMediaPicker.pickImage(source);
+      if (picked == null) return null;
+      return PickedLicenseImage(
+        fileName: picked.fileName,
+        bytes: picked.bytes,
+        contentType: picked.contentType,
+      );
+    } on SafeMediaPickException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _validateImageFile(String fileName, Uint8List bytes) {
+    final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : '';
+    if (!_allowedExtensions.contains(ext)) {
+      return 'يُسمح بصور JPG أو JPEG أو PNG فقط لصور رخصة القيادة.';
+    }
+    if (bytes.isEmpty) {
+      return 'الملف المختار فارغ.';
+    }
+    if (bytes.lengthInBytes > _maxFileSizeBytes) {
+      return 'حجم الصورة يتجاوز الحد المسموح (15 ميجابايت).';
+    }
+    return null;
+  }
+
+  bool _highlightMissing = false;
+
+  Future<void> _submitLicense() async {
+    if (_isReadOnly) return;
+    final formValid = _validation.validateOnSubmit();
+    final fiveYearError = _validateFiveYearRule();
+    if (!formValid || _licenseType == null) {
+      setState(() => _highlightMissing = true);
+      CenteredErrorOverlay.showMissingFields(context);
+      return;
+    }
+    if (fiveYearError != null) {
+      setState(() => _highlightMissing = true);
+      CenteredErrorOverlay.show(context, fiveYearError);
+      return;
+    }
+
+    final saved = await _saveDraft();
+    if (!saved || !mounted) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _validationError = null;
+    });
+
+    try {
+      final readiness = await _repo.getReadiness();
+      if (!mounted) return;
+      if (!readiness.isReady) {
+        setState(() {
+          _isSubmitting = false;
+          _highlightMissing = true;
+        });
+        if (readiness.missingFields.isNotEmpty ||
+            readiness.missingDocuments.isNotEmpty) {
+          CenteredErrorOverlay.showMissingFields(context);
+        } else {
+          CenteredErrorOverlay.show(
+            context,
+            _formatReadinessErrors(readiness),
+          );
+        }
+        return;
+      }
+
+      setState(() => _isSubmitting = false);
+      final confirmed = await _showConfirmSubmitDialog();
+      if (confirmed != true || !mounted) return;
+
+      setState(() => _isSubmitting = true);
+      final latestEditVersion = _draft?.editVersion ?? 1;
+      await _repo.submitDraft(expectedEditVersion: latestEditVersion);
+      if (!mounted) return;
+
+      if (!widget.isolated && widget.onNext != null) {
+        setState(() => _isSubmitting = false);
+        widget.onNext!.call();
+        return;
+      }
+      if (widget.isolated) {
+        setState(() => _isSubmitting = false);
+        if (widget.onBack != null) {
+          widget.onBack!.call();
+        } else {
+          Navigator.of(context).maybePop();
+        }
+        return;
+      }
+
+      await _loadDraft();
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _infoMessage = 'تم إرسال رخصة القيادة للمراجعة الإدارية بنجاح.';
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _handleDraftApiError(e);
+      setState(() => _isSubmitting = false);
+      CenteredErrorOverlay.show(context, e.message, code: e.code);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      CenteredErrorOverlay.show(context, 'تعذر إرسال رخصة القيادة. أعد المحاولة.');
+    }
+  }
+
+  Future<bool?> _showConfirmSubmitDialog() {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text(
+            'تأكيد إرسال رخصة القيادة',
+            style: AppTypography.cairo(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navyDark,
+            ),
+          ),
+          content: Text(
+            'سيتم إرسال بيانات رخصة القيادة وصورتي الرخصة للمراجعة الإدارية، ولن تتمكن من تعديلها أثناء المراجعة.',
+            style: AppTypography.cairo(fontSize: 13.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('مراجعة'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGold,
+                foregroundColor: AppColors.navyDark,
+              ),
+              child: const Text('تأكيد وإرسال'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatReadinessErrors(DriverLicenseReadinessDto readiness) {
+    if (readiness.rejectedDocumentsToReplace.isNotEmpty) {
+      final labels = readiness.rejectedDocumentsToReplace
+          .map(ErrorLocalizer.labelFor)
+          .join('، ');
+      return 'يجب استبدال الوثائق المرفوضة أولاً: $labels';
+    }
+    if (readiness.missingFields.isNotEmpty ||
+        readiness.missingDocuments.isNotEmpty) {
+      return ErrorLocalizer.missingRequiredFieldsMessage;
+    }
+    return 'بيانات الرخصة غير جاهزة للإرسال بعد.';
+  }
+
+  void _handleDraftApiError(ApiException e) {
+    if (e.code == 'DRAFT_APPROVED') {
+      _draft = _draft?.copyWith(draftStatus: 'Approved');
+    } else if (e.code == 'DRAFT_FROZEN') {
+      _draft = _draft?.copyWith(draftStatus: 'Frozen');
+    } else if (e.code == 'ALREADY_SUBMITTED' ||
+        e.code == 'ACTIVE_REQUEST_EXISTS' ||
+        e.code == 'DRAFT_LOCKED') {
+      _draft = _draft?.copyWith(draftStatus: 'Submitted');
+    }
+    _validationError = e.message;
+  }
+
+  String? _nullIfEmpty(String value) {
+    final t = value.trim();
+    return t.isEmpty ? null : t;
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: isDark
-            ? AppColors.navyDark
-            : AppColors.backgroundLight,
+        backgroundColor: AppColors.backgroundLight,
         appBar: AppBar(
-          backgroundColor: isDark ? AppColors.navyDark : Colors.white,
-          elevation: 0.5,
-          leading: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: InkWell(
-              onTap: widget.onBack ?? () => Navigator.maybePop(context),
-              borderRadius: BorderRadius.circular(10.0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.navyMedium
-                      : AppColors.statusNeutralBg,
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
-                child: Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: isDark ? AppColors.textWhite : AppColors.navyDark,
-                  size: 16.0,
-                ),
-              ),
-            ),
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: AppColors.navyDark),
+            onPressed: () {
+              if (widget.onBack != null) {
+                widget.onBack!();
+              } else {
+                Navigator.of(context).maybePop();
+              }
+            },
           ),
           title: Text(
-            'بيانات السائق والرخصة',
+            'توثيق رخصة القيادة',
             style: AppTypography.cairo(
-              fontSize: 18.0,
+              fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.textWhite : AppColors.navyDark,
+              color: AppColors.navyDark,
             ),
           ),
-          centerTitle: true,
-        ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppBreakpoints.compactMax,
+          actions: [
+            if (!_isLoading)
+              IconButton(
+                tooltip: 'تحديث',
+                onPressed: _loadDraft,
+                icon: const Icon(Icons.refresh_rounded, color: AppColors.navyDark),
               ),
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _draft == null
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(_error ?? 'تعذر تحميل المسودة.', textAlign: TextAlign.center),
-                              const SizedBox(height: 12),
-                              TextButton(onPressed: _loadDraft, child: const Text('إعادة المحاولة')),
-                            ],
-                          ),
-                        )
-                      : Column(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spaceLg,
-                        vertical: AppDimensions.spaceMd,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_error != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Text(
-                                  _error!,
-                                  style: AppTypography.cairo(color: AppColors.error),
-                                ),
-                              ),
-                            const SizedBox(height: 8.0),
-
-                            if (_verification?.publicNotes != null &&
-                                _verification!.publicNotes!.trim().isNotEmpty)
-                              ClarificationBannerWidget(
-                                publicNotes: _verification!.publicNotes,
-                              ),
-
-                            // 1. Status Pill matching Image 3
-                            _buildStatusPill(),
-                            const SizedBox(height: 22.0),
-
-                            // 2. Field: رقم رخصة القيادة
-                            _buildFieldCard(
-                              label: 'رقم رخصة القيادة',
-                              controller: _licenseNumberController,
-                              icon: Icons.badge_outlined,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 16.0),
-
-                            // 3. Dropdown: نوع / فئة الرخصة
-                            _buildCategoryDropdown(isDark),
-                            const SizedBox(height: 16.0),
-
-                            _buildStatusDropdown(),
-                            const SizedBox(height: 16.0),
-
-                            // 4. Field: جهة إصدار الرخصة
-                            _buildFieldCard(
-                              label: 'جهة إصدار الرخصة',
-                              controller: _licenseIssuerController,
-                              icon: Icons.account_balance_outlined,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 16.0),
-
-                            // 5. Field: تاريخ إصدار الرخصة (DatePicker)
-                            _buildDateFieldCard(
-                              label: 'تاريخ إصدار الرخصة',
-                              controller: _licenseIssueDateController,
-                              icon: Icons.calendar_today_outlined,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 16.0),
-
-                            // 6. Field: تاريخ انتهاء الرخصة (DatePicker)
-                            _buildDateFieldCard(
-                              label: 'تاريخ انتهاء الرخصة',
-                              controller: _licenseExpiryDateController,
-                              icon: Icons.calendar_month_outlined,
-                              isDark: isDark,
-                            ),
-                            const SizedBox(height: 24.0),
-
-                            // 7. Documents Section matching Image 4
-                            _buildLicenseDocumentsSection(isDark),
-                            const SizedBox(height: 24.0),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Sticky Bottom Actions matching Screenshot
-                  _buildBottomActions(isDark),
-                ],
-              ),
-            ),
-          ),
+          ],
         ),
+        body: _buildBody(),
       ),
     );
   }
 
-  Widget _buildStatusPill() {
-    return Column(
-      children: [
-        Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 8.0,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.goldLighter,
-              borderRadius: BorderRadius.circular(20.0),
-              border: Border.all(color: AppColors.goldBorder),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.badge_outlined,
-                  color: AppColors.primaryGold,
-                  size: 18.0,
-                ),
-                const SizedBox(width: 8.0),
-                Flexible(
-                  child: Text(
-                    'بيانات رخصة القيادة',
-                    style: AppTypography.cairo(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.brandOrangeText,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8.0),
-        Text(
-          'أدخل بيانات رخصة القيادة للتحقق من أهليتك لتقديم خدمة النقل في حمولة.',
-          style: AppTypography.cairo(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFieldCard({
-    required String label,
-    required TextEditingController controller,
-    required IconData icon,
-    required bool isDark,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.navyMedium : Colors.white,
-            borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.15)
-                  : AppColors.borderLightInput,
-              width: 1.1,
-            ),
-          ),
-          child: Row(
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_loadError != null && _draft == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: TextFormField(
-                  controller: controller,
-                  enabled: _canEdit,
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'هذا الحقل مطلوب'
-                      : null,
-                  style: AppTypography.cairo(
-                    fontSize: 14.0,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textWhite : AppColors.navyDark,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 8.0),
-                  ),
-                ),
+              Icon(Icons.cloud_off_rounded, size: 48, color: AppColors.error),
+              const SizedBox(height: 12),
+              Text(
+                _loadError!,
+                textAlign: TextAlign.center,
+                style: AppTypography.cairo(fontSize: 14),
               ),
-              const SizedBox(width: 10.0),
-              Icon(icon, color: null, size: 20.0),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: _loadDraft,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('إعادة المحاولة'),
+              ),
             ],
           ),
         ),
-        Positioned(
-          top: -8.0,
-          right: 14.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0),
-            color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-            child: Text(
-              label,
-              style: AppTypography.cairo(
-                fontSize: 11.0,
-                fontWeight: FontWeight.w700,
-                color: isDark
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : AppColors.navyDark,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+      );
+    }
 
-  Widget _buildDateFieldCard({
-    required String label,
-    required TextEditingController controller,
-    required IconData icon,
-    required bool isDark,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        InkWell(
-          onTap: () => _pickDate(controller),
-          borderRadius: BorderRadius.circular(14.0),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14.0,
-              vertical: 12.0,
-            ),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.navyMedium : Colors.white,
-              borderRadius: BorderRadius.circular(14.0),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.15)
-                    : AppColors.borderLightInput,
-                width: 1.1,
+    final draft = _draft!;
+    final frontDoc = _findDoc(DriverLicenseDocumentTypes.licenseFrontImage);
+    final backDoc = _findDoc(DriverLicenseDocumentTypes.licenseBackImage);
+    final frontPending =
+        _findPendingOp(DriverLicenseDocumentTypes.licenseFrontImage);
+    final backPending =
+        _findPendingOp(DriverLicenseDocumentTypes.licenseBackImage);
+
+    return Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          DraftStatusBanner(
+            draftStatus: draft.draftStatus,
+            rejectionReasonSummary: draft.rejectionReasonSummary,
+            supportsResume: false,
+          ),
+          if (draft.draftStatus != 'Draft') const SizedBox(height: 12),
+          if (_validationError != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFCA5A5)),
+              ),
+              child: Text(
+                _validationError!,
+                style: AppTypography.cairo(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.error,
+                ),
               ),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    controller.text,
-                    style: AppTypography.cairo(
-                      fontSize: 14.0,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? AppColors.textWhite : AppColors.navyDark,
+            const SizedBox(height: 12),
+          ],
+          if (_infoMessage != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF6EE7B7)),
+              ),
+              child: Text(
+                _infoMessage!,
+                style: AppTypography.cairo(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.success,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _buildSectionCard(
+            title: 'بيانات رخصة القيادة',
+            children: [
+              TextFormField(
+                key: _validation.fieldKey<String>('licenseNumber'),
+                controller: _licenseNumberController,
+                enabled: !_isReadOnly,
+                onTap: () => _validation.clearErrorOnTap('licenseNumber'),
+                decoration: const InputDecoration(
+                  labelText: 'رقم الرخصة *',
+                  border: OutlineInputBorder(),
+                ),
+                validator: _validation.wrap<String>(
+                  'licenseNumber',
+                  (v) => (v == null || v.trim().isEmpty)
+                      ? 'رقم الرخصة مطلوب'
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<DriverLicenseType>(
+                key: _validation.fieldKey<DriverLicenseType>('licenseType'),
+                initialValue: _licenseType,
+                onTap: () => _validation.clearErrorOnTap('licenseType'),
+                decoration: const InputDecoration(
+                  labelText: 'نوع الرخصة *',
+                  border: OutlineInputBorder(),
+                ),
+                items: DriverLicenseType.values
+                    .map(
+                      (t) => DropdownMenuItem<DriverLicenseType>(
+                        value: t,
+                        child: Text(t.arabicLabel),
+                      ),
+                    )
+                    .toList(),
+                onChanged: _isReadOnly
+                    ? null
+                    : (val) => setState(() => _licenseType = val),
+                validator: _validation.wrap<DriverLicenseType>(
+                  'licenseType',
+                  (v) => v == null ? 'نوع الرخصة مطلوب' : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      key: _validation.fieldKey<String>('issueDate'),
+                      controller: _issueDateController,
+                      readOnly: true,
+                      enabled: !_isReadOnly,
+                      onTap: () {
+                        _validation.clearErrorOnTap('issueDate');
+                        _pickIssueDate();
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'تاريخ الإصدار *',
+                        hintText: 'yyyy-MM-dd',
+                        suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: _validation.wrap<String>(
+                        'issueDate',
+                        (v) => (v == null || v.trim().isEmpty)
+                            ? 'تاريخ الإصدار مطلوب'
+                            : null,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      key: _validation.fieldKey<String>('expiryDate'),
+                      controller: _expiryDateController,
+                      readOnly: true,
+                      enabled: !_isReadOnly,
+                      onTap: () {
+                        _validation.clearErrorOnTap('expiryDate');
+                        _pickExpiryDate();
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'تاريخ الانتهاء (+5 سنوات) *',
+                        hintText: 'yyyy-MM-dd',
+                        suffixIcon: Icon(Icons.event_outlined, size: 18),
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: _validation.wrap<String>(
+                        'expiryDate',
+                        (v) => (v == null || v.trim().isEmpty)
+                            ? 'تاريخ الانتهاء مطلوب'
+                            : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: _validation.fieldKey<String>('issuingAuthority'),
+                controller: _issuingAuthorityController,
+                enabled: !_isReadOnly,
+                onTap: () => _validation.clearErrorOnTap('issuingAuthority'),
+                decoration: const InputDecoration(
+                  labelText: 'جهة الإصدار *',
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(width: 10.0),
-                Icon(icon, color: AppColors.error, size: 20.0),
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          top: -8.0,
-          right: 14.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0),
-            color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-            child: Text(
-              label,
-              style: AppTypography.cairo(
-                fontSize: 11.0,
-                fontWeight: FontWeight.w700,
-                color: isDark
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : AppColors.navyDark,
+                validator: _validation.wrap<String>(
+                  'issuingAuthority',
+                  (v) => (v == null || v.trim().isEmpty)
+                      ? 'جهة الإصدار مطلوبة'
+                      : null,
+                ),
               ),
-            ),
+            ],
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCategoryDropdown(bool isDark) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.navyMedium : Colors.white,
-            borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.15)
-                  : AppColors.borderLightInput,
-              width: 1.1,
-            ),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: _licenseTypes.contains(_licenseType) ? _licenseType : null,
-              isExpanded: true,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: null),
-              style: AppTypography.cairo(
-                fontSize: 14.0,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.textWhite : AppColors.navyDark,
-              ),
-              items: _licenseTypes.map((type) {
-                return DropdownMenuItem<String>(value: type, child: Text(type));
-              }).toList(),
-              hint: const Text('اختر نوع الرخصة'),
-              onChanged: (val) {
-                if (val != null && _canEdit) {
-                  setState(() => _licenseType = val);
-                }
-              },
-            ),
-          ),
-        ),
-        Positioned(
-          top: -8.0,
-          right: 14.0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0),
-            color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-            child: Text(
-              'نوع / فئة الرخصة',
-              style: AppTypography.cairo(
-                fontSize: 11.0,
-                fontWeight: FontWeight.w700,
-                color: isDark
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : AppColors.navyDark,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatusDropdown() {
-    return DropdownButtonFormField<String>(
-      initialValue: _licenseStatuses.contains(_licenseStatus) ? _licenseStatus : null,
-      decoration: const InputDecoration(
-        labelText: 'حالة الرخصة',
-        border: OutlineInputBorder(),
-      ),
-      items: _licenseStatuses
-          .map((status) => DropdownMenuItem(value: status, child: Text(status)))
-          .toList(),
-      onChanged: _canEdit ? (status) => setState(() => _licenseStatus = status) : null,
-      validator: (status) => status == null || status.isEmpty ? 'اختر حالة الرخصة' : null,
-    );
-  }
-
-  Widget _buildLicenseDocumentsSection(bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Section Header matching Image 4
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
+          const SizedBox(height: 14),
+          Text(
             'صور رخصة القيادة',
             style: AppTypography.cairo(
-              fontSize: 14.5,
+              fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.textWhite : AppColors.navyDark,
+              color: AppColors.navyDark,
             ),
           ),
-        ),
-        const SizedBox(height: 14.0),
-
-        // 2 Side-by-side Photo Cards matching Image 4
-        Row(
-          children: [
-            Expanded(
-              child: _buildDocCard(
-                title: 'صورة الرخصة (الأمام)',
-                photoPath: _frontLicensePath,
-                onDelete: () => _removeLicenseDocument('front'),
-                onChange: () => _handlePhotoUploadOrChange('front'),
-                canEdit: _canEdit,
-                isDark: isDark,
-              ),
-            ),
-            const SizedBox(width: 12.0),
-            Expanded(
-              child: _buildDocCard(
-                title: 'صورة الرخصة (الخلف)',
-                photoPath: _backLicensePath,
-                onDelete: () => _removeLicenseDocument('back'),
-                onChange: () => _handlePhotoUploadOrChange('back'),
-                canEdit: _canEdit,
-                isDark: isDark,
-              ),
-            ),
-          ],
-        ),
-      ],
+          const SizedBox(height: 8),
+          DocumentUploadCard(
+            title: 'صورة رخصة القيادة (الوجه الأمامي)',
+            allowedFormatsHint: 'صور JPG أو JPEG أو PNG فقط (حتى 15 ميجابايت)',
+            document: frontDoc,
+            pendingOperation: frontPending,
+            isReadOnly: _isReadOnly,
+            hasError: _highlightMissing && frontDoc == null,
+            isBusy: _busyDocTypes
+                .contains(DriverLicenseDocumentTypes.licenseFrontImage),
+            localError: _docErrors[DriverLicenseDocumentTypes.licenseFrontImage],
+            onUploadOrReplace: () => _uploadOrReplaceDocument(
+                DriverLicenseDocumentTypes.licenseFrontImage),
+            onDelete: frontDoc == null
+                ? null
+                : () => _deleteDocument(
+                      DriverLicenseDocumentTypes.licenseFrontImage,
+                      frontDoc,
+                    ),
+            onPreview: frontDoc == null
+                ? null
+                : () => _previewDocument('الوجه الأمامي للرخصة', frontDoc),
+            onRefreshStatus: _loadDraft,
+          ),
+          DocumentUploadCard(
+            title: 'صورة رخصة القيادة (الوجه الخلفي)',
+            allowedFormatsHint: 'صور JPG أو JPEG أو PNG فقط (حتى 15 ميجابايت)',
+            document: backDoc,
+            pendingOperation: backPending,
+            isReadOnly: _isReadOnly,
+            hasError: _highlightMissing && backDoc == null,
+            isBusy: _busyDocTypes
+                .contains(DriverLicenseDocumentTypes.licenseBackImage),
+            localError: _docErrors[DriverLicenseDocumentTypes.licenseBackImage],
+            onUploadOrReplace: () => _uploadOrReplaceDocument(
+                DriverLicenseDocumentTypes.licenseBackImage),
+            onDelete: backDoc == null
+                ? null
+                : () => _deleteDocument(
+                      DriverLicenseDocumentTypes.licenseBackImage,
+                      backDoc,
+                    ),
+            onPreview: backDoc == null
+                ? null
+                : () => _previewDocument('الوجه الخلفي للرخصة', backDoc),
+            onRefreshStatus: _loadDraft,
+          ),
+          const SizedBox(height: 16),
+          _buildBottomActions(),
+          const SizedBox(height: 24),
+        ],
+      ),
     );
   }
 
-  Widget _buildDocCard({
+  Widget _buildSectionCard({
     required String title,
-    required String? photoPath,
-    required VoidCallback onDelete,
-    required VoidCallback onChange,
-    required bool canEdit,
-    required bool isDark,
+    required List<Widget> children,
   }) {
     return Container(
-      padding: const EdgeInsets.all(10.0),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.navyMedium : Colors.white,
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.12)
-              : AppColors.borderLight,
-          width: 1.2,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 8.0,
-            offset: Offset(0, 2),
-          ),
-        ],
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderLight),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
             style: AppTypography.cairo(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: isDark ? AppColors.textWhite : AppColors.navyDark,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8.0),
-
-          // Image preview box
-          Stack(
-            children: [
-              Container(
-                height: 82.0,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.navyDark
-                      : AppColors.statusNeutralBg,
-                  borderRadius: BorderRadius.circular(10.0),
-                  border: Border.all(color: AppColors.borderLight),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10.0),
-                  child: photoPath != null && photoPath.startsWith('document:')
-                      ? const Center(
-                          child: Icon(Icons.description_outlined, color: AppColors.primaryGold),
-                        )
-                      : photoPath != null
-                          ? Image.file(
-                              File(photoPath),
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Center(
-                                    child: Icon(
-                                      Icons.image_not_supported_outlined,
-                                      color: AppColors.textSubtle,
-                                    ),
-                                  ),
-                            )
-                      : const Center(
-                          child: Icon(
-                            Icons.camera_alt_outlined,
-                            color: null,
-                            size: 24.0,
-                          ),
-                        ),
-                ),
-              ),
-              if (photoPath != null && canEdit)
-                Positioned(
-                  top: 6.0,
-                  left: 6.0,
-                  child: InkWell(
-                    onTap: onDelete,
-                    borderRadius: BorderRadius.circular(12.0),
-                    child: Container(
-                      padding: const EdgeInsets.all(4.0),
-                      decoration: const BoxDecoration(
-                        color: Color(0xCC0F172A),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white,
-                        size: 13.0,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8.0),
-
-          // Change photo action button (clean bordered container)
-          InkWell(
-            onTap: canEdit ? onChange : null,
-            borderRadius: BorderRadius.circular(8.0),
-            child: Container(
-              height: 32.0,
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.navyDark : AppColors.backgroundLight,
-                borderRadius: BorderRadius.circular(8.0),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.15)
-                      : AppColors.borderLightInput,
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  'تغيير الصورة',
-                  style: AppTypography.cairo(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textWhite : AppColors.slateMedium,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navyDark,
             ),
           ),
+          const SizedBox(height: 12),
+          ...children,
         ],
       ),
     );
   }
 
-  Widget _buildBottomActions(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 16.0),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.navyDark : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.1)
-                : AppColors.borderLight,
+  Widget _buildBottomActions() {
+    if (_isSubmittedOrUnderReview || _isApproved) {
+      if (!widget.isolated && widget.onNext != null) {
+        return SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton(
+            onPressed: widget.onNext,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryGold,
+              foregroundColor: AppColors.navyDark,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              'المتابعة إلى مركز المركبات',
+              style: AppTypography.cairo(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navyDark,
+              ),
+            ),
+          ),
+        );
+      }
+      return SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: OutlinedButton(
+          onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
+          child: const Text('العودة'),
+        ),
+      );
+    }
+
+    if (_isFrozen) {
+      return SizedBox(
+        width: double.infinity,
+        height: 46,
+        child: OutlinedButton(
+          onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
+          child: const Text('العودة'),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton(
+            onPressed: (_isSubmitting || _isSaving) ? null : _submitLicense,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryGold,
+              foregroundColor: AppColors.navyDark,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    (!widget.isolated && widget.onNext != null)
+                        ? 'إرسال الرخصة والمتابعة للمركبات'
+                        : 'إرسال رخصة القيادة للمراجعة',
+                    style: AppTypography.cairo(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navyDark,
+                    ),
+                  ),
           ),
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+        if (widget.onSkip != null || widget.onBack != null) ...[
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            height: 48.0,
-            child: ElevatedButton(
-              onPressed: _isSaving ? null : _handleContinue,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGold,
-                foregroundColor: AppColors.navyDark,
-                elevation: 2.0,
-                shadowColor: const Color(0x55E67E22),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.0),
+            height: 44,
+            child: TextButton(
+              onPressed: (_isSaving || _isSubmitting)
+                  ? null
+                  : () async {
+                      await _saveDraft();
+                      if (!mounted) return;
+                      (widget.onSkip ?? widget.onBack)?.call();
+                    },
+              child: Text(
+                'إكمال لاحقاً',
+                style: AppTypography.cairo(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textMutedLight,
                 ),
               ),
-              child: _isSaving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(
-                      'متابعة إلى بيانات المركبة',
-                      style: AppTypography.cairo(
-                        fontSize: 15.0,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navyDark,
-                      ),
-                    ),
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }

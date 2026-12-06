@@ -1,15 +1,20 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_application/core/theme/app_typography.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/data/models/profile_dtos.dart';
 import '../../../auth/data/repositories/auth_repository.dart';
 import '../../../auth/data/repositories/profile_repository.dart';
 import '../../../auth/domain/models/auth_simulation_store.dart';
 import '../../../auth/domain/models/auth_user.dart';
 import '../../../auth/presentation/widgets/clarification_banner_widget.dart';
+import '../../data/models/individual_merchant_draft_dtos.dart';
+import '../../data/repositories/merchant_commercial_repository.dart';
 import '../../domain/models/merchant_order.dart';
 import '../../domain/models/merchant_profile.dart';
 import '../../domain/models/merchant_simulation_store.dart';
@@ -30,10 +35,14 @@ class MerchantHomeScreen extends StatefulWidget {
   final VoidCallback? onSupport;
   final VoidCallback? onSettings;
   final VoidCallback? onLogout;
-  final VoidCallback? onVerifyNow;
+  final FutureOr<void> Function()? onVerifyNow;
+  final FutureOr<void> Function()? onVerifyIdentity;
+  final FutureOr<void> Function()? onVerifyCommercial;
   final VoidCallback? onSwitchToDriver;
   final ValueChanged<String>? onOrderDetails;
   final ValueChanged<String>? onReviewOffers;
+  final ProfileRepository? profileRepository;
+  final MerchantCommercialRepository? commercialRepository;
 
   final bool? isVerified;
   final AccountVerificationStatus? verificationStatus;
@@ -52,9 +61,13 @@ class MerchantHomeScreen extends StatefulWidget {
     this.onSettings,
     this.onLogout,
     this.onVerifyNow,
+    this.onVerifyIdentity,
+    this.onVerifyCommercial,
     this.onSwitchToDriver,
     this.onOrderDetails,
     this.onReviewOffers,
+    this.profileRepository,
+    this.commercialRepository,
     this.isVerified,
     this.verificationStatus,
   });
@@ -67,6 +80,8 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   MerchantNavTab _currentTab = MerchantNavTab.home;
   bool _isQuickActionsOpen = false;
+  UserProfileViewDto? _liveProfile;
+  CommercialMerchantDraftViewDto? _commercialDraft;
 
   List<MerchantOrder> get _orders => MerchantSimulationStore.instance.orders;
 
@@ -99,7 +114,72 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
           ? AccountVerificationStatus.verified
           : AccountVerificationStatus.unverified;
     }
+    if (_liveProfile != null) {
+      final identityOk = _liveProfile!.verification.isApproved;
+      final commercialOk = _commercialDraft?.isApproved == true;
+      if (identityOk && commercialOk) {
+        return AccountVerificationStatus.verified;
+      }
+      final commercialActionRequired =
+          _commercialDraft?.isActionRequired == true;
+      final identitySubmitted = _liveProfile!.verification.isSubmitted;
+      final commercialSubmitted = _commercialDraft?.isSubmitted == true;
+      if (!commercialActionRequired &&
+          ((identityOk && commercialSubmitted) ||
+              (commercialOk && identitySubmitted) ||
+              (identitySubmitted && commercialSubmitted))) {
+        return AccountVerificationStatus.pendingReview;
+      }
+      return AccountVerificationStatus.unverified;
+    }
     return _currentMerchantUser.verificationStatus;
+  }
+
+  bool get _isIdentityIncomplete {
+    if (_liveProfile == null) return false;
+    final v = _liveProfile!.verification;
+    return !v.isApproved && !v.isSubmitted;
+  }
+
+  bool get _isCommercialIncomplete {
+    final c = _commercialDraft;
+    if (c == null) return true;
+    return !c.isApproved && !c.isSubmitted;
+  }
+
+  String get _verificationGuideSubtitle {
+    if (_liveProfile == null) {
+      return AppStrings.accountNotVerifiedBannerSubtitle;
+    }
+    if (_isIdentityIncomplete) {
+      return 'يرجى استكمال توثيق الهوية';
+    }
+    if (_commercialDraft?.isActionRequired == true) {
+      return 'مطلوب تعديل البيانات التجارية';
+    }
+    if (_isCommercialIncomplete) {
+      return 'يرجى استكمال البيانات التجارية';
+    }
+    return 'بيانات التوثيق قيد المراجعة';
+  }
+
+  Future<void> _openNextVerificationStep() async {
+    FutureOr<void> Function()? action;
+    if (_isIdentityIncomplete && widget.onVerifyIdentity != null) {
+      action = widget.onVerifyIdentity;
+    } else if (_isCommercialIncomplete && widget.onVerifyCommercial != null) {
+      action = widget.onVerifyCommercial;
+    } else if (widget.onVerifyNow != null) {
+      action = widget.onVerifyNow;
+    }
+    if (action != null) {
+      await action();
+      if (mounted) {
+        await _loadLiveProfile();
+      }
+      return;
+    }
+    _showVerificationRequiredModal(actionName: 'توثيق الحساب التجاري');
   }
 
   String get _effectiveOwnerName {
@@ -138,19 +218,44 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
 
   Future<void> _loadLiveProfile() async {
     try {
-      final hasSession = await SecureTokenStorage.instance.hasValidSession();
-      if (!hasSession) return;
-      final profile = await ProfileRepository.instance.getMyProfile(
+      final profileRepo = widget.profileRepository ?? ProfileRepository.instance;
+      if (widget.profileRepository == null) {
+        final hasSession = await SecureTokenStorage.instance.hasValidSession();
+        if (!hasSession) return;
+      }
+      final profile = await profileRepo.getMyProfile(
         forceRefresh: true,
       );
       if (profile == null) return;
-      AuthRepository.instance.syncStoreFromProfile(profile);
-      final businessName = profile.commercialRequester?.businessName?.trim();
+      CommercialMerchantDraftViewDto? commercialDraft;
+      try {
+        final commercialRepo =
+            widget.commercialRepository ?? MerchantCommercialRepository.instance;
+        commercialDraft = await commercialRepo.getCommercialDraft();
+      } catch (_) {
+        commercialDraft =
+            (widget.commercialRepository ?? MerchantCommercialRepository.instance)
+                .cachedDraft;
+      }
+      if (widget.profileRepository == null) {
+        AuthRepository.instance.syncStoreFromProfile(profile);
+      }
+      final businessName =
+          commercialDraft?.individualMerchant?.businessName?.trim() ??
+              profile.commercialRequester?.businessName?.trim();
+      final fullyVerified = profile.verification.isApproved &&
+          (commercialDraft?.isApproved == true);
       MerchantProfile.instance.updateProfile(
         companyName: businessName,
         contactName: profile.fullName,
-        isVerified: profile.verification.isApproved,
+        isVerified: fullyVerified,
       );
+      if (mounted) {
+        setState(() {
+          _liveProfile = profile;
+          _commercialDraft = commercialDraft;
+        });
+      }
     } catch (_) {}
   }
 
@@ -919,7 +1024,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
                   ),
                 ),
                 Text(
-                  AppStrings.accountNotVerifiedBannerSubtitle,
+                  _verificationGuideSubtitle,
                   style: AppTypography.cairo(
                     fontSize: 10.5,
                     color: isDark
@@ -931,15 +1036,7 @@ class _MerchantHomeScreenState extends State<MerchantHomeScreen> {
             ),
           ),
           ElevatedButton(
-            onPressed: () {
-              if (widget.onVerifyNow != null) {
-                widget.onVerifyNow!();
-              } else {
-                _showVerificationRequiredModal(
-                  actionName: 'توثيق الحساب التجاري',
-                );
-              }
-            },
+            onPressed: _openNextVerificationStep,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryGold,
               foregroundColor: AppColors.navyDark,
