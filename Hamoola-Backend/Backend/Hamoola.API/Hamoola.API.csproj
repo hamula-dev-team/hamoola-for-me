@@ -18,8 +18,12 @@
     <ProjectReference Include="..\BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Modules\Identity\Hamoola.Identity.csproj" />
     <ProjectReference Include="..\Modules\UserManagement\Hamoola.UserManagement.csproj" />
+    <ProjectReference Include="..\Modules\DriverManagement\Hamoola.DriverManagement.csproj" />
+    <ProjectReference Include="..\Modules\MerchantManagement\Hamoola.MerchantManagement.csproj" />
+    <ProjectReference Include="..\Modules\TransportPartnerManagement\Hamoola.TransportPartnerManagement.csproj" />
     <ProjectReference Include="..\Modules\Administration\Hamoola.Administration.csproj" />
     <ProjectReference Include="..\Modules\TransportResources\Hamoola.TransportResources.csproj" />
+    <ProjectReference Include="..\Modules\Communication\Hamoola.Communication.csproj" />
     <ProjectReference Include="..\Modules\Support\Hamoola.Support.csproj" />
   </ItemGroup>
 

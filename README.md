@@ -52,3 +52,10 @@ git submodule update --remote --merge
 - **`Hamoola-Backend` (مستودع مستقل):** مستودع مستقل بالكامل على الرابط:  
   [https://github.com/hamula-dev-team/hamula-backend.git](https://github.com/hamula-dev-team/hamula-backend.git)  
   يرتبط هنا كـ **Git Submodule** يشير إلى أحدث نسخة مستقرة ومختبرة.
+
+---
+
+## 5. قواعد الفروع وبيئات العمل (Git Branching & Worktrees)
+
+- راجع الدليل الرسمي المعتمد لإنشاء الفروع وإدارة بيئات العمل المركزية في:
+  [GIT-BRANCHING-AND-WORKTREE-RULES.md](docs/git/GIT-BRANCHING-AND-WORKTREE-RULES.md)

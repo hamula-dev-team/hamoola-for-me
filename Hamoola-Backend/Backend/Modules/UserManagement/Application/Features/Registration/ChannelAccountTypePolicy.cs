@@ -12,7 +12,7 @@ public static class ChannelAccountTypePolicy
         UserAccountType.CompanyMerchant => ClientChannel.CompanyWeb,
         UserAccountType.Driver => ClientChannel.Mobile,
         UserAccountType.TransportOffice => ClientChannel.OfficeWeb,
-        UserAccountType.TransportCompany => ClientChannel.TransportCompanyWeb,
+        UserAccountType.TransportCompany => ClientChannel.OfficeWeb,
         _ => throw new ArgumentOutOfRangeException(nameof(accountType), accountType, "Unsupported account type.")
     };
 
@@ -23,8 +23,10 @@ public static class ChannelAccountTypePolicy
     {
         ClientChannel.Mobile => [UserAccountType.Customer, UserAccountType.IndividualMerchant, UserAccountType.Driver],
         ClientChannel.CompanyWeb => [UserAccountType.CompanyMerchant],
-        ClientChannel.OfficeWeb => [UserAccountType.TransportOffice],
-        ClientChannel.TransportCompanyWeb => [UserAccountType.TransportCompany],
+        ClientChannel.OfficeWeb => [UserAccountType.TransportOffice, UserAccountType.TransportCompany],
+#pragma warning disable CS0618
+        ClientChannel.TransportCompanyWeb => [],
+#pragma warning restore CS0618
         ClientChannel.AdminWeb => [],
         _ => []
     };

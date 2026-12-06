@@ -30,6 +30,12 @@ public interface IVerificationProofStore
     Task<VerificationProofRecord?> FindByRegistrationBindingAsync(Guid registrationBindingId, CancellationToken cancellationToken = default);
     Task CreateAsync(VerificationProofRecord proof, CancellationToken cancellationToken = default);
     Task SaveAsync(VerificationProofRecord proof, CancellationToken cancellationToken = default);
+    Task<bool> TryConsumeAsync(
+        string digest,
+        Guid registrationBindingId,
+        string phoneNumberE164,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken = default);
     Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default);
 }
 
@@ -88,6 +94,7 @@ public sealed class VerificationProofRecord
     public string PhoneNumberE164 { get; init; } = string.Empty;
     public DateTimeOffset CreatedAtUtc { get; init; }
     public DateTimeOffset ExpiresAtUtc { get; init; }
+    public bool IsConsumed { get; set; }
     public DateTimeOffset? ConsumedAtUtc { get; set; }
 }
 

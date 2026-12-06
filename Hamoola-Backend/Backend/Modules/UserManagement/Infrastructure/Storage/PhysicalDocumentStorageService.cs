@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
+using Hamoola.UserManagement.Infrastructure.Drafts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,6 +16,16 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<PhysicalDocumentStorageService> _logger;
     private readonly DocumentUploadCoordinator _uploadCoordinator;
+
+    private static readonly string[] ExcludedLicenseDocumentTypes =
+    [
+        DriverLicenseDraftService.LicenseFrontDocumentType,
+        DriverLicenseDraftService.LicenseBackDocumentType
+    ];
+
+    private static bool IsDriverLicenseDocumentType(string? documentType) =>
+        !string.IsNullOrWhiteSpace(documentType) &&
+        ExcludedLicenseDocumentTypes.Contains(documentType.Trim(), StringComparer.OrdinalIgnoreCase);
 
     public PhysicalDocumentStorageService(
         UserManagementDbContext dbContext,
@@ -53,6 +64,13 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
             return DocumentUploadResult.Failed("INVALID_DOCUMENT_TYPE", "Document type is required.");
         }
 
+        if (IsDriverLicenseDocumentType(documentType))
+        {
+            return DocumentUploadResult.Failed(
+                "DRIVER_LICENSE_DOCUMENT_EXCLUDED",
+                $"Document type '{documentType.Trim()}' belongs to the driver license workflow and cannot be uploaded via general document storage.");
+        }
+
         // Locate or ensure user profile
         var profile = await _dbContext.UserProfiles
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
@@ -74,6 +92,13 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
             };
             _dbContext.UserProfiles.Add(profile);
             await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        if (await IsIdentityOrProfileApprovedAsync(profile, cancellationToken))
+        {
+            return DocumentUploadResult.Failed(
+                "DRAFT_APPROVED",
+                "Approved profile or identity draft cannot be modified.");
         }
 
         var coordinatorResult = await _uploadCoordinator.ExecuteUploadAsync(
@@ -112,7 +137,7 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
             .Include(d => d.UserProfile)
             .FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
 
-        if (document is null)
+        if (document is null || IsDriverLicenseDocumentType(document.DocumentType))
         {
             return DocumentDownloadResult.Failed("DOCUMENT_NOT_FOUND", "The requested document was not found.");
         }
@@ -191,6 +216,18 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
             return false;
         }
 
+        if (IsDriverLicenseDocumentType(document.DocumentType))
+        {
+            _logger.LogWarning("Rejected attempt to delete driver license document {DocumentId} via general document storage.", documentId);
+            throw new InvalidOperationException("Driver license documents cannot be deleted via general document storage.");
+        }
+
+        if (document.UserProfile is not null && await IsIdentityOrProfileApprovedAsync(document.UserProfile, cancellationToken))
+        {
+            _logger.LogWarning("Rejected attempt to delete document {DocumentId} because identity/profile is approved.", documentId);
+            throw new InvalidOperationException("DRAFT_APPROVED: Approved profile or identity draft documents cannot be deleted.");
+        }
+
         // Immutability check: Cannot delete documents attached to frozen snapshots or submitted requests
         var isReferencedInSnapshot = await _dbContext.VerificationSnapshotDocuments
             .AnyAsync(s => s.DocumentId == documentId, cancellationToken);
@@ -229,11 +266,40 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
         var documents = await _dbContext.ProfileDocuments
             .AsNoTracking()
             .Include(d => d.UserProfile)
-            .Where(d => d.UserProfile!.UserId == userId)
+            .Where(d => d.UserProfile!.UserId == userId
+                     && !ExcludedLicenseDocumentTypes.Contains(d.DocumentType))
             .OrderByDescending(d => d.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
         return documents.Select(ToDto).ToList();
+    }
+
+    private async Task<bool> IsIdentityOrProfileApprovedAsync(
+        UserProfile profile,
+        CancellationToken cancellationToken)
+    {
+        if (profile.IsIdentityApproved ||
+            string.Equals(profile.VerificationStatus, "Verified", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var hasApprovedDraft = await _dbContext.UserProfileDrafts
+            .AsNoTracking()
+            .AnyAsync(d => d.UserProfileId == profile.Id && d.DraftStatus == "Approved", cancellationToken);
+
+        if (hasApprovedDraft)
+        {
+            return true;
+        }
+
+        return await _dbContext.VerificationRequests
+            .AsNoTracking()
+            .AnyAsync(
+                r => r.UserProfileId == profile.Id &&
+                     r.DraftSubjectType == Hamoola.BuildingBlocks.Contracts.Verification.DraftSubjectType.PersonalIdentity &&
+                     r.RequestStatus == "Approved",
+                cancellationToken);
     }
 
     private static ProfileDocumentDto ToDto(ProfileDocument doc) =>

@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Hamoola.UserManagement.Application.Features.Commercial;
+using Hamoola.MerchantManagement.Application.Features.Commercial;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.UserManagement.Infrastructure.Commercial;

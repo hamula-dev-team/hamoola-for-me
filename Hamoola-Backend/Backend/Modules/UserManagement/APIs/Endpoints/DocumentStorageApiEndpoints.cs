@@ -58,6 +58,9 @@ public static class DocumentStorageApiEndpoints
                 {
                     return result.ErrorCode switch
                     {
+                        "DRAFT_APPROVED" => Results.Conflict(ApiResponse<object>.Fail(
+                            result.ErrorMessage ?? "Approved profile or draft cannot be modified.",
+                            new[] { "DRAFT_APPROVED" })),
                         "FILE_TOO_LARGE" => Results.StatusCode(StatusCodes.Status413PayloadTooLarge),
                         "FORBIDDEN" => Results.StatusCode(StatusCodes.Status403Forbidden),
                         "PROFILE_NOT_FOUND" => Results.NotFound(ApiResponse<object>.Fail(result.ErrorMessage ?? "Profile not found.")),
@@ -124,7 +127,9 @@ public static class DocumentStorageApiEndpoints
                 }
                 catch (InvalidOperationException ex)
                 {
-                    return Results.Conflict(ApiResponse<object>.Fail(ex.Message));
+                    return ex.Message.Contains("DRAFT_APPROVED", StringComparison.Ordinal)
+                        ? Results.Conflict(ApiResponse<object>.Fail(ex.Message, new[] { "DRAFT_APPROVED" }))
+                        : Results.Conflict(ApiResponse<object>.Fail(ex.Message));
                 }
             })
             .WithName("DeletePhysicalDocument")

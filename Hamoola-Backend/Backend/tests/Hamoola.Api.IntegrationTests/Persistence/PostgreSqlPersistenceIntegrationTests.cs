@@ -33,7 +33,9 @@ public sealed class PostgreSqlPersistenceIntegrationTests
         public IFileProvider ContentRootFileProvider { get; set; } = null!;
     }
 
-    private static IServiceProvider BuildNewServiceProvider()
+    private static IServiceProvider BuildNewServiceProvider(
+        string? otpHmacKeyBase64 = null,
+        string? otpEncryptionKeyBase64 = null)
     {
         if (ConnectionString.Contains("hamoola_dev", StringComparison.OrdinalIgnoreCase))
         {
@@ -54,8 +56,8 @@ public sealed class PostgreSqlPersistenceIntegrationTests
                 ["Registration:IdempotencyRetention"] = "01:00:00",
                 ["Registration:ApprovedTermsVersions:0"] = "local-test-v1",
                 ["Storage:RootPath"] = Path.Combine(Path.GetTempPath(), "HamoolaTestStorage_" + Guid.NewGuid().ToString("N")),
-                ["IdentitySecurity:OtpHmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
-                ["IdentitySecurity:OtpEncryptionKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+                ["IdentitySecurity:OtpHmacKey"] = otpHmacKeyBase64 ?? Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+                ["IdentitySecurity:OtpEncryptionKey"] = otpEncryptionKeyBase64 ?? Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
                 ["IdentitySecurity:OtpKeyVersion"] = "test-otp-v1",
                 ["IdentitySecurity:ProvisioningHmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
                 ["RegistrationSecurity:HmacKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
@@ -526,5 +528,48 @@ public sealed class PostgreSqlPersistenceIntegrationTests
         Assert.NotNull(draftResult.Value);
         Assert.Equal("TransportCompany", draftResult.Value!.AccountType);
         Assert.Equal(freshCompanyName, draftResult.Value.FullName);
+    }
+
+    [Fact]
+    public async Task VerificationProof_ConsumedAtomicallyInPostgreSql_PersistsIsConsumedAcrossRestarts()
+    {
+        var bindingId = Guid.NewGuid();
+        var phone = $"+967770{Random.Shared.Next(100000, 999999)}";
+        var hmacKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        var encKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        string proof;
+
+        // --- Instance 1: Generate proof in PostgreSQL ---
+        var provider1 = BuildNewServiceProvider(hmacKey, encKey);
+        using (var scope1 = provider1.CreateScope())
+        {
+            var proofService1 = scope1.ServiceProvider.GetRequiredService<IVerificationProofService>();
+            proof = await proofService1.GenerateProofAsync(bindingId, phone, CancellationToken.None);
+        }
+
+        // --- Concurrent consumption via separate service provider scopes against real PostgreSQL ---
+        var provider2 = BuildNewServiceProvider(hmacKey, encKey);
+        var consumeTasks = Enumerable.Range(0, 6).Select(async _ =>
+        {
+            using var scope = provider2.CreateScope();
+            var svc = scope.ServiceProvider.GetRequiredService<IVerificationProofService>();
+            return await svc.ConsumeProofAsync(proof, bindingId, phone, CancellationToken.None);
+        });
+        var results = await Task.WhenAll(consumeTasks);
+        Assert.Single(results, succeeded => succeeded);
+
+        // --- Fresh DbContext verification after simulated restart ---
+        var provider3 = BuildNewServiceProvider(hmacKey, encKey);
+        using var scope3 = provider3.CreateScope();
+        var identityDb = scope3.ServiceProvider.GetRequiredService<ApplicationIdentityDbContext>();
+        var entity = await identityDb.VerificationProofs.AsNoTracking()
+            .SingleAsync(p => p.RegistrationBindingId == bindingId);
+        Assert.True(entity.IsConsumed);
+        Assert.NotNull(entity.ConsumedAtUtc);
+        Assert.Null(entity.EncryptedProof);
+
+        var proofService3 = scope3.ServiceProvider.GetRequiredService<IVerificationProofService>();
+        Assert.False(await proofService3.ValidateProofAsync(proof, bindingId, phone, CancellationToken.None));
+        Assert.Null(await proofService3.GetCurrentProofAsync(bindingId, CancellationToken.None));
     }
 }

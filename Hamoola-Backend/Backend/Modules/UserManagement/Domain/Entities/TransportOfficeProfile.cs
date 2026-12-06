@@ -2,18 +2,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Hamoola.UserManagement.Domain.Entities;
 
-public enum EntityLegalNature
-{
-    SoleProprietorship = 1,
-    Company = 2
-}
-
-public enum TransportOfficeActivityKind
-{
-    CargoTransportOffice = 1,
-    CargoTransportAgency = 2
-}
-
 public sealed class TransportOfficeProfile
 {
     public Guid UserProfileId { get; set; }

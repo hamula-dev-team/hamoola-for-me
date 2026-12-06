@@ -68,24 +68,41 @@ public sealed class DocumentCleanupWorker : BackgroundService
         var expiredFiles = await _storageEngine.ListExpiredTempFilesAsync(retention, cancellationToken);
 
         HashSet<string> activeRecoveryTempPaths = [];
+        bool canCleanTempFiles = true;
         if (_scopeFactory is not null && expiredFiles.Count > 0)
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetService<UserManagementDbContext>();
-            if (db is not null)
+            if (db is null)
             {
-                var activePaths = await db.DocumentUploadOperations
-                    .AsNoTracking()
-                    .Where(o =>
-                        o.Status != DocumentUploadStatus.Completed &&
-                        o.Status != DocumentUploadStatus.Compensated &&
-                        o.TempRelativePath != null)
-                    .Select(o => o.TempRelativePath!)
-                    .ToListAsync(cancellationToken);
+                _logger.LogWarning(
+                    "Aborting expired temp file cleanup because UserManagementDbContext is unavailable in DI scope (Fail-Closed).");
+                canCleanTempFiles = false;
+            }
+            else
+            {
+                try
+                {
+                    var activePaths = await db.DocumentUploadOperations
+                        .AsNoTracking()
+                        .Where(o =>
+                            o.Status != DocumentUploadStatus.Completed &&
+                            o.Status != DocumentUploadStatus.Compensated &&
+                            o.TempRelativePath != null)
+                        .Select(o => o.TempRelativePath!)
+                        .ToListAsync(cancellationToken);
 
-                activeRecoveryTempPaths = activePaths
-                    .Select(NormalizePath)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    activeRecoveryTempPaths = activePaths
+                        .Select(NormalizePath)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Aborting expired temp file cleanup because querying DocumentUploadOperations failed (Fail-Closed).");
+                    canCleanTempFiles = false;
+                }
             }
         }
 
@@ -95,7 +112,7 @@ public sealed class DocumentCleanupWorker : BackgroundService
         {
             _logger.LogDebug("No expired temporary documents to clean.");
         }
-        else
+        else if (canCleanTempFiles)
         {
             _logger.LogInformation("Found {Count} expired temporary files to clean.", expiredFiles.Count);
 
@@ -148,9 +165,8 @@ public sealed class DocumentCleanupWorker : BackgroundService
     /// <summary>
     /// Deletes proven orphan physical files outside temp storage ONLY when:
     /// 1) older than <paramref name="minAge"/>,
-    /// 2) NOT referenced by any ProfileDocuments row (Uploaded, PendingPromotion, Superseded, Rejected),
-    /// 3) NOT referenced by any VerificationSnapshotDocuments row (historical snapshot protection),
-    /// 4) NOT referenced by any non-Compensated DocumentUploadOperations row.
+    /// 2) all registered <see cref="IProtectedStoragePathProvider"/> instances succeed (Fail-Closed if any fails),
+    /// 3) NOT present in the aggregated protected paths across modules.
     /// </summary>
     public async Task<int> CleanProvenOrphanPermanentFilesAsync(
         TimeSpan? minAge = null,
@@ -169,31 +185,79 @@ public sealed class DocumentCleanupWorker : BackgroundService
         }
 
         using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetService<UserManagementDbContext>();
-        if (db is null)
+        var providers = scope.ServiceProvider.GetServices<IProtectedStoragePathProvider>().ToList();
+        var collectedPaths = new List<string>();
+
+        if (providers.Count > 0)
         {
-            return 0;
+            foreach (var provider in providers)
+            {
+                try
+                {
+                    var paths = await provider.GetProtectedPathsAsync(cancellationToken);
+                    if (paths is not null)
+                    {
+                        collectedPaths.AddRange(paths);
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Aborting permanent orphan file cleanup cycle because protected storage path provider {Provider} failed (Fail-Closed).",
+                        provider.GetType().Name);
+                    return 0;
+                }
+            }
+        }
+        else
+        {
+            // Isolated fallback for minimal test containers that register UserManagementDbContext without full module DI
+            var db = scope.ServiceProvider.GetService<UserManagementDbContext>();
+            if (db is null)
+            {
+                _logger.LogWarning("Aborting permanent orphan file cleanup cycle: no protected storage path providers or UserManagementDbContext registered (Fail-Closed).");
+                return 0;
+            }
+
+            try
+            {
+                var profilePaths = await db.ProfileDocuments
+                    .AsNoTracking()
+                    .Select(d => d.StoragePath)
+                    .ToListAsync(cancellationToken);
+
+                var snapshotPaths = await db.VerificationSnapshotDocuments
+                    .AsNoTracking()
+                    .Select(s => s.StoragePath)
+                    .ToListAsync(cancellationToken);
+
+                var opPaths = await db.DocumentUploadOperations
+                    .AsNoTracking()
+                    .Where(o => o.Status != DocumentUploadStatus.Compensated && o.PermanentRelativePath != null)
+                    .Select(o => o.PermanentRelativePath!)
+                    .ToListAsync(cancellationToken);
+
+                var verificationDocPaths = await db.VerificationDocuments
+                    .AsNoTracking()
+                    .Select(d => d.StoragePath)
+                    .ToListAsync(cancellationToken);
+
+                collectedPaths.AddRange(profilePaths);
+                collectedPaths.AddRange(snapshotPaths);
+                collectedPaths.AddRange(opPaths);
+                collectedPaths.AddRange(verificationDocPaths);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(
+                    ex,
+                    "Aborting permanent orphan file cleanup cycle because UserManagementDbContext fallback query failed (Fail-Closed).");
+                return 0;
+            }
         }
 
-        var profilePaths = await db.ProfileDocuments
-            .AsNoTracking()
-            .Select(d => d.StoragePath)
-            .ToListAsync(cancellationToken);
-
-        var snapshotPaths = await db.VerificationSnapshotDocuments
-            .AsNoTracking()
-            .Select(s => s.StoragePath)
-            .ToListAsync(cancellationToken);
-
-        var opPaths = await db.DocumentUploadOperations
-            .AsNoTracking()
-            .Where(o => o.Status != DocumentUploadStatus.Compensated && o.PermanentRelativePath != null)
-            .Select(o => o.PermanentRelativePath!)
-            .ToListAsync(cancellationToken);
-
-        var protectedPaths = profilePaths
-            .Concat(snapshotPaths)
-            .Concat(opPaths)
+        var protectedPaths = collectedPaths
             .Where(p => !string.IsNullOrWhiteSpace(p))
             .Select(NormalizePath)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);

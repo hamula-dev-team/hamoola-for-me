@@ -17,6 +17,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\DriverManagement\Hamoola.DriverManagement.csproj" />
+    <ProjectReference Include="..\MerchantManagement\Hamoola.MerchantManagement.csproj" />
+    <ProjectReference Include="..\TransportPartnerManagement\Hamoola.TransportPartnerManagement.csproj" />
   </ItemGroup>
 
   <ItemGroup>

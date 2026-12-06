@@ -75,6 +75,7 @@ public enum ProfileOperationFailure
     VerificationNotFound,
     VerificationNotSubmitted,
     VerificationAlreadyClosed,
+    DraftApproved,
     ReopenReasonRequired,
     ReviewFailure
 }

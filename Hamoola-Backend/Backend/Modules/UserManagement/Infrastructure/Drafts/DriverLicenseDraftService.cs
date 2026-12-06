@@ -1,10 +1,12 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
-using Hamoola.UserManagement.Application.Features.DriverLicense.DTOs;
+using Hamoola.DriverManagement.Application.DTOs;
+using Hamoola.DriverManagement.Application.Interfaces;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Infrastructure.Storage;
@@ -26,6 +28,8 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
     ];
 
     private readonly UserManagementDbContext _dbContext;
+    private readonly IPhysicalStorageEngine _storageEngine;
+    private readonly IDocumentReferenceGuard _referenceGuard;
     private readonly DocumentUploadCoordinator _uploadCoordinator;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<DriverLicenseDraftService> _logger;
@@ -41,6 +45,8 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         DocumentUploadCoordinator? uploadCoordinator = null)
     {
         _dbContext = dbContext;
+        _storageEngine = storageEngine;
+        _referenceGuard = referenceGuard;
         _timeProvider = timeProvider;
         _logger = logger;
         _caseIngestionService = caseIngestionService;
@@ -56,7 +62,7 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync(userId, cancellationToken);
+        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync<DriverLicenseDraftViewDto>(userId, cancellationToken);
         if (error is not null) return error;
 
         return DraftOperationResult<DriverLicenseDraftViewDto>.Success(await BuildViewDtoAsync(profile!, draft!, cancellationToken));
@@ -67,17 +73,20 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         UpdateDriverLicenseDraftRequest request,
         CancellationToken cancellationToken = default)
     {
-        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync(userId, cancellationToken);
-        if (error is not null) return error;
-
-        if (draft!.DraftStatus == "Submitted")
+        if (request is null)
         {
-            return DraftOperationResult<DriverLicenseDraftViewDto>.Conflict(
-                "Driver license draft is currently locked while under review.",
-                "DRAFT_LOCKED");
+            return DraftOperationResult<DriverLicenseDraftViewDto>.BadRequest("Invalid update request.");
         }
 
-        if (draft.EditVersion != request.ExpectedEditVersion)
+        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync<DriverLicenseDraftViewDto>(userId, cancellationToken);
+        if (error is not null) return error;
+
+        if (ValidateDraftMutable<DriverLicenseDraftViewDto>(draft!) is { } stateError)
+        {
+            return stateError;
+        }
+
+        if (draft!.EditVersion != request.ExpectedEditVersion)
         {
             return DraftOperationResult<DriverLicenseDraftViewDto>.Conflict(
                 $"Concurrency conflict: Expected version {request.ExpectedEditVersion} does not match {draft.EditVersion}.",
@@ -105,11 +114,6 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         if (request.ExpiryDate.HasValue) draft.ExpiryDate = request.ExpiryDate.Value;
         if (request.IssuingAuthority is not null) draft.IssuingAuthority = request.IssuingAuthority.Trim();
 
-        if (draft.DraftStatus == "Approved")
-        {
-            draft.DraftStatus = "Draft";
-        }
-
         draft.EditVersion++;
         draft.LastActivityAtUtc = now;
         draft.UpdatedAtUtc = now;
@@ -126,9 +130,21 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         string originalFileName,
         string declaredContentType,
         Stream contentStream,
-        int? expectedEditVersion,
+        int expectedEditVersion,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(documentType) || contentStream is null)
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.BadRequest("Invalid upload parameters.");
+        }
+
+        if (expectedEditVersion <= 0)
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.BadRequest(
+                "expectedEditVersion is required and must be greater than zero.",
+                "EXPECTED_EDIT_VERSION_REQUIRED");
+        }
+
         if (!RequiredDocumentTypes.Contains(documentType, StringComparer.OrdinalIgnoreCase))
         {
             return DraftOperationResult<DraftDocumentViewDto>.BadRequest(
@@ -137,20 +153,18 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
 
         var canonicalDocType = RequiredDocumentTypes.First(d => string.Equals(d, documentType, StringComparison.OrdinalIgnoreCase));
 
-        var (profile, draft, docError) = await LoadDriverAndEnsureDraftForDocAsync(userId, cancellationToken);
+        var (profile, draft, docError) = await LoadDriverAndEnsureDraftAsync<DraftDocumentViewDto>(userId, cancellationToken);
         if (docError is not null) return docError;
 
-        if (draft!.DraftStatus == "Submitted")
+        if (ValidateDraftMutable<DraftDocumentViewDto>(draft!) is { } stateError)
         {
-            return DraftOperationResult<DraftDocumentViewDto>.Conflict(
-                "Driver license draft is currently locked while under review.",
-                "DRAFT_LOCKED");
+            return stateError;
         }
 
-        if (expectedEditVersion.HasValue && draft.EditVersion != expectedEditVersion.Value)
+        if (draft!.EditVersion != expectedEditVersion)
         {
             return DraftOperationResult<DraftDocumentViewDto>.Conflict(
-                $"Concurrency conflict: Expected version {expectedEditVersion.Value} does not match {draft.EditVersion}.",
+                $"Concurrency conflict: Expected version {expectedEditVersion} does not match {draft.EditVersion}.",
                 "CONCURRENCY_CONFLICT");
         }
 
@@ -159,67 +173,297 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
                 d => d.UserProfileId == profile!.Id && d.DocumentType == canonicalDocType && d.DocumentStatus != "Superseded",
                 cancellationToken);
 
-        var operationKind = existingActive is null ? "DraftUpload" : "DraftReplace";
+        if (existingActive is not null)
+        {
+            if (existingActive.DocumentStatus == "PendingPromotion")
+            {
+                return DraftOperationResult<DraftDocumentViewDto>.Conflict(
+                    $"A document upload of type '{canonicalDocType}' is already committed and pending storage promotion recovery.",
+                    "DOCUMENT_UPLOAD_PENDING_RECOVERY");
+            }
+
+            return DraftOperationResult<DraftDocumentViewDto>.Conflict(
+                $"An active document of type '{canonicalDocType}' already exists. Use replacement (PUT) instead.",
+                "DOCUMENT_ALREADY_EXISTS");
+        }
+
+        if (await HasActiveUploadOperationAsync(profile!.Id, canonicalDocType, cancellationToken))
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.Conflict(
+                "An upload operation for this document type is still awaiting recovery.",
+                "UPLOAD_IN_PROGRESS");
+        }
+
         var uploadResult = await _uploadCoordinator.ExecuteUploadAsync(
             profile!,
             null,
-            operationKind,
+            "DraftUpload",
             canonicalDocType,
             originalFileName,
             declaredContentType,
             contentStream,
             expectedEditVersion,
-            existingActive,
-            cancellationToken);
+            replacedDoc: null,
+            cancellationToken,
+            licenseDraft: draft);
 
         if (!uploadResult.Succeeded)
         {
-            return new DraftOperationResult<DraftDocumentViewDto>
-            {
-                Succeeded = false,
-                StatusCode = uploadResult.StatusCode,
-                ErrorCode = uploadResult.ErrorCode,
-                ErrorMessage = uploadResult.ErrorMessage
-            };
+            return ToFailureResult<DraftDocumentViewDto>(uploadResult);
         }
 
+        return DraftOperationResult<DraftDocumentViewDto>.Success(
+            ToDraftDocumentView(uploadResult.Value.Document),
+            uploadResult.StatusCode);
+    }
+
+    public async Task<DraftOperationResult<DraftDocumentViewDto>> ReplaceLicenseDocumentAsync(
+        Guid userId,
+        Guid documentId,
+        string originalFileName,
+        string declaredContentType,
+        Stream contentStream,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty || documentId == Guid.Empty || contentStream is null)
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.BadRequest("Invalid replacement parameters.");
+        }
+
+        if (expectedEditVersion <= 0)
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.BadRequest(
+                "expectedEditVersion is required and must be greater than zero.",
+                "EXPECTED_EDIT_VERSION_REQUIRED");
+        }
+
+        var (profile, draft, docError) = await LoadDriverAndEnsureDraftAsync<DraftDocumentViewDto>(userId, cancellationToken);
+        if (docError is not null) return docError;
+
+        if (ValidateDraftMutable<DraftDocumentViewDto>(draft!) is { } stateError)
+        {
+            return stateError;
+        }
+
+        if (draft!.EditVersion != expectedEditVersion)
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.Conflict(
+                $"Concurrency conflict: Expected version {expectedEditVersion} does not match {draft.EditVersion}.",
+                "CONCURRENCY_CONFLICT");
+        }
+
+        var existingDoc = await _dbContext.ProfileDocuments
+            .FirstOrDefaultAsync(
+                d => d.Id == documentId
+                  && d.UserProfileId == profile!.Id
+                  && RequiredDocumentTypes.Contains(d.DocumentType)
+                  && d.DocumentStatus != "Superseded",
+                cancellationToken);
+
+        if (existingDoc is null)
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.NotFound("Active driver license document to replace was not found.");
+        }
+
+        if (existingDoc.DocumentStatus == "PendingPromotion")
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.Conflict(
+                "Document upload is currently pending storage promotion recovery.",
+                "UPLOAD_IN_PROGRESS");
+        }
+
+        if (await HasActiveUploadOperationAsync(profile!.Id, existingDoc.DocumentType, cancellationToken))
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.Conflict(
+                "An upload operation for this document type is still awaiting recovery.",
+                "UPLOAD_IN_PROGRESS");
+        }
+
+        var uploadResult = await _uploadCoordinator.ExecuteUploadAsync(
+            profile!,
+            null,
+            "DraftReplace",
+            existingDoc.DocumentType,
+            originalFileName,
+            declaredContentType,
+            contentStream,
+            expectedEditVersion,
+            replacedDoc: existingDoc,
+            cancellationToken,
+            licenseDraft: draft);
+
+        if (!uploadResult.Succeeded)
+        {
+            return ToFailureResult<DraftDocumentViewDto>(uploadResult);
+        }
+
+        return DraftOperationResult<DraftDocumentViewDto>.Success(
+            ToDraftDocumentView(uploadResult.Value.Document),
+            200);
+    }
+
+    public async Task<DraftOperationResult<bool>> DeleteLicenseDocumentAsync(
+        Guid userId,
+        Guid documentId,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty || documentId == Guid.Empty)
+        {
+            return DraftOperationResult<bool>.BadRequest("Invalid deletion parameters.");
+        }
+
+        if (expectedEditVersion <= 0)
+        {
+            return DraftOperationResult<bool>.BadRequest(
+                "expectedEditVersion is required and must be greater than zero.",
+                "EXPECTED_EDIT_VERSION_REQUIRED");
+        }
+
+        var (profile, draft, docError) = await LoadDriverAndEnsureDraftAsync<bool>(userId, cancellationToken);
+        if (docError is not null) return docError;
+
+        if (ValidateDraftMutable<bool>(draft!) is { } stateError)
+        {
+            return stateError;
+        }
+
+        if (draft!.EditVersion != expectedEditVersion)
+        {
+            return DraftOperationResult<bool>.Conflict(
+                $"Concurrency conflict: Expected version {expectedEditVersion} does not match {draft.EditVersion}.",
+                "CONCURRENCY_CONFLICT");
+        }
+
+        var existingDoc = await _dbContext.ProfileDocuments
+            .FirstOrDefaultAsync(
+                d => d.Id == documentId
+                  && d.UserProfileId == profile!.Id
+                  && RequiredDocumentTypes.Contains(d.DocumentType)
+                  && d.DocumentStatus != "Superseded",
+                cancellationToken);
+
+        if (existingDoc is null)
+        {
+            return DraftOperationResult<bool>.NotFound("Driver license document not found in active draft.");
+        }
+
+        if (existingDoc.DocumentStatus == "PendingPromotion")
+        {
+            return DraftOperationResult<bool>.Conflict(
+                "Document upload is currently pending storage promotion recovery.",
+                "UPLOAD_IN_PROGRESS");
+        }
+
+        if (await HasActiveUploadOperationAsync(profile!.Id, existingDoc.DocumentType, cancellationToken))
+        {
+            return DraftOperationResult<bool>.Conflict(
+                "An upload operation for this document type is still awaiting recovery.",
+                "UPLOAD_IN_PROGRESS");
+        }
+
+        bool hasHistoricalReferences =
+            await _referenceGuard.HasHistoricalReferencesAsync(existingDoc.StoragePath, cancellationToken) ||
+            await _referenceGuard.HasHistoricalReferencesByDocumentIdAsync(existingDoc.Id, cancellationToken);
+
         var now = _timeProvider.GetUtcNow();
+
+        if (hasHistoricalReferences)
+        {
+            existingDoc.DocumentStatus = "Superseded";
+            existingDoc.UpdatedAtUtc = now;
+        }
+        else
+        {
+            _dbContext.ProfileDocuments.Remove(existingDoc);
+        }
+
         draft.EditVersion++;
         draft.LastActivityAtUtc = now;
         draft.UpdatedAtUtc = now;
         draft.ConcurrencyVersion++;
-        await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var doc = uploadResult.Value.Document;
-        return DraftOperationResult<DraftDocumentViewDto>.Success(new DraftDocumentViewDto(
-            doc.Id,
-            doc.DocumentType,
-            doc.FileName,
-            doc.MimeType,
-            doc.FileSizeBytes,
-            doc.DocumentStatus,
-            doc.DocumentNumber,
-            doc.IssueDate,
-            doc.ExpiryDate,
-            doc.RejectionReason,
-            doc.UpdatedAtUtc), uploadResult.StatusCode);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return DraftOperationResult<bool>.Conflict(
+                "Concurrency conflict: Draft was modified concurrently during document deletion.",
+                "CONCURRENCY_CONFLICT");
+        }
+
+        if (!hasHistoricalReferences)
+        {
+            try
+            {
+                await _storageEngine.DeleteFileAsync(existingDoc.StoragePath, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to delete physical file {Path} after license document deletion", existingDoc.StoragePath);
+            }
+        }
+
+        return DraftOperationResult<bool>.Success(true);
+    }
+
+    public async Task<DocumentDownloadResult> GetLicenseDocumentStreamAsync(
+        Guid userId,
+        Guid documentId,
+        ClaimsPrincipal caller,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty || documentId == Guid.Empty)
+        {
+            return DocumentDownloadResult.Failed("INVALID_REQUEST", "User or document ID is invalid.");
+        }
+
+        var document = await _dbContext.ProfileDocuments
+            .AsNoTracking()
+            .Include(d => d.UserProfile)
+            .FirstOrDefaultAsync(d => d.Id == documentId && RequiredDocumentTypes.Contains(d.DocumentType), cancellationToken);
+
+        if (document is null || document.DocumentStatus is "PendingPromotion" or "Superseded")
+        {
+            return DocumentDownloadResult.Failed("NOT_FOUND", "Document not found.");
+        }
+
+        var isOwner = document.UserProfile?.UserId == userId
+            && document.UserProfile.AccountType == UserAccountType.Driver;
+
+        var isReviewerOrAdmin = caller.IsInRole("Admin")
+            || caller.IsInRole("VerificationReviewer")
+            || caller.HasClaim("role", "Admin")
+            || caller.HasClaim("role", "VerificationReviewer");
+
+        if (!isOwner && !isReviewerOrAdmin)
+        {
+            return DocumentDownloadResult.Failed("FORBIDDEN", "You do not have permission to view this document.");
+        }
+
+        if (!await _storageEngine.FileExistsAsync(document.StoragePath, cancellationToken))
+        {
+            return DocumentDownloadResult.Failed("FILE_MISSING", "Physical file missing on disk.");
+        }
+
+        var stream = await _storageEngine.OpenReadStreamAsync(document.StoragePath, cancellationToken);
+        return DocumentDownloadResult.Success(
+            stream,
+            document.FileName,
+            document.MimeType,
+            document.FileSizeBytes,
+            document.Sha256Hash);
     }
 
     public async Task<DraftOperationResult<DriverLicenseReadinessDto>> GetLicenseReadinessAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync(userId, cancellationToken);
-        if (error is not null)
-        {
-            return new DraftOperationResult<DriverLicenseReadinessDto>
-            {
-                Succeeded = false,
-                StatusCode = error.StatusCode,
-                ErrorCode = error.ErrorCode,
-                ErrorMessage = error.ErrorMessage
-            };
-        }
+        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync<DriverLicenseReadinessDto>(userId, cancellationToken);
+        if (error is not null) return error;
 
         var readiness = await EvaluateReadinessAsync(profile!.Id, draft!, cancellationToken);
         return DraftOperationResult<DriverLicenseReadinessDto>.Success(readiness);
@@ -230,26 +474,20 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         SubmitDriverLicenseDraftRequest request,
         CancellationToken cancellationToken = default)
     {
-        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync(userId, cancellationToken);
-        if (error is not null)
+        if (request is null)
         {
-            return new DraftOperationResult<SubmitDriverLicenseDraftResponse>
-            {
-                Succeeded = false,
-                StatusCode = error.StatusCode,
-                ErrorCode = error.ErrorCode,
-                ErrorMessage = error.ErrorMessage
-            };
+            return DraftOperationResult<SubmitDriverLicenseDraftResponse>.BadRequest("Invalid submission request.");
         }
 
-        if (draft!.DraftStatus == "Submitted")
+        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync<SubmitDriverLicenseDraftResponse>(userId, cancellationToken);
+        if (error is not null) return error;
+
+        if (ValidateDraftMutable<SubmitDriverLicenseDraftResponse>(draft!, isSubmit: true) is { } stateError)
         {
-            return DraftOperationResult<SubmitDriverLicenseDraftResponse>.Conflict(
-                "Driver license draft is already submitted and locked for review.",
-                "DRAFT_ALREADY_SUBMITTED");
+            return stateError;
         }
 
-        if (draft.EditVersion != request.ExpectedEditVersion)
+        if (draft!.EditVersion != request.ExpectedEditVersion)
         {
             return DraftOperationResult<SubmitDriverLicenseDraftResponse>.Conflict(
                 $"Concurrency conflict: Expected version {request.ExpectedEditVersion} does not match {draft.EditVersion}.",
@@ -283,7 +521,8 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         var activeDocs = await _dbContext.ProfileDocuments
             .Where(d => d.UserProfileId == profile.Id
                      && RequiredDocumentTypes.Contains(d.DocumentType)
-                     && d.DocumentStatus != "Superseded")
+                     && d.DocumentStatus != "Superseded"
+                     && d.DocumentStatus != "PendingPromotion")
             .OrderBy(d => d.DocumentType)
             .ToListAsync(cancellationToken);
 
@@ -421,11 +660,22 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
             .AsNoTracking()
             .Where(d => d.UserProfileId == userProfileId
                      && RequiredDocumentTypes.Contains(d.DocumentType)
-                     && d.DocumentStatus != "Superseded")
+                     && d.DocumentStatus != "Superseded"
+                     && d.DocumentStatus != "PendingPromotion")
+            .ToListAsync(cancellationToken);
+
+        var activeOpTypes = await _dbContext.DocumentUploadOperations
+            .AsNoTracking()
+            .Where(o => o.UserProfileId == userProfileId
+                     && RequiredDocumentTypes.Contains(o.DocumentType)
+                     && o.Status != DocumentUploadStatus.Completed
+                     && o.Status != DocumentUploadStatus.Compensated
+                     && !o.IsPermanentFailure)
+            .Select(o => o.DocumentType)
             .ToListAsync(cancellationToken);
 
         var missingDocs = RequiredDocumentTypes
-            .Where(req => !activeDocs.Any(d => d.DocumentType == req))
+            .Where(req => !activeDocs.Any(d => d.DocumentType == req) || activeOpTypes.Contains(req))
             .ToList();
 
         var rejectedDocs = activeDocs
@@ -437,24 +687,24 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         return new DriverLicenseReadinessDto(isReady, missingFields, missingDocs, rejectedDocs);
     }
 
-    private async Task<(UserProfile? Profile, DriverLicenseDraft? Draft, DraftOperationResult<DriverLicenseDraftViewDto>? Error)> LoadDriverAndEnsureDraftAsync(
+    private async Task<(UserProfile? Profile, DriverLicenseDraft? Draft, DraftOperationResult<T>? Error)> LoadDriverAndEnsureDraftAsync<T>(
         Guid userId,
         CancellationToken cancellationToken)
     {
         if (userId == Guid.Empty)
         {
-            return (null, null, DraftOperationResult<DriverLicenseDraftViewDto>.BadRequest("User ID cannot be empty."));
+            return (null, null, DraftOperationResult<T>.BadRequest("User ID cannot be empty."));
         }
 
         var profile = await _dbContext.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
         if (profile is null)
         {
-            return (null, null, DraftOperationResult<DriverLicenseDraftViewDto>.NotFound("User profile not found."));
+            return (null, null, DraftOperationResult<T>.NotFound("User profile not found."));
         }
 
         if (profile.AccountType != UserAccountType.Driver)
         {
-            return (null, null, DraftOperationResult<DriverLicenseDraftViewDto>.Forbidden("Driver license draft is restricted to Driver accounts."));
+            return (null, null, DraftOperationResult<T>.Forbidden("Driver license draft is restricted to Driver accounts."));
         }
 
         var draft = await _dbContext.DriverLicenseDrafts.FirstOrDefaultAsync(d => d.UserProfileId == profile.Id, cancellationToken);
@@ -479,23 +729,70 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
         return (profile, draft, null);
     }
 
-    private async Task<(UserProfile? Profile, DriverLicenseDraft? Draft, DraftOperationResult<DraftDocumentViewDto>? Error)> LoadDriverAndEnsureDraftForDocAsync(
-        Guid userId,
-        CancellationToken cancellationToken)
+    private static DraftOperationResult<T>? ValidateDraftMutable<T>(DriverLicenseDraft draft, bool isSubmit = false)
     {
-        var (profile, draft, error) = await LoadDriverAndEnsureDraftAsync(userId, cancellationToken);
-        if (error is not null)
+        if (draft.DraftStatus == "Frozen")
         {
-            return (null, null, new DraftOperationResult<DraftDocumentViewDto>
-            {
-                Succeeded = false,
-                StatusCode = error.StatusCode,
-                ErrorCode = error.ErrorCode,
-                ErrorMessage = error.ErrorMessage
-            });
+            return DraftOperationResult<T>.Conflict(
+                "Driver license draft is frozen. Preview only until resumed.",
+                "DRAFT_FROZEN");
         }
-        return (profile, draft, null);
+
+        if (draft.DraftStatus is "Submitted" or "UnderReview")
+        {
+            return DraftOperationResult<T>.Conflict(
+                isSubmit
+                    ? "Driver license draft is already submitted and locked for review."
+                    : "Driver license draft is currently locked while under review.",
+                isSubmit ? "DRAFT_ALREADY_SUBMITTED" : "DRAFT_LOCKED");
+        }
+
+        if (draft.DraftStatus == "Approved")
+        {
+            return DraftOperationResult<T>.Conflict(
+                "Approved driver license draft cannot be modified.",
+                "DRAFT_APPROVED");
+        }
+
+        return null;
     }
+
+    private Task<bool> HasActiveUploadOperationAsync(
+        Guid userProfileId,
+        string documentType,
+        CancellationToken cancellationToken) =>
+        _dbContext.DocumentUploadOperations.AnyAsync(
+            o => o.UserProfileId == userProfileId
+              && o.DocumentType == documentType
+              && o.Status != DocumentUploadStatus.Completed
+              && o.Status != DocumentUploadStatus.Compensated
+              && !o.IsPermanentFailure
+              && !o.IsExhausted,
+            cancellationToken);
+
+    private static DraftOperationResult<T> ToFailureResult<T>(
+        DraftOperationResult<(ProfileDocument Document, DocumentUploadOperation Operation)> failure) =>
+        new()
+        {
+            Succeeded = false,
+            StatusCode = failure.StatusCode,
+            ErrorCode = failure.ErrorCode,
+            ErrorMessage = failure.ErrorMessage
+        };
+
+    private static DraftDocumentViewDto ToDraftDocumentView(ProfileDocument doc) =>
+        new(
+            doc.Id,
+            doc.DocumentType,
+            doc.FileName,
+            doc.MimeType,
+            doc.FileSizeBytes,
+            doc.DocumentStatus,
+            doc.DocumentNumber,
+            doc.IssueDate,
+            doc.ExpiryDate,
+            doc.RejectionReason,
+            doc.UpdatedAtUtc);
 
     private async Task<DriverLicenseDraftViewDto> BuildViewDtoAsync(
         UserProfile profile,
@@ -506,7 +803,8 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
             .AsNoTracking()
             .Where(d => d.UserProfileId == profile.Id
                      && RequiredDocumentTypes.Contains(d.DocumentType)
-                     && d.DocumentStatus != "Superseded")
+                     && d.DocumentStatus != "Superseded"
+                     && d.DocumentStatus != "PendingPromotion")
             .OrderBy(d => d.DocumentType)
             .Select(d => new DraftDocumentViewDto(
                 d.Id,
@@ -536,6 +834,26 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
             driverProfile.ApprovedLicenseSnapshotId,
             driverProfile.OfficialLicenseVersion);
 
+        var pendingOps = await PendingUploadOperationsReader.GetForSectionAsync(
+            _dbContext,
+            profile.Id,
+            RequiredDocumentTypes,
+            licenseOnly: true,
+            cancellationToken);
+
+        string? rejectionReasonSummary = null;
+        if (string.Equals(draft.DraftStatus, "ActionRequired", StringComparison.Ordinal))
+        {
+            rejectionReasonSummary = await _dbContext.VerificationRequests
+                .AsNoTracking()
+                .Where(r => r.UserProfileId == profile.Id
+                         && r.DraftSubjectType == DraftSubjectType.DriverLicense
+                         && r.RequestStatus == "Rejected")
+                .OrderByDescending(r => r.DecidedAtUtc ?? r.UpdatedAtUtc)
+                .Select(r => r.RejectionReasonSummary)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         return new DriverLicenseDraftViewDto(
             draft.Id,
             draft.UserProfileId,
@@ -548,6 +866,8 @@ public sealed class DriverLicenseDraftService : IDriverLicenseDraftService
             draft.EditVersion,
             draft.LastActivityAtUtc,
             docs,
-            official);
+            official,
+            rejectionReasonSummary,
+            pendingOps);
     }
 }

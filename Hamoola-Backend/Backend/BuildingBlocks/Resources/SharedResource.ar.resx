@@ -208,6 +208,7 @@
   <data name="Password_RecoveryOtpInvalid" xml:space="preserve"><value>طلب الاستعادة أو رمز التحقق غير صالح أو منتهي.</value></data>
   <data name="Password_RecoveryOtpVerified" xml:space="preserve"><value>تم التحقق بنجاح. عيّن كلمة مرور جديدة لإكمال الاستعادة.</value></data>
   <data name="Password_RecoveryCompleted" xml:space="preserve"><value>تمت إعادة تعيين كلمة المرور بنجاح. يرجى تسجيل الدخول مجددًا.</value></data>
+  <data name="Password_RecoveryDeliveryUnavailable" xml:space="preserve"><value>خدمة إرسال رمز التحقق غير متاحة مؤقتًا. يرجى المحاولة لاحقًا.</value></data>
   <data name="Password_ConfirmationMismatch" xml:space="preserve"><value>كلمة المرور الجديدة وتأكيدها غير متطابقين.</value></data>
   <data name="Password_TooCommon" xml:space="preserve"><value>اختر كلمة مرور أقل شيوعًا.</value></data>
   <data name="Password_TooLong" xml:space="preserve"><value>يجب ألا يتجاوز طول كلمة المرور 64 خانة.</value></data>

@@ -29,7 +29,7 @@ public sealed class TransportCompanyEndToEndLifecycleIntegrationTests : IClassFi
         var client = _factory.CreateClient();
 
         var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
-        startReq.Headers.Add("X-Hamoola-Client-Channel", "TransportCompanyWeb");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "OfficeWeb");
         startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),

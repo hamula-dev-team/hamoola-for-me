@@ -13,16 +13,19 @@ public sealed class VerificationReviewService : IVerificationReviewService
 {
     private readonly AdministrationDbContext _dbContext;
     private readonly IVerificationSnapshotReader _snapshotReader;
+    private readonly IVehicleSnapshotReader? _vehicleSnapshotReader;
     private readonly ILogger<VerificationReviewService> _logger;
 
     public VerificationReviewService(
         AdministrationDbContext dbContext,
         IVerificationSnapshotReader snapshotReader,
-        ILogger<VerificationReviewService> logger)
+        ILogger<VerificationReviewService> logger,
+        IVehicleSnapshotReader? vehicleSnapshotReader = null)
     {
         _dbContext = dbContext;
         _snapshotReader = snapshotReader;
         _logger = logger;
+        _vehicleSnapshotReader = vehicleSnapshotReader;
     }
 
     public async Task<VerificationCaseDetailDto> GetCaseDetailsAsync(
@@ -33,10 +36,13 @@ public sealed class VerificationReviewService : IVerificationReviewService
     {
         var vCase = await ValidateActiveClaimAsync(caseId, claimId, reviewerId, cancellationToken);
 
-        var snapshot = await _snapshotReader.GetSnapshotDetailsAsync(vCase.SnapshotId, cancellationToken);
+        var snapshot = IsVehicleCase(vCase)
+            ? await RequireVehicleSnapshotReader().GetSnapshotDetailsAsync(vCase.SnapshotId, cancellationToken)
+            : await _snapshotReader.GetSnapshotDetailsAsync(vCase.SnapshotId, cancellationToken);
+
         if (snapshot is null)
         {
-            throw new InvalidOperationException($"Snapshot {vCase.SnapshotId} could not be retrieved from UserManagement.");
+            throw new InvalidOperationException($"Snapshot {vCase.SnapshotId} could not be retrieved.");
         }
 
         var audits = await _dbContext.DocumentAuditRecords
@@ -114,7 +120,9 @@ public sealed class VerificationReviewService : IVerificationReviewService
     {
         var vCase = await ValidateActiveClaimAsync(caseId, claimId, reviewerId, cancellationToken);
 
-        var streamResult = await _snapshotReader.OpenSnapshotDocumentStreamAsync(vCase.SnapshotId, documentId, cancellationToken);
+        var streamResult = IsVehicleCase(vCase)
+            ? await RequireVehicleSnapshotReader().OpenSnapshotDocumentStreamAsync(vCase.SnapshotId, documentId, cancellationToken)
+            : await _snapshotReader.OpenSnapshotDocumentStreamAsync(vCase.SnapshotId, documentId, cancellationToken);
         if (streamResult is null)
         {
             throw new KeyNotFoundException($"Document {documentId} not found in snapshot {vCase.SnapshotId}.");
@@ -255,5 +263,13 @@ public sealed class VerificationReviewService : IVerificationReviewService
 
         return vCase;
     }
+
+    private static bool IsVehicleCase(VerificationCase vCase) =>
+        vCase.DraftSubjectType is DraftSubjectType.VehicleIntegrated
+            or DraftSubjectType.VehicleTractor
+            or DraftSubjectType.VehicleTrailer;
+
+    private IVehicleSnapshotReader RequireVehicleSnapshotReader() =>
+        _vehicleSnapshotReader ?? throw new InvalidOperationException("IVehicleSnapshotReader is not registered.");
 }
 

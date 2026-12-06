@@ -243,6 +243,7 @@ public sealed class PostgreSqlRegistrationStore(IServiceScopeFactory scopeFactor
             ProvisioningRequestId = source.ProvisioningRequestId,
             IdentityUserId = source.IdentityUserId,
             AccountType = source.AccountType,
+            RegistrationChannel = source.RegistrationChannel,
             FullName = source.FullName,
             PhoneNumberE164 = source.PhoneNumberE164,
             Status = source.Status,

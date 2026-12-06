@@ -72,7 +72,8 @@ public sealed record VehicleDraftViewDto(
     string DraftStatus,
     VehicleDraftPayload? Payload,
     int EditVersion,
-    IReadOnlyList<VehicleDocumentDto> Documents);
+    IReadOnlyList<VehicleDocumentDto> Documents,
+    string? RejectionReasonSummary = null);
 
 public sealed record VehicleReadinessDto(
     bool IsReady,
@@ -98,4 +99,35 @@ public sealed record SubmitVehicleDraftResponse(
 public sealed record DriverVehiclesOverviewDto(
     IReadOnlyList<Vehicle> Vehicles,
     IReadOnlyList<VehicleCombination> Combinations);
+
+public sealed record VehicleDocumentDownloadResult
+{
+    public bool Succeeded { get; init; }
+    public string? ErrorCode { get; init; }
+    public string? ErrorMessage { get; init; }
+    public Stream? ContentStream { get; init; }
+    public string? FileName { get; init; }
+    public string? MimeType { get; init; }
+    public long FileSizeBytes { get; init; }
+    public string? Sha256Hash { get; init; }
+
+    public static VehicleDocumentDownloadResult Success(
+        Stream stream,
+        string fileName,
+        string mimeType,
+        long fileSizeBytes,
+        string sha256Hash) =>
+        new()
+        {
+            Succeeded = true,
+            ContentStream = stream,
+            FileName = fileName,
+            MimeType = mimeType,
+            FileSizeBytes = fileSizeBytes,
+            Sha256Hash = sha256Hash
+        };
+
+    public static VehicleDocumentDownloadResult Failed(string errorCode, string errorMessage) =>
+        new() { Succeeded = false, ErrorCode = errorCode, ErrorMessage = errorMessage };
+}
 

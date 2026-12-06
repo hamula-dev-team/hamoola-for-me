@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts.Verification;
-using Hamoola.UserManagement.Application.Features.Commercial;
+using Hamoola.MerchantManagement.Application.Features.Commercial;
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Infrastructure;

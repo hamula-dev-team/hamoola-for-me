@@ -55,8 +55,14 @@ public sealed class DocumentUploadCoordinator : IDocumentUploadRecoveryService
         Stream contentStream,
         int? expectedEditVersion,
         ProfileDocument? replacedDoc,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DriverLicenseDraft? licenseDraft = null)
     {
+        if (draft is not null && licenseDraft is not null)
+        {
+            throw new ArgumentException("Cannot specify both UserProfileDraft and DriverLicenseDraft for a single upload operation.", nameof(licenseDraft));
+        }
+
         var now = _timeProvider.GetUtcNow();
         var accountTypeLower = profile.AccountType.ToString().ToLowerInvariant();
         var targetDocumentId = Guid.NewGuid();
@@ -68,7 +74,7 @@ public sealed class DocumentUploadCoordinator : IDocumentUploadRecoveryService
             Id = Guid.NewGuid(),
             UserId = profile.UserId,
             UserProfileId = profile.Id,
-            DraftId = draft?.Id,
+            DraftId = draft?.Id ?? licenseDraft?.Id,
             OperationKind = operationKind,
             DocumentType = documentType.Trim(),
             AccountType = accountTypeLower,
@@ -136,7 +142,7 @@ public sealed class DocumentUploadCoordinator : IDocumentUploadRecoveryService
 
         // 3. DatabaseCommitted (Atomic Local PostgreSQL TX #3)
         var commitFailure = await CommitDatabaseMetadataAsync(
-            op, profile, draft, expectedEditVersion, replacedDoc, cancellationToken);
+            op, profile, draft, licenseDraft, expectedEditVersion, replacedDoc, cancellationToken);
         if (commitFailure is not null)
         {
             return commitFailure;
@@ -160,6 +166,7 @@ public sealed class DocumentUploadCoordinator : IDocumentUploadRecoveryService
         DocumentUploadOperation op,
         UserProfile profile,
         UserProfileDraft? draft,
+        DriverLicenseDraft? licenseDraft,
         int? expectedEditVersion,
         ProfileDocument? replacedDoc,
         CancellationToken cancellationToken)
@@ -177,6 +184,15 @@ public sealed class DocumentUploadCoordinator : IDocumentUploadRecoveryService
                 await CompensatePreCommitAsync(op, "CONCURRENCY_CONFLICT", "Draft version mismatch during database commit.");
                 return DraftOperationResult<(ProfileDocument, DocumentUploadOperation)>.Conflict(
                     $"Concurrency conflict: Expected version {expectedEditVersion.Value} does not match {draft.EditVersion}.",
+                    "CONCURRENCY_CONFLICT");
+            }
+
+            if (licenseDraft is not null && expectedEditVersion.HasValue && licenseDraft.EditVersion != expectedEditVersion.Value)
+            {
+                if (transaction is not null) await transaction.RollbackAsync(CancellationToken.None);
+                await CompensatePreCommitAsync(op, "CONCURRENCY_CONFLICT", "Driver license draft version mismatch during database commit.");
+                return DraftOperationResult<(ProfileDocument, DocumentUploadOperation)>.Conflict(
+                    $"Concurrency conflict: Expected version {expectedEditVersion.Value} does not match {licenseDraft.EditVersion}.",
                     "CONCURRENCY_CONFLICT");
             }
 
@@ -210,13 +226,20 @@ public sealed class DocumentUploadCoordinator : IDocumentUploadRecoveryService
                 draft.LastActivityAtUtc = now;
                 draft.UpdatedAtUtc = now;
             }
+            else if (licenseDraft is not null)
+            {
+                licenseDraft.EditVersion++;
+                licenseDraft.LastActivityAtUtc = now;
+                licenseDraft.UpdatedAtUtc = now;
+                licenseDraft.ConcurrencyVersion++;
+            }
             else
             {
                 profile.UpdatedAtUtc = now;
             }
 
             op.Status = DocumentUploadStatus.DatabaseCommitted;
-            op.ExpectedEditVersion = draft?.EditVersion ?? expectedEditVersion;
+            op.ExpectedEditVersion = draft?.EditVersion ?? licenseDraft?.EditVersion ?? expectedEditVersion;
             op.UpdatedAtUtc = now;
             op.ConcurrencyVersion++;
 

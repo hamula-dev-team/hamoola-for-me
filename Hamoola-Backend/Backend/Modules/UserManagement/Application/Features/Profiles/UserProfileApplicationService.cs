@@ -12,7 +12,8 @@ public sealed class UserProfileApplicationService(
     IProfileVerificationStore verificationStore,
     TimeProvider timeProvider,
     ITransportOfficeProfileStore? transportOfficeProfileStore = null,
-    ITransportCompanyProfileStore? transportCompanyProfileStore = null)
+    ITransportCompanyProfileStore? transportCompanyProfileStore = null,
+    IProfileVerificationStatusReader? verificationStatusReader = null)
 {
     private const int MaximumImageLength = 10 * 1024 * 1024;
     private const int MaximumPdfLength = 15 * 1024 * 1024;
@@ -51,7 +52,24 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
+        var currentCommercial = profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant
+            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
+            : null;
+        var currentDriver = profile.ProfileType == UserProfileType.Driver
+            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
+            : null;
+
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        if (await IsApprovedLockedAsync(
+                profile,
+                verification,
+                cancellationToken,
+                currentDriver,
+                touchingDriverLicense: request.DriverLicenseData is not null))
+        {
+            return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.DraftApproved);
+        }
+
         if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
         {
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.VerificationLocked);
@@ -73,12 +91,6 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
-        var currentCommercial = profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant
-            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
-        var currentDriver = profile.ProfileType == UserProfileType.Driver
-            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
         if (profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant && currentCommercial is null ||
             profile.ProfileType == UserProfileType.Driver && currentDriver is null)
         {
@@ -118,20 +130,6 @@ public sealed class UserProfileApplicationService(
                 }, cancellationToken))
             {
                 return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileInconsistent);
-            }
-
-            if (verification?.Status == VerificationStatus.Approved)
-            {
-                verification.Status = VerificationStatus.Draft;
-                verification.UpdatedAtUtc = profile.UpdatedAtUtc;
-                verification.Events.Add(new ProfileVerificationEvent(
-                    VerificationEventType.DraftedAfterApprovedChange,
-                    verification.SubmissionNumber,
-                    userId,
-                    profile.UpdatedAtUtc,
-                    null,
-                    null));
-                await verificationStore.TryUpdateAsync(verification, cancellationToken);
             }
         }
 
@@ -174,7 +172,20 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.InvalidDocumentType);
         }
 
+        var currentDriver = profile.ProfileType == UserProfileType.Driver
+            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
+            : null;
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        if (await IsApprovedLockedAsync(
+                profile,
+                verification,
+                cancellationToken,
+                currentDriver,
+                touchingDriverLicense: documentType is ProfileDocumentType.DriverLicenseFront or ProfileDocumentType.DriverLicenseBack))
+        {
+            return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.DraftApproved);
+        }
+
         if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
         {
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.VerificationLocked);
@@ -195,20 +206,6 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.ReviewFailure);
         }
 
-        if (verification?.Status == VerificationStatus.Approved)
-        {
-            verification.Status = VerificationStatus.Draft;
-            verification.UpdatedAtUtc = document.UploadedAtUtc;
-            verification.Events.Add(new ProfileVerificationEvent(
-                VerificationEventType.DraftedAfterApprovedChange,
-                verification.SubmissionNumber,
-                userId,
-                document.UploadedAtUtc,
-                null,
-                null));
-            await verificationStore.TryUpdateAsync(verification, cancellationToken);
-        }
-
         profile.UpdatedAtUtc = document.UploadedAtUtc;
         return ProfileOperationResult<ProfileDocumentUploadResponse>.Success(
             new ProfileDocumentUploadResponse(ToDocumentView(document)));
@@ -226,16 +223,29 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
-        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
-        if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
-        {
-            return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.VerificationLocked);
-        }
-
         var metadata = await documentStore.FindMetadataAsync(documentId, cancellationToken);
         if (metadata is null || metadata.UserId != userId)
         {
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.DocumentNotFound);
+        }
+
+        var currentDriver = profile.ProfileType == UserProfileType.Driver
+            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
+            : null;
+        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        if (await IsApprovedLockedAsync(
+                profile,
+                verification,
+                cancellationToken,
+                currentDriver,
+                touchingDriverLicense: metadata.Type is ProfileDocumentType.DriverLicenseFront or ProfileDocumentType.DriverLicenseBack))
+        {
+            return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.DraftApproved);
+        }
+
+        if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
+        {
+            return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.VerificationLocked);
         }
 
         if (!await documentStore.RemoveAsync(documentId, userId, cancellationToken))
@@ -243,23 +253,39 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
-        var now = timeProvider.GetUtcNow();
-        profile.UpdatedAtUtc = now;
-        if (verification?.Status == VerificationStatus.Approved)
+        profile.UpdatedAtUtc = timeProvider.GetUtcNow();
+        return ProfileOperationResult<bool>.Success(true);
+    }
+
+    private async Task<bool> IsApprovedLockedAsync(
+        UserProfile profile,
+        ProfileVerificationCase? verification,
+        CancellationToken cancellationToken,
+        DriverProfile? driver = null,
+        bool touchingDriverLicense = false)
+    {
+        if (verification?.Status == VerificationStatus.Approved ||
+            profile.IsIdentityApproved ||
+            string.Equals(profile.VerificationStatus, "Verified", StringComparison.Ordinal))
         {
-            verification.Status = VerificationStatus.Draft;
-            verification.UpdatedAtUtc = now;
-            verification.Events.Add(new ProfileVerificationEvent(
-                VerificationEventType.DraftedAfterApprovedChange,
-                verification.SubmissionNumber,
-                userId,
-                now,
-                null,
-                null));
-            await verificationStore.TryUpdateAsync(verification, cancellationToken);
+            return true;
         }
 
-        return ProfileOperationResult<bool>.Success(true);
+        if (touchingDriverLicense && driver?.IsDriverLicenseApproved == true)
+        {
+            return true;
+        }
+
+        if (verificationStatusReader is not null)
+        {
+            var readerStatus = await verificationStatusReader.GetStatusByUserProfileIdAsync(profile.Id, cancellationToken);
+            if (readerStatus.Status == VerificationStatus.Approved)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public async Task<ProfileOperationResult<ProfileDocumentContent>> GetOwnedDocumentAsync(
@@ -314,11 +340,26 @@ public sealed class UserProfileApplicationService(
             .Select(ToDocumentView)
             .OrderBy(document => document.UploadedAtUtc)
             .ToArray();
-        var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
-        var latestSubmitted = verification?.Events
-            .LastOrDefault(item => item.Type == VerificationEventType.Submitted);
-        var latestReview = verification?.Events
-            .LastOrDefault(item => item.Type is VerificationEventType.Approved or VerificationEventType.Rejected);
+        ProfileVerificationStatusView verificationView;
+        if (verificationStatusReader is not null)
+        {
+            verificationView = await verificationStatusReader.GetStatusByUserProfileIdAsync(profile.Id, cancellationToken);
+        }
+        else
+        {
+            var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+            var latestSubmitted = verification?.Events
+                .LastOrDefault(item => item.Type == VerificationEventType.Submitted);
+            var latestReview = verification?.Events
+                .LastOrDefault(item => item.Type is VerificationEventType.Approved or VerificationEventType.Rejected);
+            verificationView = new ProfileVerificationStatusView(
+                verification?.Id,
+                verification?.Status,
+                verification?.SubmissionNumber ?? 0,
+                verification?.Status is null or VerificationStatus.Draft,
+                latestSubmitted?.OccurredAtUtc,
+                latestReview?.OccurredAtUtc);
+        }
 
         var view = new UserProfileView(
             profile.Id,
@@ -330,13 +371,7 @@ public sealed class UserProfileApplicationService(
             commercial is null ? null : new CommercialRequesterProfileView(commercial.RegistryData, commercial.RepresentativeData),
             driver is null ? null : new DriverProfileView(driver.LicenseData, driver.VehicleData),
             documents,
-            new ProfileVerificationStatusView(
-                verification?.Id,
-                verification?.Status,
-                verification?.SubmissionNumber ?? 0,
-                verification?.Status is null or VerificationStatus.Draft,
-                latestSubmitted?.OccurredAtUtc,
-                latestReview?.OccurredAtUtc),
+            verificationView,
             profile.CreatedAtUtc,
             profile.UpdatedAtUtc,
             office is null ? null : new TransportOfficeProfileView(

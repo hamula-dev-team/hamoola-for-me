@@ -116,6 +116,84 @@ public sealed class PasswordManagementTests
         Assert.False(fixture.Sessions.IsSessionActive(sessionId, userId, DateTimeOffset.UtcNow));
     }
 
+    [Fact]
+    public async Task StartRecovery_WhenOtpDeliveryFails_FailsClosedDoesNotRecordSendAndAllowsRetryOnRecovery()
+    {
+        var delivery = new ToggleableOtpDeliveryProvider { ShouldThrow = true };
+        var fixture = new PasswordManagementFixture(delivery);
+        await fixture.CreateUserAsync();
+
+        var failedResult = await fixture.Passwords.StartRecoveryAsync(
+            new StartPasswordRecoveryRequest("+967777123456"),
+            CancellationToken.None);
+
+        Assert.False(failedResult.Succeeded);
+        Assert.Equal(PasswordRecoveryFailure.DependencyUnavailable, failedResult.Failure);
+        Assert.Null(failedResult.Start);
+        Assert.Empty(await fixture.RecoveryStore.GetSendTimesAsync("+967777123456", CancellationToken.None));
+
+        var record = Assert.Single(fixture.SavedRecords);
+        Assert.False(record.CanVerifyOtp);
+
+        var verifyAttempt = await fixture.Passwords.VerifyRecoveryOtpAsync(
+            new VerifyPasswordRecoveryRequest(record.RecoveryRequestId, "123456"),
+            CancellationToken.None);
+        Assert.False(verifyAttempt.Succeeded);
+
+        // Once SMS provider recovers, no false cooldown or quota should block immediate retry.
+        delivery.ShouldThrow = false;
+        var retried = await fixture.Passwords.StartRecoveryAsync(
+            new StartPasswordRecoveryRequest("+967777123456"),
+            CancellationToken.None);
+
+        Assert.True(retried.Succeeded);
+        Assert.NotNull(retried.Start);
+        Assert.Single(delivery.Messages);
+        Assert.Single(await fixture.RecoveryStore.GetSendTimesAsync("+967777123456", CancellationToken.None));
+        var retryRecord = await fixture.RecoveryStore.FindByIdAsync(retried.Start.RecoveryRequestId, CancellationToken.None);
+        Assert.NotNull(retryRecord);
+        Assert.True(retryRecord.CanVerifyOtp);
+    }
+
+    [Fact]
+    public async Task StartRecovery_ConcurrentInFlightRequests_RespectCooldownReservationAndReleaseOnFailure()
+    {
+        var startedGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delivery = new BlockingFailOnceDeliveryProvider(startedGate, releaseGate);
+        var fixture = new PasswordManagementFixture(delivery);
+        await fixture.CreateUserAsync();
+
+        var firstTask = fixture.Passwords.StartRecoveryAsync(
+            new StartPasswordRecoveryRequest("+967777123456"),
+            CancellationToken.None);
+
+        await startedGate.Task;
+
+        // While first delivery is in-flight, a concurrent call is blocked from triggering a second SMS.
+        var secondDuringInFlight = await fixture.Passwords.StartRecoveryAsync(
+            new StartPasswordRecoveryRequest("+967777123456"),
+            CancellationToken.None);
+
+        Assert.True(secondDuringInFlight.Succeeded); // anti-enumeration suppresses second send cleanly
+        Assert.Equal(1, delivery.Attempts);
+
+        // Release first call to fail; reservation must release and not record send.
+        releaseGate.SetResult();
+        var firstResult = await firstTask;
+
+        Assert.False(firstResult.Succeeded);
+        Assert.Equal(PasswordRecoveryFailure.DependencyUnavailable, firstResult.Failure);
+        Assert.Empty(await fixture.RecoveryStore.GetSendTimesAsync("+967777123456", CancellationToken.None));
+
+        // Subsequent attempt now succeeds immediately because failed reservation was released.
+        var thirdResult = await fixture.Passwords.StartRecoveryAsync(
+            new StartPasswordRecoveryRequest("+967777123456"),
+            CancellationToken.None);
+        Assert.True(thirdResult.Succeeded);
+        Assert.Equal(2, delivery.Attempts);
+    }
+
     private static Guid GetSessionId(string accessToken) =>
         Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(accessToken).Claims
             .Single(claim => claim.Type == "sid").Value);
@@ -124,10 +202,14 @@ public sealed class PasswordManagementTests
     {
         private readonly ServiceProvider _services;
 
-        public PasswordManagementFixture()
+        public PasswordManagementFixture(IOtpDeliveryProvider? customDeliveryProvider = null)
         {
             Store = new InMemoryIdentityUserStore();
             Delivery = new RecordingOtpDeliveryProvider();
+            var innerRecoveryStore = new InMemoryPasswordRecoveryStore();
+            var trackingRecoveryStore = new TrackingPasswordRecoveryStore(innerRecoveryStore);
+            RecoveryStore = innerRecoveryStore;
+            SavedRecords = trackingRecoveryStore.SavedRecords;
             var services = new ServiceCollection();
             services.AddLogging();
             var identityBuilder = services.AddIdentityCore<ApplicationUser>(options =>
@@ -149,12 +231,12 @@ public sealed class PasswordManagementTests
             services.AddSingleton<IIdentityPhoneStore>(Store);
             services.AddSingleton<IIdentityPhoneNumberValidator, IdentityPhoneNumberValidator>();
             services.AddSingleton<IOtpGenerator, FixedOtpGenerator>();
-            services.AddSingleton<IOtpDeliveryProvider>(Delivery);
+            services.AddSingleton<IOtpDeliveryProvider>(customDeliveryProvider ?? Delivery);
             services.AddSingleton<IdentityOtpSecurityKeys>(new IdentityOtpSecurityKeys(
                 Enumerable.Range(1, 32).Select(value => (byte)value).ToArray(),
                 Enumerable.Range(33, 32).Select(value => (byte)value).ToArray(),
                 "test"));
-            services.AddSingleton<IPasswordRecoveryStore, InMemoryPasswordRecoveryStore>();
+            services.AddSingleton<IPasswordRecoveryStore>(trackingRecoveryStore);
             services.AddSingleton<IIdentitySessionStore, InMemoryIdentitySessionStore>();
             services.AddSingleton<IIdentityUserOperationLocker, InMemoryIdentityUserOperationLocker>();
             services.AddSingleton<IRefreshTokenOperationTracker, InMemoryRefreshTokenOperationTracker>();
@@ -173,6 +255,8 @@ public sealed class PasswordManagementTests
 
         public InMemoryIdentityUserStore Store { get; }
         public RecordingOtpDeliveryProvider Delivery { get; }
+        public InMemoryPasswordRecoveryStore RecoveryStore { get; }
+        public IReadOnlyList<PasswordRecoveryRecord> SavedRecords { get; }
         public IPasswordManagementService Passwords { get; }
         public IAuthService Auth { get; }
         public IIdentitySessionStore Sessions { get; }
@@ -226,5 +310,76 @@ public sealed class PasswordManagementTests
             Messages.Add(message);
             return ValueTask.CompletedTask;
         }
+    }
+
+    private sealed class ToggleableOtpDeliveryProvider : IOtpDeliveryProvider
+    {
+        public bool ShouldThrow { get; set; }
+        public List<DeliveredOtp> Messages { get; } = [];
+
+        public ValueTask DeliverAsync(DeliveredOtp message, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ShouldThrow)
+            {
+                throw new InvalidOperationException("SMS provider unavailable.");
+            }
+
+            Messages.Add(message);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class BlockingFailOnceDeliveryProvider(
+        TaskCompletionSource firstStarted,
+        TaskCompletionSource releaseFirst) : IOtpDeliveryProvider
+    {
+        private int _attempts;
+
+        public int Attempts => Volatile.Read(ref _attempts);
+
+        public async ValueTask DeliverAsync(DeliveredOtp message, CancellationToken cancellationToken)
+        {
+            var attempt = Interlocked.Increment(ref _attempts);
+            if (attempt == 1)
+            {
+                firstStarted.TrySetResult();
+                await releaseFirst.Task.WaitAsync(cancellationToken);
+                throw new InvalidOperationException("Simulated SMS outage on attempt 1.");
+            }
+        }
+    }
+
+    private sealed class TrackingPasswordRecoveryStore(IPasswordRecoveryStore inner) : IPasswordRecoveryStore
+    {
+        public List<PasswordRecoveryRecord> SavedRecords { get; } = [];
+
+        public ValueTask<IAsyncDisposable> AcquireLockAsync(CancellationToken cancellationToken) =>
+            inner.AcquireLockAsync(cancellationToken);
+
+        public Task<PasswordRecoveryRecord?> FindByIdAsync(Guid recoveryRequestId, CancellationToken cancellationToken = default) =>
+            inner.FindByIdAsync(recoveryRequestId, cancellationToken);
+
+        public Task<PasswordRecoveryRecord?> FindByTokenHashAsync(byte[] tokenHash, CancellationToken cancellationToken = default) =>
+            inner.FindByTokenHashAsync(tokenHash, cancellationToken);
+
+        public Task<IReadOnlyList<DateTimeOffset>> GetSendTimesAsync(string phoneNumberE164, CancellationToken cancellationToken = default) =>
+            inner.GetSendTimesAsync(phoneNumberE164, cancellationToken);
+
+        public Task RecordSendAsync(string phoneNumberE164, DateTimeOffset sentAtUtc, CancellationToken cancellationToken = default) =>
+            inner.RecordSendAsync(phoneNumberE164, sentAtUtc, cancellationToken);
+
+        public Task SaveAsync(PasswordRecoveryRecord record, CancellationToken cancellationToken = default)
+        {
+            if (!SavedRecords.Contains(record))
+            {
+                SavedRecords.Add(record);
+            }
+
+            return inner.SaveAsync(record, cancellationToken);
+        }
+
+        public Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default) =>
+            inner.RemoveExpiredAsync(nowUtc, cancellationToken);
     }
 }

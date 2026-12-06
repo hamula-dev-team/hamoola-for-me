@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts.Verification;
-using Hamoola.UserManagement.Application.Features.TransportOffices;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportOffices;
 using Hamoola.UserManagement.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;

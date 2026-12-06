@@ -17,6 +17,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Hamoola.BuildingBlocks.Contracts.Drafts" />
+    <Using Include="Hamoola.BuildingBlocks.Contracts.Verification" />
+    <Using Include="Hamoola.MerchantManagement.Domain.Enums" />
+    <Using Include="Hamoola.TransportPartnerManagement.Domain.Enums" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Modules\UserManagement\Hamoola.UserManagement.csproj" />
+    <ProjectReference Include="..\..\Modules\DriverManagement\Hamoola.DriverManagement.csproj" />
+    <ProjectReference Include="..\..\Modules\MerchantManagement\Hamoola.MerchantManagement.csproj" />
+    <ProjectReference Include="..\..\Modules\TransportPartnerManagement\Hamoola.TransportPartnerManagement.csproj" />
   </ItemGroup>
 </Project>

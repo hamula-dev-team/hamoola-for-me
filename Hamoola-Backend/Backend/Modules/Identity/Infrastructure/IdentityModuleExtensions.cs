@@ -28,12 +28,6 @@ public static class IdentityModuleExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
-        {
-            throw new InvalidOperationException(
-                "The in-memory Identity module and local OTP delivery provider are development/test only.");
-        }
-
         var tokenOptions = IdentityTokenOptions.Create(configuration, environment);
         services.AddSingleton(tokenOptions);
         var identityBuilder = services.AddIdentityCore<ApplicationUser>(options =>

@@ -52,6 +52,103 @@ public sealed class VehiclePromotionCoordinator : IVehiclePromotionCoordinator
             return new PromotionExecutionResult(false, PromotionFailureReason.RequestNotFound, "VehicleDraft not found.");
         }
 
+        var unitRole = vRequest.DraftSubjectType switch
+        {
+            DraftSubjectType.VehicleTractor => VehicleUnitRole.Tractor,
+            DraftSubjectType.VehicleTrailer => VehicleUnitRole.Trailer,
+            _ => VehicleUnitRole.Integrated
+        };
+
+        if (draft.OwnerUserProfileId != vRequest.OwnerUserProfileId)
+        {
+            return new PromotionExecutionResult(
+                false,
+                PromotionFailureReason.InvalidState,
+                "Vehicle draft owner does not match verification request owner.");
+        }
+
+        if (unitRole == VehicleUnitRole.Integrated && vRequest.VehicleCombinationId.HasValue)
+        {
+            return new PromotionExecutionResult(
+                false,
+                PromotionFailureReason.InvalidState,
+                "Integrated vehicle promotion cannot reference a VehicleCombination.");
+        }
+
+        Vehicle? targetOldVehicle = null;
+        if (draft.TargetVehicleId.HasValue)
+        {
+            targetOldVehicle = await _dbContext.Vehicles
+                .FirstOrDefaultAsync(
+                    v => v.Id == draft.TargetVehicleId.Value && v.OwnerUserProfileId == vRequest.OwnerUserProfileId,
+                    cancellationToken);
+
+            if (targetOldVehicle is null)
+            {
+                return new PromotionExecutionResult(
+                    false,
+                    PromotionFailureReason.InvalidState,
+                    $"Target vehicle {draft.TargetVehicleId.Value} was not found for owner {vRequest.OwnerUserProfileId}.");
+            }
+
+            if (targetOldVehicle.UnitRole != unitRole)
+            {
+                return new PromotionExecutionResult(
+                    false,
+                    PromotionFailureReason.InvalidState,
+                    $"Target vehicle unit role '{targetOldVehicle.UnitRole}' does not match '{unitRole}'.");
+            }
+        }
+
+        VehicleCombination? targetCombo = null;
+        if (unitRole is VehicleUnitRole.Tractor or VehicleUnitRole.Trailer && vRequest.VehicleCombinationId.HasValue)
+        {
+            targetCombo = await _dbContext.VehicleCombinations
+                .FirstOrDefaultAsync(
+                    c => c.Id == vRequest.VehicleCombinationId.Value && c.OwnerUserProfileId == vRequest.OwnerUserProfileId,
+                    cancellationToken);
+
+            if (targetCombo is null)
+            {
+                return new PromotionExecutionResult(
+                    false,
+                    PromotionFailureReason.InvalidState,
+                    $"Target VehicleCombination {vRequest.VehicleCombinationId.Value} was not found for owner {vRequest.OwnerUserProfileId}.");
+            }
+
+            if (targetCombo.ReplacedCombinationId.HasValue)
+            {
+                var replacedOwned = await _dbContext.VehicleCombinations
+                    .AsNoTracking()
+                    .AnyAsync(
+                        c => c.Id == targetCombo.ReplacedCombinationId.Value
+                             && c.OwnerUserProfileId == vRequest.OwnerUserProfileId,
+                        cancellationToken);
+
+                if (!replacedOwned)
+                {
+                    return new PromotionExecutionResult(
+                        false,
+                        PromotionFailureReason.InvalidState,
+                        "Replaced VehicleCombination ownership mismatch.");
+                }
+            }
+
+            if (targetOldVehicle is not null)
+            {
+                var expectedTargetId = unitRole == VehicleUnitRole.Tractor
+                    ? targetCombo.TractorVehicleId
+                    : targetCombo.TrailerVehicleId;
+                if (expectedTargetId != Guid.Empty && expectedTargetId != targetOldVehicle.Id)
+                {
+                    return new PromotionExecutionResult(
+                        false,
+                        PromotionFailureReason.InvalidState,
+                        "TargetVehicleId does not match the expected slot in target VehicleCombination.");
+                }
+            }
+        }
+
         var payload = JsonSerializer.Deserialize<VehicleDraftPayload>(vRequest.Snapshot.SnapshotDataPayload)
             ?? new VehicleDraftPayload();
 
@@ -64,13 +161,6 @@ public sealed class VehiclePromotionCoordinator : IVehiclePromotionCoordinator
         draft.DraftStatus = "Approved";
         draft.UpdatedAtUtc = now;
         draft.ConcurrencyVersion++;
-
-        var unitRole = vRequest.DraftSubjectType switch
-        {
-            DraftSubjectType.VehicleTractor => VehicleUnitRole.Tractor,
-            DraftSubjectType.VehicleTrailer => VehicleUnitRole.Trailer,
-            _ => VehicleUnitRole.Integrated
-        };
 
         var maxPayloadKg = payload.PayloadUnit == PayloadUnit.Ton
             ? (payload.MaxPayload ?? 0m) * 1000m
@@ -107,60 +197,35 @@ public sealed class VehiclePromotionCoordinator : IVehiclePromotionCoordinator
             UpdatedAtUtc = now
         };
 
-        if (unitRole == VehicleUnitRole.Integrated && draft.TargetVehicleId.HasValue)
+        if (unitRole == VehicleUnitRole.Integrated && targetOldVehicle is not null)
         {
-            var oldVehicle = await _dbContext.Vehicles
-                .FirstOrDefaultAsync(v => v.Id == draft.TargetVehicleId.Value, cancellationToken);
-            if (oldVehicle is not null)
-            {
-                oldVehicle.IsActive = false;
-                oldVehicle.ReplacedByVehicleId = promotedVehicle.Id;
-                oldVehicle.UpdatedAtUtc = now;
-                promotedVehicle.OfficialVersion = oldVehicle.OfficialVersion + 1;
-            }
+            targetOldVehicle.IsActive = false;
+            targetOldVehicle.ReplacedByVehicleId = promotedVehicle.Id;
+            targetOldVehicle.UpdatedAtUtc = now;
+            promotedVehicle.OfficialVersion = targetOldVehicle.OfficialVersion + 1;
         }
 
         _dbContext.Vehicles.Add(promotedVehicle);
 
         // Link into VehicleCombination for Tractor / Trailer (never activating before compatibility approval)
-        if (unitRole is VehicleUnitRole.Tractor or VehicleUnitRole.Trailer && vRequest.VehicleCombinationId.HasValue)
+        if (targetCombo is not null)
         {
-            var combo = await _dbContext.VehicleCombinations
-                .FirstOrDefaultAsync(c => c.Id == vRequest.VehicleCombinationId.Value, cancellationToken);
-
-            if (combo is not null)
+            if (targetOldVehicle is not null)
             {
-                if (unitRole == VehicleUnitRole.Tractor)
-                {
-                    if (draft.TargetVehicleId.HasValue)
-                    {
-                        var oldTractor = await _dbContext.Vehicles
-                            .FirstOrDefaultAsync(v => v.Id == draft.TargetVehicleId.Value, cancellationToken);
-                        if (oldTractor is not null)
-                        {
-                            oldTractor.ReplacedByVehicleId = promotedVehicle.Id;
-                            promotedVehicle.OfficialVersion = oldTractor.OfficialVersion + 1;
-                        }
-                    }
-                    combo.TractorVehicleId = promotedVehicle.Id;
-                }
-                else
-                {
-                    if (draft.TargetVehicleId.HasValue)
-                    {
-                        var oldTrailer = await _dbContext.Vehicles
-                            .FirstOrDefaultAsync(v => v.Id == draft.TargetVehicleId.Value, cancellationToken);
-                        if (oldTrailer is not null)
-                        {
-                            oldTrailer.ReplacedByVehicleId = promotedVehicle.Id;
-                            promotedVehicle.OfficialVersion = oldTrailer.OfficialVersion + 1;
-                        }
-                    }
-                    combo.TrailerVehicleId = promotedVehicle.Id;
-                }
-
-                combo.UpdatedAtUtc = now;
+                targetOldVehicle.ReplacedByVehicleId = promotedVehicle.Id;
+                promotedVehicle.OfficialVersion = targetOldVehicle.OfficialVersion + 1;
             }
+
+            if (unitRole == VehicleUnitRole.Tractor)
+            {
+                targetCombo.TractorVehicleId = promotedVehicle.Id;
+            }
+            else
+            {
+                targetCombo.TrailerVehicleId = promotedVehicle.Id;
+            }
+
+            targetCombo.UpdatedAtUtc = now;
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);

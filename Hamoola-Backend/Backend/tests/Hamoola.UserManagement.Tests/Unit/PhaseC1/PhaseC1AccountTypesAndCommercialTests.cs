@@ -57,8 +57,12 @@ public sealed class PhaseC1AccountTypesAndCommercialTests
     [InlineData(UserAccountType.Customer, ClientChannel.CompanyWeb, false)]
     [InlineData(UserAccountType.TransportCompany, ClientChannel.CompanyWeb, false)]
     [InlineData(UserAccountType.TransportOffice, ClientChannel.OfficeWeb, true)]
-    [InlineData(UserAccountType.TransportCompany, ClientChannel.TransportCompanyWeb, true)]
+    [InlineData(UserAccountType.TransportCompany, ClientChannel.OfficeWeb, true)]
+#pragma warning disable CS0618
+    [InlineData(UserAccountType.TransportCompany, ClientChannel.TransportCompanyWeb, false)]
+    [InlineData(UserAccountType.CompanyMerchant, ClientChannel.OfficeWeb, false)]
     [InlineData(UserAccountType.CompanyMerchant, ClientChannel.TransportCompanyWeb, false)]
+#pragma warning restore CS0618
     [InlineData(UserAccountType.Customer, ClientChannel.AdminWeb, false)]
     public void ChannelAccountTypePolicy_ShouldEnforceExactChannelMapping(
         UserAccountType accountType,
@@ -66,6 +70,23 @@ public sealed class PhaseC1AccountTypesAndCommercialTests
         bool expectedAllowed)
     {
         Assert.Equal(expectedAllowed, ChannelAccountTypePolicy.IsAllowed(accountType, channel));
+    }
+
+    [Fact]
+    public void ChannelAccountTypePolicy_ShouldUnifyTransportCompanyUnderOfficeWeb_PerDecComp01()
+    {
+        Assert.Equal(ClientChannel.OfficeWeb, ChannelAccountTypePolicy.GetRequiredChannel(UserAccountType.TransportCompany));
+        Assert.Equal(ClientChannel.OfficeWeb, ChannelAccountTypePolicy.GetRequiredChannel(UserAccountType.TransportOffice));
+
+        var officeWebTypes = ChannelAccountTypePolicy.GetAllowedAccountTypes(ClientChannel.OfficeWeb);
+        Assert.Equal(2, officeWebTypes.Count);
+        Assert.Contains(UserAccountType.TransportOffice, officeWebTypes);
+        Assert.Contains(UserAccountType.TransportCompany, officeWebTypes);
+
+#pragma warning disable CS0618
+        Assert.Empty(ChannelAccountTypePolicy.GetAllowedAccountTypes(ClientChannel.TransportCompanyWeb));
+        Assert.False(ChannelAccountTypePolicy.IsAllowed(UserAccountType.TransportCompany, ClientChannel.TransportCompanyWeb));
+#pragma warning restore CS0618
     }
 
     [Theory]

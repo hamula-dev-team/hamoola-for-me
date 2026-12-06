@@ -1,5 +1,5 @@
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
-using Hamoola.UserManagement.Application.Features.TransportCompanies;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportCompanies;
 using Hamoola.UserManagement.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 

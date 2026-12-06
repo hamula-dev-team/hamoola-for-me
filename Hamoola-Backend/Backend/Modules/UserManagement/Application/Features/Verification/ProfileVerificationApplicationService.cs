@@ -10,7 +10,8 @@ public sealed class ProfileVerificationApplicationService(
     IDriverProfileStore driverProfileStore,
     IProfileDocumentStore documentStore,
     IProfileVerificationStore verificationStore,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IProfileVerificationStatusReader? verificationStatusReader = null)
 {
     public async Task<ProfileOperationResult<ProfileRequirementsResponse>> GetRequirementsAsync(
         Guid userId,
@@ -43,7 +44,16 @@ public sealed class ProfileVerificationApplicationService(
         }
 
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
-        if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected or VerificationStatus.Approved)
+        if (verification?.Status == VerificationStatus.Approved ||
+            profile.IsIdentityApproved ||
+            string.Equals(profile.VerificationStatus, "Verified", StringComparison.Ordinal) ||
+            (verificationStatusReader is not null &&
+             (await verificationStatusReader.GetStatusByUserProfileIdAsync(profile.Id, cancellationToken)).Status == VerificationStatus.Approved))
+        {
+            return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.DraftApproved);
+        }
+
+        if (verification?.Status is VerificationStatus.Submitted or VerificationStatus.Rejected)
         {
             return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.VerificationAlreadyClosed);
         }
@@ -117,6 +127,12 @@ public sealed class ProfileVerificationApplicationService(
             return ProfileOperationResult<ProfileVerificationStatusView>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
+        if (verificationStatusReader is not null)
+        {
+            var persistedStatus = await verificationStatusReader.GetStatusByUserProfileIdAsync(profile.Id, cancellationToken);
+            return ProfileOperationResult<ProfileVerificationStatusView>.Success(persistedStatus);
+        }
+
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         return ProfileOperationResult<ProfileVerificationStatusView>.Success(ToOwnerStatus(verification));
     }
@@ -127,6 +143,14 @@ public sealed class ProfileVerificationApplicationService(
         CancellationToken cancellationToken)
     {
         await using var lease = await userProfileStore.AcquireLockAsync(cancellationToken);
+        if (verificationStatusReader is not null)
+        {
+            var persistedVerification = await verificationStatusReader.GetByVerificationIdAsync(userId, verificationId, cancellationToken);
+            return persistedVerification is null
+                ? ProfileOperationResult<ProfileVerificationStatusView>.Failed(ProfileOperationFailure.VerificationNotFound)
+                : ProfileOperationResult<ProfileVerificationStatusView>.Success(persistedVerification);
+        }
+
         var verification = await verificationStore.FindByIdAsync(verificationId, cancellationToken);
         return verification is null || verification.UserId != userId
             ? ProfileOperationResult<ProfileVerificationStatusView>.Failed(ProfileOperationFailure.VerificationNotFound)

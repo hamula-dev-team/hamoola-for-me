@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Hamoola.TransportResources.Application.DTOs;
 
 namespace Hamoola.TransportResources.Application.Interfaces;
@@ -31,7 +32,31 @@ public interface IVehicleDraftService
         string originalFileName,
         string declaredContentType,
         Stream contentStream,
-        int? expectedEditVersion,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default);
+
+    Task<VehicleOperationResult<VehicleDocumentDto>> ReplaceDocumentAsync(
+        Guid userProfileId,
+        Guid draftId,
+        Guid documentId,
+        string originalFileName,
+        string declaredContentType,
+        Stream contentStream,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default);
+
+    Task<VehicleOperationResult<bool>> DeleteDocumentAsync(
+        Guid userProfileId,
+        Guid draftId,
+        Guid documentId,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default);
+
+    Task<VehicleDocumentDownloadResult> GetDocumentStreamAsync(
+        Guid? callerUserProfileId,
+        Guid draftId,
+        Guid documentId,
+        ClaimsPrincipal caller,
         CancellationToken cancellationToken = default);
 
     Task<VehicleOperationResult<VehicleReadinessDto>> GetReadinessAsync(

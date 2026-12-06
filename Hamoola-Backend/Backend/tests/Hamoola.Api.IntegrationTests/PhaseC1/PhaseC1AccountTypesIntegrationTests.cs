@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Hamoola.Api.IntegrationTests.Infrastructure;
 using Hamoola.BuildingBlocks.Responses;
-using Hamoola.UserManagement.Application.Features.Commercial;
+using Hamoola.MerchantManagement.Application.Features.Commercial;
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -59,6 +59,12 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
             .EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToList();
         Assert.Equal(["CompanyMerchant"], companyCodes);
 
+        var officeResp = await client.GetAsync("/api/user-management/account-types?channel=OfficeWeb");
+        var officeDoc = JsonDocument.Parse(await officeResp.Content.ReadAsStringAsync());
+        var officeCodes = officeDoc.RootElement.GetProperty("accountTypes")
+            .EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToList();
+        Assert.Equal(["TransportOffice", "TransportCompany"], officeCodes);
+
         var adminResp = await client.GetAsync("/api/user-management/account-types?channel=AdminWeb");
         var adminDoc = JsonDocument.Parse(await adminResp.Content.ReadAsStringAsync());
         Assert.Empty(adminDoc.RootElement.GetProperty("accountTypes").EnumerateArray());
@@ -106,7 +112,7 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
 
             var reloaded = await db.UserProfiles.AsNoTracking().FirstAsync(p => p.Id == profile.Id);
             Assert.Equal("Immutable Cust Updated", reloaded.FullName);
-            Assert.Equal(Hamoola.UserManagement.Domain.Entities.UserAccountType.Customer, reloaded.AccountType);
+            Assert.Equal(Hamoola.BuildingBlocks.Contracts.Verification.UserAccountType.Customer, reloaded.AccountType);
         }
 
         // 4. PlatformManager -> 400 InvalidAccountType

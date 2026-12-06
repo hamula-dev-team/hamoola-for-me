@@ -15,7 +15,7 @@ public sealed class VerificationProofService(
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
         var existing = await proofStore.FindByRegistrationBindingAsync(registrationBindingId, cancellationToken);
-        if (existing is not null && existing.ConsumedAtUtc is null && existing.ExpiresAtUtc > timeProvider.GetUtcNow())
+        if (existing is not null && !existing.IsConsumed && existing.ConsumedAtUtc is null && existing.ExpiresAtUtc > timeProvider.GetUtcNow())
         {
             return DecryptProof(existing);
         }
@@ -56,7 +56,7 @@ public sealed class VerificationProofService(
     {
         await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
         var record = await proofStore.FindByRegistrationBindingAsync(registrationBindingId, cancellationToken);
-        if (record is null || record.ConsumedAtUtc is not null || record.ExpiresAtUtc <= timeProvider.GetUtcNow())
+        if (record is null || record.IsConsumed || record.ConsumedAtUtc is not null || record.ExpiresAtUtc <= timeProvider.GetUtcNow())
         {
             return null;
         }
@@ -75,22 +75,19 @@ public sealed class VerificationProofService(
         return IsValid(record, proof, registrationBindingId, phoneNumberE164, timeProvider.GetUtcNow());
     }
 
-    public async Task<bool> ConsumeProofAsync(
+    public Task<bool> ConsumeProofAsync(
         string proof,
         Guid registrationBindingId,
         string phoneNumberE164,
         CancellationToken cancellationToken)
     {
-        await using var lease = await proofStore.AcquireLockAsync(cancellationToken);
-        var record = await proofStore.FindByDigestAsync(Convert.ToHexString(ComputeDigest(proof)), cancellationToken);
-        if (!IsValid(record, proof, registrationBindingId, phoneNumberE164, timeProvider.GetUtcNow()))
-        {
-            return false;
-        }
-
-        record!.ConsumedAtUtc = timeProvider.GetUtcNow();
-        await proofStore.SaveAsync(record, cancellationToken);
-        return true;
+        var digestHex = Convert.ToHexString(ComputeDigest(proof));
+        return proofStore.TryConsumeAsync(
+            digestHex,
+            registrationBindingId,
+            phoneNumberE164,
+            timeProvider.GetUtcNow(),
+            cancellationToken);
     }
 
     public async Task CleanupExpiredProofsAsync(CancellationToken cancellationToken)
@@ -106,7 +103,7 @@ public sealed class VerificationProofService(
         string phoneNumberE164,
         DateTimeOffset now)
     {
-        if (record is null || record.ConsumedAtUtc is not null || record.ExpiresAtUtc <= now ||
+        if (record is null || record.IsConsumed || record.ConsumedAtUtc is not null || record.ExpiresAtUtc <= now ||
             record.RegistrationBindingId != registrationBindingId ||
             !string.Equals(record.PhoneNumberE164, phoneNumberE164, StringComparison.Ordinal))
         {

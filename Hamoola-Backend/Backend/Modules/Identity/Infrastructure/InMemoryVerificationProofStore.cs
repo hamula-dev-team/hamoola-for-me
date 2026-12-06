@@ -33,6 +33,30 @@ public sealed class InMemoryVerificationProofStore : IVerificationProofStore
         return Task.CompletedTask;
     }
 
+    public async Task<bool> TryConsumeAsync(
+        string digest,
+        Guid registrationBindingId,
+        string phoneNumberE164,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await using var lease = await AcquireLockAsync(cancellationToken);
+        var record = FindByDigest(digest);
+        if (record is null ||
+            record.IsConsumed ||
+            record.ConsumedAtUtc is not null ||
+            record.ExpiresAtUtc <= nowUtc ||
+            record.RegistrationBindingId != registrationBindingId ||
+            !string.Equals(record.PhoneNumberE164, phoneNumberE164, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        record.IsConsumed = true;
+        record.ConsumedAtUtc = nowUtc;
+        return true;
+    }
+
     public Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
     {
         RemoveExpired(nowUtc);

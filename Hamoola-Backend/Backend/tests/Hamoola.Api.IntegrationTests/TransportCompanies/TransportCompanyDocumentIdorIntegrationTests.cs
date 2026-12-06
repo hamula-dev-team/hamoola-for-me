@@ -24,7 +24,7 @@ public sealed class TransportCompanyDocumentIdorIntegrationTests : IClassFixture
 
         // Register TransportCompany
         var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
-        startReq.Headers.Add("X-Hamoola-Client-Channel", "TransportCompanyWeb");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "OfficeWeb");
         startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),

@@ -11,7 +11,7 @@ using Hamoola.Api.IntegrationTests.Infrastructure;
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
-using Hamoola.UserManagement.Application.Features.TransportCompanies;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportCompanies;
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Domain.Guards;
 using Hamoola.UserManagement.Infrastructure;
@@ -49,7 +49,7 @@ public sealed class TransportCompanyPhase7ComprehensiveScenariosTests : IClassFi
         var client = _factory.CreateClient();
 
         var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
-        startReq.Headers.Add("X-Hamoola-Client-Channel", "TransportCompanyWeb");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "OfficeWeb");
         startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),
@@ -278,7 +278,7 @@ public sealed class TransportCompanyPhase7ComprehensiveScenariosTests : IClassFi
         // Duplicate phone registration MUST be rejected
         using var anonClient = _factory.CreateClient();
         var dupReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
-        dupReq.Headers.Add("X-Hamoola-Client-Channel", "TransportCompanyWeb");
+        dupReq.Headers.Add("X-Hamoola-Client-Channel", "OfficeWeb");
         dupReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),
@@ -294,7 +294,7 @@ public sealed class TransportCompanyPhase7ComprehensiveScenariosTests : IClassFi
         // New phone: completing BEFORE OTP verification is blocked (Scenario 2)
         var freshPhone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
         var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
-        startReq.Headers.Add("X-Hamoola-Client-Channel", "TransportCompanyWeb");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "OfficeWeb");
         startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),

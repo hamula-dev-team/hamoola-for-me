@@ -1,12 +1,5 @@
 namespace Hamoola.UserManagement.Domain.Entities;
 
-public enum IdentityDocumentType
-{
-    NationalId,
-    Passport,
-    NationalIdCard
-}
-
 public enum ProfileDocumentType
 {
     PersonalPhoto,

@@ -170,6 +170,12 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IProfileVerificationStore>();
             services.AddSingleton<IProfileVerificationStore>(sp => new InMemoryProfileVerificationStore(ProfileData));
 
+            services.RemoveAll<IProfileVerificationStatusReader>();
+            services.AddSingleton<IProfileVerificationStatusReader>(sp =>
+                new HybridTestProfileVerificationStatusReader(
+                    new PostgreSqlProfileVerificationStatusReader(sp.GetRequiredService<IServiceScopeFactory>()),
+                    sp.GetRequiredService<IProfileVerificationStore>()));
+
             // Isolate physical document storage for integration tests
             var testStorageDir = Path.Combine(Path.GetTempPath(), "HamoolaIntegrationStorage_" + Guid.NewGuid().ToString("N"));
             services.Configure<PhysicalStorageOptions>(options =>
@@ -334,5 +340,65 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
         var authenticatedClient = CreateClient();
         authenticatedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return authenticatedClient;
+    }
+
+    private sealed class HybridTestProfileVerificationStatusReader(
+        PostgreSqlProfileVerificationStatusReader pgReader,
+        IProfileVerificationStore inMemoryStore) : IProfileVerificationStatusReader
+    {
+        public async Task<ProfileVerificationStatusView> GetStatusByUserProfileIdAsync(
+            Guid userProfileId,
+            CancellationToken cancellationToken = default)
+        {
+            var pgStatus = await pgReader.GetStatusByUserProfileIdAsync(userProfileId, cancellationToken);
+            if (pgStatus.VerificationId is not null || pgStatus.Status is not null)
+            {
+                return pgStatus;
+            }
+
+            var inMemoryCase = await inMemoryStore.FindByUserProfileIdAsync(userProfileId, cancellationToken);
+            if (inMemoryCase is null)
+            {
+                return pgStatus;
+            }
+
+            var submitted = inMemoryCase.Events.LastOrDefault(e => e.Type == VerificationEventType.Submitted);
+            var reviewed = inMemoryCase.Events.LastOrDefault(e => e.Type is VerificationEventType.Approved or VerificationEventType.Rejected);
+            return new ProfileVerificationStatusView(
+                inMemoryCase.Id,
+                inMemoryCase.Status,
+                inMemoryCase.SubmissionNumber,
+                inMemoryCase.Status == VerificationStatus.Draft,
+                submitted?.OccurredAtUtc,
+                reviewed?.OccurredAtUtc);
+        }
+
+        public async Task<ProfileVerificationStatusView?> GetByVerificationIdAsync(
+            Guid userId,
+            Guid verificationId,
+            CancellationToken cancellationToken = default)
+        {
+            var pgStatus = await pgReader.GetByVerificationIdAsync(userId, verificationId, cancellationToken);
+            if (pgStatus is not null)
+            {
+                return pgStatus;
+            }
+
+            var inMemoryCase = await inMemoryStore.FindByIdAsync(verificationId, cancellationToken);
+            if (inMemoryCase is null || inMemoryCase.UserId != userId)
+            {
+                return null;
+            }
+
+            var submitted = inMemoryCase.Events.LastOrDefault(e => e.Type == VerificationEventType.Submitted);
+            var reviewed = inMemoryCase.Events.LastOrDefault(e => e.Type is VerificationEventType.Approved or VerificationEventType.Rejected);
+            return new ProfileVerificationStatusView(
+                inMemoryCase.Id,
+                inMemoryCase.Status,
+                inMemoryCase.SubmissionNumber,
+                inMemoryCase.Status == VerificationStatus.Draft,
+                submitted?.OccurredAtUtc,
+                reviewed?.OccurredAtUtc);
+        }
     }
 }

@@ -6,6 +6,7 @@ using Hamoola.BuildingBlocks.Responses;
 using Hamoola.Identity.Application;
 using Hamoola.Identity.Application.DTOs;
 using Hamoola.UserManagement.Domain.Entities;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Hamoola.Api.IntegrationTests;
@@ -326,5 +327,39 @@ public sealed class IdentityApiIntegrationTests : IClassFixture<HamoolaWebApplic
             password = userPassword
         });
         Assert.Equal(HttpStatusCode.OK, loginAfterReactivate.StatusCode);
+    }
+
+    [Fact]
+    public async Task StartPasswordRecovery_WhenOtpDeliveryFails_Returns503AndDoesNotRecordSend()
+    {
+        const string phone = "+967771111129";
+        await _factory.CreateUserAsync(phone, "StrongPassword123", "Recovery Outage User", UserAccountType.Customer);
+
+        using var outageFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<IOtpDeliveryProvider>(new ThrowingOtpDeliveryProvider());
+            });
+        });
+
+        using var client = outageFactory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/identity/password/recovery/start", new
+        {
+            phoneNumber = phone
+        });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var apiError = await response.Content.ReadFromJsonAsync<ApiResponse<object>>();
+        Assert.NotNull(apiError);
+        Assert.False(apiError.Succeeded);
+        Assert.Contains("OTP_DELIVERY_UNAVAILABLE", apiError.Errors);
+        Assert.Empty(await _factory.PasswordRecoveryStore.GetSendTimesAsync(phone, CancellationToken.None));
+    }
+
+    private sealed class ThrowingOtpDeliveryProvider : IOtpDeliveryProvider
+    {
+        public ValueTask DeliverAsync(DeliveredOtp message, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Simulated SMS outage.");
     }
 }

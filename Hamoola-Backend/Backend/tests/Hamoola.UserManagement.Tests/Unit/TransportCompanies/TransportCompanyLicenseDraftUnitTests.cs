@@ -1,6 +1,6 @@
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
-using Hamoola.UserManagement.Application.Features.TransportCompanies;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportCompanies;
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Infrastructure;
 using Hamoola.UserManagement.Infrastructure.TransportCompanies;

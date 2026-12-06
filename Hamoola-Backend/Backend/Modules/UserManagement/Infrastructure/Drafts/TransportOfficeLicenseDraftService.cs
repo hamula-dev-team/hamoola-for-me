@@ -4,7 +4,7 @@ using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
-using Hamoola.UserManagement.Application.Features.TransportOffices;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportOffices;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Infrastructure.Storage;

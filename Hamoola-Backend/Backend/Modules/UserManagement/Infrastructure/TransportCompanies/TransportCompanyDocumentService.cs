@@ -3,7 +3,7 @@ using System.Text;
 using Hamoola.BuildingBlocks.Contracts.Governance;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
-using Hamoola.UserManagement.Application.Features.TransportCompanies;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportCompanies;
 using Hamoola.UserManagement.Domain.Entities;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +44,7 @@ public sealed class TransportCompanyDocumentService : ITransportCompanyDocumentS
         _adminAuditWriter = adminAuditWriter;
     }
 
-    public async Task<DraftOperationResult<VerificationDocument>> UploadDocumentAsync(
+    public async Task<DraftOperationResult<TransportCompanyUploadedDocumentDto>> UploadDocumentAsync(
         Guid ownerUserId,
         Stream fileStream,
         string fileName,
@@ -54,7 +54,7 @@ public sealed class TransportCompanyDocumentService : ITransportCompanyDocumentS
     {
         if (ownerUserId == Guid.Empty)
         {
-            return DraftOperationResult<VerificationDocument>.BadRequest("Owner user ID cannot be empty.");
+            return DraftOperationResult<TransportCompanyUploadedDocumentDto>.BadRequest("Owner user ID cannot be empty.");
         }
 
         var userProfile = await _dbContext.UserProfiles
@@ -63,29 +63,29 @@ public sealed class TransportCompanyDocumentService : ITransportCompanyDocumentS
 
         if (userProfile is null)
         {
-            return DraftOperationResult<VerificationDocument>.NotFound("User profile not found.");
+            return DraftOperationResult<TransportCompanyUploadedDocumentDto>.NotFound("User profile not found.");
         }
 
         if (userProfile.AccountType != UserAccountType.TransportCompany)
         {
-            return DraftOperationResult<VerificationDocument>.Forbidden(
+            return DraftOperationResult<TransportCompanyUploadedDocumentDto>.Forbidden(
                 "Only TransportCompany accounts may upload transport company documents.",
                 "GATE_1_ACCOUNT_TYPE_MISMATCH");
         }
 
         if (fileStream is null || fileSizeBytes <= 0)
         {
-            return DraftOperationResult<VerificationDocument>.BadRequest("File cannot be empty.");
+            return DraftOperationResult<TransportCompanyUploadedDocumentDto>.BadRequest("File cannot be empty.");
         }
 
         if (fileSizeBytes > 15 * 1024 * 1024)
         {
-            return DraftOperationResult<VerificationDocument>.BadRequest("File size exceeds 15MB limit.");
+            return DraftOperationResult<TransportCompanyUploadedDocumentDto>.BadRequest("File size exceeds 15MB limit.");
         }
 
         if (!AllowedContentTypes.Contains(contentType))
         {
-            return DraftOperationResult<VerificationDocument>.BadRequest($"Content type '{contentType}' is not permitted. Only PDF, JPEG, and PNG are allowed.");
+            return DraftOperationResult<TransportCompanyUploadedDocumentDto>.BadRequest($"Content type '{contentType}' is not permitted. Only PDF, JPEG, and PNG are allowed.");
         }
 
         // Save to temporary storage and calculate SHA-256 fingerprint
@@ -113,7 +113,7 @@ public sealed class TransportCompanyDocumentService : ITransportCompanyDocumentS
         _dbContext.VerificationDocuments.Add(document);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return DraftOperationResult<VerificationDocument>.Success(document);
+        return DraftOperationResult<TransportCompanyUploadedDocumentDto>.Success(new TransportCompanyUploadedDocumentDto(document.Id, document.OriginalFileName, document.ContentType, document.FileSizeBytes, document.Sha256Checksum, document.CreatedAtUtc, document.StoragePath));
     }
 
     public Task<DraftOperationResult<string>> GeneratePresignedDownloadUrlAsync(

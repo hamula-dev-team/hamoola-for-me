@@ -1,14 +1,5 @@
 namespace Hamoola.UserManagement.Domain.Entities;
 
-public enum CommercialActivityCategory
-{
-    Transport = 1,
-    Shipping = 2,
-    Logistics = 3,
-    CustomsAndHandling = 4,
-    FreightDistribution = 5
-}
-
 public sealed class CommercialActivityCatalog
 {
     public Guid Id { get; init; } = Guid.NewGuid();

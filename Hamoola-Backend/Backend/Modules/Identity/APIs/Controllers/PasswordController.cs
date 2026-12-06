@@ -46,11 +46,21 @@ public sealed class PasswordController(
     [EnableRateLimiting("registration-start-ip")]
     [ProducesResponseType(typeof(ApiResponse<PasswordRecoveryStartResponse>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> StartRecovery(
         [FromBody] StartPasswordRecoveryRequest request,
         CancellationToken cancellationToken)
     {
         var result = await passwordService.StartRecoveryAsync(request, cancellationToken);
+        if (!result.Succeeded && result.Failure == PasswordRecoveryFailure.DependencyUnavailable)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                ApiResponse<object>.Fail(
+                    localizer["Password_RecoveryDeliveryUnavailable"].Value,
+                    ["OTP_DELIVERY_UNAVAILABLE"]));
+        }
+
         return Accepted(ApiResponse<PasswordRecoveryStartResponse>.Ok(
             result.Start!,
             localizer["Password_RecoveryAccepted"].Value));

@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.UserManagement.Application;
-using Hamoola.UserManagement.Application.Features.Commercial;
-using Hamoola.UserManagement.Application.Features.TransportOffices;
+using Hamoola.MerchantManagement.Application.Features.Commercial;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportOffices;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Infrastructure.Commercial;
 using Hamoola.UserManagement.Infrastructure.Drafts;
@@ -65,7 +65,7 @@ public static class UserManagementModuleExtensions
             : Hamoola.BuildingBlocks.Security.ConfiguredKeyLoader.ResolveRequiredKey(
                 configuration["DocumentSecurity:PresignedUrlHmacKey"], "DocumentSecurity:PresignedUrlHmacKey");
         services.AddSingleton(
-            new Application.Features.TransportCompanies.TransportCompanyDocumentSecurityKeys(documentPresignedHmacKey));
+            new Hamoola.TransportPartnerManagement.Application.Features.TransportCompanies.TransportCompanyDocumentSecurityKeys(documentPresignedHmacKey));
         services.AddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddSingleton<InMemoryRegistrationStore>();
@@ -106,6 +106,7 @@ public static class UserManagementModuleExtensions
 
         services.AddSingleton<IProfileDocumentStore, InMemoryProfileDocumentStore>();
         services.AddSingleton<IProfileVerificationStore, InMemoryProfileVerificationStore>();
+        services.AddSingleton<IProfileVerificationStatusReader, PostgreSqlProfileVerificationStatusReader>();
         services.AddSingleton<IProfileTypeResolver, ProfileTypeResolver>();
 
         services.AddSingleton<PostgreSqlUserProfileCreationService>();
@@ -130,7 +131,9 @@ public static class UserManagementModuleExtensions
         services.AddScoped<IDocumentUploadRecoveryService>(sp => sp.GetRequiredService<DocumentUploadCoordinator>());
         services.AddScoped<IPhysicalDocumentStorageService, PhysicalDocumentStorageService>();
         services.AddScoped<IDocumentReferenceGuard, DocumentReferenceGuard>();
+        services.AddScoped<IProtectedStoragePathProvider, UserManagementProtectedStoragePathProvider>();
         services.AddScoped<IVerificationSnapshotReader, VerificationSnapshotReader>();
+        services.AddScoped<IUserProfileIdentityReader, Coordinators.UserProfileIdentityReader>();
         services.AddScoped<IDriverLicenseVerificationStatusReader, Coordinators.DriverLicenseVerificationStatusReader>();
         services.AddScoped<IFinalDriverVerificationCoordinator, Coordinators.FinalDriverVerificationCoordinator>();
         services.AddScoped<IDriverOperationalEligibilityService, Coordinators.DriverOperationalEligibilityService>();
@@ -156,15 +159,15 @@ public static class UserManagementModuleExtensions
         services.AddScoped<ITransportCompanyVerificationCoordinator, Coordinators.TransportCompanyVerificationCoordinator>();
         services.AddScoped<ITransportCompanyActionRequiredCoordinator, Coordinators.TransportCompanyActionRequiredCoordinator>();
         services.AddScoped<ITransportCompanyGovernanceCoordinator, Coordinators.TransportCompanyGovernanceCoordinator>();
-        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyDocumentService, TransportCompanies.TransportCompanyDocumentService>();
-        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyFoundationDraftService, TransportCompanies.TransportCompanyFoundationDraftService>();
-        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyLicenseDraftService, TransportCompanies.TransportCompanyLicenseDraftService>();
+        services.AddScoped<ITransportCompanyDocumentService, TransportCompanies.TransportCompanyDocumentService>();
+        services.AddScoped<ITransportCompanyFoundationDraftService, TransportCompanies.TransportCompanyFoundationDraftService>();
+        services.AddScoped<ITransportCompanyLicenseDraftService, TransportCompanies.TransportCompanyLicenseDraftService>();
         services.AddScoped<TransportCompanies.TransportCompanyOperationalEligibilityService>();
-        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyOperationalEligibilityService>(
+        services.AddScoped<ITransportCompanyOperationalEligibilityService>(
             sp => sp.GetRequiredService<TransportCompanies.TransportCompanyOperationalEligibilityService>());
         services.AddScoped<ITransportCompanyOperationalGate>(
             sp => sp.GetRequiredService<TransportCompanies.TransportCompanyOperationalEligibilityService>());
-        services.AddScoped<Application.Features.TransportCompanies.ITransportCompanyRegistrationService, TransportCompanies.TransportCompanyRegistrationService>();
+        services.AddScoped<ITransportCompanyRegistrationService, TransportCompanies.TransportCompanyRegistrationService>();
         services.AddHostedService<DocumentCleanupWorker>();
         services.AddHostedService<DocumentUploadRecoveryWorker>();
         services.AddHostedService<DraftInactivityWorker>();

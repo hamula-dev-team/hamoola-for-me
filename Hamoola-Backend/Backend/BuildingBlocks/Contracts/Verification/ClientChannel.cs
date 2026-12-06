@@ -10,6 +10,7 @@ public enum ClientChannel
     Mobile = 1,
     CompanyWeb = 2,
     OfficeWeb = 3,
+    [Obsolete("Unified under OfficeWeb per DEC-COMP-01. Retained for backward compatibility of historical records only.")]
     TransportCompanyWeb = 4,
     AdminWeb = 5
 }

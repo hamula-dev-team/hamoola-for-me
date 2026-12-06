@@ -111,7 +111,7 @@ public sealed class ProfileVerificationTests
     }
 
     [Fact]
-    public async Task RejectedRequestRequiresReviewerReopen_AndApprovedDataChangesStartNewSubmission()
+    public async Task RejectedRequestRequiresReviewerReopen_AndApprovedDataChangesAreBlockedWithDraftApproved()
     {
         var fixture = new ProfileFixture(UserProfileType.Customer);
         await fixture.AddCompleteIndividualIdentityAsync();
@@ -129,10 +129,17 @@ public sealed class ProfileVerificationTests
         var submittedAgain = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
         var approved = await fixture.Verifications.ApproveAsync(
             reviewerId, submitted.Value.VerificationId, CancellationToken.None);
-        var changedAfterApproval = await fixture.Profiles.UpdateMyProfileAsync(
+        var blockedAfterApproval = await fixture.Profiles.UpdateMyProfileAsync(
             fixture.UserId,
             fixture.IndividualProfileRequest("Changed Name"),
             CancellationToken.None);
+        var blockedUploadAfterApproval = await fixture.Profiles.UploadDocumentAsync(
+            fixture.UserId,
+            ProfileDocumentType.PersonalPhoto,
+            "new_photo.png",
+            ValidPng(),
+            CancellationToken.None);
+        var blockedSubmitAfterApproval = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
         var history = await fixture.Verifications.GetReviewDetailsAsync(
             submitted.Value.VerificationId, CancellationToken.None);
 
@@ -143,8 +150,12 @@ public sealed class ProfileVerificationTests
         Assert.True(submittedAgain.Succeeded);
         Assert.Equal(2, submittedAgain.Value!.SubmissionNumber);
         Assert.True(approved.Succeeded);
-        Assert.True(changedAfterApproval.Succeeded);
-        Assert.Equal(VerificationStatus.Draft, changedAfterApproval.Value!.Verification.Status);
+        Assert.False(blockedAfterApproval.Succeeded);
+        Assert.Equal(ProfileOperationFailure.DraftApproved, blockedAfterApproval.Failure);
+        Assert.False(blockedUploadAfterApproval.Succeeded);
+        Assert.Equal(ProfileOperationFailure.DraftApproved, blockedUploadAfterApproval.Failure);
+        Assert.False(blockedSubmitAfterApproval.Succeeded);
+        Assert.Equal(ProfileOperationFailure.DraftApproved, blockedSubmitAfterApproval.Failure);
         Assert.Contains(history.Value!.History, item => item.Type == VerificationEventType.Rejected);
         Assert.Contains(history.Value.History, item => item.Type == VerificationEventType.Reopened);
         Assert.Contains(history.Value.History, item => item.Type == VerificationEventType.Approved);

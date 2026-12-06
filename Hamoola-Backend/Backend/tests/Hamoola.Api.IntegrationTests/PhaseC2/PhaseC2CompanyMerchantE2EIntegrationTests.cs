@@ -26,8 +26,10 @@ public sealed class PhaseC2CompanyMerchantE2EIntegrationTests : IClassFixture<Po
     [Fact]
     public async Task CompanyMerchant_FullLiveE2E_ActionRequired_AD013_Governance_And_IDOR()
     {
+        var runTag = Guid.NewGuid().ToString("N")[..8];
+
         // 1. Register CompanyMerchant via CompanyWeb
-        var (compClient, compUserId) = await RegisterAndLoginCompanyMerchantAsync("Tariq Legal Rep", "CompE2E#2026");
+        var (compClient, compUserId) = await RegisterAndLoginCompanyMerchantAsync($"Tariq {runTag} Legal Rep", "CompE2E#2026");
 
         // 2. Strict Gate before identity approval -> 409 IDENTITY_APPROVAL_REQUIRED
         var gateResp = await compClient.GetAsync("/api/user-management/merchants/me/draft/commercial");
@@ -35,10 +37,10 @@ public sealed class PhaseC2CompanyMerchantE2EIntegrationTests : IClassFixture<Po
         Assert.Contains("IDENTITY_APPROVAL_REQUIRED", await gateResp.Content.ReadAsStringAsync());
 
         // 3. Submit Personal Identity & Approve by VerificationReviewer
-        await FillAndSubmitPersonalIdentityAsync(compClient, "Tariq", "Nasser", "Ali", "Al-Harthi");
+        await FillAndSubmitPersonalIdentityAsync(compClient, "Tariq", runTag, "Ali", "Al-Harthi");
         var reviewerClient = await LoginAdminAsync("+967770000001", "ReviewerDevPass123!");
 
-        var idCaseId = await FindSingleCaseIdForUserAsync(reviewerClient, "Tariq", compUserId);
+        var idCaseId = await FindSingleCaseIdForUserAsync(reviewerClient, compUserId.ToString(), compUserId);
         await ClaimAndApproveAsync(reviewerClient, idCaseId);
         var handledCases = new HashSet<Guid> { idCaseId };
 
@@ -107,7 +109,7 @@ public sealed class PhaseC2CompanyMerchantE2EIntegrationTests : IClassFixture<Po
 
         // 6. ActionRequired rejecting LegalPowerOfAttorney -> Re-upload -> Resubmit -> Approve -> Verified
         reviewerClient = await LoginAdminAsync("+967770000001", "ReviewerDevPass123!");
-        var commCase1 = await FindSingleCaseIdForUserAsync(reviewerClient, "Tariq", compUserId, handledCases);
+        var commCase1 = await FindSingleCaseIdForUserAsync(reviewerClient, compUserId.ToString(), compUserId, handledCases);
         handledCases.Add(commCase1);
         await ClaimAndRejectAsync(reviewerClient, commCase1, "LegalPowerOfAttorney", "الوكالة غير واضحة");
 
@@ -119,7 +121,7 @@ public sealed class PhaseC2CompanyMerchantE2EIntegrationTests : IClassFixture<Po
         Assert.Equal(HttpStatusCode.OK, subResp2.StatusCode);
 
         reviewerClient = await LoginAdminAsync("+967770000001", "ReviewerDevPass123!");
-        var commCase2 = await FindSingleCaseIdForUserAsync(reviewerClient, "Tariq", compUserId, handledCases);
+        var commCase2 = await FindSingleCaseIdForUserAsync(reviewerClient, compUserId.ToString(), compUserId, handledCases);
         handledCases.Add(commCase2);
         await ClaimAndApproveAsync(reviewerClient, commCase2);
 
@@ -182,7 +184,7 @@ public sealed class PhaseC2CompanyMerchantE2EIntegrationTests : IClassFixture<Po
 
         // Reject update -> still Verified and old data intact
         reviewerClient = await LoginAdminAsync("+967770000001", "ReviewerDevPass123!");
-        var updCase1 = await FindSingleCaseIdForUserAsync(reviewerClient, "Tariq", compUserId, handledCases);
+        var updCase1 = await FindSingleCaseIdForUserAsync(reviewerClient, compUserId.ToString(), compUserId, handledCases);
         handledCases.Add(updCase1);
         await ClaimAndRejectAsync(reviewerClient, updCase1, "District", "يرجى التحقق من العنوان");
         using (var scope = _factory.Services.CreateScope())
@@ -201,7 +203,7 @@ public sealed class PhaseC2CompanyMerchantE2EIntegrationTests : IClassFixture<Po
         Assert.Equal(HttpStatusCode.OK, subUpd2.StatusCode);
 
         reviewerClient = await LoginAdminAsync("+967770000001", "ReviewerDevPass123!");
-        var updCase2 = await FindSingleCaseIdForUserAsync(reviewerClient, "Tariq", compUserId, handledCases);
+        var updCase2 = await FindSingleCaseIdForUserAsync(reviewerClient, compUserId.ToString(), compUserId, handledCases);
         handledCases.Add(updCase2);
         await ClaimAndApproveAsync(reviewerClient, updCase2);
 

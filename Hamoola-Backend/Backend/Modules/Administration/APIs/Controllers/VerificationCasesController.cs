@@ -158,6 +158,7 @@ public sealed class VerificationCasesController(
 
     [HttpGet("{id:guid}/documents/{documentId:guid}/preview")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status206PartialContent)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
@@ -178,7 +179,7 @@ public sealed class VerificationCasesController(
         {
             var streamResult = await reviewService.PreviewDocumentStreamAsync(id, documentId, claimId.Value, reviewerId, cancellationToken);
             Response.Headers.CacheControl = "private, no-store";
-            return File(streamResult.ContentStream, streamResult.MimeType, streamResult.FileName);
+            return File(streamResult.ContentStream, streamResult.MimeType, streamResult.FileName, enableRangeProcessing: true);
         }
         catch (KeyNotFoundException ex)
         {

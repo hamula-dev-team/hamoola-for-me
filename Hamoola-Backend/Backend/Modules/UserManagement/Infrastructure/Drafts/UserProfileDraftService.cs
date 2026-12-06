@@ -24,6 +24,16 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
     private readonly IVerificationCaseIngestionService? _caseIngestionService;
     private readonly DocumentUploadCoordinator _uploadCoordinator;
 
+    private static readonly string[] ExcludedLicenseDocumentTypes =
+    [
+        DriverLicenseDraftService.LicenseFrontDocumentType,
+        DriverLicenseDraftService.LicenseBackDocumentType
+    ];
+
+    private static bool IsDriverLicenseDocumentType(string? documentType) =>
+        !string.IsNullOrWhiteSpace(documentType) &&
+        ExcludedLicenseDocumentTypes.Contains(documentType.Trim(), StringComparer.OrdinalIgnoreCase);
+
     public UserProfileDraftService(
         UserManagementDbContext dbContext,
         IPhysicalStorageEngine storageEngine,
@@ -102,6 +112,13 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         }
 
         var draft = await EnsureDraftExistsAsync(profile, cancellationToken);
+
+        if (ValidateDraftNotApproved<UserProfileDraftViewDto>(profile, draft) is { } approvedFailure)
+        {
+            return approvedFailure;
+        }
+
+        ReopenApprovedDraftIfAllowed(profile, draft);
 
         if (draft.DraftStatus == "Frozen")
         {
@@ -200,6 +217,13 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         }
 
         var draft = await EnsureDraftExistsAsync(profile, cancellationToken);
+
+        if (ValidateDraftNotApproved<UserProfileDraftViewDto>(profile, draft) is { } approvedFailure)
+        {
+            return approvedFailure;
+        }
+
+        ReopenApprovedDraftIfAllowed(profile, draft);
 
         if (draft.DraftStatus == "Frozen")
         {
@@ -304,6 +328,11 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         }
 
         var draft = await EnsureDraftExistsAsync(profile, cancellationToken);
+
+        if (ValidateDraftNotApproved<UserProfileDraftViewDto>(profile, draft) is { } approvedFailure)
+        {
+            return approvedFailure;
+        }
 
         if (draft.DraftStatus != "Frozen")
         {
@@ -445,7 +474,9 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
 
         // 3. Document Requirements
         var allNonSupersededDocs = await _dbContext.ProfileDocuments
-            .Where(d => d.UserProfileId == profile.Id && d.DocumentStatus != "Superseded")
+            .Where(d => d.UserProfileId == profile.Id
+                     && d.DocumentStatus != "Superseded"
+                     && !ExcludedLicenseDocumentTypes.Contains(d.DocumentType))
             .ToListAsync(cancellationToken);
 
         var pendingPromotionDocs = allNonSupersededDocs
@@ -460,6 +491,7 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         var hasActiveUploadOps = await _dbContext.DocumentUploadOperations
             .AnyAsync(o =>
                 o.UserProfileId == profile.Id &&
+                !ExcludedLicenseDocumentTypes.Contains(o.DocumentType) &&
                 o.Status != DocumentUploadStatus.Completed &&
                 o.Status != DocumentUploadStatus.Compensated &&
                 !o.IsPermanentFailure,
@@ -525,6 +557,11 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
 
         var draft = await EnsureDraftExistsAsync(profile, cancellationToken);
 
+        if (ValidateDraftNotApproved<SubmitDraftResponse>(profile, draft) is { } approvedFailure)
+        {
+            return approvedFailure;
+        }
+
         if (draft.DraftStatus == "Frozen")
         {
             return DraftOperationResult<SubmitDraftResponse>.Conflict(
@@ -559,7 +596,9 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         // Explicit resubmission guard: block submission if any active document is still Rejected and not yet replaced.
         var rejectedDocs = await _dbContext.ProfileDocuments
             .AsNoTracking()
-            .Where(d => d.UserProfileId == profile.Id && d.DocumentStatus == "Rejected")
+            .Where(d => d.UserProfileId == profile.Id
+                     && d.DocumentStatus == "Rejected"
+                     && !ExcludedLicenseDocumentTypes.Contains(d.DocumentType))
             .Select(d => d.DocumentType)
             .ToListAsync(cancellationToken);
 
@@ -586,7 +625,10 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         int submissionNumber = previousSubmissionsCount + 1;
 
         var activeDocs = await _dbContext.ProfileDocuments
-            .Where(d => d.UserProfileId == profile.Id && d.DocumentStatus != "Superseded" && d.DocumentStatus != "PendingPromotion")
+            .Where(d => d.UserProfileId == profile.Id
+                     && d.DocumentStatus != "Superseded"
+                     && d.DocumentStatus != "PendingPromotion"
+                     && !ExcludedLicenseDocumentTypes.Contains(d.DocumentType))
             .ToListAsync(cancellationToken);
 
         var phoneNumber = await _dbContext.RegistrationProcesses
@@ -794,6 +836,13 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
             return DraftOperationResult<DraftDocumentViewDto>.BadRequest("Invalid upload parameters.");
         }
 
+        if (IsDriverLicenseDocumentType(documentType))
+        {
+            return DraftOperationResult<DraftDocumentViewDto>.BadRequest(
+                $"Document type '{documentType.Trim()}' is managed by the driver license workflow and cannot be uploaded via profile identity routes.",
+                "DRIVER_LICENSE_DOCUMENT_EXCLUDED");
+        }
+
         var profile = await _dbContext.UserProfiles
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
@@ -803,6 +852,13 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         }
 
         var draft = await EnsureDraftExistsAsync(profile, cancellationToken);
+
+        if (ValidateDraftNotApproved<DraftDocumentViewDto>(profile, draft) is { } approvedFailure)
+        {
+            return approvedFailure;
+        }
+
+        ReopenApprovedDraftIfAllowed(profile, draft);
 
         if (draft.DraftStatus == "Frozen")
         {
@@ -890,6 +946,13 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
 
         var draft = await EnsureDraftExistsAsync(profile, cancellationToken);
 
+        if (ValidateDraftNotApproved<DraftDocumentViewDto>(profile, draft) is { } approvedFailure)
+        {
+            return approvedFailure;
+        }
+
+        ReopenApprovedDraftIfAllowed(profile, draft);
+
         if (draft.DraftStatus == "Frozen")
         {
             return DraftOperationResult<DraftDocumentViewDto>.Conflict("Draft is frozen. Please resume first.", "DRAFT_FROZEN");
@@ -910,7 +973,7 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         var existingDoc = await _dbContext.ProfileDocuments
             .FirstOrDefaultAsync(d => d.Id == documentId && d.UserProfileId == profile.Id && d.DocumentStatus != "Superseded", cancellationToken);
 
-        if (existingDoc is null)
+        if (existingDoc is null || IsDriverLicenseDocumentType(existingDoc.DocumentType))
         {
             return DraftOperationResult<DraftDocumentViewDto>.NotFound("Active document to replace was not found.");
         }
@@ -928,7 +991,8 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
                 o.DocumentType == existingDoc.DocumentType &&
                 o.Status != DocumentUploadStatus.Completed &&
                 o.Status != DocumentUploadStatus.Compensated &&
-                !o.IsPermanentFailure,
+                !o.IsPermanentFailure &&
+                !o.IsExhausted,
                 cancellationToken);
 
         if (hasActiveReplacement)
@@ -985,6 +1049,13 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
 
         var draft = await EnsureDraftExistsAsync(profile, cancellationToken);
 
+        if (ValidateDraftNotApproved<bool>(profile, draft) is { } approvedFailure)
+        {
+            return approvedFailure;
+        }
+
+        ReopenApprovedDraftIfAllowed(profile, draft);
+
         if (draft.DraftStatus == "Frozen")
         {
             return DraftOperationResult<bool>.Conflict("Draft is frozen. Please resume first.", "DRAFT_FROZEN");
@@ -1005,7 +1076,7 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         var existingDoc = await _dbContext.ProfileDocuments
             .FirstOrDefaultAsync(d => d.Id == documentId && d.UserProfileId == profile.Id && d.DocumentStatus != "Superseded", cancellationToken);
 
-        if (existingDoc is null)
+        if (existingDoc is null || IsDriverLicenseDocumentType(existingDoc.DocumentType))
         {
             return DraftOperationResult<bool>.NotFound("Document not found in active draft.");
         }
@@ -1076,7 +1147,7 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
             .Include(d => d.UserProfile)
             .FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
 
-        if (document is null || document.DocumentStatus == "PendingPromotion")
+        if (document is null || document.DocumentStatus == "PendingPromotion" || IsDriverLicenseDocumentType(document.DocumentType))
         {
             return DocumentDownloadResult.Failed("NOT_FOUND", "Document not found.");
         }
@@ -1205,14 +1276,26 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
         CancellationToken cancellationToken)
     {
         var activeDocs = await _dbContext.ProfileDocuments
-            .Where(d => d.UserProfileId == profile.Id && d.DocumentStatus != "Superseded" && d.DocumentStatus != "PendingPromotion")
+            .Where(d => d.UserProfileId == profile.Id
+                     && d.DocumentStatus != "Superseded"
+                     && d.DocumentStatus != "PendingPromotion"
+                     && !ExcludedLicenseDocumentTypes.Contains(d.DocumentType))
             .OrderBy(d => d.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
         var docDtos = activeDocs.Select(ToDraftDocumentView).ToList();
 
+        var pendingOps = await PendingUploadOperationsReader.GetForSectionAsync(
+            _dbContext,
+            profile.Id,
+            ExcludedLicenseDocumentTypes,
+            licenseOnly: false,
+            cancellationToken);
+
         var rejectionInfo = await _dbContext.VerificationRequests
-            .Where(r => r.UserProfileId == profile.Id && r.RequestStatus == "Rejected")
+            .Where(r => r.UserProfileId == profile.Id
+                     && r.DraftSubjectType == DraftSubjectType.PersonalIdentity
+                     && r.RequestStatus == "Rejected")
             .OrderByDescending(r => r.DecidedAtUtc ?? r.UpdatedAtUtc)
             .Select(r => new DraftRejectionInfoDto(
                 r.DecidedAtUtc ?? r.UpdatedAtUtc,
@@ -1244,7 +1327,40 @@ public sealed class UserProfileDraftService : IUserProfileDraftService
             commonIdentity,
             specializedData,
             rejectionInfo,
-            docDtos);
+            docDtos,
+            pendingOps);
+    }
+
+    private static DraftOperationResult<T>? ValidateDraftNotApproved<T>(
+        UserProfile profile,
+        UserProfileDraft draft)
+    {
+        if (profile.AccountType == UserAccountType.Driver &&
+            (string.Equals(draft.DraftStatus, "Approved", StringComparison.Ordinal) ||
+             profile.IsIdentityApproved))
+        {
+            return DraftOperationResult<T>.Conflict(
+                "Approved driver identity draft cannot be modified or reopened.",
+                "DRAFT_APPROVED");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// AD-013: Non-Driver accounts (Customer, IndividualMerchant, etc.) whose draft reached
+    /// "Approved" state are allowed to start a new review round. When they begin editing again
+    /// we reopen the draft back to "Draft" so the standard Frozen / Submitted guards work normally
+    /// and so that SubmitDraftAsync can transition to "Submitted" for the new round.
+    /// This must be called immediately after <see cref="ValidateDraftNotApproved{T}"/> passes.
+    /// </summary>
+    private static void ReopenApprovedDraftIfAllowed(UserProfile profile, UserProfileDraft draft)
+    {
+        if (profile.AccountType != UserAccountType.Driver &&
+            string.Equals(draft.DraftStatus, "Approved", StringComparison.Ordinal))
+        {
+            draft.DraftStatus = "Draft";
+        }
     }
 
     private static DraftDocumentViewDto ToDraftDocumentView(ProfileDocument doc) =>

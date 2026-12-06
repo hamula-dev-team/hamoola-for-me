@@ -12,17 +12,26 @@
   <Folder Name="/Backend/Modules/Communication/">
     <Project Path="Backend/Modules/Communication/Hamoola.Communication.csproj" />
   </Folder>
+  <Folder Name="/Backend/Modules/DriverManagement/">
+    <Project Path="Backend/Modules/DriverManagement/Hamoola.DriverManagement.csproj" />
+  </Folder>
   <Folder Name="/Backend/Modules/Finance/">
     <Project Path="Backend/Modules/Finance/Hamoola.Finance.csproj" />
   </Folder>
   <Folder Name="/Backend/Modules/Identity/">
     <Project Path="Backend/Modules/Identity/Hamoola.Identity.csproj" />
   </Folder>
+  <Folder Name="/Backend/Modules/MerchantManagement/">
+    <Project Path="Backend/Modules/MerchantManagement/Hamoola.MerchantManagement.csproj" />
+  </Folder>
   <Folder Name="/Backend/Modules/OffersAgreements/">
     <Project Path="Backend/Modules/OffersAgreements/Hamoola.OffersAgreements.csproj" />
   </Folder>
   <Folder Name="/Backend/Modules/Support/">
     <Project Path="Backend/Modules/Support/Hamoola.Support.csproj" />
+  </Folder>
+  <Folder Name="/Backend/Modules/TransportPartnerManagement/">
+    <Project Path="Backend/Modules/TransportPartnerManagement/Hamoola.TransportPartnerManagement.csproj" />
   </Folder>
   <Folder Name="/Backend/Modules/TransportRequests/">
     <Project Path="Backend/Modules/TransportRequests/Hamoola.TransportRequests.csproj" />

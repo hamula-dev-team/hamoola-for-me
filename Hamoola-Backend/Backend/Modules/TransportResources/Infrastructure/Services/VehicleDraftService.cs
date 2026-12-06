@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -8,7 +9,9 @@ using Hamoola.TransportResources.Application.Interfaces;
 using Hamoola.TransportResources.Application.Options;
 using Hamoola.TransportResources.Domain.Entities;
 using Hamoola.TransportResources.Domain.Enums;
+using Hamoola.TransportResources.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -40,6 +43,7 @@ public sealed class VehicleDraftService : IVehicleDraftService
 
     private readonly TransportResourcesDbContext _dbContext;
     private readonly IPhysicalStorageEngine _storageEngine;
+    private readonly IVehicleReferenceGuard _referenceGuard;
     private readonly VehicleValidationOptions _validationOptions;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<VehicleDraftService> _logger;
@@ -51,7 +55,8 @@ public sealed class VehicleDraftService : IVehicleDraftService
         IOptions<VehicleValidationOptions> validationOptions,
         TimeProvider timeProvider,
         ILogger<VehicleDraftService> logger,
-        IVerificationCaseIngestionService? caseIngestionService = null)
+        IVerificationCaseIngestionService? caseIngestionService = null,
+        IVehicleReferenceGuard? referenceGuard = null)
     {
         _dbContext = dbContext;
         _storageEngine = storageEngine;
@@ -59,6 +64,7 @@ public sealed class VehicleDraftService : IVehicleDraftService
         _timeProvider = timeProvider;
         _logger = logger;
         _caseIngestionService = caseIngestionService;
+        _referenceGuard = referenceGuard ?? new VehicleReferenceGuard(dbContext);
     }
 
     public async Task<VehicleOperationResult<DriverVehiclesOverviewDto>> GetDriverVehiclesAsync(
@@ -96,7 +102,34 @@ public sealed class VehicleDraftService : IVehicleDraftService
             .Where(d => draftIds.Contains(d.VehicleDraftId) && d.DocumentStatus != "Superseded")
             .ToListAsync(cancellationToken);
 
-        var result = drafts.Select(d => MapDraftView(d, docs.Where(doc => doc.VehicleDraftId == d.Id).ToList())).ToList();
+        var actionRequiredDraftIds = drafts
+            .Where(d => string.Equals(d.DraftStatus, "ActionRequired", StringComparison.Ordinal))
+            .Select(d => d.Id)
+            .ToList();
+
+        var rejectionSummaries = new Dictionary<Guid, string?>();
+        if (actionRequiredDraftIds.Count > 0)
+        {
+            var rejectedRequests = await _dbContext.VehicleVerificationRequests
+                .AsNoTracking()
+                .Where(r => actionRequiredDraftIds.Contains(r.VehicleDraftId)
+                         && r.RequestStatus == "Rejected")
+                .OrderByDescending(r => r.DecidedAtUtc ?? r.UpdatedAtUtc)
+                .Select(r => new { r.VehicleDraftId, r.RejectionReasonSummary })
+                .ToListAsync(cancellationToken);
+
+            foreach (var req in rejectedRequests)
+            {
+                rejectionSummaries.TryAdd(req.VehicleDraftId, req.RejectionReasonSummary);
+            }
+        }
+
+        var result = drafts
+            .Select(d => MapDraftView(
+                d,
+                docs.Where(doc => doc.VehicleDraftId == d.Id).ToList(),
+                rejectionSummaries.GetValueOrDefault(d.Id)))
+            .ToList();
         return VehicleOperationResult<IReadOnlyList<VehicleDraftViewDto>>.Success(result);
     }
 
@@ -115,37 +148,188 @@ public sealed class VehicleDraftService : IVehicleDraftService
         var now = _timeProvider.GetUtcNow();
         Guid? combinationId = request.TargetCombinationId;
 
-        // If partial replacement on an existing combination, create a new pending combination C_new
-        // linking the replacement part with the existing non-replaced official part (Q5)
-        if (request.DraftSubjectType is DraftSubjectType.VehicleTractor or DraftSubjectType.VehicleTrailer)
+        if (request.DraftSubjectType == DraftSubjectType.VehicleIntegrated)
         {
-            if (request.TargetCombinationId.HasValue && request.TargetVehicleId.HasValue)
+            if (request.TargetCombinationId.HasValue)
+            {
+                return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                    "VehicleIntegrated drafts cannot reference a TargetCombinationId.",
+                    "INVALID_TARGET_COMBINATION");
+            }
+
+            if (request.TargetVehicleId.HasValue)
+            {
+                var targetVehicle = await _dbContext.Vehicles
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        v => v.Id == request.TargetVehicleId.Value && v.OwnerUserProfileId == userProfileId,
+                        cancellationToken);
+
+                if (targetVehicle is null)
+                {
+                    return VehicleOperationResult<VehicleDraftViewDto>.NotFound("Target Vehicle not found.");
+                }
+
+                if (targetVehicle.UnitRole != VehicleUnitRole.Integrated)
+                {
+                    return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                        $"Target vehicle unit role '{targetVehicle.UnitRole}' does not match '{request.DraftSubjectType}'.",
+                        "VEHICLE_ROLE_MISMATCH");
+                }
+
+                if (!targetVehicle.IsApproved)
+                {
+                    return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                        "Target vehicle must be approved before creating a replacement draft.",
+                        "TARGET_VEHICLE_NOT_APPROVED");
+                }
+            }
+        }
+        else
+        {
+            var expectedRole = request.DraftSubjectType == DraftSubjectType.VehicleTractor
+                ? VehicleUnitRole.Tractor
+                : VehicleUnitRole.Trailer;
+
+            if (request.TargetVehicleId.HasValue)
+            {
+                var targetVehicle = await _dbContext.Vehicles
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        v => v.Id == request.TargetVehicleId.Value && v.OwnerUserProfileId == userProfileId,
+                        cancellationToken);
+
+                if (targetVehicle is null)
+                {
+                    return VehicleOperationResult<VehicleDraftViewDto>.NotFound("Target Vehicle not found.");
+                }
+
+                if (targetVehicle.UnitRole != expectedRole)
+                {
+                    return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                        $"Target vehicle unit role '{targetVehicle.UnitRole}' does not match '{request.DraftSubjectType}'.",
+                        "VEHICLE_ROLE_MISMATCH");
+                }
+
+                if (!targetVehicle.IsApproved)
+                {
+                    return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                        "Target vehicle must be approved before creating a replacement draft.",
+                        "TARGET_VEHICLE_NOT_APPROVED");
+                }
+
+                if (!request.TargetCombinationId.HasValue)
+                {
+                    return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                        "Partial replacement of a tractor or trailer requires TargetCombinationId.",
+                        "MISSING_TARGET_COMBINATION");
+                }
+            }
+
+            if (request.TargetCombinationId.HasValue)
             {
                 var existingCombo = await _dbContext.VehicleCombinations
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.Id == request.TargetCombinationId.Value && c.OwnerUserProfileId == userProfileId, cancellationToken);
+                    .FirstOrDefaultAsync(
+                        c => c.Id == request.TargetCombinationId.Value && c.OwnerUserProfileId == userProfileId,
+                        cancellationToken);
 
                 if (existingCombo is null)
                 {
                     return VehicleOperationResult<VehicleDraftViewDto>.NotFound("Target VehicleCombination not found.");
                 }
 
-                var pendingCombo = new VehicleCombination
+                if (existingCombo.ReplacedByCombinationId.HasValue)
                 {
-                    Id = Guid.NewGuid(),
-                    OwnerUserProfileId = userProfileId,
-                    TractorVehicleId = existingCombo.TractorVehicleId,
-                    TrailerVehicleId = existingCombo.TrailerVehicleId,
-                    CompatibilityStatus = VehicleCombinationCompatibilityStatus.PendingReview,
-                    IsActive = false,
-                    ReplacedCombinationId = existingCombo.Id,
-                    CreatedAtUtc = now,
-                    UpdatedAtUtc = now
-                };
-                _dbContext.VehicleCombinations.Add(pendingCombo);
-                combinationId = pendingCombo.Id;
+                    return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                        "Target VehicleCombination has already been replaced.",
+                        "COMBINATION_ALREADY_REPLACED");
+                }
+
+                var targetSlotVehicleId = expectedRole == VehicleUnitRole.Tractor
+                    ? existingCombo.TractorVehicleId
+                    : existingCombo.TrailerVehicleId;
+                var counterpartVehicleId = expectedRole == VehicleUnitRole.Tractor
+                    ? existingCombo.TrailerVehicleId
+                    : existingCombo.TractorVehicleId;
+
+                if (request.TargetVehicleId.HasValue)
+                {
+                    // Partial replacement (Q5): verify TargetVehicleId occupies the expected role slot
+                    // in existingCombo and that its counterpart belongs to the same owner.
+                    if (targetSlotVehicleId == Guid.Empty || targetSlotVehicleId != request.TargetVehicleId.Value)
+                    {
+                        return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                            "TargetVehicleId does not match the specified role in TargetCombinationId.",
+                            "TARGET_VEHICLE_COMBINATION_MISMATCH");
+                    }
+
+                    if (counterpartVehicleId == Guid.Empty)
+                    {
+                        return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                            "Partial replacement requires an existing counterpart vehicle in TargetCombinationId.",
+                            "INVALID_COMBINATION_COUNTERPART");
+                    }
+
+                    var counterpartValid = await _dbContext.Vehicles
+                        .AsNoTracking()
+                        .AnyAsync(
+                            v => v.Id == counterpartVehicleId && v.OwnerUserProfileId == userProfileId,
+                            cancellationToken);
+
+                    if (!counterpartValid)
+                    {
+                        return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                            "Counterpart vehicle in TargetCombinationId is invalid or belongs to another owner.",
+                            "INVALID_COMBINATION_COUNTERPART");
+                    }
+
+                    var pendingCombo = new VehicleCombination
+                    {
+                        Id = Guid.NewGuid(),
+                        OwnerUserProfileId = userProfileId,
+                        TractorVehicleId = existingCombo.TractorVehicleId,
+                        TrailerVehicleId = existingCombo.TrailerVehicleId,
+                        CompatibilityStatus = VehicleCombinationCompatibilityStatus.PendingReview,
+                        IsActive = false,
+                        ReplacedCombinationId = existingCombo.Id,
+                        CreatedAtUtc = now,
+                        UpdatedAtUtc = now
+                    };
+                    _dbContext.VehicleCombinations.Add(pendingCombo);
+                    combinationId = pendingCombo.Id;
+                }
+                else
+                {
+                    // Initial pairing flow (Tractor + Trailer before activation): only allowed for an unactivated
+                    // initial combination whose target slot has not yet been populated or drafted.
+                    if (existingCombo.IsActive
+                        || existingCombo.OfficialVersion > 0
+                        || existingCombo.ReplacedCombinationId.HasValue
+                        || targetSlotVehicleId != Guid.Empty)
+                    {
+                        return VehicleOperationResult<VehicleDraftViewDto>.BadRequest(
+                            "Cannot attach a new part without TargetVehicleId to an active, promoted, or populated VehicleCombination.",
+                            "INVALID_COMBINATION_PAIRING");
+                    }
+
+                    var duplicateSlotDraft = await _dbContext.VehicleDrafts
+                        .AsNoTracking()
+                        .AnyAsync(
+                            d => d.OwnerUserProfileId == userProfileId
+                                 && d.TargetCombinationId == existingCombo.Id
+                                 && d.DraftSubjectType == request.DraftSubjectType,
+                            cancellationToken);
+
+                    if (duplicateSlotDraft)
+                    {
+                        return VehicleOperationResult<VehicleDraftViewDto>.Conflict(
+                            "A draft for this role already exists on the target VehicleCombination.",
+                            "DUPLICATE_COMBINATION_SLOT_DRAFT");
+                    }
+                }
             }
-            else if (!combinationId.HasValue)
+            else
             {
                 var newCombo = new VehicleCombination
                 {
@@ -191,6 +375,11 @@ public sealed class VehicleDraftService : IVehicleDraftService
         UpdateVehicleDraftRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (request is null)
+        {
+            return VehicleOperationResult<VehicleDraftViewDto>.BadRequest("Invalid update request.");
+        }
+
         var draft = await _dbContext.VehicleDrafts
             .FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserProfileId == userProfileId, cancellationToken);
 
@@ -199,9 +388,9 @@ public sealed class VehicleDraftService : IVehicleDraftService
             return VehicleOperationResult<VehicleDraftViewDto>.NotFound("VehicleDraft not found.");
         }
 
-        if (draft.DraftStatus == "Submitted")
+        if (ValidateDraftMutable<VehicleDraftViewDto>(draft) is { } stateError)
         {
-            return VehicleOperationResult<VehicleDraftViewDto>.Conflict("VehicleDraft is locked while under review.", "DRAFT_LOCKED");
+            return stateError;
         }
 
         if (draft.EditVersion != request.ExpectedEditVersion)
@@ -243,10 +432,6 @@ public sealed class VehicleDraftService : IVehicleDraftService
 
         var now = _timeProvider.GetUtcNow();
         draft.PayloadJson = JsonSerializer.Serialize(updated);
-        if (draft.DraftStatus == "Approved")
-        {
-            draft.DraftStatus = "Draft";
-        }
         draft.EditVersion++;
         draft.LastActivityAtUtc = now;
         draft.UpdatedAtUtc = now;
@@ -259,7 +444,18 @@ public sealed class VehicleDraftService : IVehicleDraftService
             .Where(d => d.VehicleDraftId == draft.Id && d.DocumentStatus != "Superseded")
             .ToListAsync(cancellationToken);
 
-        return VehicleOperationResult<VehicleDraftViewDto>.Success(MapDraftView(draft, docs));
+        string? rejectionReasonSummary = null;
+        if (string.Equals(draft.DraftStatus, "ActionRequired", StringComparison.Ordinal))
+        {
+            rejectionReasonSummary = await _dbContext.VehicleVerificationRequests
+                .AsNoTracking()
+                .Where(r => r.VehicleDraftId == draft.Id && r.RequestStatus == "Rejected")
+                .OrderByDescending(r => r.DecidedAtUtc ?? r.UpdatedAtUtc)
+                .Select(r => r.RejectionReasonSummary)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        return VehicleOperationResult<VehicleDraftViewDto>.Success(MapDraftView(draft, docs, rejectionReasonSummary));
     }
 
     public async Task<VehicleOperationResult<VehicleDocumentDto>> UploadDocumentAsync(
@@ -269,9 +465,21 @@ public sealed class VehicleDraftService : IVehicleDraftService
         string originalFileName,
         string declaredContentType,
         Stream contentStream,
-        int? expectedEditVersion,
+        int expectedEditVersion,
         CancellationToken cancellationToken = default)
     {
+        if (userProfileId == Guid.Empty || draftId == Guid.Empty || string.IsNullOrWhiteSpace(documentType) || contentStream is null)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.BadRequest("Invalid upload parameters.");
+        }
+
+        if (expectedEditVersion <= 0)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.BadRequest(
+                "expectedEditVersion is required and must be greater than zero.",
+                "EXPECTED_EDIT_VERSION_REQUIRED");
+        }
+
         if (!AllRequiredDocumentTypes.Contains(documentType, StringComparer.OrdinalIgnoreCase))
         {
             return VehicleOperationResult<VehicleDocumentDto>.BadRequest($"Unsupported vehicle document type '{documentType}'.");
@@ -287,17 +495,265 @@ public sealed class VehicleDraftService : IVehicleDraftService
             return VehicleOperationResult<VehicleDocumentDto>.NotFound("VehicleDraft not found.");
         }
 
-        if (draft.DraftStatus == "Submitted")
+        if (ValidateDraftMutable<VehicleDocumentDto>(draft) is { } stateError)
         {
-            return VehicleOperationResult<VehicleDocumentDto>.Conflict("VehicleDraft is locked while under review.", "DRAFT_LOCKED");
+            return stateError;
         }
 
-        if (expectedEditVersion.HasValue && draft.EditVersion != expectedEditVersion.Value)
+        if (draft.EditVersion != expectedEditVersion)
         {
             return VehicleOperationResult<VehicleDocumentDto>.Conflict(
-                $"Expected EditVersion {expectedEditVersion.Value} does not match {draft.EditVersion}.");
+                $"Expected EditVersion {expectedEditVersion} does not match {draft.EditVersion}.",
+                "CONCURRENCY_CONFLICT");
         }
 
+        var existingActive = await _dbContext.VehicleDocuments
+            .FirstOrDefaultAsync(
+                d => d.VehicleDraftId == draft.Id && d.DocumentType == canonicalDocType && d.DocumentStatus != "Superseded",
+                cancellationToken);
+
+        if (existingActive is not null)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.Conflict(
+                $"An active document of type '{canonicalDocType}' already exists. Use replacement (PUT) instead.",
+                "DOCUMENT_ALREADY_EXISTS");
+        }
+
+        return await StagePromoteAndPersistDocumentAsync(
+            userProfileId,
+            draft,
+            canonicalDocType,
+            originalFileName,
+            declaredContentType,
+            contentStream,
+            replacedDoc: null,
+            successStatusCode: 201,
+            cancellationToken);
+    }
+
+    public async Task<VehicleOperationResult<VehicleDocumentDto>> ReplaceDocumentAsync(
+        Guid userProfileId,
+        Guid draftId,
+        Guid documentId,
+        string originalFileName,
+        string declaredContentType,
+        Stream contentStream,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (userProfileId == Guid.Empty || draftId == Guid.Empty || documentId == Guid.Empty || contentStream is null)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.BadRequest("Invalid replacement parameters.");
+        }
+
+        if (expectedEditVersion <= 0)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.BadRequest(
+                "expectedEditVersion is required and must be greater than zero.",
+                "EXPECTED_EDIT_VERSION_REQUIRED");
+        }
+
+        var draft = await _dbContext.VehicleDrafts
+            .FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserProfileId == userProfileId, cancellationToken);
+
+        if (draft is null)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.NotFound("VehicleDraft not found.");
+        }
+
+        if (ValidateDraftMutable<VehicleDocumentDto>(draft) is { } stateError)
+        {
+            return stateError;
+        }
+
+        if (draft.EditVersion != expectedEditVersion)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.Conflict(
+                $"Expected EditVersion {expectedEditVersion} does not match {draft.EditVersion}.",
+                "CONCURRENCY_CONFLICT");
+        }
+
+        var existingDoc = await _dbContext.VehicleDocuments
+            .FirstOrDefaultAsync(
+                d => d.Id == documentId
+                  && d.VehicleDraftId == draft.Id
+                  && d.OwnerUserProfileId == userProfileId
+                  && AllRequiredDocumentTypes.Contains(d.DocumentType)
+                  && d.DocumentStatus != "Superseded",
+                cancellationToken);
+
+        if (existingDoc is null)
+        {
+            return VehicleOperationResult<VehicleDocumentDto>.NotFound("Active vehicle document to replace was not found.");
+        }
+
+        return await StagePromoteAndPersistDocumentAsync(
+            userProfileId,
+            draft,
+            existingDoc.DocumentType,
+            originalFileName,
+            declaredContentType,
+            contentStream,
+            replacedDoc: existingDoc,
+            successStatusCode: 200,
+            cancellationToken);
+    }
+
+    public async Task<VehicleOperationResult<bool>> DeleteDocumentAsync(
+        Guid userProfileId,
+        Guid draftId,
+        Guid documentId,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (userProfileId == Guid.Empty || draftId == Guid.Empty || documentId == Guid.Empty)
+        {
+            return VehicleOperationResult<bool>.BadRequest("Invalid deletion parameters.");
+        }
+
+        if (expectedEditVersion <= 0)
+        {
+            return VehicleOperationResult<bool>.BadRequest(
+                "expectedEditVersion is required and must be greater than zero.",
+                "EXPECTED_EDIT_VERSION_REQUIRED");
+        }
+
+        var draft = await _dbContext.VehicleDrafts
+            .FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserProfileId == userProfileId, cancellationToken);
+
+        if (draft is null)
+        {
+            return VehicleOperationResult<bool>.NotFound("VehicleDraft not found.");
+        }
+
+        if (ValidateDraftMutable<bool>(draft) is { } stateError)
+        {
+            return stateError;
+        }
+
+        if (draft.EditVersion != expectedEditVersion)
+        {
+            return VehicleOperationResult<bool>.Conflict(
+                $"Expected EditVersion {expectedEditVersion} does not match {draft.EditVersion}.",
+                "CONCURRENCY_CONFLICT");
+        }
+
+        var existingDoc = await _dbContext.VehicleDocuments
+            .FirstOrDefaultAsync(
+                d => d.Id == documentId
+                  && d.VehicleDraftId == draft.Id
+                  && d.OwnerUserProfileId == userProfileId
+                  && AllRequiredDocumentTypes.Contains(d.DocumentType)
+                  && d.DocumentStatus != "Superseded",
+                cancellationToken);
+
+        if (existingDoc is null)
+        {
+            return VehicleOperationResult<bool>.NotFound("Vehicle document not found in active draft.");
+        }
+
+        bool hasHistoricalReferences = await IsDocumentHistoricallyReferencedAsync(existingDoc, cancellationToken);
+        var now = _timeProvider.GetUtcNow();
+
+        if (hasHistoricalReferences)
+        {
+            existingDoc.DocumentStatus = "Superseded";
+            existingDoc.UpdatedAtUtc = now;
+        }
+        else
+        {
+            _dbContext.VehicleDocuments.Remove(existingDoc);
+        }
+
+        draft.EditVersion++;
+        draft.LastActivityAtUtc = now;
+        draft.UpdatedAtUtc = now;
+        draft.ConcurrencyVersion++;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return VehicleOperationResult<bool>.Conflict(
+                "Concurrency conflict: VehicleDraft was modified concurrently during document deletion.",
+                "CONCURRENCY_CONFLICT");
+        }
+
+        if (!hasHistoricalReferences)
+        {
+            await TryDeleteFileQuietlyAsync(existingDoc.StoragePath);
+        }
+
+        return VehicleOperationResult<bool>.Success(true);
+    }
+
+    public async Task<VehicleDocumentDownloadResult> GetDocumentStreamAsync(
+        Guid? callerUserProfileId,
+        Guid draftId,
+        Guid documentId,
+        ClaimsPrincipal caller,
+        CancellationToken cancellationToken = default)
+    {
+        if (draftId == Guid.Empty || documentId == Guid.Empty)
+        {
+            return VehicleDocumentDownloadResult.Failed("INVALID_REQUEST", "Draft or document ID is invalid.");
+        }
+
+        var document = await _dbContext.VehicleDocuments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                d => d.Id == documentId
+                  && d.VehicleDraftId == draftId
+                  && AllRequiredDocumentTypes.Contains(d.DocumentType)
+                  && d.DocumentStatus != "Superseded",
+                cancellationToken);
+
+        if (document is null)
+        {
+            return VehicleDocumentDownloadResult.Failed("NOT_FOUND", "Vehicle document not found.");
+        }
+
+        var isOwner = callerUserProfileId.HasValue
+            && callerUserProfileId.Value != Guid.Empty
+            && document.OwnerUserProfileId == callerUserProfileId.Value;
+
+        var isReviewerOrAdmin = caller.IsInRole("Admin")
+            || caller.IsInRole("VerificationReviewer")
+            || caller.HasClaim("role", "Admin")
+            || caller.HasClaim("role", "VerificationReviewer");
+
+        if (!isOwner && !isReviewerOrAdmin)
+        {
+            return VehicleDocumentDownloadResult.Failed("FORBIDDEN", "You do not have permission to view this document.");
+        }
+
+        if (!await _storageEngine.FileExistsAsync(document.StoragePath, cancellationToken))
+        {
+            return VehicleDocumentDownloadResult.Failed("FILE_MISSING", "Physical file missing on disk.");
+        }
+
+        var stream = await _storageEngine.OpenReadStreamAsync(document.StoragePath, cancellationToken);
+        return VehicleDocumentDownloadResult.Success(
+            stream,
+            document.FileName,
+            document.MimeType,
+            document.FileSizeBytes,
+            document.Sha256Hash);
+    }
+
+    private async Task<VehicleOperationResult<VehicleDocumentDto>> StagePromoteAndPersistDocumentAsync(
+        Guid userProfileId,
+        VehicleDraft draft,
+        string canonicalDocType,
+        string originalFileName,
+        string declaredContentType,
+        Stream contentStream,
+        VehicleDocument? replacedDoc,
+        int successStatusCode,
+        CancellationToken cancellationToken)
+    {
         var allowedExtensions = ImageOnlyDocumentTypes.Contains(canonicalDocType, StringComparer.OrdinalIgnoreCase)
             ? ImageExtensions
             : DocumentExtensions;
@@ -316,51 +772,186 @@ public sealed class VehicleDraftService : IVehicleDraftService
         var now = _timeProvider.GetUtcNow();
         var docId = Guid.NewGuid();
         var permPath = $"driver/vehicles/{now:yyyy}/{now:MM}/{docId:N}{tempResult.VerifiedExtension}";
-        await _storageEngine.PromoteTempFileAsync(tempResult.TempRelativePath, permPath, tempResult.Sha256Hash, cancellationToken);
 
-        var existingActive = await _dbContext.VehicleDocuments
-            .FirstOrDefaultAsync(d => d.VehicleDraftId == draft.Id && d.DocumentType == canonicalDocType && d.DocumentStatus != "Superseded", cancellationToken);
+        bool oldDocReferenced = replacedDoc is not null
+            && await IsDocumentHistoricallyReferencedAsync(replacedDoc, cancellationToken);
 
-        if (existingActive is not null)
+        string? promotedPath = null;
+        IDbContextTransaction? transaction = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        try
         {
-            existingActive.DocumentStatus = "Superseded";
-            existingActive.ReplacedByDocumentId = docId;
-            existingActive.UpdatedAtUtc = now;
+            if (replacedDoc is not null)
+            {
+                if (oldDocReferenced)
+                {
+                    replacedDoc.DocumentStatus = "Superseded";
+                    replacedDoc.ReplacedByDocumentId = docId;
+                    replacedDoc.UpdatedAtUtc = now;
+                }
+                else
+                {
+                    _dbContext.VehicleDocuments.Remove(replacedDoc);
+                }
+            }
+
+            var newDoc = new VehicleDocument
+            {
+                Id = docId,
+                VehicleDraftId = draft.Id,
+                OwnerUserProfileId = userProfileId,
+                DocumentType = canonicalDocType,
+                FileName = Path.GetFileName(originalFileName),
+                MimeType = tempResult.VerifiedMimeType,
+                FileSizeBytes = tempResult.FileSizeBytes,
+                StoragePath = permPath,
+                Sha256Hash = tempResult.Sha256Hash,
+                DocumentStatus = "Uploaded",
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now
+            };
+
+            _dbContext.VehicleDocuments.Add(newDoc);
+            draft.EditVersion++;
+            draft.LastActivityAtUtc = now;
+            draft.UpdatedAtUtc = now;
+            draft.ConcurrencyVersion++;
+
+            // Flush metadata + concurrency token inside TX BEFORE promoting temp -> permanent.
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            // Promote to exact target path and verify disk presence + path equality before Commit.
+            promotedPath = await _storageEngine.PromoteTempFileToPathAsync(
+                tempResult.TempRelativePath,
+                permPath,
+                cancellationToken);
+
+            if (!string.Equals(promotedPath, permPath, StringComparison.Ordinal) ||
+                !await _storageEngine.FileExistsAsync(promotedPath, cancellationToken))
+            {
+                throw new IOException($"Promoted vehicle document path '{promotedPath}' does not match expected path '{permPath}' or is missing on disk.");
+            }
+
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            if (replacedDoc is not null && !oldDocReferenced)
+            {
+                await TryDeleteFileQuietlyAsync(replacedDoc.StoragePath);
+            }
+
+            return VehicleOperationResult<VehicleDocumentDto>.Success(new VehicleDocumentDto(
+                newDoc.Id,
+                newDoc.DocumentType,
+                newDoc.FileName,
+                newDoc.MimeType,
+                newDoc.FileSizeBytes,
+                newDoc.DocumentStatus,
+                newDoc.RejectionReason,
+                newDoc.UpdatedAtUtc), successStatusCode);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await CompensateFailedWriteAsync(transaction, tempResult.TempRelativePath, permPath, promotedPath);
+            return VehicleOperationResult<VehicleDocumentDto>.Conflict(
+                "Concurrency conflict: VehicleDraft was modified concurrently during document upload.",
+                "CONCURRENCY_CONFLICT");
+        }
+        catch (DbUpdateException)
+        {
+            await CompensateFailedWriteAsync(transaction, tempResult.TempRelativePath, permPath, promotedPath);
+            return VehicleOperationResult<VehicleDocumentDto>.Conflict(
+                $"An active document of type '{canonicalDocType}' already exists or conflicts with current draft state.",
+                "DOCUMENT_ALREADY_EXISTS");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await CompensateFailedWriteAsync(transaction, tempResult.TempRelativePath, permPath, promotedPath);
+            _logger.LogError(ex, "Vehicle document persistence/promotion failed for draft {DraftId} type {DocumentType}", draft.Id, canonicalDocType);
+            return VehicleOperationResult<VehicleDocumentDto>.Conflict(
+                "Failed to persist and promote vehicle document.",
+                "STORAGE_PROMOTION_FAILED") with { StatusCode = 500 };
+        }
+        finally
+        {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync();
+            }
+        }
+    }
+
+    private async Task CompensateFailedWriteAsync(
+        IDbContextTransaction? transaction,
+        string tempRelativePath,
+        string permPath,
+        string? promotedPath)
+    {
+        if (transaction is not null)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
         }
 
-        var newDoc = new VehicleDocument
+        _dbContext.ChangeTracker.Clear();
+        await TryDeleteFileQuietlyAsync(tempRelativePath);
+        await TryDeleteFileQuietlyAsync(permPath);
+        if (!string.IsNullOrWhiteSpace(promotedPath) && !string.Equals(promotedPath, permPath, StringComparison.Ordinal))
         {
-            Id = docId,
-            VehicleDraftId = draft.Id,
-            OwnerUserProfileId = userProfileId,
-            DocumentType = canonicalDocType,
-            FileName = Path.GetFileName(originalFileName),
-            MimeType = tempResult.VerifiedMimeType,
-            FileSizeBytes = tempResult.FileSizeBytes,
-            StoragePath = permPath,
-            Sha256Hash = tempResult.Sha256Hash,
-            DocumentStatus = "Uploaded",
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now
-        };
+            await TryDeleteFileQuietlyAsync(promotedPath);
+        }
+    }
 
-        _dbContext.VehicleDocuments.Add(newDoc);
-        draft.EditVersion++;
-        draft.LastActivityAtUtc = now;
-        draft.UpdatedAtUtc = now;
-        draft.ConcurrencyVersion++;
+    private async Task<bool> IsDocumentHistoricallyReferencedAsync(VehicleDocument doc, CancellationToken cancellationToken) =>
+        await _referenceGuard.HasHistoricalReferencesAsync(doc.StoragePath, cancellationToken) ||
+        await _referenceGuard.HasHistoricalReferencesByDocumentIdAsync(doc.Id, cancellationToken);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+    private async Task TryDeleteFileQuietlyAsync(string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            return;
+        }
 
-        return VehicleOperationResult<VehicleDocumentDto>.Success(new VehicleDocumentDto(
-            newDoc.Id,
-            newDoc.DocumentType,
-            newDoc.FileName,
-            newDoc.MimeType,
-            newDoc.FileSizeBytes,
-            newDoc.DocumentStatus,
-            newDoc.RejectionReason,
-            newDoc.UpdatedAtUtc), 201);
+        try
+        {
+            await _storageEngine.DeleteFileAsync(relativePath, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to clean up physical file {Path}", relativePath);
+        }
+    }
+
+    private static VehicleOperationResult<T>? ValidateDraftMutable<T>(VehicleDraft draft, bool isSubmit = false)
+    {
+        if (draft.DraftStatus == "Frozen")
+        {
+            return VehicleOperationResult<T>.Conflict(
+                "VehicleDraft is frozen. Preview only until resumed.",
+                "DRAFT_FROZEN");
+        }
+
+        if (draft.DraftStatus is "Submitted" or "UnderReview")
+        {
+            return VehicleOperationResult<T>.Conflict(
+                isSubmit
+                    ? "VehicleDraft is already submitted."
+                    : "VehicleDraft is locked while under review.",
+                isSubmit ? "DRAFT_ALREADY_SUBMITTED" : "DRAFT_LOCKED");
+        }
+
+        if (draft.DraftStatus == "Approved")
+        {
+            return VehicleOperationResult<T>.Conflict(
+                "Approved VehicleDraft cannot be modified.",
+                "DRAFT_APPROVED");
+        }
+
+        return null;
     }
 
     public async Task<VehicleOperationResult<VehicleReadinessDto>> GetReadinessAsync(
@@ -395,9 +986,9 @@ public sealed class VehicleDraftService : IVehicleDraftService
             return VehicleOperationResult<SubmitVehicleDraftResponse>.NotFound("VehicleDraft not found.");
         }
 
-        if (draft.DraftStatus == "Submitted")
+        if (ValidateDraftMutable<SubmitVehicleDraftResponse>(draft, isSubmit: true) is { } stateError)
         {
-            return VehicleOperationResult<SubmitVehicleDraftResponse>.Conflict("VehicleDraft is already submitted.", "DRAFT_ALREADY_SUBMITTED");
+            return stateError;
         }
 
         if (draft.EditVersion != request.ExpectedEditVersion)
@@ -608,7 +1199,10 @@ public sealed class VehicleDraftService : IVehicleDraftService
         return errors;
     }
 
-    private static VehicleDraftViewDto MapDraftView(VehicleDraft draft, IReadOnlyList<VehicleDocument> docs)
+    private static VehicleDraftViewDto MapDraftView(
+        VehicleDraft draft,
+        IReadOnlyList<VehicleDocument> docs,
+        string? rejectionReasonSummary = null)
     {
         var payload = string.IsNullOrWhiteSpace(draft.PayloadJson)
             ? null
@@ -636,7 +1230,8 @@ public sealed class VehicleDraftService : IVehicleDraftService
             draft.DraftStatus,
             payload,
             draft.EditVersion,
-            docDtos);
+            docDtos,
+            rejectionReasonSummary);
     }
 }
 

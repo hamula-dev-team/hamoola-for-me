@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using Hamoola.Identity.Application.Interfaces;
@@ -20,6 +21,8 @@ public sealed class PasswordManagementService(
     TimeProvider timeProvider,
     ILogger<PasswordManagementService> logger) : IPasswordManagementService
 {
+    private static readonly ConditionalWeakTable<IPasswordRecoveryStore, InFlightSendTracker> InFlightTrackers = new();
+
     public async Task<PasswordManagementResult> ChangePasswordAsync(
         Guid userId,
         ChangePasswordRequest request,
@@ -78,13 +81,14 @@ public sealed class PasswordManagementService(
         var otp = otpGenerator.GenerateOtp();
         var isEligibleForDelivery = normalizedPhone is not null && user is { CanAuthenticate: true };
         var canAttemptDelivery = false;
+        var digestPhone = normalizedPhone ?? string.Empty;
+        var inFlightTracker = InFlightTrackers.GetOrCreateValue(recoveryStore);
 
         await using (var lease = await recoveryStore.AcquireLockAsync(cancellationToken))
         {
             var sendLimitReached = normalizedPhone is not null &&
-                await IsSendLimitReachedAsync(normalizedPhone, now, cancellationToken);
+                await IsSendLimitReachedAsync(normalizedPhone, now, inFlightTracker, cancellationToken);
             canAttemptDelivery = isEligibleForDelivery && !sendLimitReached;
-            var digestPhone = normalizedPhone ?? string.Empty;
             var record = new PasswordRecoveryRecord
             {
                 RecoveryRequestId = recoveryRequestId,
@@ -99,7 +103,7 @@ public sealed class PasswordManagementService(
 
             if (canAttemptDelivery)
             {
-                await recoveryStore.RecordSendAsync(digestPhone, now, cancellationToken);
+                inFlightTracker.Reserve(digestPhone, now);
             }
 
             await recoveryStore.SaveAsync(record, cancellationToken);
@@ -107,6 +111,7 @@ public sealed class PasswordManagementService(
 
         if (canAttemptDelivery && normalizedPhone is not null)
         {
+            var deliverySucceeded = false;
             try
             {
                 await otpDeliveryProvider.DeliverAsync(
@@ -116,13 +121,30 @@ public sealed class PasswordManagementService(
                         now + IdentityOtpPolicy.OtpLifetime,
                         "PasswordRecovery"),
                     cancellationToken);
-                await SetChallengeVerifiableAsync(recoveryRequestId, cancellationToken);
+                deliverySucceeded = true;
             }
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(
                     "Password recovery OTP delivery failed for request {RecoveryRequestId}.",
                     recoveryRequestId);
+                return Failed(PasswordRecoveryFailure.DependencyUnavailable);
+            }
+            finally
+            {
+                if (!deliverySucceeded)
+                {
+                    inFlightTracker.Release(digestPhone);
+                }
+            }
+
+            try
+            {
+                await FinalizeSuccessfulDeliveryAsync(recoveryRequestId, digestPhone, now, cancellationToken);
+            }
+            finally
+            {
+                inFlightTracker.Release(digestPhone);
             }
         }
 
@@ -244,9 +266,15 @@ public sealed class PasswordManagementService(
         return new PasswordManagementResult(true);
     }
 
-    private async Task SetChallengeVerifiableAsync(Guid recoveryRequestId, CancellationToken cancellationToken)
+    private async Task FinalizeSuccessfulDeliveryAsync(
+        Guid recoveryRequestId,
+        string phoneNumberE164,
+        DateTimeOffset sentAtUtc,
+        CancellationToken cancellationToken)
     {
         await using var lease = await recoveryStore.AcquireLockAsync(cancellationToken);
+        await recoveryStore.RecordSendAsync(phoneNumberE164, sentAtUtc, cancellationToken);
+
         var record = await recoveryStore.FindByIdAsync(recoveryRequestId, cancellationToken);
         if (record is null || record.ExpiresAtUtc <= timeProvider.GetUtcNow())
         {
@@ -257,15 +285,84 @@ public sealed class PasswordManagementService(
         await recoveryStore.SaveAsync(record, cancellationToken);
     }
 
-    private async Task<bool> IsSendLimitReachedAsync(string phoneNumber, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<bool> IsSendLimitReachedAsync(
+        string phoneNumber,
+        DateTimeOffset now,
+        InFlightSendTracker inFlightTracker,
+        CancellationToken cancellationToken)
     {
         var sendTimes = await recoveryStore.GetSendTimesAsync(phoneNumber, cancellationToken);
         var sends = sendTimes
             .Where(sentAt => sentAt > now - IdentityOtpPolicy.ResendWindow)
             .OrderBy(sentAt => sentAt)
             .ToArray();
-        return sends.Length >= IdentityOtpPolicy.MaximumAdditionalResendsPerHour + 1 ||
-            sends.Length > 0 && sends[^1] + IdentityOtpPolicy.ResendCooldown > now;
+        var (inFlightCount, latestReservedAtUtc) = inFlightTracker.GetSnapshot(phoneNumber, now);
+        if (sends.Length + inFlightCount >= IdentityOtpPolicy.MaximumAdditionalResendsPerHour + 1)
+        {
+            return true;
+        }
+
+        if (sends.Length > 0 && sends[^1] + IdentityOtpPolicy.ResendCooldown > now)
+        {
+            return true;
+        }
+
+        return latestReservedAtUtc.HasValue && latestReservedAtUtc.Value + IdentityOtpPolicy.ResendCooldown > now;
+    }
+
+    private sealed class InFlightSendTracker
+    {
+        private readonly object _gate = new();
+        private readonly Dictionary<string, List<DateTimeOffset>> _reservations = new(StringComparer.Ordinal);
+
+        public void Reserve(string phoneNumber, DateTimeOffset reservedAtUtc)
+        {
+            lock (_gate)
+            {
+                if (!_reservations.TryGetValue(phoneNumber, out var list))
+                {
+                    list = [];
+                    _reservations[phoneNumber] = list;
+                }
+
+                list.Add(reservedAtUtc);
+            }
+        }
+
+        public void Release(string phoneNumber)
+        {
+            lock (_gate)
+            {
+                if (_reservations.TryGetValue(phoneNumber, out var list) && list.Count > 0)
+                {
+                    list.RemoveAt(0);
+                    if (list.Count == 0)
+                    {
+                        _reservations.Remove(phoneNumber);
+                    }
+                }
+            }
+        }
+
+        public (int Count, DateTimeOffset? LatestReservedAtUtc) GetSnapshot(string phoneNumber, DateTimeOffset now)
+        {
+            lock (_gate)
+            {
+                if (!_reservations.TryGetValue(phoneNumber, out var list))
+                {
+                    return (0, null);
+                }
+
+                list.RemoveAll(t => t <= now - IdentityOtpPolicy.ResendWindow);
+                if (list.Count == 0)
+                {
+                    _reservations.Remove(phoneNumber);
+                    return (0, null);
+                }
+
+                return (list.Count, list[^1]);
+            }
+        }
     }
 
     private byte[] ComputeOtpDigest(Guid requestId, string phoneNumber, string otp)

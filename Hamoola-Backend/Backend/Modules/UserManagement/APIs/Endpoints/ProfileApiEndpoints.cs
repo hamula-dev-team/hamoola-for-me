@@ -86,13 +86,19 @@ public static class ProfileApiEndpoints
 
                 // Persist physical file via PhysicalDocumentStorageService
                 buffer.Position = 0;
-                await physicalStorage.UploadDocumentAsync(
+                var physicalResult = await physicalStorage.UploadDocumentAsync(
                     userId,
                     documentType.ToString(),
                     file.FileName,
                     file.ContentType,
                     buffer,
                     cancellationToken);
+                if (!physicalResult.Succeeded && string.Equals(physicalResult.ErrorCode, "DRAFT_APPROVED", StringComparison.Ordinal))
+                {
+                    return Results.Json(
+                        new ProfileApiError("DRAFT_APPROVED", physicalResult.ErrorMessage ?? "Approved profile or draft cannot be modified.", ["DRAFT_APPROVED"]),
+                        statusCode: StatusCodes.Status409Conflict);
+                }
 
                 buffer.Position = 0;
                 var result = await service.UploadDocumentAsync(
@@ -338,9 +344,17 @@ public static class ProfileApiEndpoints
             ProfileOperationFailure.VerificationNotFound => (StatusCodes.Status404NotFound, "Verification_NotFound"),
             ProfileOperationFailure.VerificationNotSubmitted => (StatusCodes.Status409Conflict, "Verification_NotSubmitted"),
             ProfileOperationFailure.VerificationAlreadyClosed => (StatusCodes.Status409Conflict, "Verification_AlreadyClosed"),
+            ProfileOperationFailure.DraftApproved => (StatusCodes.Status409Conflict, "Verification_AlreadyClosed"),
             ProfileOperationFailure.ReopenReasonRequired => (StatusCodes.Status400BadRequest, "Verification_ReopenReasonRequired"),
             _ => (StatusCodes.Status503ServiceUnavailable, "Profile_OperationFailed")
         };
+
+        if (result.Failure == ProfileOperationFailure.DraftApproved)
+        {
+            return Results.Json(
+                new ProfileApiError("DRAFT_APPROVED", localizer[key].Value, ["DRAFT_APPROVED"]),
+                statusCode: statusCode);
+        }
 
         return Results.Json(
             new ProfileApiError(result.Failure.ToString(), localizer[key].Value, result.MissingFields),

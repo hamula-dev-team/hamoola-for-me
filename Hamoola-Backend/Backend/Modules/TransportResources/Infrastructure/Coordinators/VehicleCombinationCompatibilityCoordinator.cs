@@ -1,4 +1,5 @@
 using Hamoola.BuildingBlocks.Contracts.Verification;
+using Hamoola.TransportResources.Domain.Entities;
 using Hamoola.TransportResources.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,12 +30,43 @@ public sealed class VehicleCombinationCompatibilityCoordinator : IVehicleCombina
             return new VehicleCombinationCompatibilityResult(false, false, $"VehicleCombination {request.VehicleCombinationId} not found.");
         }
 
-        var tractor = await _dbContext.Vehicles.FirstOrDefaultAsync(v => v.Id == combo.TractorVehicleId, cancellationToken);
-        var trailer = await _dbContext.Vehicles.FirstOrDefaultAsync(v => v.Id == combo.TrailerVehicleId, cancellationToken);
+        var tractor = await _dbContext.Vehicles.FirstOrDefaultAsync(
+            v => v.Id == combo.TractorVehicleId && v.OwnerUserProfileId == combo.OwnerUserProfileId,
+            cancellationToken);
+        var trailer = await _dbContext.Vehicles.FirstOrDefaultAsync(
+            v => v.Id == combo.TrailerVehicleId && v.OwnerUserProfileId == combo.OwnerUserProfileId,
+            cancellationToken);
 
         if (tractor is null || trailer is null)
         {
-            return new VehicleCombinationCompatibilityResult(false, false, "Combination tractor or trailer record not found.");
+            return new VehicleCombinationCompatibilityResult(
+                false,
+                false,
+                "Combination tractor or trailer record not found for combination owner.");
+        }
+
+        if (tractor.UnitRole != VehicleUnitRole.Tractor || trailer.UnitRole != VehicleUnitRole.Trailer)
+        {
+            return new VehicleCombinationCompatibilityResult(
+                false,
+                false,
+                "Combination tractor and trailer unit roles are invalid.");
+        }
+
+        VehicleCombination? oldCombo = null;
+        if (combo.ReplacedCombinationId.HasValue)
+        {
+            oldCombo = await _dbContext.VehicleCombinations.FirstOrDefaultAsync(
+                c => c.Id == combo.ReplacedCombinationId.Value && c.OwnerUserProfileId == combo.OwnerUserProfileId,
+                cancellationToken);
+
+            if (oldCombo is null)
+            {
+                return new VehicleCombinationCompatibilityResult(
+                    false,
+                    false,
+                    "Replaced VehicleCombination ownership mismatch or record not found.");
+            }
         }
 
         combo.CompatibilityStatus = request.IsCompatible
@@ -49,17 +81,12 @@ public sealed class VehicleCombinationCompatibilityCoordinator : IVehicleCombina
         if (request.IsCompatible && tractor.IsApproved && trailer.IsApproved)
         {
             // Deactivate replaced combination atomically if this was a partial replacement
-            if (combo.ReplacedCombinationId.HasValue)
+            if (oldCombo is not null)
             {
-                var oldCombo = await _dbContext.VehicleCombinations
-                    .FirstOrDefaultAsync(c => c.Id == combo.ReplacedCombinationId.Value, cancellationToken);
-                if (oldCombo is not null)
-                {
-                    oldCombo.IsActive = false;
-                    oldCombo.ReplacedByCombinationId = combo.Id;
-                    oldCombo.UpdatedAtUtc = request.ReviewedAtUtc;
-                    combo.OfficialVersion = oldCombo.OfficialVersion + 1;
-                }
+                oldCombo.IsActive = false;
+                oldCombo.ReplacedByCombinationId = combo.Id;
+                oldCombo.UpdatedAtUtc = request.ReviewedAtUtc;
+                combo.OfficialVersion = oldCombo.OfficialVersion + 1;
             }
             else if (combo.OfficialVersion == 0)
             {

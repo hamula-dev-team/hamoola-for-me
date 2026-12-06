@@ -1,4 +1,4 @@
-using Hamoola.UserManagement.Application.Features.Commercial;
+using Hamoola.MerchantManagement.Application.Features.Commercial;
 using Hamoola.UserManagement.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 

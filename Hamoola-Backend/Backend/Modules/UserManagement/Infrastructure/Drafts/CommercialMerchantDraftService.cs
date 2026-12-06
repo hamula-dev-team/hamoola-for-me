@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts.Verification;
 using Hamoola.BuildingBlocks.Storage;
-using Hamoola.UserManagement.Application.Features.Commercial;
+using Hamoola.MerchantManagement.Application.Features.Commercial;
 using Hamoola.UserManagement.Application.Features.Drafts.DTOs;
 using Hamoola.UserManagement.Application.Interfaces;
 using Hamoola.UserManagement.Domain.Entities;
@@ -29,6 +29,7 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         new(CompanyMerchantDocumentTypes.AllAllowed, StringComparer.OrdinalIgnoreCase);
 
     private readonly UserManagementDbContext _dbContext;
+    private readonly IPhysicalStorageEngine _storageEngine;
     private readonly DocumentUploadCoordinator _uploadCoordinator;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<CommercialMerchantDraftService> _logger;
@@ -44,6 +45,7 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         DocumentUploadCoordinator? uploadCoordinator = null)
     {
         _dbContext = dbContext;
+        _storageEngine = storageEngine;
         _timeProvider = timeProvider;
         _logger = logger;
         _caseIngestionService = caseIngestionService;
@@ -81,6 +83,10 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
                 "FORBIDDEN_ACCOUNT_TYPE");
         }
 
+        var statusError = await EnsureIndividualCommercialEditableAsync<CommercialMerchantDraftViewDto>(
+            profile, draft!, cancellationToken);
+        if (statusError is not null) return statusError;
+
         if (draft!.EditVersion != request.ExpectedEditVersion)
         {
             return DraftOperationResult<CommercialMerchantDraftViewDto>.Conflict(
@@ -110,7 +116,7 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             request.TaxNumber?.Trim());
 
         draft.SpecializedPayload = JsonSerializer.Serialize(data);
-        draft.DraftStatus = "Draft";
+        draft.CommercialDraftStatus = "Draft";
         draft.EditVersion++;
         draft.LastActivityAtUtc = now;
         draft.UpdatedAtUtc = now;
@@ -260,6 +266,13 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         var (profile, draft, error) = await LoadMerchantAndEnsureDraftAsync<DraftDocumentViewDto>(userId, cancellationToken);
         if (error is not null) return error;
 
+        if (profile!.AccountType == UserAccountType.IndividualMerchant)
+        {
+            var statusError = await EnsureIndividualCommercialEditableAsync<DraftDocumentViewDto>(
+                profile, draft!, cancellationToken);
+            if (statusError is not null) return statusError;
+        }
+
         var allowed = profile!.AccountType == UserAccountType.CompanyMerchant
             ? CompanyAllowedDocTypes
             : IndividualAllowedDocTypes;
@@ -330,6 +343,10 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         }
         else
         {
+            if (string.IsNullOrWhiteSpace(draft.CommercialDraftStatus) || draft.CommercialDraftStatus == "NotStarted")
+            {
+                draft.CommercialDraftStatus = "Draft";
+            }
             draft.EditVersion++;
             draft.LastActivityAtUtc = now;
             draft.UpdatedAtUtc = now;
@@ -471,7 +488,7 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         }
         else
         {
-            draft.DraftStatus = "Submitted";
+            draft.CommercialDraftStatus = "Submitted";
             draft.EditVersion++;
             draft.UpdatedAtUtc = now;
         }
@@ -645,26 +662,11 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             var data = Deserialize<IndividualMerchantDraftData>(draft.SpecializedPayload);
             if (string.IsNullOrWhiteSpace(data?.BusinessName)) missingFields.Add("BusinessName");
             if (string.IsNullOrWhiteSpace(data?.CommercialRegistrationNumber)) missingFields.Add("CommercialRegistrationNumber");
-            if (string.IsNullOrWhiteSpace(data?.PrimaryActivityCode)) missingFields.Add("PrimaryActivityCode");
-            if (string.IsNullOrWhiteSpace(data?.BusinessActivityName)) missingFields.Add("BusinessActivityName");
             if (string.IsNullOrWhiteSpace(data?.IssuingOffice)) missingFields.Add("IssuingOffice");
             if (data?.RegistrationDate is null) missingFields.Add("RegistrationDate");
             if (data?.RenewalOrExpiryDate is null) missingFields.Add("RenewalOrExpiryDate");
             if (string.IsNullOrWhiteSpace(data?.RegisteredAddress)) missingFields.Add("RegisteredAddress");
             if (string.IsNullOrWhiteSpace(data?.City)) missingFields.Add("City");
-            if (string.IsNullOrWhiteSpace(data?.BusinessDescription)) missingFields.Add("BusinessDescription");
-
-            var hasEligibleActivity = await _dbContext.MerchantSelectedActivities
-                .Join(_dbContext.CommercialActivityCatalog,
-                    s => s.ActivityCatalogId,
-                    c => c.Id,
-                    (s, c) => new { s.UserProfileId, c.IsActive, c.IsEligibleForMerchant })
-                .AnyAsync(x => x.UserProfileId == profile.Id && x.IsActive && x.IsEligibleForMerchant, cancellationToken);
-
-            if (!hasEligibleActivity)
-            {
-                missingFields.Add("SelectedActivityIds");
-            }
         }
         else
         {
@@ -856,7 +858,9 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         }
 
         var isReady = missingFields.Count == 0 && missingDocs.Count == 0 && validationErrors.Count == 0;
-        var status = isCompany ? (draft.CommercialDraftStatus ?? "NotStarted") : draft.DraftStatus;
+        var status = isCompany
+            ? (draft.CommercialDraftStatus ?? "NotStarted")
+            : await ResolveIndividualCommercialStatusAsync(profile, draft, cancellationToken);
         var version = isCompany ? draft.CommercialEditVersion : draft.EditVersion;
         return new DraftReadinessDto(isReady, status, version, missingFields, missingDocs, validationErrors);
     }
@@ -940,11 +944,15 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
             ? profile.CompanyMerchantProfile?.IsCommercialApproved ?? false
             : profile.IndividualMerchantProfile?.IsCommercialApproved ?? false;
 
+        var status = isCompany
+            ? (draft.CommercialDraftStatus ?? "NotStarted")
+            : await ResolveIndividualCommercialStatusAsync(profile, draft, cancellationToken);
+
         return new CommercialMerchantDraftViewDto(
             draft.Id,
             profile.Id,
             profile.AccountType,
-            isCompany ? (draft.CommercialDraftStatus ?? "NotStarted") : draft.DraftStatus,
+            status,
             isCompany ? draft.CommercialEditVersion : draft.EditVersion,
             isApproved,
             !isCompany
@@ -1004,6 +1012,175 @@ public sealed class CommercialMerchantDraftService : ICommercialMerchantDraftSer
         {
             return (profile.FullName, IdentityDocumentType.NationalId, null);
         }
+    }
+
+    public async Task<DraftOperationResult<CommercialMerchantDraftViewDto>> DeleteCommercialDocumentAsync(
+        Guid userId,
+        Guid documentId,
+        int expectedEditVersion,
+        CancellationToken cancellationToken = default)
+    {
+        var (profile, draft, error) = await LoadMerchantAndEnsureDraftAsync<CommercialMerchantDraftViewDto>(userId, cancellationToken);
+        if (error is not null) return error;
+
+        if (profile!.AccountType != UserAccountType.IndividualMerchant)
+        {
+            return DraftOperationResult<CommercialMerchantDraftViewDto>.Forbidden(
+                "Only IndividualMerchant accounts can delete documents via this endpoint.",
+                "FORBIDDEN_ACCOUNT_TYPE");
+        }
+
+        var statusError = await EnsureIndividualCommercialEditableAsync<CommercialMerchantDraftViewDto>(
+            profile, draft!, cancellationToken);
+        if (statusError is not null) return statusError;
+
+        if (draft!.EditVersion != expectedEditVersion)
+        {
+            return DraftOperationResult<CommercialMerchantDraftViewDto>.Conflict(
+                $"Concurrency conflict: Expected edit version {expectedEditVersion} does not match current version {draft.EditVersion}.",
+                "CONCURRENCY_CONFLICT");
+        }
+
+        var document = await _dbContext.ProfileDocuments
+            .FirstOrDefaultAsync(d => d.Id == documentId && d.UserProfileId == profile.Id, cancellationToken);
+        if (document is null)
+        {
+            return DraftOperationResult<CommercialMerchantDraftViewDto>.NotFound(
+                "Document not found.",
+                "DOCUMENT_NOT_FOUND");
+        }
+
+        if (!IndividualAllowedDocTypes.Contains(document.DocumentType))
+        {
+            return DraftOperationResult<CommercialMerchantDraftViewDto>.BadRequest(
+                $"Document type '{document.DocumentType}' does not belong to the individual merchant commercial draft.",
+                "INVALID_DOCUMENT_TYPE");
+        }
+
+        var isReferencedInSnapshot = await _dbContext.VerificationSnapshotDocuments
+            .AnyAsync(s => s.DocumentId == documentId, cancellationToken);
+        if (isReferencedInSnapshot)
+        {
+            return DraftOperationResult<CommercialMerchantDraftViewDto>.Conflict(
+                "Cannot delete document referenced in a submitted verification snapshot.",
+                "DOCUMENT_IN_SNAPSHOT");
+        }
+
+        try
+        {
+            await _storageEngine.DeleteFileAsync(document.StoragePath, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to delete physical file {Path} during commercial document removal.", document.StoragePath);
+        }
+
+        _dbContext.ProfileDocuments.Remove(document);
+        var now = _timeProvider.GetUtcNow();
+        draft.EditVersion++;
+        draft.LastActivityAtUtc = now;
+        draft.UpdatedAtUtc = now;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return DraftOperationResult<CommercialMerchantDraftViewDto>.Success(
+            await BuildViewAsync(profile, draft, cancellationToken));
+    }
+
+    private async Task<string> ResolveIndividualCommercialStatusAsync(
+        UserProfile profile,
+        UserProfileDraft draft,
+        CancellationToken cancellationToken)
+    {
+        if (profile.IndividualMerchantProfile?.IsCommercialApproved == true)
+        {
+            return "Approved";
+        }
+
+        if (string.Equals(draft.CommercialDraftStatus, "Frozen", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(draft.DraftStatus, "Frozen", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Frozen";
+        }
+
+        var latestCommercialStatus = await _dbContext.VerificationRequests
+            .AsNoTracking()
+            .Where(r => r.UserProfileId == profile.Id &&
+                        r.DraftSubjectType == DraftSubjectType.IndividualMerchantCommercial)
+            .OrderByDescending(r => r.SubmissionNumber)
+            .Select(r => r.RequestStatus)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(latestCommercialStatus))
+        {
+            if (string.Equals(latestCommercialStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Approved";
+            }
+
+            if (string.Equals(latestCommercialStatus, "Submitted", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(latestCommercialStatus, "UnderReview", StringComparison.OrdinalIgnoreCase))
+            {
+                return latestCommercialStatus;
+            }
+
+            if (string.Equals(latestCommercialStatus, "ActionRequired", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(latestCommercialStatus, "ClarificationRequested", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(latestCommercialStatus, "Rejected", StringComparison.OrdinalIgnoreCase))
+            {
+                return "ActionRequired";
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(draft.SpecializedPayload) &&
+               string.IsNullOrWhiteSpace(draft.CommercialDraftStatus)
+            ? "Draft"
+            : (draft.CommercialDraftStatus ?? "Draft");
+    }
+
+    private async Task<DraftOperationResult<T>?> EnsureIndividualCommercialEditableAsync<T>(
+        UserProfile profile,
+        UserProfileDraft draft,
+        CancellationToken cancellationToken)
+    {
+        if (profile.IndividualMerchantProfile?.IsCommercialApproved == true)
+        {
+            return DraftOperationResult<T>.Conflict(
+                "Commercial verification is already approved and cannot be modified.",
+                "DRAFT_APPROVED");
+        }
+
+        if (string.Equals(draft.CommercialDraftStatus, "Frozen", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(draft.DraftStatus, "Frozen", StringComparison.OrdinalIgnoreCase))
+        {
+            return DraftOperationResult<T>.Conflict(
+                "Commercial draft is frozen due to inactivity and cannot be modified.",
+                "DRAFT_FROZEN");
+        }
+
+        var latestCommercialStatus = await _dbContext.VerificationRequests
+            .AsNoTracking()
+            .Where(r => r.UserProfileId == profile.Id &&
+                        r.DraftSubjectType == DraftSubjectType.IndividualMerchantCommercial)
+            .OrderByDescending(r => r.SubmissionNumber)
+            .Select(r => r.RequestStatus)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (string.Equals(latestCommercialStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+        {
+            return DraftOperationResult<T>.Conflict(
+                "Commercial verification is already approved and cannot be modified.",
+                "DRAFT_APPROVED");
+        }
+
+        if (string.Equals(latestCommercialStatus, "Submitted", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(latestCommercialStatus, "UnderReview", StringComparison.OrdinalIgnoreCase))
+        {
+            return DraftOperationResult<T>.Conflict(
+                $"Commercial verification is currently '{latestCommercialStatus}' and cannot be modified.",
+                "ALREADY_SUBMITTED");
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<string> DeserializeStringList(string json)

@@ -1,4 +1,4 @@
-using Hamoola.UserManagement.Application.Features.TransportCompanies;
+using Hamoola.TransportPartnerManagement.Application.Features.TransportCompanies;
 using Hamoola.UserManagement.Domain.Entities;
 using Hamoola.UserManagement.Domain.Guards;
 using Hamoola.UserManagement.Infrastructure;

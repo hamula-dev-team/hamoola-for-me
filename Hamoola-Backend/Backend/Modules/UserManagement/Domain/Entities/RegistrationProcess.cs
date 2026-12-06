@@ -2,16 +2,6 @@ using Hamoola.BuildingBlocks.Contracts.Verification;
 
 namespace Hamoola.UserManagement.Domain.Entities;
 
-public enum UserAccountType
-{
-    Customer,
-    IndividualMerchant,
-    CompanyMerchant,
-    Driver,
-    TransportOffice,
-    TransportCompany
-}
-
 public enum RegistrationProcessStatus
 {
     PendingVerification,

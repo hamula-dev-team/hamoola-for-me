@@ -1,0 +1,155 @@
+@theme {
+  --font-sans: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Official Hamoola Hybrid Brand System */
+  --color-brand-primary: #D92D20;
+  --color-brand-primary-hover: #B91C1C;
+  --color-brand-primary-light: #FEF2F2;
+  --color-brand-primary-border: #FECACA;
+
+  --color-brand-obsidian: #0B1120;
+  --color-navy-dark: #0F172A;
+  --color-navy-medium: #1E293B;
+  --color-navy-light: #1E3A8A;
+  --color-slate-medium: #334155;
+
+  --color-brand-gold: #D97706;
+  --color-brand-gold-bright: #F59E0B;
+  --color-brand-gold-light: #FFFBEB;
+  --color-brand-gold-border: #FDE68A;
+
+  --color-brand-blue: #1D4ED8;
+  --color-brand-blue-bright: #3B82F6;
+  --color-brand-blue-light: #EFF6FF;
+  --color-brand-blue-border: #BFDBFE;
+
+  --color-brand-emerald: #047857;
+  --color-brand-emerald-bright: #10B981;
+  --color-brand-emerald-light: #ECFDF5;
+  --color-brand-emerald-border: #A7F3D0;
+
+  --color-bg-app: #F8FAFC;
+  --color-surface-white: #FFFFFF;
+  --color-border-default: #E2E8F0;
+  --color-border-input: #CBD5E1;
+
+  --color-status-success: #10B981;
+  --color-status-success-bg: #ECFDF5;
+  --color-status-success-border: #A7F3D0;
+  --color-status-success-text: #065F46;
+
+  --color-status-warning: #F59E0B;
+  --color-status-warning-bg: #FFFBEB;
+  --color-status-warning-border: #FDE68A;
+  --color-status-warning-text: #92400E;
+
+  --color-status-error: #EF4444;
+  --color-status-error-bg: #FEF2F2;
+  --color-status-error-border: #FECACA;
+  --color-status-error-text: #991B1B;
+
+  --color-status-info: #1D4ED8;
+  --color-status-info-bg: #EFF6FF;
+  --color-status-info-border: #BFDBFE;
+  --color-status-info-text: #1E40AF;
+}
+
+:root {
+  font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  margin: 0;
+  background-color: #F8FAFC;
+  color: #0B1120;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes hamoolaFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hamoolaPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hamoolaDrawerInStart {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes hamoolaDrawerInEnd {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes hamoolaBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-hamoola-enter {
+  animation: hamoolaFadeSlideUp 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-hamoola-pop {
+  animation: hamoolaPopIn 160ms cubic-bezier(0.2, 0, 0, 1) both;
+  transform-origin: top left;
+}
+
+.animate-hamoola-drawer-start {
+  animation: hamoolaDrawerInStart 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-hamoola-drawer-end {
+  animation: hamoolaDrawerInEnd 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-hamoola-backdrop {
+  animation: hamoolaBackdropIn 180ms ease-out both;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

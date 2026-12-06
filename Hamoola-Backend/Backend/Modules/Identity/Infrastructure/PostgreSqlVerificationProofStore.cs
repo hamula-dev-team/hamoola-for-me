@@ -68,11 +68,66 @@ public sealed class PostgreSqlVerificationProofStore(IServiceScopeFactory scopeF
 
         if (existing is not null)
         {
+            var isConsumed = proof.IsConsumed || proof.ConsumedAtUtc is not null;
             // Nullable encrypted proof sanitization on consume (AD-021)
-            existing.EncryptedProof = proof.EncryptedProof.Length == 0 ? null : proof.EncryptedProof;
+            existing.EncryptedProof = isConsumed || proof.EncryptedProof.Length == 0 ? null : proof.EncryptedProof;
             existing.ExpiresAtUtc = proof.ExpiresAtUtc;
+            existing.IsConsumed = isConsumed;
+            existing.ConsumedAtUtc = proof.ConsumedAtUtc;
             await db.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    public async Task<bool> TryConsumeAsync(
+        string digest,
+        Guid registrationBindingId,
+        string phoneNumberE164,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationIdentityDbContext>();
+
+        if (db.Database.IsRelational())
+        {
+            var rowsAffected = await db.VerificationProofs
+                .Where(p =>
+                    p.ProofDigest == digest &&
+                    p.RegistrationBindingId == registrationBindingId &&
+                    p.PhoneNumberE164 == phoneNumberE164 &&
+                    !p.IsConsumed &&
+                    p.ConsumedAtUtc == null &&
+                    p.ExpiresAtUtc > nowUtc)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(p => p.IsConsumed, true)
+                        .SetProperty(p => p.ConsumedAtUtc, nowUtc)
+                        .SetProperty(p => p.EncryptedProof, (byte[]?)null),
+                    cancellationToken);
+
+            return rowsAffected == 1;
+        }
+
+        await using var lease = await AcquireLockAsync(cancellationToken);
+        var entity = await db.VerificationProofs
+            .FirstOrDefaultAsync(
+                p => p.ProofDigest == digest &&
+                     p.RegistrationBindingId == registrationBindingId &&
+                     p.PhoneNumberE164 == phoneNumberE164 &&
+                     !p.IsConsumed &&
+                     p.ConsumedAtUtc == null &&
+                     p.ExpiresAtUtc > nowUtc,
+                cancellationToken);
+        if (entity is null)
+        {
+            return false;
+        }
+
+        entity.IsConsumed = true;
+        entity.ConsumedAtUtc = nowUtc;
+        entity.EncryptedProof = null;
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task RemoveExpiredAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
@@ -112,7 +167,9 @@ public sealed class PostgreSqlVerificationProofStore(IServiceScopeFactory scopeF
             RegistrationBindingId = p.RegistrationBindingId,
             PhoneNumberE164 = p.PhoneNumberE164,
             CreatedAtUtc = p.CreatedAtUtc,
-            ExpiresAtUtc = p.ExpiresAtUtc
+            ExpiresAtUtc = p.ExpiresAtUtc,
+            IsConsumed = p.IsConsumed,
+            ConsumedAtUtc = p.ConsumedAtUtc
         };
     }
 

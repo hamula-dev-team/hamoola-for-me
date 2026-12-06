@@ -7,9 +7,13 @@ using Hamoola.BuildingBlocks.Localization;
 using Hamoola.BuildingBlocks.Responses;
 using Hamoola.Administration.APIs;
 using Hamoola.Administration.Infrastructure;
+using Hamoola.Communication;
+using Hamoola.DriverManagement;
 using Hamoola.Identity.APIs;
+using Hamoola.MerchantManagement;
 using Hamoola.Identity.Infrastructure;
 using Hamoola.Support;
+using Hamoola.TransportPartnerManagement;
 using Hamoola.TransportResources;
 using Hamoola.UserManagement.APIs;
 using Hamoola.UserManagement.APIs.Endpoints;
@@ -32,8 +36,12 @@ var loginLimit = GetConfiguredLimit(
 
 builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 builder.Services.AddUserManagementModule(builder.Configuration, builder.Environment);
+builder.Services.RegisterDriverManagementModule(builder.Configuration, builder.Environment);
+builder.Services.RegisterMerchantManagementModule(builder.Configuration, builder.Environment);
+builder.Services.RegisterTransportPartnerManagementModule(builder.Configuration, builder.Environment);
 builder.Services.AddAdministrationModule(builder.Configuration, builder.Environment);
 builder.Services.RegisterTransportResourcesModule(builder.Configuration, builder.Environment);
+builder.Services.RegisterCommunicationModule(builder.Configuration, builder.Environment);
 builder.Services.RegisterSupportModule(builder.Configuration, builder.Environment);
 
 builder.Services
@@ -144,19 +152,11 @@ app.MapControllers();
 app.MapUserManagementEndpoints();
 app.MapProfileApiEndpoints();
 app.MapDraftApiEndpoints();
-app.MapDriverLicenseDraftEndpoints();
-app.MapCommercialActivityEndpoints();
-app.MapCompanyLegalFormEndpoints();
-app.MapCommercialMerchantDraftEndpoints();
-app.MapTransportLicenseAuthorityEndpoints();
-app.MapTransportOfficeFoundationEndpoints();
-app.MapTransportOfficeLicenseEndpoints();
-app.MapTransportCompanyRegistrationEndpoints();
-app.MapTransportCompanyFoundationEndpoints();
-app.MapTransportCompanyLicenseEndpoints();
-app.MapTransportCompanyDocumentEndpoints();
-app.MapTransportCompanyEligibilityEndpoints();
+app.MapDriverManagementModuleEndpoints();
+app.MapMerchantManagementModuleEndpoints();
+app.MapTransportPartnerManagementModuleEndpoints();
 app.MapTransportResourcesModuleEndpoints();
+app.MapCommunicationModuleEndpoints();
 app.MapSupportModuleEndpoints();
 
 app.Run();

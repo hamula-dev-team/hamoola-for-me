@@ -2,14 +2,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Hamoola.UserManagement.Domain.Entities;
 
-public enum TransportOfficeAuthorizationStatus
-{
-    NotApproved = 0,
-    Approved = 1,
-    Suspended = 2,
-    Revoked = 3
-}
-
 public sealed class TransportOfficeActivityAuthorization
 {
     public Guid Id { get; init; } = Guid.NewGuid();

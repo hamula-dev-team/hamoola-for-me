@@ -1,10 +1,12 @@
 using Hamoola.BuildingBlocks.Contracts.Verification;
+using Hamoola.BuildingBlocks.Storage;
 using Hamoola.TransportResources.APIs.Endpoints;
 using Hamoola.TransportResources.Application.Interfaces;
 using Hamoola.TransportResources.Application.Options;
 using Hamoola.TransportResources.Infrastructure;
 using Hamoola.TransportResources.Infrastructure.Coordinators;
 using Hamoola.TransportResources.Infrastructure.Services;
+using Hamoola.TransportResources.Infrastructure.Storage;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +36,9 @@ public static class ModuleRegistration
         });
 
         services.AddScoped<IVehicleDraftService, VehicleDraftService>();
+        services.AddScoped<IVehicleReferenceGuard, VehicleReferenceGuard>();
+        services.AddScoped<IVehicleSnapshotReader, VehicleSnapshotReader>();
+        services.AddScoped<IProtectedStoragePathProvider, TransportResourcesProtectedStoragePathProvider>();
         services.AddScoped<IDriverVehicleVerificationStatusReader, DriverVehicleVerificationStatusReader>();
         services.AddScoped<IVehiclePromotionCoordinator, VehiclePromotionCoordinator>();
         services.AddScoped<IVehicleActionRequiredCoordinator, VehicleActionRequiredCoordinator>();
