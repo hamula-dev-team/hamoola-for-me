@@ -4,8 +4,9 @@ import 'app_colors.dart';
 import 'app_dimensions.dart';
 import 'app_typography.dart';
 
-/// Hamoola Theme Provider (Light and Dark Themes)
-/// Conforms directly to the visual rules in CSS prototype.
+/// Legacy compatibility theme retained for unmigrated authentication screens.
+/// New application roots must use [ShipperTheme] or [DriverTheme].
+@Deprecated('Use ShipperTheme.lightTheme or DriverTheme.lightTheme.')
 abstract final class AppTheme {
   // ---------------------------------------------------------------------------
   // 1. Light Theme (الثيم الفاتح - الافتراضي)
