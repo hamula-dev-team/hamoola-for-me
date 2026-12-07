@@ -71,14 +71,14 @@ class HamulaButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
 
-    final content = _buildContent();
+    final content = _buildContent(context);
 
     final buttonStyle = switch (variant) {
-      HamulaButtonVariant.primary => _buildPrimaryStyle(isDark),
-      HamulaButtonVariant.outlined => _buildOutlinedStyle(isDark),
-      HamulaButtonVariant.ghost => _buildGhostStyle(isDark),
+      HamulaButtonVariant.primary => _buildPrimaryStyle(scheme),
+      HamulaButtonVariant.outlined => _buildOutlinedStyle(scheme),
+      HamulaButtonVariant.ghost => _buildGhostStyle(scheme),
     };
 
     Widget button = switch (variant) {
@@ -108,12 +108,16 @@ class HamulaButton extends StatelessWidget {
     return button;
   }
 
-  Widget _buildContent() {
+  Widget _buildContent(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     if (isLoading) {
       final spinnerColor = switch (variant) {
-        HamulaButtonVariant.primary => AppColors.navyDark,
-        HamulaButtonVariant.outlined => customForegroundColor ?? AppColors.goldDark,
-        HamulaButtonVariant.ghost => customForegroundColor ?? AppColors.goldDark,
+        HamulaButtonVariant.primary =>
+          customForegroundColor ?? scheme.onPrimary,
+        HamulaButtonVariant.outlined ||
+        HamulaButtonVariant.ghost =>
+          customForegroundColor ?? scheme.primary,
       };
 
       return SizedBox(
@@ -128,16 +132,12 @@ class HamulaButton extends StatelessWidget {
 
     final textWidget = Text(
       label,
-      style: AppTypography.buttonText.copyWith(
-        fontSize: _fontSize,
-      ),
+      style: AppTypography.buttonText.copyWith(fontSize: _fontSize),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
 
-    if (icon == null) {
-      return textWidget;
-    }
+    if (icon == null) return textWidget;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -150,31 +150,24 @@ class HamulaButton extends StatelessWidget {
     );
   }
 
-  ButtonStyle _buildPrimaryStyle(bool isDark) {
-    final defaultBg = customBackgroundColor ?? AppColors.primaryGold;
-    final defaultFg = customForegroundColor ?? AppColors.navyDark;
-
+  ButtonStyle _buildPrimaryStyle(ColorScheme scheme) {
     return ElevatedButton.styleFrom(
-      backgroundColor: defaultBg,
-      foregroundColor: defaultFg,
-      disabledBackgroundColor: isDark ? AppColors.surfaceDark : AppColors.borderLight,
-      disabledForegroundColor: AppColors.textSubtle,
+      backgroundColor: customBackgroundColor ?? scheme.primary,
+      foregroundColor: customForegroundColor ?? scheme.onPrimary,
+      disabledBackgroundColor: scheme.surfaceContainerHighest,
+      disabledForegroundColor: scheme.onSurfaceVariant,
       elevation: 0,
       shape: const RoundedRectangleBorder(borderRadius: AppDimensions.borderSm),
       padding: _padding,
     );
   }
 
-  ButtonStyle _buildOutlinedStyle(bool isDark) {
-    final defaultFg = customForegroundColor ??
-        (isDark ? AppColors.textWhite : AppColors.navyDark);
-    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLightInput;
-
+  ButtonStyle _buildOutlinedStyle(ColorScheme scheme) {
     return OutlinedButton.styleFrom(
-      foregroundColor: defaultFg,
-      disabledForegroundColor: AppColors.textSubtle,
+      foregroundColor: customForegroundColor ?? scheme.primary,
+      disabledForegroundColor: scheme.onSurfaceVariant,
       side: BorderSide(
-        color: _isEnabled ? borderColor : (isDark ? AppColors.borderDark : AppColors.borderLight),
+        color: _isEnabled ? scheme.outline : scheme.outlineVariant,
         width: 1.2,
       ),
       shape: const RoundedRectangleBorder(borderRadius: AppDimensions.borderSm),
@@ -182,13 +175,10 @@ class HamulaButton extends StatelessWidget {
     );
   }
 
-  ButtonStyle _buildGhostStyle(bool isDark) {
-    final defaultFg = customForegroundColor ??
-        (isDark ? AppColors.primaryGold : AppColors.navyDark);
-
+  ButtonStyle _buildGhostStyle(ColorScheme scheme) {
     return TextButton.styleFrom(
-      foregroundColor: defaultFg,
-      disabledForegroundColor: AppColors.textSubtle,
+      foregroundColor: customForegroundColor ?? scheme.primary,
+      disabledForegroundColor: scheme.onSurfaceVariant,
       shape: const RoundedRectangleBorder(borderRadius: AppDimensions.borderSm),
       padding: _padding,
     );
