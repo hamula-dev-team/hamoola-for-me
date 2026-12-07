@@ -1,18 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import '../../theme/semantic_colors.dart';
 import '../../theme/app_dimensions.dart';
 import '../../theme/app_typography.dart';
+import '../../theme/semantic_colors.dart';
 
-/// Semantic status categories for logistics operations
-enum StatusBadgeType {
-  success,
-  warning,
-  danger,
-  info,
-  neutral,
-}
+enum StatusBadgeType { success, warning, danger, info, neutral }
 
-/// Reusable status badge component for cargos, driver verifications, and system states.
+/// Reusable status badge using shared semantic tokens, not app brand colors.
 class StatusBadge extends StatelessWidget {
   final String label;
   final StatusBadgeType type;
@@ -31,58 +24,10 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, border) = _resolveColors(context);
-
-    final badgeRadius = isPill
-        ? BorderRadius.circular(AppDimensions.radiusFull)
-        : BorderRadius.circular(6.0);
-
-    Widget badge = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spaceSm,
-        vertical: 3.5,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: badgeRadius,
-        border: Border.all(color: border, width: 1.0),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (icon != null) ...[
-            icon!,
-            const SizedBox(width: 4.0),
-          ],
-          Text(
-            label,
-            style: AppTypography.badgeText.copyWith(
-              color: fg,
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (onTap != null) {
-      badge = InkWell(
-        onTap: onTap,
-        borderRadius: badgeRadius,
-        child: badge,
-      );
-    }
-
-    return badge;
-  }
-
-  (Color bg, Color fg, Color border) _resolveColors(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final semantic = theme.extension<AppSemanticColors>() ??
+    final semantic =
+        Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.standard;
-
-    return switch (type) {
+    final (bg, fg, border) = switch (type) {
       StatusBadgeType.success => (
           semantic.successContainer,
           semantic.onSuccessContainer,
@@ -104,10 +49,38 @@ class StatusBadge extends StatelessWidget {
           semantic.infoBorder,
         ),
       StatusBadgeType.neutral => (
-          scheme.surfaceContainerHighest,
-          scheme.onSurfaceVariant,
-          scheme.outlineVariant,
+          semantic.neutralContainer,
+          semantic.onNeutralContainer,
+          semantic.neutralBorder,
         ),
     };
+
+    final radius = isPill
+        ? BorderRadius.circular(AppDimensions.radiusFull)
+        : BorderRadius.circular(6);
+
+    Widget badge = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spaceSm,
+        vertical: 3.5,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: radius,
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[icon!, const SizedBox(width: 4)],
+          Text(label, style: AppTypography.badgeText.copyWith(color: fg)),
+        ],
+      ),
+    );
+
+    if (onTap != null) {
+      badge = InkWell(onTap: onTap, borderRadius: radius, child: badge);
+    }
+    return badge;
   }
 }
