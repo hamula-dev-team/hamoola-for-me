@@ -15,6 +15,7 @@ class HamoolaDriverApp extends StatelessWidget {
       title: 'حمولة - السائق',
       debugShowCheckedModeBanner: false,
       theme: DriverTheme.lightTheme,
+      themeMode: ThemeMode.light,
       home: const Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
