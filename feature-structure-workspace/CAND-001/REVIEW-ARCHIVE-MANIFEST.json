@@ -1,0 +1,109 @@
+{
+  "archiveName": "CAND-001-Mobile-Separation-Updated-Documentation-Review-04.zip",
+  "purpose": "Review archive for CAND-001 functional, database, G4 platform/UI, and ShipperApp/DriverApp separation documentation aligned with the actual repository layout (ShipperApp, DriverApp, FlutterShared).",
+  "generatedAt": "2026-12-07",
+  "files": [
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/الميزة.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/الميزة.md",
+      "role": "Primary functional specification (Q1-Q8, G2 decisions)"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/DATABASE-DESIGN.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/DATABASE-DESIGN.md",
+      "role": "Central PostgreSQL database design (v0.5.5, G3 decisions)"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/README.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/README.md",
+      "role": "CAND-001 feature documentation map"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/TECHNICAL-DESIGN.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/TECHNICAL-DESIGN.md",
+      "role": "Backend technical design draft"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/IMPLEMENTATION-AND-TESTS.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/IMPLEMENTATION-AND-TESTS.md",
+      "role": "Unified implementation and test plan draft"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/PACKAGE-MANIFEST.json",
+      "sourcePath": "feature-structure-workspace/CAND-001/PACKAGE-MANIFEST.json",
+      "role": "Original design-structure package manifest (preserved unchanged)"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/REVIEW-ARCHIVE-MANIFEST.json",
+      "sourcePath": "feature-structure-workspace/CAND-001/REVIEW-ARCHIVE-MANIFEST.json",
+      "role": "Standalone manifest for this review archive"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/DOCUMENTATION-CHANGELOG.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/DOCUMENTATION-CHANGELOG.md",
+      "role": "Changelog and consistency audit summary for this review archive"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/platforms/cross-platform.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/cross-platform.md",
+      "role": "G4 cross-platform decisions, ShipperWeb/PartnerWeb rules, and G6 open items"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/platforms/mobile-shared.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/mobile-shared.md",
+      "role": "Shared Flutter rules (ShipperApp, DriverApp, FlutterShared, Background vs App Kill)"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/platforms/shipper-app.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/shipper-app.md",
+      "role": "ShipperApp G4 specification"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/platforms/driver-app.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/driver-app.md",
+      "role": "DriverApp G4 specification"
+    },
+    {
+      "archivePath": "feature-structure-workspace/CAND-001/platforms/web.md",
+      "sourcePath": "feature-structure-workspace/CAND-001/platforms/web.md",
+      "role": "Web portals specification (WebShared, MainWeb, ShipperWeb, PartnerWeb)"
+    },
+    {
+      "archivePath": "docs/architecture/MOBILE-APP-SEPARATION-ARCHITECTURE.md",
+      "sourcePath": "docs/architecture/MOBILE-APP-SEPARATION-ARCHITECTURE.md",
+      "role": "Primary mobile separation architecture (v2.0.0)"
+    },
+    {
+      "archivePath": "docs/architecture/SHIPPER-DRIVER-APP-SEPARATION-ROADMAP.md",
+      "sourcePath": "docs/architecture/SHIPPER-DRIVER-APP-SEPARATION-ROADMAP.md",
+      "role": "Mobile separation roadmap (v3.0.0)"
+    },
+    {
+      "archivePath": "docs/architecture/decisions/architecture-decision-records.md",
+      "sourcePath": "docs/architecture/decisions/architecture-decision-records.md",
+      "role": "Architecture decision records including AD-041, AD-051..054"
+    },
+    {
+      "archivePath": "docs/architecture/decisions/INDEX.md",
+      "sourcePath": "docs/architecture/decisions/INDEX.md",
+      "role": "Central architecture decisions index synced with AD-052 and DEC-DEV-01"
+    }
+  ],
+  "externalReferencesNotIncluded": [
+    "feature-structure-workspace/CAND-001-registration-otp-structure-proposal.md",
+    "docs/architecture/README.md",
+    "docs/architecture/decisions/user-management-module-technical-specification.md",
+    "docs/architecture/decisions/identity-profile-and-document-decisions.md",
+    "docs/architecture/decisions/merchant-lifecycle-decisions.md",
+    "docs/architecture/decisions/decision-history-and-conflicts.md",
+    "docs/architecture/database/database-schema-inventory-as-is.md",
+    "docs/architecture/database/database-evolution-decision-log.md",
+    "docs/architecture/database/01-identity-primary-intent.md",
+    "docs/architecture/database/DATABASE-LIFECYCLE-STRATEGY.md",
+    "docs/architecture/APPLICATION-ECOSYSTEM-STRATEGY.md",
+    "features/FEATURE-DOCUMENTATION-STANDARD.md",
+    "features/FEATURE-PLATFORM-MATRIX.md",
+    "features/قواعد-توثيق-الميزات.md",
+    "features/فهرس-الميزات.md"
+  ]
+}

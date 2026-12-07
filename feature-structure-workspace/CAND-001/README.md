@@ -12,6 +12,8 @@
 | [DATABASE-DESIGN.md](DATABASE-DESIGN.md) | تصميم قاعدة بيانات `PostgreSQL` المشتركة والترحيلان المستقلان | `v0.4.0` — **`Approved`** |
 | [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) | تصميم `Backend` (`UserManagement` و`Identity`)، العقود، `OTP`، والأقفال | `v0.5.0` — `Draft — Ready for Final Owner Review` |
 | [IMPLEMENTATION-AND-TESTS.md](IMPLEMENTATION-AND-TESTS.md) | الاعتماديات وخطة التنفيذ والاختبارات الموحدة (`Backend`, `Web`, `Mobile`, `Cross-Platform`) | `Draft — Blocked Pending Design Approvals` |
+| [UI-UX-DESIGN.md](UI-UX-DESIGN.md) | مواصفات شاشات `CAND-001` وفصل مراجع الشاشات عن الشعارات | `Draft` |
+| [DESIGN-SYSTEMS/README.md](../DESIGN-SYSTEMS/README.md) | الفهرس المركزي لأنظمة التصميم الخمسة (`MOBILE` و`WEB`) | `Draft` |
 | [PACKAGE-MANIFEST.json](PACKAGE-MANIFEST.json) | القائمة الديناميكية لجميع ملفات الميزة المعتمدة لحزمة `ZIP` | محدَّث تلقائياً |
 
 ---

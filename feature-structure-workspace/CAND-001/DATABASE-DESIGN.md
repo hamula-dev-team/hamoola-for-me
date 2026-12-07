@@ -4,10 +4,10 @@
 |---|---|
 | **اسم الميزة** | تسجيل الحساب والتحقق من رقم الهاتف وإنشاء الملف البشري الأساسي (`CAND-001`) |
 | **اسم مرحلة التصميم** | المرحلة الأولى: تصميم قاعدة البيانات (`Database Design`) |
-| **رقم إصدار الوثيقة** | `0.4.0` *(معتمد نهائياً من مالك المنتج — يتضمن نموذج حجز `OTP` في `Q6.3`، وتصحيح ملكية `registration_binding_id`، وخطة الترحيلين المستقلين)* |
-| **الحالة** | `Approved` *(معتمد نهائياً من مالك المنتج بتاريخ `2026-12-06`)* |
-| **تاريخ الإعداد** | `2026-12-06` |
-| **الوثائق والقرارات المرجعية** | [الميزة.md](الميزة.md) (`Q1.1`–`Q8.3`) · [AD-047](../../docs/architecture/decisions/architecture-decision-records.md) · [AD-051..054](../../docs/architecture/decisions/architecture-decision-records.md#ad-051-shipper-and-channels) · [DEC-EVO-01.1..01.6](../../docs/architecture/database/database-evolution-decision-log.md) · [01-identity-primary-intent.md](../../docs/architecture/database/01-identity-primary-intent.md) · [DATABASE-LIFECYCLE-STRATEGY.md](../../docs/architecture/database/DATABASE-LIFECYCLE-STRATEGY.md) |
+| **رقم إصدار الوثيقة** | `0.5.5` *(محدّث بمواءمة القسم `6.2` مع سياسة انتهاء محاولات الويب المهجورة `WebRegistrationIdleTimeout` ضمن `G3-02` و`G3-04` — جاهز للمراجعة النهائية)* |
+| **الحالة** | `Draft — Ready for Final Owner Review` *(يعكس قرارات `G3` المعتمدة؛ بانتظار الاعتماد النهائي للوثيقة ككل)* |
+| **تاريخ الإعداد** | `2026-12-07` |
+| **الوثائق والقرارات المرجعية** | [الميزة.md](الميزة.md) (`Q1.1`–`Q8.3`, `G2-01`–`G2-10`) · قرارات `G3` (`G3-01`–`G3-06`) · [AD-047](../../docs/architecture/decisions/architecture-decision-records.md) · [AD-051..054](../../docs/architecture/decisions/architecture-decision-records.md#ad-051-shipper-and-channels) · [DEC-EVO-01.1..01.6](../../docs/architecture/database/database-evolution-decision-log.md) · [01-identity-primary-intent.md](../../docs/architecture/database/01-identity-primary-intent.md) · [DATABASE-LIFECYCLE-STRATEGY.md](../../docs/architecture/database/DATABASE-LIFECYCLE-STRATEGY.md) |
 
 ---
 
@@ -122,24 +122,91 @@
 
 ## 4. تحليل أثر `CAND-001` على قاعدة البيانات
 
-1. **جداول `Identity` الباقية كما هي مقابل فجوة `identity.otp_send_logs` (`Q6.3`):**
-   - خمسة من جداول `identity` الستة (`AspNetUsers`, `otp_challenges`, `phone_lockouts`, `verification_proofs`, `provisioning_requests`) تحقق متطلبات `Q3.4`, `Q7.1`, `Q7.2` كما هي دون أي تعديل Schema (وإصلاح المعاملة الواحدة في `ProvisionAsync` هو تغيير نطاق `ApplicationIdentityDbContext` برمجياً).
-   - **فجوة `identity.otp_send_logs` مع نموذج الحجز الثلاثي في `Q6.3`:** يحتوي الجدول حالياً على 3 أعمدة فقط (`id`, `phone_number`, `sent_at_utc`) ويستخدم `PostgreSqlOtpStore` قفلاً محلياً (`SemaphoreSlim`)؛ لذا **لا يمكن تنفيذ نموذج الحجز الثلاثي (`Reserved`, `Succeeded`, `FailedReleased`) ومعالجة الحجوزات المعلقة المنتهية بالبنية الحالية وحدها** دون عمودي `status` و`reservation_expires_at_utc` مع قفل `pg_advisory_xact_lock` على مستوى رقم الهاتف.
-   - **آلية التنفيذ عبر نسخ Backend متعددة (`Q6.3`):**
-     1. *المعاملة القصيرة الأولى (الحجز):* أخذ قفل `pg_advisory_xact_lock(hashtext(phone_number))`، تحرير/استبعاد الحجوزات المعلقة التي تجاوزت `reservation_expires_at_utc`، فحص حدود `60s` / `6/h` / `10/24h` على صفوف `Succeeded` و`Reserved` السارية فقط، إدراج صف بحالة `Reserved` وتحديد `reservation_expires_at_utc`، ثم إنهاء المعاملة وتحرير القفل.
-     2. *خارج المعاملة:* استدعاء مزود الرسائل (`IOtpDeliveryProvider.DeliverAsync`).
-     3. *المعاملة القصيرة الثانية (التثبيت أو التحرير):* تحديث الصف إلى `Succeeded` (يُحتسب ضمن الحدود) أو `FailedReleased` (يُحرر ولا يُحتسب ضمن الحدود).
-     4. *التعافي من التوقف:* أي حجز يظل `Reserved` بعد توقف Backend تنتهي صلاحيته عند `reservation_expires_at_utc` ويُحرر/يُستبعد تلقائياً في الفحص التالي تحت `pg_advisory_xact_lock`.
+1. **جداول `Identity` الباقية كما هي مقابل فجوة `identity.otp_send_logs` (`Q6.3`, `G3-01`–`G3-03`):**
+   - خمسة من جداول `identity` الستة (`AspNetUsers`, `otp_challenges`, `phone_lockouts`, `verification_proofs`, `provisioning_requests`) تحقق متطلبات `Q3.4`, `Q7.1`, `Q7.2` كما هي دون أي تعديل Schema.
+   - **فجوة `identity.otp_send_logs` (`G3-01`, `G3-03`):** يحتوي الجدول حالياً على 3 أعمدة فقط (`id`, `phone_number`, `sent_at_utc`) ويستخدم `PostgreSqlOtpStore` قفلاً محلياً (`SemaphoreSlim`)؛ لذا يلزم إضافة عمودي `status` و`reservation_expires_at_utc` مع قيد الحالة والفهرس المركب.
+   - **دورة إرسال `OTP` ثلاثية المراحل (`G3-01` — `Prepare / Dispatch / Finalize`):**
+     1. **`Prepare` (داخل معاملة PostgreSQL):** أخذ قفل `IDN:OTP_PHONE` (و`IDN:BINDING` عند الحاجة)، تنفيذ التنظيف الكسول (`G3-03`: تحويل الحجوزات `Reserved` التي تجاوزت `ReservationTtl = 60 seconds` إلى `FailedReleased` وإغلاق التحديات `PendingDelivery` المطابقة بالمعرّف المشترك كـ `DeliveryFailed`)، فحص حدود `60s` / `6/h` / `10/24h` على صفوف `Succeeded` و`Reserved` السارية فقط، توليد **معرف `UUID` واحد مشترك (`operationId`)** وإدراج سجل `otp_send_logs` (`id = operationId`, `status = 'Reserved'`, `sent_at_utc = nowUtc`, `reservation_expires_at_utc = nowUtc + 60s`) وتحدي `otp_challenges` جديد (`id = operationId`, `state = PendingDelivery (4)`) دون المساس بالتحدي السابق `Pending (0)`، ثم إنهاء المعاملة وتحرير الأقفال.
+     2. **`Dispatch` (خارج معاملة قاعدة البيانات والأقفال):** استدعاء مزود الرسائل (`IOtpDeliveryProvider.DeliverAsync`) بمهلة `HTTP` قدرها **`20 seconds`** (`< ReservationTtl = 60 seconds`).
+     3. **`Finalize` (معاملة PostgreSQL جديدة):** تحت قفل `IDN:OTP_PHONE` -> `IDN:BINDING`:
+        - تنفيذ التنظيف الكسول أولاً، ثم التحقق الذري من السجل (`WHERE id = @operationId AND status = 'Reserved' AND reservation_expires_at_utc > @nowUtc`).
+        - عند نجاح الإرسال (والحجز ما زال `Reserved` وسارياً): تحديث السجل إلى `Succeeded` مع تحديث `sent_at_utc = finalizedNowUtc` وتصفير `reservation_expires_at_utc = NULL` (يُحتسب ضمن الحدود)، وتفعيل التحدي المطابق (`id = @operationId`) إلى `Pending (0)`، وإبطال التحدي السابق إلى `Invalidated (5)`.
+        - عند فشل الإرسال المؤكد (`Fail-Closed`): تحديث السجل إلى `FailedReleased` (مع إبقاء `sent_at_utc` على وقت الحجز وتصفير `reservation_expires_at_utc = NULL` — لا يُحتسب ضمن الحدود)، وتحديث التحدي المطابق (`id = @operationId`) إلى `DeliveryFailed (6)`، مع **الحفاظ على `OTP` السابق (`Pending`) سليماً** إن وُجد، وإرجاع `503 DependencyUnavailable`.
+        - عند وصول نجاح متأخر من المزود بعد انتهاء `60s` وتحوّل السجل إلى `FailedReleased` (`G3-06`): تحت قفل `IDN:OTP_PHONE -> IDN:BINDING` وبشرط `WHERE id = @operationId AND status = 'FailedReleased'`، يُحدَّث سجل `otp_send_logs` فقط إلى `Succeeded` (`sent_at_utc = @nowUtc`, `reservation_expires_at_utc = NULL`) لأغراض احتساب الحدود والتدقيق، بينما يبقى تحدي `otp_challenges(id = @operationId)` في `DeliveryFailed (6)` ولا يُبطل أي `OTP` سابق صالح. *(انظر البند `4.1 (ج)` لحدود هذا الضمان).*
+     4. **التنظيف الكسول (`G3-03`):** لا يُنشأ أي Worker مستقل للتنظيف؛ أي حجز `Reserved` تنتهي صلاحيته (`60s`) يتحول تلقائياً إلى `FailedReleased` (مع إغلاق التحدي المطابق عبر `id = ANY(@expiredIds)`) في أول عملية لاحقة لرقم الهاتف تحت قفل `IDN:OTP_PHONE`.
+   - **آلية مفاتيح `Advisory Locks` (`G3-02`):**
+     - استبدال `hashtext()` بتوليد مفتاح **64 بت حتمي (`bigint`)** في طبقة التطبيق عبر **`SHA-256`** (أول 8 بايتات بصيغة `Big-Endian` من ترميز `UTF-8` لقيمة موحّدة التطبيع: `<SCOPE>:<normalized_key>`) متوافق مع `pg_advisory_xact_lock(bigint)`.
+     - التطبيع الموحّد بين جميع مثيلات Backend: المعرّفات `UUID` بصيغة `D` بأحرف صغيرة، أرقام الهاتف بصيغة `E.164` (`+967XXXXXXXXX`)، ومفتاح `Idempotency-Key` بعد `Trim()`.
+     - النطاقات الأربعة المعتمدة بترتيب أحادي الاتجاه (`UserManagement -> Identity`): `UM:IDEMPOTENCY` -> `UM:BINDING` -> `IDN:OTP_PHONE` -> `IDN:BINDING`.
+   - **المعاملة الواحدة في `ProvisionAsync` والاستعلام عند الغموض (`Q7.1`, `G2-04`, `G2-10`):**
+     - تُنفذ `ProvisionAsync` في **معاملة PostgreSQL واحدة** على `ApplicationIdentityDbContext` (تحت قفل `IDN:BINDING`) تشمل: التحقق من المهلة (`RegistrationProcess: 30m`, `VerificationProof: 10m`)، إنشاء `ApplicationUser`، الاستهلاك الذري أحادي الاستخدام لـ `VerificationProof`، وحفظ `ProvisioningRequest` مع `IdentityUserId` (Rollback كامل عند أي خطأ).
+     - عند غموض نتيجة الطلب أو بلوغ المهلة أثناء `PendingIdentityCreation`، يستعلم `UserManagement` عبر `GetProvisioningStatusAsync` (باستخدام `pg_try_advisory_xact_lock` على `IDN:BINDING`) قبل إعادة المحاولة أو الإغلاق كـ `Expired` (`G2-04`).
 2. **التصحيح الدقيق لملكية وربط بيانات `OTP` والتسجيل:**
    - **جداول مرتبطة بعملية التسجيل عبر `registration_binding_id`:** `user_management.registration_processes`، `user_management.registration_operations`، `identity.otp_challenges`، `identity.verification_proofs` (`UNIQUE`)، و`identity.provisioning_requests` (`UNIQUE`).
    - **جداول مرتبطة برقم الهاتف فقط (`phone_number` — دون `registration_binding_id`):** `identity.otp_send_logs` و`identity.phone_lockouts`، وتبقى على مستوى رقم الهاتف دون إضافة `registration_binding_id` إليها لأن حدود الإرسال والقفل تُحسب على رقم الهاتف عبر المحاولات وتبقى عند تغيير الرقم (`Q3.4`, `Q7.2`).
-3. **حفظ بصمة `Idempotency` وتغيير الرقم (`Q5.2`, `Q7.2`):** يحفظ جدول `registration_operations` مفتاح `idempotency_key` وبصمة `request_fingerprint` (تُدرج فيها `PreviousRegistrationBindingId` برمجياً عند تغيير الرقم) وفترة `idempotency_expires_at_utc` (`24` ساعة بعد النهاية).
+3. **حفظ بصمة `Idempotency-Key` وتغيير الرقم (`Q5.2`, `Q7.2`, `G2-07`, `G2-08`):** يُرسل `Idempotency-Key` في ترويسة HTTP، ويحفظ جدول `registration_operations` المفتاح وبصمة `request_fingerprint` (تُدرج فيها `PreviousRegistrationBindingId` برمجياً عند تغيير الرقم) وفترة `idempotency_expires_at_utc` (`24` ساعة على الأقل بعد الحالة النهائية).
 4. **استئناف إنشاء `UserProfile` (`DEC-EVO-01.4`, `Q5.4`):** يتيح `registration_processes.identity_user_id` + `ix_user_profiles_user_id (UNIQUE)` التحقق من وجود `UserProfile` واستئناف إنشائه تحت القفل المشترك دون إعادة إنشاء `ApplicationUser`.
 5. **ثبات `AccountType` ومنع الصفوف التخصصية ومنع الإنشاء في التخزين (`DEC-EVO-01.1`, `DEC-EVO-01.3`, `DEC-EVO-01.6`):**
    - تحديث `ck_registration_processes_valid_account_type` و`ck_user_profiles_valid_account_type` للقيم الثلاث (`Shipper`, `Driver`, `TransportPartner`).
    - إزالة `profile_type` وقيد `ck_user_profiles_profile_type_matches_account` من `user_profiles` (`DEC-EVO-01.1`).
    - بقاء `trg_user_profiles_immutable_account_type` و`trg_registration_processes_immutable_account_type` لحماية ثبات `account_type`.
    - عدم إدراج أي صف في الجداول التخصصية، ومنع `PhysicalDocumentStorageService` من إنشاء `UserProfile` (على مستوى طبقة التطبيق دون تغيير Schema).
+
+### 4.1 التفاصيل التشغيلية لحسم النقاط الثلاث في دورة `OTP`
+
+#### أ) الربط المنطقي بالمعرّف المشترك (`Shared UUID Correlation`) بين `otp_send_logs` و`otp_challenges`
+- **الآلية:** عند كل تنفيذ لمرحلة `Prepare` داخل معاملة PostgreSQL واحدة، يولّد التطبيق معرّفاً فريداً واحداً (`operationId = Guid.NewGuid()`) ويُدرجه بوصفه المفتاح الأساسي في الجدولين معاً: `otp_send_logs.id = operationId` و`otp_challenges.id = operationId` (علاقة منطقية `1:1` لكل محاولة إرسال، **دون عمود `registration_binding_id` في `otp_send_logs` ودون Foreign Key**).
+- **الضمانات المتحققة:**
+  1. تحديد تحدي `OTP` المرتبط بكل حجز إرسال بدقة تامة في `Finalize` و`Lazy Cleanup` عبر `id = @operationId` أو `id = ANY(@expiredIds)`.
+  2. منع المساس بالتحدي السابق `Pending (0)` أو بمحاولات تسجيل أخرى (مثل تغيير رقم الهاتف، الذي يحصل على `operationId` مستقل).
+  3. الضمان البرمجي عبر إدراج السجلين في معاملة `Prepare` الواحدة نفسها؛ وفي حال فشل المعاملة تتراجع العمليتان معاً.
+
+#### ب) المعنى الدقيق للحقل `identity.otp_send_logs.sent_at_utc` والفصل بين أنواع تأكيد المزود
+الحقل `sent_at_utc` (`timestamptz NOT NULL`) يمثل مرجع الوقت التشغيلي الوحيد لكل محاولة إرسال دون إضافة أعمدة زمنية جديدة:
+
+| الحالة | قيمة `sent_at_utc` | معنى الحقل | الاحتساب في الحدود (`60s` / `6/h` / `10/24h`) |
+|---|---|---|---|
+| **`Reserved`** | وقت بدء الحجز في `Prepare` (`nowUtc`) | وقت حجز نافذة الإرسال (`reservation_expires_at_utc = nowUtc + 60s`) | **نعم** ما دام `reservation_expires_at_utc > @nowUtc` |
+| **`Succeeded`** | يُحدّث عند تسجيل التأكيد (`@nowUtc` / `finalizedNowUtc`) | **وقت تسجيل نظام حمولة لتأكيد نجاح محاولة الإرسال** — وليس بالضرورة وقت قبول المزود الفعلي للطلب أو وقت وصول الرسالة إلى هاتف المستخدم؛ وتُستخدم هذه القيمة الموحدة في احتساب التهدئة (`60s`) وحدود الساعة واليوم (`6/h` و`10/24h`) | **نعم** (مرة واحدة فقط، لأن السجل واحد وانتقل من `Reserved` أو `FailedReleased`) |
+| **`FailedReleased`** | يحتفظ بوقت الحجز الأصلي (`nowUtc`) دون تحديث | سجل تدقيق لمحاولة محرَّرة/منتهية | **لا** (مُستبعد من استعلامات الحدود) |
+
+- **توحيد التعريف عبر مسارات النجاح الثلاثة:** يطبق هذا التعريف الموحد (`sent_at_utc` = وقت تسجيل نظام حمولة لتأكيد نجاح محاولة الإرسال) على جميع مسارات النجاح:
+  1. النجاح الذي تؤكده استجابة `Dispatch` العادية.
+  2. النجاح الذي يؤكده `Webhook` أو `Status Query` قبل انتهاء `ReservationTtl`.
+  3. النجاح المتأخر بعد تحول السجل إلى `FailedReleased` وفق `G3-06` (حيث تبقى قيمة `sent_at_utc = @nowUtc` عند معالجة التأكيد المتأخر هي وقت تسجيل التأكيد في نظام حمولة).
+- **الفصل بين أنواع تأكيد المزود (`Provider Acceptance` مقابل `Delivery Receipt`):**
+  - لا يُعامل `Provider Acceptance` و`Delivery Receipt` باعتبارهما حدثاً واحداً.
+  - تحديد حالات المزود التي تُعد تأكيداً ناجحاً، وكيفية ربطها بحالات `OTP`، متطلب تكامل تقني يُحسم في `G6`.
+  - لا يجوز افتراض أن قبول المزود للطلب (`Provider Acceptance`) يعني تسليم الرسالة فعلياً للهاتف.
+  - لا يجوز أن يؤدي أي تأكيد متأخر وفق `G3-06` إلى إحياء تحدي `DeliveryFailed (6)` أو إبطال تحدٍ سابق صالح.
+- **منع الاحتساب المزدوج:** كل محاولة إرسال تملك صفاً واحداً فقط (`id = operationId`) يتحول من `Reserved` إلى `Succeeded` أو `FailedReleased`؛ واستعلام الحدود يفحص شرطاً مانعاً للتكرار: `WHERE phone_number = @phone AND (status = 'Succeeded' OR (status = 'Reserved' AND reservation_expires_at_utc > @nowUtc)) AND sent_at_utc >= @windowStart`.
+
+#### ج) التعامل مع نتائج `SMS` المتأخرة بعد انتهاء الحجز (`G3-06` — `Dispatch Timeout = 20s` مقابل `ReservationTtl = 60s`)
+1. **الفجوة التشغيلية الحالية (`As-Is`) ومتطلب التكامل المستقبلي (`To-Be`):**
+   - **الوضع الحالي (`As-Is`):** في الكود الحالي، واجهة `IOtpDeliveryProvider.DeliverAsync(DeliveredOtp, CancellationToken)` لا تمرر `operationId` (`DeliveredOtp` يضم فقط `PhoneNumberE164`, `Code`, `ExpiresAtUtc`, `Purpose`)، كما أن المزود الفعلي غير مفعّل خارج `Development` (`LocalOtpDeliveryProvider` يرمي `InvalidOperationException`)، ولا توجد أي آلية `Webhook / Delivery Receipt` أو `Status Query`. وإذا أُلغي طلب `HTTP` عند انتهاء مهلة `20s`، فلن يصل رد متأخر على الطلب الملغى نفسه.
+   - **متطلب التصميم المستهدف (`To-Be` في `TECHNICAL-DESIGN` / `G6`):** لتنفيذ `G3-06` عملياً، يلزم مستقبلاً: (أ) تمرير `operationId` ضمن عقد الإرسال كـ `Correlation ID` إلى مزود `SMS`، و(ب) توفير مسار تأكيد غير متزامن مستقل عن طلب `HTTP` الأصلي عبر `Webhook / Delivery Receipt` أو `Status Query` يربط استجابة المزود بـ `operationId`.
+2. **الجدول الزمني التشغيلي الكامل (الحالات الست):**
+
+| # | الحالة / التوقيت | حالة `otp_send_logs` | حالة `otp_challenges` | أثره على التحدي السابق | السماح بإرسال جديد والاحتساب في الحدود |
+|---|---|---|---|---|---|
+| **1** | نجاح `Dispatch` خلال `<= 20s` | `Succeeded` (`sent_at_utc = @nowUtc` وقت تسجيل التأكيد في حمولة) | `Pending (0)` | يُبطل التحدي السابق ويحل محله | يُمنع إرسال جديد لمدة `60s` من `sent_at_utc`، ويُحتسب ضمن `6/hour` و`10/24h` |
+| **2** | انتهاء مهلة `HTTP` عند `20s` (`20s < 60s`) دون رفض صريح | يبقى `Reserved` حتى انتهاء `60s` | يبقى `PendingDelivery (4)` | **يبقى التحدي السابق `Pending (0)` صالحاً** | الحجز النشط (`Reserved`) يمنع إرسالاً جديداً ويُحتسب مؤقتاً ضمن الحدود حتى انقضاء `60s` |
+| **3** | ورود تأكيد نجاح بين `20s` و`60s` (عبر `Webhook / Status Query` المستقبلي) | يتحول `Reserved -> Succeeded` (`sent_at_utc = @nowUtc` وقت تسجيل التأكيد في حمولة) | يتحول `PendingDelivery (4) -> Pending (0)` | يُبطل التحدي السابق ويحل محله | يُمنع إرسال جديد لـ `60s` من `sent_at_utc`، ويُحتسب مرة واحدة |
+| **4** | انقضاء `60s` (`ReservationTtl`) وتشغيل `Lazy Cleanup` | يتحول `Reserved -> FailedReleased` | يتحول `PendingDelivery (4) -> DeliveryFailed (6)` | **يبقى التحدي السابق `Pending (0)` صالحاً** | يُسمح بإرسال جديد فوراً، ولا يُحتسب `FailedReleased` ضمن الحدود |
+| **5** | ورود تأكيد نجاح متأخر بعد `FailedReleased` (`G3-06` عبر `Webhook / Status Query` وبمطابقة `operationId`) | يتحول `FailedReleased -> Succeeded` فقط (`sent_at_utc = @nowUtc` وقت تسجيل التأكيد في حمولة) | **يبقى `DeliveryFailed (6)` ولا يُعاد تفعيله** | **لا يُبطل أي تحدٍ سابق صالح** | يُحتسب السجل بأثر رجعي ضمن `6/hour` و`10/24h` والتهدئة انطلاقاً من `sent_at_utc` |
+| **6** | عدم ورود أي تأكيد لاحق إطلاقاً | يبقى `FailedReleased` | يبقى `DeliveryFailed (6)` | **يبقى التحدي السابق `Pending (0)` صالحاً** | لا يُحتسب ضمن الحدود |
+
+3. **حماية التحدي وإبطال السابق:**
+   - في `Finalize` (تحت قفل `IDN:OTP_PHONE -> IDN:BINDING`)، يُنفذ `Lazy Cleanup` أولاً، ثم التحديث الشرطي الذري الأول للحجز الساري: `UPDATE identity.otp_send_logs SET status = 'Succeeded', sent_at_utc = @nowUtc, reservation_expires_at_utc = NULL WHERE id = @operationId AND status = 'Reserved' AND reservation_expires_at_utc > @nowUtc`.
+   - إذا انتهت `60s` وحوّل `Lazy Cleanup` السجل إلى `FailedReleased` والتحدي إلى `DeliveryFailed (6)`، يعيد التحديث الأول **`0` صفوف**؛ فلا يُعاد تفعيل التحدي المنتهي، ولا يُبطل `Finalize` المتأخر أي `OTP` سابق صالح، ولا يحدث تضارب مع `Lazy Cleanup`.
+4. **التمييز بين الفشل المؤكد والنتيجة غير المحسومة وتطبيق `G3-06`:**
+   - **فشل مؤكد:** رفض صريح من المزود قبل التسليم (يبقى السجل `FailedReleased` ولا يُحتسب في الحدود).
+   - **نتيجة غير محسومة / نجاح متأخر:** انتهاء مهلة `Dispatch` (`20 seconds`) أو تأخر الاستجابة لما بعد `ReservationTtl = 60 seconds` لا ينفي احتمال إرسال الرسالة فعلياً لهاتف المستخدم.
+   - **القاعدة المعتمدة (`G3-06`):** عند تأكيد نجاح الإرسال بعد تحول سجل الحجز إلى `FailedReleased`، يُسمح بتحويل سجل `otp_send_logs` فقط إلى `Succeeded` (`WHERE id = @operationId AND status = 'FailedReleased'`, `sent_at_utc = @nowUtc` كوقت تسجيل التأكيد في نظام حمولة، `reservation_expires_at_utc = NULL`) تحت قفل `IDN:OTP_PHONE -> IDN:BINDING` لأغراض احتساب حدود الإرسال والتدقيق، مع بقاء `otp_challenges(id = @operationId)` في `DeliveryFailed (6)` دون إعادة تفعيل ودون إبطال أي تحدٍ سابق صالح.
+5. **حدود ضمان `6/hour` و`10/24h` عند وصول نجاح متأخر بعد عملية لاحقة:**
+   - لا يمنع هذا التصميم تجاوز الحد **بصورة مطلقة** في الحالة النادرة التي ينتهي فيها حجز `op1` (`FailedReleased` بعد `60s`)، ثم يُسمح لعملية جديدة `op2` بالنجاح واستهلاك آخر خانة في الحد (الـ 6/ساعة أو الـ 10/يوم)، ثم يصل بعد ذلك نجاح متأخر لـ `op1` فيتحول إلى `Succeeded` (`7/hour` أو `11/24h` بأثر رجعي).
+   - كما أن انقطاع الاتصال الكامل الذي لا يعود فيه أي رد من المزود بعد مهلة `20s` يبقي السجل `FailedReleased` ولا يُحتسب.
+   - ورغم هذا الاستثناء المحدود، فإن تحويل `op1` إلى `Succeeded` يوقف **فوراً** أي محاولات إرسال جديدة لاحقة فور تجاوز الحد، بينما يقلل فارق المهل (`20s` لـ `Dispatch` مقابل `60s` لـ `ReservationTtl`) احتمال حدوث النجاح المتأخر بعد انتهاء الحجز عملياً.
 
 ---
 
@@ -152,6 +219,7 @@ erDiagram
     REGISTRATION_PROCESSES ||..o| ASP_NET_USERS : "logical_identity_user_id (no FK)"
     ASP_NET_USERS ||..|| USER_PROFILES : "logical_user_id (unique ix_user_profiles_user_id, no FK)"
     REGISTRATION_PROCESSES ||..o{ OTP_CHALLENGES : "logical_binding_id (no FK)"
+    OTP_SEND_LOGS ||..|| OTP_CHALLENGES : "shared_operation_uuid (id=id, no FK)"
     REGISTRATION_PROCESSES ||..o| VERIFICATION_PROOFS : "logical_binding_id (no FK)"
     REGISTRATION_PROCESSES ||..o| PROVISIONING_REQUESTS : "logical_binding_id (no FK)"
 ```
@@ -161,13 +229,13 @@ erDiagram
 | الجدول / العنصر | الوضع الحالي (`As-Is`) | التغيير المقترح (`To-Be`) | السبب / المرجع |
 |---|---|---|---|
 | `identity."AspNetUsers"` | جدول قائم مكتمل | **يبقى دون تعديل** | يدعم `ApplicationUser` و`account_status` بالكامل (`Q7.1`) |
-| `identity.otp_challenges` | جدول قائم مكتمل | **يبقى دون تعديل** | يدعم تحدي `OTP` و`state` و`is_consumed` وإبطال التحدي (`Q7.1`, `Q7.2`) |
+| `identity.otp_challenges` | جدول قائم (`state integer DEFAULT 0`) | **يبقى جدول القاعدة دون تعديل Schema**، مع اعتماد قيم `IdentityOtpChallengeState`: `Pending (0)`, `Expired (1)`, `Locked (2)`, `Verified (3)`, `PendingDelivery (4)`, `Invalidated (5)`, `DeliveryFailed (6)` في التطبيق (`G3-01`) | يدعم دورة `Prepare / Dispatch / Finalize` وإبطال التحدي دون تغيير Schema (`Q7.1`, `Q7.2`, `G3-01`) |
 | `identity.otp_send_logs` (الأعمدة الحالية `id`, `phone_number`, `sent_at_utc`) | يفتقد حالة الحجز ومهلة انتهاء الحجز المعلق | **إضافة عمودين + قيد `CHECK` + فهرس:** `status` (`varchar(20) NOT NULL DEFAULT 'Succeeded'`)، و`reservation_expires_at_utc` (`timestamptz NULL`)، وقيد `ck_otp_send_logs_valid_status` (`status IN ('Reserved', 'Succeeded', 'FailedReleased')`)، وفهرس `(phone_number, status, sent_at_utc)` *(الخيار المفضل الأقل تعديلاً على جدول `otp_send_logs` نفسه مقارنةً بإنشاء جدول حجوزات منفصل)* | تمكين نموذج الحجز الثلاثي ومعالجة التوقف عبر نسخ Backend المتعددة (`Q6.3`) مع بقاء السجلات القائمة `'Succeeded'` |
 | `identity.phone_lockouts` | جدول قائم مكتمل | **يبقى دون تعديل** | يدعم قفل المحاولات (`Q3.4`) |
 | `identity.verification_proofs` | جدول قائم مكتمل (`UNIQUE registration_binding_id`) | **يبقى دون تعديل** | يدعم `VerificationProof` أحادي الاستخدام والمعاملة المشتركة (`Q7.1`) |
 | `identity.provisioning_requests` | جدول قائم مكتمل (`UNIQUE registration_binding_id`) | **يبقى دون تعديل** | يدعم منع تكرار `ApplicationUser` و`GetProvisioningStatusAsync` (`Q7.1`) |
-| `user_management.registration_operations` | جدول قائم مكتمل | **يبقى دون تعديل** | يدعم `IdempotencyKey` والبصمة والتوكنات والإثباتات المشفرة (`Q5.2`, `Q5.3`) |
-| `user_management.registration_processes` (الأعمدة والفهارس وTrigger) | جدول قائم دون عمود `previous_registration_binding_id` | **تبقى الأعمدة والفهارس وTrigger دون إضافة أعمدة**؛ ولا يُضاف `previous_registration_binding_id` في `V1` (قرار مالك المنتج: يدخل في بصمة `IdempotencyKey` وفق `Q7.2` وتُغلق القديمة كـ `Cancelled` مع توثيق السبب بوضوح في `last_error`) | يغطي دورة الحياة والاستئناف والتزامن دون أعمدة زائدة |
+| `user_management.registration_operations` | جدول قائم مكتمل | **يبقى دون تعديل (`G3-04`)** — لا تُضاف إليه أعمدة أو فهارس جديدة | يدعم `Idempotency-Key` والبصمة والتوكنات والإثباتات المشفرة (`Q5.2`, `Q5.3`, `G2-07`, `G3-04`) |
+| `user_management.registration_processes` (الأعمدة والفهارس وTrigger) | جدول قائم دون عمود `previous_registration_binding_id` | **تبقى الأعمدة والفهارس وTrigger دون إضافة أعمدة أو فهارس (`G3-04`)**؛ ولا يُضاف `previous_registration_binding_id` في `V1` (يدخل في بصمة `Idempotency-Key` وفق `Q7.2` وتُغلق القديمة كـ `Cancelled` مع توثيق السبب في `last_error`) | يغطي دورة الحياة والاستئناف والتزامن دون أعمدة زائدة (`G3-04`) |
 | `ck_registration_processes_valid_account_type` (Constraint) | يفحص 6 أنواع قديمة | **تعديل القيد** ليفحص `('Shipper', 'Driver', 'TransportPartner')` فقط | مواءمة `AD-051` و`DEC-EVO-01.5` |
 | `ck_registration_processes_valid_status` (Constraint) | غير موجود حالياً | **إضافة قيد `CHECK`** يحصر `status` في الحالات العشر المعتمدة (`Q5.1`): `('PendingVerification', 'Verified', 'PendingIdentityCreation', 'IdentityCreated', 'PendingProfileCreation', 'RetryPending', 'Completed', 'Failed', 'Cancelled', 'Expired')` | قرار مالك المنتج — مع مطابقة `RegistrationProcessStatus` في `EF Core` (والذي يفتقد `Expired` حالياً ويلزم إضافتها برمجياً عند التنفيذ) |
 | `user_management.user_profiles.profile_type` (Column) | `character varying NOT NULL` | **حذف العمود** | تنفيذ `DEC-EVO-01.1` وإزالة الازدواجية مع `account_type` |
@@ -181,7 +249,7 @@ erDiagram
 
 ### 6.1 الفصل الصارم بين أنواع الحالات الثلاثة
 1. **`RegistrationProcess.status`** (في `user_management.registration_processes`): يمثل دورة حياة عملية التسجيل ككل.
-2. **`OtpChallenge.state`** (في `identity.otp_challenges`): يمثل حالة تحدي `OTP` نفسه فقط (`Pending` / `Verified` / `Invalidated` / `Expired`...).
+2. **`OtpChallenge.state`** (في `identity.otp_challenges`): يمثل حالة تحدي `OTP` نفسه فقط: `Pending (0)`، `Expired (1)`، `Locked (2)`، `Verified (3)`، `PendingDelivery (4)`، `Invalidated (5)`، `DeliveryFailed (6)` (`G3-01`).
 3. **`ApplicationUser.account_status`** (في `identity."AspNetUsers"`): يمثل حالة حساب الدخول (`Active`, `Suspended`, ...).
 
 ### 6.2 الحالات العشر المعتمدة لـ `RegistrationProcess` والبيانات اللازمة لكل حالة
@@ -193,11 +261,11 @@ erDiagram
 | 3 | `PendingIdentityCreation` | انتقالية | بدء استدعاء `ProvisionAsync` بـ `provisioning_request_id` | `Verified` -> `PendingIdentityCreation` |
 | 4 | `IdentityCreated` | انتقالية | حفظ `identity_user_id` غير الفارغ في `registration_processes` | `PendingIdentityCreation` -> `IdentityCreated` |
 | 5 | `PendingProfileCreation` | انتقالية | بدء إنشاء `user_profiles` لـ `identity_user_id` | `IdentityCreated` -> `PendingProfileCreation`؛ أو استئناف من `RetryPending` |
-| 6 | `RetryPending` | انتظار استرداد | `identity_user_id != null`, زيادة `retry_count`, تحديث `last_error` و`next_retry_at_utc` | `PendingProfileCreation` -> `RetryPending` (تبقى قابلة للاستئناف دون إعادة `AspNetUser`) |
+| 6 | `RetryPending` | انتظار استرداد | `identity_user_id != null`, زيادة `retry_count`, تحديث `last_error` و`next_retry_at_utc` *(لا يُسمح بالدخول قبل `Completed` — `G2-05`؛ ولا توقفها صلاحية الرموز — `G2-10`)* | `PendingProfileCreation` -> `RetryPending` (تبقى قابلة للاستئناف دون إعادة `AspNetUser`) |
 | 7 | `Completed` | نهائية مغلقة | `identity_user_id` + `user_profiles` منشأ + مسح التوكنات والإثباتات المشفرة | `PendingProfileCreation` -> `Completed` |
-| 8 | `Failed` | نهائية مغلقة | توثيق السبب في `last_error` (مثل رقم مسجل بعد `OTP`) + مسح بيانات الوصول | إغلاق آمن دون `ApplicationUser` مكرر |
-| 9 | `Cancelled` | نهائية مغلقة | توثيق الإلغاء في `last_error` (تغيير الرقم) + مسح بيانات الوصول | `PendingVerification` -> `Cancelled` |
-| 10 | `Expired` | نهائية مغلقة | انتهاء العمر (`30` دقيقة أو `10` دقائق للإثبات قبل إنشاء `ApplicationUser`) + مسح بيانات الوصول | `PendingVerification`/`Verified`/`PendingIdentityCreation` -> `Expired` |
+| 8 | `Failed` | نهائية مغلقة | توثيق السبب في `last_error` (بما فيها `AccountAlreadyExistsAfterOtp` عند اكتشاف حساب موجود بعد `OTP` وفق `G2-02`) + مسح بيانات الوصول | `PendingVerification` -> `Failed` (`G2-02`) أو فشل دائم غير قابل للاستئناف دون `AspNetUser` مكرر |
+| 9 | `Cancelled` | نهائية مغلقة | توثيق الإلغاء في `last_error` (تغيير الرقم وفق قواعد الإلغاء المعتمدة، ولا تُستخدم لانتهاء خمول الويب) + مسح بيانات الوصول | `PendingVerification` -> `Cancelled` |
+| 10 | `Expired` | نهائية مغلقة | انتهاء العمر (`30` دقيقة للعملية/التوكن أو `10` دقائق للإثبات قبل إنشاء `ApplicationUser` — `G2-03`, `G2-06`, `G2-10`)، أو انتهاء خمول محاولة الويب المهجورة (`last_error = 'WebRegistrationIdleTimeout'` في `varchar(2000)` القائم لقناتي `ShipperWeb` و`PartnerWeb` فقط: بعد `60s` بطلب استبدال صريح أو `180s` تلقائياً، دون تمديد مدد `30m`/`10m`) + مسح بيانات الوصول *(تُستثنى `PendingIdentityCreation` وما بعدها من سياسة الخمول؛ ودون أي أعمدة أو فهارس أو جداول جديدة التزاماً بـ `G3-04` وترتيب أقفال `G3-02`)* | `PendingVerification`/`Verified`/`PendingIdentityCreation` -> `Expired` *(بما في ذلك `PendingVerification` -> `Expired` و`Verified` -> `Expired` بسبب `WebRegistrationIdleTimeout`)* |
 
 ---
 
@@ -243,10 +311,19 @@ erDiagram
 
 ---
 
-## 8. القرارات المعتمدة من مالك المنتج (مغلقة في هذه المراجعة)
+## 8. القرارات المعتمدة من مالك المنتج
 
+### 8.1 قرارات المراجعة السابقة
 1. **إضافة `ck_registration_processes_valid_status`:** **معتمد** — يحصر `registration_processes.status` في الحالات العشر المعتمدة في `Q5.1` (مع مواءمة `RegistrationProcessStatus` في `EF Core` لإضافة `Expired` عند التنفيذ).
-2. **عدم إضافة `previous_registration_binding_id` في `V1`:** **معتمد** — يُكتفى بإدراجه في بصمة `IdempotencyKey` (`Q7.2`) وإغلاق المحاولة السابقة كـ `Cancelled` مع توثيق السبب بوضوح في `last_error`.
+2. **عدم إضافة `previous_registration_binding_id` في `V1`:** **معتمد** — يُكتفى بإدراجه في بصمة `Idempotency-Key` (`Q7.2`, `G2-08`) وإغلاق المحاولة السابقة كـ `Cancelled` مع توثيق السبب بوضوح في `last_error`.
+
+### 8.2 قرارات المرحلة `G3` المعتمدة (`G3-01` — `G3-06`)
+1. **`G3-01` — آلية إرسال `OTP`:** اعتماد الدورة ثلاثية المراحل (`Prepare` -> `Dispatch` -> `Finalize`) مع الحفاظ على `OTP` السابق عند فشل إرسال الرمز الجديد وعدم احتساب الإرسال الفاشل ضمن حدود الإرسال، واعتماد حالات `IdentityOtpChallengeState`: `PendingDelivery (4)`، `Invalidated (5)`، `DeliveryFailed (6)`.
+2. **`G3-02` — مفاتيح `Advisory Locks`:** اعتماد `SHA-256` بمفتاح **64 بت (`bigint`)** متوافق مع `pg_advisory_xact_lock(bigint)` بدلاً من `hashtext()`، مع النطاقات الأربعة المعتمدة (`UM:IDEMPOTENCY`, `UM:BINDING`, `IDN:OTP_PHONE`, `IDN:BINDING`) والتطبيع الموحد.
+3. **`G3-03` — مدة حجز `OTP` والتنظيف:** `ReservationTtl = 60 seconds`، حالة الحجز الأولية `Reserved`، والتنظيف الكسول (`Lazy Cleanup`) تحت قفل `IDN:OTP_PHONE` دون إنشاء Worker مستقل.
+4. **`G3-04` — حدود تعديلات الجداول:** عدم إضافة أي أعمدة أو فهارس إلى `registration_processes` أو `registration_operations`، وحصر التعديلات البنيوية في الجداول الثلاثة (`identity.otp_send_logs`, `user_management.registration_processes`, `user_management.user_profiles`).
+5. **`G3-05` — `Clean-Slate` لبيئة التطوير:** اعتماد خطة التنظيف على `hamoola_dev` فقط (نسخة احتياطية كاملة -> الحفاظ على حسابات الإدارة المستقلة -> تنظيف بيانات الحسابات والتسجيل القديمة غير المتوافقة -> إعادة تشغيل `DevelopmentIdentityDataSeeder` و`CommercialActivityCatalogSeeder` -> بوابة `Pre-Check Guard` -> حظر التطبيق على الإنتاج أو أي بيئة أخرى).
+6. **`G3-06` — معالجة نجاح `SMS` المتأخر بعد انتهاء الحجز:** اعتماد الخيار الأول: عند تأكيد نجاح الإرسال بعد تحول سجل الحجز إلى `FailedReleased`، يُحدّث سجل `otp_send_logs` فقط إلى `Succeeded` (بشرط `id = @operationId AND status = 'FailedReleased'` وتحت `IDN:OTP_PHONE -> IDN:BINDING`) لأغراض احتساب حدود الإرسال والتدقيق، مع بقاء `otp_challenges` في `DeliveryFailed (6)` دون إعادة تفعيل ودون إبطال أي تحدٍ سابق صالح، وتوثيق مهلة `Dispatch` (`20s`) مقابل `ReservationTtl` (`60s`).
 
 ---
 
@@ -254,9 +331,10 @@ erDiagram
 
 - [x] تثبيت مرجع `hamoola_dev_schema.sql` (`SHA-256`) ومطابقته مع `hamoola_dev` وحسم مسألة الـ `2` Sequences.
 - [x] توثيق الجداول التسعة الفعلية وقيودها وفهارسها وعلاقاتها دون `Cross-Schema FK`.
-- [x] حسم القرارين المفتوحين (`ck_registration_processes_valid_status` ورفض إضافة `previous_registration_binding_id`).
+- [x] حسم القرارين المفتوحين (`ck_registration_processes_valid_status` ورفض إضافة `previous_registration_binding_id`) وتضمين قرارات `G3-01`–`G3-06`.
 - [x] فحص القيم المخزنة فعلياً (`status` و`account_type`) وتوثيق ضوابط حماية البيئات وحدود التراجع الحقيقية.
-- [ ] **الاعتماد النهائي من مالك المنتج لوثيقة `DATABASE-DESIGN.md` قبل الانتقال إلى المرحلة الثانية (`TECHNICAL-DESIGN.md`).**
+- [x] حسم آلية احتساب النتيجة المتأخرة لـ `SMS` على حدود الإرسال في القسم `4.1 (ج)` عبر القرار المعتمد `G3-06`.
+- [ ] **الاعتماد النهائي من مالك المشروع للنسخة `0.5.5` من وثيقة `DATABASE-DESIGN.md` قبل الانتقال إلى المرحلة اللاحقة.**
 
 ---
 
@@ -268,3 +346,9 @@ erDiagram
 | `0.2.0` | `2026-12-06` | استكمال `As-Is` الفعلي، تحليل الأثر، `To-Be`، الحالات العشر، وخطة الـ Migration المقترحة | `Draft` | — |
 | `0.3.0` | `2026-12-06` | اعتماد `ck_registration_processes_valid_status`، رفض إضافة `previous_registration_binding_id`، فحص القيم الفعلية، ضوابط حماية البيئات، تصحيح `Verified`، وتوضيح حدود التراجع | `Draft` | — |
 | `0.4.0` | `2026-12-06` | استكمال نموذج الحجز الثلاثي لـ `otp_send_logs` (`Q6.3`)، تصحيح ملكية `registration_binding_id`، إضافة ترحيل `Identity` المقترح، وتوثيق ترتيب `Clean-Slate` و`Pre-Check` | `Approved` | مالك المنتج (`2026-12-06`) |
+| `0.5.0` | `2026-12-07` | تحديث التصميم ليعكس قرارات `G3` المعتمدة (`G3-01`..`G3-05`: دورة `Prepare/Dispatch/Finalize` وحالات `OTP 4,5,6`، ومفاتيح `SHA-256` 64 بت لـ `pg_advisory_xact_lock(bigint)`، و`ReservationTtl=60s` بالتنظيف الكسول، وتأكيد `G3-04` و`G3-05`) ومواءمتها مع قرارات `G2-01`–`G2-10` | `Draft — Ready for Final Owner Review` | بانتظار المراجعة النهائية |
+| `0.5.1` | `2026-12-07` | استكمال النقاط الثلاث التشغيلية لـ `OTP`: الربط المنطقي عبر `UUID` مشترك (`otp_send_logs.id = otp_challenges.id`)، تعريف `sent_at_utc` عبر الحالات الثلاث، وتوثيق سلوك النتائج المتأخرة وخيارات احتساب الحدود في القسم `4.1` | `Draft — Ready for Final Owner Review` | بانتظار المراجعة النهائية |
+| `0.5.2` | `2026-12-07` | اعتماد القرار `G3-06` (الخيار الأول لنجاح `SMS` المتأخر بعد `FailedReleased`: تحديث `otp_send_logs` فقط إلى `Succeeded` للحدود والتدقيق دون إحياء `DeliveryFailed` أو إبطال السابق)، وتوثيق مهلة `Dispatch = 20s` وحدود ضمان `6/h` و`10/24h` | `Draft — Ready for Final Owner Review` | بانتظار المراجعة النهائية |
+| `0.5.3` | `2026-12-07` | مراجعة تشغيلية نهائية لمسار `G3-06`: توثيق الفجوة بين التنفيذ الحالي (`As-Is`) ومتطلب التكامل المستقبلي (`operationId` + `Webhook / Status Query`)، إضافة الجدول الزمني ذي الست حالات، تدقيق معنى `sent_at_utc` (`Provider Acceptance` مقابل `Delivery Receipt`)، وتوحيد إشارات `G3-01`–`G3-06` | `Draft — Ready for Final Owner Review` | بانتظار المراجعة النهائية |
+| `0.5.4` | `2026-12-07` | توحيد دلالة `sent_at_utc` عبر جميع مسارات النجاح (`Dispatch`, `Webhook / Status Query` قبل انتهاء `ReservationTtl`, ومسار `G3-06` المتأخر) باعتباره وقت تسجيل نظام حمولة لتأكيد نجاح محاولة الإرسال، والفصل الصريح بين `Provider Acceptance` و`Delivery Receipt` وإحالة تفاصيل حالات المزود إلى `G6` | `Draft — Ready for Final Owner Review` | بانتظار المراجعة النهائية |
+| `0.5.5` | `2026-12-07` | مواءمة القسم `6.2` (`Expired` و`Cancelled`) مع قرار تعديل دورة الحياة لإضافة انتقال `PendingVerification -> Expired` و`Verified -> Expired` بسبب خمول محاولة الويب المهجورة (`last_error = 'WebRegistrationIdleTimeout'` لقناتي `ShipperWeb` و`PartnerWeb` فقط) دون تغيير `G3-02` أو `G3-04` | `Draft — Ready for Final Owner Review` | بانتظار المراجعة النهائية |

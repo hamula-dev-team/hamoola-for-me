@@ -47,6 +47,13 @@
 | **AD-045** | النموذج الموحد لهوية الشاحن والملفات التجارية الملحقة (`Customer` + `CommercialShipper` Capability + التوثيق التدريجي) | **معتمد (`APPROVED`)** | `Identity` ، `UserManagement` ، `Administration` ، `Mobile` ، `WebPlatform` |
 | **AD-046** | قاعدة الملكية المالية والفوترة (`Financial Ownership & Invoicing Rule` + `finance.financial_parties` + حقول `Cargo`) | **معتمد (`APPROVED`)** | `Finance` ، `TransportRequests` ، `OffersAgreements` ، `UserManagement` |
 | **AD-047** | `PrimaryIntent` وتوحيد الهوية البشرية وفصل الصفات الفردية عن المنشآت الاعتبارية | **معتمد نهائياً (`APPROVED`)** | `Identity` ، `UserManagement` |
+| **AD-048** | `Default Deny` للصلاحيات الإدارية وعدم استنتاج صلاحيات غير موثقة | **معتمد (`Approved`)** | `Administration` ، `Identity` |
+| **AD-049** | فهرس قرارات مركزي ومصدر أصلي واحد لكل قرار | **معتمد (`Approved`)** | جميع المجالات |
+| **AD-050** | تصنيف الموديولات التجارية والمجالات المستقبلية | **معتمد (`Approved`)** | حدود الموديولات التجارية |
+| **AD-051** | اعتماد نموذج `Shipper` الموحد وتوحيد قنوات التطبيقات (`TASK 04`) | **معتمد (`Approved`)** | `Identity` ، `UserManagement` ، `MerchantManagement` ، `TransportPartnerManagement` ، `Administration` |
+| **AD-052** | اعتماد نطاقات الجلسات (`Web Scope`, `ShipperApp Session Scope`, `DriverApp Session Scope`, `Admin Scope`) والتمييز عن `ClientChannel` (`TASK 05` — محدّث بفصل `Mobile Scope`) | **معتمد (`Approved`)** | `Identity` ، `UserManagement` |
+| **AD-053** | توحيد ترتيب خطوات التسجيل وملكية Feature التسجيل (`TASK 05`) | **معتمد (`Approved`)** | `UserManagement` *(المالك)* ، `Identity` *(المساند)* |
+| **AD-054** | الحساب الموحد للشاحن والتاجر وقواعد صلاحية الوصول إلى البوابات (`TASK 05`) | **معتمد (`Approved`)** | `Identity` ، `UserManagement` ، `MerchantManagement` ، `TransportPartnerManagement` ، `Administration` |
 
 ---
 
@@ -843,8 +850,8 @@
 
 <a id="ad-052-application-scopes"></a>
 
-### AD-052: اعتماد نطاقات الجلسات (`Web Scope`, `Mobile Scope`, `Admin Scope`) والتمييز عن `ClientChannel` (`TASK 05`)
-- **التاريخ:** 6 ديسمبر 2026
+### AD-052: اعتماد نطاقات الجلسات (`Web Scope`, `ShipperApp Session Scope`, `DriverApp Session Scope`, `Admin Scope`) والتمييز عن `ClientChannel` (`TASK 05` — محدّث بفصل `Mobile Scope`)
+- **التاريخ:** 6 ديسمبر 2026 *(تحديث فصل `Mobile Scope`: 7 ديسمبر 2026)*
 - **الحالة:** `Approved` *(تعديل وتحديد رسمي لنطاق تطبيق `DEC-DEV-01`؛ يكمل `AD-051`)*
 - **الموديولات المعنية:** `Identity` · `UserManagement`
 - **القرار المعتمد:**
@@ -854,14 +861,19 @@
        - تطبق سياسة الجلسة النشطة الواحدة لكل مستخدم داخل نطاق `Web Scope` المشترك، وأي دخول جديد إلى `Web Scope` يستبدل الجلسة السابقة داخل `Web Scope` فقط.
        - اشتراك الجلسة لا يمنح تلقائياً صلاحية دخول جميع بوابات الويب؛ الصلاحيات مستقلة وتحدد وفق الصفات والعضويات والتفويضات (`AD-054`).
        - `MainWeb` بوابة عامة ونقطة دخول وتوجيه، وليس نطاق جلسة مستقلاً.
-     - **`Mobile Scope` (نطاق الموبايل):** يشمل تطبيق `Mobile` فقط.
-       - للمستخدم جلسة `Mobile` مستقلة يمكن أن تنشط بالتوازي مع جلسة `Web Scope`.
-       - أي دخول جديد إلى `Mobile` يستبدل جلسة `Mobile` السابقة فقط، ولا ينهي جلسة `Web Scope`.
+     - **`ShipperApp Session Scope` (نطاق جلسة تطبيق الشاحن):** يشمل `ShipperApp` (`Flutter`) مستقلاً.
+       - تسجيل الدخول أو الخروج في `ShipperApp` لا ينهي جلسة `DriverApp` ولا يؤثر على `Web Scope` (`ShipperWeb` أو `PartnerWeb`).
+       - أي دخول جديد إلى `ShipperApp` يستبدل جلسة `ShipperApp` السابقة فقط.
+     - **`DriverApp Session Scope` (نطاق جلسة تطبيق السائق):** يشمل `DriverApp` (`Flutter`) مستقلاً.
+       - تسجيل الدخول أو الخروج في `DriverApp` لا ينهي جلسة `ShipperApp` ولا يؤثر على `Web Scope` (`ShipperWeb` أو `PartnerWeb`).
+       - أي دخول جديد إلى `DriverApp` يستبدل جلسة `DriverApp` السابقة فقط.
      - **`Admin Scope` (نطاق الإدارة):** يشمل `AdminWeb` فقط.
-       - نطاق جلسة مستقل ومعزول كلياً عن جلسات `Web Scope` و`Mobile Scope`، ويبقى تسجيل الدخول الإداري منفصلاً عن التسجيل العام.
+       - نطاق جلسة مستقل ومعزول كلياً عن جلسات `Web Scope` و`ShipperApp Session Scope` و`DriverApp Session Scope`، ويبقى تسجيل الدخول الإداري منفصلاً عن التسجيل العام.
   2. **الفصل الصارم بين `ClientChannel` و`Application Scope`:**
-     - `ClientChannel` (`Mobile`, `WebPlatform`, `PartnerWeb`) يحدد قناة الوصول التقنية للعميل.
-     - `Application Scope` (`Web`, `Mobile`, `Admin`) يحدد نطاق الجلسة الأمني؛ ولا تتغير سياسة الجلسات لمجرد تغيير اسم القناة.
+     - `ClientChannel` (`Mobile`, `WebPlatform`, `PartnerWeb`) يحدد قناة الوصول التقنية للعميل؛ وتبقى قيمة `ClientChannel = Mobile` مشتركة لكل من `ShipperApp` و`DriverApp` دون تغيير.
+     - `Application Scope` يحدد نطاق جلسة المصادقة الأمني؛ ولا يتغير `ClientChannel` لمجرد فصل نطاقي الجلسات بين `ShipperApp` و`DriverApp`.
+     - فصل الجلسات لا يمنح المستخدم أي صلاحيات إضافية، وتظل هوية الحساب ونوع `UserProfile` والصلاحيات خاضعة لقواعد `Backend` المعتمدة، كما يظل منع تعدد محاولات التسجيل النشطة مرتبطاً برقم الهاتف عبر القنوات والتطبيقات.
+     - *(ملاحظة تقنية مفتوحة: تبقى تفاصيل تنفيذ فصل نطاقي جلسات `ShipperApp` و`DriverApp` داخل `Identity` مفتوحةً للمرحلة التقنية المناسبة دون افتراض Claims أو Token Fields أو Endpoints جديدة هنا.)*
 
 ---
 
@@ -879,7 +891,7 @@
      4. التحقق من `OTP` بنجاح.
      5. إعداد كلمة المرور وتأكيدها.
      6. إتمام التسجيل وإنشاء حساب الدخول (`AspNetUser`) والملف البشري الأساسي (`UserProfile`) دون إنشاء صفوف تخصصية تلقائياً (`DEC-EVO-01.3`).
-     - يُعدّل تدفق `Mobile` مستقبلاً ليصبح التحقق من `OTP` قبل إعداد كلمة المرور؛ ولا يُسمح بإتمام إنشاء الحساب قبل إثبات ملكية الهاتف؛ ولا يفرض هذا القرار تطابق تصميم الشاشات بين Flutter وReact.
+     - **توضيح تاريخي (تحديث `2026-12-07`):** كان النص المرحلي السابق يشير إلى تعديل تدفق `Mobile` مستقبلاً ليصبح التحقق من `OTP` قبل إعداد كلمة المرور؛ وقد أصبح هذا الترتيب (`بدء التسجيل ← إرسال OTP ← التحقق الناجح ← إعداد كلمة المرور وإتمام التسجيل`) معتمداً وموثقاً وظيفياً في `Q4.1` و`Q4.3` داخل [الميزة.md](../../../feature-structure-workspace/CAND-001/الميزة.md) ويشمل كلاً من `ShipperApp` و`DriverApp`، ولا يُسمح بإتمام إنشاء الحساب قبل إثبات ملكية الهاتف، ولا يفرض هذا القرار تطابق تصميم الشاشات بين Flutter وReact *(دون أن يعني ذلك اكتمال التنفيذ البرمجي بعد)*.
   2. **ملكية Feature التسجيل وتوزيع المسؤوليات (`تسجيل المستخدم وإنشاء حسابه وملفه البشري الأساسي`):**
      - **الموديول المالك:** `User Management` — يملك دورة حياة عملية التسجيل وتنسيقها، حالة `RegistrationProcess`، إنشاء `UserProfile` الأساسي وحفظ `PrimaryIntent` في `UserProfile.AccountType`، واستئناف إنشاء الملف البشري دون تكرار حساب الدخول (`DEC-EVO-01.4`)، وضمان عدم إنشاء صفوف تخصصية تلقائياً (`DEC-EVO-01.3`).
      - **الموديول المساند:** `Identity & Access Management` — يملك `ApplicationUser`، التحقق من الهاتف و`OTP`، إصدار `VerificationProof`، إعداد كلمة المرور وبيانات الاعتماد، وتنفيذ إنشاء حساب الدخول عبر عقد واضح (`IIdentityAccountProvisioning`).
