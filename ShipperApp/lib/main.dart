@@ -15,6 +15,7 @@ class HamoolaShipperApp extends StatelessWidget {
       title: 'حمولة - الشاحن',
       debugShowCheckedModeBanner: false,
       theme: ShipperTheme.lightTheme,
+      themeMode: ThemeMode.light,
       home: const Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
