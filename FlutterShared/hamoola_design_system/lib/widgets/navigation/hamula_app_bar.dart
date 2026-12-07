@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_dimensions.dart';
 import '../../theme/app_typography.dart';
 
@@ -38,14 +37,10 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
 
-    final resolvedBg = backgroundColor ??
-        (isDark ? AppColors.navyDark : AppColors.surfaceLight);
-
-    final resolvedBorderColor = isDark
-        ? AppColors.borderDark
-        : AppColors.borderLight;
+    final resolvedBg = backgroundColor ?? scheme.surface;
+    final resolvedBorderColor = scheme.outlineVariant;
 
     return Container(
       decoration: BoxDecoration(
@@ -59,8 +54,8 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
         elevation: elevation,
         scrolledUnderElevation: 0,
         centerTitle: centerTitle,
-        leading: _buildLeading(context, isDark),
-        title: _buildTitle(isDark),
+        leading: _buildLeading(context, scheme),
+        title: _buildTitle(scheme),
         actions: actions != null
             ? [
                 ...actions!,
@@ -71,7 +66,7 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget? _buildLeading(BuildContext context, bool isDark) {
+  Widget? _buildLeading(BuildContext context, ColorScheme scheme) {
     if (leading != null) {
       return leading;
     }
@@ -85,19 +80,19 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
       icon: Icon(
         Icons.arrow_back_ios_new_rounded,
         size: 18.0,
-        color: isDark ? AppColors.textWhite : AppColors.textMainLight,
+        color: scheme.onSurface,
       ),
       tooltip: 'رجوع',
       onPressed: onBackPressed ?? () => Navigator.of(context).maybePop(),
     );
   }
 
-  Widget _buildTitle(bool isDark) {
+  Widget _buildTitle(ColorScheme scheme) {
     if (titleWidget != null) {
       return titleWidget!;
     }
 
-    final textColor = isDark ? AppColors.textWhite : AppColors.textMainLight;
+    final textColor = scheme.onSurface;
 
     if (subtitle == null) {
       return Text(
@@ -124,7 +119,7 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
         Text(
           subtitle!,
           style: AppTypography.caption.copyWith(
-            color: isDark ? AppColors.textSubtle : AppColors.textMutedLight,
+            color: scheme.onSurfaceVariant,
           ),
         ),
       ],
