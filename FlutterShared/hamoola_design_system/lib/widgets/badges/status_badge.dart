@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/semantic_colors.dart';
 import '../../theme/app_dimensions.dart';
 import '../../theme/app_typography.dart';
 
@@ -77,40 +77,36 @@ class StatusBadge extends StatelessWidget {
   }
 
   (Color bg, Color fg, Color border) _resolveColors(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final semantic = theme.extension<AppSemanticColors>() ??
+        AppSemanticColors.standard;
 
     return switch (type) {
       StatusBadgeType.success => (
-          isDark ? AppColors.successDarkBg : AppColors.successBg,
-          isDark ? AppColors.successDarkText : AppColors.successText,
-          isDark ? AppColors.successDarkBorder : AppColors.successBorder,
+          semantic.successContainer,
+          semantic.onSuccessContainer,
+          semantic.successBorder,
         ),
       StatusBadgeType.warning => (
-          isDark ? AppColors.warningDarkBg : AppColors.warningBg,
-          isDark ? AppColors.warningDarkText : AppColors.warningText,
-          isDark ? AppColors.warningDarkBorder : AppColors.goldBorder,
+          semantic.warningContainer,
+          semantic.onWarningContainer,
+          semantic.warningBorder,
         ),
       StatusBadgeType.danger => (
-          isDark ? AppColors.errorDarkBg : AppColors.errorBg,
-          isDark ? AppColors.errorDarkText : AppColors.errorText,
-          isDark ? AppColors.errorDarkBorder : AppColors.errorBorder,
+          semantic.errorContainer,
+          semantic.onErrorContainer,
+          semantic.errorBorder,
         ),
       StatusBadgeType.info => (
-          isDark ? AppColors.infoDarkBg : AppColors.infoBg,
-          isDark ? AppColors.infoDarkText : AppColors.infoText,
-          isDark ? AppColors.infoDarkBorder : AppColors.infoBorder,
+          semantic.infoContainer,
+          semantic.onInfoContainer,
+          semantic.infoBorder,
         ),
       StatusBadgeType.neutral => (
-          Theme.of(context).brightness == Brightness.dark
-              ? AppColors.statusNeutralDarkBg
-              : AppColors.statusNeutralBg,
-          Theme.of(context).brightness == Brightness.dark
-              ? AppColors.statusNeutralDarkText
-              : AppColors.statusNeutralText,
-          Theme.of(context).brightness == Brightness.dark
-              ? AppColors.statusNeutralDarkBorder
-              : AppColors.statusNeutralBorder,
+          scheme.surfaceContainerHighest,
+          scheme.onSurfaceVariant,
+          scheme.outlineVariant,
         ),
     };
-  }
-}
+  }}
