@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_dimensions.dart';
 import '../../theme/app_typography.dart';
 
-/// Reusable application bar conforming to Hamoola's clean navigation headers.
+/// Shared application bar that uses the active app's color scheme.
 class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
   final Widget? titleWidget;
@@ -32,21 +32,18 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => Size.fromHeight(subtitle != null ? 62.0 : 54.0);
+  Size get preferredSize => Size.fromHeight(subtitle != null ? 62 : 54);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    final resolvedBg = backgroundColor ?? scheme.surface;
-    final resolvedBorderColor = scheme.outlineVariant;
-
     return Container(
       decoration: BoxDecoration(
-        color: resolvedBg,
+        color: backgroundColor ?? scheme.surface,
         border: hasBottomBorder
-            ? Border(bottom: BorderSide(color: resolvedBorderColor, width: 1.0))
+            ? Border(bottom: BorderSide(color: scheme.outlineVariant))
             : null,
       ),
       child: AppBar(
@@ -54,52 +51,36 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
         elevation: elevation,
         scrolledUnderElevation: 0,
         centerTitle: centerTitle,
-        leading: _buildLeading(context, scheme),
-        title: _buildTitle(scheme),
-        actions: actions != null
-            ? [
-                ...actions!,
-                const SizedBox(width: AppDimensions.spaceSm),
-              ]
-            : null,
+        leading: _buildLeading(context, scheme.onSurface),
+        title: _buildTitle(scheme.onSurface, scheme.onSurfaceVariant),
+        actions: actions == null
+            ? null
+            : [...actions!, const SizedBox(width: AppDimensions.spaceSm)],
       ),
     );
   }
 
-  Widget? _buildLeading(BuildContext context, ColorScheme scheme) {
-    if (leading != null) {
-      return leading;
-    }
-
+  Widget? _buildLeading(BuildContext context, Color iconColor) {
+    if (leading != null) return leading;
     final canPop = ModalRoute.of(context)?.canPop ?? false;
-    if (!showBackButton || !canPop) {
-      return null;
-    }
+    if (!showBackButton || !canPop) return null;
 
     return IconButton(
-      icon: Icon(
-        Icons.arrow_back_ios_new_rounded,
-        size: 18.0,
-        color: scheme.onSurface,
-      ),
+      icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: iconColor),
       tooltip: 'رجوع',
       onPressed: onBackPressed ?? () => Navigator.of(context).maybePop(),
     );
   }
 
-  Widget _buildTitle(ColorScheme scheme) {
-    if (titleWidget != null) {
-      return titleWidget!;
-    }
-
-    final textColor = scheme.onSurface;
+  Widget _buildTitle(Color textColor, Color secondaryColor) {
+    if (titleWidget != null) return titleWidget!;
 
     if (subtitle == null) {
       return Text(
         title ?? '',
         style: AppTypography.pageTitle.copyWith(
           color: textColor,
-          fontSize: 17.0,
+          fontSize: 17,
         ),
       );
     }
@@ -113,14 +94,12 @@ class HamulaAppBar extends StatelessWidget implements PreferredSizeWidget {
           title ?? '',
           style: AppTypography.pageTitle.copyWith(
             color: textColor,
-            fontSize: 16.0,
+            fontSize: 16,
           ),
         ),
         Text(
           subtitle!,
-          style: AppTypography.caption.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
+          style: AppTypography.caption.copyWith(color: secondaryColor),
         ),
       ],
     );
