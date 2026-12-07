@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hamoola_design_system/hamoola_design_system.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,10 +11,11 @@ class HamoolaDriverApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       title: 'حمولة - السائق',
       debugShowCheckedModeBanner: false,
-      home: Directionality(
+      theme: DriverTheme.lightTheme,
+      home: const Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           body: SizedBox.shrink(),
