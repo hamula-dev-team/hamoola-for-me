@@ -5,7 +5,7 @@ import 'app_dimensions.dart';
 import 'app_typography.dart';
 
 /// Legacy compatibility theme retained for unmigrated authentication screens.
-/// New application roots must use [ShipperTheme] or [DriverTheme].
+/// New application roots must use `ShipperTheme.lightTheme` or `DriverTheme.lightTheme`.
 @Deprecated('Use ShipperTheme.lightTheme or DriverTheme.lightTheme.')
 abstract final class AppTheme {
   // ---------------------------------------------------------------------------
