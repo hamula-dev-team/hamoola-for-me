@@ -7,8 +7,12 @@ abstract final class ShipperColors {
   static const Color softBlueSurface = Color(0xFFE7F1FF);
   static const Color white = Color(0xFFFFFFFF);
 
-  // Neutral tokens are aligned with the current ShipperApp design proposal.
-  static const Color background = Color(0xFFF8FAFC);
+  // The documented primary background remains white.
+  static const Color background = white;
+
+  // Provisional neutral tokens retained for theme wiring until the owner
+  // approves the neutral palette in shipper-app-design-system.md.
+  static const Color provisionalSurfaceSubtle = Color(0xFFF8FAFC);
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF64748B);
   static const Color border = Color(0xFFE2E8F0);
