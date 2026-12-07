@@ -1,23 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hamoola_core/storage/app_preferences.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_dimensions.dart';
 import '../theme/app_typography.dart';
 
-/// Shared app-wide appearance selector for every account role.
+/// Shared appearance selector. Selection colors follow the active app theme.
 abstract final class AppearanceSettingsSheet {
   static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppDimensions.radiusLg),
-      ),
-    ),
-    builder: (_) => const _AppearanceSettingsContent(),
-  );
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppDimensions.radiusLg),
+          ),
+        ),
+        builder: (_) => const _AppearanceSettingsContent(),
+      );
 }
 
 class _AppearanceSettingsContent extends StatelessWidget {
@@ -33,6 +32,7 @@ class _AppearanceSettingsContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final preferences = AppPreferences.instance;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return SafeArea(
       child: Padding(
@@ -51,14 +51,14 @@ class _AppearanceSettingsContent extends StatelessWidget {
               Text(
                 'مظهر التطبيق',
                 style: AppTypography.sectionTitle.copyWith(
-                  color: theme.colorScheme.onSurface,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: AppDimensions.spaceXs),
               Text(
                 'اختر مظهر حمولة على هذا الجهاز',
                 style: AppTypography.secondary.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: AppDimensions.spaceSm),
@@ -76,16 +76,16 @@ class _AppearanceSettingsContent extends StatelessWidget {
                         secondary: Icon(
                           option.$3,
                           color: preferences.themeMode == option.$1
-                              ? AppColors.primaryGold
-                              : theme.colorScheme.onSurfaceVariant,
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
                         ),
                         title: Text(
                           option.$2,
                           style: AppTypography.bodyMedium.copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: scheme.onSurface,
                           ),
                         ),
-                        activeColor: AppColors.primaryGold,
+                        activeColor: scheme.primary,
                         contentPadding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
                       ),
