@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/semantic_colors.dart';
 import '../theme/app_typography.dart';
 import 'package:hamoola_core/utils/error_localizer.dart';
 
@@ -102,10 +102,16 @@ class _CenteredOverlayToastState extends State<_CenteredOverlayToast>
 
   @override
   Widget build(BuildContext context) {
-    final accent = widget.isError ? AppColors.error : AppColors.success;
+    final theme = Theme.of(context);
+    final semantic = theme.extension<AppSemanticColors>() ??
+        AppSemanticColors.standard;
+    final accent = widget.isError ? semantic.error : semantic.success;
     final bg = widget.isError
-        ? const Color(0xFFFFF5F5)
-        : const Color(0xFFF0FDF4);
+        ? semantic.errorContainer
+        : semantic.successContainer;
+    final border = widget.isError
+        ? semantic.errorBorder
+        : semantic.successBorder;
 
     return Positioned.fill(
       child: IgnorePointer(
@@ -134,7 +140,7 @@ class _CenteredOverlayToastState extends State<_CenteredOverlayToast>
                           color: bg,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: accent.withValues(alpha: 0.55),
+                            color: border,
                             width: 1.5,
                           ),
                           boxShadow: [
@@ -171,7 +177,7 @@ class _CenteredOverlayToastState extends State<_CenteredOverlayToast>
                                 style: AppTypography.cairo(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.navyDark,
+                                  color: theme.colorScheme.onSurface,
                                   height: 1.45,
                                 ),
                               ),
