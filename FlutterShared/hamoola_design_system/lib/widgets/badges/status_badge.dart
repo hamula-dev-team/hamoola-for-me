@@ -109,4 +109,5 @@ class StatusBadge extends StatelessWidget {
           scheme.outlineVariant,
         ),
     };
-  }}
+  }
+}
