@@ -1,13 +1,10 @@
-import 'package:hamoola_design_system/theme/app_colors.dart';
-import 'package:hamoola_design_system/theme/app_typography.dart';
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_dimensions.dart';
+import '../theme/app_typography.dart';
+import '../theme/semantic_colors.dart';
 
 /// Shared status banner for Identity, Driver License, and Vehicle drafts.
-/// Enforces the exact Backend contract:
-/// - `Frozen`: shows Resume button ONLY when [supportsResume] is true (Identity).
-///   Driver License and Vehicle drafts do NOT expose `/resume`.
-/// - `ActionRequired`: displays [rejectionReasonSummary] (no TargetedFields).
-/// - `Approved`: displays read-only verified state.
+/// Backend status and action rules remain unchanged; only visual tokens follow ThemeData.
 class DraftStatusBanner extends StatelessWidget {
   final String draftStatus;
   final String? rejectionReasonSummary;
@@ -26,14 +23,18 @@ class DraftStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.standard;
+
     switch (draftStatus) {
       case 'Submitted':
       case 'UnderReview':
         return _BannerContainer(
-          color: const Color(0xFFEFF6FF),
-          borderColor: const Color(0xFF93C5FD),
+          color: semantic.infoContainer,
+          borderColor: semantic.infoBorder,
           icon: Icons.hourglass_top_rounded,
-          iconColor: const Color(0xFF1D4ED8),
+          iconColor: semantic.info,
           title: draftStatus == 'UnderReview'
               ? 'الطلب قيد المراجعة الإدارية'
               : 'تم إرسال الطلب للمراجعة',
@@ -44,10 +45,10 @@ class DraftStatusBanner extends StatelessWidget {
       case 'ActionRequired':
         final summary = rejectionReasonSummary?.trim();
         return _BannerContainer(
-          color: const Color(0xFFFEF2F2),
-          borderColor: const Color(0xFFFCA5A5),
+          color: semantic.errorContainer,
+          borderColor: semantic.errorBorder,
           icon: Icons.warning_amber_rounded,
-          iconColor: AppColors.error,
+          iconColor: semantic.error,
           title: 'مطلوب تعديل واستكمال الملاحظات',
           message: (summary != null && summary.isNotEmpty)
               ? summary
@@ -56,33 +57,33 @@ class DraftStatusBanner extends StatelessWidget {
 
       case 'Frozen':
         return _BannerContainer(
-          color: const Color(0xFFF5F3FF),
-          borderColor: const Color(0xFFC4B5FD),
+          color: semantic.neutralContainer,
+          borderColor: semantic.neutralBorder,
           icon: Icons.ac_unit_rounded,
-          iconColor: const Color(0xFF6D28D9),
+          iconColor: semantic.onNeutralContainer,
           title: 'المسودة مجمّدة بسبب عدم النشاط',
           message: supportsResume
               ? 'يجب استئناف المسودة أولاً قبل تعديل البيانات أو رفع الوثائق أو الإرسال.'
               : 'هذه المسودة مجمّدة حالياً؛ يمكنك معاينة الوثائق فقط ولا يمكن تعديلها أو استئنافها من التطبيق.',
           action: (supportsResume && onResume != null)
               ? SizedBox(
-                  height: 36,
+                  height: AppDimensions.buttonHeightSm,
                   child: ElevatedButton.icon(
                     onPressed: isResuming ? null : onResume,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6D28D9),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppDimensions.borderSm,
                       ),
                     ),
                     icon: isResuming
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: theme.colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.play_arrow_rounded, size: 18),
@@ -91,7 +92,7 @@ class DraftStatusBanner extends StatelessWidget {
                       style: AppTypography.cairo(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: theme.colorScheme.onPrimary,
                       ),
                     ),
                   ),
@@ -101,10 +102,10 @@ class DraftStatusBanner extends StatelessWidget {
 
       case 'Approved':
         return _BannerContainer(
-          color: const Color(0xFFECFDF5),
-          borderColor: const Color(0xFF6EE7B7),
+          color: semantic.successContainer,
+          borderColor: semantic.successBorder,
           icon: Icons.verified_rounded,
-          iconColor: AppColors.success,
+          iconColor: semantic.success,
           title: 'تم اعتماد هذا القسم رسمياً',
           message:
               'البيانات والوثائق المعتمدة محفوظة للقراءة والمعاينة فقط ولا يمكن تعديلها.',
@@ -137,19 +138,20 @@ class _BannerContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppDimensions.spaceMd),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppDimensions.borderMd,
         border: Border.all(color: borderColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: iconColor, size: 22),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppDimensions.spaceSm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,20 +161,20 @@ class _BannerContainer extends StatelessWidget {
                   style: AppTypography.cairo(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navyDark,
+                    color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppDimensions.space2xs),
                 Text(
                   message,
                   style: AppTypography.cairo(
                     fontSize: 12.5,
-                    color: AppColors.textMainLight,
+                    color: scheme.onSurface,
                     height: 1.45,
                   ),
                 ),
                 if (action != null) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppDimensions.spaceSm),
                   action!,
                 ],
               ],
