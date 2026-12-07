@@ -30,13 +30,10 @@ class HamulaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
 
-    final resolvedBg = backgroundColor ??
-        (isDark ? AppColors.surfaceDark : AppColors.surfaceLight);
-
-    final resolvedBorderColor = borderColor ??
-        (isDark ? AppColors.borderDark : AppColors.borderLight);
+    final resolvedBg = backgroundColor ?? scheme.surface;
+    final resolvedBorderColor = borderColor ?? scheme.outlineVariant;
 
     final border = hasBorder
         ? Border.all(color: resolvedBorderColor, width: 1.0)
@@ -55,7 +52,8 @@ class HamulaCard extends StatelessWidget {
         color: resolvedBg,
         borderRadius: BorderRadius.circular(borderRadius),
         border: border,
-        boxShadow: customShadow ?? (isDark ? null : AppDimensions.cardShadow),
+        boxShadow: customShadow ??
+            (theme.brightness == Brightness.dark ? null : AppDimensions.cardShadow),
       ),
       child: child,
     );
