@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_dimensions.dart';
 
-/// Base reusable card matching the Hamoola design system specifications.
+/// Shared card that resolves brand-neutral surface and border colors from ThemeData.
 class HamulaCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -30,67 +29,53 @@ class HamulaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    final resolvedBg = backgroundColor ?? scheme.surface;
-    final resolvedBorderColor = borderColor ?? scheme.outlineVariant;
-
-    final border = hasBorder
-        ? Border.all(color: resolvedBorderColor, width: 1.0)
-        : null;
+    final resolvedBg = backgroundColor ?? theme.colorScheme.surface;
+    final resolvedBorder = borderColor ?? theme.colorScheme.outlineVariant;
+    final isDark = theme.brightness == Brightness.dark;
+    final shadows = customShadow ?? (isDark ? null : AppDimensions.cardShadow);
 
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(borderRadius),
       side: hasBorder
-          ? BorderSide(color: resolvedBorderColor, width: 1.0)
+          ? BorderSide(color: resolvedBorder, width: 1)
           : BorderSide.none,
     );
 
-    Widget cardContent = Container(
+    Widget card = Container(
       padding: padding,
       decoration: BoxDecoration(
         color: resolvedBg,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: border,
-        boxShadow: customShadow ??
-            (theme.brightness == Brightness.dark ? null : AppDimensions.cardShadow),
+        border: hasBorder ? Border.all(color: resolvedBorder) : null,
+        boxShadow: shadows,
       ),
       child: child,
     );
 
     if (onTap != null) {
-      cardContent = Material(
+      card = Material(
         color: Colors.transparent,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(borderRadius),
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
+          child: Padding(padding: padding, child: child),
         ),
       );
-
-      return Container(
-        margin: margin,
+      card = Container(
         decoration: BoxDecoration(
           color: resolvedBg,
           borderRadius: BorderRadius.circular(borderRadius),
-          boxShadow: customShadow ?? (isDark ? null : AppDimensions.cardShadow),
+          border: hasBorder ? Border.all(color: resolvedBorder) : null,
+          boxShadow: shadows,
         ),
-        child: cardContent,
+        child: card,
       );
     }
 
-    if (margin != EdgeInsets.zero) {
-      return Padding(
-        padding: margin,
-        child: cardContent,
-      );
-    }
-
-    return cardContent;
+    return margin == EdgeInsets.zero
+        ? card
+        : Padding(padding: margin, child: card);
   }
 }
