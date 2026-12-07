@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/semantic_colors.dart';
 import '../theme/app_typography.dart';
+import '../theme/semantic_colors.dart';
 import 'package:hamoola_core/utils/error_localizer.dart';
 
-/// Displays an Arabic error notification centered on screen for a short
-/// duration, then automatically fades out and removes itself.
+/// Displays a short Arabic notification styled by the active app theme.
 abstract final class CenteredErrorOverlay {
   static OverlayEntry? _activeEntry;
 
@@ -27,13 +25,12 @@ abstract final class CenteredErrorOverlay {
     if (overlay == null) return;
 
     dismiss();
-
     final message = isError
         ? ErrorLocalizer.localize(rawMessage, code: code)
         : rawMessage;
 
     final entry = OverlayEntry(
-      builder: (ctx) => _CenteredOverlayToast(
+      builder: (_) => _CenteredOverlayToast(
         message: message,
         isError: isError,
         duration: duration,
@@ -85,7 +82,7 @@ class _CenteredOverlayToastState extends State<_CenteredOverlayToast>
       duration: const Duration(milliseconds: 220),
     );
     _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _scale = Tween<double>(begin: 0.92, end: 1.0).animate(
+    _scale = Tween<double>(begin: 0.92, end: 1).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
     _controller.forward();
@@ -95,7 +92,6 @@ class _CenteredOverlayToastState extends State<_CenteredOverlayToast>
   @override
   void dispose() {
     _dismissTimer?.cancel();
-    _dismissTimer = null;
     _controller.dispose();
     super.dispose();
   }
@@ -103,15 +99,12 @@ class _CenteredOverlayToastState extends State<_CenteredOverlayToast>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final semantic = theme.extension<AppSemanticColors>() ??
-        AppSemanticColors.standard;
+    final semantic =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.standard;
     final accent = widget.isError ? semantic.error : semantic.success;
-    final bg = widget.isError
+    final background = widget.isError
         ? semantic.errorContainer
         : semantic.successContainer;
-    final border = widget.isError
-        ? semantic.errorBorder
-        : semantic.successBorder;
 
     return Positioned.fill(
       child: IgnorePointer(
@@ -137,10 +130,10 @@ class _CenteredOverlayToastState extends State<_CenteredOverlayToast>
                           vertical: 16,
                         ),
                         decoration: BoxDecoration(
-                          color: bg,
+                          color: background,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: border,
+                            color: accent.withValues(alpha: 0.55),
                             width: 1.5,
                           ),
                           boxShadow: [
