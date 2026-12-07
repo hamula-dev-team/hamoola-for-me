@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_dimensions.dart';
 import '../../theme/app_typography.dart';
 
@@ -47,30 +46,21 @@ class HamulaTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
 
     final inputBorder = OutlineInputBorder(
-      borderRadius: AppDimensions.borderSm,
-      borderSide: BorderSide(
-        color: isDark ? AppColors.borderDark : AppColors.borderLightInput,
-        width: 1.0,
-      ),
+      borderRadius: AppDimensions.borderMd,
+      borderSide: BorderSide(color: scheme.outline, width: 1.0),
     );
 
-    final focusedBorder = const OutlineInputBorder(
-      borderRadius: AppDimensions.borderSm,
-      borderSide: BorderSide(
-        color: AppColors.primaryGold,
-        width: 1.5,
-      ),
+    final focusedBorder = OutlineInputBorder(
+      borderRadius: AppDimensions.borderMd,
+      borderSide: BorderSide(color: scheme.primary, width: 1.5),
     );
 
     final errorBorder = OutlineInputBorder(
-      borderRadius: AppDimensions.borderSm,
-      borderSide: BorderSide(
-        color: isDark ? AppColors.errorDarkText : AppColors.error,
-        width: 1.5,
-      ),
+      borderRadius: AppDimensions.borderMd,
+      borderSide: BorderSide(color: scheme.error, width: 1.5),
     );
 
     final field = TextFormField(
@@ -87,25 +77,21 @@ class HamulaTextField extends StatelessWidget {
       onChanged: onChanged,
       onFieldSubmitted: onSubmitted,
       style: AppTypography.bodyMedium.copyWith(
-        color: enabled
-            ? (isDark ? AppColors.textWhite : AppColors.textMainLight)
-            : AppColors.textSubtle,
+        color: enabled ? scheme.onSurface : scheme.onSurfaceVariant,
       ),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: AppTypography.secondary.copyWith(
-          color: AppColors.textSubtle,
+          color: scheme.onSurfaceVariant,
         ),
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
         errorText: errorText,
         errorStyle: AppTypography.caption.copyWith(
-          color: AppColors.error,
+          color: scheme.error,
         ),
         filled: true,
-        fillColor: enabled
-            ? (isDark ? AppColors.surfaceDark : AppColors.surfaceLight)
-            : (isDark ? AppColors.navyDark : AppColors.backgroundLight),
+        fillColor: enabled ? scheme.surface : scheme.surfaceContainerHighest,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppDimensions.spaceMd,
           vertical: AppDimensions.spaceSm,
@@ -130,7 +116,7 @@ class HamulaTextField extends StatelessWidget {
           label!,
           style: AppTypography.bodyRegular.copyWith(
             fontWeight: FontWeight.w600,
-            color: isDark ? AppColors.textWhite : AppColors.textMainLight,
+            color: scheme.onSurface,
           ),
         ),
         const SizedBox(height: AppDimensions.spaceXs),
