@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_dimensions.dart';
 import '../../theme/app_typography.dart';
 
-/// Standard, production-grade text input field adhering to Hamoola's design tokens.
+/// Shared input field. Brand and state colors come from the active app theme.
 class HamulaTextField extends StatelessWidget {
   final String? label;
   final String? hint;
@@ -48,20 +48,15 @@ class HamulaTextField extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    final inputBorder = OutlineInputBorder(
-      borderRadius: AppDimensions.borderMd,
-      borderSide: BorderSide(color: scheme.outline, width: 1.0),
-    );
+    OutlineInputBorder border(Color color, {double width = 1}) =>
+        OutlineInputBorder(
+          borderRadius: AppDimensions.borderSm,
+          borderSide: BorderSide(color: color, width: width),
+        );
 
-    final focusedBorder = OutlineInputBorder(
-      borderRadius: AppDimensions.borderMd,
-      borderSide: BorderSide(color: scheme.primary, width: 1.5),
-    );
-
-    final errorBorder = OutlineInputBorder(
-      borderRadius: AppDimensions.borderMd,
-      borderSide: BorderSide(color: scheme.error, width: 1.5),
-    );
+    final inputBorder = border(scheme.outline);
+    final focusedBorder = border(scheme.primary, width: 1.5);
+    final errorBorder = border(scheme.error, width: 1.5);
 
     final field = TextFormField(
       controller: controller,
@@ -87,9 +82,7 @@ class HamulaTextField extends StatelessWidget {
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
         errorText: errorText,
-        errorStyle: AppTypography.caption.copyWith(
-          color: scheme.error,
-        ),
+        errorStyle: AppTypography.caption.copyWith(color: scheme.error),
         filled: true,
         fillColor: enabled ? scheme.surface : scheme.surfaceContainerHighest,
         contentPadding: const EdgeInsets.symmetric(
@@ -104,9 +97,7 @@ class HamulaTextField extends StatelessWidget {
       ),
     );
 
-    if (label == null) {
-      return field;
-    }
+    if (label == null) return field;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
