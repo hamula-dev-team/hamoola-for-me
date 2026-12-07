@@ -1,13 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:hamoola_design_system/theme/app_colors.dart';
 import 'package:hamoola_design_system/theme/app_typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfx/pdfx.dart';
 
 /// In-memory document preview sheet (images & PDFs) fetched over authenticated
-/// `/stream` endpoints with JWT. Never uses public URLs or writes to disk.
+/// /stream endpoints with JWT. Never uses public URLs or writes to disk.
 class ProtectedDocumentPreviewSheet extends StatefulWidget {
   final String title;
   final String? fileName;
@@ -32,10 +31,11 @@ class ProtectedDocumentPreviewSheet extends StatefulWidget {
     String? mimeType,
     Uint8List? initialBytes,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: scheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -85,7 +85,7 @@ class _ProtectedDocumentPreviewSheetState
       final data = await widget.fetchBytes();
       if (!mounted) return;
       _applyBytes(data);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
@@ -99,9 +99,7 @@ class _ProtectedDocumentPreviewSheetState
     _pdfController = null;
 
     if (_isPdfBytes(data)) {
-      final controller = PdfController(
-        document: PdfDocument.openData(data),
-      );
+      final controller = PdfController(document: PdfDocument.openData(data));
       setState(() {
         _bytes = data;
         _pdfController = controller;
@@ -120,10 +118,7 @@ class _ProtectedDocumentPreviewSheetState
   bool _isPdfBytes(Uint8List data) {
     final mime = widget.mimeType?.toLowerCase() ?? '';
     final name = widget.fileName?.toLowerCase() ?? '';
-    if (mime.contains('pdf') || name.endsWith('.pdf')) {
-      return true;
-    }
-    // %PDF magic header
+    if (mime.contains('pdf') || name.endsWith('.pdf')) return true;
     return data.length >= 4 &&
         data[0] == 0x25 &&
         data[1] == 0x50 &&
@@ -139,6 +134,7 @@ class _ProtectedDocumentPreviewSheetState
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Column(
@@ -156,7 +152,7 @@ class _ProtectedDocumentPreviewSheetState
                         style: AppTypography.cairo(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.navyDark,
+                          color: scheme.onSurface,
                         ),
                       ),
                       if (widget.fileName != null &&
@@ -167,7 +163,7 @@ class _ProtectedDocumentPreviewSheetState
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.cairo(
                             fontSize: 12,
-                            color: AppColors.textMutedLight,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                     ],
@@ -180,7 +176,7 @@ class _ProtectedDocumentPreviewSheetState
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.backgroundLight,
+                      color: scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -188,7 +184,7 @@ class _ProtectedDocumentPreviewSheetState
                       style: AppTypography.cairo(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navyDark,
+                        color: scheme.onSurface,
                       ),
                     ),
                   ),
@@ -196,7 +192,7 @@ class _ProtectedDocumentPreviewSheetState
                 IconButton(
                   tooltip: 'إغلاق',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, color: AppColors.navyDark),
+                  icon: Icon(Icons.close, color: scheme.onSurface),
                 ),
               ],
             ),
@@ -209,6 +205,8 @@ class _ProtectedDocumentPreviewSheetState
   }
 
   Widget _buildBody() {
+    final scheme = Theme.of(context).colorScheme;
+    final errorColor = scheme.error;
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -219,18 +217,14 @@ class _ProtectedDocumentPreviewSheetState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.error_outline,
-                size: 48,
-                color: AppColors.error,
-              ),
+              Icon(Icons.error_outline, size: 48, color: errorColor),
               const SizedBox(height: 12),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
                 style: AppTypography.cairo(
                   fontSize: 14,
-                  color: AppColors.textMainLight,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 16),
@@ -250,7 +244,7 @@ class _ProtectedDocumentPreviewSheetState
         return Center(
           child: Text(
             'معاينة PDF متاحة على أجهزة Android وiOS.',
-            style: AppTypography.cairo(fontSize: 14),
+            style: AppTypography.cairo(fontSize: 14, color: scheme.onSurface),
           ),
         );
       }
@@ -270,7 +264,7 @@ class _ProtectedDocumentPreviewSheetState
     if (_bytes != null) {
       return InteractiveViewer(
         minScale: 0.8,
-        maxScale: 4.0,
+        maxScale: 4,
         child: Center(
           child: Image.memory(
             _bytes!,
@@ -283,7 +277,7 @@ class _ProtectedDocumentPreviewSheetState
                 textAlign: TextAlign.center,
                 style: AppTypography.cairo(
                   fontSize: 13.5,
-                  color: AppColors.error,
+                  color: errorColor,
                 ),
               ),
             ),
@@ -291,7 +285,6 @@ class _ProtectedDocumentPreviewSheetState
         ),
       );
     }
-
     return const SizedBox.shrink();
   }
 }
