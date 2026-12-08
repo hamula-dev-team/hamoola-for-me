@@ -1,7 +1,7 @@
 # سجل المرحلة 3 المشتركة — تصميم بيانات PostgreSQL المركزية بين CAND-001 وCAND-002
 
-> **الحالة:** Working Document — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved (7 session columns + complete preliminary trusted_devices column design); remaining G3-JDB-08 design pending  
-> **الإصدار:** 0.9.2  
+> **الحالة:** Working Document — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved; G3-JDB-09 Approved; G3-JDB-10 through G3-JDB-14 Open  
+> **الإصدار:** 0.9.4  
 > **تاريخ الإنشاء:** 2026-12-08  
 > **الفرع:** `feature/shared/cand-002-login-sessions`  
 > **المالك:** مالك المنتج  
@@ -502,6 +502,53 @@
 - تحديد Cardinality وسلوك الحذف/التقييد.
 - **المخرج:** ERD أو وصف علاقات يوضح PK/FK والعلاقات المنطقية غير المرتبطة بمفتاح أجنبي.
 
+### قرار G3-JDB-09 — العلاقات والمفاتيح الأجنبية (Approved — 2026-12-08)
+
+وافق مالك المنتج على خريطة العلاقات التالية وسلوك الحذف/التقييد المقترح. هذا اعتماد تصميمي للعلاقات، وليس إذناً بتنفيذ Migration أو تعديل قاعدة البيانات.
+
+#### أ. علاقات FK داخل مخطط Identity
+
+| الجدول المصدر | العمود | الجدول/العمود المرجعي | Cardinality | On Delete | الحالة/الملاحظة |
+|---|---|---|---|---|---|
+| `identity.trusted_devices` | `user_id` | `identity."AspNetUsers"(Id)` | User 1 : N TrustedDevices | CASCADE | FK مقترح؛ حذف الحساب يحذف سجلات أجهزته التابعة |
+| `identity.user_sessions` | `user_id` | `identity."AspNetUsers"(Id)` | User 1 : N Sessions | CASCADE | FK قائم في خط الأساس |
+| `identity.user_sessions` | `trusted_device_id` | `identity.trusted_devices(id)` | TrustedDevice 1 : N Sessions؛ nullable لجلسات AdminWeb فقط | RESTRICT | FK جديد؛ يمنع حذف سجل جهاز ما دامت هناك جلسات تشير إليه |
+| `identity.refresh_tokens` | `session_id` | `identity.user_sessions(id)` | Session 1 : N RefreshTokens | CASCADE | FK قائم؛ حذف الجلسة يحذف رموز التحديث التابعة |
+| `identity.device_verification_challenges` | `user_id` | `identity."AspNetUsers"(Id)` | User 1 : N Challenges | CASCADE | FK مقترح |
+| `identity.device_verification_challenges` | `trusted_device_id` | `identity.trusted_devices(id)` | TrustedDevice 1 : N Challenges؛ nullable عند عدم وجود جهاز موثوق | RESTRICT | FK اختياري مقترح؛ يحفظ سلامة مرجع الجهاز |
+
+#### ب. علاقات جدول الوصول المقيد
+
+| الجدول المصدر | العمود | الجدول/العمود المرجعي | Cardinality | On Delete | الحالة/الملاحظة |
+|---|---|---|---|---|---|
+| `identity.restricted_access_records` | `user_id` | `identity."AspNetUsers"(Id)` | User 1 : N RestrictedAccessRecords | RESTRICT | FK مقترح؛ لا يسمح بحذف الحساب ما دامت سجلات الوصول المقيد التاريخية مرتبطة به |
+| `identity.restricted_access_records` | `trusted_device_id` | `identity.trusted_devices(id)` | TrustedDevice 1 : N RestrictedAccessRecords؛ nullable | RESTRICT | FK اختياري؛ لأن الوصول المقيد قد يبدأ من جهاز غير موثوق |
+| `identity.restricted_access_records` | `replaces_record_id` | `identity.restricted_access_records(id)` | سجل سابق 1 : N سجلات لاحقة؛ nullable | RESTRICT | FK ذاتي اختياري لتوثيق سلسلة الاستبدال دون حذف السجل السابق |
+
+#### ج. علاقات أخرى مثبتة أو مراجع منطقية
+
+- `identity.refresh_tokens.session_id` إلى `identity.user_sessions.id` علاقة قائمة بالفعل في جرد قاعدة البيانات.
+- `login_attempt_id` في `device_verification_challenges` و`restricted_access_records` يبقى مرجعاً منطقياً UUID؛ لا يوجد ضمن التصميم المعتمد حتى الآن جدول دائم لمحاولات الدخول يمكن ربطه به بمفتاح أجنبي.
+- `issuance_attempt_id` في `restricted_access_records` معرف محاولة/عملية إصدار للاستعلام عن النتيجة ومنع التكرار، وليس FK إلى كيان معتمد حالياً.
+- `device_uuid` معرف صادر من العميل، وليس معرف سجل `trusted_devices.id`؛ لذلك لا ينشأ له FK.
+- تظل المراجع العابرة للموديولات، ومنها أي UUID يشير إلى بيانات `UserManagement` أو `Administration`، علاقات منطقية عبر العقود ولا تتحول إلى FK عابر للمخططات، التزاماً بقرار العزل المعماري.
+- لا تُنشأ علاقة FK مباشرة بين `device_verification_challenges` و`restricted_access_records`؛ فنجاح تحدي OTP ليس شرطاً عاماً لكل سجل وصول مقيد، ولا توجد علاقة ملكية/اعتماد مباشرة مثبتة بين الكيانين.
+
+#### د. قواعد الحذف والتاريخ
+
+1. إلغاء الثقة أو انتهاء صلاحيتها لا يعني حذف سجل `trusted_devices`; يبقى السجل التاريخي قائماً.
+2. إلغاء الجلسة أو انتهاء صلاحيتها لا يعني حذف `user_sessions`; تبقى بياناتها التاريخية وفق سياسة الاحتفاظ التي ستُحسم في G3-JDB-11.
+3. لا يُحذف سجل الوصول المقيد السابق عند إنشاء سجل بديل؛ يشار إليه عبر `replaces_record_id`، ولا يلغى إلا وفق دورة الحياة المعتمدة.
+4. `RESTRICT` يمنع الحذف الفعلي للمرجع ما دامت سجلات تابعة تشير إليه؛ ولا يمنع تحديث الحالة إلى Revoked أو Expired أو إلغاء الثقة.
+5. لا يحسم هذا القرار سياسة الحذف النهائي للحساب أو مدد الاحتفاظ والأرشفة؛ تحال هذه المسائل إلى G3-JDB-11.
+
+#### هـ. حدود الاعتماد
+
+- اعتماد Cardinality والعلاقات وFKs وOn Delete كما في الجداول أعلاه.
+- أسماء القيود الفعلية، وتفاصيل Nullability النهائية المتأثرة بالعلاقات، والفهارس الداعمة، وترتيب إنشاء القيود، ومعالجة البيانات القديمة تُراجع في G3-JDB-10 وG3-JDB-13.
+- لا يغير القرار ملكية البيانات أو DbContext أو Schema المعتمدة في G3-JDB-05.
+- لا يسمح القرار بأي تعديل على PostgreSQL أو EF Core أو Migrations أو Backend حالياً.
+
 ### G3-JDB-10 — ما القيود والفهارس؟
 
 - تحديد Unique وCheck وNot Null وDefault والقيود المرجعية والفهارس العادية والمركبة والجزئية عند الحاجة.
@@ -564,7 +611,7 @@
 | G3-JDB-06 | مطابقة الجداول الحالية مع مجموعات البيانات المطلوبة | Approved | اعتماد مصفوفة Reuse / Extend / New candidate؛ إعادة استخدام الجداول الحالية المناسبة، وتوسيع user_sessions، وإحالة الكيانات المرشحة للسؤال التالي دون اعتماد إنشاء جداول | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-07 | الحاجة إلى جداول جديدة | Approved | اعتماد ثلاثة كيانات منطقية مستقلة مرشحة لثلاثة جداول: الأجهزة الموثوقة، وتحديات توثيق الجهاز، وسجلات الوصول المقيّد؛ الأسماء مؤقتة والتصميم الفيزيائي مؤجل | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-08 | الأعمدة والتعديلات | Partially Approved | اعتماد سبعة أعمدة وظيفية مبدئياً في `identity.user_sessions`، واعتماد تصميم الأعمدة المبدئي الكامل في `trusted_devices` (19) و`device_verification_challenges` (23) و`restricted_access_records` (24) من حيث الأنواع والإلزامية والقيم الافتراضية؛ استكمال تفاصيل أعمدة الجلسات والعلاقات والقيود والفهارس ما زال مفتوحاً | موافقة مالك المنتج — 2026-12-08 |
-| G3-JDB-09 | العلاقات والمفاتيح الأجنبية | Open | — | — |
+| G3-JDB-09 | العلاقات والمفاتيح الأجنبية | Approved | اعتماد علاقات FK داخل Identity، والعلاقات المنطقية العابرة للموديولات، وCardinality وسلوك CASCADE/RESTRICT كما في قرار G3-JDB-09؛ تبقى أسماء القيود والفهارس والتفاصيل التنفيذية مؤجلة | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-10 | القيود والفهارس | Open | — | — |
 | G3-JDB-11 | دورة حياة البيانات | Open | — | — |
 | G3-JDB-12 | التزامن والمعاملات | Open | — | — |
@@ -622,9 +669,9 @@
 
 ### حالة البوابة
 
-`In Progress — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved (seven user_sessions columns + complete preliminary column designs for trusted_devices, device_verification_challenges, and restricted_access_records); remaining user_sessions column design and relationships/constraints/indexes pending`
+`In Progress — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved; G3-JDB-09 Approved; remaining user_sessions column design, constraints/indexes, data lifecycle, concurrency, migrations, and integrity review pending`
 
-اعتمد مالك المنتج الأسئلة `G3-JDB-01` إلى `G3-JDB-07`. واعتمد جزئياً في `G3-JDB-08` الحاجة والغرض الوظيفي لسبعة أعمدة جديدة في `identity.user_sessions`، كما اعتمد مجموعات أعمدة `trusted_devices` و`device_verification_challenges` و`restricted_access_records` كاملة بوصفها تصاميم مبدئية من حيث الأنواع والإلزامية والقيم الافتراضية. تظل تفاصيل أعمدة `user_sessions` النهائية والعلاقات والقيود والفهارس مفتوحة. لا يسمح أي من هذه القرارات بالتنفيذ.
+اعتمد مالك المنتج الأسئلة `G3-JDB-01` إلى `G3-JDB-07`، واعتمد جزئياً `G3-JDB-08` وفق نطاقه الموثق. كما اعتمد `G3-JDB-09` خريطة العلاقات وCardinality والمفاتيح الأجنبية وسلوك الحذف/التقييد، مع بقاء أسماء القيود والفهارس والتفاصيل التنفيذية والبيانات القديمة مفتوحة للأسئلة اللاحقة. تظل تفاصيل أعمدة `user_sessions` النهائية والقيود والفهارس ودورة الحياة والتزامن وخطة Migrations مفتوحة. لا يسمح أي من هذه القرارات بالتنفيذ.
 
 ---
 
@@ -644,3 +691,4 @@
 | 0.9.1 | 2026-12-08 | توثيق موافقة مالك المنتج على الحقل الأول `trusted_devices.id` كـ UUID / NOT NULL / PRIMARY KEY، مع توضيح اختلافه عن `device_uuid` وحصر الاعتماد بهذا الحقل فقط؛ تحديث سجل G3-JDB-08 والبوابة مع بقاء السؤال مفتوحاً جزئياً. |
 | 0.9.2 | 2026-12-08 | توثيق موافقة مالك المنتج على التصميم المبدئي الكامل لأعمدة `trusted_devices` (19 عموداً) من حيث الأنواع والإلزامية والقيم الافتراضية، مع إحالة العلاقات والقيود والفهارس ودورة الحياة إلى G3-JDB-09 وG3-JDB-10 وG3-JDB-11؛ تحديث حالة G3-JDB-08 والبوابة دون السماح بالتنفيذ. |
 | 0.9.3 | 2026-12-08 | توثيق موافقة مالك المنتج على التصميم المبدئي الكامل لجدولي `device_verification_challenges` (23 عموداً) و`restricted_access_records` (24 عموداً)، بما يشمل حدود OTP وحالات الإصدار والتصعيد والوصول المقيد؛ تحديث سجل G3-JDB-08 وحالة البوابة مع إبقاء العلاقات والقيود والفهارس وتفاصيل أعمدة الجلسات مفتوحة ودون السماح بالتنفيذ. |
+| 0.9.4 | 2026-12-08 | توثيق اعتماد مالك المنتج لـ G3-JDB-09: خريطة علاقات FK داخل Identity والعلاقات المنطقية العابرة للموديولات، وتحديد Cardinality وسلوك CASCADE/RESTRICT، مع إحالة أسماء القيود والفهارس والتفاصيل التنفيذية ودورة الحياة إلى الأسئلة اللاحقة؛ دون السماح بأي تنفيذ. |
