@@ -39,7 +39,7 @@ jobs:
       PGPASSWORD: audit_local_only
       PGDATABASE: postgres
       BASELINE_PATH: feature-structure-workspace/CAND-002/G3-DB-READONLY-BASELINE/hamoola_dev_schema_baseline.dump
-      EXPECTED_SHA256: 41da4428699d110bccd1f6f218949a774ae90f4e
+      EXPECTED_GIT_BLOB_SHA1: 41da4428699d110bccd1f6f218949a774ae90f4e
 
     steps:
       - name: Checkout selected branch
@@ -59,9 +59,10 @@ jobs:
         run: |
           set -euo pipefail
           test -s "$BASELINE_PATH"
-          actual="$(sha1sum "$BASELINE_PATH" | awk '{print $1}')"
+          size="$(wc -c < "$BASELINE_PATH" | tr -d ' ')"
+          actual="$( (printf 'blob %s\\0' "$size"; cat "$BASELINE_PATH") | sha1sum | awk '{print $1}')"
           echo "SHA1=$actual"
-          if [[ "$actual" != "$EXPECTED_SHA256" ]]; then
+          if [[ "$actual" != "$EXPECTED_GIT_BLOB_SHA1" ]]; then
             echo "::error::Baseline SHA-1 does not match the reviewed Git blob SHA."
             exit 1
           fi
@@ -85,7 +86,7 @@ jobs:
             echo "# G3 Database Read-Only Audit"
             echo
             echo "- Branch: `feature/shared/cand-002-login-sessions`"
-            echo "- Archive SHA-1: `$(sha1sum "$BASELINE_PATH" | awk '{print $1}')`"
+            echo "- Archive SHA-1: `$( (printf 'blob %s\\0' "$(wc -c < "$BASELINE_PATH" | tr -d ' ')"; cat "$BASELINE_PATH") | sha1sum | awk '{print $1}')`"
             echo "- PostgreSQL server: `$(psql -d g3_audit -Atc 'show server_version')`"
             echo "- Archive database label: recorded in archive TOC; not treated as target database."
             echo
