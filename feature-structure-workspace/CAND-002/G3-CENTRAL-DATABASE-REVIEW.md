@@ -1,7 +1,7 @@
 # سجل المرحلة 3 المشتركة — تصميم بيانات PostgreSQL المركزية بين CAND-001 وCAND-002
 
 > **الحالة:** Working Document — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved; G3-JDB-09 Approved; G3-JDB-10 Partially Approved; G3-JDB-11 through G3-JDB-14 Open  
-> **الإصدار:** 0.9.8  
+> **الإصدار:** 0.9.9  
 > **تاريخ الإنشاء:** 2026-12-08  
 > **الفرع:** `feature/shared/cand-002-login-sessions`  
 > **المالك:** مالك المنتج  
@@ -808,3 +808,124 @@ CHECK (
 
 | 0.9.7 | 2026-12-08 | توثيق اعتماد قيد ارتباط الجلسة بالجهاز الموثوق `chk_user_sessions_device_binding`، مع التمييز بين الجلسات الإدارية التي لا ترتبط بجهاز موثوق والجلسات الخارجية التي يجب أن ترتبط به؛ وإبقاء تحقق الحالة والملكية والمطابقة الفيزيائية والتنفيذ مفتوحاً. |
 | 0.9.8 | 2026-12-08 | توثيق اعتماد قيد سقف الجلسة الخارجية لـ Web Scope وMobile Scope فقط، والسماح بـ NULL في `max_session_expires_at_utc` لجلسات AdminWeb فقط، مع إبقاء سياسة انتهاء AdminWeb والقيمة الزمنية الخاصة بها خارج هذا القيد. |
+## ملحق قرار مالك المنتج — المراجعة الشاملة لـ device_verification_challenges وسجل إرسال OTP
+
+**الحالة: Approved — Owner — 2026-12-08**
+
+وافق مالك المنتج على الحزمة التالية بوصفها استكمالاً وتوضيحاً ملزماً لما ورد سابقاً في G3-JDB-08 وG3-JDB-09 وG3-JDB-10. عند التعارض، تسود التفاصيل الأحدث في هذا الملحق على الصياغة المبدئية السابقة. هذا اعتماد تصميمي فقط، ولا يجيز DDL أو Migration أو تغيير قاعدة البيانات أو الكود.
+
+### 1. التكوين المراجع لجدول device_verification_challenges
+
+التصميم المراجع يتكون من 23 عموداً: الأعمدة الـ24 الواردة في الجدول السابق، مع إضافة user_session_id وحذف proof_token_hash وproof_expires_at_utc. وبذلك يكون صافي العدد 23 عموداً.
+
+| العمود | النوع المبدئي | Nullability / القاعدة المعتمدة |
+|---|---|---|
+| id | uuid | NOT NULL PRIMARY KEY |
+| user_id | uuid | NOT NULL |
+| login_attempt_id | uuid | NULL؛ مطلوب لأغراض NewDeviceLogin وTrustExpiredRelogin فقط |
+| trusted_device_id | uuid | NULL؛ مطلوب في TrustExpiredRelogin، ويملأ من الجلسة في ChangePasswordVerification عند وجود جهاز موثوق |
+| device_uuid | varchar(100) | NOT NULL لجميع الأغراض الأربعة |
+| device_name | varchar(150) | NULL |
+| platform | varchar(50) | NULL |
+| client_channel | varchar(30) | NOT NULL |
+| application_scope | varchar(50) | NOT NULL |
+| purpose | varchar(40) | NOT NULL؛ إحدى القيم الأربع المحددة أدناه |
+| phone_number_e164 | varchar(20) | NOT NULL؛ لقطة للرقم وقت إصدار التحدي |
+| otp_digest | bytea | NOT NULL؛ HMAC-SHA256 فقط، لا OTP خام |
+| hmac_key_version | varchar(50) | NOT NULL |
+| can_verify_otp | boolean | NOT NULL DEFAULT FALSE؛ يصبح TRUE بعد نجاح الإرسال فقط |
+| failed_attempts | integer | NOT NULL DEFAULT 0 |
+| resend_count | integer | NOT NULL DEFAULT 0؛ عداد التحدي الواحد |
+| last_sent_at_utc | timestamptz | NULL قبل أول إرسال ناجح، ثم NOT NULL |
+| resend_available_at_utc | timestamptz | NULL قبل أول إرسال ناجح، ثم NOT NULL |
+| expires_at_utc | timestamptz | NULL قبل أول إرسال ناجح، ثم NOT NULL |
+| is_consumed | boolean | NOT NULL DEFAULT FALSE؛ للاستهلاك الناجح فقط |
+| consumed_at_utc | timestamptz | NULL؛ يتسق مع is_consumed |
+| created_at_utc | timestamptz | NOT NULL |
+| user_session_id | uuid | NULL؛ مطلوب فقط لـ ChangePasswordVerification |
+
+لا تستخدم حقول proof_token_hash وproof_expires_at_utc في V1؛ عقد تغيير كلمة المرور يتحقق مباشرة من challengeId وOTP وكلمة المرور الجديدة وتأكيدها، ويرتبط التحدي بالجلسة عبر user_session_id.
+
+### 2. سياق الأغراض وحدود المحاولات والإرسال
+
+| Purpose | login_attempt_id | user_session_id | trusted_device_id |
+|---|---|---|---|
+| NewDeviceLogin | مطلوب | NULL | اختياري |
+| TrustExpiredRelogin | مطلوب | NULL | مطلوب |
+| AccountRecoveryKeepPhone | NULL | NULL | NULL عادةً |
+| ChangePasswordVerification | NULL | مطلوب | يستمد من الجهاز المرتبط بالجلسة عند وجوده |
+
+- device_uuid مطلوب في جميع الأغراض. device_name وplatform اختياريان.
+- صلاحية خمس دقائق، وخمس محاولات خاطئة، وفاصل إعادة إرسال 60 ثانية، وحد ثلاثة إرسال خلال 15 دقيقة تطبق على NewDeviceLogin وTrustExpiredRelogin فقط.
+- لا تعمم الحدود السابقة على OTP التسجيل أو AccountRecoveryKeepPhone أو ChangePasswordVerification أو AdminWeb دون قرار وظيفي مستقل. لا يضاف قيد عام failed_attempts <= 5.
+- failed_attempts عداد يمكن استخدامه لجميع الأغراض دون تعميم سياسة القفل. resend_count خاص بالتحدي؛ الحدود عبر التحديات تحسب من سجل الإرسال.
+- is_consumed للاستهلاك الناجح فقط، ولا يستخدم للإبطال. can_verify_otp لا يصبح TRUE إلا بعد نجاح الإرسال، ويعاد FALSE عند الاستهلاك أو القفل أو الانتهاء أو الإبطال.
+- أوقات الإرسال والصلاحية الثلاثة تكون NULL قبل أول إرسال ناجح. عند فشل إعادة إرسال فشلاً مؤكداً يحافظ النظام على OTP السابق الصالح وبصمته وانتهائه. النتيجة غير المحسومة لا تعامل كنجاح.
+- التحدي الجديد يبطل السابق ذرياً ضمن مفتاح السياق (user_id, purpose, application_scope, device_uuid)، حتى لا يبطل Web Scope تحدياً في Mobile Scope.
+
+### 3. العلاقات
+
+- إضافة FK مقترح: device_verification_challenges.user_session_id إلى user_sessions.id بسلوك ON DELETE RESTRICT؛ الحقل اختياري عموماً ومطلوب وظيفياً لغرض ChangePasswordVerification.
+- login_attempt_id يظل UUID مرجعاً منطقياً بلا FK لعدم اعتماد جدول دائم لمحاولات الدخول.
+- يجب التحقق في طبقة Identity من أن trusted_device_id، عند وجوده، يعود إلى user_id نفسه؛ FK منفرد لا يضمن تطابق المالك.
+- لا تنشأ علاقة FK مباشرة بين تحديات توثيق الجهاز وسجلات الوصول المقيد.
+
+### 4. القيود والفهارس المعتمدة تصميمياً
+
+الفهرس الفريد الجزئي المقترح:
+
+~~~sql
+CREATE UNIQUE INDEX ux_device_verification_challenges_active_context
+ON identity.device_verification_challenges
+    (user_id, purpose, application_scope, device_uuid)
+WHERE can_verify_otp = TRUE AND is_consumed = FALSE;
+~~~
+
+- يمنع وجود تحديين قابلين للتحقق للسياق نفسه داخل Application Scope نفسه. لا يستخدم NOW() في Predicate؛ يجب إنهاء/إبطال التحدي المنتهي ذرياً قبل إدخال الجديد.
+- فهارس الدعم المقترحة: (user_id, created_at_utc)، و(login_attempt_id) عند عدم NULL، و(trusted_device_id) عند عدم NULL، و(user_session_id) عند عدم NULL، و(expires_at_utc).
+- Check Constraints: failed_attempts >= 0 وresend_count >= 0؛ اتساق is_consumed مع consumed_at_utc؛ أوقات الإرسال الثلاثة إما كلها NULL قبل أول إرسال ناجح أو كلها NOT NULL بعده؛ حصر purpose بالقيم الأربع؛ واتساق حقول سياق الغرض ومنع اجتماع login_attempt_id وuser_session_id.
+- يمكن التحقق من طول otp_digest بأنه 32 بايت عند مطابقة التخزين الفعلي.
+
+### 5. جدول الإرسال التقني الداعم identity.device_otp_send_logs
+
+اعتمد مالك المنتج إضافة جدول دعم تشغيلي منفصل لحجوزات ونتائج إرسال OTP الخاص بتوثيق الجهاز. هذا ليس كياناً وظيفياً رابعاً، ولا يعاد استخدام identity.otp_send_logs الخاص بالتسجيل.
+
+| العمود | النوع المبدئي | Nullability / القاعدة |
+|---|---|---|
+| id | uuid | NOT NULL PRIMARY KEY؛ operationId |
+| challenge_id | uuid | NOT NULL؛ FK إلى device_verification_challenges |
+| user_id | uuid | NOT NULL؛ الحساب القائم |
+| phone_number_e164 | varchar(20) | NOT NULL |
+| purpose | varchar(40) | NOT NULL |
+| status | varchar(20) | NOT NULL؛ Reserved أو Succeeded أو FailedReleased |
+| sent_at_utc | timestamptz | NOT NULL؛ وقت الحجز، ويحدث عند نجاح الإرسال؛ يبقى وقت الحجز في FailedReleased |
+| reservation_expires_at_utc | timestamptz | NULL؛ مطلوب فقط في Reserved |
+| completed_at_utc | timestamptz | NULL؛ مطلوب للحالات النهائية |
+
+- نموذج الحجز ثلاثي الحالات Reserved ثم Succeeded أو FailedReleased. مهلة الحجز 90 ثانية وفق مرجع توثيق الجهاز، ولا تستخدم مهلة التسجيل 60 ثانية.
+- اتساق الحالة: Reserved يتطلب reservation_expires_at_utc غير NULL وcompleted_at_utc NULL؛ والحالتان النهائيتان تتطلبان reservation_expires_at_utc NULL وcompleted_at_utc غير NULL.
+- فهارس الدعم المقترحة: (phone_number_e164, purpose, sent_at_utc)، و(phone_number_e164, purpose, status, reservation_expires_at_utc) أو Partial Reserved، و(challenge_id, sent_at_utc).
+- حد 3 إرسال خلال 15 دقيقة وفاصل 60 ثانية يطبقان على NewDeviceLogin وTrustExpiredRelogin فقط، ولا يعممان على أغراض الاستعادة وتغيير كلمة المرور أو OTP التسجيل أو AdminWeb.
+- يمنع الحجز المتزامن بين مثيلات Backend عبر PostgreSQL advisory lock على رقم الهاتف وسجل مركزي دائم؛ تفاصيل ترتيب الأقفال والمعاملات في G3-JDB-12.
+- النتيجة المجهولة لا تفترض نجاح الإرسال؛ يبقى الحجز Reserved حتى انتهاء المهلة أو تسوية النتيجة. تكامل مزود الرسائل والنجاح المتأخر يحال إلى G6.
+- FK من challenge_id إلى التحدي مع سلوك الحذف والاحتفاظ مؤجل إلى G3-JDB-11.
+
+### 6. نطاق ما بقي مفتوحاً
+
+- سياسات الاحتفاظ والحذف والأرشفة في G3-JDB-11.
+- ترتيب الأقفال والمعاملات وIdempotency والتعامل مع النتائج المتزامنة في G3-JDB-12.
+- خطة Migration ومطابقة EF Core والبيانات القديمة في G3-JDB-13.
+- فحص سلامة البيانات النهائي وتداخل الملكية في G3-JDB-14.
+- لا يجيز هذا الاعتماد تنفيذ DDL أو Migration أو تعديل قاعدة البيانات أو الكود.
+
+### تحديث سجل القرارات
+
+- G3-JDB-08: يظل Partially Approved؛ اعتماد تصميم التحدي بعد المراجعة الشاملة، مع إضافة user_session_id وحذف حقلي proof وإلزام device_uuid وجعل أوقات الإرسال NULL قبل أول نجاح. ما زالت أعمدة user_sessions النهائية مفتوحة.
+- G3-JDB-09: يظل Approved؛ أضيفت علاقة user_session_id إلى user_sessions بسلوك RESTRICT، مع تحقق تطابق مالك الجهاز والحساب تطبيقياً.
+- G3-JDB-10: يظل Partially Approved؛ أضيفت فهارس وقيود تحديات توثيق الجهاز وسجل الإرسال كما في هذا الملحق.
+
+### سجل التغيير
+
+| الإصدار | التاريخ | التغيير |
+|---|---|---|
+| 0.9.9 | 2026-12-08 | توثيق اعتماد المراجعة الشاملة لـ device_verification_challenges وإضافة user_session_id وحذف حقلي proof وإلزام device_uuid وتحديد سياق الأغراض وحدود المحاولات والإرسال؛ وإضافة device_otp_send_logs كسجل تقني داعم بمهلة حجز 90 ثانية؛ واعتماد علاقات وفهارس وقيود مقترحة دون تنفيذ DDL أو Migration. |
