@@ -13,7 +13,7 @@
 
 ## الغرض من الوثيقة ونطاقها
 
-تحويل قرارات التحليل المعتمدة (`Q1.1`–`Q8.3`) وتصميم قاعدة البيانات المعتمد ([DATABASE-DESIGN.md](DATABASE-DESIGN.md) `v0.4.0`) إلى تصميم تقني وتكاملي متكامل بين موديولي `UserManagement` و`Identity` والتطبيقات الخمسة (`MainWeb`, `ShipperWeb`, `PartnerWeb`, `Mobile`, `WebShared`) وبيئة `Docker`، مع الفصل الصارم بين الوضع الحالي (`As-Is`) والتصميم المقترح (`To-Be`).
+تحويل قرارات التحليل المعتمدة (`Q1.1`–`Q8.3`) وتصميم قاعدة البيانات المعتمد ([DATABASE-DESIGN.md](DATABASE-DESIGN.md) `v0.5.5`) إلى تصميم تقني وتكاملي متكامل بين موديولي `UserManagement` و`Identity` والتطبيقات الخمسة (`MainWeb`, `ShipperWeb`, `PartnerWeb`, `Mobile`, `WebShared`) وبيئة `Docker`، مع الفصل الصارم بين الوضع الحالي (`As-Is`) والتصميم المقترح (`To-Be`).
 
 - **يدخل في النطاق:** مسؤوليات الوحدات، الخدمات القائمة والمحدَّثة، تدفق التسجيل و`OTP` ونموذج الحجز الثلاثي، عقود `BuildingBlocks/Contracts/Identity`، مسارات HTTP API، حدود المعاملات والأقفال، معالجة الفشل الجزئي، الأمن والتشخيص، ومسؤوليات التطبيقات.
 - **يخرج عن النطاق:** تصميم شاشات وتفاصيل تجربة المستخدم (`UI-UX-DESIGN.md`)، آليات الجلسات وتجديد التوكن بعد الدخول (`CAND-002`)، ومسارات `KYC` (`CAND-005`)، وتنفيذ الكود أو إنشاء `Migrations`.
@@ -66,9 +66,9 @@
 1. **`IIdentityRegistrationOtp`:**
    - إبقاء العمليات الوظيفية المعتمدة: `ValidatePhoneNumberAsync` (تطبيع الصيغة اليمنية فقط دون كشف الوجود)، `StartOtpChallengeAsync`، `VerifyOtpAsync` (Idempotent + إرجاع `AccountAlreadyExistsAfterOtp` بعد نجاح `OTP` فقط)، `ResendOtpAsync`، `GetOtpChallengeStatusAsync`.
    - توسيع العقد بالتنفيذ الثنائي المرحلي (`Q7.1` محفوظ دون تغيير ملكية `Identity`):
-     - `PrepareStartOtpChallengeAsync` و`PrepareResendOtpAsync` (تحضير `DB-only` تحت قفل `UM:UM:BINDING` ينشئ `Reserved` + `PendingDelivery = 4` دون استدعاء `SMS`، ويُرجع `IdentityPreparedOtpDelivery` في الذاكرة).
+     - `PrepareStartOtpChallengeAsync` و`PrepareResendOtpAsync` (تحضير `DB-only` تحت قفل `UM:BINDING` ينشئ `Reserved` + `PendingDelivery = 4` دون استدعاء `SMS`، ويُرجع `IdentityPreparedOtpDelivery` في الذاكرة).
      - `DispatchPreparedOtpAsync` (يستدعي مزود `SMS` خارج جميع الأقفال والمعاملات ثم يثبت `Tx2`).
-     - *(تعمل `StartOtpChallengeAsync` و`ResendOtpAsync` كواجهتين تنسيقيتين تحافظان على الدلالة الوظيفية المعتمدة، بينما يستدعي `UserManagement` خطوتي `Prepare` ثم `Dispatch` لضمان تحرير `UM:UM:BINDING` قبل `SMS`).*
+     - *(تعمل `StartOtpChallengeAsync` و`ResendOtpAsync` كواجهتين تنسيقيتين تحافظان على الدلالة الوظيفية المعتمدة، بينما يستدعي `UserManagement` خطوتي `Prepare` ثم `Dispatch` لضمان تحرير `UM:BINDING` قبل `SMS`).*
    - إضافة: `InvalidateRegistrationOtpAsync(Guid registrationBindingId, CancellationToken)`.
    - الحفاظ على القيم الرقمية الحالية لـ `IdentityOtpChallengeState` (`Pending = 0`, `Expired = 1`, `Locked = 2`, `Verified = 3`)، وإضافة الحالات الداخلية: `PendingDelivery = 4`, `Invalidated = 5`, `DeliveryFailed = 6`.
    - حذف: `GetCurrentVerificationProofAsync` (`Q7.1`).
@@ -143,9 +143,9 @@ sequenceDiagram
 ### 4.2 تفاصيل نموذج الحجز الثلاثي لـ `OTP` وفصل الإرسال إلى مرحلتين (`Prepare` و`Dispatch`)
 يُنفَّذ هذا النموذج عبر **نسخ Backend المتعددة** بالقيم المعتمدة من مالك المنتج: **`HTTP Timeout` لمزود `Android SMS Gateway` = `20` ثانية** (قيمة أولية قابلة للضبط والتحقق عند ربط البوابة الفعلية)، و**`ReservationTtl` = `60` ثانية**، وبفصل عملية `OTP` إلى **مرحلتين داخليتين** لإغلاق سباق الإلغاء قبل إنشاء `PendingDelivery`:
 
-1. **المرحلة الأولى — `Prepare OTP Delivery` (`DB-only` تحت قفل `UM:UM:BINDING`):**
+1. **المرحلة الأولى — `Prepare OTP Delivery` (`DB-only` تحت قفل `UM:BINDING`):**
    - يحصل `UserManagement` على قفل `UM:BINDING` (`UM:BINDING`) (بعد `UM:IDEMPOTENCY` في `Start`/`Change Phone`، أو مباشرةً في `Resend`)، ويتحقق من أن `RegistrationProcess` لا يزال في حالة **`PendingVerification`** وأن `X-Registration-Access-Token` صالح (في `Resend`) أو من الـ `Idempotency` (في `Start`). إذا كانت الحالة `Cancelled` أو غير `PendingVerification`، يرفض الطلب فوراً ولا يستدعي `Identity`.
-   - يستدعي `UserManagement` (وهو محتفظ بقفل `UM:UM:BINDING`) عملية `Prepare` داخل `Identity` (`DB-only` — دون أي استدعاء `SMS`):
+   - يستدعي `UserManagement` (وهو محتفظ بقفل `UM:BINDING`) عملية `Prepare` داخل `Identity` (`DB-only` — دون أي استدعاء `SMS`):
      - تبدأ معاملة قصيرة (`Tx1`) على `ApplicationIdentityDbContext` وتنفذ `SELECT pg_advisory_xact_lock(@idnOtpPhoneLockKey64)` (`IDN:OTP_PHONE`) ثم `SELECT pg_advisory_xact_lock(@idnBindingLockKey64)` (`IDN:BINDING`) وفق الترتيب العالمي (`IDN:OTP_PHONE → IDN:BINDING`).
      - تُفحص صفوف `identity.otp_send_logs` لهذا الرقم:
        - **تنظيف الحجوزات المنتهية عند الطلب التالي (دون الحاجة إلى `Worker` منفصل):** أي صف في حالة `Reserved` تجاوز `reservation_expires_at_utc <= @nowUtc` دون تأكيد يتحول فوراً تحت قفل `IDN:OTP_PHONE` (`IDN:OTP_PHONE`) إلى `FailedReleased`.
@@ -161,7 +161,7 @@ sequenceDiagram
 2. **المرحلة الثانية — `Dispatch OTP Delivery` (خارج جميع الأقفال والمعاملات):**
    - **استدعاء مزود `SMS` خارج أي معاملة أو قفل (`20s HTTP Timeout`):** يُستدعى `IOtpDeliveryProvider.DeliverAsync` (`Android SMS Gateway`) بعد تحرير كافة أقفال `UM` و`Identity` بالكامل.
    - **المعاملة القصيرة الثانية (`Tx2`) — الذرية وحماية انتهاء `ReservationTtl` وحسم النتيجة:**
-     - تبدأ معاملة PostgreSQL واحدة على `ApplicationIdentityDbContext` تحت الأقفال المرتبة `IDN:OTP_PHONE` (`IDN:OTP_PHONE`) ثم `IDN:BINDING` (`IDN:BINDING`).
+     - تبدأ معاملة PostgreSQL واحدة على `ApplicationIdentityDbContext` تحت الأقفال المرتبة `IDN:OTP_PHONE` (`IDN:OTP_PHONE`) ثم `IDN:BINDING`.
      - **تنظيف استباقي:** تُحوَّل أي حجوزات أخرى منتهية (`status = 'Reserved' AND reservation_expires_at_utc <= @nowUtc`) لنفس الهاتف إلى `FailedReleased`.
      - **عند تأكيد قبول `Android SMS Gateway` للطلب:**
        1. يُحدَّث سجل `otp_send_logs` بشرط الصلاحية الصارم:
@@ -218,23 +218,23 @@ sequenceDiagram
 
 - يمكن استخدام `SELECT ... FOR UPDATE` وسيلةً إضافيةً على صف موجود، لكنه لا يحل محل القفل المنطقي `pg_advisory_xact_lock` على `IdempotencyKey` أو `PhoneE164` قبل إنشاء السجل.
 - **الترتيب العالمي الصارم للأقفال ومنع `Deadlocks` (`UM:IDEMPOTENCY → UM:BINDING → IDN:OTP_PHONE → IDN:BINDING`):**
-  - داخل `UserManagement`: دائماً `UM:IDEMPOTENCY (UM:Idempotency)` ثم `UM:BINDING (UM:RegistrationBinding)`.
-  - داخل `Identity`: دائماً `IDN:OTP_PHONE (IDN:OtpPhone)` ثم `IDN:BINDING (IDN:Binding)`.
+  - داخل `UserManagement`: دائماً `UM:IDEMPOTENCY (UM:IDEMPOTENCY)` ثم `UM:BINDING`.
+  - داخل `Identity`: دائماً `IDN:OTP_PHONE (IDN:OTP_PHONE)` ثم `IDN:BINDING`.
   - **عبر الوحدتين:** اتجاه الاستدعاء أحادي دائماً (`UserManagement → Identity`)؛ `Identity` لا يستدعي `UserManagement` أبداً ولا يكتسب أقفال `UM:IDEMPOTENCY`/`UM:BINDING`.
   - **تسلسل `Start` و`Resend` و`Change Phone` و`OTP Verify` (تحت الأقفال المرتبة `UM:IDEMPOTENCY → UM:BINDING → IDN:OTP_PHONE → IDN:BINDING`):**
     - **`Start OTP` (تسجيل جديد):** `Lock(UM:IDEMPOTENCY, idempotencyKey) → Lock(UM:BINDING, newBindingId)` ← تحقق `Idempotency` وإنشاء `RegistrationProcess` (`PendingVerification`) ← استدعاء `PrepareStartOtpChallengeAsync` (`IDN:OTP_PHONE → IDN:BINDING`, DB-only) ← `Commit` وتحرير `UM:IDEMPOTENCY, UM:BINDING` ← ثم `DispatchPreparedOtpAsync` خارج كافة الأقفال.
     - **`Resend OTP`:** `Lock(UM:BINDING, bindingId)` ← تحقق `PendingVerification` و`X-Registration-Access-Token` ← استدعاء `PrepareResendOtpAsync` (`IDN:OTP_PHONE → IDN:BINDING`, DB-only) ← `Commit` وتحرير `UM:BINDING` ← ثم `DispatchPreparedOtpAsync` خارج كافة الأقفال.
     - **`Change Phone`:** `Lock(UM:IDEMPOTENCY, newIdempotencyKey) → Lock(UM:BINDING, prevBindingId)` ← تحقق `PendingVerification` و`Token` واختلاف الهاتف ← استدعاء `InvalidateRegistrationOtpAsync(prevBindingId)` (`IDN:BINDING`, DB-only) ← إلغاء القديمة (`Cancelled`) وإنشاء الجديدة (`PendingVerification`) ← `Commit` وتحرير `UM:IDEMPOTENCY, UM:BINDING` ← ثم تحضير `newBindingId` تحت `Lock(UM:BINDING, newBindingId) → PrepareStartOtpChallengeAsync (IDN:OTP_PHONE → IDN:BINDING)` ← `Commit` وتحرير `UM:BINDING` ← ثم `DispatchPreparedOtpAsync` خارج كافة الأقفال. *(لا يُمسك قفلان من `UM:BINDING` معاً، والترتيب دائماً `UM:IDEMPOTENCY → UM:BINDING → IDN:OTP_PHONE → IDN:BINDING`)*.
-    - **`OTP Verify`:** يحتفظ `UserManagement` بقفل `UM:BINDING (UM:RegistrationBinding)` أثناء استدعاء `Identity.VerifyOtpAsync` (`IDN:BINDING`, DB-only، مع اعتماد زمن الاستجابة المنخفض كـ **هدف أداء يُقاس أثناء التنفيذ**)، ثم يُحدِّث `RegistrationProcess` (`Verified` أو `Failed`) ويلتزم (`Commit`) قبل تحرير `UM:BINDING`.
+    - **`OTP Verify`:** يحتفظ `UserManagement` بقفل `UM:BINDING` أثناء استدعاء `Identity.VerifyOtpAsync` (`IDN:BINDING`, DB-only، مع اعتماد زمن الاستجابة المنخفض كـ **هدف أداء يُقاس أثناء التنفيذ**)، ثم يُحدِّث `RegistrationProcess` (`Verified` أو `Failed`) ويلتزم (`Commit`) قبل تحرير `UM:BINDING`.
   - **لا يُحتفظ بأي قفل أو معاملة أثناء استدعاء `SMS` الخارجي:** في جميع المسارات يُستدعى مزود `SMS` في مرحلة `Dispatch` بعد إغلاق `Tx1` وتحرير كافة أقفال `UM` و`Identity`.
-- **في `Identity` (`ProvisionAsync`):** ينفذ `UserManager.CreateAsync` + استهلاك `VerificationProof` + إدراج `ProvisioningRequest` في **معاملة PostgreSQL واحدة** على `ApplicationIdentityDbContext` تحت `IDN:BINDING` (`IDN:BINDING`) (`Q7.1`).
+- **في `Identity` (`ProvisionAsync`):** ينفذ `UserManager.CreateAsync` + استهلاك `VerificationProof` + إدراج `ProvisioningRequest` في **معاملة PostgreSQL واحدة** على `ApplicationIdentityDbContext` تحت `IDN:BINDING` (`Q7.1`).
 
 ### 5.2 تدفق تغيير رقم الهاتف والتحقق من `OTP` وحماية الإرسال المتزامن (`Mermaid`)
 
 - **إغلاق سباق الإلغاء قبل وبعد `PendingDelivery` (بدون أي تعديل `Schema`):**
   - بالرجوع إلى الكيان الفعلي [OtpChallenge.cs](../../Hamoola-Backend/Backend/Modules/Identity/Domain/Entities/OtpChallenge.cs) وإعداده [OtpChallengeConfiguration.cs](../../Hamoola-Backend/Backend/Modules/Identity/Infrastructure/Configurations/OtpChallengeConfiguration.cs)، فإن عمود `identity.otp_challenges.state` هو `integer` دون قيد `CHECK` في قاعدة البيانات، كما تبقى القيم الرقمية الحالية في `IdentityOtpChallengeState` كما هي دون تغيير (`Pending = 0`, `Expired = 1`, `Locked = 2`, `Verified = 3`)، وتُضاف بعدها القيم الداخلية فقط: **`PendingDelivery = 4`**، **`Invalidated = 5`**، **`DeliveryFailed = 6`**.
-  - **إغلاق نافذة السباق قبل `Prepare`:** بما أن `PrepareStartOtpChallengeAsync` و`PrepareResendOtpAsync` يُنفذان تحت قفل `UM:UM:BINDING` وبعد التحقق من أن `RegistrationProcess.Status == PendingVerification`، فإن أي طلب `Start` أو `Resend` قديم يصل بعد إتمام `Change Phone` سيجد العملية `Cancelled` تحت `UM:UM:BINDING` فيُرفض فوراً دون استدعاء `Identity`.
-  - **إغلاق نافذة السباق بعد `Prepare` (أثناء `Dispatch`):** بما أن `PendingDelivery = 4` أُنشئ في `Tx1` قبل تحرير `UM:UM:BINDING`، فإن `InvalidateRegistrationOtpAsync(prevBindingId)` يجد دائماً `PendingDelivery` ويحوّله إلى `Invalidated = 5`، فيمتنع `Dispatch` في `Tx2` عن تفعيله إلى `Pending = 0`.
+  - **إغلاق نافذة السباق قبل `Prepare`:** بما أن `PrepareStartOtpChallengeAsync` و`PrepareResendOtpAsync` يُنفذان تحت قفل `UM:BINDING` وبعد التحقق من أن `RegistrationProcess.Status == PendingVerification`، فإن أي طلب `Start` أو `Resend` قديم يصل بعد إتمام `Change Phone` سيجد العملية `Cancelled` تحت `UM:BINDING` فيُرفض فوراً دون استدعاء `Identity`.
+  - **إغلاق نافذة السباق بعد `Prepare` (أثناء `Dispatch`):** بما أن `PendingDelivery = 4` أُنشئ في `Tx1` قبل تحرير `UM:BINDING`، فإن `InvalidateRegistrationOtpAsync(prevBindingId)` يجد دائماً `PendingDelivery` ويحوّله إلى `Invalidated = 5`، فيمتنع `Dispatch` في `Tx2` عن تفعيله إلى `Pending = 0`.
   - **مقترح توسيع عقد `IIdentityRegistrationOtp` (يُرفع لاعتماد مالك المنتج مع الحفاظ على `Q7.1`):**
     - إضافة طرق التحضير والتسليم: `PrepareStartOtpChallengeAsync` و`PrepareResendOtpAsync` و`DispatchPreparedOtpAsync` مع سجل الذاكرة `IdentityPreparedOtpDelivery` (مع إبقاء `StartOtpChallengeAsync` / `ResendOtpAsync` كواجهات تنسيقية داخلية عند الحاجة). يبقى اتجاه التبعية أحادياً (`UserManagement → Identity`) وملكية بيانات `OTP` لـ `Identity` بالكامل وفق `Q7.1`.
 
@@ -265,7 +265,7 @@ sequenceDiagram
 
 - عند `IdentityUserId != null` يُستأنف إنشاء `UserProfile` عبر `CompleteAsync` أو `RegistrationProfileRetryService` (`1, 5, 15, 30, 60` دقيقة، ثم يبقى في `RetryPending`) تحت قفل `UM:BINDING` (`UM:BINDING`).
 - إذا كانت نتيجة `ProvisionAsync` غير محسومة، يُستعلم عبر `GetProvisioningStatusAsync` (تحت `IDN:BINDING`) قبل أي إغلاق أو إعادة محاولة (`Q5.3`, `Q7.1`).
-- تعالج جميع الحالات العشر في `RegistrationProcess` (`PendingVerification`..`Expired`) وفق `Q5.1` و`DATABASE-DESIGN.md` (`v0.4.0`)، مع إضافة `Expired` إلى `RegistrationProcessStatus` في `EF Core` عند التنفيذ.
+- تعالج جميع الحالات العشر في `RegistrationProcess` (`PendingVerification`..`Expired`) وفق `Q5.1` و`DATABASE-DESIGN.md` (`v0.5.5`)، مع إضافة `Expired` إلى `RegistrationProcessStatus` في `EF Core` عند التنفيذ.
 
 ### 5.3 الأمن والخصوصية والتشخيص (`Logging`)
 - **`X-Registration-Access-Token`:** `32` بايت، صلاحية `30` دقيقة، مخزن مهشماً (`HMACSHA256`) ومشفراً (`AES-GCM`)، يُقارن بزمن ثابت، ولا يُجدد في `V1`.
@@ -275,7 +275,7 @@ sequenceDiagram
 
 ### 5.4 مسؤوليات التطبيقات والربط مع Docker و`Migrations`
 - تلتزم التطبيقات الخمسة بضوابط `Q7.4` (`Live` إلزامي في الإنتاج، منع التحول الصامت إلى `Mock`، `MainWeb` توجيهي فقط، `Mobile` يجمع كلمة المرور بعد `OTP` وبنطاق `+967`، واستبعاد `/recover` و`/access/refresh`).
-- تتصل خدمات `Backend` بقاعدة `hamoola_dev` في Docker (`PostgreSQL 18.7`)؛ ولا ينفذ `Program.cs` الترحيلات تلقائياً، بل تُطبق عبر خطة الترحيلين المستقلين في `DATABASE-DESIGN.md` (`v0.4.0`).
+- تتصل خدمات `Backend` بقاعدة `hamoola_dev` في Docker (`PostgreSQL 18.7`)؛ ولا ينفذ `Program.cs` الترحيلات تلقائياً، بل تُطبق عبر خطة الترحيلين المستقلين في `DATABASE-DESIGN.md` (`v0.5.5`).
 
 ---
 
@@ -284,7 +284,7 @@ sequenceDiagram
 1. **`RegistrationProcessStatus` في الكود يضم `9` قيم فقط:** يفتقد قيمة `Expired` المعتمدة في `Q5.1` و`ck_registration_processes_valid_status`؛ يلزم إضافتها عند التنفيذ.
 2. **فجوة `PostgreSqlOtpStore` و`otp_send_logs`:** استخدام `SemaphoreSlim` المحلي وغياب `pg_advisory_xact_lock` وعمودي `status` و`reservation_expires_at_utc`.
 3. **غياب مزود `Android SMS Gateway` الفعلي:** وجود `LocalOtpDeliveryProvider` الرافض خارج التطوير فقط.
-4. **عقدا `IIdentityRegistrationOtp` و`IIdentityAccountProvisioning`:** يحتاجان إضافة `InvalidateRegistrationOtpAsync` و`GetProvisioningStatusAsync`، وإضافة `PendingDelivery = 4` و`Invalidated = 5` و`DeliveryFailed = 6` إلى `IdentityOtpChallengeState` (مع بقاء `0..3` دون تغيير، ودون أي تعديل على `Schema` أو `DATABASE-DESIGN.md v0.4.0`)، ومقترح فصل `PrepareStartOtpChallengeAsync` / `PrepareResendOtpAsync` / `DispatchPreparedOtpAsync`، وإزالة `GetCurrentVerificationProofAsync`، وتوحيد `OtpSendLimitExceeded`، وتطبيق المعاملة الواحدة في `ProvisionAsync`.
+4. **عقدا `IIdentityRegistrationOtp` و`IIdentityAccountProvisioning`:** يحتاجان إضافة `InvalidateRegistrationOtpAsync` و`GetProvisioningStatusAsync`، وإضافة `PendingDelivery = 4` و`Invalidated = 5` و`DeliveryFailed = 6` إلى `IdentityOtpChallengeState` (مع بقاء `0..3` دون تغيير، ودون أي تعديل على `Schema` أو `DATABASE-DESIGN.md v0.5.5`)، ومقترح فصل `PrepareStartOtpChallengeAsync` / `PrepareResendOtpAsync` / `DispatchPreparedOtpAsync`، وإزالة `GetCurrentVerificationProofAsync`، وتوحيد `OtpSendLimitExceeded`، وتطبيق المعاملة الواحدة في `ProvisionAsync`.
 5. **فجوات `UserManagement` والواجهات:** موثقة بالكامل في القسم (1) وفي `Q7.4`.
 
 ---
@@ -303,6 +303,6 @@ sequenceDiagram
 | `0.1.0` | `2026-12-06` | الهيكل الأولي للتصميم التقني | `Draft` | مالك المنتج |
 | `0.2.0` | `2026-12-06` | إعداد التصميم التقني الكامل (البنود الـ 14 + نموذج الحجز الثلاثي لـ `OTP` + مخطط التسلسل) | `Draft` | — |
 | `0.3.0` | `2026-12-06` | اعتماد مهلة `OTP` (`20s`/`60s`) وذرية التأكيد وتفاصيل `pg_advisory_xact_lock` ومنع تعارض الأقفال بين `UserManagement` و`Identity` | `Draft` | مالك المنتج |
-| `0.4.0` | `2026-12-06` | إغلاق فجوة `ReservationTtl`، حل تعارض `OTP Verify` مع تغيير الرقم (`UM:BINDING -> IDN:BINDING`)، فصل `OTP` إلى `Prepare` (تحت `UM:UM:BINDING`) و`Dispatch` (خارج الأقفال) لإغلاق سباق الإلغاء قبل وبعد `PendingDelivery`، توحيد `UUID`/`E.164`، وهدف أداء يُقاس أثناء التنفيذ | `Draft` | مالك المنتج |
+| `0.4.0` | `2026-12-06` | إصدار تاريخي سابق لمواءمة الأقفال مع `G3-02`: إغلاق فجوة `ReservationTtl`، وفصل `OTP` إلى `Prepare` و`Dispatch`، وحل سباق `OTP Verify` مع تغيير الرقم. تفاصيل الأقفال في هذا الإصدار استُبدلت في `0.5.1` بالنطاقات ومفاتيح `bigint` المعتمدة في `G3-02` | `Draft` | مالك المنتج |
 | `0.5.1` | `2026-12-08` | مواءمة جميع مواضع الأقفال مع `G3-02`: إزالة مفاتيح `int32` و`Namespace ID` الرقمية، واعتماد `SHA-256`/64-bit `bigint` و`pg_advisory_xact_lock(bigint)` والنطاقات `UM:IDEMPOTENCY → UM:BINDING → IDN:OTP_PHONE → IDN:BINDING` | `Draft — Ready for Final Owner Review` | بانتظار المراجعة النهائية |
 | `0.5.0` | `2026-12-06` | توحيد `Prepare`/`Dispatch` في الأقسام `2.2`، `3.1`، `4.1`، `4.2`، `5.1`، `5.2`، وتوثيق تنظيف الفشل بين `Prepare` و`Commit` (`sent_at_utc`/`created_at_utc`) وحماية `Idempotency` بعد `Prepare` | `Draft — Ready for Final Owner Review` | بانتظار الاعتماد النهائي |
