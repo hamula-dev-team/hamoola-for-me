@@ -17,7 +17,7 @@
 ## 2. مسار التنفيذ الموحد (حسب الاعتماديات)
 
 1. **`Database Migrations` (`SHARED/BACKEND`):**
-   - تنفيذ الترحيلين المستقلين المعتمدين في [DATABASE-DESIGN.md](DATABASE-DESIGN.md) (`v0.4.0`): `ApplicationIdentityDbContext` (`status`, `reservation_expires_at_utc`, `ck_otp_send_logs_valid_status`, فهرس `(phone_number, status, sent_at_utc)`) و`UserManagementDbContext` (`ck_registration_processes_valid_status` + حقول/فهارس `RegistrationProcess` و`RegistrationOperation`) بعد `Pre-Check`.
+   - تنفيذ الترحيلين المستقلين المعتمدين في [DATABASE-DESIGN.md](DATABASE-DESIGN.md) (`v0.5.5`): `ApplicationIdentityDbContext` (`status`, `reservation_expires_at_utc`, `ck_otp_send_logs_valid_status`, فهرس `(phone_number, status, sent_at_utc)`) و`UserManagementDbContext` (`ck_registration_processes_valid_status` + حقول/فهارس `RegistrationProcess` و`RegistrationOperation`) بعد `Pre-Check`.
 2. **`Backend` (`Identity` و`UserManagement`):**
    - تحديث `IIdentityRegistrationOtp` (`PrepareStartOtpChallengeAsync`, `PrepareResendOtpAsync`, `DispatchPreparedOtpAsync`, `InvalidateRegistrationOtpAsync`, `PendingDelivery=4`, `Invalidated=5`, `DeliveryFailed=6`, `OtpSendLimitExceeded`) و`IIdentityAccountProvisioning` (`GetProvisioningStatusAsync`).
    - استبدال `SemaphoreSlim` بـ `pg_advisory_xact_lock(bigint)` بمفاتيح `SHA-256` حتمية 64 بت، وفق النطاقات `UM:IDEMPOTENCY` و`UM:BINDING` و`IDN:OTP_PHONE` و`IDN:BINDING` وترتيبها العالمي المعتمد في `G3-02`.
