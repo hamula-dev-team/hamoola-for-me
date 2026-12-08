@@ -9,7 +9,7 @@
 ---
 
 ## 1. الاعتماديات التأسيسية والميزات اللاحقة
-- **التأسيسية:** بيئة `Docker` (`hamoola_dev`, `PostgreSQL 18.7`)، واعتماد [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) (`v0.5.0`)، واعتماد [MOBILE-APP-SEPARATION-ARCHITECTURE.md](../../docs/architecture/MOBILE-APP-SEPARATION-ARCHITECTURE.md) (`v1.1.0`).
+- **التأسيسية:** بيئة `Docker` (`hamoola_dev`, `PostgreSQL 18.7`)، واعتماد [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) (`v0.5.1`)، واعتماد [MOBILE-APP-SEPARATION-ARCHITECTURE.md](../../docs/architecture/MOBILE-APP-SEPARATION-ARCHITECTURE.md) (`v1.1.0`).
 - **ما يخرج من نطاق `CAND-001` للميزات اللاحقة:** `CAND-002` (تسجيل الدخول والجلسات)، `CAND-004` (التهيئة الأولية)، `CAND-005` (توثيق الهوية والرخص والمركبات والتجاري والمراجعة الإدارية)، وميزة إدارة الموظفين الداخلية تحت `ADMINISTRATION`.
 
 ---
