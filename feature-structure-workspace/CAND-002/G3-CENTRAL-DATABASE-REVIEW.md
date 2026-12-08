@@ -408,7 +408,92 @@
 8. لم يعتمد هذا القرار بعد تصميم أعمدة `device_verification_challenges` أو `restricted_access_records`؛ تظل هذه الكيانات ضمن استكمال `G3-JDB-08`.
 9. لا يسمح هذا الاعتماد بإنشاء الجدول أو تعديل قاعدة البيانات أو الكود أو EF Core أو Migrations.
 
-**نطاق القرار:** اعتماد مجموعة أعمدة `trusted_devices` كاملة بوصفها تصميماً مبدئياً، مع إحالة العلاقات والقيود والفهارس ودورة الحياة إلى أسئلتها المحددة. يظل `G3-JDB-08` مفتوحاً لاستكمال الكيانين الآخرين واستكمال تصميم الجلسات.
+**اعتماد تصميم أعمدة الكيان `device_verification_challenges` — موافقة مالك المنتج 2026-12-08:**
+
+وافق مالك المنتج على التصميم المبدئي الكامل للأعمدة التالية، من حيث أسماء الأعمدة وأنواع PostgreSQL والإلزامية والقيم الافتراضية المقترحة. الجدول مستقل عن `identity.otp_challenges` الخاص بتسجيل الحساب؛ إذ يرتبط هذا الجدول بحساب قائم ويغطي تحديات توثيق الجهاز وأغراض التحقق المحددة.
+
+| العمود | نوع PostgreSQL المبدئي | الإلزامية / الافتراضي المبدئي | الغرض |
+|---|---|---|---|
+| `id` | `uuid` | `NOT NULL PRIMARY KEY` | المعرف الفريد للتحدي. |
+| `user_id` | `uuid` | `NOT NULL` | الحساب الذي صدر له التحدي. |
+| `login_attempt_id` | `uuid` | `NULL` | ربط التحدي بمحاولة الدخول عند انطباق ذلك. |
+| `trusted_device_id` | `uuid` | `NULL` | سجل الجهاز الموثوق المرتبط بالمحاولة إن وجد؛ لا يشترط للجهاز الجديد. |
+| `device_uuid` | `varchar(100)` | `NULL` | معرف الجهاز الطالب للتوثيق. |
+| `device_name` | `varchar(150)` | `NULL` | اسم الجهاز. |
+| `platform` | `varchar(50)` | `NULL` | منصة الجهاز. |
+| `client_channel` | `varchar(30)` | `NOT NULL` | قناة الوصول التي طلبت التحقق. |
+| `application_scope` | `varchar(50)` | `NOT NULL` | نطاق التطبيق الذي تنتمي إليه المحاولة. |
+| `purpose` | `varchar(40)` | `NOT NULL` | غرض التحدي. |
+| `phone_number_e164` | `varchar(20)` | `NOT NULL` | رقم الهاتف المسجل وقت إصدار التحدي. |
+| `otp_digest` | `bytea` | `NOT NULL` | بصمة OTP باستخدام HMAC-SHA256؛ لا يخزن الرمز الأصلي. |
+| `hmac_key_version` | `varchar(50)` | `NOT NULL` | إصدار مفتاح HMAC. |
+| `can_verify_otp` | `boolean` | `NOT NULL DEFAULT FALSE` | لا يصبح True إلا بعد نجاح إرسال OTP. |
+| `failed_attempts` | `integer` | `NOT NULL DEFAULT 0` | عدد محاولات التحقق الخاطئة. |
+| `resend_count` | `integer` | `NOT NULL DEFAULT 0` | عدد مرات إعادة الإرسال ضمن التحدي. |
+| `last_sent_at_utc` | `timestamptz` | `NOT NULL` | وقت آخر إرسال ناجح. |
+| `resend_available_at_utc` | `timestamptz` | `NOT NULL` | موعد السماح بإعادة الإرسال. |
+| `expires_at_utc` | `timestamptz` | `NOT NULL` | وقت انتهاء التحدي. |
+| `is_consumed` | `boolean` | `NOT NULL DEFAULT FALSE` | يمنع استخدام التحدي أكثر من مرة. |
+| `consumed_at_utc` | `timestamptz` | `NULL` | وقت استهلاك التحدي. |
+| `proof_token_hash` | `bytea` | `NULL` | بصمة إثبات قصير الأمد عند الحاجة، مثل التحقق من تغيير كلمة المرور. |
+| `proof_expires_at_utc` | `timestamptz` | `NULL` | انتهاء صلاحية إثبات التحقق. |
+| `created_at_utc` | `timestamptz` | `NOT NULL` | تاريخ إنشاء التحدي. |
+
+**القيم والقواعد المرتبطة بالتحدي:**
+- قيم `purpose` المبدئية: `NewDeviceLogin` و`TrustExpiredRelogin` و`AccountRecoveryKeepPhone` و`ChangePasswordVerification`.
+- تبقى حدود تحدي توثيق الجهاز المعتمدة: صلاحية خمس دقائق، وقفل التحدي الحالي بعد خمس محاولات خاطئة، وإعادة الإرسال بعد 60 ثانية، وحد ثلاث عمليات إرسال خلال 15 دقيقة.
+- لا تعمم هذه الحدود على OTP التسجيل أو أغراض OTP الأخرى أو AdminWeb.
+- عند إصدار تحدٍ جديد لنفس `(user_id, purpose, device_uuid)` تُبطل التحديات غير المستهلكة السابقة وفق القواعد الوظيفية المعتمدة.
+- لا يخزن OTP الأصلي؛ تحفظ بصمته فقط. ويظل إرسال OTP خاضعاً لنموذج الحجز ثلاثي الحالات وسجلات الإرسال المشتركة في المرجع التقني؛ لا يدمج سجل الإرسال في جدول التحدي.
+
+**اعتماد تصميم أعمدة الكيان `restricted_access_records` — موافقة مالك المنتج 2026-12-08:**
+
+وافق مالك المنتج على التصميم المبدئي الكامل للأعمدة التالية، من حيث أسماء الأعمدة وأنواع PostgreSQL والإلزامية والقيم الافتراضية المقترحة. يمثل الجدول سجل دورة حياة اعتماد الوصول المقيد لحساب `Suspended`؛ ولا يمثل جلسة تشغيلية ولا يمنح صلاحيات التطبيق المعتادة.
+
+| العمود | نوع PostgreSQL المبدئي | الإلزامية / الافتراضي المبدئي | الغرض |
+|---|---|---|---|
+| `id` | `uuid` | `NOT NULL PRIMARY KEY` | المعرف الداخلي لسجل الوصول المقيد. |
+| `user_id` | `uuid` | `NOT NULL` | الحساب صاحب الوصول المقيد. |
+| `issuance_attempt_id` | `uuid` | `NOT NULL` | معرف محاولة الإصدار للاستعلام عن نتيجتها ومنع التكرار. |
+| `login_attempt_id` | `uuid` | `NOT NULL` | ربط الاعتماد بمحاولة الدخول التي أنشأته. |
+| `trusted_device_id` | `uuid` | `NULL` | سجل الجهاز الموثوق إن وجد؛ قد يكون فارغاً لجهاز جديد أثناء Suspended. |
+| `device_uuid` | `varchar(100)` | `NOT NULL` | معرف الجهاز الذي بدأ منه الوصول المقيد. |
+| `device_name` | `varchar(150)` | `NULL` | اسم الجهاز. |
+| `client_channel` | `varchar(30)` | `NOT NULL` | قناة الدخول. |
+| `application_scope` | `varchar(50)` | `NOT NULL` | نطاق التطبيق الذي ينتمي إليه الاعتماد. |
+| `credential_hash` | `bytea` | `NULL` | بصمة اعتماد الوصول المقيد بعد ثبوت نجاح الإصدار؛ لا تخزن قيمة الاعتماد الأصلية. |
+| `credential_key_version` | `varchar(50)` | `NULL` | إصدار آلية حماية الاعتماد إذا تطلب التصميم استخدامها. |
+| `issuance_status` | `varchar(30)` | `NOT NULL` | حالة عملية إصدار الوصول المقيد. |
+| `support_review_status` | `varchar(30)` | `NOT NULL DEFAULT 'NotRequired'` | حالة التصعيد والمراجعة لدى Support. |
+| `issuance_started_at_utc` | `timestamptz` | `NOT NULL` | بداية محاولة الإصدار. |
+| `issued_at_utc` | `timestamptz` | `NULL` | وقت ثبوت نجاح إصدار الاعتماد. |
+| `expires_at_utc` | `timestamptz` | `NULL` | انتهاء الاعتماد بعد 24 ساعة من إصداره. |
+| `last_status_checked_at_utc` | `timestamptz` | `NULL` | آخر وقت للاستعلام عن نتيجة الإصدار. |
+| `support_review_required_at_utc` | `timestamptz` | `NULL` | وقت بلوغ حد التصعيد بعد 15 دقيقة. |
+| `replaces_record_id` | `uuid` | `NULL` | سجل الوصول السابق الذي يستبدله هذا السجل. |
+| `replaced_at_utc` | `timestamptz` | `NULL` | وقت إتمام استبدال الوصول السابق. |
+| `revoked_at_utc` | `timestamptz` | `NULL` | وقت إلغاء الاعتماد. |
+| `revoke_reason_code` | `varchar(64)` | `NULL` | سبب الإلغاء المعياري. |
+| `created_at_utc` | `timestamptz` | `NOT NULL` | تاريخ إنشاء السجل. |
+| `updated_at_utc` | `timestamptz` | `NOT NULL` | تاريخ آخر تحديث. |
+
+**القيم والقواعد المرتبطة بالوصول المقيد:**
+- قيم `issuance_status` المبدئية: `Pending` و`Active` و`Failed` و`Revoked` و`Expired`. تمثل `Pending` الحالة غير المحسومة `Pending / Unknown` ما دامت النتيجة غير مثبتة؛ ولا تُحوّل إلى نجاح أو فشل بالافتراض.
+- قيم `support_review_status` المبدئية: `NotRequired` و`RequiresSupportReview` و`Resolved`. التصعيد بعد 15 دقيقة حالة مراجعة مستقلة، ولا ينهي محاولة الإصدار ولا يحسم نتيجتها.
+- مدة الاعتماد 24 ساعة ثابتة من وقت الإصدار الناجح، ولا تمتد بالنشاط أو إعادة فتح التطبيق.
+- يسمح باعتماد مقيد نشط واحد فقط للمستخدم داخل Application Scope نفسه. لا يلغى الاعتماد السابق عند بدء الاستبدال؛ يلغى فقط بعد ثبوت نجاح البديل.
+- عند غموض نتيجة الإصدار أو تعذر الاستعلام، لا يبدأ إصدار بديل ولا محاولة جديدة قبل التحقق من نتيجة المحاولة السابقة. وإذا وجد وصول سابق معروف بصلاحيته فلا يلغى بسبب الغموض؛ وإذا لم يوجد فلا يمنح وصول مؤقت.
+- لا ينشأ عن وصول Suspended من جهاز جديد سجل TrustedDevice أو ثقة دائمة أو DeviceSecretToken دائم.
+- لا يمثل هذا الجدول جلسة تشغيلية، ولا يطبق على AdminWeb أو Admin Scope.
+
+**ضوابط وحدود اعتماد الجدولين الجديدين:**
+1. هذا الاعتماد يثبت التصميم المبدئي للأعمدة والأنواع والإلزامية والقيم الافتراضية المقترحة فقط؛ ولا يعتمد نهائياً العلاقات أو المفاتيح الأجنبية أو القيود أو الفهارس أو قواعد الحذف والاحتفاظ أو تفاصيل التزامن والمعاملات وIdempotency.
+2. يظل الربط المنطقي لـ `user_id` مع `identity."AspNetUsers"(Id)` قائماً من حيث الغرض، على أن تحسم المفاتيح الأجنبية وسلوكها في `G3-JDB-09`.
+3. يظل الربط المنطقي لـ `trusted_device_id` مع سجل `trusted_devices`، والربط الذاتي لـ `replaces_record_id`، وأي روابط إلى محاولات الدخول، خاضعاً لمراجعة العلاقات في `G3-JDB-09`. وجود UUID لا يعني أن FK قد اعتمد.
+4. يظل فرض التفرد والحالة النشطة وحدود الإرسال والقواعد الذرية خاضعاً لـ `G3-JDB-10` و`G3-JDB-12`.
+5. لم يعتمد إنشاء الجداول أو تعديل قاعدة البيانات أو الكود أو EF Core أو Migrations.
+
+**نطاق القرار:** اعتماد مجموعات أعمدة `trusted_devices` و`device_verification_challenges` و`restricted_access_records` كاملة بوصفها تصاميم مبدئية. يظل `G3-JDB-08` مفتوحاً لاستكمال مراجعة أعمدة `identity.user_sessions` وأنواعها وNullability والقيم الافتراضية، ولا يسمح هذا الاعتماد بالتنفيذ.
 
 ### G3-JDB-09 — هل توجد علاقات ومفاتيح أجنبية؟
 
@@ -478,7 +563,7 @@
 | G3-JDB-05 | ملكية Backend Module | Approved | اعتماد توزيع UserManagement وIdentity وDbContexts وSchemas حسب مصفوفة الملكية | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-06 | مطابقة الجداول الحالية مع مجموعات البيانات المطلوبة | Approved | اعتماد مصفوفة Reuse / Extend / New candidate؛ إعادة استخدام الجداول الحالية المناسبة، وتوسيع user_sessions، وإحالة الكيانات المرشحة للسؤال التالي دون اعتماد إنشاء جداول | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-07 | الحاجة إلى جداول جديدة | Approved | اعتماد ثلاثة كيانات منطقية مستقلة مرشحة لثلاثة جداول: الأجهزة الموثوقة، وتحديات توثيق الجهاز، وسجلات الوصول المقيّد؛ الأسماء مؤقتة والتصميم الفيزيائي مؤجل | موافقة مالك المنتج — 2026-12-08 |
-| G3-JDB-08 | الأعمدة والتعديلات | Partially Approved | اعتماد سبعة أعمدة وظيفية مبدئياً في `identity.user_sessions`، واعتماد تصميم الأعمدة الـ19 كاملاً في `trusted_devices` مبدئياً من حيث الأنواع والإلزامية والقيم الافتراضية؛ العلاقات والقيود والفهارس وتصميم الكيانين الآخرين ما زالت مفتوحة | موافقة مالك المنتج — 2026-12-08 |
+| G3-JDB-08 | الأعمدة والتعديلات | Partially Approved | اعتماد سبعة أعمدة وظيفية مبدئياً في `identity.user_sessions`، واعتماد تصميم الأعمدة المبدئي الكامل في `trusted_devices` (19) و`device_verification_challenges` (23) و`restricted_access_records` (25) من حيث الأنواع والإلزامية والقيم الافتراضية؛ استكمال تفاصيل أعمدة الجلسات والعلاقات والقيود والفهارس ما زال مفتوحاً | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-09 | العلاقات والمفاتيح الأجنبية | Open | — | — |
 | G3-JDB-10 | القيود والفهارس | Open | — | — |
 | G3-JDB-11 | دورة حياة البيانات | Open | — | — |
@@ -537,9 +622,9 @@
 
 ### حالة البوابة
 
-`In Progress — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved (seven user_sessions columns + complete preliminary trusted_devices column design); remaining G3-JDB-08 design pending`
+`In Progress — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved (seven user_sessions columns + complete preliminary column designs for trusted_devices, device_verification_challenges, and restricted_access_records); remaining user_sessions column design and relationships/constraints/indexes pending`
 
-اعتمد مالك المنتج الأسئلة `G3-JDB-01` إلى `G3-JDB-07`. واعتمد جزئياً في `G3-JDB-08` الحاجة والغرض الوظيفي لسبعة أعمدة جديدة في `identity.user_sessions`، كما اعتمد مجموعة أعمدة `trusted_devices` كاملة بوصفها تصميماً مبدئياً من حيث الأنواع والإلزامية والقيم الافتراضية. تظل العلاقات والقيود والفهارس النهائية وتصميم أعمدة `device_verification_challenges` و`restricted_access_records` مفتوحة. لا يسمح أي من هذه القرارات بالتنفيذ.
+اعتمد مالك المنتج الأسئلة `G3-JDB-01` إلى `G3-JDB-07`. واعتمد جزئياً في `G3-JDB-08` الحاجة والغرض الوظيفي لسبعة أعمدة جديدة في `identity.user_sessions`، كما اعتمد مجموعات أعمدة `trusted_devices` و`device_verification_challenges` و`restricted_access_records` كاملة بوصفها تصاميم مبدئية من حيث الأنواع والإلزامية والقيم الافتراضية. تظل تفاصيل أعمدة `user_sessions` النهائية والعلاقات والقيود والفهارس مفتوحة. لا يسمح أي من هذه القرارات بالتنفيذ.
 
 ---
 
@@ -558,3 +643,4 @@
 | 0.9.0 | 2026-12-08 | توثيق الاعتماد الجزئي لـ G3-JDB-08 على سبعة أعمدة وظيفية لتوسعة `identity.user_sessions`، مع إبقاء أنواع البيانات وNullability والقيم الافتراضية والقيود والفهارس وأعمدة الكيانات الجديدة مفتوحة؛ تحديث حالة السؤال والبوابة إلى Partially Approved. |
 | 0.9.1 | 2026-12-08 | توثيق موافقة مالك المنتج على الحقل الأول `trusted_devices.id` كـ UUID / NOT NULL / PRIMARY KEY، مع توضيح اختلافه عن `device_uuid` وحصر الاعتماد بهذا الحقل فقط؛ تحديث سجل G3-JDB-08 والبوابة مع بقاء السؤال مفتوحاً جزئياً. |
 | 0.9.2 | 2026-12-08 | توثيق موافقة مالك المنتج على التصميم المبدئي الكامل لأعمدة `trusted_devices` (19 عموداً) من حيث الأنواع والإلزامية والقيم الافتراضية، مع إحالة العلاقات والقيود والفهارس ودورة الحياة إلى G3-JDB-09 وG3-JDB-10 وG3-JDB-11؛ تحديث حالة G3-JDB-08 والبوابة دون السماح بالتنفيذ. |
+| 0.9.3 | 2026-12-08 | توثيق موافقة مالك المنتج على التصميم المبدئي الكامل لجدولي `device_verification_challenges` (23 عموداً) و`restricted_access_records` (25 عموداً)، بما يشمل حدود OTP وحالات الإصدار والتصعيد والوصول المقيد؛ تحديث سجل G3-JDB-08 وحالة البوابة مع إبقاء العلاقات والقيود والفهارس وتفاصيل أعمدة الجلسات مفتوحة ودون السماح بالتنفيذ. |
