@@ -2001,13 +2001,13 @@ CHECK (
 - التدقيق: `created_at_utc timestamptz NOT NULL`, `updated_at_utc timestamptz NOT NULL`.
 - `id` هو معرف سجل الجهاز الداخلي، و`device_uuid` هو معرف تثبيت العميل؛ لا يستخدم MAC Address كهوية جهاز. لا يخزن السر الأصلي، بل HMAC-SHA256 فقط.
 
-**ب. `identity.device_verification_challenges` — 23 عموداً مبدئياً**
+**ب. `identity.device_verification_challenges` — الأعمدة المبدئية المعتمدة**
 
 `id uuid PK`, `user_id uuid NOT NULL`, `login_attempt_id uuid NULL`, `trusted_device_id uuid NULL`, `device_uuid varchar(100) NULL`, `device_name varchar(150) NULL`, `platform varchar(50) NULL`, `client_channel varchar(30) NOT NULL`, `application_scope varchar(50) NOT NULL`, `purpose varchar(40) NOT NULL`, `phone_number_e164 varchar(20) NOT NULL`, `otp_digest bytea NOT NULL`, `hmac_key_version varchar(50) NOT NULL`, `can_verify_otp boolean NOT NULL DEFAULT FALSE`, `failed_attempts integer NOT NULL DEFAULT 0`, `resend_count integer NOT NULL DEFAULT 0`, `last_sent_at_utc timestamptz NOT NULL`, `resend_available_at_utc timestamptz NOT NULL`, `expires_at_utc timestamptz NOT NULL`, `is_consumed boolean NOT NULL DEFAULT FALSE`, `consumed_at_utc timestamptz NULL`, `proof_token_hash bytea NULL`, `proof_expires_at_utc timestamptz NULL`, `created_at_utc timestamptz NOT NULL`.
 
 أغراض التحدي المبدئية المعتمدة: `NewDeviceLogin`, `TrustExpiredRelogin`, `AccountRecoveryKeepPhone`, `ChangePasswordVerification`. هذا الجدول ليس بديلاً عن `identity.otp_challenges` الخاص بالتسجيل. تحدي الجهاز: صلاحية 5 دقائق، قفل التحدي الحالي بعد 5 محاولات خاطئة، إعادة الإرسال بعد 60 ثانية، وحد 3 عمليات إرسال خلال 15 دقيقة. لا تعمم هذه الحدود على OTP التسجيل أو AdminWeb. لا يخزن OTP الأصلي.
 
-**ج. `identity.restricted_access_records` — 22 عموداً مبدئياً**
+**ج. `identity.restricted_access_records` — الأعمدة المبدئية المعتمدة**
 
 `id uuid PK`, `user_id uuid NOT NULL`, `issuance_attempt_id uuid NOT NULL`, `login_attempt_id uuid NOT NULL`, `trusted_device_id uuid NULL`, `device_uuid varchar(100) NOT NULL`, `device_name varchar(150) NULL`, `client_channel varchar(30) NOT NULL`, `application_scope varchar(50) NOT NULL`, `credential_hash bytea NULL`, `credential_key_version varchar(50) NULL`, `issuance_status varchar(30) NOT NULL`, `support_review_status varchar(30) NOT NULL DEFAULT 'NotRequired'`, `issuance_started_at_utc timestamptz NOT NULL`, `issued_at_utc timestamptz NULL`, `expires_at_utc timestamptz NULL`, `last_status_checked_at_utc timestamptz NULL`, `support_review_required_at_utc timestamptz NULL`, `replaces_record_id uuid NULL`, `replaced_at_utc timestamptz NULL`, `revoked_at_utc timestamptz NULL`, `revoke_reason_code varchar(64) NULL`, `created_at_utc timestamptz NOT NULL`, `updated_at_utc timestamptz NOT NULL`.
 
