@@ -1,7 +1,7 @@
 # سجل المرحلة 3 المشتركة — تصميم بيانات PostgreSQL المركزية بين CAND-001 وCAND-002
 
-> **الحالة:** Working Document — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved; G3-JDB-09 Approved; G3-JDB-10 Partially Approved; G3-JDB-11 Approved; G3-JDB-12 Approved (with explicitly deferred sub-items); G3-JDB-13 Approved; G3-JDB-14 Approved  
-> **الإصدار:** 0.13.0  
+> **الحالة:** Working Document — G3-JDB-01 through G3-JDB-14 Approved (G3-JDB-12 retains explicitly deferred sub-items); G3 design decisions approved; final baseline/data compatibility and feature-document synchronization remain pending  
+> **الإصدار:** 0.14.0  
 > **تاريخ الإنشاء:** 2026-12-08  
 > **الفرع:** `feature/shared/cand-002-login-sessions`  
 > **المالك:** مالك المنتج  
@@ -784,9 +784,9 @@ CHECK (
 | G3-JDB-05 | ملكية Backend Module | Approved | اعتماد توزيع UserManagement وIdentity وDbContexts وSchemas حسب مصفوفة الملكية | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-06 | مطابقة الجداول الحالية مع مجموعات البيانات المطلوبة | Approved | اعتماد مصفوفة Reuse / Extend / New candidate؛ إعادة استخدام الجداول الحالية المناسبة، وتوسيع user_sessions، وإحالة الكيانات المرشحة للسؤال التالي دون اعتماد إنشاء جداول | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-07 | الحاجة إلى جداول جديدة | Approved | اعتماد ثلاثة كيانات منطقية مستقلة مرشحة لثلاثة جداول: الأجهزة الموثوقة، وتحديات توثيق الجهاز، وسجلات الوصول المقيّد؛ الأسماء مؤقتة والتصميم الفيزيائي مؤجل | موافقة مالك المنتج — 2026-12-08 |
-| G3-JDB-08 | الأعمدة والتعديلات | Partially Approved | اعتماد سبعة أعمدة وظيفية مبدئياً في `identity.user_sessions`، واعتماد تصميم الأعمدة المبدئي الكامل في `trusted_devices` (19) و`device_verification_challenges` (23) و`restricted_access_records` (24) من حيث الأنواع والإلزامية والقيم الافتراضية؛ استكمال تفاصيل أعمدة الجلسات والعلاقات والقيود والفهارس ما زال مفتوحاً | موافقة مالك المنتج — 2026-12-08 |
+| G3-JDB-08 | الأعمدة والتعديلات | Approved | اعتماد التصميم النهائي على مستوى G3 للأعمدة السبعة في `user_sessions`، وتصاميم أعمدة الجداول الثلاثة الجديدة، وإضافة `user_session_id`؛ حسم أنواع وNullability أعمدة الجلسات السبعة وقواعد الاتساق، مع إبقاء مطابقة EF Core والبيانات القديمة للتنفيذ | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-09 | العلاقات والمفاتيح الأجنبية | Approved | اعتماد علاقات FK داخل Identity، والعلاقات المنطقية العابرة للموديولات، وCardinality وسلوك CASCADE/RESTRICT كما في قرار G3-JDB-09؛ تبقى أسماء القيود والفهارس والتفاصيل التنفيذية مؤجلة | موافقة مالك المنتج — 2026-12-08 |
-| G3-JDB-10 | القيود والفهارس | Partially Approved | اعتماد فهرس الجلسة النشطة الواحدة لكل Application Scope، وفهرسي فرادة الأجهزة الموثوقة والجهاز الرئيسي، وفهرس الوصول المقيّد النشط، وثلاثة Check Constraints للأجهزة الموثوقة، وقيد اتساق حالة الجلسة مع الإلغاء بصيغته البديلة؛ وقيد ارتباط الجلسة بالجهاز الموثوق، وقيد سقف الجلسة الخارجية مع استثناء AdminWeb؛ بقية القيود والفهارس والمطابقة الفيزيائية مفتوحة | موافقة مالك المنتج — 2026-12-08 |
+| G3-JDB-10 | القيود والفهارس | Approved | اعتماد سجل القيود والفهارس التصميمي للجلسات والأجهزة الموثوقة وتحديات توثيق الجهاز وسجلات الإرسال والوصول المقيد، بما يشمل معالجة الجلسات التاريخية، واتساق حقول الاستبدال، وعلاقات RESTRICT؛ تبقى مطابقة DDL/EF Core وفحص البيانات القائمة قبل التنفيذ | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-11 | دورة حياة البيانات | Approved | اعتماد دورة حياة الكيانات السبعة وسياسة عدم الحذف التشغيلي وتأجيل مدد الاحتفاظ والأرشفة | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-12 | التزامن والمعاملات والأقفال ومنع التكرار | Approved | اعتماد قواعد PostgreSQL المركزية، والأقفال المجزأة، وREAD COMMITTED، وRow Locks، وIdempotency وUnknown Outcomes واختبارات التزامن؛ مع إبقاء فجوة Login وبعض عقود نتائج الخدمات الخارجية مفتوحة، ودون اعتماد تغييرات Schema أو تنفيذ | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-13 | خطة Migrations | Approved | اعتماد Migrations مستقلة لكل Feature ضمن DbContext المالك؛ تنسيق ترحيلات Identity في CAND-001 وCAND-002 ضمن سلسلة واحدة متسقة؛ وتأجيل DDL والتنفيذ حتى إغلاق G3-JDB-08 وG3-JDB-10 وتحديث خط الأساس | موافقة مالك المنتج — 2026-12-08 |
@@ -843,9 +843,9 @@ CHECK (
 
 ### حالة البوابة
 
-`In Progress — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved; G3-JDB-09 Approved; G3-JDB-10 Partially Approved; remaining user_sessions column design, constraints/indexes, data lifecycle, concurrency, migrations, and integrity review pending`
+`In Progress — G3-JDB-01 through G3-JDB-14 design decisions Approved (G3-JDB-12 retains explicitly deferred sub-items); final live-baseline reconciliation, EF Core ModelSnapshot alignment, legacy-data compatibility assessment, and feature-owned design-document synchronization pending`
 
-اعتمد مالك المنتج الأسئلة `G3-JDB-01` إلى `G3-JDB-07`، واعتمد جزئياً `G3-JDB-08` وفق نطاقه الموثق. كما اعتمد `G3-JDB-09` خريطة العلاقات وCardinality والمفاتيح الأجنبية وسلوك الحذف/التقييد، مع بقاء أسماء القيود والفهارس والتفاصيل التنفيذية والبيانات القديمة مفتوحة للأسئلة اللاحقة. تظل تفاصيل أعمدة `user_sessions` النهائية وبقية القيود والفهارس ودورة الحياة والتزامن وخطة Migrations مفتوحة. اعتمد مالك المنتج جزئياً G3-JDB-10 القواعد والفهارس والقيود المحددة في سجل القرار، دون اعتماد DDL نهائي أو السماح بالتنفيذ.
+اعتمد مالك المنتج جميع أسئلة التصميم G3-JDB-01 إلى G3-JDB-14. أُغلقت الآن تفاصيل أعمدة `user_sessions` السبعة وقواعد Nullability والاتساق، كما أُغلقت القيود والفهارس التصميمية ضمن G3-JDB-08 وG3-JDB-10. لا يعني ذلك اعتماد DDL تنفيذي أو السماح بإنشاء Migration. تظل بوابة G3 مفتوحة إلى حين مطابقة خط الأساس الحي وSnapshot وEF Core ModelSnapshot، وتقييم توافق البيانات القديمة، ومزامنة وثائق التصميم المملوكة للميزات. وتبقى البنود المؤجلة صراحةً في G3-JDB-12 ضمن نطاقها المحال.
 
 ---
 
@@ -994,6 +994,7 @@ WHERE can_verify_otp = TRUE AND is_consumed = FALSE;
 | 0.9.9 | 2026-12-08 | توثيق اعتماد المراجعة الشاملة لـ device_verification_challenges وإضافة user_session_id وحذف حقلي proof وإلزام device_uuid وتحديد سياق الأغراض وحدود المحاولات والإرسال؛ وإضافة device_otp_send_logs كسجل تقني داعم بمهلة حجز 90 ثانية؛ واعتماد علاقات وفهارس وقيود مقترحة دون تنفيذ DDL أو Migration. |
 
 | 0.13.0 | 2026-12-08 | توثيق اعتماد مالك المنتج الكامل لـ G3-JDB-14: تثبيت المالك الوظيفي والتقني الواحد لكل مجموعة بيانات، منع الوصول المباشر وForeign Keys العابرة بين Identity وUserManagement، التكامل عبر Contracts/Services، المعاملات المحلية لكل موديول ومعالجة الفشل الجزئي بالاستعلام والاستئناف وIdempotency، منع نسخ البيانات، والحفاظ على فصل أغراض OTP وقفل الهاتف المشترك؛ دون إعادة فتح G3-JDB-12 أو اعتماد DDL/Migration أو تعديل الكود وقاعدة البيانات. |
+| 0.14.0 | 2026-12-08 | توثيق موافقة مالك المنتج على الإغلاق التصميمي لـ G3-JDB-08 وG3-JDB-10: اعتماد Nullability النهائية للأعمدة السبعة في user_sessions، معالجة ارتباط الأجهزة للجلسات التاريخية دون Backfill مصطنع، قيد اتساق حقول الاستبدال، استكمال قيود وفهارس تحديات الجهاز وسجلات الإرسال والوصول المقيد، وتثبيت FK سجل الإرسال بسلوك RESTRICT؛ تحديث مصفوفة القرارات وبوابة G3 مع إبقائها In Progress بسبب مطابقة خط الأساس الحي وModelSnapshot والبيانات القديمة ومزامنة وثائق الميزات. لا DDL ولا Migration ولا تعديل كود أو قاعدة بيانات. |
 
 ---
 
@@ -1718,3 +1719,111 @@ WHERE id = @oldTokenId
 
 اعتماد مالك المنتج بتاريخ 2026-12-08 للتوصية الكاملة لـ G3-JDB-14، مع حسم ضوابط الملكية والتكامل وسلامة البيانات والتعارضات الفعلية فقط، ودون توسيع النطاق أو تنفيذ تغييرات تقنية.
 
+
+---
+
+## ملحق قرار مالك المنتج — إغلاق G3-JDB-08 وG3-JDB-10
+
+**الحالة: Approved — Owner — 2026-12-08**  
+**الإصدار الموثق: 0.14.0**  
+**النطاق:** إغلاق التصميم الوظيفي والفيزيائي المقترح للأعمدة والقيود والفهارس ضمن G3 فقط. لا يمثل هذا الملحق اعتماد DDL جاهز للتنفيذ أو إذناً بإنشاء Migration.
+
+وافق مالك المنتج على الحزمة النهائية كاملة. وتُعد أحكام هذا الملحق استكمالاً وتعديلاً صريحاً لما سبق في السؤالين، وتسود عند التعارض على الصياغات المبدئية الأقدم.
+
+### 1. إغلاق أعمدة `identity.user_sessions` — G3-JDB-08
+
+| العمود | نوع PostgreSQL المعتمد تصميمياً | Nullability |
+|---|---|---|
+| `trusted_device_id` | `uuid` | NULL مسموح وفق قواعد الربط أدناه |
+| `application_scope` | `varchar(50)` | NOT NULL |
+| `client_channel` | `varchar(30)` | NOT NULL |
+| `max_session_expires_at_utc` | `timestamptz` | NULL مسموح للجلسات الإدارية فقط؛ مطلوب للجلسات الخارجية |
+| `revoke_reason_code` | `varchar(64)` | NULL مسموح |
+| `replaced_by_device_name` | `varchar(150)` | NULL مسموح |
+| `replaced_at_utc` | `timestamptz` | NULL مسموح |
+
+قواعد الاتساق:
+- يجب أن يكون `replaced_by_device_name` و`replaced_at_utc` إما كلاهما NULL أو كلاهما NOT NULL.
+- `application_scope` و`client_channel` مطلوبان دائماً؛ ولا يحل أحدهما محل الآخر.
+- `max_session_expires_at_utc` يبقى NULL مسموحاً على مستوى العمود حتى تتمكن جلسات AdminWeb من عدم تحديد سقف خارجي؛ ويمنع القيد المعتمد أدناه NULL للجلسات الخارجية.
+- لا يضاف Default اصطناعي لأي من الأعمدة السبعة.
+
+### 2. القاعدة النهائية لارتباط `trusted_device_id`
+
+يُستبدل قيد الربط السابق الأشد `chk_user_sessions_device_binding` بالقاعدة التالية، مراعاةً لوجود جلسات تاريخية قبل إدخال سجل الأجهزة الموثوقة:
+
+```sql
+CHECK (
+    (is_administrative_session = TRUE AND trusted_device_id IS NULL)
+    OR
+    (is_administrative_session = FALSE AND (is_active = FALSE OR trusted_device_id IS NOT NULL))
+)
+```
+
+- جلسة AdminWeb: يجب أن يكون `trusted_device_id` NULL.
+- الجلسة الخارجية النشطة: يجب أن يكون `trusted_device_id` NOT NULL.
+- الجلسة الخارجية التاريخية غير النشطة: يسمح بـ NULL إذا لم يكن لها جهاز موثوق مثبت سابقاً.
+- لا يُنشأ Trusted Device افتراضي أو Backfill تخميني للجلسات القديمة.
+- تظل سلامة FK وملكية الجهاز وتطابق `user_id` والتحقق من أن الجهاز غير ملغى مسؤوليات مستقلة وفق العلاقات والتحقق التطبيقي المعتمد.
+- لا يعاد تفسير انتهاء الصلاحية الطبيعية على أنه إلغاء؛ يبقى قرار G3-JDB-10 السابق بشأن `is_active` و`revoked_at_utc` سارياً.
+
+### 3. القيود والفهارس النهائية — G3-JDB-10
+
+#### 3.1 `identity.user_sessions`
+
+- الإبقاء على Partial Unique Index للجلسة الخارجية النشطة الواحدة لكل `(user_id, application_scope)` بشرط `is_active = TRUE AND is_administrative_session = FALSE`، واستبدال الفهرس القديم غير الفريد عند التنفيذ بعد فحصه.
+- الإبقاء على `chk_user_sessions_active_revoked_sync`: `CHECK (is_active = FALSE OR revoked_at_utc IS NULL)`.
+- الإبقاء على `chk_user_sessions_max_cap` وفق الصيغة المعتمدة سابقاً: الجلسات الخارجية تتطلب سقفاً غير NULL، لا يقل عن `created_at_utc`، ولا يتجاوز انتهاء Refresh Token ذلك السقف؛ جلسات AdminWeb مستثناة.
+- اعتماد قيد الربط المعدل في القسم 2 أعلاه بدلاً من الصيغة السابقة التي كانت تشترط Trusted Device لكل جلسة غير إدارية بما فيها التاريخية غير النشطة.
+- اعتماد قيد اتساق حقول الاستبدال: `(replaced_by_device_name IS NULL AND replaced_at_utc IS NULL) OR (replaced_by_device_name IS NOT NULL AND replaced_at_utc IS NOT NULL)`.
+
+#### 3.2 `identity.trusted_devices`
+
+- Partial Unique `(user_id, device_uuid)` حيث `is_revoked = FALSE`.
+- Partial Unique `(user_id)` حيث `is_primary = TRUE AND is_revoked = FALSE`.
+- اعتماد Check اتساق `is_revoked` مع `revoked_at_utc`.
+- اعتماد Check منع اجتماع `is_primary = TRUE` و`is_revoked = TRUE`.
+- اعتماد Check `trust_expires_at_utc > trusted_at_utc`.
+- تبقى سجلات الأجهزة الملغاة محفوظة وفق قرار دورة الحياة؛ نقل Primary يتم ذرياً.
+
+#### 3.3 `identity.device_verification_challenges`
+
+- اعتماد Partial Unique Index على `(user_id, purpose, application_scope, device_uuid)` حيث `can_verify_otp = TRUE AND is_consumed = FALSE`.
+- اعتماد Checks: `failed_attempts >= 0` و`resend_count >= 0`؛ واتساق `is_consumed` مع `consumed_at_utc`؛ واتساق أوقات الإرسال الثلاثة بحيث تكون كلها NULL قبل أول إرسال ناجح أو كلها NOT NULL بعده؛ حصر `purpose` بالقيم الأربع المعتمدة؛ واتساق حقول السياق ومنع اجتماع `login_attempt_id` و`user_session_id`.
+- اعتماد فهارس الدعم على `(user_id, created_at_utc)`، وعلى `login_attempt_id` و`trusted_device_id` و`user_session_id` عند عدم NULL، وعلى `expires_at_utc`.
+- اعتماد `user_session_id` كـ `uuid NULL`، مطلوب وظيفياً فقط لـ `ChangePasswordVerification`، مع FK إلى `user_sessions.id` بسلوك `ON DELETE RESTRICT`.
+- تبقى أوقات `last_sent_at_utc` و`resend_available_at_utc` و`expires_at_utc` NULL قبل أول إرسال ناجح؛ لا تعمم حدود المحاولات والإرسال خارج الأغراض المحددة سابقاً.
+
+#### 3.4 `identity.device_otp_send_logs`
+
+- اعتماد حالات `Reserved` و`Succeeded` و`FailedReleased` حصراً.
+- `Reserved`: `reservation_expires_at_utc` NOT NULL و`completed_at_utc` NULL.
+- الحالتان النهائيتان: `reservation_expires_at_utc` NULL و`completed_at_utc` NOT NULL.
+- اعتماد FK من `challenge_id` إلى `device_verification_challenges.id` بسلوك `ON DELETE RESTRICT`؛ ويعدل بذلك تأجيل سلوك FK الوارد في ملحق المراجعة الشاملة السابق.
+- اعتماد فهارس `(phone_number_e164, purpose, sent_at_utc)`، والحجوزات المعلقة حسب الهاتف والغرض والحالة ووقت انتهاء الحجز (أو Partial Index لحالة Reserved)، و`(challenge_id, sent_at_utc)`.
+- تبقى مهلة الحجز 90 ثانية، وحدود الإرسال مقتصرة على الأغراض المحددة سابقاً.
+
+#### 3.5 `identity.restricted_access_records`
+
+- الإبقاء على Partial Unique Index على `(user_id, application_scope)` حيث `issuance_status IN ('Pending', 'Active')`.
+- اعتماد Checks لحصر قيم `issuance_status` و`support_review_status` بالقيم المعتمدة في تصميم الجدول.
+- اعتماد اتساق حالات الإصدار مع `issued_at_utc` و`expires_at_utc` و`credential_hash`، واتساق حالة مراجعة الدعم مع وقت التصعيد.
+- اعتماد الفهارس المساعدة للمستخدم والنطاق والحالة ووقت الانتهاء.
+- الإبقاء على FK الذاتي `replaces_record_id` بسلوك `ON DELETE RESTRICT`.
+
+### 4. حدود الاعتماد والتحقق قبل التنفيذ
+
+1. يغلق هذا الملحق G3-JDB-08 وG3-JDB-10 على مستوى قرارات التصميم. لا يعني ذلك أن EF Core Configuration أو ModelSnapshot أو SQL DDL أصبحت مطابقة أو جاهزة.
+2. لا ينفذ Backfill تخميني، ولا تنشأ أجهزة موثوقة مصطنعة للجلسات التاريخية.
+3. يجب قبل أي Migration مطابقة أنواع الأعمدة وNullability والقيود والفهارس مع `ApplicationIdentityDbContext` وملفات Configuration و`ApplicationIdentityDbContextModelSnapshot` وسلسلة Migrations القائمة.
+4. يجب فحص قاعدة PostgreSQL الفعلية والبيانات القديمة، وإثبات عدم وجود صفوف تخالف القيود قبل تطبيقها. المراجعة الحالية للمستودع لا تعادل اتصالاً بقاعدة PostgreSQL الحية أو فحص صفوفها.
+5. تظل ضوابط G3-JDB-13 سارية: سلسلة Identity واحدة متسقة، Migration ضمن DbContext المالك، Backup/Restore، وخطة Up/Down أو تراجع تشغيلي.
+6. لا DDL ولا Migration ولا تعديل كود أو قاعدة بيانات بموجب هذا الاعتماد.
+
+### 5. حالة الأسئلة والبوابة
+
+- `G3-JDB-08`: Approved — أعمدة الجلسات السبعة وحسم Nullability والاتساق، مع بقاء المطابقة التنفيذية وفحص البيانات القديمة قبل التنفيذ.
+- `G3-JDB-10`: Approved — القيود والفهارس التصميمية المحددة في هذا الملحق والقرارات السابقة.
+- `G3` تبقى `In Progress` حتى مطابقة خط الأساس الحي وSnapshot المرجعي وEF Core ModelSnapshot، وتقييم توافق البيانات القديمة، ومزامنة وثائق التصميم المملوكة لكل Feature. لا يُدعى إغلاق البوابة بمجرد إغلاق أسئلة التصميم.
+
+اعتماد مالك المنتج: 2026-12-08. لا يسمح هذا القرار بالتنفيذ.
