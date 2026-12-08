@@ -1,18 +1,13 @@
 # Hamoola Driver App (`hamoola_driver_app`)
 
-تطبيق السائق المستقل لمنصة **حمولة (Hamoola)** — `com.hamoola.driver`.
-يدعم نوعَي السائق التشغيليين (**Independent Driver** و**Company Driver**) داخل التطبيق نفسه.
+تطبيق Flutter مستقل قيد التأسيس. تم الإبقاء على ملفات تشغيل وبناء Android وiOS وإعدادات Flutter الأساسية فقط.
 
-## الخصائص المعمارية
-- نقطة الدخول: `lib/main.dart` و`lib/app.dart` (`HamoolaDriverApp`).
-- التوجيه المستقل: `lib/core/router/driver_router.dart` (`driverRouter`) مع `DriverMainShell` و`DriverBottomNavBar` المستقل تماماً.
-- قاعدة البيانات المستقلة: `lib/core/database/driver_database.dart` (`hamoola_driver.db`) مع جدول المسودات المشفرة `driver_drafts_local` (`DriverLocalDraftCache` و`DriverDraftMigrator`).
-- محفظة السائق المستقلة: `lib/features/wallet/` (`DriverWalletStore` و`DriverWalletScreen`).
+لا يحتوي هذا المشروع حاليًا على شاشات أو ميزات أو طبقات أعمال أو توجيه أو إدارة حالة أو تكاملات خارجية. ستتم إضافة هذه الأجزاء لاحقًا وفق القرارات المعتمدة للمشروع.
 
-## أوامر التشغيل والتحقق
+## التحقق والتشغيل
+
 ```bash
 flutter pub get
 dart analyze
 flutter test
-flutter build apk --debug
 ```
