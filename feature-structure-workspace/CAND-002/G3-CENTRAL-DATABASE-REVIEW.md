@@ -1827,3 +1827,66 @@ CHECK (
 - `G3` تبقى `In Progress` حتى مطابقة خط الأساس الحي وSnapshot المرجعي وEF Core ModelSnapshot، وتقييم توافق البيانات القديمة، ومزامنة وثائق التصميم المملوكة لكل Feature. لا يُدعى إغلاق البوابة بمجرد إغلاق أسئلة التصميم.
 
 اعتماد مالك المنتج: 2026-12-08. لا يسمح هذا القرار بالتنفيذ.
+
+---
+
+## 9. ملحق نتائج فحص Read-Only Baseline — 2026-12-09
+
+**الحالة:** فحص بنية Baseline اكتمل بنجاح؛ لا يعني إغلاق بوابة G3 أو السماح بالتنفيذ.
+
+### 9.1 نطاق الفحص ونتيجته
+
+تم تشغيل Workflow `.github/workflows/g3-database-readonly-audit.yml` على فرع `feature/shared/cand-002-login-sessions`. استُعيد ملف PostgreSQL custom-format dump إلى قاعدة مؤقتة معزولة باستخدام PostgreSQL 18، مع `--exit-on-error --no-owner --no-privileges`. لم يتصل الفحص بقاعدة المصدر، ولم ينفذ عليها DDL أو Migrations.
+
+نتائج التقرير:
+- المخططات الموجودة: `administration`, `identity`, `transport_resources`, `user_management`.
+- إجمالي الجداول في المخططات الأربعة: 68.
+- جداول مخطط `identity`: 17.
+- قيود مخطط Identity التي أظهرها التقرير: 129.
+- فهارس مخطط Identity التي أظهرها التقرير: 40.
+- استعادة الأرشيف وفحص بنيته: ناجحان.
+- قاعدة الفحص المؤقتة: حُذفت في نهاية التشغيل.
+
+### 9.2 مطابقة تصميم G3 مع Baseline
+
+أظهر الفحص أن Baseline ما زال يعكس بنية Identity السابقة، ولم يتضمن تغييرات G3 التصميمية التي لم تنفذ بعد:
+
+- جدول `identity.user_sessions` ما زال ببنية الأعمدة القديمة ذات الأربعة عشر عموداً؛ ولا تظهر فيه الأعمدة السبعة المعتمدة في G3-JDB-08.
+- الفهرس القديم `ix_user_sessions_user_id_active` ما زال موجوداً في Baseline؛ ولم تظهر إضافات الفهارس الجزئية الجديدة المعتمدة في G3-JDB-10.
+- لم تظهر الجداول التصميمية الجديدة: `trusted_devices`, `device_verification_challenges`, `device_otp_send_logs`, `restricted_access_records`.
+- لا يظهر العمود `user_session_id` في جدول تحديات الجهاز، لأن الجدول الجديد غير موجود في Baseline.
+
+**التصنيف:** هذه فروقات متوقعة بين Baseline السابق وتصميم G3 المعتمد الذي لم يدخل مرحلة التنفيذ؛ ولا تمثل وحدها تعارضاً مع قرارات G3.
+
+### 9.3 حدود ما يثبته الأرشيف
+
+- نسخة Baseline المستخدمة في هذا الفحص Schema-only؛ لذلك لا تصلح لإثبات حالة بيانات الجداول في قاعدة المصدر.
+- جدول `identity.__EFMigrationsHistory` ظهر في نسخة الفحص دون سجلات Migration. لا يجوز اعتبار ذلك دليلاً على أن Migrations التاريخية غير مطبقة على قاعدة المصدر؛ فنسخة Schema-only لا تحمل سجلات البيانات.
+- عدد سجلات `identity.user_sessions` في قاعدة الفحص المؤقتة كان صفراً؛ وهذا لا يثبت خلو قاعدة المصدر من الجلسات ولا يغني عن فحص البيانات القديمة.
+- سبق أن وثق جرد 2026-12-02 أربع Migrations مطبقة في Identity. يظل هذا دليلاً تاريخياً لذلك الجرد، ويجب التحقق من حالة القاعدة الحالية من مصدرها قبل التنفيذ.
+- أظهر التقرير بعض حقول Metadata في رأس التقرير فارغة (Branch وArchive SHA-1 وPostgreSQL server version). لا يبطل ذلك نجاح الاستعادة وفحص البنية، لكنه عيب في اكتمال التقرير ينبغي إصلاحه قبل اعتماد التقرير كقالب تدقيق نهائي.
+
+### 9.4 مطابقة EF Core
+
+المراجعة القراءة فقط لملفات الفرع أظهرت أن:
+- `ApplicationIdentityDbContext` لا يزال لا يعرّف الكيانات الجديدة المعتمدة في G3.
+- `UserSessionConfiguration` لا يزال يعكس بنية `user_sessions` القديمة.
+- `ApplicationIdentityDbContextModelSnapshot` لا يزال يعكس النموذج القديم والفهرس القديم.
+
+**التصنيف:** مواءمة EF Core مع تصميم G3 لم تكتمل، وهذا متوقع قبل بدء التنفيذ. يجب إنجازها ومراجعتها قبل إنشاء أي Migration، دون تعديل Snapshot يدوياً أو توليد Migration من Baseline غير مطابق.
+
+### 9.5 قرار المراجعة والإجراءات المتبقية
+
+اعتمد مالك المنتج نتائج مراجعة Baseline وتوثيقها بتاريخ 2026-12-09. وتبقى الإجراءات التالية مفتوحة قبل بوابة التنفيذ:
+
+1. إصلاح Workflow/التقرير لإظهار بيانات Metadata كاملة والتحقق من قيمة SHA المعروضة في التقرير.
+2. مطابقة سلسلة Migrations وحالة `__EFMigrationsHistory` مع قاعدة المصدر الحالية، وعدم الاعتماد على نسخة Schema-only لهذا الغرض.
+3. فحص بيانات قاعدة المصدر وخطة التوافق والتهيئة السابقة لإضافة الأعمدة والقيود والفهارس؛ لا Backfill تخميني ولا إنشاء Trusted Devices افتراضية للجلسات التاريخية.
+4. مواءمة `ApplicationIdentityDbContext` وConfigurations وModelSnapshot مع قرارات G3 المعتمدة ومراجعتها قبل إنشاء Migration.
+5. استكمال مزامنة وثائق التصميم المملوكة للميزات مع إبقاء هذا السجل مرجع المواءمة المشترك.
+
+**حالة بوابة G3 بعد هذا الملحق:**
+
+`In Progress — Read-only schema baseline audit completed; live migration-history verification, legacy-data compatibility assessment, EF Core alignment, and feature-owned design-document synchronization remain pending.`
+
+هذا الملحق يوثق نتائج الفحص فقط. لا ينشئ Migration، ولا يعدل قاعدة البيانات أو Backend أو EF Core، ولا يمنح إذناً ببدء التنفيذ.
