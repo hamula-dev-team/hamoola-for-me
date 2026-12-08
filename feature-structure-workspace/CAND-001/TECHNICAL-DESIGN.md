@@ -13,7 +13,7 @@
 
 ## الغرض من الوثيقة ونطاقها
 
-تحويل قرارات التحليل المعتمدة (`Q1.1`–`Q8.3`) وتصميم قاعدة البيانات المعتمد ([DATABASE-DESIGN.md](DATABASE-DESIGN.md) `v0.5.5`) إلى تصميم تقني وتكاملي متكامل بين موديولي `UserManagement` و`Identity` والتطبيقات الخمسة (`MainWeb`, `ShipperWeb`, `PartnerWeb`, `Mobile`, `WebShared`) وبيئة `Docker`، مع الفصل الصارم بين الوضع الحالي (`As-Is`) والتصميم المقترح (`To-Be`).
+تحويل قرارات التحليل المعتمدة (`Q1.1`–`Q8.3`) وتصميم قاعدة البيانات الحالي ([DATABASE-DESIGN.md](DATABASE-DESIGN.md) `v0.5.5`) إلى تصميم تقني وتكاملي متكامل بين موديولي `UserManagement` و`Identity` والتطبيقات الخمسة (`MainWeb`, `ShipperWeb`, `PartnerWeb`, `Mobile`, `WebShared`) وبيئة `Docker`، مع الفصل الصارم بين الوضع الحالي (`As-Is`) والتصميم المقترح (`To-Be`).
 
 - **يدخل في النطاق:** مسؤوليات الوحدات، الخدمات القائمة والمحدَّثة، تدفق التسجيل و`OTP` ونموذج الحجز الثلاثي، عقود `BuildingBlocks/Contracts/Identity`، مسارات HTTP API، حدود المعاملات والأقفال، معالجة الفشل الجزئي، الأمن والتشخيص، ومسؤوليات التطبيقات.
 - **يخرج عن النطاق:** تصميم شاشات وتفاصيل تجربة المستخدم (`UI-UX-DESIGN.md`)، آليات الجلسات وتجديد التوكن بعد الدخول (`CAND-002`)، ومسارات `KYC` (`CAND-005`)، وتنفيذ الكود أو إنشاء `Migrations`.
@@ -186,7 +186,7 @@ sequenceDiagram
        1. تُحدَّث الحجوزات المنتهية: `WHERE phone_number = @phoneE164 AND status = 'Reserved' AND reservation_expires_at_utc <= @nowUtc` إلى `FailedReleased` مع إرجاع قيم `sent_at_utc` الخاصة بها (`RETURNING sent_at_utc`).
        2. تُحدَّث التحديات المقابلة: `WHERE phone_number = @phoneE164 AND state = PendingDelivery (4) AND created_at_utc = ANY(@expiredSentAtUtcList) AND created_at_utc <= @nowUtc - INTERVAL '60 seconds'` إلى `DeliveryFailed = 6` (`IsConsumed = true, ConsumedAtUtc = @nowUtc`).
      - **عدم الالتباس مع المحاولات والتحديات السابقة:**
-       - جميع معاملات `Tx1` لنفس `phone_number` متسلسلة حصراً تحت `pg_advisory_xact_lock(IDN:OTP_PHONE, @phoneKeyHash)`، وتلتزم بختم `sent_at_utc` و`created_at_utc` بقيمة موحدة متزايدة زمنياً داخل `Tx1`؛ فلا يتطابق حجز منتهٍ مع تحدٍّ `PendingDelivery` سارٍ أحدث منه.
+       - جميع معاملات `Tx1` لنفس `phone_number` متسلسلة حصراً تحت `pg_advisory_xact_lock(@idnOtpPhoneLockKey64)`، وتلتزم بختم `sent_at_utc` و`created_at_utc` بقيمة موحدة متزايدة زمنياً داخل `Tx1`؛ فلا يتطابق حجز منتهٍ مع تحدٍّ `PendingDelivery` سارٍ أحدث منه.
        - قيد `state = PendingDelivery (4)` يضمن **عدم المساس إطلاقاً بأي تحدٍّ `Pending (0)` سابق صالح أو `Verified (3)`** للرقم نفسه.
 
 4. **حماية `Idempotency` بعد `Prepare` (دون إرسال `SMS` مكرر أو تأكيد قبل `Succeeded`):**
