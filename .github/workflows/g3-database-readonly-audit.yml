@@ -2,11 +2,6 @@ name: G3 Database Read-Only Audit
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/shared/cand-002-login-sessions
-    paths:
-      - .github/workflows/g3-database-readonly-audit.yml
 
 permissions:
   contents: read
