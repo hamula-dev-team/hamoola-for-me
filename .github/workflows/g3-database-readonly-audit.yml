@@ -2,6 +2,11 @@ name: G3 Database Read-Only Audit
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/shared/cand-002-login-sessions
+    paths:
+      - '.github/trigger.txt'
 
 permissions:
   contents: read
