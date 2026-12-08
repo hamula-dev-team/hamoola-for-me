@@ -1,0 +1,41 @@
+name: Web Apps Build Verification
+
+on:
+  push:
+    branches:
+      - feature/shared/cand-002-login-sessions
+    paths:
+      - 'AdminWeb/**'
+      - 'MainWeb/**'
+      - 'PartnerWeb/**'
+      - 'ShipperWeb/**'
+      - 'WebShared/**'
+      - '.github/workflows/web-apps-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-web-apps:
+    name: Build ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [AdminWeb, MainWeb, PartnerWeb, ShipperWeb]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      - name: Install locked dependencies
+        working-directory: ${{ matrix.app }}
+        run: npm ci
+      - name: Build
+        working-directory: ${{ matrix.app }}
+        run: npm run build
