@@ -9,8 +9,8 @@
 | الملف | المسؤولية | الحالة الفعلية |
 |---|---|---|
 | [الميزة.md](الميزة.md) | **المرجع الوظيفي الوحيد (`Q1.1`–`Q8.3`):** القواعد، الحالات العشر، الأدوار، ومعايير القبول | `Q1–Q8` معتمدة *(مسودة عمل خارج `features/`)* |
-| [DATABASE-DESIGN.md](DATABASE-DESIGN.md) | تصميم قاعدة بيانات `PostgreSQL` المشتركة والترحيلان المستقلان | `v0.4.0` — **`Approved`** |
-| [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) | تصميم `Backend` (`UserManagement` و`Identity`)، العقود، `OTP`، والأقفال | `v0.5.0` — `Draft — Ready for Final Owner Review` |
+| [DATABASE-DESIGN.md](DATABASE-DESIGN.md) | تصميم قاعدة بيانات `PostgreSQL` المشتركة والترحيلان المستقلان | `v0.5.5` — `Draft — Ready for Final Owner Review` |
+| [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) | تصميم `Backend` (`UserManagement` و`Identity`)، العقود، `OTP`، والأقفال | `v0.5.1` — `Draft — Ready for Final Owner Review` |
 | [IMPLEMENTATION-AND-TESTS.md](IMPLEMENTATION-AND-TESTS.md) | الاعتماديات وخطة التنفيذ والاختبارات الموحدة (`Backend`, `Web`, `Mobile`, `Cross-Platform`) | `Draft — Blocked Pending Design Approvals` |
 | [UI-UX-DESIGN.md](UI-UX-DESIGN.md) | مواصفات شاشات `CAND-001` وفصل مراجع الشاشات عن الشعارات | `Draft` |
 | [DESIGN-SYSTEMS/README.md](../DESIGN-SYSTEMS/README.md) | الفهرس المركزي لأنظمة التصميم الخمسة (`MOBILE` و`WEB`) | `Draft` |
