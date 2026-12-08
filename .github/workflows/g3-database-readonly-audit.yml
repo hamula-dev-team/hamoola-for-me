@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           test -s "$BASELINE_PATH"
           size="$(wc -c < "$BASELINE_PATH" | tr -d ' ')"
-          actual="$( (printf 'blob %s\\0' "$size"; cat "$BASELINE_PATH") | sha1sum | awk '{print $1}')"
+          actual="$( (printf 'blob %s\0' "$size"; cat "$BASELINE_PATH") | sha1sum | awk '{print $1}')"
           echo "SHA1=$actual"
           if [[ "$actual" != "$EXPECTED_GIT_BLOB_SHA1" ]]; then
             echo "::error::Baseline SHA-1 does not match the reviewed Git blob SHA."
@@ -86,7 +86,7 @@ jobs:
             echo "# G3 Database Read-Only Audit"
             echo
             echo "- Branch: `feature/shared/cand-002-login-sessions`"
-            echo "- Archive SHA-1: `$( (printf 'blob %s\\0' "$(wc -c < "$BASELINE_PATH" | tr -d ' ')"; cat "$BASELINE_PATH") | sha1sum | awk '{print $1}')`"
+            echo "- Archive SHA-1: `$( (printf 'blob %s\0' "$(wc -c < "$BASELINE_PATH" | tr -d ' ')"; cat "$BASELINE_PATH") | sha1sum | awk '{print $1}')`"
             echo "- PostgreSQL server: `$(psql -d g3_audit -Atc 'show server_version')`"
             echo "- Archive database label: recorded in archive TOC; not treated as target database."
             echo
