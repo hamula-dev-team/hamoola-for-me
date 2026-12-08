@@ -1,1 +1,3 @@
 Run G3 read-only database baseline audit.
+
+Run G3 audit with PostgreSQL 18; trigger commit c7dcda5.
