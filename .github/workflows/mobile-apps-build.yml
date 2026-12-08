@@ -1,0 +1,46 @@
+name: Mobile Apps Build Verification
+
+on:
+  push:
+    branches:
+      - feature/shared/cand-002-login-sessions
+    paths:
+      - 'DriverApp/**'
+      - 'ShipperApp/**'
+      - 'FlutterShared/**'
+      - '.github/workflows/mobile-apps-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-mobile-apps:
+    name: Build ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [DriverApp, ShipperApp]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - name: Get dependencies
+        working-directory: ${{ matrix.app }}
+        run: flutter pub get
+      - name: Analyze
+        working-directory: ${{ matrix.app }}
+        run: flutter analyze --no-fatal-infos
+      - name: Build Debug APK
+        working-directory: ${{ matrix.app }}
+        run: flutter build apk --debug
