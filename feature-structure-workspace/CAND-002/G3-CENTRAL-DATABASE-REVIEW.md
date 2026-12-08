@@ -1890,3 +1890,272 @@ CHECK (
 `In Progress — Read-only schema baseline audit completed; live migration-history verification, legacy-data compatibility assessment, EF Core alignment, and feature-owned design-document synchronization remain pending.`
 
 هذا الملحق يوثق نتائج الفحص فقط. لا ينشئ Migration، ولا يعدل قاعدة البيانات أو Backend أو EF Core، ولا يمنح إذناً ببدء التنفيذ.
+
+
+---
+
+# 10. حزمة مخرجات G3 النهائية — جرد وملكية وتصميم وتغييرات وMigration وأثر البيانات
+
+> **الغرض:** هذا القسم يحول قرارات G3-JDB-01..14 إلى مخرجات تسليم عملية موحدة. يقرأ مع سجل القرارات أعلاه، ولا يستبدله.  
+> **الحالة:** وثيقة التصميم والتخطيط مكتملة وفق الأدلة المتاحة؛ لا تعني أن خط الأساس الحي بتاريخ اليوم قد أعيد استخراجه، ولا أن EF Core أو قاعدة البيانات قد عُدّلا.  
+> **تاريخ إعداد الحزمة:** 2026-12-09.  
+> **مرجع As-Is الأساسي:** `database-schema-inventory-as-is.md` — قراءة READ ONLY بتاريخ 2026-12-02 23:45 (+03:00).  
+> **قيد الدقة:** أعداد الصفوف في ذلك الجرد تقديرية من PostgreSQL وليست إحصاءً دقيقاً. كما أن Artifact الخاص بـ G3 هو نسخة Baseline مستقلة مستعادة باسم `hamoola_dev_temp_empty`؛ لا يجوز اعتبار صفوفها أو Migration History فيها تمثيلاً مؤكداً للقاعدة الحية الحالية.
+
+## 10.1 المخرج الأول — جرد الجداول الحالية ذات الصلة (As-Is)
+
+### 10.1.1 نطاق الجرد ومصدره
+
+الجرد المرجعي يسجل 68 جدولاً إجمالاً في أربعة مخططات تطبيقية، إضافة إلى جداول تاريخ Migrations ضمن الإجمالي، وPostgreSQL 18.7. التوزيع المسجل: `identity` عدد 17، و`user_management` عدد 33، و`administration` عدد 10، و`transport_resources` عدد 8. لا توجد جداول تطبيقية في `public`.
+
+هذا الجرد لقطة تاريخية بتاريخ 2026-12-02، وليس تأكيداً لحالة القاعدة في 2026-12-09. وثيقة CAND-001 تشير كذلك إلى Snapshot DDL بتاريخ 2026-12-06؛ لا تدمج اللقطتان في خط أساس واحد قبل المطابقة.
+
+### 10.1.2 الجداول ذات الصلة المباشرة
+
+| الجدول الحالي | المالك | ما يثبته الجرد / الاستخدام | قرار G3 |
+|---|---|---|---|
+| `identity."AspNetUsers"` | Identity | حساب الدخول الأساسي | إعادة استخدام؛ لا ينشأ حساب بديل |
+| `identity.user_sessions` | Identity | جلسات حالية؛ 14 عموداً في Baseline الجرد، منها `device_id`, `device_name`, `is_active`, `is_administrative_session`, أوقات الانتهاء والإلغاء | Extend بالأعمدة السبعة المعتمدة في JDB-08 |
+| `identity.refresh_tokens` | Identity | رمز مجزأ، عائلة الرمز، تدوير، إبطال وانتهاء؛ FK قائم إلى الجلسة وUnique Index على `token_hash` | Reuse؛ لا ينشأ جدول بديل ولا يغير نطاق CAND-002 تصميم الرمز بلا قرار |
+| `identity.otp_challenges` | Identity | تحديات OTP الخاصة بالتسجيل المرتبطة بـ `registration_binding_id` | Reuse حصراً للتسجيل؛ لا يعاد توظيفه لتوثيق جهاز مستخدم قائم |
+| `identity.otp_send_logs` | Identity | سجل إرسال OTP الخاص بالتسجيل؛ جرد 2 ديسمبر يظهر أعمدة أساسية منها `phone_number` و`sent_at_utc` | تغييرات CAND-001 الخاصة به تبقى ضمن CAND-001؛ لا تخلط بسجل Device OTP |
+| `identity.phone_lockouts` | Identity | قفل مشترك على مستوى رقم الهاتف | Reuse وفق الغرض الأمني المشترك، مع إبقاء حدود الإرسال لكل Purpose مستقلة |
+| `identity.verification_proofs` | Identity | إثباتات التحقق المرتبطة بـ `registration_binding_id` | Reuse ضمن التسجيل؛ لا يدمج مع تحديات الجهاز |
+| `identity.provisioning_requests` | Identity | طلب إنشاء حساب Identity المرتبط بالتسجيل | Reuse؛ لا يمثل جلسة Login ولا ينشئ Refresh Token |
+| `user_management.registration_processes` | UserManagement | دورة التسجيل وحالة العملية والبيانات الأساسية | Reuse؛ ملكية CAND-001 فقط |
+| `user_management.registration_operations` | UserManagement | Idempotency وبيانات استمرار عملية التسجيل | Reuse؛ لا تنقل إلى Identity |
+| `user_management.user_profiles` | UserManagement | الملف البشري الأساسي وحالة التحقق | Reuse؛ لا تخزن فيه بيانات الجلسة أو أسرار الجهاز |
+
+### 10.1.3 فجوات مثبتة مقابل التصميم المستهدف
+
+- لا يظهر `identity.trusted_devices` في قائمة الجداول المرجعية المتاحة.
+- لا تظهر الجداول `identity.device_verification_challenges` و`identity.device_otp_send_logs` و`identity.restricted_access_records` في الجرد التاريخي.
+- `identity.user_sessions` لا يحتوي في الجرد على الأعمدة السبعة الجديدة.
+- `identity.refresh_tokens` موجود ولا يحتاج جدولاً موازياً.
+- وجود `device_id` في الجلسة لا يثبت وجود سجل جهاز موثوق أو تحقق خادمي من Device Secret.
+- لا نعتبر نتيجة Artifact المستعادة (التي أظهرت صفراً في user_sessions) إحصاءً لقاعدة البيانات الحية؛ هذه النتيجة تخص النسخة المستعادة فقط.
+
+## 10.2 المخرج الثاني — ملكية البيانات الحالية والمستهدفة
+
+### 10.2.1 قاعدة الملكية
+
+الملكية حسب Backend Module وDbContext وSchema، لا حسب تطبيق Flutter أو Web الذي يستهلك البيانات. يظل PostgreSQL مركزياً، وتتم مشاركة البيانات بين الموديولات عبر Contracts/Services. لا توجد Foreign Keys عابرة بين Identity وUserManagement، وفق قرار العزل المعماري AD-053.
+
+| مجموعة البيانات | Backend Module | DbContext | Schema | المالك الوظيفي |
+|---|---|---|---|---|
+| حسابات الدخول وكلمات المرور وحالة Identity | Identity | `ApplicationIdentityDbContext` | `identity` | Identity |
+| OTP التسجيل وإثبات التحقق وProvisioning | Identity | `ApplicationIdentityDbContext` | `identity` | Identity |
+| الجلسات وRefresh Tokens | Identity | `ApplicationIdentityDbContext` | `identity` | Identity |
+| الأجهزة الموثوقة وأسرارها المجزأة | Identity | `ApplicationIdentityDbContext` | `identity` | Identity |
+| تحديات توثيق الجهاز وسجل إرسالها | Identity | `ApplicationIdentityDbContext` | `identity` | Identity |
+| Restricted Access | Identity | `ApplicationIdentityDbContext` | `identity` | Identity |
+| عملية التسجيل وعمليات Idempotency الخاصة بها | UserManagement | `UserManagementDbContext` | `user_management` | UserManagement |
+| الملف البشري الأساسي | UserManagement | `UserManagementDbContext` | `user_management` | UserManagement |
+
+### 10.2.2 حدود التكامل
+
+1. `registration_binding_id` و`identity_user_id` وأي مرجع إلى بيانات UserManagement خارج Identity هي UUIDs/مراجع منطقية عبر العقد، وليست FK بين المخططين.
+2. Identity لا يقرأ جداول UserManagement مباشرة، وUserManagement لا يقرأ جداول Identity مباشرة؛ التكامل عبر واجهات الموديولات المعتمدة.
+3. لا توجد معاملة موزعة واحدة بين الموديولين. لكل موديول معاملة محلية، وتتم معالجة الفشل الجزئي والاستئناف والاستعلام عن الحالة عبر العقود وآليات Idempotency المقررة.
+4. اكتمال التسجيل لا ينشئ جلسة أو Refresh Token؛ تسجيل الدخول اللاحق عملية مستقلة تملكها CAND-002.
+
+## 10.3 المخرج الثالث — تصميم البيانات المقترح (To-Be)
+
+### 10.3.1 قرارات إعادة الاستخدام والتوسعة والإنشاء
+
+| الجدول/الكيان | القرار | المبرر |
+|---|---|---|
+| `identity."AspNetUsers"` | Reuse | الحساب القائم هو مصدر هوية الدخول |
+| `identity.user_sessions` | Extend | الاحتفاظ بالجدول وإضافة بيانات Scope/Channel/Trusted Device والعمر والاستبدال |
+| `identity.refresh_tokens` | Reuse | البنية الحالية تغطي ربط الرمز بالجلسة والتجزئة والتدوير؛ لا جدول بديل |
+| `identity.trusted_devices` | New | سجل مستقل لهوية الجهاز الموثوق والثقة والسر المجزأ والجهاز الرئيسي |
+| `identity.device_verification_challenges` | New | تحديات توثيق جهاز حساب قائم، منفصلة عن OTP التسجيل |
+| `identity.device_otp_send_logs` | New | سجل إرسال خاص بتحديات توثيق الجهاز، مستقل عن OTP التسجيل |
+| `identity.restricted_access_records` | New | دورة حياة اعتماد الوصول المقيد لحساب Suspended |
+| جداول CAND-001 في UserManagement وIdentity | Reuse/Extend وفق CAND-001 | لا تنقل ملكيتها ولا تكرر تصميمها في CAND-002 |
+
+### 10.3.2 توسعة `identity.user_sessions`
+
+تضاف الأعمدة السبعة التالية، مع بقاء الأعمدة الحالية دون حذف أو إعادة تسمية:
+
+| العمود | النوع المبدئي المعتمد | Nullability/قاعدة القيمة |
+|---|---|---|
+| `trusted_device_id` | `uuid` | NULL لـ AdminWeb؛ NOT NULL للجلسة الخارجية النشطة؛ NULL تاريخياً فقط إذا لم يكن الجهاز الموثوق قد أنشئ |
+| `application_scope` | `varchar(50)` | NOT NULL للجلسات الخارجية |
+| `client_channel` | `varchar(30)` | NOT NULL |
+| `max_session_expires_at_utc` | `timestamptz` | NULL لـ AdminWeb فقط؛ مطلوب للجلسات الخارجية |
+| `revoke_reason_code` | `varchar(64)` | NULL؛ يبقى `revoke_reason` النصي القديم |
+| `replaced_by_device_name` | `varchar(150)` | NULL |
+| `replaced_at_utc` | `timestamptz` | NULL؛ يجب أن يكون الحقلان الخاصان بالاستبدال معاً NULL أو معاً NOT NULL |
+
+لا يُخزن `DeviceSecretToken` الأصلي في `user_sessions`. تظل `device_id` و`device_name` و`revoke_reason` القديمة محفوظة للتوافق التاريخي. لا تفرض قيمة افتراضية تخمينية لـ `trusted_device_id` ولا تنشئ سجلات TrustedDevice وهمية للبيانات القديمة.
+
+### 10.3.3 الجداول الجديدة
+
+**أ. `identity.trusted_devices` — 19 عموداً مبدئياً**
+
+- الهوية والمالك: `id uuid PK`, `user_id uuid NOT NULL`, `device_uuid varchar(100) NOT NULL`.
+- حماية السر: `device_secret_token_hash bytea NOT NULL`, `previous_device_secret_token_hash bytea NULL`, `previous_secret_grace_until_utc timestamptz NULL`, `secret_key_version varchar(50) NOT NULL DEFAULT 'v1'`.
+- وصف الجهاز والسياق: `device_name varchar(150) NOT NULL`, `platform varchar(50) NOT NULL`, `client_channel varchar(30) NOT NULL`.
+- حالة الثقة: `is_primary boolean NOT NULL DEFAULT FALSE`, `trusted_at_utc timestamptz NOT NULL`, `trust_expires_at_utc timestamptz NOT NULL`, `last_active_at_utc timestamptz NOT NULL`, `is_revoked boolean NOT NULL DEFAULT FALSE`, `revoked_at_utc timestamptz NULL`, `revoke_reason varchar(100) NULL`.
+- التدقيق: `created_at_utc timestamptz NOT NULL`, `updated_at_utc timestamptz NOT NULL`.
+- `id` هو معرف سجل الجهاز الداخلي، و`device_uuid` هو معرف تثبيت العميل؛ لا يستخدم MAC Address كهوية جهاز. لا يخزن السر الأصلي، بل HMAC-SHA256 فقط.
+
+**ب. `identity.device_verification_challenges` — 23 عموداً مبدئياً**
+
+`id uuid PK`, `user_id uuid NOT NULL`, `login_attempt_id uuid NULL`, `trusted_device_id uuid NULL`, `device_uuid varchar(100) NULL`, `device_name varchar(150) NULL`, `platform varchar(50) NULL`, `client_channel varchar(30) NOT NULL`, `application_scope varchar(50) NOT NULL`, `purpose varchar(40) NOT NULL`, `phone_number_e164 varchar(20) NOT NULL`, `otp_digest bytea NOT NULL`, `hmac_key_version varchar(50) NOT NULL`, `can_verify_otp boolean NOT NULL DEFAULT FALSE`, `failed_attempts integer NOT NULL DEFAULT 0`, `resend_count integer NOT NULL DEFAULT 0`, `last_sent_at_utc timestamptz NOT NULL`, `resend_available_at_utc timestamptz NOT NULL`, `expires_at_utc timestamptz NOT NULL`, `is_consumed boolean NOT NULL DEFAULT FALSE`, `consumed_at_utc timestamptz NULL`, `proof_token_hash bytea NULL`, `proof_expires_at_utc timestamptz NULL`, `created_at_utc timestamptz NOT NULL`.
+
+أغراض التحدي المبدئية المعتمدة: `NewDeviceLogin`, `TrustExpiredRelogin`, `AccountRecoveryKeepPhone`, `ChangePasswordVerification`. هذا الجدول ليس بديلاً عن `identity.otp_challenges` الخاص بالتسجيل. تحدي الجهاز: صلاحية 5 دقائق، قفل التحدي الحالي بعد 5 محاولات خاطئة، إعادة الإرسال بعد 60 ثانية، وحد 3 عمليات إرسال خلال 15 دقيقة. لا تعمم هذه الحدود على OTP التسجيل أو AdminWeb. لا يخزن OTP الأصلي.
+
+**ج. `identity.restricted_access_records` — 22 عموداً مبدئياً**
+
+`id uuid PK`, `user_id uuid NOT NULL`, `issuance_attempt_id uuid NOT NULL`, `login_attempt_id uuid NOT NULL`, `trusted_device_id uuid NULL`, `device_uuid varchar(100) NOT NULL`, `device_name varchar(150) NULL`, `client_channel varchar(30) NOT NULL`, `application_scope varchar(50) NOT NULL`, `credential_hash bytea NULL`, `credential_key_version varchar(50) NULL`, `issuance_status varchar(30) NOT NULL`, `support_review_status varchar(30) NOT NULL DEFAULT 'NotRequired'`, `issuance_started_at_utc timestamptz NOT NULL`, `issued_at_utc timestamptz NULL`, `expires_at_utc timestamptz NULL`, `last_status_checked_at_utc timestamptz NULL`, `support_review_required_at_utc timestamptz NULL`, `replaces_record_id uuid NULL`, `replaced_at_utc timestamptz NULL`, `revoked_at_utc timestamptz NULL`, `revoke_reason_code varchar(64) NULL`, `created_at_utc timestamptz NOT NULL`, `updated_at_utc timestamptz NOT NULL`.
+
+الحالات المبدئية: `Pending`, `Active`, `Failed`, `Revoked`, `Expired`. تمثل Pending أيضاً النتيجة غير المحسومة ولا يجوز تحويلها افتراضياً إلى نجاح/فشل. مراجعة Support حالة مستقلة: `NotRequired`, `RequiresSupportReview`, `Resolved`. صلاحية الاعتماد 24 ساعة من الإصدار الناجح، لا تمدد بالنشاط. لا ينشئ الوصول المقيد من جهاز جديد TrustedDevice أو DeviceSecretToken دائماً، ولا يمثل جلسة تشغيلية، ولا يطبق على AdminWeb/Admin Scope.
+
+**د. `identity.device_otp_send_logs`**
+
+كيان مستقل لسجل إرسال OTP الخاص بتحديات توثيق الجهاز، وليس امتداداً لسجل OTP التسجيل. يجب أن يحفظ الربط بالتحدي، ونتيجة/توقيت الإرسال وحقول التسوية اللازمة وفق نموذج الإرسال المعتمد. العلاقة المعتمدة: `challenge_id` FK إلى `device_verification_challenges.id` مع `ON DELETE RESTRICT`. لا نضيف أعمدة أو حالات تسوية غير معتمدة في G3؛ التفاصيل التي لم يثبتها جدول الأعمدة في قرار G3 تبقى ضمن التصميم التفصيلي المرجعي ولا تستحدث هنا بالافتراض.
+
+### 10.3.4 العلاقات والقيود التصميمية
+
+- `trusted_devices.user_id -> AspNetUsers.Id` FK CASCADE.
+- `user_sessions.user_id -> AspNetUsers.Id` FK قائم CASCADE.
+- `user_sessions.trusted_device_id -> trusted_devices.id` FK RESTRICT؛ NULL لجلسات AdminWeb، وتطبق قواعد NULL التاريخية المحددة أعلاه.
+- `refresh_tokens.session_id -> user_sessions.id` FK قائم CASCADE.
+- `device_verification_challenges.user_id -> AspNetUsers.Id` FK CASCADE؛ و`trusted_device_id` FK اختياري RESTRICT.
+- `restricted_access_records.user_id -> AspNetUsers.Id` FK RESTRICT؛ و`trusted_device_id` FK اختياري RESTRICT؛ و`replaces_record_id` FK ذاتي RESTRICT.
+- `device_verification_challenges.user_session_id uuid NULL` يضاف فقط لربط غرض ChangePasswordVerification بجلسة محددة؛ FK إلى `user_sessions.id` ON DELETE RESTRICT.
+- `device_otp_send_logs.challenge_id` FK إلى التحدي ON DELETE RESTRICT.
+- `login_attempt_id` و`issuance_attempt_id` مراجع منطقية وليست FKs؛ لا ينشأ جدول Login Attempts بموجب هذا التصميم.
+- لا تنشأ FKs عابرة إلى UserManagement أو Administration.
+
+**الفهارس الجزئية المعتمدة مبدئياً:**
+
+| الجدول | الفهرس/القاعدة | الشرط |
+|---|---|---|
+| `user_sessions` | Unique `(user_id, application_scope)` | `is_active = TRUE AND is_administrative_session = FALSE` |
+| `trusted_devices` | Unique `(user_id, device_uuid)` | `is_revoked = FALSE` |
+| `trusted_devices` | Unique `(user_id)` | `is_primary = TRUE AND is_revoked = FALSE` |
+| `restricted_access_records` | Unique `(user_id, application_scope)` | `issuance_status IN ('Pending','Active')` |
+
+يستبدل الفهرس القديم `ix_user_sessions_user_id_active` بالفهرس الجزئي الجديد عند التنفيذ بعد فحصه. تبقى أسماء القيود والفهارس المقترحة في سجل JDB-10 بحاجة إلى مطابقة نهائية مع DDL وEF Core. لا ينفذ شيء في هذه المرحلة.
+
+## 10.4 المخرج الرابع — جدول التعديلات المطلوبة
+
+| # | العنصر | نوع التغيير | المالك | الاعتماد | أثره |
+|---:|---|---|---|---|---|
+| 1 | `identity.user_sessions` | إضافة 7 أعمدة | CAND-002 / Identity | تصميم JDB-08 | توسيع سجل الجلسة |
+| 2 | `identity.user_sessions` | تعديل/استبدال الفهرس النشط القديم بفهرس جزئي فريد | CAND-002 / Identity | JDB-10 | ضمان جلسة خارجية واحدة لكل Scope |
+| 3 | `identity.user_sessions` | إضافة FK إلى trusted_devices | CAND-002 / Identity | JDB-09 | ربط الجلسة بالجهاز مع RESTRICT |
+| 4 | `identity.trusted_devices` | إنشاء جدول | CAND-002 / Identity | JDB-07..10 | إدارة الثقة والجهاز الرئيسي |
+| 5 | `identity.device_verification_challenges` | إنشاء جدول مع إضافة `user_session_id` | CAND-002 / Identity | JDB-07..10 | توثيق الجهاز وتحقق تغيير كلمة المرور |
+| 6 | `identity.device_otp_send_logs` | إنشاء جدول | CAND-002 / Identity | JDB-07..10 | سجل مستقل لإرسال Device OTP |
+| 7 | `identity.restricted_access_records` | إنشاء جدول | CAND-002 / Identity | JDB-07..10 | حفظ دورة حياة Restricted Access |
+| 8 | `identity.refresh_tokens` | لا تغيير بنيوي مقرر حالياً | Identity | إعادة استخدام | إبقاء دورة Refresh الحالية وتوسيعها فقط بقرار لاحق |
+| 9 | جداول التسجيل في Identity/UserManagement | لا تغيير ضمن CAND-002 | CAND-001 | تصميم CAND-001 | منع تكرار/تعارض تغييرات التسجيل |
+| 10 | EF Core Identity Model/Snapshot | إضافة/تعديل Entities وConfigurations وIndexes/FKs | Identity | بعد اعتماد DDL النهائي | مطابقة النموذج مع قاعدة البيانات |
+| 11 | `UserManagementDbContext` | لا تغيير بسبب CAND-002 | UserManagement | حدود الملكية | لا نقل للبيانات أو العلاقات |
+
+## 10.5 المخرج الخامس — خطة Migration
+
+### 10.5.1 استراتيجية السلاسل
+
+1. تظل تغييرات CAND-001 في DbContext المالك لكل جدول؛ تغييرات UserManagement في `UserManagementDbContext` وسلسلتها، وتغييرات Identity في `ApplicationIdentityDbContext`.
+2. CAND-002 Identity Migration تدخل في سلسلة Identity نفسها وبترتيب متسق مع Identity Migrations الخاصة بـ CAND-001؛ لا تنشأ سلسلة أو ModelSnapshot موازية.
+3. قبل إنشاء Migration: استخراج Read Only جديد للقاعدة المستهدفة، فحص `__EFMigrationsHistory`، ومقارنة ModelSnapshot وEntity Configurations وDDL الفعلي.
+4. لا ينشأ Migration نهائي قبل حسم كل اختلاف في Nullability/constraints/indexes وحقول الجداول الجديدة ومطابقة قرار JDB-08/JDB-10.
+
+### 10.5.2 ترتيب التنفيذ المقترح (خطة لا تنفيذ)
+
+| المرحلة | الإجراء | شرط الانتقال |
+|---|---|---|
+| M0 | Backup موثق وقابل للاستعادة + Read-only preflight + إحصاء دقيق للبيانات المتعارضة | نجاح الاستعادة ووضوح خط الأساس |
+| M1 | إضافة الجداول الجديدة أولاً: trusted_devices، device_verification_challenges، device_otp_send_logs، restricted_access_records | إنشاء الجداول والقيود الداخلية دون فرض روابط على بيانات قديمة |
+| M2 | إضافة أعمدة user_sessions الجديدة Nullable حيث تتطلب التهيئة التدريجية | نجاح التحقق من الأعمدة وغياب كسر للقراءة/الكتابة القديمة |
+| M3 | إضافة FK والفهارس غير المتعارضة، بعد فحص البيانات وتنظيف أي مخالفة مثبتة | نجاح فحوص FK وUnique |
+| M4 | نشر Backend متوافق مع القراءة القديمة والجديدة عند اعتماد خطة النشر المرحلي | اختبارات توافق وRollback |
+| M5 | تفعيل كتابة الحقول الجديدة للجلسات والأجهزة والتحديات والوصول المقيد | اختبارات تكامل وتزامن على PostgreSQL حقيقي |
+| M6 | فرض القيود النهائية وNOT NULL المشروطة بسياق الجلسة الخارجية، واستبدال الفهرس القديم | لا صفوف مخالفة، ونجاح جميع اختبارات القبول |
+| M7 | التحقق النهائي من Migration History وSchema وModelSnapshot والبيانات | تقرير تحقق موقع وموافقة مالك المنتج |
+
+### 10.5.3 قواعد التنفيذ والتراجع
+
+- لا يتم `DROP` لعمود أو جدول قديم في هذه الحزمة.
+- لا يملأ `trusted_device_id` افتراضياً بمعرف وهمي أو جهاز مستنتج.
+- يسبق إضافة FK/Unique استعلام كشف الصفوف المخالفة ومعالجتها بقرار واضح.
+- أي Migration ذات خطوة غير قابلة للعكس تحتاج Backup وخطة استعادة، ولا تستخدم Down Migration مدمرة كبديل عن Restore.
+- لا تجرى مكالمات SMS أو أي خدمة خارجية داخل معاملة قاعدة بيانات مفتوحة.
+- تنفذ Migrations لكل DbContext في سلسلة المالك، وبترتيب يمنع اعتماد FK قبل وجود الجدول المرجعي.
+- لا تنفذ الخطة تلقائياً ولا تعني الموافقة على التصميم موافقة على تطبيقها في بيئة بعينها.
+
+## 10.6 المخرج السادس — أثر التغييرات على البيانات القديمة
+
+### 10.6.1 `identity.user_sessions`
+
+| البيانات القديمة | الأثر | المعالجة |
+|---|---|---|
+| `device_id` و`device_name` | تبقيان كما هما؛ لا يثبتان وحدهما هوية TrustedDevice | عدم تحويل `device_id` إلى `device_uuid` أو سجل جهاز موثوق دون دليل موثوق |
+| جلسات AdminWeb | لا تتطلب TrustedDevice ولا External Application Scope | `trusted_device_id = NULL`؛ تطبيق استثناء AdminWeb |
+| جلسات خارجية نشطة قديمة | تحتاج Scope/Channel وربط جهاز قبل فرض NOT NULL | لا تملأ تلقائياً؛ تحدد أهلية كل صف بفحص موثق، أو تنتهي/تسوى وفق قرار تشغيلي قبل فرض القيد |
+| جلسات خارجية غير نشطة تاريخية | قد لا يكون لها سجل TrustedDevice | يسمح `trusted_device_id = NULL` وفق الاستثناء التاريخي المعتمد |
+| `revoke_reason` النصي | يبقى محفوظاً | لا يحول آلياً إلى `revoke_reason_code` إلا عبر قاموس تحويل معتمد؛ وإلا يبقى الرمز NULL |
+| بيانات الاستبدال | قد لا يوجد لها اسم/وقت بديل | يبقى الحقلان NULL؛ لا تستنتج اسم الجهاز البديل أو وقت الاستبدال |
+
+### 10.6.2 `identity.refresh_tokens`
+
+- تبقى سجلات الرموز مرتبطة بالجلسات عبر FK القائم.
+- لا يعاد توليد Token Hash أو Token Family ولا تعديل حالة الإبطال/التدوير ضمن G3.
+- أي تنظيف أو حذف لسجلات الرموز القديمة يخضع لسياسة الاحتفاظ المعتمدة في الموديول، ولا تستحدث مدة احتفاظ هنا.
+
+### 10.6.3 الجداول الجديدة
+
+- تبدأ جداول Trusted Devices وDevice Challenges وDevice OTP Logs وRestricted Access فارغة عند الإنشاء؛ لا توجد عملية Backfill تاريخية معتمدة لها.
+- لا تنشأ TrustedDevice لكل قيمة قديمة في `user_sessions.device_id`؛ لا يمكن إثبات امتلاك سر الجهاز أو صحة الثقة التاريخية من هذا الحقل وحده.
+- لا تنشأ تحديات جهاز أو سجلات إرسال أو Restricted Access تاريخية من سجلات OTP التسجيل أو من بيانات جلسات قديمة.
+- لا تنشأ بيانات اعتماد Restricted Access للمستخدمين المعلقين بأثر رجعي؛ الاعتماد ينشأ عند محاولة دخول صحيحة وفق التدفق الوظيفي.
+
+### 10.6.4 بيانات CAND-001
+
+- لا تعدل جداول `registration_processes` أو `registration_operations` أو `user_profiles` بموجب Migration CAND-002.
+- تغييرات `otp_send_logs` أو `otp_challenges` أو غيرها التي تخص CAND-001 تظل ضمن وثيقة CAND-001 وسلسلتها.
+- لا تنفذ إعادة تصنيف تلقائية لقيم `account_type` أو `profile_type` في هذه الحزمة. وثيقة CAND-001 نفسها سجلت حالات توافق بيانات قديمة تحتاج Precheck وقرار تحويل/استثناء خاصاً بها؛ لا تُضمّن هذه المعالجة في CAND-002.
+- لا تنقل `identity_user_id` أو `registration_binding_id` بين الموديولين ولا تنشئ FK عابراً للمخططات.
+
+### 10.6.5 فحوص ما قبل Migration المطلوبة
+
+1. العدد الدقيق للجلسات حسب Active/Inactive وAdmin/External وScope ووجود DeviceId.
+2. الجلسات الخارجية النشطة التي لا يمكن ربطها بجهاز موثوق وفق دليل موثق.
+3. تعارضات الجلسات النشطة المتعددة لكل `(user_id, application_scope)` قبل إنشاء Unique Index.
+4. سجلات الأجهزة المرشحة المكررة لكل `(user_id, device_uuid)`، وسجلات Primary المتعددة لكل مستخدم.
+5. صلاحية FKs المقترحة وعدم وجود سجلات يتيمة في المراجع الداخلية.
+6. حالات `restricted_access_records` المتزامنة Pending/Active عند الترحيل (يتوقع أن يكون الجدول جديداً وفارغاً).
+7. حالة `__EFMigrationsHistory` الفعلية ومطابقتها مع Identity ModelSnapshot وCAND-001 Migrations.
+8. نسخة احتياطية واختبار Restore قبل أي تغيير.
+
+## 10.7 حدود الحزمة والمسائل المحالة
+
+هذه الحزمة تكتمل على مستوى مخرجات G3 الستة بوصفها تصميم As-Is/To-Be وخطة تغييرات وترحيل وأثر بيانات. لا تدعي حسم العناصر التالية التي بقيت مؤجلة صراحةً في سجل القرارات:
+
+- Idempotency النهائي لإعادة Login بعد فقد الاستجابة.
+- عقد استرجاع نتيجة Refresh عند فقد الاستجابة.
+- تسوية إرسال SMS ذي النتيجة المجهولة أو النجاح المتأخر.
+- تسوية اعتماد Restricted Access الخارجي لمحاولة خاسرة.
+- API Contracts وHTTP Status/Error Codes وBackground Workers/Outbox.
+- مدد الاحتفاظ/الأرشفة النهائية حيث لم يعتمد قرار محدد بعد.
+- مطابقة DDL الحي بتاريخ التنفيذ مع EF Core ModelSnapshot وMigration History.
+
+هذه إحالات محددة إلى المراحل والقرارات المالكة، ولا تسمح بإنشاء أعمدة أو جداول إضافية أو اختراع آليات تخزين لحلها.
+
+## 10.8 قائمة تحقق مخرجات G3
+
+| المخرج المطلوب | موضع التوثيق | النتيجة |
+|---|---|---|
+| 1. جرد الجداول الحالية ذات الصلة | 10.1 | مكتمل وفق Snapshot 2026-12-02 مع قيد حداثة واضح |
+| 2. الملكية الحالية للبيانات | 10.2 | مكتمل حسب Module/DbContext/Schema |
+| 3. تصميم البيانات المقترح | 10.3 | مكتمل وفق القرارات المعتمدة JDB-07..10 |
+| 4. جدول التعديلات المطلوبة | 10.4 | مكتمل |
+| 5. خطة Migration | 10.5 | مكتمل كخطة غير منفذة |
+| 6. أثر التغييرات على البيانات القديمة | 10.6 | مكتمل مع منع Backfill التخمين |
+
+**حالة التسليم:** `G3 Deliverables Prepared — Design Package Ready for Owner Review`. تبقى إعادة استخراج خط الأساس الحي ومطابقته شرطاً قبل إنشاء Migration أو تعديل EF Core أو قاعدة البيانات؛ ولا تعتبر هذه الحزمة تصريحاً بالتنفيذ.
