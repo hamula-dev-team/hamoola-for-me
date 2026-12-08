@@ -1,0 +1,155 @@
+name: G3 Database Read-Only Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g3-database-readonly-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Restore and inspect isolated baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: github.ref == 'refs/heads/feature/shared/cand-002-login-sessions'
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: audit
+          POSTGRES_PASSWORD: audit_local_only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U audit -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: audit
+      PGPASSWORD: audit_local_only
+      PGDATABASE: postgres
+      BASELINE_PATH: feature-structure-workspace/CAND-002/G3-DB-READONLY-BASELINE/hamoola_dev_schema_baseline.dump
+      EXPECTED_SHA256: 41da4428699d110bccd1f6f218949a774ae90f4e
+
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/shared/cand-002-login-sessions
+          persist-credentials: false
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Verify archive integrity and inspect TOC
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$BASELINE_PATH"
+          actual="$(sha1sum "$BASELINE_PATH" | awk '{print $1}')"
+          echo "SHA1=$actual"
+          if [[ "$actual" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::Baseline SHA-1 does not match the reviewed Git blob SHA."
+            exit 1
+          fi
+          file "$BASELINE_PATH"
+          pg_restore --list "$BASELINE_PATH" > archive-toc.txt
+          echo "TOC entries: $(grep -c '^[0-9]' archive-toc.txt || true)"
+          head -n 35 archive-toc.txt
+
+      - name: Restore into disposable PostgreSQL database
+        run: |
+          set -euo pipefail
+          createdb g3_audit
+          pg_restore --exit-on-error --no-owner --no-privileges --dbname=g3_audit "$BASELINE_PATH"
+
+      - name: Produce read-only audit report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit-output
+          {
+            echo "# G3 Database Read-Only Audit"
+            echo
+            echo "- Branch: `feature/shared/cand-002-login-sessions`"
+            echo "- Archive SHA-1: `$(sha1sum "$BASELINE_PATH" | awk '{print $1}')`"
+            echo "- PostgreSQL server: `$(psql -d g3_audit -Atc 'show server_version')`"
+            echo "- Archive database label: recorded in archive TOC; not treated as target database."
+            echo
+            echo "## Restore and archive"
+            echo
+            echo "- Restore completed successfully."
+            echo "- TOC entries: $(grep -c '^[0-9]' archive-toc.txt || true)"
+            echo
+            echo "## Schemas and table counts"
+            echo
+            psql -d g3_audit -P pager=off -c "SELECT n.nspname AS schema, count(*) FILTER (WHERE c.relkind IN ('r','p')) AS tables FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') GROUP BY n.nspname ORDER BY n.nspname;"
+            echo
+            echo "## Identity columns"
+            echo
+            psql -d g3_audit -P pager=off -c "SELECT table_name, ordinal_position, column_name, data_type, udt_name, is_nullable, column_default FROM information_schema.columns WHERE table_schema='identity' ORDER BY table_name, ordinal_position;"
+            echo
+            echo "## Identity constraints"
+            echo
+            psql -d g3_audit -P pager=off -c "SELECT tc.table_name, tc.constraint_name, tc.constraint_type, kcu.column_name, ccu.table_name AS foreign_table, ccu.column_name AS foreign_column, rc.delete_rule FROM information_schema.table_constraints tc LEFT JOIN information_schema.key_column_usage kcu ON tc.constraint_schema=kcu.constraint_schema AND tc.constraint_name=kcu.constraint_name AND tc.table_name=kcu.table_name LEFT JOIN information_schema.constraint_column_usage ccu ON tc.constraint_schema=ccu.constraint_schema AND tc.constraint_name=ccu.constraint_name LEFT JOIN information_schema.referential_constraints rc ON tc.constraint_schema=rc.constraint_schema AND tc.constraint_name=rc.constraint_name WHERE tc.constraint_schema='identity' ORDER BY tc.table_name, tc.constraint_name, kcu.ordinal_position;"
+            echo
+            echo "## Identity indexes"
+            echo
+            psql -d g3_audit -P pager=off -c "SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes WHERE schemaname='identity' ORDER BY tablename, indexname;"
+            echo
+            echo "## EF migration history"
+            echo
+            if psql -d g3_audit -Atc "SELECT to_regclass('identity.\"__EFMigrationsHistory\"') IS NOT NULL" | grep -qx t; then
+              psql -d g3_audit -P pager=off -c 'SELECT * FROM identity."__EFMigrationsHistory" ORDER BY "MigrationId";'
+            elif psql -d g3_audit -Atc "SELECT to_regclass('public.\"__EFMigrationsHistory\"') IS NOT NULL" | grep -qx t; then
+              psql -d g3_audit -P pager=off -c 'SELECT * FROM public."__EFMigrationsHistory" ORDER BY "MigrationId";'
+            else
+              echo "No EF migration history table found in identity or public schema."
+            fi
+            echo
+            echo "## user_sessions shape and aggregate compatibility"
+            echo
+            psql -d g3_audit -P pager=off -c "SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema='identity' AND table_name='user_sessions' ORDER BY ordinal_position;"
+            if psql -d g3_audit -Atc "SELECT to_regclass('identity.user_sessions') IS NOT NULL" | grep -qx t; then
+              psql -d g3_audit -P pager=off -c "SELECT count(*) AS total_sessions, count(*) FILTER (WHERE is_active) AS active_sessions, count(*) FILTER (WHERE NOT is_active) AS inactive_sessions, count(*) FILTER (WHERE is_administrative_session) AS administrative_sessions, count(*) FILTER (WHERE NOT is_administrative_session) AS external_sessions, count(*) FILTER (WHERE expires_at_utc IS NULL) AS null_expiry, count(*) FILTER (WHERE device_id IS NULL) AS null_legacy_device_id FROM identity.user_sessions;"
+              psql -d g3_audit -P pager=off -c "WITH required(column_name) AS (VALUES ('trusted_device_id'),('application_scope'),('client_channel'),('max_session_expires_at_utc'),('revoke_reason_code'),('replaced_by_device_name'),('replaced_at_utc')) SELECT r.column_name, (c.column_name IS NOT NULL) AS exists_in_baseline, c.data_type, c.is_nullable FROM required r LEFT JOIN information_schema.columns c ON c.table_schema='identity' AND c.table_name='user_sessions' AND c.column_name=r.column_name ORDER BY r.column_name;"
+              psql -d g3_audit -P pager=off -c "SELECT count(*) AS rows_with_trusted_device_id FROM identity.user_sessions WHERE to_jsonb(user_sessions) ? 'trusted_device_id' AND NULLIF(to_jsonb(user_sessions)->>'trusted_device_id','') IS NOT NULL;"
+            else
+              echo "identity.user_sessions was not found."
+            fi
+            echo
+            echo "## Restore archive TOC excerpt"
+            echo
+            echo 'See attached archive-toc.txt for the complete table of contents.'
+          } > audit-output/G3-DATABASE-AUDIT.md
+
+          cp archive-toc.txt audit-output/archive-toc.txt
+          # Capture machine-readable schema metadata without exporting test row contents.
+          psql -d g3_audit --csv -c "SELECT table_name, ordinal_position, column_name, data_type, udt_name, is_nullable, column_default FROM information_schema.columns WHERE table_schema='identity' ORDER BY table_name, ordinal_position" > audit-output/identity-columns.csv
+          psql -d g3_audit --csv -c "SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes WHERE schemaname='identity' ORDER BY tablename, indexname" > audit-output/identity-indexes.csv
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: g3-database-readonly-audit
+          path: audit-output/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Cleanup disposable database
+        if: always()
+        run: |
+          dropdb --if-exists g3_audit || true
