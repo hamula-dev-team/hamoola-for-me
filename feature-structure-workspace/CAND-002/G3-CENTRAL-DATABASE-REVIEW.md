@@ -556,6 +556,54 @@
 - فحص التكرار والتعارض مع القيود والفهارس القائمة.
 - **المخرج:** Constraint & Index Register يوضح الاسم والجدول والحقول والسبب.
 
+#### القرارات المعتمدة جزئياً في G3-JDB-10 — 2026-12-08
+
+اعتمد مالك المنتج القواعد التالية بعد مراجعة التصميم المرجعي `docs/architecture/decisions/trusted-devices-and-sessions-design.md` ومقارنتها بنطاق CAND-002. هذا اعتماد لقواعد التصميم والفهارس/القيود المقترحة، وليس اعتماداً لـ DDL نهائي أو إذناً بالتنفيذ.
+
+**أولاً: الجلسات النشطة — `identity.user_sessions`**
+
+| الاسم المقترح | النوع | الجدول والحقول | Predicate / القاعدة | الغرض |
+|---|---|---|---|---|
+| `ux_user_sessions_user_application_scope_single_active_external` | Partial Unique Index | `(user_id, application_scope)` | `is_active = TRUE AND is_administrative_session = FALSE` | جلسة خارجية نشطة واحدة للمستخدم داخل كل Application Scope؛ تستثنى جلسات AdminWeb، وتبقى الجلسات في Scopes مختلفة قابلة للتعايش. |
+
+- وافق مالك المنتج على إسقاط/استبدال الفهرس القديم غير الفريد `ix_user_sessions_user_id_active` عند التنفيذ بعد فحصه، وليس خلال G3.
+- تعريف النطاقات المرجعي في AD-052: `Web Scope` مشترك لبوابات MainWeb وShipperWeb وPartnerWeb، و`Mobile Scope` مستقل، و`Admin Scope` معزول. يجب الحفاظ على الفرق بين `Application Scope` و`ClientChannel`.
+- يظل ضمان أن `application_scope` غير فارغ للجلسات الخارجية جزءاً من مطابقة Nullability/قيود الأعمدة النهائية؛ لا يسمح للفهرس وحده أن يكون بديلاً عن هذا الضمان.
+
+**ثانياً: فرادة الأجهزة الموثوقة والجهاز الرئيسي — `identity.trusted_devices`**
+
+| الاسم المقترح | النوع | الجدول والحقول | Predicate / القاعدة | الغرض |
+|---|---|---|---|---|
+| `ux_trusted_devices_user_device_uuid_active` | Partial Unique Index | `(user_id, device_uuid)` | `is_revoked = FALSE` | منع تكرار الجهاز نفسه كسجل موثوق نشط للحساب؛ يسمح بسجل جديد بعد إلغاء الثقة السابقة. |
+| `ux_trusted_devices_user_single_primary` | Partial Unique Index | `(user_id)` | `is_primary = TRUE AND is_revoked = FALSE` | ضمان جهاز رئيسي موثوق واحد على الأكثر لكل حساب. |
+
+- لا يحذف سجل الجهاز عند إلغاء الثقة؛ يبقى التاريخ محفوظاً.
+- نقل صفة الجهاز الرئيسي يجب أن يتم ذرياً، بإزالة الصفة عن الجهاز الحالي قبل منحها للجهاز الهدف ضمن العملية نفسها، بما يتوافق مع الفهرس الفريد الجزئي.
+
+**ثالثاً: سجل الوصول المقيّد — `identity.restricted_access_records`**
+
+| الاسم المقترح | النوع | الجدول والحقول | Predicate / القاعدة | الغرض |
+|---|---|---|---|---|
+| `ux_restricted_access_records_user_application_scope_active` | Partial Unique Index | `(user_id, application_scope)` | `issuance_status IN ('Pending', 'Active')` | منع أكثر من سجل وصول مقيّد معلّق أو فعّال للمستخدم داخل Application Scope نفسه. |
+
+- حالة `Pending` تشمل نتيجة الإصدار غير المحسومة (Pending / Unknown)؛ لا تُعامل النتيجة المجهولة كنجاح أو فشل.
+- الحالات النهائية `Failed` و`Revoked` و`Expired` لا تدخل في هذا الفهرس.
+- لا يبدأ إصدار بديل قبل التحقق من نتيجة محاولة الإصدار السابقة؛ ويظل الاعتماد السابق محفوظاً حتى يثبت نجاح البديل وفق قواعد G2.
+
+**رابعاً: اتساق بيانات الأجهزة الموثوقة — Check Constraints**
+
+| الاسم المقترح | الجدول | شرط السلامة |
+|---|---|---|
+| `chk_trusted_devices_revocation_consistency` | `identity.trusted_devices` | `(is_revoked = FALSE AND revoked_at_utc IS NULL) OR (is_revoked = TRUE AND revoked_at_utc IS NOT NULL)` |
+| `chk_trusted_devices_primary_not_revoked` | `identity.trusted_devices` | `NOT (is_primary = TRUE AND is_revoked = TRUE)` |
+| `chk_trusted_devices_trust_window` | `identity.trusted_devices` | `trust_expires_at_utc > trusted_at_utc` |
+
+**حدود الاعتماد الحالي**
+
+- ما سبق هو سجل قرارات معتمدة ضمن G3-JDB-10، لكنه لا يغلق السؤال؛ ما زالت بقية القيود والفهارس، ومطابقة الجداول والبيانات القديمة، وقيود الجلسات الأخرى، والتفاصيل الفيزيائية بحاجة إلى مراجعة.
+- لم تعتمد بعد قيود `device_verification_challenges` أو `restricted_access_records` الأخرى، ولا أسماء جميع الفهارس الداعمة أو ترتيب إنشائها.
+- لم يُعتمد DDL نهائي، ولم يُنفذ أي تعديل على PostgreSQL أو EF Core أو Migrations أو Backend.
+
 ### G3-JDB-11 — ما قواعد الحفظ والتعديل والحذف؟
 
 - تحديد متى ينشأ السجل، ومتى يتغير، وما الذي لا يجوز تعديله بعد الإنشاء.
@@ -612,7 +660,7 @@
 | G3-JDB-07 | الحاجة إلى جداول جديدة | Approved | اعتماد ثلاثة كيانات منطقية مستقلة مرشحة لثلاثة جداول: الأجهزة الموثوقة، وتحديات توثيق الجهاز، وسجلات الوصول المقيّد؛ الأسماء مؤقتة والتصميم الفيزيائي مؤجل | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-08 | الأعمدة والتعديلات | Partially Approved | اعتماد سبعة أعمدة وظيفية مبدئياً في `identity.user_sessions`، واعتماد تصميم الأعمدة المبدئي الكامل في `trusted_devices` (19) و`device_verification_challenges` (23) و`restricted_access_records` (24) من حيث الأنواع والإلزامية والقيم الافتراضية؛ استكمال تفاصيل أعمدة الجلسات والعلاقات والقيود والفهارس ما زال مفتوحاً | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-09 | العلاقات والمفاتيح الأجنبية | Approved | اعتماد علاقات FK داخل Identity، والعلاقات المنطقية العابرة للموديولات، وCardinality وسلوك CASCADE/RESTRICT كما في قرار G3-JDB-09؛ تبقى أسماء القيود والفهارس والتفاصيل التنفيذية مؤجلة | موافقة مالك المنتج — 2026-12-08 |
-| G3-JDB-10 | القيود والفهارس | Open | — | — |
+| G3-JDB-10 | القيود والفهارس | Partially Approved | اعتماد فهرس الجلسة النشطة الواحدة لكل Application Scope، وفهرسي فرادة الأجهزة الموثوقة والجهاز الرئيسي، وفهرس الوصول المقيّد النشط، وثلاثة Check Constraints للأجهزة الموثوقة؛ بقية القيود والفهارس والمطابقة الفيزيائية مفتوحة | موافقة مالك المنتج — 2026-12-08 |
 | G3-JDB-11 | دورة حياة البيانات | Open | — | — |
 | G3-JDB-12 | التزامن والمعاملات | Open | — | — |
 | G3-JDB-13 | خطة Migrations | Open | — | — |
@@ -669,9 +717,9 @@
 
 ### حالة البوابة
 
-`In Progress — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved; G3-JDB-09 Approved; remaining user_sessions column design, constraints/indexes, data lifecycle, concurrency, migrations, and integrity review pending`
+`In Progress — G3-JDB-01 through G3-JDB-07 Approved; G3-JDB-08 Partially Approved; G3-JDB-09 Approved; G3-JDB-10 Partially Approved; remaining user_sessions column design, constraints/indexes, data lifecycle, concurrency, migrations, and integrity review pending`
 
-اعتمد مالك المنتج الأسئلة `G3-JDB-01` إلى `G3-JDB-07`، واعتمد جزئياً `G3-JDB-08` وفق نطاقه الموثق. كما اعتمد `G3-JDB-09` خريطة العلاقات وCardinality والمفاتيح الأجنبية وسلوك الحذف/التقييد، مع بقاء أسماء القيود والفهارس والتفاصيل التنفيذية والبيانات القديمة مفتوحة للأسئلة اللاحقة. تظل تفاصيل أعمدة `user_sessions` النهائية والقيود والفهارس ودورة الحياة والتزامن وخطة Migrations مفتوحة. لا يسمح أي من هذه القرارات بالتنفيذ.
+اعتمد مالك المنتج الأسئلة `G3-JDB-01` إلى `G3-JDB-07`، واعتمد جزئياً `G3-JDB-08` وفق نطاقه الموثق. كما اعتمد `G3-JDB-09` خريطة العلاقات وCardinality والمفاتيح الأجنبية وسلوك الحذف/التقييد، مع بقاء أسماء القيود والفهارس والتفاصيل التنفيذية والبيانات القديمة مفتوحة للأسئلة اللاحقة. تظل تفاصيل أعمدة `user_sessions` النهائية وبقية القيود والفهارس ودورة الحياة والتزامن وخطة Migrations مفتوحة. اعتمد مالك المنتج جزئياً G3-JDB-10 القواعد والفهارس والقيود المحددة في سجل القرار، دون اعتماد DDL نهائي أو السماح بالتنفيذ.
 
 ---
 
@@ -692,3 +740,4 @@
 | 0.9.2 | 2026-12-08 | توثيق موافقة مالك المنتج على التصميم المبدئي الكامل لأعمدة `trusted_devices` (19 عموداً) من حيث الأنواع والإلزامية والقيم الافتراضية، مع إحالة العلاقات والقيود والفهارس ودورة الحياة إلى G3-JDB-09 وG3-JDB-10 وG3-JDB-11؛ تحديث حالة G3-JDB-08 والبوابة دون السماح بالتنفيذ. |
 | 0.9.3 | 2026-12-08 | توثيق موافقة مالك المنتج على التصميم المبدئي الكامل لجدولي `device_verification_challenges` (23 عموداً) و`restricted_access_records` (24 عموداً)، بما يشمل حدود OTP وحالات الإصدار والتصعيد والوصول المقيد؛ تحديث سجل G3-JDB-08 وحالة البوابة مع إبقاء العلاقات والقيود والفهارس وتفاصيل أعمدة الجلسات مفتوحة ودون السماح بالتنفيذ. |
 | 0.9.4 | 2026-12-08 | توثيق اعتماد مالك المنتج لـ G3-JDB-09: خريطة علاقات FK داخل Identity والعلاقات المنطقية العابرة للموديولات، وتحديد Cardinality وسلوك CASCADE/RESTRICT، مع إحالة أسماء القيود والفهارس والتفاصيل التنفيذية ودورة الحياة إلى الأسئلة اللاحقة؛ دون السماح بأي تنفيذ. |
+| 0.9.5 | 2026-12-08 | توثيق الاعتماد الجزئي لـ G3-JDB-10: فهرس الجلسة النشطة الواحدة لكل Application Scope، وفرادة الجهاز الموثوق والجهاز الرئيسي، وفهرس سجل الوصول المقيّد الفعّال، وثلاثة Check Constraints للأجهزة الموثوقة؛ مع إبقاء بقية القيود والفهارس والمطابقة الفيزيائية مفتوحة ودون السماح بالتنفيذ. |
