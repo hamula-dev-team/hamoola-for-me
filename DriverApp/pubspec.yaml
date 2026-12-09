@@ -22,13 +22,22 @@ dependencies:
   latlong2: ^0.10.1
   shared_preferences: ^2.5.5
   http: ^1.2.2
+  hamoola_core:
+    path: ../FlutterShared/hamoola_core
+  hamoola_auth:
+    path: ../FlutterShared/hamoola_auth
+  hamoola_design_system:
+    path: ../FlutterShared/hamoola_design_system
   material_ui: any
   cupertino_ui: any
 
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
 
 flutter:
+  generate: true
   uses-material-design: true
   assets:
     - assets/images/

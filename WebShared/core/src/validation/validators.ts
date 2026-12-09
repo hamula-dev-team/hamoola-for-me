@@ -54,3 +54,53 @@ export function validateFileLimits(
   }
   return { valid: true }
 }
+
+export type FullNameValidationError =
+  | 'required'
+  | 'tooShort'
+  | 'tooLong'
+  | 'invalidCharacters'
+
+export type YemeniPhoneValidationError = 'required' | 'invalidFormat'
+
+export function normalizeFullName(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ')
+}
+
+export function validateFullName(raw: string): FullNameValidationError | null {
+  const normalized = normalizeFullName(raw)
+  if (!normalized) return 'required'
+  if (normalized.length < 3) return 'tooShort'
+  if (normalized.length > 200) return 'tooLong'
+  const allowed = /^[\u0621-\u064A\u064B-\u065F\u0670\u0671-\u06D3A-Za-z\s\-']+$/
+  if (!allowed.test(normalized)) return 'invalidCharacters'
+  return null
+}
+
+export function normalizeYemeniPhone(raw: string): string {
+  const stripped = raw.replace(/[\s\-().]/g, '').trim()
+  if (!stripped) return ''
+  let digits = stripped
+  if (digits.startsWith('+967')) {
+    digits = digits.slice(4)
+  } else if (digits.startsWith('00967')) {
+    digits = digits.slice(5)
+  } else if (digits.startsWith('967') && digits.length >= 11) {
+    digits = digits.slice(3)
+  }
+  if (digits.startsWith('0') && digits.length >= 8 && digits.length <= 10) {
+    digits = digits.slice(1)
+  }
+  return `+967${digits}`
+}
+
+export function validateYemeniPhone(raw: string): YemeniPhoneValidationError | null {
+  const stripped = raw.replace(/[\s\-().]/g, '').trim()
+  if (!stripped) return 'required'
+  if (!/^\+?[0-9]+$/.test(stripped)) return 'invalidFormat'
+  const normalized = normalizeYemeniPhone(stripped)
+  if (!/^\+967(?:7[0-9]{8}|[1-6][0-9]{6,7})$/.test(normalized)) {
+    return 'invalidFormat'
+  }
+  return null
+}

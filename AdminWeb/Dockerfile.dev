@@ -5,6 +5,7 @@ WORKDIR /workspace/AdminWeb
 COPY AdminWeb/package*.json ./
 RUN npm ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
 
+COPY WebShared /workspace/WebShared
 COPY AdminWeb ./
 
 EXPOSE 3000

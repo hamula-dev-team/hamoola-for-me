@@ -1,0 +1,6 @@
+arb-dir: lib/l10n
+template-arb-file: app_ar.arb
+output-localization-file: shipper_localizations.dart
+output-class: ShipperLocalizations
+output-dir: lib/l10n/generated
+nullable-getter: false

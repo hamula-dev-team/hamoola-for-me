@@ -1,0 +1,19 @@
+name: hamoola_design_system
+description: "Hamoola Flutter Design System — shared UI widgets including LanguageSwitcher"
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  hamoola_core:
+    path: ../hamoola_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

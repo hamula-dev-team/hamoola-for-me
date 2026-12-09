@@ -104,6 +104,7 @@ services:
       - "${ADMIN_WEB_HOST_PORT:-3000}:3000"
     volumes:
       - ./AdminWeb:/workspace/AdminWeb
+      - ./WebShared:/workspace/WebShared
       - admin_web_node_modules:/workspace/AdminWeb/node_modules
     networks:
       - hamoola_net
