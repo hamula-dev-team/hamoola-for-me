@@ -33,6 +33,14 @@ public class ApplicationIdentityDbContext
 
     public DbSet<PasswordRecoverySendLog> PasswordRecoverySendLogs => Set<PasswordRecoverySendLog>();
 
+    public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
+
+    public DbSet<DeviceVerificationChallenge> DeviceVerificationChallenges => Set<DeviceVerificationChallenge>();
+
+    public DbSet<DeviceOtpSendLog> DeviceOtpSendLogs => Set<DeviceOtpSendLog>();
+
+    public DbSet<RestrictedAccessRecord> RestrictedAccessRecords => Set<RestrictedAccessRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

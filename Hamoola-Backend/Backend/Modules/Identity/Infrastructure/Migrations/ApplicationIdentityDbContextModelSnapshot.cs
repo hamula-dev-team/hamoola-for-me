@@ -23,6 +23,228 @@ namespace Hamoola.Identity.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.DeviceOtpSendLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ChallengeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("challenge_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<string>("PhoneNumberE164")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone_number_e164");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("purpose");
+
+                    b.Property<DateTimeOffset?>("ReservationExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reservation_expires_at_utc");
+
+                    b.Property<DateTimeOffset>("SentAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChallengeId", "SentAtUtc")
+                        .HasDatabaseName("ix_device_otp_send_logs_challenge_sent");
+
+                    b.HasIndex("PhoneNumberE164", "Purpose", "ReservationExpiresAtUtc")
+                        .HasDatabaseName("ix_device_otp_send_logs_reserved_expiry")
+                        .HasFilter("status = 'Reserved'");
+
+                    b.HasIndex("PhoneNumberE164", "Purpose", "SentAtUtc")
+                        .HasDatabaseName("ix_device_otp_send_logs_phone_purpose_sent");
+
+                    b.ToTable("device_otp_send_logs", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_device_otp_send_logs_status", "status IN ('Reserved', 'Succeeded', 'FailedReleased')");
+
+                            t.HasCheckConstraint("chk_device_otp_send_logs_status_timestamps", "(status = 'Reserved' AND reservation_expires_at_utc IS NOT NULL AND completed_at_utc IS NULL) OR (status IN ('Succeeded', 'FailedReleased') AND reservation_expires_at_utc IS NULL AND completed_at_utc IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.DeviceVerificationChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApplicationScope")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("application_scope");
+
+                    b.Property<bool>("CanVerifyOtp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("can_verify_otp");
+
+                    b.Property<string>("ClientChannel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("client_channel");
+
+                    b.Property<DateTimeOffset?>("ConsumedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at_utc");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("device_name");
+
+                    b.Property<string>("DeviceUuid")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("device_uuid");
+
+                    b.Property<DateTimeOffset?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<string>("HmacKeyVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("hmac_key_version");
+
+                    b.Property<bool>("IsConsumed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_consumed");
+
+                    b.Property<DateTimeOffset?>("LastSentAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at_utc");
+
+                    b.Property<Guid?>("LoginAttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("login_attempt_id");
+
+                    b.Property<byte[]>("OtpDigest")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("otp_digest");
+
+                    b.Property<string>("PhoneNumberE164")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone_number_e164");
+
+                    b.Property<string>("Platform")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("purpose");
+
+                    b.Property<DateTimeOffset?>("ResendAvailableAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resend_available_at_utc");
+
+                    b.Property<int>("ResendCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("resend_count");
+
+                    b.Property<Guid?>("TrustedDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trusted_device_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid?>("UserSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_session_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("ix_device_verification_challenges_expires_at_utc");
+
+                    b.HasIndex("LoginAttemptId")
+                        .HasDatabaseName("ix_device_verification_challenges_login_attempt_id")
+                        .HasFilter("login_attempt_id IS NOT NULL");
+
+                    b.HasIndex("TrustedDeviceId")
+                        .HasDatabaseName("ix_device_verification_challenges_trusted_device_id")
+                        .HasFilter("trusted_device_id IS NOT NULL");
+
+                    b.HasIndex("UserSessionId")
+                        .HasDatabaseName("ix_device_verification_challenges_user_session_id")
+                        .HasFilter("user_session_id IS NOT NULL");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_device_verification_challenges_user_created");
+
+                    b.HasIndex("UserId", "Purpose", "ApplicationScope", "DeviceUuid")
+                        .IsUnique()
+                        .HasDatabaseName("ux_device_verification_challenges_active_context")
+                        .HasFilter("can_verify_otp = TRUE AND is_consumed = FALSE");
+
+                    b.ToTable("device_verification_challenges", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_device_verification_challenges_consumed_sync", "(is_consumed = FALSE AND consumed_at_utc IS NULL) OR (is_consumed = TRUE AND consumed_at_utc IS NOT NULL)");
+
+                            t.HasCheckConstraint("chk_device_verification_challenges_context_consistency", "NOT (login_attempt_id IS NOT NULL AND user_session_id IS NOT NULL) AND ((purpose = 'NewDeviceLogin' AND login_attempt_id IS NOT NULL AND user_session_id IS NULL) OR (purpose = 'TrustExpiredRelogin' AND login_attempt_id IS NOT NULL AND trusted_device_id IS NOT NULL AND user_session_id IS NULL) OR (purpose = 'AccountRecoveryKeepPhone' AND login_attempt_id IS NULL AND user_session_id IS NULL) OR (purpose = 'ChangePasswordVerification' AND login_attempt_id IS NULL AND user_session_id IS NOT NULL))");
+
+                            t.HasCheckConstraint("chk_device_verification_challenges_counters", "failed_attempts >= 0 AND resend_count >= 0");
+
+                            t.HasCheckConstraint("chk_device_verification_challenges_purpose", "purpose IN ('NewDeviceLogin', 'TrustExpiredRelogin', 'AccountRecoveryKeepPhone', 'ChangePasswordVerification')");
+
+                            t.HasCheckConstraint("chk_device_verification_challenges_send_timestamps_sync", "(last_sent_at_utc IS NULL AND resend_available_at_utc IS NULL AND expires_at_utc IS NULL) OR (last_sent_at_utc IS NOT NULL AND resend_available_at_utc IS NOT NULL AND expires_at_utc IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Hamoola.Identity.Domain.Entities.OtpChallenge", b =>
                 {
                     b.Property<Guid>("Id")
@@ -360,12 +582,299 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                     b.ToTable("refresh_tokens", "identity");
                 });
 
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.RestrictedAccessRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApplicationScope")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("application_scope");
+
+                    b.Property<string>("ClientChannel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("client_channel");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<byte[]>("CredentialHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("credential_hash");
+
+                    b.Property<string>("CredentialKeyVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("credential_key_version");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("device_name");
+
+                    b.Property<string>("DeviceUuid")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("device_uuid");
+
+                    b.Property<DateTimeOffset?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("IssuanceAttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issuance_attempt_id");
+
+                    b.Property<DateTimeOffset>("IssuanceStartedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issuance_started_at_utc");
+
+                    b.Property<string>("IssuanceStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("issuance_status");
+
+                    b.Property<DateTimeOffset?>("IssuedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at_utc");
+
+                    b.Property<DateTimeOffset?>("LastStatusCheckedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_status_checked_at_utc");
+
+                    b.Property<Guid>("LoginAttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("login_attempt_id");
+
+                    b.Property<DateTimeOffset?>("ReplacedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replaced_at_utc");
+
+                    b.Property<Guid?>("ReplacesRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_record_id");
+
+                    b.Property<string>("RevokeReasonCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("revoke_reason_code");
+
+                    b.Property<DateTimeOffset?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at_utc");
+
+                    b.Property<DateTimeOffset?>("SupportReviewRequiredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("support_review_required_at_utc");
+
+                    b.Property<string>("SupportReviewStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("NotRequired")
+                        .HasColumnName("support_review_status");
+
+                    b.Property<Guid?>("TrustedDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trusted_device_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("ix_restricted_access_records_expires_at_utc")
+                        .HasFilter("expires_at_utc IS NOT NULL");
+
+                    b.HasIndex("IssuanceAttemptId")
+                        .HasDatabaseName("ix_restricted_access_records_issuance_attempt_id");
+
+                    b.HasIndex("ReplacesRecordId")
+                        .HasDatabaseName("ix_restricted_access_records_replaces_record_id")
+                        .HasFilter("replaces_record_id IS NOT NULL");
+
+                    b.HasIndex("TrustedDeviceId")
+                        .HasDatabaseName("ix_restricted_access_records_trusted_device_id")
+                        .HasFilter("trusted_device_id IS NOT NULL");
+
+                    b.HasIndex("UserId", "ApplicationScope")
+                        .IsUnique()
+                        .HasDatabaseName("ux_restricted_access_records_user_application_scope_active")
+                        .HasFilter("issuance_status IN ('Pending', 'Active')");
+
+                    b.HasIndex("UserId", "ApplicationScope", "IssuanceStatus")
+                        .HasDatabaseName("ix_restricted_access_records_user_scope_status");
+
+                    b.ToTable("restricted_access_records", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_restricted_access_records_client_channel", "client_channel IN ('Mobile', 'WebPlatform', 'PartnerWeb')");
+
+                            t.HasCheckConstraint("chk_restricted_access_records_issuance_consistency", "(issuance_status IN ('Pending', 'Failed') AND issued_at_utc IS NULL AND expires_at_utc IS NULL AND credential_hash IS NULL) OR (issuance_status IN ('Active', 'Revoked', 'Expired') AND issued_at_utc IS NOT NULL AND expires_at_utc IS NOT NULL AND credential_hash IS NOT NULL AND expires_at_utc > issued_at_utc)");
+
+                            t.HasCheckConstraint("chk_restricted_access_records_issuance_status", "issuance_status IN ('Pending', 'Active', 'Failed', 'Revoked', 'Expired')");
+
+                            t.HasCheckConstraint("chk_restricted_access_records_support_review_consistency", "(support_review_status = 'NotRequired' AND support_review_required_at_utc IS NULL) OR (support_review_status IN ('RequiresSupportReview', 'Resolved') AND support_review_required_at_utc IS NOT NULL)");
+
+                            t.HasCheckConstraint("chk_restricted_access_records_support_review_status", "support_review_status IN ('NotRequired', 'RequiresSupportReview', 'Resolved')");
+                        });
+                });
+
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.TrustedDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClientChannel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("client_channel");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("device_name");
+
+                    b.Property<byte[]>("DeviceSecretTokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("device_secret_token_hash");
+
+                    b.Property<string>("DeviceUuid")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("device_uuid");
+
+                    b.Property<bool>("IsPrimary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_primary");
+
+                    b.Property<bool>("IsRevoked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_revoked");
+
+                    b.Property<DateTimeOffset>("LastActiveAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_active_at_utc");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("platform");
+
+                    b.Property<byte[]>("PreviousDeviceSecretTokenHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("previous_device_secret_token_hash");
+
+                    b.Property<DateTimeOffset?>("PreviousSecretGraceUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("previous_secret_grace_until_utc");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("revoke_reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at_utc");
+
+                    b.Property<string>("SecretKeyVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("v1")
+                        .HasColumnName("secret_key_version");
+
+                    b.Property<DateTimeOffset>("TrustExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trust_expires_at_utc");
+
+                    b.Property<DateTimeOffset>("TrustedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trusted_at_utc");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "DeviceUuid")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trusted_devices_user_device_uuid_active")
+                        .HasFilter("is_revoked = FALSE");
+
+                    b.HasIndex(new[] { "UserId" }, "ix_trusted_devices_user_id");
+
+                    b.HasIndex(new[] { "UserId" }, "ux_trusted_devices_user_single_primary")
+                        .IsUnique()
+                        .HasFilter("is_primary = TRUE AND is_revoked = FALSE");
+
+                    b.ToTable("trusted_devices", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_trusted_devices_client_channel", "client_channel IN ('Mobile', 'WebPlatform', 'PartnerWeb')");
+
+                            t.HasCheckConstraint("chk_trusted_devices_primary_not_revoked", "NOT (is_primary = TRUE AND is_revoked = TRUE)");
+
+                            t.HasCheckConstraint("chk_trusted_devices_revocation_consistency", "(is_revoked = FALSE AND revoked_at_utc IS NULL) OR (is_revoked = TRUE AND revoked_at_utc IS NOT NULL)");
+
+                            t.HasCheckConstraint("chk_trusted_devices_trust_window", "trust_expires_at_utc > trusted_at_utc");
+                        });
+                });
+
             modelBuilder.Entity("Hamoola.Identity.Domain.Entities.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("ApplicationScope")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("application_scope");
+
+                    b.Property<string>("ClientChannel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("client_channel");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -407,18 +916,40 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_activity_at_utc");
 
+                    b.Property<DateTimeOffset?>("MaxSessionExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("max_session_expires_at_utc");
+
                     b.Property<DateTimeOffset>("RefreshTokenExpiresAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("refresh_token_expires_at_utc");
+
+                    b.Property<DateTimeOffset?>("ReplacedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replaced_at_utc");
+
+                    b.Property<string>("ReplacedByDeviceName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("replaced_by_device_name");
 
                     b.Property<string>("RevokeReason")
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)")
                         .HasColumnName("revoke_reason");
 
+                    b.Property<string>("RevokeReasonCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("revoke_reason_code");
+
                     b.Property<DateTimeOffset?>("RevokedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at_utc");
+
+                    b.Property<Guid?>("TrustedDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trusted_device_id");
 
                     b.Property<string>("UserAgent")
                         .HasMaxLength(500)
@@ -431,11 +962,25 @@ namespace Hamoola.Identity.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_user_sessions_user_id_active")
-                        .HasFilter("is_active = TRUE");
+                    b.HasIndex("TrustedDeviceId")
+                        .HasDatabaseName("ix_user_sessions_trusted_device_id")
+                        .HasFilter("trusted_device_id IS NOT NULL");
 
-                    b.ToTable("user_sessions", "identity");
+                    b.HasIndex("UserId", "ApplicationScope")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_sessions_user_application_scope_single_active_external")
+                        .HasFilter("is_active = TRUE AND is_administrative_session = FALSE");
+
+                    b.ToTable("user_sessions", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_user_sessions_active_revoked_sync", "is_active = FALSE OR revoked_at_utc IS NULL");
+
+                            t.HasCheckConstraint("chk_user_sessions_device_binding", "(is_administrative_session = TRUE AND trusted_device_id IS NULL) OR (is_administrative_session = FALSE AND (is_active = FALSE OR trusted_device_id IS NOT NULL))");
+
+                            t.HasCheckConstraint("chk_user_sessions_max_cap", "is_administrative_session = TRUE OR (max_session_expires_at_utc IS NOT NULL AND max_session_expires_at_utc >= created_at_utc AND refresh_token_expires_at_utc <= max_session_expires_at_utc)");
+
+                            t.HasCheckConstraint("chk_user_sessions_replacement_consistency", "(replaced_by_device_name IS NULL AND replaced_at_utc IS NULL) OR (replaced_by_device_name IS NOT NULL AND replaced_at_utc IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Hamoola.Identity.Domain.Entities.VerificationProof", b =>
@@ -720,6 +1265,40 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", "identity");
                 });
 
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.DeviceOtpSendLog", b =>
+                {
+                    b.HasOne("Hamoola.Identity.Domain.Entities.DeviceVerificationChallenge", "Challenge")
+                        .WithMany()
+                        .HasForeignKey("ChallengeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Challenge");
+                });
+
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.DeviceVerificationChallenge", b =>
+                {
+                    b.HasOne("Hamoola.Identity.Domain.Entities.TrustedDevice", "TrustedDevice")
+                        .WithMany()
+                        .HasForeignKey("TrustedDeviceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.Identity.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hamoola.Identity.Domain.Entities.UserSession", "UserSession")
+                        .WithMany()
+                        .HasForeignKey("UserSessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("TrustedDevice");
+
+                    b.Navigation("UserSession");
+                });
+
             modelBuilder.Entity("Hamoola.Identity.Domain.Entities.PasswordRecovery", b =>
                 {
                     b.HasOne("Hamoola.Identity.Infrastructure.ApplicationUser", null)
@@ -748,13 +1327,52 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                     b.Navigation("Session");
                 });
 
-            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.UserSession", b =>
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.RestrictedAccessRecord", b =>
+                {
+                    b.HasOne("Hamoola.Identity.Domain.Entities.RestrictedAccessRecord", "ReplacesRecord")
+                        .WithMany()
+                        .HasForeignKey("ReplacesRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.Identity.Domain.Entities.TrustedDevice", "TrustedDevice")
+                        .WithMany()
+                        .HasForeignKey("TrustedDeviceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.Identity.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReplacesRecord");
+
+                    b.Navigation("TrustedDevice");
+                });
+
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.TrustedDevice", b =>
                 {
                     b.HasOne("Hamoola.Identity.Infrastructure.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hamoola.Identity.Domain.Entities.UserSession", b =>
+                {
+                    b.HasOne("Hamoola.Identity.Domain.Entities.TrustedDevice", "TrustedDevice")
+                        .WithMany()
+                        .HasForeignKey("TrustedDeviceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hamoola.Identity.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TrustedDevice");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
