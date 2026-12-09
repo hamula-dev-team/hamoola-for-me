@@ -246,7 +246,7 @@ public sealed class PhaseC2CompanyMerchantE2EIntegrationTests : IClassFixture<Po
     }
 
     private async Task<(HttpClient Client, Guid UserId)> RegisterAndLoginCompanyMerchantAsync(string fullName, string password)
-        => await RegisterAndLoginAsync("CompanyMerchant", "CompanyWeb", fullName, password);
+        => await RegisterAndLoginAsync("CompanyMerchant", "WebPlatform", fullName, password);
 
     private async Task<(HttpClient Client, Guid UserId)> RegisterAndLoginIndividualAsync(string fullName, string password)
         => await RegisterAndLoginAsync("Customer", "Mobile", fullName, password);

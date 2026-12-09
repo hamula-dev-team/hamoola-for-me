@@ -58,8 +58,11 @@ public sealed class Phase5AdministrationDraftSubjectTypeIntegrationTests : IClas
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
         const string password = "StrongPassword#2026";
 
-        var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), "Customer", fullName, phone, true, "local-test-v1"));
+        var startResp = await anon.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startData = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 

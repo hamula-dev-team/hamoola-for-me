@@ -18,9 +18,17 @@ public sealed class RegistrationEligibilityService(RegistrationOptions options) 
             return Rejected(RegistrationFailure.InvalidAccountType);
         }
 
-        if (channel.HasValue && !ChannelAccountTypePolicy.IsAllowed(accountType, channel.Value))
+        if (channel.HasValue)
         {
-            return Rejected(RegistrationFailure.AccountTypeNotAllowedForChannel);
+            if (!channel.Value.IsActiveRegistrationChannel())
+            {
+                return Rejected(RegistrationFailure.InvalidChannel);
+            }
+
+            if (!ChannelAccountTypePolicy.IsAllowed(accountType, channel.Value))
+            {
+                return Rejected(RegistrationFailure.AccountTypeNotAllowedForChannel);
+            }
         }
 
         var fullName = request.FullName?.Trim();

@@ -195,8 +195,11 @@ public sealed class Phase72CrashRecoveryAndIsolationTests : IDisposable
     {
         var anon = factory.CreateClient();
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
-        var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), "Customer", fullName, phone, true, "local-test-v1"));
+        var startResp = await anon.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -807,8 +810,11 @@ public sealed class Phase72CrashRecoveryAndIsolationTests : IDisposable
         {
             await WaitForApiReadyAsync(http, proc1, logs1);
 
-            var startResp = await http.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+            using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+            startReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+            startReq.Content = JsonContent.Create(new StartRegistrationRequest(
                 Guid.NewGuid(), "Customer", "OS Kill Test User", phone, true, "local-test-v1"));
+            var startResp = await http.SendAsync(startReq);
             Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
             started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 

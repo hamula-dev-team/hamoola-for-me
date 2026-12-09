@@ -92,8 +92,12 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         var password = "StrongPassword#2026";
 
         // 1. Start registration
-        var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        var channel = accountType switch { "CompanyMerchant" => "WebPlatform", "TransportOffice" or "TransportCompany" => "PartnerWeb", _ => "Mobile" };
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", channel);
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), accountType, fullName, phone, true, "local-test-v1"));
+        var startResp = await client.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 

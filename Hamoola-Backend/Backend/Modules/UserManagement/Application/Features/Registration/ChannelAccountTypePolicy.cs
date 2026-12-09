@@ -9,24 +9,23 @@ public static class ChannelAccountTypePolicy
     {
         UserAccountType.Customer => ClientChannel.Mobile,
         UserAccountType.IndividualMerchant => ClientChannel.Mobile,
-        UserAccountType.CompanyMerchant => ClientChannel.CompanyWeb,
+        UserAccountType.CompanyMerchant => ClientChannel.WebPlatform,
         UserAccountType.Driver => ClientChannel.Mobile,
-        UserAccountType.TransportOffice => ClientChannel.OfficeWeb,
-        UserAccountType.TransportCompany => ClientChannel.OfficeWeb,
+        UserAccountType.TransportOffice => ClientChannel.PartnerWeb,
+        UserAccountType.TransportCompany => ClientChannel.PartnerWeb,
         _ => throw new ArgumentOutOfRangeException(nameof(accountType), accountType, "Unsupported account type.")
     };
 
     public static bool IsAllowed(UserAccountType accountType, ClientChannel channel) =>
-        Enum.IsDefined(accountType) && GetRequiredChannel(accountType) == channel;
+        Enum.IsDefined(accountType) &&
+        channel.IsActiveRegistrationChannel() &&
+        GetRequiredChannel(accountType) == channel;
 
     public static IReadOnlyList<UserAccountType> GetAllowedAccountTypes(ClientChannel channel) => channel switch
     {
         ClientChannel.Mobile => [UserAccountType.Customer, UserAccountType.IndividualMerchant, UserAccountType.Driver],
-        ClientChannel.CompanyWeb => [UserAccountType.CompanyMerchant],
-        ClientChannel.OfficeWeb => [UserAccountType.TransportOffice, UserAccountType.TransportCompany],
-#pragma warning disable CS0618
-        ClientChannel.TransportCompanyWeb => [],
-#pragma warning restore CS0618
+        ClientChannel.WebPlatform => [UserAccountType.CompanyMerchant],
+        ClientChannel.PartnerWeb => [UserAccountType.TransportOffice, UserAccountType.TransportCompany],
         ClientChannel.AdminWeb => [],
         _ => []
     };

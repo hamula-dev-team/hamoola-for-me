@@ -99,7 +99,9 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var password = "Strong_Password#2026";
 
         // 1. Start registration
-        var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+        startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),
             accountType = UserAccountType.Customer.ToString(),
@@ -108,6 +110,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
             termsAccepted = true,
             termsVersion = "local-test-v1"
         });
+        var startResponse = await client.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
         var startResult = await startResponse.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions);
         Assert.NotNull(startResult);
@@ -151,7 +154,9 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var client = _factory.CreateClient();
         var phone = "+967772222224";
 
-        var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+        startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),
             accountType = UserAccountType.Customer.ToString(),
@@ -160,6 +165,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
             termsAccepted = true,
             termsVersion = "local-test-v1"
         });
+        var startResponse = await client.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
         var startResult = await startResponse.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions);
 
