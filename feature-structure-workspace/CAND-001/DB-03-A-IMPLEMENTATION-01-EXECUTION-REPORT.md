@@ -80,7 +80,10 @@
   - `X-Hamoola-Client-Channel` header is **mandatory**.
   - Missing header, unknown/case-mismatched value, or historical/unapproved channel returns **`422 InvalidChannel`**.
   - `AdminWeb` or disallowed `AccountType` + `ClientChannel` pair returns **`403 AccountTypeNotAllowedForChannel`**.
-  - Unparseable/unknown `AccountType` string returns **`400 InvalidAccountType`**.
+  - Unparseable/unknown `AccountType` strings:
+    - **Observed implementation behavior (`99b85ba`):** Current code (`RegistrationEligibilityService` + `RegistrationApiEndpoints`) returns **`400 InvalidAccountType`** when `Enum.TryParse<UserAccountType>` fails.
+    - **Approved product contract (`CAND-001 Q8.1`):** Out-of-matrix or legacy account types must return **`403 AccountTypeNotAllowedForChannel`**.
+    - **Outstanding implementation gap:** Aligning this behavior with `CAND-001 Q8.1` remains an open implementation gap to be addressed in a separately authorized implementation task (not fixed by this documentation-only commit).
 
 ---
 
