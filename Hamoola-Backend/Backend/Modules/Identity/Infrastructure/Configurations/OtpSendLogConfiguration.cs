@@ -8,7 +8,12 @@ public class OtpSendLogConfiguration : IEntityTypeConfiguration<OtpSendLog>
 {
     public void Configure(EntityTypeBuilder<OtpSendLog> builder)
     {
-        builder.ToTable("otp_send_logs", "identity");
+        builder.ToTable("otp_send_logs", "identity", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_otp_send_logs_valid_status",
+                "status IN ('Reserved', 'Succeeded', 'FailedReleased')");
+        });
 
         builder.HasKey(x => x.Id);
 
@@ -24,8 +29,21 @@ public class OtpSendLogConfiguration : IEntityTypeConfiguration<OtpSendLog>
             .HasColumnName("sent_at_utc")
             .IsRequired();
 
+        builder.Property(x => x.Status)
+            .HasColumnName("status")
+            .HasMaxLength(20)
+            .HasDefaultValue("Succeeded")
+            .IsRequired();
+
+        builder.Property(x => x.ReservationExpiresAtUtc)
+            .HasColumnName("reservation_expires_at_utc")
+            .IsRequired(false);
+
         builder.HasIndex(x => new { x.PhoneNumber, x.SentAtUtc })
             .HasDatabaseName("ix_otp_send_logs_phone_number_sent_at_utc");
+
+        builder.HasIndex(x => new { x.PhoneNumber, x.Status, x.SentAtUtc })
+            .HasDatabaseName("ix_otp_send_logs_phone_number_status_sent_at_utc");
     }
 }
 

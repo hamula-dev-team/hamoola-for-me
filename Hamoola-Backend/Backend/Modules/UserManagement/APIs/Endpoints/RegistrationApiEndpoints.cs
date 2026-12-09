@@ -30,7 +30,8 @@ public static class RegistrationApiEndpoints
                 if (!string.IsNullOrWhiteSpace(rawChannel))
                 {
                     if (!Enum.TryParse<ClientChannel>(rawChannel.Trim(), ignoreCase: false, out var parsedChannel) ||
-                        !Enum.IsDefined(parsedChannel))
+                        !Enum.IsDefined(parsedChannel) ||
+                        !parsedChannel.IsActiveRegistrationChannel())
                     {
                         return Results.Json(new RegistrationApiError(
                             "InvalidChannel", localizer["Registration_InvalidChannel"].Value), statusCode: 422);
@@ -99,19 +100,17 @@ public static class RegistrationApiEndpoints
                 IStringLocalizer<SharedResource> localizer,
                 CancellationToken cancellationToken) =>
             {
-                ClientChannel? channel = null;
                 var rawChannel = context.Request.Headers[ClientChannelHeader].ToString();
-                if (!string.IsNullOrWhiteSpace(rawChannel))
+                if (string.IsNullOrWhiteSpace(rawChannel) ||
+                    !Enum.TryParse<ClientChannel>(rawChannel.Trim(), ignoreCase: false, out var parsedChannel) ||
+                    !Enum.IsDefined(parsedChannel) ||
+                    !parsedChannel.IsActiveRegistrationChannel())
                 {
-                    if (!Enum.TryParse<ClientChannel>(rawChannel.Trim(), ignoreCase: false, out var parsedChannel) ||
-                        !Enum.IsDefined(parsedChannel))
-                    {
-                        return Results.Json(new RegistrationApiError(
-                            "InvalidChannel", localizer["Registration_InvalidChannel"].Value), statusCode: 422);
-                    }
-
-                    channel = parsedChannel;
+                    return Results.Json(new RegistrationApiError(
+                        "InvalidChannel", localizer["Registration_InvalidChannel"].Value), statusCode: 422);
                 }
+
+                ClientChannel channel = parsedChannel;
 
                 var result = await service.StartRegistrationAsync(
                     request, GetClientIpAddress(context), cancellationToken, channel);

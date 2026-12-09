@@ -1,0 +1,24 @@
+name: hamoola_auth
+description: "Hamoola Flutter Auth Localization — minimal PoC package"
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
+  material_ui: any
+  hamoola_core:
+    path: ../hamoola_core
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  generate: true

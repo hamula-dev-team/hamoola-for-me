@@ -24,7 +24,7 @@ public sealed class ProfileVerificationApplicationService(
             return ProfileOperationResult<ProfileRequirementsResponse>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
-        return ProfileOperationResult<ProfileRequirementsResponse>.Success(BuildRequirements(profile));
+        return ProfileOperationResult<ProfileRequirementsResponse>.Success(BuildRequirements());
     }
 
     public async Task<ProfileOperationResult<SubmitVerificationResponse>> SubmitAsync(
@@ -36,11 +36,6 @@ public sealed class ProfileVerificationApplicationService(
         if (profile is null)
         {
             return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.ProfileNotFound);
-        }
-
-        if (!IsVerificationSupported(profile.ProfileType))
-        {
-            return ProfileOperationResult<SubmitVerificationResponse>.Failed(ProfileOperationFailure.RequirementsNotSupported);
         }
 
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
@@ -181,7 +176,6 @@ public sealed class ProfileVerificationApplicationService(
                     item.Id,
                     item.UserId,
                     profile.FullName,
-                    profile.ProfileType,
                     item.Status,
                     item.SubmissionNumber,
                     submitted.OccurredAtUtc));
@@ -373,74 +367,6 @@ public sealed class ProfileVerificationApplicationService(
             Require(missing, false, "Documents.IdentityBack");
         }
 
-        if (profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant)
-        {
-            var commercialProfile = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
-            var commercial = commercialProfile?.RegistryData;
-            var representative = commercialProfile?.RepresentativeData;
-            Require(missing, !string.IsNullOrWhiteSpace(commercial?.BusinessName), "CommercialRegistryData.BusinessName");
-            Require(missing, !string.IsNullOrWhiteSpace(commercial?.RegistrationNumber), "CommercialRegistryData.RegistrationNumber");
-            Require(missing, !string.IsNullOrWhiteSpace(commercial?.LegalForm), "CommercialRegistryData.LegalForm");
-            Require(missing, !string.IsNullOrWhiteSpace(commercial?.BusinessActivity), "CommercialRegistryData.BusinessActivity");
-            Require(missing, !string.IsNullOrWhiteSpace(commercial?.IssuingOffice), "CommercialRegistryData.IssuingOffice");
-            Require(missing, commercial?.RegistrationDate is not null, "CommercialRegistryData.RegistrationDate");
-            Require(missing, !string.IsNullOrWhiteSpace(commercial?.RegisteredAddress), "CommercialRegistryData.RegisteredAddress");
-            var hasFront = await HasDocumentAsync(userId, commercial?.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront, cancellationToken);
-            var hasBack = await HasDocumentAsync(userId, commercial?.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack, cancellationToken);
-            var hasPdf = await HasDocumentAsync(userId, commercial?.RegistryPdfDocumentId, ProfileDocumentType.CommercialRegistryPdf, cancellationToken);
-
-            if (!hasPdf)
-            {
-                if (hasFront && !hasBack)
-                {
-                    missing.Add("Documents.CommercialRegistryBack");
-                }
-                else if (!hasFront && hasBack)
-                {
-                    missing.Add("Documents.CommercialRegistryFront");
-                }
-                else if (!hasFront && !hasBack)
-                {
-                    missing.Add("Documents.CommercialRegistryDocument");
-                }
-            }
-            Require(missing, commercial?.ApplicantIsRegisteredOwnerOrManager is not null, "CommercialRegistryData.ApplicantIsRegisteredOwnerOrManager");
-
-            if (commercial?.ApplicantIsRegisteredOwnerOrManager == false)
-            {
-                Require(missing, !string.IsNullOrWhiteSpace(representative?.FullName), "RepresentativeData.FullName");
-                Require(missing, representative?.IdentityDocumentType is not null, "RepresentativeData.IdentityDocumentType");
-                Require(missing, !string.IsNullOrWhiteSpace(representative?.IdentityDocumentNumber), "RepresentativeData.IdentityDocumentNumber");
-                Require(missing, await HasDocumentAsync(userId, representative?.AuthorizationDocumentId, ProfileDocumentType.RepresentativeAuthorization, cancellationToken), "Documents.RepresentativeAuthorization");
-            }
-        }
-        else if (profile.ProfileType == UserProfileType.Driver)
-        {
-            var driver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
-            var license = driver?.LicenseData;
-            var vehicle = driver?.VehicleData;
-            Require(missing, !string.IsNullOrWhiteSpace(license?.LicenseNumber), "DriverLicenseData.LicenseNumber");
-            Require(missing, !string.IsNullOrWhiteSpace(license?.Category), "DriverLicenseData.Category");
-            Require(missing, !string.IsNullOrWhiteSpace(license?.IssuingAuthority), "DriverLicenseData.IssuingAuthority");
-            Require(missing, license?.IssueDate is not null, "DriverLicenseData.IssueDate");
-            Require(missing, license?.ExpiryDate is not null, "DriverLicenseData.ExpiryDate");
-            Require(missing, await HasDocumentAsync(userId, license?.FrontDocumentId, ProfileDocumentType.DriverLicenseFront, cancellationToken), "Documents.DriverLicenseFront");
-            Require(missing, await HasDocumentAsync(userId, license?.BackDocumentId, ProfileDocumentType.DriverLicenseBack, cancellationToken), "Documents.DriverLicenseBack");
-
-            Require(missing, !string.IsNullOrWhiteSpace(vehicle?.VehicleType), "VehicleData.VehicleType");
-            Require(missing, !string.IsNullOrWhiteSpace(vehicle?.Category), "VehicleData.Category");
-            Require(missing, !string.IsNullOrWhiteSpace(vehicle?.Manufacturer), "VehicleData.Manufacturer");
-            Require(missing, !string.IsNullOrWhiteSpace(vehicle?.Model), "VehicleData.Model");
-            Require(missing, vehicle?.Year is >= 1900 and <= 2100, "VehicleData.Year");
-            Require(missing, !string.IsNullOrWhiteSpace(vehicle?.PlateNumber), "VehicleData.PlateNumber");
-            Require(missing, !string.IsNullOrWhiteSpace(vehicle?.Color), "VehicleData.Color");
-            Require(missing, !string.IsNullOrWhiteSpace(vehicle?.BodyType), "VehicleData.BodyType");
-            Require(missing, await HasDocumentAsync(userId, vehicle?.FrontDocumentId, ProfileDocumentType.VehicleFront, cancellationToken), "Documents.VehicleFront");
-            Require(missing, await HasDocumentAsync(userId, vehicle?.BackDocumentId, ProfileDocumentType.VehicleBack, cancellationToken), "Documents.VehicleBack");
-            Require(missing, await HasDocumentAsync(userId, vehicle?.SideDocumentId, ProfileDocumentType.VehicleSide, cancellationToken), "Documents.VehicleSide");
-            Require(missing, await HasDocumentAsync(userId, vehicle?.PlateDocumentId, ProfileDocumentType.VehiclePlate, cancellationToken), "Documents.VehiclePlate");
-        }
-
         return missing;
     }
 
@@ -450,13 +376,7 @@ public sealed class ProfileVerificationApplicationService(
         int submissionNumber,
         CancellationToken cancellationToken)
     {
-        var commercialProfile = profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant
-            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
-        var driverProfile = profile.ProfileType == UserProfileType.Driver
-            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
-        var ids = CollectDocumentIds(profile.IdentityData, commercialProfile, driverProfile);
+        var ids = CollectDocumentIds(profile.IdentityData, null, null);
         var metadataList = await documentStore.FindByUserIdAsync(userId, cancellationToken);
         var documents = metadataList
             .Where(document => ids.Contains(document.Id))
@@ -471,13 +391,12 @@ public sealed class ProfileVerificationApplicationService(
 
         return new ProfileVerificationSnapshot(
             submissionNumber,
-            profile.ProfileType,
             profile.FullName,
             profile.IdentityData,
-            commercialProfile?.RegistryData,
-            commercialProfile?.RepresentativeData,
-            driverProfile?.LicenseData,
-            driverProfile?.VehicleData,
+            null,
+            null,
+            null,
+            null,
             documents);
     }
 
@@ -505,13 +424,8 @@ public sealed class ProfileVerificationApplicationService(
         return ids;
     }
 
-    private static ProfileRequirementsResponse BuildRequirements(UserProfile profile)
+    private static ProfileRequirementsResponse BuildRequirements()
     {
-        if (!IsVerificationSupported(profile.ProfileType))
-        {
-            return new ProfileRequirementsResponse(profile.ProfileType, false, [], []);
-        }
-
         var fields = new List<ProfileRequirement>
         {
             new("IdentityData.FullName", true),
@@ -532,67 +446,7 @@ public sealed class ProfileVerificationApplicationService(
             new("IdentitySelfie", false)
         };
 
-        if (profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant)
-        {
-            fields.AddRange([
-                new("CommercialRegistryData.BusinessName", true),
-                new("CommercialRegistryData.RegistrationNumber", true),
-                new("CommercialRegistryData.LegalForm", true),
-                new("CommercialRegistryData.BusinessActivity", true),
-                new("CommercialRegistryData.IssuingOffice", true),
-                new("CommercialRegistryData.RegistrationDate", true),
-                new("CommercialRegistryData.RenewalOrExpiryDate", false),
-                new("CommercialRegistryData.RegisteredAddress", true),
-                new("CommercialRegistryData.BusinessDescription", false),
-                new("CommercialRegistryData.TaxNumber", false),
-                new("CommercialRegistryData.ApplicantIsRegisteredOwnerOrManager", true),
-                new("RepresentativeData.FullName", false, true),
-                new("RepresentativeData.IdentityDocumentType", false, true),
-                new("RepresentativeData.IdentityDocumentNumber", false, true)
-            ]);
-            documents.AddRange([
-                new("CommercialRegistryFront", false, true),
-                new("CommercialRegistryBack", false, true),
-                new("CommercialRegistryPdf", false, true),
-                new("TaxCard", false, true),
-                new("RepresentativeAuthorization", false, true)
-            ]);
-        }
-        else if (profile.ProfileType == UserProfileType.Driver)
-        {
-            fields.AddRange([
-                new("DriverLicenseData.LicenseNumber", true),
-                new("DriverLicenseData.Category", true),
-                new("DriverLicenseData.IssuingAuthority", true),
-                new("DriverLicenseData.IssueDate", true),
-                new("DriverLicenseData.ExpiryDate", true),
-                new("VehicleData.VehicleType", true),
-                new("VehicleData.Category", true),
-                new("VehicleData.Manufacturer", true),
-                new("VehicleData.Model", true),
-                new("VehicleData.Year", true),
-                new("VehicleData.PlateNumber", true),
-                new("VehicleData.Color", true),
-                new("VehicleData.BodyType", true),
-                new("VehicleData.MaximumCapacity", false),
-                new("VehicleData.CapacityUnit", false),
-                new("VehicleData.Volume", false),
-                new("VehicleData.TrailersCount", false),
-                new("VehicleData.CargoTypes", false),
-                new("VehicleData.ServiceAreas", false),
-                new("VehicleData.OperatingNotes", false)
-            ]);
-            documents.AddRange([
-                new("DriverLicenseFront", true),
-                new("DriverLicenseBack", true),
-                new("VehicleFront", true),
-                new("VehicleBack", true),
-                new("VehicleSide", true),
-                new("VehiclePlate", true)
-            ]);
-        }
-
-        return new ProfileRequirementsResponse(profile.ProfileType, true, fields, documents);
+        return new ProfileRequirementsResponse(true, fields, documents);
     }
 
     private static VerificationReviewDetails ToReviewDetails(ProfileVerificationCase verification)
@@ -638,9 +492,6 @@ public sealed class ProfileVerificationApplicationService(
         var metadata = await documentStore.FindMetadataAsync(documentId.Value, cancellationToken);
         return metadata is not null && metadata.UserId == userId && metadata.Type == type;
     }
-
-    private static bool IsVerificationSupported(UserProfileType profileType) =>
-        profileType is UserProfileType.Customer or UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant or UserProfileType.Driver;
 
     private static void Require(ICollection<string> missing, bool isValid, string code)
     {

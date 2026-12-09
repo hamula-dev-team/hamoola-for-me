@@ -107,7 +107,6 @@ public static class UserManagementModuleExtensions
         services.AddSingleton<IProfileDocumentStore, InMemoryProfileDocumentStore>();
         services.AddSingleton<IProfileVerificationStore, InMemoryProfileVerificationStore>();
         services.AddSingleton<IProfileVerificationStatusReader, PostgreSqlProfileVerificationStatusReader>();
-        services.AddSingleton<IProfileTypeResolver, ProfileTypeResolver>();
 
         services.AddSingleton<PostgreSqlUserProfileCreationService>();
         services.AddSingleton<IUserProfileCreationService>(sp => sp.GetRequiredService<PostgreSqlUserProfileCreationService>());

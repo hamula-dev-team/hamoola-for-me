@@ -72,6 +72,8 @@ export default defineConfig({
       'lucide-react': path.resolve(appRoot, 'node_modules/lucide-react'),
       clsx: path.resolve(appRoot, 'node_modules/clsx'),
       'tailwind-merge': path.resolve(appRoot, 'node_modules/tailwind-merge'),
+      i18next: path.resolve(appRoot, 'node_modules/i18next'),
+      'react-i18next': path.resolve(appRoot, 'node_modules/react-i18next'),
     },
   },
   server: {

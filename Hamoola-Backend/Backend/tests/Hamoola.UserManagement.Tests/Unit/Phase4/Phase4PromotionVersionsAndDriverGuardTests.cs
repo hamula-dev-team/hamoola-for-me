@@ -130,7 +130,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
     public async Task StructuredPromotion_SetsOfficialIdentityAndVersions_AndIsIdempotentOnRetry()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Initial Name");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Customer, "Initial Name");
         var (snap1, req1) = await CreateSubmittedSnapshotAndRequestAsync(
             db, profile, 1, BuildStructuredSnapshotJson(), "sha-1");
 
@@ -179,7 +179,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
     public async Task LegacySnapshotPromotion_PreservesFullNameWithoutSplitting_AndKeepsOfficialPayloadNullAndVersionZero()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Legacy Customer Owner");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Customer, "Legacy Customer Owner");
         const string legacyJson = "{\"submissionNumber\":1,\"accountType\":\"Customer\",\"fullName\":\"Legacy Customer Owner\",\"commonIdentity\":{\"fullName\":\"Legacy Customer Owner\"}}";
         const string legacySha = "legacy-immutable-sha-256";
         var (legacySnap, legacyReq) = await CreateSubmittedSnapshotAndRequestAsync(db, profile, 1, legacyJson, legacySha);
@@ -210,7 +210,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
     public async Task DriverGuard_DriverLicenseNumberAlone_WithoutOfficialLicenseApproval_KeepsDriverUnverified()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Driver Candidate");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Driver Candidate");
         var (_, req1) = await CreateSubmittedSnapshotAndRequestAsync(
             db, profile, 1, BuildStructuredSnapshotJson(), "driver-sha-1");
 
@@ -251,7 +251,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
     public async Task DriverGuard_LicenseReaderUnavailableOrThrows_TriggersTransientFailureWithoutPromotion_AndAllThreeApprovedPromotesOnce()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Driver Complete");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Driver Complete");
         profile.IsIdentityApproved = true;
         profile.ApprovedIdentitySnapshotId = Guid.NewGuid();
         profile.OfficialIdentityVersion = 1;
@@ -303,7 +303,7 @@ public sealed class Phase4PromotionVersionsAndDriverGuardTests
     public async Task DriverGuard_TransientVehicleReaderFailure_TriggersRetryWithoutRejection_AndAllThreeApprovedPromotesOnce()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Driver Vehicle Retry");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Driver Vehicle Retry");
         profile.IsIdentityApproved = true;
         profile.ApprovedIdentitySnapshotId = Guid.NewGuid();
         profile.OfficialIdentityVersion = 1;

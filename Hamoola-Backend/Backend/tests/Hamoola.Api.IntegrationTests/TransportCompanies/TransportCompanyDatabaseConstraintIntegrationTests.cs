@@ -28,7 +28,6 @@ public sealed class TransportCompanyDatabaseConstraintIntegrationTests : IClassF
             UserId = profileId,
             FullName = name,
             AccountType = UserAccountType.TransportCompany,
-            ProfileType = UserProfileType.TransportCompany,
             VerificationStatus = "Verified",
             CreatedAtUtc = DateTimeOffset.UtcNow,
             UpdatedAtUtc = DateTimeOffset.UtcNow

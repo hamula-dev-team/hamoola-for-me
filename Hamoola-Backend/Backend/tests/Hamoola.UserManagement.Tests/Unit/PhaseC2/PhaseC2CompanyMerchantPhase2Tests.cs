@@ -47,7 +47,7 @@ public sealed class PhaseC2CompanyMerchantPhase2Tests : IDisposable
         bool isIdentityApproved = true,
         bool isCommercialApproved = false)
     {
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.CompanyMerchant, "Khalid Company Rep");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.CompanyMerchant, "Khalid Company Rep");
         profile.IsIdentityApproved = isIdentityApproved;
         profile.OfficialIdentityPayload = "{\"fullName\":\"خالد عمر العمودي\",\"nationalId\":\"01010998877\"}";
         if (isCommercialApproved)

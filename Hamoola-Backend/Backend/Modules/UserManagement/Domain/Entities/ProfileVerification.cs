@@ -146,7 +146,6 @@ public sealed class ProfileVerificationCase
 
 public sealed record ProfileVerificationSnapshot(
     int SubmissionNumber,
-    UserProfileType ProfileType,
     string FullName,
     IdentityProfileData? IdentityData,
     CommercialRegistryData? CommercialRegistryData,

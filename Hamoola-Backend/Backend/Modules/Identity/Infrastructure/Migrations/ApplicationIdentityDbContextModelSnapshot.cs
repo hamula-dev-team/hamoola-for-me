@@ -338,16 +338,34 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("phone_number");
 
+                    b.Property<DateTimeOffset?>("ReservationExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reservation_expires_at_utc");
+
                     b.Property<DateTimeOffset>("SentAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Succeeded")
+                        .HasColumnName("status");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PhoneNumber", "SentAtUtc")
                         .HasDatabaseName("ix_otp_send_logs_phone_number_sent_at_utc");
 
-                    b.ToTable("otp_send_logs", "identity");
+                    b.HasIndex("PhoneNumber", "Status", "SentAtUtc")
+                        .HasDatabaseName("ix_otp_send_logs_phone_number_status_sent_at_utc");
+
+                    b.ToTable("otp_send_logs", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_otp_send_logs_valid_status", "status IN ('Reserved', 'Succeeded', 'FailedReleased')");
+                        });
                 });
 
             modelBuilder.Entity("Hamoola.Identity.Domain.Entities.PasswordRecovery", b =>

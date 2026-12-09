@@ -252,7 +252,7 @@
   <data name="Profile_NotFound" xml:space="preserve"><value>تعذر العثور على الملف الشخصي.</value></data>
   <data name="Profile_OperationFailed" xml:space="preserve"><value>تعذر إكمال عملية الملف الشخصي.</value></data>
   <data name="Profile_InvalidRequest" xml:space="preserve"><value>طلب الملف الشخصي غير صالح.</value></data>
-  <data name="Profile_InvalidProfileType" xml:space="preserve"><value>حقول الملف لا تتوافق مع نوع هذا الحساب.</value></data>
+  <data name="Profile_UnsupportedCapability" xml:space="preserve"><value>تتطلب هذه العملية قدرة تخصصية غير متاحة لهذا الملف.</value></data>
   <data name="Profile_ProfileLocked" xml:space="preserve"><value>لا يمكن تعديل الملف أثناء انتظار مراجعته أو بعد رفضه.</value></data>
   <data name="Profile_DocumentNotFound" xml:space="preserve"><value>تعذر العثور على المستند الخاص المطلوب.</value></data>
   <data name="Profile_InvalidDocumentType" xml:space="preserve"><value>نوع المستند غير مدعوم لهذا الملف.</value></data>

@@ -49,7 +49,6 @@ public sealed class TransportCompanyOutboxIntegrationTests : IClassFixture<Postg
                 UserId = profileId,
                 FullName = "Outbox Audit Test Co",
                 AccountType = UserAccountType.TransportCompany,
-                ProfileType = UserProfileType.TransportCompany,
                 VerificationStatus = "Verified",
                 IsIdentityApproved = true,
                 CreatedAtUtc = DateTimeOffset.UtcNow,

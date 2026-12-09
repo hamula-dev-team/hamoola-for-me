@@ -109,7 +109,6 @@ public sealed class Phase7CoordinationAndRetryFaultTests : IClassFixture<Postgre
             UserId = userId,
             FullName = "Phase7 Coordination Subject",
             AccountType = parsedAccountType,
-            ProfileType = (UserProfileType)parsedAccountType,
             VerificationStatus = "Unverified",
             VerifiedVersion = 0,
             CreatedAtUtc = now,

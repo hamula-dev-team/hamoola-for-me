@@ -208,7 +208,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             Assert.Equal(userId, profile.UserId);
             Assert.Equal(fullName, profile.FullName);
             Assert.Equal(UserAccountType.IndividualMerchant, profile.AccountType);
-            Assert.Equal(UserProfileType.IndividualMerchant, profile.ProfileType);
+            Assert.Equal(UserAccountType.IndividualMerchant, profile.AccountType);
             Assert.Equal("Unverified", profile.VerificationStatus);
 
             // 2. Verify CommercialProfile subtype exists in PostgreSQL
@@ -270,7 +270,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             var profile = await userProfileStore2.FindByUserIdAsync(userId, CancellationToken.None);
             Assert.NotNull(profile);
             Assert.Equal(userProfileId, profile!.Id);
-            Assert.Equal(UserProfileType.Driver, profile.ProfileType);
+            Assert.Equal(UserAccountType.Driver, profile.AccountType);
 
             var driver = await driverStore2.FindByUserProfileIdAsync(userProfileId, CancellationToken.None);
             Assert.NotNull(driver);
@@ -437,7 +437,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             Assert.Equal(profileId, profile!.Id);
             Assert.Equal(companyName, profile.FullName);
             Assert.Equal(UserAccountType.TransportCompany, profile.AccountType);
-            Assert.Equal(UserProfileType.TransportCompany, profile.ProfileType);
+            Assert.Equal(UserAccountType.TransportCompany, profile.AccountType);
 
             // 2. Verify TransportCompanyProfile exists in PostgreSQL via specialized store
             var companyProfile = await companyStore2.FindByUserProfileIdAsync(profileId, CancellationToken.None);
@@ -448,7 +448,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
             var myProfileResult = await appService2.GetMyProfileAsync(userId, CancellationToken.None);
             Assert.True(myProfileResult.Succeeded);
             Assert.NotNull(myProfileResult.Value);
-            Assert.Equal(UserProfileType.TransportCompany, myProfileResult.Value!.ProfileType);
+            Assert.Equal(UserAccountType.TransportCompany, myProfileResult.Value!.AccountType);
             Assert.NotNull(myProfileResult.Value.TransportCompany);
 
             // 4. Verify draft exists and can be retrieved
@@ -518,7 +518,7 @@ public sealed class PostgreSqlPersistenceIntegrationTests
         Assert.True(viewResult.Succeeded);
         Assert.NotNull(viewResult.Value);
         Assert.Equal(freshCompanyName, viewResult.Value!.FullName);
-        Assert.Equal(UserProfileType.TransportCompany, viewResult.Value.ProfileType);
+        Assert.Equal(UserAccountType.TransportCompany, viewResult.Value.AccountType);
         Assert.NotNull(viewResult.Value.TransportCompany);
 
         // 6. Retrieve draft

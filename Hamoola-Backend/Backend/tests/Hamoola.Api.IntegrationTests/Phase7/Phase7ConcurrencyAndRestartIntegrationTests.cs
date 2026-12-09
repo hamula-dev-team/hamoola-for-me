@@ -106,8 +106,12 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
     {
         var anon = factory.CreateClient();
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
-        var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        var channel = accountType switch { "CompanyMerchant" => "WebPlatform", "TransportOffice" or "TransportCompany" => "PartnerWeb", _ => "Mobile" };
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", channel);
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), accountType, fullName, phone, true, "local-test-v1"));
+        var startResp = await anon.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -201,7 +205,11 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
 
         // 1. Concurrent identical StartRegistration requests -> idempotent single binding
         var parallelStarts = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
-            _factory.CreateClient().PostAsJsonAsync("/api/user-management/registrations", startReq)));
+        {
+            var c = _factory.CreateClient();
+            c.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
+            return c.PostAsJsonAsync("/api/user-management/registrations", startReq);
+        }));
         Assert.All(parallelStarts, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
 
         var responses = await Task.WhenAll(parallelStarts.Select(r => r.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions)));
@@ -274,8 +282,12 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
         var anon = faultFactory.CreateClient();
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
         var fullName = $"Phase7 Retry {accountType}";
-        var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        var channel = accountType switch { "CompanyMerchant" => "WebPlatform", "TransportOffice" or "TransportCompany" => "PartnerWeb", _ => "Mobile" };
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", channel);
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), accountType, fullName, phone, true, "local-test-v1"));
+        var startResp = await anon.SendAsync(startReq);
         var started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
         var otp = faultFactory.LogSink.ExtractLatestDevOtp(phone)!;
@@ -358,8 +370,11 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
     {
         var anon = _factory.CreateClient();
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
-        var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "PartnerWeb");
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), "TransportCompany", "Parallel Complete Co.", phone, true, "local-test-v1"));
+        var startResp = await anon.SendAsync(startReq);
         var started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
         var otp = _factory.LogSink.ExtractLatestDevOtp(phone)!;
@@ -640,15 +655,21 @@ public sealed class Phase7ConcurrencyAndRestartIntegrationTests : IClassFixture<
             var anon1 = host1.CreateClient();
 
             // User A: Started registration ONLY (PendingVerification) -> Host restarts before OTP verification
-            var startAResp = await anon1.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+            using var startAReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+            startAReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+            startAReq.Content = JsonContent.Create(new StartRegistrationRequest(
                 Guid.NewGuid(), "Driver", "Restart User A", userAPhone, true, "local-test-v1"));
+            var startAResp = await anon1.SendAsync(startAReq);
             Assert.Equal(HttpStatusCode.OK, startAResp.StatusCode);
             userAStart = (await startAResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
             userAOtp = host1.LogSink.ExtractLatestDevOtp(userAPhone)!;
 
             // User B: Verified OTP (Verified) -> Host restarts before /complete
-            var startBResp = await anon1.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+            using var startBReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+            startBReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+            startBReq.Content = JsonContent.Create(new StartRegistrationRequest(
                 Guid.NewGuid(), "IndividualMerchant", "Restart User B", userBPhone, true, "local-test-v1"));
+            var startBResp = await anon1.SendAsync(startBReq);
             userBStart = (await startBResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
             var userBOtp = host1.LogSink.ExtractLatestDevOtp(userBPhone)!;
             var verifyB = new HttpRequestMessage(HttpMethod.Post, $"/api/user-management/registrations/{userBStart.RegistrationBindingId}/otp/verify")

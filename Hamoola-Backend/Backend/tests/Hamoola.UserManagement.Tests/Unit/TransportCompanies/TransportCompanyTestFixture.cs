@@ -28,7 +28,6 @@ public static class TransportCompanyTestFixture
             UserId = userId,
             FullName = companyName,
             AccountType = UserAccountType.TransportCompany,
-            ProfileType = UserProfileType.TransportCompany,
             VerificationStatus = isIdentityApproved ? "Verified" : "Unverified",
             IsIdentityApproved = isIdentityApproved,
             CreatedAtUtc = DateTimeOffset.UtcNow,

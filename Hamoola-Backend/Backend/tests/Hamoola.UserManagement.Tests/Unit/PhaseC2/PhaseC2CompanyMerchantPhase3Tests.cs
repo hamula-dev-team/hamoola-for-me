@@ -45,7 +45,7 @@ public sealed class PhaseC2CompanyMerchantPhase3Tests : IDisposable
 
     private static async Task<(UserProfile Profile, Guid Act1Id, Guid Act2Id)> SeedCompanyWithTwoActivitiesAsync(UserManagementDbContext db)
     {
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.CompanyMerchant, "Ali Legal Rep");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.CompanyMerchant, "Ali Legal Rep");
         profile.IsIdentityApproved = true;
         profile.ApprovedIdentitySnapshotId = Guid.NewGuid();
         profile.OfficialIdentityVersion = 2;
@@ -283,7 +283,7 @@ public sealed class PhaseC2CompanyMerchantPhase3Tests : IDisposable
             Guid.NewGuid(), sub.Value!.VerificationRequestId, profile.UserId, DraftSubjectType.CompanyMerchantCommercial, Guid.NewGuid(), null, DateTimeOffset.UtcNow));
 
         // IDOR / Other user cannot access this user's draft
-        var otherUser = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.IndividualMerchant, "Other User");
+        var otherUser = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.IndividualMerchant, "Other User");
         var idorAttempt = await draftSvc.SaveCompanyMerchantDraftAsync(otherUser.UserId, new UpdateCompanyMerchantDraftRequest(
             1, "Hack", null, null, "CR", null, null, null, "X", new DateOnly(2020, 1, 1), null, "X", "X", null, null, null, "X", null, null, null, null, [act1Id]));
         Assert.False(idorAttempt.Succeeded);

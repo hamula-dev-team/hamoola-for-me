@@ -99,7 +99,7 @@
    - **الأعمدة الفعلية:** `registration_binding_id (uuid PK)`, `provisioning_request_id (uuid NOT NULL)`, `identity_user_id (uuid)`, `account_type (varchar NOT NULL)`, `full_name (varchar NOT NULL)`, `phone_number_e164 (varchar)`, `status (varchar NOT NULL)`, `terms_accepted (bool NOT NULL)`, `terms_version (varchar NOT NULL)`, `terms_accepted_at_utc (timestamptz NOT NULL)`, `retry_count (int NOT NULL)`, `last_error (varchar)`, `next_retry_at_utc (timestamptz)`, `created_at_utc (timestamptz NOT NULL)`, `updated_at_utc (timestamptz NOT NULL)`, `registration_channel (varchar)`.
    - **القيود والفهارس والمشغلات:**
      - `PK_registration_processes (registration_binding_id)`.
-     - **`ck_registration_processes_valid_account_type`** *(تعارض حالي)*: يقيّد `account_type` بالقيم الست القديمة (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice`, `TransportCompany`).
+     - **`ck_registration_processes_valid_account_type`** *(تعارض حالي)*: يقيّد `account_type` بالقيم الست القديمة (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver` , `TransportCompany`).
      - Trigger: `trg_registration_processes_immutable_account_type` (`BEFORE UPDATE` يستدعي `prevent_account_type_mutation()`).
      - فهارس: `ix_registration_processes_identity_user_id`, `ix_registration_processes_next_retry_at_utc`, `ix_registration_processes_phone_number_e164`, `ix_registration_processes_provisioning_request_id`, `ix_registration_processes_status`.
    - **المصدر:** `RegistrationProcessConfiguration.cs`.
@@ -276,9 +276,9 @@ erDiagram
 | العمود المفحوص | القيم المخزنة فعلياً وعددها | التوافق مع القيود الجديدة |
 |---|---|---|
 | `user_management.registration_processes.status` (`26` صفاً) | `Completed` (`23`)، `Cancelled` (`2`)، `Verified` (`1`) | **متوافق 100%** مع الحالات العشر المعتمدة (`0` قيم شاذة) |
-| `user_management.registration_processes.account_type` (`26` صفاً) | `Driver` (`7`)، `Customer` (`12`)، `IndividualMerchant` (`5`)، `TransportOffice` (`2`) | **`19` صفاً قديماً غير متوافق** مع `('Shipper', 'Driver', 'TransportPartner')` |
-| `user_management.user_profiles.account_type` (`23` صفاً) | `Driver` (`6`)، `Customer` (`10`)، `IndividualMerchant` (`5`)، `TransportOffice` (`2`) | **`17` صفاً قديماً غير متوافق** مع `('Shipper', 'Driver', 'TransportPartner')` |
-| `user_management.user_profiles.profile_type` (`23` صفاً) | مطابقة لـ `account_type` (`Customer: 10`, `Driver: 6`, `IndividualMerchant: 5`, `TransportOffice: 2`) | يُزال العمود وفق `DEC-EVO-01.1` |
+| `user_management.registration_processes.account_type` (`26` صفاً) | `Driver` (`7`)، `Customer` (`12`)، `IndividualMerchant` (`5`) | **`17` صفاً من القيم القديمة المعروضة غير متوافق** مع `('Shipper', 'Driver', 'TransportPartner')` |
+| `user_management.user_profiles.account_type` (`23` صفاً) | `Driver` (`6`)، `Customer` (`10`)، `IndividualMerchant` (`5`) | **`15` صفاً من القيم القديمة المعروضة غير متوافق** مع `('Shipper', 'Driver', 'TransportPartner')` |
+| `user_management.user_profiles.profile_type` (`23` صفاً) | مطابقة لـ `account_type` في السجلات المفحوصة | يُزال العمود وفق `DEC-EVO-01.1` |
 
 ### 7.2 خطة `Migrations` حسب ملكية `DbContext`
 
@@ -307,7 +307,7 @@ erDiagram
 ### 7.4 اعتبارات وحدود التراجع (`Rollback & Safety`)
 يجب التمييز الصارم بين **التراجع البنيوي (`Structural Rollback`)** و**التراجع المرتبط بالبيانات (`Data-Dependent Rollback`)**:
 - **إسقاط `profile_type` وإعادة إنشائه عند التراجع (`Down`):** إسقاط `profile_type` يحذف قيمته السابقة؛ لذا فإن التراجع يتطلب إعادة إنشاء العمود من `account_type` (أو كـ `NULL` ثم التعبئة) قبل إعادة تفعيل `NOT NULL` وقيد `ck_user_profiles_profile_type_matches_account`.
-- **أثر السجلات الجديدة (`Shipper`, `Driver`, `TransportPartner`):** إذا أُنشئت أي سجلات جديدة تحمل `Shipper` أو `TransportPartner` بعد الترحيل، فإن إعادة فرض قيود `CHECK` الست القديمة (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice`, `TransportCompany`) **ستفشل حتماً** ولن يكون التراجع البنيوي ممكناً أو آمناً تلقائياً دون معالجة/تنظيف تلك السجلات أولاً أو الاستعادة الكاملة من نسخة احتياطية (`pg_dump -Fc`) أُخذت قبل الترحيل.
+- **أثر السجلات الجديدة (`Shipper`, `Driver`, `TransportPartner`):** إذا أُنشئت أي سجلات جديدة تحمل `Shipper` أو `TransportPartner` بعد الترحيل، فإن إعادة فرض قيود `CHECK` القديمة على القيم التاريخية **ستفشل حتماً** ولن يكون التراجع البنيوي ممكناً أو آمناً تلقائياً دون معالجة/تنظيف تلك السجلات أولاً أو الاستعادة الكاملة من نسخة احتياطية (`pg_dump -Fc`) أُخذت قبل الترحيل.
 
 ---
 

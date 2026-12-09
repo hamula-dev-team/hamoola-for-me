@@ -243,7 +243,7 @@ public sealed class TransportOfficeE2EIntegrationTests : IClassFixture<PostgreSq
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
         var client = _factory.CreateClient();
         var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
-        startReq.Headers.Add("X-Hamoola-Client-Channel", "OfficeWeb");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "PartnerWeb");
         startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),

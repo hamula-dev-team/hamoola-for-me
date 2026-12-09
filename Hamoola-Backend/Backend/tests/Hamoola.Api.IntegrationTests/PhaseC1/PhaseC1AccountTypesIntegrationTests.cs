@@ -53,24 +53,30 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
             .EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToList();
         Assert.Equal(["Customer", "IndividualMerchant", "Driver"], mobileCodes);
 
-        var companyResp = await client.GetAsync("/api/user-management/account-types?channel=CompanyWeb");
-        var companyDoc = JsonDocument.Parse(await companyResp.Content.ReadAsStringAsync());
-        var companyCodes = companyDoc.RootElement.GetProperty("accountTypes")
+        var webPlatformResp = await client.GetAsync("/api/user-management/account-types?channel=WebPlatform");
+        Assert.Equal(HttpStatusCode.OK, webPlatformResp.StatusCode);
+        var webPlatformDoc = JsonDocument.Parse(await webPlatformResp.Content.ReadAsStringAsync());
+        var webPlatformCodes = webPlatformDoc.RootElement.GetProperty("accountTypes")
             .EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToList();
-        Assert.Equal(["CompanyMerchant"], companyCodes);
+        Assert.Equal(["CompanyMerchant"], webPlatformCodes);
 
-        var officeResp = await client.GetAsync("/api/user-management/account-types?channel=OfficeWeb");
-        var officeDoc = JsonDocument.Parse(await officeResp.Content.ReadAsStringAsync());
-        var officeCodes = officeDoc.RootElement.GetProperty("accountTypes")
+        var partnerResp = await client.GetAsync("/api/user-management/account-types?channel=PartnerWeb");
+        Assert.Equal(HttpStatusCode.OK, partnerResp.StatusCode);
+        var partnerDoc = JsonDocument.Parse(await partnerResp.Content.ReadAsStringAsync());
+        var partnerCodes = partnerDoc.RootElement.GetProperty("accountTypes")
             .EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToList();
-        Assert.Equal(["TransportOffice", "TransportCompany"], officeCodes);
+        Assert.Equal(["TransportOffice", "TransportCompany"], partnerCodes);
 
         var adminResp = await client.GetAsync("/api/user-management/account-types?channel=AdminWeb");
+        Assert.Equal(HttpStatusCode.OK, adminResp.StatusCode);
         var adminDoc = JsonDocument.Parse(await adminResp.Content.ReadAsStringAsync());
         Assert.Empty(adminDoc.RootElement.GetProperty("accountTypes").EnumerateArray());
 
-        var invalidResp = await client.GetAsync("/api/user-management/account-types?channel=UnknownApp");
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, invalidResp.StatusCode);
+        foreach (var rejectedChannel in new[] { "CompanyWeb", "OfficeWeb", "TransportCompanyWeb", "WebPortal", "UnknownApp" })
+        {
+            var invalidResp = await client.GetAsync($"/api/user-management/account-types?channel={rejectedChannel}");
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, invalidResp.StatusCode);
+        }
     }
 
     [Fact]
@@ -115,8 +121,10 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
             Assert.Equal(Hamoola.BuildingBlocks.Contracts.Verification.UserAccountType.Customer, reloaded.AccountType);
         }
 
-        // 4. PlatformManager -> 400 InvalidAccountType
-        var adminRegResp = await client.PostAsJsonAsync("/api/user-management/registrations", new
+        // 4. PlatformManager (with valid channel header) -> 400 InvalidAccountType
+        using var adminRegReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        adminRegReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+        adminRegReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),
             accountType = "PlatformManager",
@@ -125,7 +133,52 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
             termsAccepted = true,
             termsVersion = "local-test-v1"
         });
+        var adminRegResp = await client.SendAsync(adminRegReq);
         Assert.Equal(HttpStatusCode.BadRequest, adminRegResp.StatusCode);
+
+        // 5. Missing channel header & historical/unapproved channels -> 422 InvalidChannel
+        var missingChannelResp = await client.PostAsJsonAsync("/api/user-management/registrations", new
+        {
+            idempotencyKey = Guid.NewGuid(),
+            accountType = "Customer",
+            fullName = "Missing Channel",
+            phoneNumber = GenerateUniquePhone(),
+            termsAccepted = true,
+            termsVersion = "local-test-v1"
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, missingChannelResp.StatusCode);
+
+        foreach (var rejectedChannel in new[] { "CompanyWeb", "OfficeWeb", "TransportCompanyWeb", "WebPortal" })
+        {
+            using var legacyReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+            legacyReq.Headers.Add("X-Hamoola-Client-Channel", rejectedChannel);
+            legacyReq.Content = JsonContent.Create(new
+            {
+                idempotencyKey = Guid.NewGuid(),
+                accountType = "CompanyMerchant",
+                fullName = "Legacy Channel",
+                phoneNumber = GenerateUniquePhone(),
+                termsAccepted = true,
+                termsVersion = "local-test-v1"
+            });
+            var legacyResp = await client.SendAsync(legacyReq);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, legacyResp.StatusCode);
+        }
+
+        // 6. AdminWeb on public registration -> 403 AccountTypeNotAllowedForChannel
+        using var adminChannelReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        adminChannelReq.Headers.Add("X-Hamoola-Client-Channel", "AdminWeb");
+        adminChannelReq.Content = JsonContent.Create(new
+        {
+            idempotencyKey = Guid.NewGuid(),
+            accountType = "Customer",
+            fullName = "Admin Channel Public Reg",
+            phoneNumber = GenerateUniquePhone(),
+            termsAccepted = true,
+            termsVersion = "local-test-v1"
+        });
+        var adminChannelResp = await client.SendAsync(adminChannelReq);
+        Assert.Equal(HttpStatusCode.Forbidden, adminChannelResp.StatusCode);
     }
 
     [Fact]
@@ -196,8 +249,8 @@ public sealed class PhaseC1AccountTypesIntegrationTests : IClassFixture<PostgreS
         var indSubmitBody = await indSubmitResp.Content.ReadAsStringAsync();
         Assert.True(indSubmitResp.IsSuccessStatusCode, $"Individual submit failed: {indSubmitResp.StatusCode} {indSubmitBody}");
 
-        // 5. CompanyMerchant E2E (AD-032 Strict Gate): Register via CompanyWeb, test isolation, Strict Gate (409), Approve Identity -> Commercial -> Admin Approve -> Verified
-        var (compClient, compUserId, _) = await RegisterAndLoginAsync("CompanyMerchant", "CompanyWeb", "Khalid Legal Rep", "CompPass#2026");
+        // 5. CompanyMerchant E2E (AD-032 Strict Gate): Register via WebPlatform, test isolation, Strict Gate (409), Approve Identity -> Commercial -> Admin Approve -> Verified
+        var (compClient, compUserId, _) = await RegisterAndLoginAsync("CompanyMerchant", "WebPlatform", "Khalid Legal Rep", "CompPass#2026");
 
         // Strict Gate: before identity approval, GET commercial draft returns 409 IDENTITY_APPROVAL_REQUIRED
         var gateResp = await compClient.GetAsync("/api/user-management/merchants/me/draft/commercial");

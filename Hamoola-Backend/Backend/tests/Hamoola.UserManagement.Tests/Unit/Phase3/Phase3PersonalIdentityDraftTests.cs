@@ -102,7 +102,7 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
     public async Task PartialDraftSave_IsAllowed_WithoutChangingOfficialProfileData()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Original Official Name");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Customer, "Original Official Name");
         var service = CreateService(db);
 
         var partial = await service.UpdatePersonalIdentityAsync(profile.UserId, new UpdatePersonalIdentityRequest(
@@ -123,10 +123,10 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
     [Fact]
     public async Task Readiness_RejectsMissingFieldOrMissingIdentityImage_AcrossAll5AccountTypes()
     {
-        foreach (var profileType in Enum.GetValues<UserProfileType>())
+        foreach (var accountType in Enum.GetValues<UserAccountType>())
         {
             await using var db = TestDbContextHelper.CreateDbContext();
-            var profile = await TestDbContextHelper.CreateTestProfileAsync(db, profileType);
+            var profile = await TestDbContextHelper.CreateTestProfileAsync(db, accountType);
             var service = CreateService(db);
 
             // Save 11 fields (missing PlaceOfBirth)
@@ -198,13 +198,13 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
     }
 
     [Theory]
-    [InlineData(UserProfileType.IndividualMerchant)]
-    [InlineData(UserProfileType.TransportOffice)]
-    [InlineData(UserProfileType.TransportCompany)]
-    public async Task UpdatingPersonalIdentity_PreservesSpecializedPayloadAndAccountType(UserProfileType profileType)
+    [InlineData(UserAccountType.IndividualMerchant)]
+    [InlineData(UserAccountType.TransportOffice)]
+    [InlineData(UserAccountType.TransportCompany)]
+    public async Task UpdatingPersonalIdentity_PreservesSpecializedPayloadAndAccountType(UserAccountType accountType)
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, profileType);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, accountType);
         var service = CreateService(db);
 
         var specRes = await service.UpdateSpecializedDataAsync(profile.UserId, new UpdateSpecializedDataRequest(
@@ -219,7 +219,7 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
         var reloadedProfile = await db.UserProfiles.AsNoTracking().FirstAsync(p => p.Id == profile.Id);
 
         Assert.Equal(savedSpecializedJson, reloadedDraft.SpecializedPayload);
-        Assert.Equal(profileType.ToString(), reloadedProfile.AccountType.ToString());
+        Assert.Equal(accountType.ToString(), reloadedProfile.AccountType.ToString());
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class Phase3PersonalIdentityDraftTests : IDisposable
         var clock = new AdjustableClock(start);
 
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Legacy Full Name Only");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Customer, "Legacy Full Name Only");
         var service = CreateService(db, clock);
 
         // Initial empty draft (EditVersion=1, no payloads)

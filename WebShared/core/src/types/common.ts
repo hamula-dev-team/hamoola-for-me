@@ -48,14 +48,15 @@ export type WebAccountType =
   | 'OperationsMonitor'
 
 export type WebClientChannel =
-  | 'WebPortal'
-  | 'OfficeWeb'
-  | 'CompanyWeb'
-  | 'MainWeb'
-  | 'ShipperWeb'
+  | 'WebPlatform'
   | 'PartnerWeb'
   | 'AdminWeb'
   | 'Mobile'
+  | 'ShipperWeb'
+  | 'MainWeb'
+  | 'WebPortal'
+  | 'OfficeWeb'
+  | 'CompanyWeb'
 
 export interface ApiResponse<T> {
   succeeded: boolean

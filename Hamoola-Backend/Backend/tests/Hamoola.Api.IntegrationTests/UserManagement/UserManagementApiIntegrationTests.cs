@@ -99,7 +99,9 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var password = "Strong_Password#2026";
 
         // 1. Start registration
-        var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+        startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),
             accountType = UserAccountType.Customer.ToString(),
@@ -108,6 +110,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
             termsAccepted = true,
             termsVersion = "local-test-v1"
         });
+        var startResponse = await client.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
         var startResult = await startResponse.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions);
         Assert.NotNull(startResult);
@@ -151,7 +154,9 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var client = _factory.CreateClient();
         var phone = "+967772222224";
 
-        var startResponse = await client.PostAsJsonAsync("/api/user-management/registrations", new
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", "Mobile");
+        startReq.Content = JsonContent.Create(new
         {
             idempotencyKey = Guid.NewGuid(),
             accountType = UserAccountType.Customer.ToString(),
@@ -160,6 +165,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
             termsAccepted = true,
             termsVersion = "local-test-v1"
         });
+        var startResponse = await client.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
         var startResult = await startResponse.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions);
 
@@ -212,7 +218,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222226";
         var password = "DocPassword123";
-        await _factory.CreateUserAsync(phone, password, "Doc User", UserAccountType.IndividualMerchant);
+        await _factory.CreateUserAsync(phone, password, "Doc User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -229,7 +235,15 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var pngResult = await uploadPngResponse.Content.ReadFromJsonAsync<ApiResponse<ProfileDocumentUploadResponse>>(JsonOptions);
         var photoDocId = pngResult!.Data!.Document.Id;
 
-        // 2. Upload PDF for CommercialRegistryPdf
+        // 2. Download the PNG content
+        var downloadResponse = await authedClient.GetAsync(
+            $"/api/user-management/profiles/me/documents/{photoDocId}/content");
+        Assert.Equal(HttpStatusCode.OK, downloadResponse.StatusCode);
+        Assert.Equal("image/png", downloadResponse.Content.Headers.ContentType?.MediaType);
+        var downloadedBytes = await downloadResponse.Content.ReadAsByteArrayAsync();
+        Assert.Equal(pngBytes, downloadedBytes);
+
+        // 3. Uploading specialized CommercialRegistryPdf without a commercial capability -> 422 UnsupportedCapability
         var pdfBytes = ValidPdf(200);
         using var pdfContent = new MultipartFormDataContent();
         using var pdfByteArrayContent = new ByteArrayContent(pdfBytes);
@@ -238,17 +252,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
 
         var uploadPdfResponse = await authedClient.PostAsync(
             $"/api/user-management/profiles/me/documents/{ProfileDocumentType.CommercialRegistryPdf}", pdfContent);
-        Assert.Equal(HttpStatusCode.OK, uploadPdfResponse.StatusCode);
-        var pdfResult = await uploadPdfResponse.Content.ReadFromJsonAsync<ApiResponse<ProfileDocumentUploadResponse>>(JsonOptions);
-        var pdfDocId = pdfResult!.Data!.Document.Id;
-
-        // 3. Download the PDF content
-        var downloadResponse = await authedClient.GetAsync(
-            $"/api/user-management/profiles/me/documents/{pdfDocId}/content");
-        Assert.Equal(HttpStatusCode.OK, downloadResponse.StatusCode);
-        Assert.Equal("application/pdf", downloadResponse.Content.Headers.ContentType?.MediaType);
-        var downloadedBytes = await downloadResponse.Content.ReadAsByteArrayAsync();
-        Assert.Equal(pdfBytes, downloadedBytes);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, uploadPdfResponse.StatusCode);
     }
 
     [Fact]
@@ -256,19 +260,19 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var phone = "+967772222227";
         var password = "OversizedDocPass1";
-        await _factory.CreateUserAsync(phone, password, "Oversized User", UserAccountType.IndividualMerchant);
+        await _factory.CreateUserAsync(phone, password, "Oversized User", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
-        // 16 MiB payload exceeds 15 MiB limit
-        var hugeBytes = new byte[16 * 1024 * 1024];
+        // 11 MiB payload exceeds 10 MiB image limit
+        var hugeBytes = new byte[11 * 1024 * 1024];
         using var content = new MultipartFormDataContent();
         using var byteContent = new ByteArrayContent(hugeBytes);
-        byteContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-        content.Add(byteContent, "file", "huge.pdf");
+        byteContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        content.Add(byteContent, "file", "huge.png");
 
         var response = await authedClient.PostAsync(
-            $"/api/user-management/profiles/me/documents/{ProfileDocumentType.CommercialRegistryPdf}", content);
+            $"/api/user-management/profiles/me/documents/{ProfileDocumentType.PersonalPhoto}", content);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
     }
 
@@ -288,16 +292,14 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         Assert.True(result.Data.VerificationSupported);
 
         var docs = result.Data.Documents;
-        var crFront = Assert.Single(docs, d => d.Code == "CommercialRegistryFront");
-        var crBack = Assert.Single(docs, d => d.Code == "CommercialRegistryBack");
-        var crPdf = Assert.Single(docs, d => d.Code == "CommercialRegistryPdf");
+        var photoDoc = Assert.Single(docs, d => d.Code == "PersonalPhoto");
+        var idFront = Assert.Single(docs, d => d.Code == "IdentityFront");
+        var idBack = Assert.Single(docs, d => d.Code == "IdentityBack");
 
-        Assert.True(crFront.Conditional);
-        Assert.False(crFront.Required);
-        Assert.True(crBack.Conditional);
-        Assert.False(crBack.Required);
-        Assert.True(crPdf.Conditional);
-        Assert.False(crPdf.Required);
+        Assert.True(photoDoc.Required);
+        Assert.True(idFront.Required);
+        Assert.False(idBack.Required);
+        Assert.True(idBack.Conditional);
     }
 
     [Fact]
@@ -314,11 +316,11 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     }
 
     [Fact]
-    public async Task Verification_Submit_WithCommercialRegistryPdf_Returns202Accepted()
+    public async Task Verification_Submit_WithPersonalIdentity_Returns202Accepted()
     {
         var phone = "+967772222230";
-        var password = "SubmitPdfPass123";
-        await _factory.CreateUserAsync(phone, password, "Commercial PDF Submitter", UserAccountType.IndividualMerchant);
+        var password = "SubmitIdentityPass123";
+        await _factory.CreateUserAsync(phone, password, "Personal Identity Submitter", UserAccountType.Customer);
 
         var authedClient = await _factory.CreateAuthenticatedClientAsync(phone, password);
 
@@ -327,16 +329,13 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var idFrontId = await UploadDocumentAsync(authedClient, ProfileDocumentType.IdentityFront, ValidPng());
         var idBackId = await UploadDocumentAsync(authedClient, ProfileDocumentType.IdentityBack, ValidPng());
 
-        // 2. Upload Commercial Registry PDF
-        var crPdfId = await UploadDocumentAsync(authedClient, ProfileDocumentType.CommercialRegistryPdf, ValidPdf());
-
-        // 3. Update profile with complete data and the PDF document ID (without front/back images)
+        // 2. Update base profile with complete personal identity data
         var updateResponse = await authedClient.PutAsJsonAsync("/api/user-management/profiles/me", new
         {
-            fullName = "Commercial PDF Submitter",
+            fullName = "Personal Identity Submitter",
             identityData = new
             {
-                fullName = "Commercial PDF Submitter",
+                fullName = "Personal Identity Submitter",
                 documentType = IdentityDocumentType.NationalId,
                 nationality = "Yemeni",
                 documentNumber = "0011223344",
@@ -344,23 +343,11 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
                 personalPhotoDocumentId = photoId,
                 identityFrontDocumentId = idFrontId,
                 identityBackDocumentId = idBackId
-            },
-            commercialRegistryData = new
-            {
-                businessName = "Hamoola Logistics Hub",
-                registrationNumber = "CR-998877",
-                legalForm = "LLC",
-                businessActivity = "Transportation",
-                issuingOffice = "Ministry of Trade",
-                registrationDate = "2023-01-15",
-                registeredAddress = "Al-Zubairi St, Sanaa",
-                applicantIsRegisteredOwnerOrManager = true,
-                registryPdfDocumentId = crPdfId
             }
         });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
 
-        // 4. Submit verification
+        // 3. Submit personal identity verification
         var submitResponse = await authedClient.PostAsync("/api/user-management/verifications", null);
         Assert.Equal(HttpStatusCode.Accepted, submitResponse.StatusCode);
 
@@ -387,7 +374,7 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
     {
         var userPhone = "+967772222232";
         var userPassword = "UserPass123";
-        await _factory.CreateUserAsync(userPhone, userPassword, "Lifecycle Submitter", UserAccountType.IndividualMerchant);
+        await _factory.CreateUserAsync(userPhone, userPassword, "Lifecycle Submitter", UserAccountType.Customer);
 
         var reviewerUsername = "reviewer_lifecycle";
         var reviewerPassword = "ReviewerPass123";
@@ -397,11 +384,10 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         var userClient = await _factory.CreateAuthenticatedClientAsync(userPhone, userPassword);
         var reviewerClient = await _factory.CreateAuthenticatedClientAsync(reviewerPhone, reviewerPassword, isAdmin: true);
 
-        // 1. Upload documents and submit
+        // 1. Upload personal identity documents and submit
         var photoId = await UploadDocumentAsync(userClient, ProfileDocumentType.PersonalPhoto, ValidPng());
         var idFrontId = await UploadDocumentAsync(userClient, ProfileDocumentType.IdentityFront, ValidPng());
         var idBackId = await UploadDocumentAsync(userClient, ProfileDocumentType.IdentityBack, ValidPng());
-        var crPdfId = await UploadDocumentAsync(userClient, ProfileDocumentType.CommercialRegistryPdf, ValidPdf());
 
         await userClient.PutAsJsonAsync("/api/user-management/profiles/me", new
         {
@@ -416,18 +402,6 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
                 personalPhotoDocumentId = photoId,
                 identityFrontDocumentId = idFrontId,
                 identityBackDocumentId = idBackId
-            },
-            commercialRegistryData = new
-            {
-                businessName = "Hamoola Express",
-                registrationNumber = "CR-554433",
-                legalForm = "LLC",
-                businessActivity = "Logistics",
-                issuingOffice = "Ministry of Trade",
-                registrationDate = "2023-05-20",
-                registeredAddress = "Airport Rd, Sanaa",
-                applicantIsRegisteredOwnerOrManager = true,
-                registryPdfDocumentId = crPdfId
             }
         });
 

@@ -36,7 +36,6 @@ public sealed class SweeperTests : IClassFixture<PostgreSqlHamoolaWebApplication
             UserId = profileId,
             FullName = name,
             AccountType = UserAccountType.TransportCompany,
-            ProfileType = UserProfileType.TransportCompany,
             VerificationStatus = "Verified",
             IsIdentityApproved = true,
             CreatedAtUtc = DateTimeOffset.UtcNow,

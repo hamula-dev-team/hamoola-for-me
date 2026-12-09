@@ -11,7 +11,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task UploadDocument_ValidatesSignatureAndEnforcesImageLimit()
     {
-        var fixture = new ProfileFixture(UserProfileType.Customer);
+        var fixture = new ProfileFixture(UserAccountType.Customer);
         var valid = await fixture.Profiles.UploadDocumentAsync(
             fixture.UserId,
             ProfileDocumentType.PersonalPhoto,
@@ -44,7 +44,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task UploadDocument_AllowsRegistryPdfOnlyForCommercialProfile_AndEnforcesPdfLimit()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
+        var fixture = new ProfileFixture(UserAccountType.IndividualMerchant);
         var pdf = await fixture.Profiles.UploadDocumentAsync(
             fixture.UserId,
             ProfileDocumentType.CommercialRegistryPdf,
@@ -76,7 +76,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task GetOwnedDocument_DoesNotExposeAnotherUsersDocument()
     {
-        var fixture = new ProfileFixture(UserProfileType.Customer);
+        var fixture = new ProfileFixture(UserAccountType.Customer);
         var uploaded = await fixture.Profiles.UploadDocumentAsync(
             fixture.UserId,
             ProfileDocumentType.PersonalPhoto,
@@ -97,7 +97,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task Submit_RequiresOnlyApprovedCommonIdentityFieldsAndRequiredImages()
     {
-        var fixture = new ProfileFixture(UserProfileType.Customer);
+        var fixture = new ProfileFixture(UserAccountType.Customer);
 
         var incomplete = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
         await fixture.AddCompleteIndividualIdentityAsync();
@@ -113,7 +113,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task RejectedRequestRequiresReviewerReopen_AndApprovedDataChangesAreBlockedWithDraftApproved()
     {
-        var fixture = new ProfileFixture(UserProfileType.Customer);
+        var fixture = new ProfileFixture(UserAccountType.Customer);
         await fixture.AddCompleteIndividualIdentityAsync();
         var submitted = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
         var reviewerId = Guid.NewGuid();
@@ -165,7 +165,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_ValidPdfOnly_SubmitsSuccessfully()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
+        var fixture = new ProfileFixture(UserAccountType.IndividualMerchant);
         var pdfId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryPdf);
         await fixture.AddCompleteCommercialProfileAsync(pdfId: pdfId);
 
@@ -179,7 +179,7 @@ public sealed class ProfileVerificationTests
     [Fact]
     public async Task CommercialRegistry_FrontAndBackImages_SubmitsSuccessfully()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
+        var fixture = new ProfileFixture(UserAccountType.IndividualMerchant);
         var frontId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryFront);
         var backId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryBack);
         await fixture.AddCompleteCommercialProfileAsync(frontId: frontId, backId: backId);
@@ -191,51 +191,10 @@ public sealed class ProfileVerificationTests
     }
 
     [Fact]
-    public async Task CommercialRegistry_FrontOnly_Fails()
+    public async Task CommercialRegistry_InvalidOrUnownedPdf_RejectedByProfileUpdate()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
-        var frontId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryFront);
-        await fixture.AddCompleteCommercialProfileAsync(frontId: frontId);
-
-        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
-
-        Assert.False(result.Succeeded);
-        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, result.Failure);
-        Assert.Contains("Documents.CommercialRegistryBack", result.MissingFields!);
-    }
-
-    [Fact]
-    public async Task CommercialRegistry_BackOnly_Fails()
-    {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
-        var backId = await fixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryBack);
-        await fixture.AddCompleteCommercialProfileAsync(backId: backId);
-
-        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
-
-        Assert.False(result.Succeeded);
-        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, result.Failure);
-        Assert.Contains("Documents.CommercialRegistryFront", result.MissingFields!);
-    }
-
-    [Fact]
-    public async Task CommercialRegistry_NoDocument_Fails()
-    {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
-        await fixture.AddCompleteCommercialProfileAsync();
-
-        var result = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
-
-        Assert.False(result.Succeeded);
-        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, result.Failure);
-        Assert.Contains("Documents.CommercialRegistryDocument", result.MissingFields!);
-    }
-
-    [Fact]
-    public async Task CommercialRegistry_InvalidOrUnownedPdf_Fails()
-    {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
-        var otherFixture = new ProfileFixture(UserProfileType.IndividualMerchant);
+        var fixture = new ProfileFixture(UserAccountType.IndividualMerchant);
+        var otherFixture = new ProfileFixture(UserAccountType.IndividualMerchant);
         var otherUserPdfId = await otherFixture.UploadDocumentAsync(ProfileDocumentType.CommercialRegistryPdf);
 
         // 1. Profile update rejects non-existent Guid
@@ -247,33 +206,27 @@ public sealed class ProfileVerificationTests
         var unownedUpdate = await fixture.UpdateCommercialProfileAsync(pdfId: otherUserPdfId);
         Assert.False(unownedUpdate.Succeeded);
         Assert.Equal(ProfileOperationFailure.DocumentNotFound, unownedUpdate.Failure);
+    }
 
-        // 3. Verification submission independently verifies ownership and fails if document is unowned
-        await fixture.AddCompleteCommercialProfileAsync();
-        fixture.SetCommercialRegistryDataDirectly(new CommercialRegistryData
-        {
-            BusinessName = "Hamoola Logistics LLC",
-            RegistrationNumber = "CR-100200",
-            LegalForm = "LLC",
-            BusinessActivity = "Freight Transport",
-            IssuingOffice = "Ministry of Trade",
-            RegistrationDate = new DateOnly(2022, 5, 10),
-            RegisteredAddress = "Main Boulevard, Sanaa",
-            ApplicantIsRegisteredOwnerOrManager = true,
-            RegistryPdfDocumentId = otherUserPdfId
-        });
+    [Fact]
+    public async Task BaseProfile_WithoutSpecializedSubtype_SupportsProfileReadAndPersonalVerification()
+    {
+        var fixture = new ProfileFixture(UserAccountType.TransportCompany);
+        var getResult = await fixture.Profiles.GetMyProfileAsync(fixture.UserId, CancellationToken.None);
+        Assert.True(getResult.Succeeded);
+        Assert.Null(getResult.Value!.TransportCompany);
 
-        var unownedSubmitResult = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
-        Assert.False(unownedSubmitResult.Succeeded);
-        Assert.Equal(ProfileOperationFailure.ProfileIncomplete, unownedSubmitResult.Failure);
-        Assert.Contains("Documents.CommercialRegistryDocument", unownedSubmitResult.MissingFields!);
+        await fixture.AddCompleteIndividualIdentityAsync();
+        var submitResult = await fixture.Verifications.SubmitAsync(fixture.UserId, CancellationToken.None);
+        Assert.True(submitResult.Succeeded);
+        Assert.Equal(VerificationStatus.Submitted, submitResult.Value!.Status);
     }
 
     [Fact]
     public async Task IndividualAndDriverProfiles_RemainUnaffected()
     {
         // 1. Individual
-        var individualFixture = new ProfileFixture(UserProfileType.Customer);
+        var individualFixture = new ProfileFixture(UserAccountType.Customer);
         await individualFixture.AddCompleteIndividualIdentityAsync();
         var individualResult = await individualFixture.Verifications.SubmitAsync(individualFixture.UserId, CancellationToken.None);
 
@@ -281,7 +234,7 @@ public sealed class ProfileVerificationTests
         Assert.Equal(VerificationStatus.Submitted, individualResult.Value!.Status);
 
         // 2. Driver
-        var driverFixture = new ProfileFixture(UserProfileType.Driver);
+        var driverFixture = new ProfileFixture(UserAccountType.Driver);
         await driverFixture.AddCompleteDriverProfileAsync();
         var driverResult = await driverFixture.Verifications.SubmitAsync(driverFixture.UserId, CancellationToken.None);
 
@@ -290,25 +243,100 @@ public sealed class ProfileVerificationTests
     }
 
     [Fact]
-    public async Task GetRequirements_CommercialRequester_MarksRegistryDocumentsAsConditional()
+    public async Task GetRequirements_ReturnsPersonalIdentityRequirements_IndependentOfAccountType()
     {
-        var fixture = new ProfileFixture(UserProfileType.IndividualMerchant);
+        var fixture = new ProfileFixture(UserAccountType.IndividualMerchant);
         var requirements = await fixture.Verifications.GetRequirementsAsync(fixture.UserId, CancellationToken.None);
 
         Assert.True(requirements.Succeeded);
         Assert.True(requirements.Value!.VerificationSupported);
 
         var docs = requirements.Value.Documents;
-        var frontDoc = Assert.Single(docs, d => d.Code == "CommercialRegistryFront");
-        var backDoc = Assert.Single(docs, d => d.Code == "CommercialRegistryBack");
-        var pdfDoc = Assert.Single(docs, d => d.Code == "CommercialRegistryPdf");
+        Assert.Single(docs, d => d.Code == "PersonalPhoto" && d.Required);
+        Assert.Single(docs, d => d.Code == "IdentityFront" && d.Required);
+        Assert.Single(docs, d => d.Code == "IdentityBack" && d.Conditional);
+        Assert.Single(docs, d => d.Code == "IdentitySelfie");
+        Assert.DoesNotContain(docs, d => d.Code == "CommercialRegistryFront");
+    }
 
-        Assert.False(frontDoc.Required);
-        Assert.True(frontDoc.Conditional);
-        Assert.False(backDoc.Required);
-        Assert.True(backDoc.Conditional);
-        Assert.False(pdfDoc.Required);
-        Assert.True(pdfDoc.Conditional);
+    [Fact]
+    public async Task UpdateProfile_WithoutSpecializedCapability_ReturnsUnsupportedCapability()
+    {
+        var fixture = new ProfileFixture(UserAccountType.Customer);
+        var update = await fixture.Profiles.UpdateMyProfileAsync(
+            fixture.UserId,
+            new UpdateMyProfileRequest(
+                "Test User",
+                null,
+                new CommercialRegistryData { BusinessName = "Test Biz" },
+                null,
+                null,
+                null),
+            CancellationToken.None);
+
+        Assert.False(update.Succeeded);
+        Assert.Equal(ProfileOperationFailure.UnsupportedCapability, update.Failure);
+    }
+
+    [Fact]
+    public async Task UploadAndDeleteDocument_EnforcesCapabilityOwnership_AndPreservesPersonalIdentityFlow()
+    {
+        var baseFixture = new ProfileFixture(UserAccountType.Customer);
+
+        // 1. Commercial document without commercial capability -> UnsupportedCapability
+        var commercialWithoutCap = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            ProfileDocumentType.CommercialRegistryPdf,
+            "registry.pdf",
+            ValidPdf(),
+            CancellationToken.None);
+        Assert.False(commercialWithoutCap.Succeeded);
+        Assert.Equal(ProfileOperationFailure.UnsupportedCapability, commercialWithoutCap.Failure);
+
+        // 2. Driver document without driver capability -> UnsupportedCapability
+        var driverWithoutCap = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            ProfileDocumentType.DriverLicenseFront,
+            "license.png",
+            ValidPng(),
+            CancellationToken.None);
+        Assert.False(driverWithoutCap.Succeeded);
+        Assert.Equal(ProfileOperationFailure.UnsupportedCapability, driverWithoutCap.Failure);
+
+        // 3. Invalid/undefined document type -> InvalidRequest (existing enum validation)
+        var invalidDocType = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            (ProfileDocumentType)999,
+            "unknown.png",
+            ValidPng(),
+            CancellationToken.None);
+        Assert.False(invalidDocType.Succeeded);
+        Assert.Equal(ProfileOperationFailure.InvalidRequest, invalidDocType.Failure);
+
+        // 4. Deleting specialized document without owning capability -> UnsupportedCapability
+        var orphanSpecializedDocId = Guid.NewGuid();
+        baseFixture.SeedDocumentDirectly(orphanSpecializedDocId, ProfileDocumentType.CommercialRegistryPdf, ValidPdf());
+        var deleteWithoutCap = await baseFixture.Profiles.DeleteDocumentAsync(
+            baseFixture.UserId,
+            orphanSpecializedDocId,
+            CancellationToken.None);
+        Assert.False(deleteWithoutCap.Succeeded);
+        Assert.Equal(ProfileOperationFailure.UnsupportedCapability, deleteWithoutCap.Failure);
+
+        // 5. Personal identity upload & deletion remain valid
+        var personalUpload = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            ProfileDocumentType.PersonalPhoto,
+            "me.png",
+            ValidPng(),
+            CancellationToken.None);
+        Assert.True(personalUpload.Succeeded);
+
+        var personalDelete = await baseFixture.Profiles.DeleteDocumentAsync(
+            baseFixture.UserId,
+            personalUpload.Value!.Document.Id,
+            CancellationToken.None);
+        Assert.True(personalDelete.Succeeded);
     }
 
     private static byte[] ValidPng(int length = 8) =>
@@ -331,7 +359,7 @@ public sealed class ProfileVerificationTests
         private readonly InMemoryProfileDocumentStore _documentStore;
         private readonly InMemoryProfileVerificationStore _verificationStore;
 
-        public ProfileFixture(UserProfileType profileType)
+        public ProfileFixture(UserAccountType accountType)
         {
             _userProfileStore = new InMemoryUserProfileStore(_data);
             _commercialStore = new InMemoryCommercialProfileStore(_data);
@@ -340,15 +368,6 @@ public sealed class ProfileVerificationTests
             _verificationStore = new InMemoryProfileVerificationStore(_data);
             UserId = Guid.NewGuid();
             ProfileId = Guid.NewGuid();
-            var accountType = profileType switch
-            {
-                UserProfileType.Customer => UserAccountType.Customer,
-                UserProfileType.IndividualMerchant => UserAccountType.IndividualMerchant,
-                UserProfileType.Driver => UserAccountType.Driver,
-                UserProfileType.TransportOffice => UserAccountType.TransportOffice,
-                UserProfileType.TransportCompany => UserAccountType.TransportCompany,
-                _ => UserAccountType.Customer
-            };
             var now = DateTimeOffset.UtcNow;
             _userProfileStore.TryCreate(new UserProfile
             {
@@ -356,15 +375,14 @@ public sealed class ProfileVerificationTests
                 UserId = UserId,
                 FullName = "Test User",
                 AccountType = accountType,
-                ProfileType = profileType,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             });
-            if (profileType == UserProfileType.IndividualMerchant)
+            if (accountType == UserAccountType.IndividualMerchant)
             {
                 _commercialStore.TryCreate(new CommercialRequesterProfile(ProfileId));
             }
-            else if (profileType == UserProfileType.Driver)
+            else if (accountType == UserAccountType.Driver)
             {
                 _driverStore.TryCreate(new DriverProfile(ProfileId));
             }
@@ -558,6 +576,20 @@ public sealed class ProfileVerificationTests
                 null,
                 null,
                 null);
+
+        public void SeedDocumentDirectly(Guid id, ProfileDocumentType type, byte[] content)
+        {
+            _documentStore.TryCreate(new ProfileDocumentRecord
+            {
+                Id = id,
+                UserId = UserId,
+                Type = type,
+                ContentType = type == ProfileDocumentType.CommercialRegistryPdf ? "application/pdf" : "image/png",
+                FileName = "seeded",
+                Content = content,
+                UploadedAtUtc = DateTimeOffset.UtcNow
+            });
+        }
 
         private Task<Guid> Upload(ProfileDocumentType type) => UploadDocumentAsync(type);
     }

@@ -45,7 +45,7 @@ public sealed class GateValidationTests : IClassFixture<PostgreSqlHamoolaWebAppl
     private async Task<(HttpClient Client, Guid UserId, string Phone)> RegisterAndLoginAsync(
         string accountType,
         string fullName,
-        string channel = "OfficeWeb")
+        string channel = "PartnerWeb")
     {
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
         var client = _factory.CreateClient();

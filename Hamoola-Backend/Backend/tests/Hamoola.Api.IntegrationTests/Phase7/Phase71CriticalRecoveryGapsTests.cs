@@ -260,8 +260,12 @@ public sealed class Phase71CriticalRecoveryGapsTests : IDisposable
     {
         var anon = factory.CreateClient();
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
-        var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        var channel = accountType switch { "CompanyMerchant" => "WebPlatform", "TransportOffice" or "TransportCompany" => "PartnerWeb", _ => "Mobile" };
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", channel);
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), accountType, fullName, phone, true, "local-test-v1"));
+        var startResp = await anon.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var started = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 

@@ -62,8 +62,12 @@ public sealed class Phase7SecurityAndInputValidationIntegrationTests : IClassFix
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
         var password = "SecurityUserPass#2026";
 
-        var startResp = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        var channel = accountType switch { "CompanyMerchant" => "WebPlatform", "TransportOffice" or "TransportCompany" => "PartnerWeb", _ => "Mobile" };
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", channel);
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), accountType, fullName, phone, true, "local-test-v1"));
+        var startResp = await anon.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startData = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -289,6 +293,7 @@ public sealed class Phase7SecurityAndInputValidationIntegrationTests : IClassFix
 
         // 4. Unsupported AccountType rejected -> 400
         var anon = _factory.CreateClient();
+        anon.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
         var badStart = await anon.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
             Guid.NewGuid(), "ServiceRequester", "Bad Type", $"+96777{Random.Shared.Next(1000000, 9999999)}", true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.BadRequest, badStart.StatusCode);

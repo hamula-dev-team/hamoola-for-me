@@ -2479,12 +2479,6 @@ namespace Hamoola.UserManagement.Infrastructure.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("official_identity_version");
 
-                    b.Property<string>("ProfileType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("profile_type");
-
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");

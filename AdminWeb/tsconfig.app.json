@@ -5,17 +5,34 @@
     "lib": ["ES2023", "DOM"],
     "module": "esnext",
     "types": ["vite/client"],
+    "allowArbitraryExtensions": true,
     "skipLibCheck": true,
 
     /* Bundler mode */
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
 
     /* Paths */
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@hamoola/web-ui": ["../WebShared/ui/src/index.ts"],
+      "@hamoola/web-core": ["../WebShared/core/src/index.ts"],
+      "@hamoola/tokens": ["../WebShared/tokens/index.ts"],
+      "@hamoola/tokens/*": ["../WebShared/tokens/*"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
+      "react/jsx-dev-runtime": ["./node_modules/@types/react/jsx-dev-runtime.d.ts"],
+      "react-dom": ["./node_modules/@types/react-dom/index.d.ts"],
+      "react-router-dom": ["./node_modules/react-router-dom/dist/index.d.mts"],
+      "lucide-react": ["./node_modules/lucide-react/dist/lucide-react.d.ts"],
+      "clsx": ["./node_modules/clsx/clsx.d.ts"],
+      "tailwind-merge": ["./node_modules/tailwind-merge/dist/types.d.ts"],
+      "i18next": ["./node_modules/i18next/index.d.ts"],
+      "react-i18next": ["./node_modules/react-i18next/index.d.mts"]
     },
 
     /* Linting */
@@ -23,5 +40,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src", "../WebShared/ui/src", "../WebShared/core/src", "../WebShared/tokens"]
 }

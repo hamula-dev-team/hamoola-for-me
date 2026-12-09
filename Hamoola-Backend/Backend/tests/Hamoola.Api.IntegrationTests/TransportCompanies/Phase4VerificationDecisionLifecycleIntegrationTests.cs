@@ -67,7 +67,6 @@ public sealed class Phase4VerificationDecisionLifecycleIntegrationTests : IClass
                 UserId = profileId,
                 FullName = "Phase4 Transport Company",
                 AccountType = UserAccountType.TransportCompany,
-                ProfileType = UserProfileType.TransportCompany,
                 IsIdentityApproved = true,
                 VerificationStatus = "Verified",
                 CreatedAtUtc = now,

@@ -69,11 +69,6 @@ public interface ITransportCompanyProfileStore
     bool TryCreate(TransportCompanyProfile profile) => TryCreateAsync(profile).GetAwaiter().GetResult();
 }
 
-public interface IProfileTypeResolver
-{
-    UserProfileType? Resolve(UserAccountType accountType);
-}
-
 public sealed record ProfileDocumentMetadata(
     Guid Id,
     Guid UserId,

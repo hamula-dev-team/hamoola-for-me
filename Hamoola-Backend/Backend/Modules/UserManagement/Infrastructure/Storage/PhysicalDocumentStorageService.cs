@@ -71,27 +71,15 @@ public sealed class PhysicalDocumentStorageService : IPhysicalDocumentStorageSer
                 $"Document type '{documentType.Trim()}' belongs to the driver license workflow and cannot be uploaded via general document storage.");
         }
 
-        // Locate or ensure user profile
+        // Locate existing user profile (DEC-EVO-01.6: never auto-create profile or user during document upload)
         var profile = await _dbContext.UserProfiles
             .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
         if (profile is null)
         {
-            // Auto-provision initial profile if during initial onboarding
-            var nowUtc = _timeProvider.GetUtcNow();
-            profile = new UserProfile
-            {
-                Id = Guid.NewGuid(),
-                UserId = userId,
-                FullName = "User",
-                AccountType = UserAccountType.Customer,
-                ProfileType = UserProfileType.Customer,
-                VerificationStatus = "Unverified",
-                CreatedAtUtc = nowUtc,
-                UpdatedAtUtc = nowUtc
-            };
-            _dbContext.UserProfiles.Add(profile);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            return DocumentUploadResult.Failed(
+                "PROFILE_NOT_FOUND",
+                "User profile does not exist.");
         }
 
         if (await IsIdentityOrProfileApprovedAsync(profile, cancellationToken))

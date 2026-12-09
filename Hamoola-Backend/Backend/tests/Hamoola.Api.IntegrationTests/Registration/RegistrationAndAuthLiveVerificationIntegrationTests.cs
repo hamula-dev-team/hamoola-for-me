@@ -54,6 +54,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             "local-test-v1");
 
         // 1. Send Registration Initiation Request
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
         var response = await client.PostAsJsonAsync("/api/user-management/registrations", request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -104,6 +105,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             true,
             "local-test-v1");
 
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
@@ -179,6 +181,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var fullName = "Individual Requester Test";
 
         // 1. Start registration
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
             Guid.NewGuid(), "Customer", fullName, phone, true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
@@ -225,7 +228,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             var profile = await userProfileStore.FindByUserIdAsync(identityUserId);
             Assert.NotNull(profile);
             Assert.Equal(fullName, profile!.FullName);
-            Assert.Equal(UserProfileType.Customer, profile.ProfileType);
+            Assert.Equal(UserAccountType.Customer, profile.AccountType);
         }
 
         // 5. Idempotency test: resend exact complete request
@@ -252,6 +255,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var companyName = "Yamani Cargo & Express Logistics Co.";
 
         // 1. Start registration for TransportCompany
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "PartnerWeb");
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
             Guid.NewGuid(), "TransportCompany", companyName, phone, true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
@@ -294,7 +298,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         Assert.NotNull(profile);
         Assert.Equal(companyName, profile!.FullName);
         Assert.Equal(UserAccountType.TransportCompany, profile.AccountType);
-        Assert.Equal(UserProfileType.TransportCompany, profile.ProfileType);
+        Assert.Equal(UserAccountType.TransportCompany, profile.AccountType);
 
         var companyProfile = await companyStore.FindByUserProfileIdAsync(profile.Id);
         Assert.NotNull(companyProfile);
@@ -308,6 +312,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var phone = $"+967775{Random.Shared.Next(100000, 999999)}";
 
         // 1. Start registration
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
             Guid.NewGuid(), "Customer", "Premature User", phone, true, "local-test-v1"));
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
@@ -340,6 +345,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var password = "ValidLoginPassword123!";
 
         // Register user
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
             Guid.NewGuid(), "Customer", "Login Test User", phone, true, "local-test-v1"));
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
@@ -389,6 +395,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var companyName = "FastTrack Shipping Co.";
 
         // Register TransportCompany
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "PartnerWeb");
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
             Guid.NewGuid(), "TransportCompany", companyName, phone, true, "local-test-v1"));
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
@@ -437,7 +444,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var meProfileResult = await meProfileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions);
         Assert.NotNull(meProfileResult?.Data);
         Assert.Equal(companyName, meProfileResult!.Data!.FullName);
-        Assert.Equal(UserProfileType.TransportCompany, meProfileResult.Data.ProfileType);
+        Assert.Equal(UserAccountType.TransportCompany, meProfileResult.Data.AccountType);
         Assert.NotNull(meProfileResult.Data.TransportCompany);
 
         // 3. Reject missing token
@@ -460,6 +467,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var password = "RefreshUserPassword123!";
 
         // Register user
+        client.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "Mobile");
         var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
             Guid.NewGuid(), "Customer", "Refresh Token User", phone, true, "local-test-v1"));
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
@@ -515,6 +523,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             var client1 = factory1.CreateClient();
 
             // Register TransportCompany
+            client1.DefaultRequestHeaders.Add("X-Hamoola-Client-Channel", "PartnerWeb");
             var startResp = await client1.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
                 Guid.NewGuid(), "TransportCompany", companyName, phone, true, "local-test-v1"));
             var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
@@ -577,7 +586,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             var profileResult = await profileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions);
             Assert.NotNull(profileResult?.Data);
             Assert.Equal(companyName, profileResult!.Data!.FullName);
-            Assert.Equal(UserProfileType.TransportCompany, profileResult.Data.ProfileType);
+            Assert.Equal(UserAccountType.TransportCompany, profileResult.Data.AccountType);
             Assert.NotNull(profileResult.Data.TransportCompany);
 
             // 4. Verify Refresh Token issued by instance 1 works on instance 2

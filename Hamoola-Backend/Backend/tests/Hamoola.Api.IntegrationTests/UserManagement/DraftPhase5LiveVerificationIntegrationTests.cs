@@ -66,8 +66,12 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
         var phone = $"+96777{Random.Shared.Next(1000000, 9999999)}";
 
         // 1. Start registration
-        var startResp = await client.PostAsJsonAsync("/api/user-management/registrations", new StartRegistrationRequest(
+        var channel = accountType switch { "CompanyMerchant" => "WebPlatform", "TransportOffice" or "TransportCompany" => "PartnerWeb", _ => "Mobile" };
+        using var startReq = new HttpRequestMessage(HttpMethod.Post, "/api/user-management/registrations");
+        startReq.Headers.Add("X-Hamoola-Client-Channel", channel);
+        startReq.Content = JsonContent.Create(new StartRegistrationRequest(
             Guid.NewGuid(), accountType, fullName, phone, true, "local-test-v1"));
+        var startResp = await client.SendAsync(startReq);
         Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
         var startResult = (await startResp.Content.ReadFromJsonAsync<StartRegistrationResponse>(JsonOptions))!;
 
@@ -119,7 +123,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
         var profileResult = await profileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions);
         Assert.NotNull(profileResult?.Data);
         Assert.Equal(UserAccountType.Customer, profileResult.Data.AccountType);
-        Assert.Equal(UserProfileType.Customer, profileResult.Data.ProfileType);
+        Assert.Equal(UserAccountType.Customer, profileResult.Data.AccountType);
 
         // 2. Retrieve initial draft
         var draftResp = await client.GetAsync("/api/user-management/profiles/me/draft");

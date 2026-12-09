@@ -220,16 +220,6 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             RoleAssignments.AssignRoles(user.Id, roles);
         }
 
-        var profileType = accountType switch
-        {
-            UserAccountType.Customer => UserProfileType.Customer,
-            UserAccountType.IndividualMerchant => UserProfileType.IndividualMerchant,
-            UserAccountType.Driver => UserProfileType.Driver,
-            UserAccountType.TransportOffice => UserProfileType.TransportOffice,
-            UserAccountType.TransportCompany => UserProfileType.TransportCompany,
-            _ => throw new ArgumentOutOfRangeException(nameof(accountType), accountType, null)
-        };
-
         var profileId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         var profile = new UserProfile
@@ -238,7 +228,6 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             UserId = user.Id,
             FullName = fullName,
             AccountType = accountType,
-            ProfileType = profileType,
             CreatedAtUtc = now,
             UpdatedAtUtc = now
         };
@@ -257,7 +246,6 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
                     UserId = profile.UserId,
                     FullName = profile.FullName,
                     AccountType = profile.AccountType,
-                    ProfileType = profile.ProfileType,
                     CreatedAtUtc = profile.CreatedAtUtc,
                     UpdatedAtUtc = profile.UpdatedAtUtc
                 });
@@ -265,24 +253,24 @@ public class HamoolaWebApplicationFactory : WebApplicationFactory<Program>
             }
         }
 
-        if (profileType == UserProfileType.Customer)
+        if (accountType == UserAccountType.Customer)
         {
             individualStore.TryCreate(new IndividualRequesterProfile(profileId));
         }
-        else if (profileType == UserProfileType.IndividualMerchant)
+        else if (accountType == UserAccountType.IndividualMerchant)
         {
             commercialStore.TryCreate(new CommercialRequesterProfile(profileId));
         }
-        else if (profileType == UserProfileType.Driver)
+        else if (accountType == UserAccountType.Driver)
         {
             driverStore.TryCreate(new DriverProfile(profileId));
         }
-        else if (profileType == UserProfileType.TransportOffice)
+        else if (accountType == UserAccountType.TransportOffice)
         {
             var officeStore = scope.ServiceProvider.GetRequiredService<ITransportOfficeProfileStore>();
             officeStore.TryCreate(new TransportOfficeProfile(profileId));
         }
-        else if (profileType == UserProfileType.TransportCompany)
+        else if (accountType == UserAccountType.TransportCompany)
         {
             var companyStore = scope.ServiceProvider.GetRequiredService<ITransportCompanyProfileStore>();
             companyStore.TryCreate(new TransportCompanyProfile(profileId));

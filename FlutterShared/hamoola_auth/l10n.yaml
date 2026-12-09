@@ -1,0 +1,6 @@
+arb-dir: lib/l10n
+template-arb-file: auth_ar.arb
+output-localization-file: hamoola_auth_localizations.dart
+output-class: HamoolaAuthLocalizations
+output-dir: lib/l10n/generated
+nullable-getter: false

@@ -252,7 +252,7 @@
   <data name="Profile_NotFound" xml:space="preserve"><value>The user profile could not be found.</value></data>
   <data name="Profile_OperationFailed" xml:space="preserve"><value>The profile operation could not be completed.</value></data>
   <data name="Profile_InvalidRequest" xml:space="preserve"><value>The profile request is invalid.</value></data>
-  <data name="Profile_InvalidProfileType" xml:space="preserve"><value>Profile fields do not match this account type.</value></data>
+  <data name="Profile_UnsupportedCapability" xml:space="preserve"><value>This operation requires a specialized capability that is not available on this profile.</value></data>
   <data name="Profile_ProfileLocked" xml:space="preserve"><value>The profile cannot be changed while its verification is awaiting review or has been rejected.</value></data>
   <data name="Profile_DocumentNotFound" xml:space="preserve"><value>The requested private document could not be found.</value></data>
   <data name="Profile_InvalidDocumentType" xml:space="preserve"><value>This document type is not supported for the profile.</value></data>

@@ -23,7 +23,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task ReopenDraft_MarksTargetedDocumentRejected_AndLeavesOtherDocumentsUntouched()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.IndividualMerchant);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserAccountType.IndividualMerchant);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft
@@ -130,7 +130,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task ReopenDraft_IsIdempotent_WhenCalledRepeatedlyForSameRejectedRequest()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Customer);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserAccountType.Customer);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft
@@ -216,7 +216,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task SubmitDraftAsync_WithRejectedDocument_FailsWith409_WithoutCreatingSnapshotOrRequest()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Customer);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserAccountType.Customer);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft
@@ -289,7 +289,7 @@ public sealed class RejectedDocumentGuardUnitTests : IDisposable
     public async Task SubmitDraftAsync_WhenTwoRejectedAndOnlyOneReplaced_StillBlocksWith409()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.Customer);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserAccountType.Customer);
         var now = DateTimeOffset.UtcNow;
 
         var draft = new UserProfileDraft
