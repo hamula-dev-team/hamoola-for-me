@@ -1,0 +1,32 @@
+name: Backend Build Verification
+
+on:
+  push:
+    branches:
+      - feature/shared/cand-002-login-sessions
+      - main
+    paths:
+      - 'Hamoola-Backend/**'
+      - '.github/workflows/backend-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-backend:
+    name: Build Hamoola.slnx (.NET 10)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        working-directory: Hamoola-Backend
+        run: dotnet restore Hamoola.slnx
+      - name: Build solution
+        working-directory: Hamoola-Backend
+        run: dotnet build Hamoola.slnx --no-restore
