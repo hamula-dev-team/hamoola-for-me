@@ -160,9 +160,13 @@ public sealed class UserProfileApplicationService(
 
         var currentCommercial = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         var currentDriver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
-        if (!IsDocumentTypeAllowed(documentType, currentCommercial is not null, currentDriver is not null))
+        var capabilityFailure = ValidateDocumentCapability(
+            documentType,
+            currentCommercial is not null,
+            currentDriver is not null);
+        if (capabilityFailure is not null)
         {
-            return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.InvalidDocumentType);
+            return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(capabilityFailure.Value);
         }
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (await IsApprovedLockedAsync(
@@ -218,7 +222,16 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
+        var currentCommercial = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         var currentDriver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        var capabilityFailure = ValidateDocumentCapability(
+            metadata.Type,
+            currentCommercial is not null,
+            currentDriver is not null);
+        if (capabilityFailure is not null)
+        {
+            return ProfileOperationResult<bool>.Failed(capabilityFailure.Value);
+        }
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (await IsApprovedLockedAsync(
                 profile,
@@ -420,7 +433,7 @@ public sealed class UserProfileApplicationService(
         return metadata is not null && metadata.UserId == userId && metadata.Type == expectedType;
     }
 
-    private static bool IsDocumentTypeAllowed(
+    private static ProfileOperationFailure? ValidateDocumentCapability(
         ProfileDocumentType documentType,
         bool hasCommercialCapability,
         bool hasDriverCapability) => documentType switch
@@ -428,19 +441,21 @@ public sealed class UserProfileApplicationService(
         ProfileDocumentType.PersonalPhoto or
         ProfileDocumentType.IdentityFront or
         ProfileDocumentType.IdentityBack or
-        ProfileDocumentType.IdentitySelfie => true,
+        ProfileDocumentType.IdentitySelfie => null,
         ProfileDocumentType.CommercialRegistryFront or
         ProfileDocumentType.CommercialRegistryBack or
         ProfileDocumentType.CommercialRegistryPdf or
         ProfileDocumentType.TaxCard or
-        ProfileDocumentType.RepresentativeAuthorization => hasCommercialCapability,
+        ProfileDocumentType.RepresentativeAuthorization =>
+            hasCommercialCapability ? null : ProfileOperationFailure.UnsupportedCapability,
         ProfileDocumentType.DriverLicenseFront or
         ProfileDocumentType.DriverLicenseBack or
         ProfileDocumentType.VehicleFront or
         ProfileDocumentType.VehicleBack or
         ProfileDocumentType.VehicleSide or
-        ProfileDocumentType.VehiclePlate => hasDriverCapability,
-        _ => false
+        ProfileDocumentType.VehiclePlate =>
+            hasDriverCapability ? null : ProfileOperationFailure.UnsupportedCapability,
+        _ => ProfileOperationFailure.InvalidDocumentType
     };
 
     private static bool HasSameProfileData(

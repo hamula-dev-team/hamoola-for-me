@@ -278,6 +278,67 @@ public sealed class ProfileVerificationTests
         Assert.Equal(ProfileOperationFailure.UnsupportedCapability, update.Failure);
     }
 
+    [Fact]
+    public async Task UploadAndDeleteDocument_EnforcesCapabilityOwnership_AndPreservesPersonalIdentityFlow()
+    {
+        var baseFixture = new ProfileFixture(UserAccountType.Customer);
+
+        // 1. Commercial document without commercial capability -> UnsupportedCapability
+        var commercialWithoutCap = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            ProfileDocumentType.CommercialRegistryPdf,
+            "registry.pdf",
+            ValidPdf(),
+            CancellationToken.None);
+        Assert.False(commercialWithoutCap.Succeeded);
+        Assert.Equal(ProfileOperationFailure.UnsupportedCapability, commercialWithoutCap.Failure);
+
+        // 2. Driver document without driver capability -> UnsupportedCapability
+        var driverWithoutCap = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            ProfileDocumentType.DriverLicenseFront,
+            "license.png",
+            ValidPng(),
+            CancellationToken.None);
+        Assert.False(driverWithoutCap.Succeeded);
+        Assert.Equal(ProfileOperationFailure.UnsupportedCapability, driverWithoutCap.Failure);
+
+        // 3. Invalid/undefined document type -> InvalidRequest (existing enum validation)
+        var invalidDocType = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            (ProfileDocumentType)999,
+            "unknown.png",
+            ValidPng(),
+            CancellationToken.None);
+        Assert.False(invalidDocType.Succeeded);
+        Assert.Equal(ProfileOperationFailure.InvalidRequest, invalidDocType.Failure);
+
+        // 4. Deleting specialized document without owning capability -> UnsupportedCapability
+        var orphanSpecializedDocId = Guid.NewGuid();
+        baseFixture.SeedDocumentDirectly(orphanSpecializedDocId, ProfileDocumentType.CommercialRegistryPdf, ValidPdf());
+        var deleteWithoutCap = await baseFixture.Profiles.DeleteDocumentAsync(
+            baseFixture.UserId,
+            orphanSpecializedDocId,
+            CancellationToken.None);
+        Assert.False(deleteWithoutCap.Succeeded);
+        Assert.Equal(ProfileOperationFailure.UnsupportedCapability, deleteWithoutCap.Failure);
+
+        // 5. Personal identity upload & deletion remain valid
+        var personalUpload = await baseFixture.Profiles.UploadDocumentAsync(
+            baseFixture.UserId,
+            ProfileDocumentType.PersonalPhoto,
+            "me.png",
+            ValidPng(),
+            CancellationToken.None);
+        Assert.True(personalUpload.Succeeded);
+
+        var personalDelete = await baseFixture.Profiles.DeleteDocumentAsync(
+            baseFixture.UserId,
+            personalUpload.Value!.Document.Id,
+            CancellationToken.None);
+        Assert.True(personalDelete.Succeeded);
+    }
+
     private static byte[] ValidPng(int length = 8) =>
         [137, 80, 78, 71, 13, 10, 26, 10, .. new byte[Math.Max(0, length - 8)]];
 
@@ -515,6 +576,20 @@ public sealed class ProfileVerificationTests
                 null,
                 null,
                 null);
+
+        public void SeedDocumentDirectly(Guid id, ProfileDocumentType type, byte[] content)
+        {
+            _documentStore.TryCreate(new ProfileDocumentRecord
+            {
+                Id = id,
+                UserId = UserId,
+                Type = type,
+                ContentType = type == ProfileDocumentType.CommercialRegistryPdf ? "application/pdf" : "image/png",
+                FileName = "seeded",
+                Content = content,
+                UploadedAtUtc = DateTimeOffset.UtcNow
+            });
+        }
 
         private Task<Guid> Upload(ProfileDocumentType type) => UploadDocumentAsync(type);
     }
