@@ -277,7 +277,7 @@ erDiagram
 |---|---|---|
 | `user_management.registration_processes.status` (`26` صفاً) | `Completed` (`23`)، `Cancelled` (`2`)، `Verified` (`1`) | **متوافق 100%** مع الحالات العشر المعتمدة (`0` قيم شاذة) |
 | `user_management.registration_processes.account_type` (`26` صفاً) | `Driver` (`7`)، `Customer` (`12`)، `IndividualMerchant` (`5`)،  | **`17` صفاً من القيم القديمة المعروضة غير متوافق** مع `('Shipper', 'Driver', 'TransportPartner')` |
-| `user_management.user_profiles.account_type` (`23` صفاً) | `Driver` (`6`)، `Customer` (`10`)، `IndividualMerchant` (`5`)، `TransportOffice` (`2`) | **`15` صفاً من القيم القديمة المعروضة غير متوافق** مع `('Shipper', 'Driver', 'TransportPartner')` |
+| `user_management.user_profiles.account_type` (`23` صفاً) | `Driver` (`6`)، `Customer` (`10`)، `IndividualMerchant` (`5`) | **`15` صفاً من القيم القديمة المعروضة غير متوافق** مع `('Shipper', 'Driver', 'TransportPartner')` |
 | `user_management.user_profiles.profile_type` (`23` صفاً) | مطابقة لـ `account_type` في السجلات المفحوصة | يُزال العمود وفق `DEC-EVO-01.1` |
 
 ### 7.2 خطة `Migrations` حسب ملكية `DbContext`
@@ -307,7 +307,7 @@ erDiagram
 ### 7.4 اعتبارات وحدود التراجع (`Rollback & Safety`)
 يجب التمييز الصارم بين **التراجع البنيوي (`Structural Rollback`)** و**التراجع المرتبط بالبيانات (`Data-Dependent Rollback`)**:
 - **إسقاط `profile_type` وإعادة إنشائه عند التراجع (`Down`):** إسقاط `profile_type` يحذف قيمته السابقة؛ لذا فإن التراجع يتطلب إعادة إنشاء العمود من `account_type` (أو كـ `NULL` ثم التعبئة) قبل إعادة تفعيل `NOT NULL` وقيد `ck_user_profiles_profile_type_matches_account`.
-- **أثر السجلات الجديدة (`Shipper`, `Driver`, `TransportPartner`):** إذا أُنشئت أي سجلات جديدة تحمل `Shipper` أو `TransportPartner` بعد الترحيل، فإن إعادة فرض قيود `CHECK` الست القديمة (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice`, `TransportCompany`) **ستفشل حتماً** ولن يكون التراجع البنيوي ممكناً أو آمناً تلقائياً دون معالجة/تنظيف تلك السجلات أولاً أو الاستعادة الكاملة من نسخة احتياطية (`pg_dump -Fc`) أُخذت قبل الترحيل.
+- **أثر السجلات الجديدة (`Shipper`, `Driver`, `TransportPartner`):** إذا أُنشئت أي سجلات جديدة تحمل `Shipper` أو `TransportPartner` بعد الترحيل، فإن إعادة فرض قيود `CHECK` الست القديمة (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportCompany`) **ستفشل حتماً** ولن يكون التراجع البنيوي ممكناً أو آمناً تلقائياً دون معالجة/تنظيف تلك السجلات أولاً أو الاستعادة الكاملة من نسخة احتياطية (`pg_dump -Fc`) أُخذت قبل الترحيل.
 
 ---
 
