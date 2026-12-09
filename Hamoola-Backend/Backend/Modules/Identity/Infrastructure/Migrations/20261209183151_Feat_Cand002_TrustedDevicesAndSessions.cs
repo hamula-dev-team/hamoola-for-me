@@ -22,8 +22,7 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                 table: "user_sessions",
                 type: "character varying(50)",
                 maxLength: 50,
-                nullable: false,
-                defaultValue: "");
+                nullable: false);
 
             migrationBuilder.AddColumn<string>(
                 name: "client_channel",
@@ -31,8 +30,7 @@ namespace Hamoola.Identity.Infrastructure.Migrations
                 table: "user_sessions",
                 type: "character varying(30)",
                 maxLength: 30,
-                nullable: false,
-                defaultValue: "");
+                nullable: false);
 
             migrationBuilder.AddColumn<DateTimeOffset>(
                 name: "max_session_expires_at_utc",
