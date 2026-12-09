@@ -228,7 +228,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             var profile = await userProfileStore.FindByUserIdAsync(identityUserId);
             Assert.NotNull(profile);
             Assert.Equal(fullName, profile!.FullName);
-            Assert.Equal(UserProfileType.Customer, profile.ProfileType);
+            Assert.Equal(UserAccountType.Customer, profile.AccountType);
         }
 
         // 5. Idempotency test: resend exact complete request
@@ -298,7 +298,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         Assert.NotNull(profile);
         Assert.Equal(companyName, profile!.FullName);
         Assert.Equal(UserAccountType.TransportCompany, profile.AccountType);
-        Assert.Equal(UserProfileType.TransportCompany, profile.ProfileType);
+        Assert.Equal(UserAccountType.TransportCompany, profile.AccountType);
 
         var companyProfile = await companyStore.FindByUserProfileIdAsync(profile.Id);
         Assert.NotNull(companyProfile);
@@ -444,7 +444,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
         var meProfileResult = await meProfileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions);
         Assert.NotNull(meProfileResult?.Data);
         Assert.Equal(companyName, meProfileResult!.Data!.FullName);
-        Assert.Equal(UserProfileType.TransportCompany, meProfileResult.Data.ProfileType);
+        Assert.Equal(UserAccountType.TransportCompany, meProfileResult.Data.AccountType);
         Assert.NotNull(meProfileResult.Data.TransportCompany);
 
         // 3. Reject missing token
@@ -586,7 +586,7 @@ public sealed class RegistrationAndAuthLiveVerificationIntegrationTests : IClass
             var profileResult = await profileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions);
             Assert.NotNull(profileResult?.Data);
             Assert.Equal(companyName, profileResult!.Data!.FullName);
-            Assert.Equal(UserProfileType.TransportCompany, profileResult.Data.ProfileType);
+            Assert.Equal(UserAccountType.TransportCompany, profileResult.Data.AccountType);
             Assert.NotNull(profileResult.Data.TransportCompany);
 
             // 4. Verify Refresh Token issued by instance 1 works on instance 2

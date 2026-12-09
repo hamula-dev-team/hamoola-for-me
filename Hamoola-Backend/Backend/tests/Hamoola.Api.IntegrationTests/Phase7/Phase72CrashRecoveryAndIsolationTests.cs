@@ -854,7 +854,6 @@ public sealed class Phase72CrashRecoveryAndIsolationTests : IDisposable
                 UserId = orphanUserId,
                 FullName = "OS Kill Upload Profile",
                 AccountType = UserAccountType.Customer,
-                ProfileType = UserProfileType.Customer,
                 VerificationStatus = "Unverified",
                 CreatedAtUtc = DateTimeOffset.UtcNow,
                 UpdatedAtUtc = DateTimeOffset.UtcNow

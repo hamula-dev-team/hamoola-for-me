@@ -90,7 +90,7 @@ public static class TestDbContextHelper
 
     public static async Task<UserProfile> CreateTestProfileAsync(
         UserManagementDbContext dbContext,
-        UserProfileType profileType = UserProfileType.Customer,
+        UserAccountType accountType = UserAccountType.Customer,
         string fullName = "Test User")
     {
         var profile = new UserProfile
@@ -98,17 +98,7 @@ public static class TestDbContextHelper
             Id = Guid.NewGuid(),
             UserId = Guid.NewGuid(),
             FullName = fullName,
-            AccountType = profileType switch
-            {
-                UserProfileType.Customer => UserAccountType.Customer,
-                UserProfileType.IndividualMerchant => UserAccountType.IndividualMerchant,
-                UserProfileType.CompanyMerchant => UserAccountType.CompanyMerchant,
-                UserProfileType.Driver => UserAccountType.Driver,
-                UserProfileType.TransportOffice => UserAccountType.TransportOffice,
-                UserProfileType.TransportCompany => UserAccountType.TransportCompany,
-                _ => throw new ArgumentOutOfRangeException(nameof(profileType), profileType, null)
-            },
-            ProfileType = profileType,
+            AccountType = accountType,
             VerificationStatus = "Unverified",
             CreatedAtUtc = DateTimeOffset.UtcNow,
             UpdatedAtUtc = DateTimeOffset.UtcNow

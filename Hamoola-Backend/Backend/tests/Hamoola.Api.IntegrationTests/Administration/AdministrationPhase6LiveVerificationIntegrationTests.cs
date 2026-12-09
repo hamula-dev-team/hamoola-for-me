@@ -499,7 +499,7 @@ public sealed class AdministrationPhase6LiveVerificationIntegrationTests : IClas
         Assert.Equal(HttpStatusCode.OK, profileResp.StatusCode);
         var profileView = (await profileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions))!.Data!;
         Assert.Equal(accountType, profileView.AccountType.ToString());
-        Assert.Equal(accountType, profileView.ProfileType.ToString());
+        Assert.Equal(accountType, profileView.AccountType.ToString());
     }
 
     [Fact]

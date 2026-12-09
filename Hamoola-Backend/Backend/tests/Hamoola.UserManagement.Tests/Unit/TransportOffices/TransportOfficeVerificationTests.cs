@@ -318,7 +318,6 @@ public sealed class TransportOfficeVerificationTests : IDisposable
             UserId = userId,
             FullName = "أحمد محمد علي صالح",
             AccountType = UserAccountType.TransportOffice,
-            ProfileType = UserProfileType.TransportOffice,
             IsIdentityApproved = isIdentityApproved,
             VerificationStatus = "Unverified",
             CreatedAtUtc = _time.GetUtcNow(),

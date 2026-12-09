@@ -101,7 +101,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
         var draftService = CreateIdentityDraftService(db);
 
         // Case 1: PersonalIdentity request with identity draft
-        var p1 = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Case1 Driver");
+        var p1 = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Case1 Driver");
         var draft1 = await draftService.GetMyDraftAsync(p1.UserId);
         Assert.True(draft1.Succeeded);
         await db.Entry(await db.UserProfileDrafts.FirstAsync(d => d.UserProfileId == p1.Id)).ReloadAsync();
@@ -122,7 +122,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
         Assert.Equal("Personal ID blurry", view1.Value!.RejectionInfo?.RejectionReasonSummary);
 
         // Case 2: DriverLicense request must NEVER bleed into PersonalIdentity status or RejectionInfo
-        var p2 = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Case2 Driver");
+        var p2 = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Case2 Driver");
         await draftService.GetMyDraftAsync(p2.UserId);
         var licReq2 = await SeedVerificationRequestAsync(
             db, p2, DraftSubjectType.DriverLicense, "Rejected", 1, "License expired");
@@ -139,7 +139,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
         Assert.Null(view2.Value!.RejectionInfo);
 
         // Case 3: Historical null request in Submitted state is excluded from PersonalIdentity
-        var p3 = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Case3 Driver");
+        var p3 = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Case3 Driver");
         await draftService.GetMyDraftAsync(p3.UserId);
         var nullSubmittedReq = await SeedVerificationRequestAsync(
             db, p3, null, "Submitted", 1);
@@ -154,7 +154,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
         Assert.False(byId3.CanEdit);
 
         // Case 4: Historical null request in Rejected state is excluded from RejectionInfo
-        var p4 = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Case4 Driver");
+        var p4 = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Case4 Driver");
         await draftService.GetMyDraftAsync(p4.UserId);
         await SeedVerificationRequestAsync(db, p4, null, "Rejected", 1, "Legacy null rejection");
 
@@ -165,7 +165,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
         Assert.Null(view4.Value!.RejectionInfo);
 
         // Case 5: Multiple requests (null Rejected, DriverLicense Submitted, PersonalIdentity Approved) -> PersonalIdentity wins
-        var p5 = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Case5 Driver");
+        var p5 = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Case5 Driver");
         var draftView5 = await draftService.GetMyDraftAsync(p5.UserId);
         var d5 = await db.UserProfileDrafts.FirstAsync(d => d.Id == draftView5.Value!.DraftId);
         d5.DraftStatus = "Approved";
@@ -188,7 +188,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
     public async Task PendingUploadOperations_HandlesAllStatuses_SectionIsolation_AndUtcCompletedSupersession()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Upload Ops Driver");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Upload Ops Driver");
         var identitySvc = CreateIdentityDraftService(db);
         var licenseSvc = CreateLicenseDraftService(db);
 
@@ -353,7 +353,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
     public async Task DriverLicenseAndIdentityDraft_ApprovedBlocksAllMutations_WhileReadsStayOpen()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Approved Guard Driver");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Approved Guard Driver");
         var identitySvc = CreateIdentityDraftService(db);
         var licenseSvc = CreateLicenseDraftService(db);
         var storageSvc = CreatePhysicalStorageService(db);
@@ -411,7 +411,7 @@ public sealed class Phase6DriverAlignmentContractsTests : IDisposable
     public async Task Customer_ApprovedIdentityDraft_PreservesAD013_WhileLegacyBlockedWithDraftApproved()
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Approved Customer AD013");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Customer, "Approved Customer AD013");
         var identitySvc = CreateIdentityDraftService(db);
         var storageSvc = CreatePhysicalStorageService(db);
 

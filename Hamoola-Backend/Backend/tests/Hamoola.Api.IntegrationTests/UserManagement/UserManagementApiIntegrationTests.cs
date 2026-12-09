@@ -294,16 +294,14 @@ public sealed class UserManagementApiIntegrationTests : IClassFixture<HamoolaWeb
         Assert.True(result.Data.VerificationSupported);
 
         var docs = result.Data.Documents;
-        var crFront = Assert.Single(docs, d => d.Code == "CommercialRegistryFront");
-        var crBack = Assert.Single(docs, d => d.Code == "CommercialRegistryBack");
-        var crPdf = Assert.Single(docs, d => d.Code == "CommercialRegistryPdf");
+        var photoDoc = Assert.Single(docs, d => d.Code == "PersonalPhoto");
+        var idFront = Assert.Single(docs, d => d.Code == "IdentityFront");
+        var idBack = Assert.Single(docs, d => d.Code == "IdentityBack");
 
-        Assert.True(crFront.Conditional);
-        Assert.False(crFront.Required);
-        Assert.True(crBack.Conditional);
-        Assert.False(crBack.Required);
-        Assert.True(crPdf.Conditional);
-        Assert.False(crPdf.Required);
+        Assert.True(photoDoc.Required);
+        Assert.True(idFront.Required);
+        Assert.False(idBack.Required);
+        Assert.True(idBack.Conditional);
     }
 
     [Fact]

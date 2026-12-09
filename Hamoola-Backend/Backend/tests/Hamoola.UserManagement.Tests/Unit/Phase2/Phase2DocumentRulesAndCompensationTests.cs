@@ -119,7 +119,7 @@ public sealed class Phase2DocumentRulesAndCompensationTests : IDisposable
     public async Task NonIdentityDocuments_ShouldContinueAcceptingPdf(string documentType)
     {
         await using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.IndividualMerchant);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.IndividualMerchant);
         var coordinator = CreateCoordinator(db);
 
         await using var stream = new MemoryStream(TestStorageFixture.ValidPdfBytes());

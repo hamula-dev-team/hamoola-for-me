@@ -89,7 +89,6 @@ public sealed class Phase3AccountGovernanceAndAuditIntegrationTests : IClassFixt
             UserId = userId,
             FullName = $"Test {accountType}",
             AccountType = accountType,
-            ProfileType = Enum.Parse<UserProfileType>(accountType.ToString()),
             VerificationStatus = "Verified",
             CreatedAtUtc = DateTimeOffset.UtcNow,
             UpdatedAtUtc = DateTimeOffset.UtcNow

@@ -31,7 +31,6 @@ public sealed class PersistenceContractImprovementTests
                 UserId = userId,
                 FullName = $"User {i}",
                 AccountType = UserAccountType.Driver,
-                ProfileType = UserProfileType.Driver,
                 CreatedAtUtc = submittedAt,
                 UpdatedAtUtc = submittedAt
             });

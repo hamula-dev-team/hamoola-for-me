@@ -31,7 +31,6 @@ public sealed class PostgreSqlProfileVerificationStatusReader(
             .Select(p => new
             {
                 p.Id,
-                p.ProfileType,
                 p.VerificationStatus,
                 p.VerifiedVersion,
                 p.IsIdentityApproved,

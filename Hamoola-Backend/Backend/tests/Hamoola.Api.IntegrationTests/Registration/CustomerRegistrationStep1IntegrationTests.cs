@@ -141,7 +141,7 @@ public sealed class CustomerRegistrationStep1IntegrationTests : IClassFixture<Po
         var profileData = profileJson.RootElement.GetProperty("data");
         Assert.Equal(identityUserId, profileData.GetProperty("userId").GetGuid());
         Assert.Equal("Customer", profileData.GetProperty("accountType").GetString());
-        Assert.Equal("Customer", profileData.GetProperty("profileType").GetString());
+        Assert.False(profileData.TryGetProperty("profileType", out _));
         Assert.Equal(fullName, profileData.GetProperty("fullName").GetString());
 
         // 7. Verify actual persisted records in PostgreSQL (AspNetUsers, registration_processes, user_profiles, individual_profiles)
@@ -168,7 +168,7 @@ public sealed class CustomerRegistrationStep1IntegrationTests : IClassFixture<Po
             .SingleOrDefaultAsync(p => p.UserId == identityUserId);
         Assert.NotNull(userProfile);
         Assert.Equal(UserAccountType.Customer, userProfile!.AccountType);
-        Assert.Equal(UserProfileType.Customer, userProfile.ProfileType);
+        Assert.Equal(UserAccountType.Customer, userProfile.AccountType);
         Assert.Equal("Unverified", userProfile.VerificationStatus);
         Assert.Equal(fullName, userProfile.FullName);
 

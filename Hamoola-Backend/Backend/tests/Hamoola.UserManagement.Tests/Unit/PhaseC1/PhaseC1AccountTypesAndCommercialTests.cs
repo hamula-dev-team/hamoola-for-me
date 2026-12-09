@@ -8,10 +8,9 @@ namespace Hamoola.UserManagement.Tests.Unit.PhaseC1;
 public sealed class PhaseC1AccountTypesAndCommercialTests
 {
     [Fact]
-    public void UserAccountType_And_UserProfileType_ShouldContainOnlyTheSixFinalTypes()
+    public void UserAccountType_ShouldContainOnlyTheSixLegacyTypes_AndProfileTypeShouldBeRemoved()
     {
         var accountTypes = Enum.GetNames<UserAccountType>();
-        var profileTypes = Enum.GetNames<UserProfileType>();
 
         string[] expected =
         [
@@ -24,7 +23,7 @@ public sealed class PhaseC1AccountTypesAndCommercialTests
         ];
 
         Assert.Equal(expected.OrderBy(x => x), accountTypes.OrderBy(x => x));
-        Assert.Equal(expected.OrderBy(x => x), profileTypes.OrderBy(x => x));
+        Assert.Null(typeof(UserProfile).GetProperty("ProfileType"));
 
         Assert.DoesNotContain("Individual", accountTypes);
         Assert.DoesNotContain("Commercial", accountTypes);

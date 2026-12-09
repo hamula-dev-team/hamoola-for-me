@@ -36,7 +36,6 @@ public sealed record UserProfileView(
     Guid UserId,
     string FullName,
     UserAccountType AccountType,
-    UserProfileType ProfileType,
     IdentityProfileData? IdentityData,
     CommercialRequesterProfileView? CommercialRequester,
     DriverProfileView? Driver,
@@ -53,7 +52,6 @@ public sealed record ProfileRequirement(
     bool Conditional = false);
 
 public sealed record ProfileRequirementsResponse(
-    UserProfileType ProfileType,
     bool VerificationSupported,
     IReadOnlyList<ProfileRequirement> Fields,
     IReadOnlyList<ProfileRequirement> Documents);
@@ -64,7 +62,7 @@ public enum ProfileOperationFailure
     ProfileNotFound,
     ProfileInconsistent,
     InvalidRequest,
-    InvalidProfileType,
+    UnsupportedCapability,
     VerificationLocked,
     DocumentNotFound,
     InvalidDocumentType,
@@ -114,7 +112,6 @@ public sealed record VerificationReviewQueueItem(
     Guid VerificationId,
     Guid UserId,
     string FullName,
-    UserProfileType ProfileType,
     VerificationStatus Status,
     int SubmissionNumber,
     DateTimeOffset SubmittedAtUtc);

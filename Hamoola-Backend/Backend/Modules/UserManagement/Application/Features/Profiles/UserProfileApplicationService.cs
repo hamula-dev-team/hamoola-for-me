@@ -52,12 +52,8 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
-        var currentCommercial = profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant
-            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
-        var currentDriver = profile.ProfileType == UserProfileType.Driver
-            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
+        var currentCommercial = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        var currentDriver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
 
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (await IsApprovedLockedAsync(
@@ -75,26 +71,21 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.VerificationLocked);
         }
 
-        if (!HasCompatibleSections(profile.ProfileType, request))
+        if ((request.CommercialRegistryData is not null || request.RepresentativeData is not null) && currentCommercial is null ||
+            (request.DriverLicenseData is not null || request.VehicleData is not null) && currentDriver is null)
         {
-            return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.InvalidProfileType);
+            return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.UnsupportedCapability);
         }
 
         var fullName = request.FullName.Trim();
         var identityData = request.IdentityData is null
             ? null
             : request.IdentityData with { FullName = fullName };
-        if (!await ValidateDocumentReferencesAsync(userId, profile.ProfileType, identityData,
+        if (!await ValidateDocumentReferencesAsync(userId, identityData,
                 request.CommercialRegistryData, request.RepresentativeData,
                 request.DriverLicenseData, request.VehicleData, cancellationToken))
         {
             return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.DocumentNotFound);
-        }
-
-        if (profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant && currentCommercial is null ||
-            profile.ProfileType == UserProfileType.Driver && currentDriver is null)
-        {
-            return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileInconsistent);
         }
 
         var changed = !HasSameProfileData(
@@ -167,14 +158,12 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.ProfileNotFound);
         }
 
-        if (!AllowedDocumentTypes(profile.ProfileType).Contains(documentType))
+        var currentCommercial = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        var currentDriver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        if (!IsDocumentTypeAllowed(documentType, currentCommercial is not null, currentDriver is not null))
         {
             return ProfileOperationResult<ProfileDocumentUploadResponse>.Failed(ProfileOperationFailure.InvalidDocumentType);
         }
-
-        var currentDriver = profile.ProfileType == UserProfileType.Driver
-            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (await IsApprovedLockedAsync(
                 profile,
@@ -229,9 +218,7 @@ public sealed class UserProfileApplicationService(
             return ProfileOperationResult<bool>.Failed(ProfileOperationFailure.DocumentNotFound);
         }
 
-        var currentDriver = profile.ProfileType == UserProfileType.Driver
-            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
+        var currentDriver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         var verification = await verificationStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
         if (await IsApprovedLockedAsync(
                 profile,
@@ -314,26 +301,14 @@ public sealed class UserProfileApplicationService(
         UserProfile profile,
         CancellationToken cancellationToken)
     {
-        var commercial = profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant
-            ? await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
-        var driver = profile.ProfileType == UserProfileType.Driver
-            ? await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
-            : null;
-        var office = profile.ProfileType == UserProfileType.TransportOffice && transportOfficeProfileStore is not null
+        var commercial = await commercialProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        var driver = await driverProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken);
+        var office = transportOfficeProfileStore is not null
             ? await transportOfficeProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
-        var company = profile.ProfileType == UserProfileType.TransportCompany && transportCompanyProfileStore is not null
+        var company = transportCompanyProfileStore is not null
             ? await transportCompanyProfileStore.FindByUserProfileIdAsync(profile.Id, cancellationToken)
             : null;
-
-        if (profile.ProfileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant && commercial is null ||
-            profile.ProfileType == UserProfileType.Driver && driver is null ||
-            profile.ProfileType == UserProfileType.TransportOffice && transportOfficeProfileStore is not null && office is null ||
-            profile.ProfileType == UserProfileType.TransportCompany && transportCompanyProfileStore is not null && company is null)
-        {
-            return ProfileOperationResult<UserProfileView>.Failed(ProfileOperationFailure.ProfileInconsistent);
-        }
 
         var documentMetadataList = await documentStore.FindByUserIdAsync(profile.UserId, cancellationToken);
         var documents = documentMetadataList
@@ -366,7 +341,6 @@ public sealed class UserProfileApplicationService(
             profile.UserId,
             profile.FullName,
             profile.AccountType,
-            profile.ProfileType,
             profile.IdentityData,
             commercial is null ? null : new CommercialRequesterProfileView(commercial.RegistryData, commercial.RepresentativeData),
             driver is null ? null : new DriverProfileView(driver.LicenseData, driver.VehicleData),
@@ -391,7 +365,6 @@ public sealed class UserProfileApplicationService(
 
     private async Task<bool> ValidateDocumentReferencesAsync(
         Guid userId,
-        UserProfileType profileType,
         IdentityProfileData? identity,
         CommercialRegistryData? commercial,
         AuthorizedRepresentativeData? representative,
@@ -408,7 +381,7 @@ public sealed class UserProfileApplicationService(
             return false;
         }
 
-        if (profileType is UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant &&
+        if ((commercial is not null || representative is not null) &&
             (commercial is not null &&
              (!await OwnsDocumentAsync(userId, commercial.RegistryFrontDocumentId, ProfileDocumentType.CommercialRegistryFront, cancellationToken) ||
               !await OwnsDocumentAsync(userId, commercial.RegistryBackDocumentId, ProfileDocumentType.CommercialRegistryBack, cancellationToken) ||
@@ -420,7 +393,7 @@ public sealed class UserProfileApplicationService(
             return false;
         }
 
-        if (profileType == UserProfileType.Driver &&
+        if ((license is not null || vehicle is not null) &&
             (license is not null &&
              (!await OwnsDocumentAsync(userId, license.FrontDocumentId, ProfileDocumentType.DriverLicenseFront, cancellationToken) ||
               !await OwnsDocumentAsync(userId, license.BackDocumentId, ProfileDocumentType.DriverLicenseBack, cancellationToken)) ||
@@ -447,19 +420,28 @@ public sealed class UserProfileApplicationService(
         return metadata is not null && metadata.UserId == userId && metadata.Type == expectedType;
     }
 
-    private static bool HasCompatibleSections(UserProfileType profileType, UpdateMyProfileRequest request) =>
-        profileType switch
-        {
-            UserProfileType.Customer => request.CommercialRegistryData is null &&
-                request.RepresentativeData is null && request.DriverLicenseData is null && request.VehicleData is null,
-            UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant => request.DriverLicenseData is null && request.VehicleData is null,
-            UserProfileType.Driver => request.CommercialRegistryData is null && request.RepresentativeData is null,
-            UserProfileType.TransportOffice => request.IdentityData is null && request.CommercialRegistryData is null &&
-                request.RepresentativeData is null && request.DriverLicenseData is null && request.VehicleData is null,
-            UserProfileType.TransportCompany => request.IdentityData is null && request.CommercialRegistryData is null &&
-                request.RepresentativeData is null && request.DriverLicenseData is null && request.VehicleData is null,
-            _ => false
-        };
+    private static bool IsDocumentTypeAllowed(
+        ProfileDocumentType documentType,
+        bool hasCommercialCapability,
+        bool hasDriverCapability) => documentType switch
+    {
+        ProfileDocumentType.PersonalPhoto or
+        ProfileDocumentType.IdentityFront or
+        ProfileDocumentType.IdentityBack or
+        ProfileDocumentType.IdentitySelfie => true,
+        ProfileDocumentType.CommercialRegistryFront or
+        ProfileDocumentType.CommercialRegistryBack or
+        ProfileDocumentType.CommercialRegistryPdf or
+        ProfileDocumentType.TaxCard or
+        ProfileDocumentType.RepresentativeAuthorization => hasCommercialCapability,
+        ProfileDocumentType.DriverLicenseFront or
+        ProfileDocumentType.DriverLicenseBack or
+        ProfileDocumentType.VehicleFront or
+        ProfileDocumentType.VehicleBack or
+        ProfileDocumentType.VehicleSide or
+        ProfileDocumentType.VehiclePlate => hasDriverCapability,
+        _ => false
+    };
 
     private static bool HasSameProfileData(
         UserProfile profile,
@@ -492,44 +474,6 @@ public sealed class UserProfileApplicationService(
         left with { CargoTypes = [], ServiceAreas = [] } == right with { CargoTypes = [], ServiceAreas = [] } &&
         left.CargoTypes.SequenceEqual(right.CargoTypes, StringComparer.Ordinal) &&
         left.ServiceAreas.SequenceEqual(right.ServiceAreas, StringComparer.Ordinal);
-
-    private static IReadOnlySet<ProfileDocumentType> AllowedDocumentTypes(UserProfileType profileType) =>
-        profileType switch
-        {
-            UserProfileType.Customer => new HashSet<ProfileDocumentType>
-            {
-                ProfileDocumentType.PersonalPhoto,
-                ProfileDocumentType.IdentityFront,
-                ProfileDocumentType.IdentityBack,
-                ProfileDocumentType.IdentitySelfie
-            },
-            UserProfileType.IndividualMerchant or UserProfileType.CompanyMerchant => new HashSet<ProfileDocumentType>
-            {
-                ProfileDocumentType.PersonalPhoto,
-                ProfileDocumentType.IdentityFront,
-                ProfileDocumentType.IdentityBack,
-                ProfileDocumentType.IdentitySelfie,
-                ProfileDocumentType.CommercialRegistryFront,
-                ProfileDocumentType.CommercialRegistryBack,
-                ProfileDocumentType.CommercialRegistryPdf,
-                ProfileDocumentType.TaxCard,
-                ProfileDocumentType.RepresentativeAuthorization
-            },
-            UserProfileType.Driver => new HashSet<ProfileDocumentType>
-            {
-                ProfileDocumentType.PersonalPhoto,
-                ProfileDocumentType.IdentityFront,
-                ProfileDocumentType.IdentityBack,
-                ProfileDocumentType.IdentitySelfie,
-                ProfileDocumentType.DriverLicenseFront,
-                ProfileDocumentType.DriverLicenseBack,
-                ProfileDocumentType.VehicleFront,
-                ProfileDocumentType.VehicleBack,
-                ProfileDocumentType.VehicleSide,
-                ProfileDocumentType.VehiclePlate
-            },
-            _ => new HashSet<ProfileDocumentType>()
-        };
 
     private static string? GetValidatedContentType(ProfileDocumentType documentType, ReadOnlySpan<byte> content)
     {

@@ -113,7 +113,7 @@ public sealed class UserProfileDraftServiceTests : IDisposable
     public async Task UpdateSpecializedDataAsync_ValidPayload_SavesAndAdvancesVersion_Per_SC04()
     {
         await using var dbContext = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserProfileType.IndividualMerchant);
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(dbContext, UserAccountType.IndividualMerchant);
         var guard = new DocumentReferenceGuard(dbContext);
         var service = new UserProfileDraftService(
             dbContext,

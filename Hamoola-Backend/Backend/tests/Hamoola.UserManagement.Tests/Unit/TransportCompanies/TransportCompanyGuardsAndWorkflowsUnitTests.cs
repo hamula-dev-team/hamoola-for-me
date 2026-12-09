@@ -94,7 +94,7 @@ public sealed class TransportCompanyGuardsAndWorkflowsUnitTests : IDisposable
         Assert.Equal(400, (await baseSvc.EvaluateMyEligibilityAsync(Guid.Empty)).StatusCode);
         Assert.Equal(404, (await baseSvc.EvaluateMyEligibilityAsync(Guid.NewGuid())).StatusCode);
 
-        var customerProfile = await TestDbContextHelper.CreateTestProfileAsync(_db, UserProfileType.Customer, "Customer For Elig");
+        var customerProfile = await TestDbContextHelper.CreateTestProfileAsync(_db, UserAccountType.Customer, "Customer For Elig");
         var wrongTypeRes = await baseSvc.EvaluateMyEligibilityAsync(customerProfile.UserId);
         Assert.False(wrongTypeRes.Succeeded);
         Assert.Equal(403, wrongTypeRes.StatusCode);
@@ -466,7 +466,7 @@ public sealed class TransportCompanyGuardsAndWorkflowsUnitTests : IDisposable
         Assert.Equal(400, (await regSvc.RegisterTransportCompanyAsync(Guid.NewGuid(), "   ", null)).StatusCode);
         Assert.Equal(404, (await regSvc.RegisterTransportCompanyAsync(Guid.NewGuid(), "شركة", null)).StatusCode);
 
-        var customer = await TestDbContextHelper.CreateTestProfileAsync(_db, UserProfileType.Customer, "Not TC");
+        var customer = await TestDbContextHelper.CreateTestProfileAsync(_db, UserAccountType.Customer, "Not TC");
         var wrongType = await regSvc.RegisterTransportCompanyAsync(customer.UserId, "شركة", null);
         Assert.Equal(403, wrongType.StatusCode);
         Assert.Equal("INVALID_ACCOUNT_TYPE", wrongType.ErrorCode);
@@ -478,7 +478,6 @@ public sealed class TransportCompanyGuardsAndWorkflowsUnitTests : IDisposable
             UserId = regId,
             FullName = "TC Pending Id",
             AccountType = UserAccountType.TransportCompany,
-            ProfileType = UserProfileType.TransportCompany,
             VerificationStatus = "Unverified",
             CreatedAtUtc = DateTimeOffset.UtcNow,
             UpdatedAtUtc = DateTimeOffset.UtcNow
@@ -515,7 +514,7 @@ public sealed class TransportCompanyGuardsAndWorkflowsUnitTests : IDisposable
     {
         var regSvc = new TransportCompanyRegistrationService(_db);
         var distinctProfile = await TestDbContextHelper.CreateTestProfileAsync(
-            _db, UserProfileType.TransportCompany, "Distinct Profile And User IDs");
+            _db, UserAccountType.TransportCompany, "Distinct Profile And User IDs");
         Assert.NotEqual(distinctProfile.Id, distinctProfile.UserId);
 
         var createResult = await regSvc.RegisterTransportCompanyAsync(
@@ -578,7 +577,7 @@ public sealed class TransportCompanyGuardsAndWorkflowsUnitTests : IDisposable
         Assert.Equal(400, (await svc.UploadDocumentAsync(Guid.Empty, png, "a.png", "image/png", 10)).StatusCode);
         Assert.Equal(404, (await svc.UploadDocumentAsync(Guid.NewGuid(), png, "a.png", "image/png", 10)).StatusCode);
 
-        var customer = await TestDbContextHelper.CreateTestProfileAsync(_db, UserProfileType.Customer, "Customer Doc");
+        var customer = await TestDbContextHelper.CreateTestProfileAsync(_db, UserAccountType.Customer, "Customer Doc");
         Assert.Equal("GATE_1_ACCOUNT_TYPE_MISMATCH", (await svc.UploadDocumentAsync(customer.UserId, png, "a.png", "image/png", 10)).ErrorCode);
 
         var (userId, _) = await TransportCompanyTestFixture.CreateTransportCompanyUserAsync(_db, "Doc Service Co");
@@ -634,7 +633,7 @@ public sealed class TransportCompanyGuardsAndWorkflowsUnitTests : IDisposable
         var store = new PostgreSqlTransportCompanyProfileStore(sp.GetRequiredService<IServiceScopeFactory>());
 
         Assert.Null(await store.FindByUserProfileIdAsync(Guid.NewGuid()));
-        var tcProfileOnly = await TestDbContextHelper.CreateTestProfileAsync(_db, UserProfileType.TransportCompany, "Store Co");
+        var tcProfileOnly = await TestDbContextHelper.CreateTestProfileAsync(_db, UserAccountType.TransportCompany, "Store Co");
         Assert.True(await store.TryCreateAsync(new TransportCompanyProfile(tcProfileOnly.Id) { CommercialRegistrationNumber = "CR-1" }));
         Assert.False(await store.TryCreateAsync(new TransportCompanyProfile(tcProfileOnly.Id) { CommercialRegistrationNumber = "CR-1" }));
         Assert.NotNull(await store.FindByUserProfileIdAsync(tcProfileOnly.Id));
@@ -648,7 +647,7 @@ public sealed class TransportCompanyGuardsAndWorkflowsUnitTests : IDisposable
         Assert.Equal(404, (await foundSvc.GetMyFoundationDraftAsync(Guid.NewGuid())).StatusCode);
         Assert.Equal("PERSONAL_IDENTITY_NOT_VERIFIED", (await foundSvc.GetMyFoundationDraftAsync(tcProfileOnly.UserId)).ErrorCode);
 
-        var customer = await TestDbContextHelper.CreateTestProfileAsync(_db, UserProfileType.Customer, "Not TC Draft");
+        var customer = await TestDbContextHelper.CreateTestProfileAsync(_db, UserAccountType.Customer, "Not TC Draft");
         Assert.Equal("GATE_1_ACCOUNT_TYPE_MISMATCH", (await foundSvc.GetMyFoundationDraftAsync(customer.UserId)).ErrorCode);
         Assert.Equal("GATE_1_ACCOUNT_TYPE_MISMATCH", (await licSvc.GetLicenseDraftAsync(customer.UserId, TransportCompanyActivityKind.GeneralCargo)).ErrorCode);
 

@@ -17,7 +17,6 @@ public sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserProf
 
         builder.Property(x => x.FullName).HasColumnName("full_name").HasMaxLength(200).IsRequired();
         builder.Property(x => x.AccountType).HasColumnName("account_type").HasConversion<string>().HasMaxLength(50).IsRequired();
-        builder.Property(x => x.ProfileType).HasColumnName("profile_type").HasConversion<string>().HasMaxLength(50).IsRequired();
         builder.Property(x => x.VerificationStatus).HasColumnName("verification_status").HasMaxLength(50).IsRequired().HasDefaultValue("Unverified");
         builder.Property(x => x.VerifiedVersion).HasColumnName("verified_version").IsRequired().HasDefaultValue(0);
         builder.Property(x => x.OfficialIdentityPayload).HasColumnName("official_identity_payload").HasColumnType("jsonb");

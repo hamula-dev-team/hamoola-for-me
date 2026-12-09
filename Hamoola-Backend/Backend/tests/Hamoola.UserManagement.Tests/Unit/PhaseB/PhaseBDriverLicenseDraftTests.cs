@@ -36,8 +36,8 @@ public sealed class PhaseBDriverLicenseDraftTests : IDisposable
     public async Task SaveLicenseDraft_RejectsNonDriver_AndEnforcesFiveYearExpiryConsistency()
     {
         using var db = TestDbContextHelper.CreateDbContext();
-        var individualProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Customer, "Individual User");
-        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Driver User");
+        var individualProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Customer, "Individual User");
+        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Driver User");
 
         var svc = CreateService(db);
 
@@ -61,7 +61,7 @@ public sealed class PhaseBDriverLicenseDraftTests : IDisposable
     public async Task UploadAndSubmit_RejectsPdf_AllowsExpiredLicenseSubmission_AndPromotesDriverLicense()
     {
         using var db = TestDbContextHelper.CreateDbContext();
-        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Expired License Driver");
+        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Expired License Driver");
         var now = DateTimeOffset.UtcNow;
 
         var svc = CreateService(db);
@@ -112,7 +112,7 @@ public sealed class PhaseBDriverLicenseDraftTests : IDisposable
     public async Task IdentityAndGeneralStorage_RejectAndIsolate_DriverLicenseDocuments()
     {
         using var db = TestDbContextHelper.CreateDbContext();
-        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Isolation Driver");
+        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Isolation Driver");
 
         var licenseSvc = CreateService(db);
         var identitySvc = new UserProfileDraftService(
@@ -248,7 +248,7 @@ public sealed class PhaseBDriverLicenseDraftTests : IDisposable
     public async Task UploadLicenseDocument_ConcurrencyConflict_RollsBackAtomically_AndPreservesPreviousDocument()
     {
         using var setupDb = TestDbContextHelper.CreateDbContext();
-        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(setupDb, UserProfileType.Driver, "Concurrent License Driver");
+        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(setupDb, UserAccountType.Driver, "Concurrent License Driver");
         var setupSvc = CreateService(setupDb);
 
         await using (var s = new MemoryStream(TestStorageFixture.ValidPngBytes(1024)))
@@ -331,7 +331,7 @@ public sealed class PhaseBDriverLicenseDraftTests : IDisposable
         var faultStorage = new FaultInjectingStorageEngine(_storage.StorageEngine);
 
         using var db = TestDbContextHelper.CreateDbContext();
-        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Promotion Fault Driver");
+        var driverProfile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Promotion Fault Driver");
 
         var services = new ServiceCollection();
         services.AddScoped(_ => TestDbContextHelper.CreateDbContext());
@@ -426,8 +426,8 @@ public sealed class PhaseBDriverLicenseDraftTests : IDisposable
     public async Task Phase3_DraftStates_And_HistoricalReferenceProtection_And_ApprovedImmutability()
     {
         using var db = TestDbContextHelper.CreateDbContext();
-        var driver = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Phase3 State Driver");
-        var otherDriver = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Phase3 Other Driver");
+        var driver = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Phase3 State Driver");
+        var otherDriver = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Phase3 Other Driver");
         var svc = CreateService(db);
 
         // 1. Validate required expectedEditVersion <= 0 rejected

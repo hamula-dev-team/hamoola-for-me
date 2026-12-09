@@ -333,7 +333,7 @@ public static class ProfileApiEndpoints
             ProfileOperationFailure.ProfileNotFound => (StatusCodes.Status404NotFound, "Profile_NotFound"),
             ProfileOperationFailure.ProfileInconsistent => (StatusCodes.Status503ServiceUnavailable, "Profile_OperationFailed"),
             ProfileOperationFailure.InvalidRequest => (StatusCodes.Status400BadRequest, "Profile_InvalidRequest"),
-            ProfileOperationFailure.InvalidProfileType => (StatusCodes.Status400BadRequest, "Profile_InvalidProfileType"),
+            ProfileOperationFailure.UnsupportedCapability => (StatusCodes.Status422UnprocessableEntity, "Profile_UnsupportedCapability"),
             ProfileOperationFailure.VerificationLocked => (StatusCodes.Status409Conflict, "Verification_ProfileLocked"),
             ProfileOperationFailure.DocumentNotFound => (StatusCodes.Status404NotFound, "Profile_DocumentNotFound"),
             ProfileOperationFailure.InvalidDocumentType => (StatusCodes.Status400BadRequest, "Profile_InvalidDocumentType"),

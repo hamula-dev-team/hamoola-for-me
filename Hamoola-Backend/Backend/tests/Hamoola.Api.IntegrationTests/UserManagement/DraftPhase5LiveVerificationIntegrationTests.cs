@@ -123,7 +123,7 @@ public sealed class DraftPhase5LiveVerificationIntegrationTests : IClassFixture<
         var profileResult = await profileResp.Content.ReadFromJsonAsync<ApiResponse<UserProfileView>>(JsonOptions);
         Assert.NotNull(profileResult?.Data);
         Assert.Equal(UserAccountType.Customer, profileResult.Data.AccountType);
-        Assert.Equal(UserProfileType.Customer, profileResult.Data.ProfileType);
+        Assert.Equal(UserAccountType.Customer, profileResult.Data.AccountType);
 
         // 2. Retrieve initial draft
         var draftResp = await client.GetAsync("/api/user-management/profiles/me/draft");

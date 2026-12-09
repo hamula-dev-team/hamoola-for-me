@@ -137,7 +137,7 @@ public class DocumentCleanupWorkerTests : IDisposable
     public async Task Worker_DeletesOnlyTrueOrphans_AndProtectsUserManagementAndVerificationDocuments()
     {
         using var db = TestDbContextHelper.CreateDbContext();
-        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserProfileType.Driver, "Cleanup Guard Driver");
+        var profile = await TestDbContextHelper.CreateTestProfileAsync(db, UserAccountType.Driver, "Cleanup Guard Driver");
         byte[] pngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
         async Task<string> CreateAgedPermanentFileAsync(string category)

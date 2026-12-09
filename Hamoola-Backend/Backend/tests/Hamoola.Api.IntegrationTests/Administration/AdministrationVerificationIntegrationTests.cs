@@ -69,7 +69,6 @@ public sealed class AdministrationVerificationIntegrationTests : IClassFixture<H
             UserId = userId,
             FullName = "Ahmed Test User",
             AccountType = parsedAccountType,
-            ProfileType = (UserProfileType)parsedAccountType,
             VerificationStatus = "Unverified",
             VerifiedVersion = 0,
             CreatedAtUtc = now,
