@@ -36,7 +36,12 @@
 3. **`DEC-EVO-01.4`:** Preserve retry/recovery guarantees (`RegistrationProfileRetryService` / `CompleteRegistrationService`) so retries resume `UserProfile` creation under lock without creating a second `ApplicationUser` or duplicate `UserProfile`.
 4. **`DEC-EVO-01.6`:** `PhysicalDocumentStorageService` must **not** create `UserProfile`, `ApplicationUser`, or invoke registration completion.
 5. **`AD-047` / `AD-051`:** `UserProfile.AccountType` stores immutable `PrimaryIntent` (`Shipper`, `Driver`, `TransportPartner` once narrowed in Gate 7) and is **not** an exclusive capability lock.
-6. **`DB-02` Deployment Paths:** Retain both `Single-Window` (1 Migration) and `Expand-and-Contract` (2 Migrations).
+6. **`DB-02` Deployment Paths:** Retain both `Single-Window` (preferred when old instances can be stopped in one deployment window) and `Expand-and-Contract` (only if operational constraints forbid downtime).
+7. **Product Owner Decisions (`2026-12-09` — Approved for `DB-03-B`):**
+   - **Profile Verification:** Keep base personal identity verification routes; remove their dependency on `UserProfileType` and `ProfileType`; keep license and specialized capability verification within their owning features; remove `UserProfileType` from `ProfileRequirementsResponse` and `VerificationReviewQueueItem` (with contract impact documented prior to execution); **do not** retire `ProfileApiEndpoints` in full in `DB-03-B`.
+   - **Profile Operation Errors:** Remove `ProfileOperationFailure.InvalidProfileType`; return **`UnsupportedCapability`** when an operation requires an unavailable capability; return **`InvalidRequest`** for malformed/invalid requests; **do not** introduce any `ProfileSection` concept.
+   - **Migration Deployment Path:** Prefer **`Single-Window`** when stopping old instances in one window is guaranteed; use **`Expand-and-Contract`** only if zero-downtime is operationally required. **No migration** may be generated or applied until the deployment path, backup plan (`pg_dump -Fc`), and live DB inspection (`hamoola_dev`) are documented.
+   - **Strict Package Boundary:** Remove `ProfileType`, fix base `UserProfile` creation, and separate personal verification from specialized verification — **do not** build a new capability system or modify company/office/commercial domain entities.
 
 ---
 
@@ -103,9 +108,13 @@
    - In `UpdateMyProfileAsync` & `UploadDocumentAsync`:
      - Base `UserProfile` endpoints accept personal identity fields and personal identity documents without requiring a specialized subtype.
      - Specialized sections (`CommercialRegistryData`, `RepresentativeData`, `DriverLicenseData`, `VehicleData`) and specialized document types are permitted **only when** the corresponding specialized capability/profile record exists (or via their dedicated capability/draft workflows), rather than gating by `PrimaryIntent`.
-3. **Legacy `ProfileVerificationApplicationService` & `ProfileManagementContracts`:**
-   - Remove `UserProfileType` from `ProfileRequirementsResponse` and `VerificationReviewQueueItem` (using base `PersonalIdentity` / capability context instead of `UserProfileType`).
-   - Full multi-capability verification/draft routing belongs to the **separate Drafts & Capability Packages** identified in `DB-03-A v0.4` (dependent on `DB-03-B` removing `ProfileType` first; no unapproved entity names or schemas are invented here).
+3. **`ProfileVerificationApplicationService` & `ProfileManagementContracts` (Per Owner Decision):**
+   - Keep `ProfileApiEndpoints` active for base personal identity verification; **remove** `UserProfileType` and `ProfileType` dependencies from `ProfileVerificationApplicationService`, `ProfileRequirementsResponse`, and `VerificationReviewQueueItem`.
+   - **Contract Impact (Pre-Execution Audit):** Repo-wide search confirmed **0** frontend consumers (`WebShared`, `ShipperWeb`, `PartnerWeb`, `AdminWeb`, `MainWeb`, `FlutterShared`, `DriverApp`, `ShipperApp`) of `ProfileRequirementsResponse` or `VerificationReviewQueueItem`; impact is confined to `ProfileManagementContracts.cs`, `ProfileVerificationApplicationService.cs`, `ProfileApiEndpoints.cs:162`, and `UserManagementApiIntegrationTests.cs:292` (breaking JSON field `profileType` removal on those two DTOs).
+   - Keep license and specialized capability verification inside their owning features (`DriverLicenseDraftService`, `TransportOffice*`, `TransportCompany*`, `CommercialMerchantDraftService`) — **do not** build a new capability system or alter company/office/commercial entities in `DB-03-B`.
+4. **Profile Operation Error Mapping (Per Owner Decision):**
+   - Remove `ProfileOperationFailure.InvalidProfileType` (`ProfileManagementContracts.cs:67` & `ProfileApiEndpoints.cs:336`).
+   - Use **`ProfileOperationFailure.UnsupportedCapability`** when an operation requires an unavailable capability (e.g., attempting specialized sections/documents without that capability), and **`ProfileOperationFailure.InvalidRequest`** for invalid requests. **Do not** create a `ProfileSection` concept.
 
 ---
 
@@ -142,10 +151,10 @@
 
 ---
 
-## 9. Risks & Unresolved Decisions
-1. **Unresolved Decision — `ProfileVerificationApplicationService` & `ProfileRequirementsResponse` / `VerificationReviewQueueItem`:** Confirm whether `UserProfileType` in `ProfileRequirementsResponse` and `VerificationReviewQueueItem` should be removed/replaced with base `PersonalIdentity` metadata in `DB-03-B`, or whether legacy `ProfileApiEndpoints` verification endpoints are retired in favor of `UserProfileDraftService` (`Phase 3+`).
-2. **Unresolved Decision — `ProfileOperationFailure.InvalidProfileType`:** Confirm whether `InvalidProfileType` (`ProfileApiEndpoints.cs:336`) is removed/renamed (e.g., to `InvalidProfileSection` / `UnsupportedCapability`) when `HasCompatibleSections` is decoupled.
-3. **Cross-Package Risk:** `UserProfileCreationTests` and `ProfileVerificationTests` explicitly assert subtype creation (`IndividualProfile`, `DriverProfile`, `CommercialRequesterProfile`) and `ProfileType` — those tests must be rewritten alongside `DB-03-B` implementation to assert base-profile-only creation (`DEC-EVO-01.3`).
+## 9. Risks & Remaining Pre-Execution Gates
+1. **Contract Breaking Change (`UserProfileView`, `ProfileRequirementsResponse`, `VerificationReviewQueueItem`):** Removing `profileType` from these DTOs is a breaking contract change for any external JSON consumer, though repo-wide search shows `0` current Web/Flutter consumers and only `UserManagementApiIntegrationTests.cs:292` in tests.
+2. **Pre-Migration Operational Gate (Owner Decision):** No migration may be generated or applied until the deployment path (`Single-Window` preferred vs `Expand-and-Contract`), backup plan (`pg_dump -Fc`), and live `hamoola_dev` inspection (`127.0.0.1:5434` currently offline) are documented.
+3. **Test Rewrite Scope:** `UserProfileCreationTests` and `ProfileVerificationTests` explicitly assert subtype creation (`IndividualProfile`, `DriverProfile`, `CommercialRequesterProfile`) and `ProfileType` — those tests must be rewritten alongside `DB-03-B` implementation to assert base-profile-only creation (`DEC-EVO-01.3`).
 
 ---
 
@@ -163,5 +172,6 @@
 ---
 
 ## 12. Final Readiness Assessment
-- **Design Readiness:** **Complete** (`DB-03-B` design fully specified from live branch evidence).
-- **Execution Readiness:** **Ready for Owner Sign-Off** on the 2 open contract/endpoint questions (`Section 9`) and deployment path selection (`Path A` vs `Path B`) before writing code or generating migrations.
+- **Design Readiness:** **Approved & Closed** (all Product Owner decisions recorded `2026-12-09`).
+- **Code Execution Readiness:** **Ready for `DB-03-B` Code & Test Implementation** (when authorized).
+- **Migration Execution Gate:** **Gated** on documenting the deployment path (`Single-Window` preferred), `pg_dump -Fc` backup plan, and live `hamoola_dev` inspection before generating/applying any migration.
