@@ -26,9 +26,9 @@
 - `DECISION-BASELINE-REVIEW.md`: سجل مؤقت لجرد القرارات والمراجع والفجوات قبل نقل خلاصتها إلى `الميزة.md`. يُحذف أو يؤرشف خارج مجلد الميزة بعد إتمام الاعتماد والدمج وفق معيار التوثيق.
 
 ## مراجع حاكمة
-- [DEC-ADM-02 — إدارة حسابات الموظفين](../../../../docs/architecture/decisions/identity-user-management-administration-architecture.md#master-canonical-26-9)
-- [AD-048 — Default Deny](../../../../docs/architecture/decisions/architecture-decision-records.md)
-- [AD-052 — Application Scopes](../../../../docs/architecture/decisions/architecture-decision-records.md#ad-052-application-scopes)
-- [مرجع هوية وإدارة المستخدمين والإدارة](../../../../docs/architecture/decisions/identity-user-management-administration-architecture.md)
-- [مرجع هوية الدخول الحالي](../../../../docs/architecture/decisions/identity-module-reference.md)
-- [مواصفة الإدارة التقنية Phase 1](../../../../docs/architecture/decisions/administration-phase1-technical-specification.md)
+- [DEC-ADM-02 — إدارة حسابات الموظفين](../../../docs/architecture/decisions/identity-user-management-administration-architecture.md#master-canonical-26-9)
+- [AD-048 — Default Deny](../../../docs/architecture/decisions/architecture-decision-records.md)
+- [AD-052 — Application Scopes](../../../docs/architecture/decisions/architecture-decision-records.md#ad-052-application-scopes)
+- [مرجع هوية وإدارة المستخدمين والإدارة](../../../docs/architecture/decisions/identity-user-management-administration-architecture.md)
+- [مرجع هوية الدخول الحالي](../../../docs/architecture/decisions/identity-module-reference.md)
+- [مواصفة الإدارة التقنية Phase 1](../../../docs/architecture/decisions/administration-phase1-technical-specification.md)
