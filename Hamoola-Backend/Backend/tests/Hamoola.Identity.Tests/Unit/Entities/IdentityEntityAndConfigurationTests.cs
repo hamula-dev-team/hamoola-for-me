@@ -1,6 +1,8 @@
 using Hamoola.Identity.Domain.Entities;
 using Hamoola.Identity.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Xunit;
 
 namespace Hamoola.Identity.Tests.Unit.Entities;
@@ -272,6 +274,62 @@ public class IdentityEntityAndConfigurationTests
         Assert.NotNull(recoverySendLogType);
         Assert.Equal("password_recovery_send_logs", recoverySendLogType.GetTableName());
         Assert.Equal("identity", recoverySendLogType.GetSchema());
+    }
+
+    [Fact]
+    public void DbContext_ModelConfiguration_ShouldConfigureCand002TrustedDevicesAndSessions()
+    {
+        using var context = CreateDbContext();
+        var model = context.GetService<IDesignTimeModel>().Model;
+
+        var sessionType = model.FindEntityType(typeof(UserSession));
+        Assert.NotNull(sessionType);
+        Assert.NotNull(sessionType.FindProperty(nameof(UserSession.TrustedDeviceId)));
+        Assert.NotNull(sessionType.FindProperty(nameof(UserSession.ApplicationScope)));
+        Assert.NotNull(sessionType.FindProperty(nameof(UserSession.ClientChannel)));
+        Assert.NotNull(sessionType.FindProperty(nameof(UserSession.MaxSessionExpiresAtUtc)));
+        Assert.NotNull(sessionType.FindProperty(nameof(UserSession.RevokeReasonCode)));
+        Assert.NotNull(sessionType.FindProperty(nameof(UserSession.ReplacedByDeviceName)));
+        Assert.NotNull(sessionType.FindProperty(nameof(UserSession.ReplacedAtUtc)));
+
+        var sessionSingleActiveIdx = sessionType.GetIndexes()
+            .FirstOrDefault(i => i.GetDatabaseName() == "ux_user_sessions_user_application_scope_single_active_external");
+        Assert.NotNull(sessionSingleActiveIdx);
+        Assert.True(sessionSingleActiveIdx.IsUnique);
+        Assert.Equal(4, sessionType.GetCheckConstraints().Count());
+
+        var trustedDeviceType = model.FindEntityType(typeof(TrustedDevice));
+        Assert.NotNull(trustedDeviceType);
+        Assert.Equal("trusted_devices", trustedDeviceType.GetTableName());
+        Assert.Equal("identity", trustedDeviceType.GetSchema());
+        Assert.Contains(trustedDeviceType.GetIndexes(), i => i.GetDatabaseName() == "ux_trusted_devices_user_device_uuid_active" && i.IsUnique);
+        Assert.Contains(trustedDeviceType.GetIndexes(), i => i.GetDatabaseName() == "ux_trusted_devices_user_single_primary" && i.IsUnique);
+        Assert.Contains(trustedDeviceType.GetIndexes(), i => i.GetDatabaseName() == "ix_trusted_devices_user_id" && !i.IsUnique);
+        Assert.Equal(4, trustedDeviceType.GetCheckConstraints().Count());
+
+        var challengeType = model.FindEntityType(typeof(DeviceVerificationChallenge));
+        Assert.NotNull(challengeType);
+        Assert.Equal("device_verification_challenges", challengeType.GetTableName());
+        Assert.Equal("identity", challengeType.GetSchema());
+        Assert.Contains(challengeType.GetIndexes(), i => i.GetDatabaseName() == "ux_device_verification_challenges_active_context" && i.IsUnique);
+        Assert.Equal(DeleteBehavior.Cascade, challengeType.GetForeignKeys().Single(f => f.PrincipalEntityType.ClrType == typeof(ApplicationUser)).DeleteBehavior);
+        Assert.Equal(DeleteBehavior.Restrict, challengeType.GetForeignKeys().Single(f => f.PrincipalEntityType.ClrType == typeof(TrustedDevice)).DeleteBehavior);
+        Assert.Equal(DeleteBehavior.Restrict, challengeType.GetForeignKeys().Single(f => f.PrincipalEntityType.ClrType == typeof(UserSession)).DeleteBehavior);
+
+        var sendLogType = model.FindEntityType(typeof(DeviceOtpSendLog));
+        Assert.NotNull(sendLogType);
+        Assert.Equal("device_otp_send_logs", sendLogType.GetTableName());
+        Assert.Equal("identity", sendLogType.GetSchema());
+        Assert.Equal(DeleteBehavior.Restrict, sendLogType.GetForeignKeys().Single(f => f.PrincipalEntityType.ClrType == typeof(DeviceVerificationChallenge)).DeleteBehavior);
+
+        var restrictedType = model.FindEntityType(typeof(RestrictedAccessRecord));
+        Assert.NotNull(restrictedType);
+        Assert.Equal("restricted_access_records", restrictedType.GetTableName());
+        Assert.Equal("identity", restrictedType.GetSchema());
+        Assert.Contains(restrictedType.GetIndexes(), i => i.GetDatabaseName() == "ux_restricted_access_records_user_application_scope_active" && i.IsUnique);
+        Assert.Equal(DeleteBehavior.Restrict, restrictedType.GetForeignKeys().Single(f => f.PrincipalEntityType.ClrType == typeof(ApplicationUser)).DeleteBehavior);
+        Assert.Equal(DeleteBehavior.Restrict, restrictedType.GetForeignKeys().Single(f => f.PrincipalEntityType.ClrType == typeof(TrustedDevice)).DeleteBehavior);
+        Assert.Equal(DeleteBehavior.Restrict, restrictedType.GetForeignKeys().Single(f => f.PrincipalEntityType.ClrType == typeof(RestrictedAccessRecord)).DeleteBehavior);
     }
 }
 
