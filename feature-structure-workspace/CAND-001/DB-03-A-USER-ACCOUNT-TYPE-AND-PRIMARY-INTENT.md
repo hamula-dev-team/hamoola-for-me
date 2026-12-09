@@ -1,21 +1,27 @@
-# DB-03-A — UserAccountType, PrimaryIntent & ClientChannel (Initial Design & Implementation Plan)
+# DB-03-A — UserAccountType, PrimaryIntent & ClientChannel (Revised Design & Implementation Plan)
 
 - **Repository:** `hamula-dev-team/hamoola-for-me`
 - **Branch:** `feature/shared/cand-002-login-sessions`
 - **Package:** `DB-03-A — UserAccountType & PrimaryIntent & ClientChannel`
 - **Mode:** Design & Implementation Plan Only (Zero code, Migration, or DB changes executed)
 
+### Change Log (Inside Document)
+| Revision | Date | Summary of Changes |
+|---|---|---|
+| `v0.1` | `2026-12-09` | Initial `DB-03-A` design & implementation plan committed (`494c427`). |
+| `v0.2` | `2026-12-09` | Unified `ClientChannel` alignment with `CAND-002` (as proposed doc alignment), removed `CompanyWeb`/`OfficeWeb` from active contract with pre-migration data inspection, added full legacy `UserAccountType` branch decomposition table, separated `Administration.VerificationCase`, scoped out `ProfileType` (`DB-03-B`), retained both `DB-02` deployment paths, clarified `AdminWeb` login vs public registration, separated future test requirements, and categorized Open Decisions into 4 buckets. |
+
 ---
 
 ## 1. Executive Summary & Current Code State (`As-Is`)
 
-While `CAND-001` (`Q2.1`, `Q2.3`, `AD-047`, `AD-051`, `DEC-EVO-01.1`, `DEC-EVO-01.5`) has settled the target domain model (`Shipper`, `Driver`, `TransportPartner` and `Mobile`, `WebPlatform`, `PartnerWeb`, `AdminWeb`), the current Backend codebase still implements the legacy 6-type model (`PhaseC1`) and legacy channel names:
-- **`UserAccountType` (`Hamoola-Backend/Backend/BuildingBlocks/Contracts/Verification/VerificationSharedEnums.cs:10-18`):** Currently defines **6 legacy values** (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice`, `TransportCompany`).
+While `CAND-001` (`Q2.1`, `Q2.3`, `AD-047`, `AD-051`, `DEC-EVO-01.1`, `DEC-EVO-01.5`) settled the target model (`Shipper`, `Driver`, `TransportPartner` and `Mobile`, `WebPlatform`, `PartnerWeb`, `AdminWeb`), the current Backend codebase still implements the 6-value `PhaseC1` model and legacy channel names:
+- **`UserAccountType` (`Hamoola-Backend/Backend/BuildingBlocks/Contracts/Verification/VerificationSharedEnums.cs:10-18`):** Defines 6 legacy values (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice`, `TransportCompany`).
 - **`ClientChannel` (`Hamoola-Backend/Backend/BuildingBlocks/Contracts/Verification/ClientChannel.cs:8-16`):** Defines `Mobile = 1`, `CompanyWeb = 2`, `OfficeWeb = 3`, `TransportCompanyWeb = 4 [Obsolete]`, `AdminWeb = 5` — missing `WebPlatform` and `PartnerWeb`.
 - **`ChannelAccountTypePolicy` (`.../Registration/ChannelAccountTypePolicy.cs:8-32`) & `RegistrationApiEndpoints` (`.../Endpoints/RegistrationApiEndpoints.cs:43-51`):** Maps the 6 legacy account types to `Mobile`, `CompanyWeb`, `OfficeWeb`.
-- **`UserProfile.AccountType` & `ProfileType` (`.../Domain/Entities/UserProfile.cs:3-19`):** Still carries both `AccountType` (`UserAccountType`) and the deprecated `ProfileType` (`UserProfileType`), enforced via `ck_user_profiles_profile_type_matches_account` (`profile_type = account_type`).
+- **`UserProfile.AccountType` & `ProfileType` (`.../Domain/Entities/UserProfile.cs:3-19`):** Still carries both `AccountType` and deprecated `ProfileType` (whose removal belongs to **`DB-03-B`**, not `DB-03-A`).
 - **`ApplicationScope` (`CAND-002`):** Does **not** exist in Backend C# code yet (`0` occurrences).
-- **Cross-Module Footprint:** `UserAccountType` is referenced in **28** production `.cs` files (`BuildingBlocks`, `UserManagement`, `MerchantManagement`) and **26** test `.cs` files (`Hamoola.Api.IntegrationTests` and `Hamoola.UserManagement.Tests`). Additionally, `Administration` (`VerificationCaseConfiguration.cs:13-15`) enforces the 6 legacy values in `ck_verification_cases_valid_account_type`.
+- **Codebase Footprint:** `UserAccountType` is referenced in **28** production `.cs` files (`BuildingBlocks`, `UserManagement`, `MerchantManagement`) and **26** test `.cs` files. Separately, `Administration` (`VerificationCaseConfiguration.cs:13-15`) enforces the 6 legacy values in `ck_verification_cases_valid_account_type`.
 
 ---
 
@@ -28,18 +34,21 @@ While `CAND-001` (`Q2.1`, `Q2.3`, `AD-047`, `AD-051`, `DEC-EVO-01.1`, `DEC-EVO-0
    - `FleetDriver` is **NOT** added to `UserAccountType`.
 2. **`PrimaryIntent` (`AD-047`, `AD-051`):**
    - Represents the natural person's **initial primary intent** selected at registration.
-   - Stored in `user_management.user_profiles.account_type` (`UserProfile.AccountType`, typed as `UserAccountType`) and protected as immutable (`trg_user_profiles_immutable_account_type`).
-   - Does **not** act as an exclusive lock on future roles or capabilities, is **not** stored in `identity."AspNetUsers"`, and must **not** be conflated with `ProfileType` (deprecated/removed in `DB-03-B` / `DEC-EVO-01.1`).
-3. **Operational Distinction & Domain Entities Preservation:**
-   - Independent drivers and company/fleet drivers both register and log in with `UserAccountType.Driver` (`Mobile`).
-   - Operational classification (`Driver` vs `FleetDriver`) belongs to the Driver Domain (fleet affiliation tables are **not** designed or created here).
-   - `TransportPartner` represents the transport company/partner entity representative.
-   - Existing specialized domain entities (`TransportCompany`, `TransportOffice`, `DriverProfile`, etc.) **must be preserved** whenever valid for their domain; removing legacy `UserAccountType` enum members does **not** mean deleting domain entities.
-4. **`ClientChannel` (Approved in `CAND-001 Q2.3`):**
-   - `Mobile` -> allowed for `Shipper`, `Driver`
-   - `WebPlatform` -> allowed for `Shipper` (used by `ShipperWeb`, replaces `CompanyWeb`)
-   - `PartnerWeb` -> allowed for `TransportPartner` (used by `PartnerWeb`, replaces `OfficeWeb`)
-   - `AdminWeb` -> administrative login only; **rejected** for public registration (`GetAllowedAccountTypes(AdminWeb) => []`).
+   - Stored in `user_management.user_profiles.account_type` (`UserProfile.AccountType`, typed as `UserAccountType`) and immutable (`trg_user_profiles_immutable_account_type`).
+   - Does **not** represent all future roles/capabilities, is **not** stored in `identity."AspNetUsers"`, and must **not** be conflated with login account type or deprecated `ProfileType`.
+3. **Operational Distinction & Domain Entity Preservation:**
+   - Independent drivers and fleet drivers both register/log in with `UserAccountType.Driver` (`Mobile`). Operational classification (`Driver` vs `FleetDriver`) belongs to the Driver Domain (fleet affiliation tables are **not** designed or created here).
+   - `TransportPartner` represents the company/transport-partner representative.
+   - Specialized domain entities (`TransportCompany`, `TransportOffice`, `DriverProfile`) **must be preserved**; removing legacy `UserAccountType` enum members does **not** remove domain entities.
+4. **`ClientChannel` & `AdminWeb` Distinction:**
+   - **`Mobile`:** Registration allowed for `Shipper`, `Driver`; `trusted_devices.client_channel` & `user_sessions.client_channel`.
+   - **`WebPlatform`:** Registration allowed for `Shipper` (`ShipperWeb`); `trusted_devices.client_channel` & `user_sessions.client_channel`.
+   - **`PartnerWeb`:** Registration allowed for `TransportPartner` (`PartnerWeb`); `trusted_devices.client_channel` & `user_sessions.client_channel`.
+   - **`AdminWeb` (Public Registration Forbidden vs Admin Login Allowed):**
+     - `AdminWeb` is **strictly forbidden** in `CAND-001` public registration (`GetAllowedAccountTypes(AdminWeb) => []`).
+     - This does **not** prevent admin staff login: staff login uses the independent `CAND-002` Admin Identity path (`Admin Scope`) and `user_sessions.client_channel = AdminWeb`.
+     - Staff accounts are **never** created via the external user registration flow, and `AdminWeb` devices are **never** registered in `trusted_devices`.
+   - **Legacy Channels Removed from Active Contract:** `CompanyWeb`, `OfficeWeb`, and `TransportCompanyWeb` are **not** approved new `ClientChannel` values and must **not** remain in the active contract solely for backward compatibility. Historical data must **not** be deleted or assumed empty; a pre-migration data-source and usage inspection step is required before finalizing migration/compatibility handling.
 
 ---
 
@@ -47,114 +56,111 @@ While `CAND-001` (`Q2.1`, `Q2.3`, `AD-047`, `AD-051`, `DEC-EVO-01.1`, `DEC-EVO-0
 
 | Concept | Purpose & Semantics | Approved Values | Storage / Code Location | Relationship to Other Concepts |
 |---|---|---|---|---|
-| **`UserAccountType`** | Registration/entry account type contract chosen at sign-up | `Shipper`, `Driver`, `TransportPartner` | `BuildingBlocks/Contracts/Verification/VerificationSharedEnums.cs`; `registration_processes.account_type` | Determines allowed `ClientChannel` via `ChannelAccountTypePolicy`; passed to `UserProfile.AccountType`. Not stored in `AspNetUsers`. |
-| **`PrimaryIntent`** | Natural person's initial primary intent on the platform (`AD-047`) | Same 3 `UserAccountType` values (`Shipper`, `Driver`, `TransportPartner`) | `user_management.user_profiles.account_type` (`UserProfile.AccountType`) | Immutable initial intent; does not restrict future multi-capability/org roles (unlike deprecated `ProfileType`). |
-| **`ClientChannel`** | Technical access channel / client application initiating the request (`CAND-001 Q2.3`) | `Mobile`, `WebPlatform`, `PartnerWeb`, `AdminWeb` *(legacy `CompanyWeb`, `OfficeWeb`, `TransportCompanyWeb` retired/historical)* | `BuildingBlocks/Contracts/Verification/ClientChannel.cs`; `X-Hamoola-Client-Channel` header; `registration_processes.registration_channel`; `CAND-002` `user_sessions` / `trusted_devices` | Strictly independent of `ApplicationScope`. Governs which `UserAccountType` values may register on a given client. |
-| **`ApplicationScope`** | Session & single-active-session security boundary (`CAND-002 AD-052`) | `Web Scope`, `ShipperApp Session Scope`, `DriverApp Session Scope`, `Admin Scope` | `CAND-002` `identity.user_sessions.application_scope` (not yet in C# code) | Never merged with `ClientChannel`: e.g., `Mobile` channel maps to `ShipperApp Session Scope` or `DriverApp Session Scope` depending on app/session context, while `WebPlatform` & `PartnerWeb` share `Web Scope` (per `AD-052` / `G3-CENTRAL-DATABASE-REVIEW.md:367`). |
+| **`UserAccountType`** | Registration/entry account type contract chosen at sign-up | `Shipper`, `Driver`, `TransportPartner` | `VerificationSharedEnums.cs`; `registration_processes.account_type` | Determines allowed `ClientChannel` via `ChannelAccountTypePolicy`; passed to `UserProfile.AccountType`. Not stored in `AspNetUsers`. |
+| **`PrimaryIntent`** | Natural person's initial primary intent on the platform (`AD-047`) | Same 3 `UserAccountType` values (`Shipper`, `Driver`, `TransportPartner`) | `user_management.user_profiles.account_type` (`UserProfile.AccountType`) | Immutable initial intent; does not lock future capabilities/roles (unlike deprecated `ProfileType`). |
+| **`ClientChannel`** | Technical access channel / client app initiating the request (`CAND-001 Q2.3`) | **Active:** `Mobile`, `WebPlatform`, `PartnerWeb`, `AdminWeb` *(Admin login only)* | `ClientChannel.cs`; `X-Hamoola-Client-Channel`; `registration_processes.registration_channel`; `CAND-002` `user_sessions` / `trusted_devices` | Strictly independent of `ApplicationScope`. `trusted_devices` accepts only `Mobile`, `WebPlatform`, `PartnerWeb` (never `AdminWeb`). |
+| **`ApplicationScope`** | Session & single-active-session security boundary (`CAND-002 AD-052`) | `Web Scope`, `ShipperApp Session Scope`, `DriverApp Session Scope`, `Admin Scope` | `CAND-002` `identity.user_sessions.application_scope` (not yet in C# code) | Never merged with `ClientChannel`: e.g., `Mobile` maps to `ShipperApp` or `DriverApp` Session Scope, `WebPlatform` & `PartnerWeb` share `Web Scope`, `AdminWeb` uses `Admin Scope`. |
 
 ---
 
-## 4. Impacted Files, Classes, Interfaces, Services & Tests
+## 4. Decomposition of Legacy `UserAccountType` Branches (`As-Is` -> Replacement Design)
 
-### 4.1 Core Contracts & Registration Flow (`CAND-001` Direct Scope — `28` Prod Files Total Use `UserAccountType`)
-1. `Hamoola-Backend/Backend/BuildingBlocks/Contracts/Verification/VerificationSharedEnums.cs` (`UserAccountType`)
-2. `Hamoola-Backend/Backend/BuildingBlocks/Contracts/Verification/ClientChannel.cs` (`ClientChannel`)
-3. `Hamoola-Backend/Backend/Modules/UserManagement/Application/Features/Registration/ChannelAccountTypePolicy.cs` (`ChannelAccountTypePolicy`)
-4. `Hamoola-Backend/Backend/Modules/UserManagement/APIs/Endpoints/RegistrationApiEndpoints.cs` (`GetRegistrationAccountTypes`, `StartRegistration`)
-5. `Hamoola-Backend/Backend/Modules/UserManagement/Application/Features/Registration/RegistrationEligibilityService.cs` & `RegistrationContracts.cs`
-6. `Hamoola-Backend/Backend/Modules/UserManagement/Application/Features/Registration/StartRegistrationService.cs`
-7. `Hamoola-Backend/Backend/Modules/UserManagement/Domain/Entities/RegistrationProcess.cs` & `UserProfile.cs`
-8. `Hamoola-Backend/Backend/BuildingBlocks/Resources/SharedResource.resx` & `SharedResource.ar.resx` (`AccountType_*` localized labels)
+Removing legacy `UserAccountType` members (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `TransportOffice`, `TransportCompany`) is **not** a mechanical enum rename. Each branch expresses a distinct domain concept; `DraftSubjectType` alone does **not** solve all of them, and they must **not** all be collapsed into `PrimaryIntent`.
 
-### 4.2 Downstream `UserManagement`, `MerchantManagement` & `Administration` Files Coupled to Legacy `UserAccountType` Values
-- **Profiles & Storage (`UserManagement`):** `ProfileManagementContracts.cs`, `ProfileTypeResolver.cs`, `IUserProfileStores.cs`, `PostgreSqlUserProfileCreationService.cs`, `PostgreSqlCommercialProfileStore.cs`, `PhysicalDocumentStorageService.cs`.
-- **Drafts & Operational Services (`UserManagement`):** `UserProfileDraftService.cs`, `DriverLicenseDraftService.cs`, `CommercialMerchantDraftService.cs`, `TransportOfficeFoundationDraftService.cs`, `TransportOfficeLicenseDraftService.cs`, `TransportCompanyDocumentService.cs`, `TransportCompanyFoundationDraftService.cs`, `TransportCompanyLicenseDraftService.cs`, `TransportCompanyOperationalEligibilityService.cs`, `TransportCompanyRegistrationService.cs`, `TransportOfficeOperationalEligibilityService.cs`.
-- **Coordinators (`UserManagement`):** `CompanyRepresentativeGovernanceCoordinator.cs`, `DriverLicensePromotionCoordinator.cs`, `FinalDriverVerificationCoordinator.cs`, `VerificationPromotionCoordinator.cs`.
-- **Cross-Module (`MerchantManagement` & `Administration`):**
-  - `Hamoola-Backend/Backend/Modules/MerchantManagement/Application/Features/Commercial/CommercialMerchantDraftContracts.cs`
-  - `Hamoola-Backend/Backend/Modules/Administration/Infrastructure/Configurations/VerificationCaseConfiguration.cs` (`ck_verification_cases_valid_account_type` still checks the 6 legacy values; decision execution services also branch on account types).
-
-### 4.3 Test Files Impacted (`26` `.cs` Files)
-- **`Hamoola.Api.IntegrationTests` (18 files):** `RegistrationAndAuthLiveVerificationIntegrationTests.cs`, `CustomerRegistrationStep1IntegrationTests.cs`, `PhaseC1AccountTypesIntegrationTests.cs`, `HamoolaWebApplicationFactory.cs`, `PostgreSqlPersistenceIntegrationTests.cs`, `IdentityApiIntegrationTests.cs`, `AdministrationVerificationIntegrationTests.cs`, `Phase3AccountGovernanceAndAuditIntegrationTests.cs`, `Phase7*` (3 files), `TransportCompanies/*` (4 files), `UserManagement/*` (3 files).
-- **`Hamoola.UserManagement.Tests` (8 files):** `PhaseC1AccountTypesAndCommercialTests.cs`, `PersistenceContractImprovementTests.cs`, `TestDbContextHelper.cs`, `UserProfileCreationTests.cs`, `ProfileVerificationTests.cs`, `TransportCompanyGuardsAndWorkflowsUnitTests.cs`, `TransportCompanyTestFixture.cs`, `TransportOfficeVerificationTests.cs`.
+| File / Service | Legacy Value(s) | True Meaning Code Tries to Express | Profile Type? | Commercial Entity Type? | Document Type? | Operational Class? | Permission / Capability? | Proposed Alternative Concept | Scope: `DB-03-A` or Independent Package? |
+|---|---|---|---|---|---|---|---|---|---|
+| **`RegistrationApiEndpoints.cs`**, **`ChannelAccountTypePolicy.cs`**, **`RegistrationEligibilityService.cs`** | All 6 legacy values | Allowed sign-up entry account type per channel | No | No | No | No | Entry intent (`PrimaryIntent` at registration) | Narrow directly to `Shipper`, `Driver`, `TransportPartner` + `Mobile`/`WebPlatform`/`PartnerWeb`/`AdminWeb` | **`DB-03-A`** |
+| **`PostgreSqlUserProfileCreationService.cs`**, **`UserProfileCreationService.cs`**, **`ProfileTypeResolver.cs`** | All 6 legacy values (`ProfileType` 1:1) | Exclusive `1:1` specialized profile creation at sign-up | Yes (deprecated) | Partly (`CompanyMerchant` / `TransportOffice` / `TransportCompany`) | No | No | No | Remove `ProfileType` coupling & stop auto-creating specialized subtypes (`DEC-EVO-01.1`, `DEC-EVO-01.3`) | **`DB-03-B`** |
+| **`CommercialMerchantDraftService.cs`**, **`PostgreSqlCommercialProfileStore.cs`**, **`CommercialMerchantDraftContracts.cs`** | `IndividualMerchant`, `CompanyMerchant` | Distinguishes individual commercial activity vs organization/company commercial entity & identity-approval prerequisite | No | **Yes** | No | No | Organization / commercial capability | Decouple onto `IndividualCommercialProfile` vs `OrganizationProfile` / `CommercialCapability` (under `PrimaryIntent = Shipper`) | **Independent Package** (Commercial/Org Evolution) |
+| **`CompanyRepresentativeGovernanceCoordinator.cs`** | `CompanyMerchant` | Distinguishes **company representative** governance from individual user | No | **Yes** (Company) | No | No | **Yes** (Representative role) | Represent via `OrganizationRepresentative` / representative governance capability, preserving company-vs-representative separation | **Independent Package** (Org & Representative) |
+| **`TransportOfficeFoundationDraftService.cs`**, **`TransportOfficeLicenseDraftService.cs`**, **`TransportOfficeOperationalEligibilityService.cs`** | `TransportOffice` | `TransportOffice` commercial entity drafts, cargo office/agency license, and operational eligibility | No | **Yes** (`TransportOffice` preserved) | **Yes** (Office/Agency license) | No | **Yes** (Operational eligibility) | Preserve `TransportOffice` domain entity; gate access via `TransportPartner` + `TransportOffice` entity/representative capability | **Independent Package** (TransportPartner Domain) |
+| **`TransportCompanyFoundationDraftService.cs`**, **`TransportCompanyLicenseDraftService.cs`**, **`TransportCompanyDocumentService.cs`**, **`TransportCompanyRegistrationService.cs`**, **`TransportCompanyOperationalEligibilityService.cs`** | `TransportCompany` | `TransportCompany` commercial entity drafts, documents, and operational eligibility (plus serializing `AccountType` to `Administration`) | No | **Yes** (`TransportCompany` preserved) | **Yes** (Company foundation/license docs) | No | **Yes** (Company eligibility & representative) | Preserve `TransportCompany` domain entity; separate representative (`UserProfile` with `TransportPartner`) from `TransportCompany` entity & capability | **Independent Package** (TransportPartner Domain + `Administration` sync) |
+| **`UserProfileDraftService.cs`** (`L250,262,276,467,1338,1359`) & **`PhysicalDocumentStorageService.cs`** (`L87`) | `Customer`, `CompanyMerchant`, `Driver`, `TransportCompany` | Personal identity / draft requirements by subject & document type; fallback `UserProfile` creation in storage (`Customer`) | Partly | Partly | **Yes** | No | No | Route draft/document rules by `DraftSubjectType` / capability; remove `Customer` auto-profile fallback in storage (`DEC-EVO-01.6`) | **Shared: `DB-03-B` (storage/profile) + Independent Drafts Package** |
+| **`VerificationPromotionCoordinator.cs`** (`L135,137,154,180`) | `IndividualMerchant`, `CompanyMerchant`, `Driver`, `TransportOffice` | Which domain promotion pipeline to trigger upon verification approval | No | **Yes** | No | **Yes** (`Driver`) | **Yes** (Capability promotion) | Dispatch promotion by `DraftSubjectType` + target domain capability (`DriverProfile`, commercial/org profile) | **Independent Package** (coordinated with `Administration`) |
+| **`DriverLicenseDraftService.cs`**, **`DriverLicensePromotionCoordinator.cs`**, **`FinalDriverVerificationCoordinator.cs`** | `Driver` | Driver license eligibility & final driver capability promotion (`Driver` vs `FleetDriver` operational class kept out of `UserAccountType`) | No | No | **Yes** (Driver license) | **Yes** (`Driver` capability; `FleetDriver` separate) | **Yes** (Driver capability) | Keep `UserAccountType.Driver` for login/registration; later decouple capability check to `DriverProfile`/capability without adding `FleetDriver` to `UserAccountType` | **`DB-03-A` compatible now**; Driver/Fleet affiliation in **Driver Domain Package** |
 
 ---
 
-## 5. Required Changes Per File & Rationale
+## 5. Dedicated Section: `Administration.VerificationCase` Cross-Module Dependency
 
-| File / Group | Required Change (To Execute in `DB-03-A` Implementation, Not Now) | Rationale |
+`Administration` cannot be modified silently inside `DB-03-A` without a coordinated cross-module package:
+- **SQL Constraint (`Hamoola-Backend/Backend/Modules/Administration/Infrastructure/Configurations/VerificationCaseConfiguration.cs:13-15`):** `ck_verification_cases_valid_account_type` enforces `account_type IN ('Customer', 'IndividualMerchant', 'CompanyMerchant', 'Driver', 'TransportOffice', 'TransportCompany')`. Creating a `VerificationCase` for `Shipper` or `TransportPartner` will fail PostgreSQL `CHECK`.
+- **Dependent Services:** `VerificationCaseIngestionService.cs:60` persists `request.AccountType` passed from `UserManagement` (`TransportCompanyFoundationDraftService:186,240`, `TransportCompanyLicenseDraftService:235,290`, etc.). Meanwhile, `VerificationDecisionExecutionDispatcher.cs` and `AdminOverrideService.cs` already dispatch primarily via `DraftSubjectType` (`TransportCompanyFoundation`, `TransportCompanyLicense`, `TransportOfficeFoundation`, `IndividualMerchantCommercial`, `CompanyMerchantCommercial`, etc.).
+- **Data Contract Between `Administration` & `UserManagement`:** `UserManagement` drafts and coordinators currently pass legacy `UserAccountType.ToString()` strings across the module contract into `Administration`.
+- **Recommendation:** Treat `Administration.VerificationCase` alignment as a **dedicated, explicitly owned cross-module package** (e.g., `DB-03-C / ADM-ACCOUNT-TYPE-SYNC`) executed in coordination with decoupling `UserManagement` Drafts/Coordinators. Do **not** alter `ck_verification_cases_valid_account_type` alone or leave `Administration` services inconsistent with `UserManagement`.
+
+---
+
+## 6. Compatibility & Documentation Alignment with `CAND-002`
+
+- **`CAND-002` Documentation Gap (`G3-CENTRAL-DATABASE-REVIEW.md:388`):**
+  - Currently lists `trusted_devices.client_channel` as `Mobile`, `CompanyWeb`, `OfficeWeb`.
+  - **Proposed Documentation Alignment (Not Yet Executed; Do Not Edit `CAND-002` in This Task):** Propose updating `CAND-002`'s G3 record for Product Owner approval so that:
+    - `trusted_devices.client_channel` accepts **`Mobile`, `WebPlatform`, `PartnerWeb`** only (never `AdminWeb`).
+    - `user_sessions.client_channel` accepts **`Mobile`, `WebPlatform`, `PartnerWeb`, `AdminWeb`** (with `AdminWeb` strictly for the independent Admin Identity login path).
+    - `ApplicationScope` (`Web Scope`, `ShipperApp Session Scope`, `DriverApp Session Scope`, `Admin Scope`) remains strictly separate from `ClientChannel`.
+
+---
+
+## 7. Required Changes Inside `DB-03-A` Direct Scope (Not Executed Yet)
+
+| Target | Planned Change in `DB-03-A` Implementation | Rationale |
 |---|---|---|
-| `VerificationSharedEnums.cs` | Replace 6 legacy `UserAccountType` values with `Shipper`, `Driver`, `TransportPartner`. | Align shared contract with `CAND-001 Q2.1` & `AD-051`. |
-| `ClientChannel.cs` | Add `WebPlatform` and `PartnerWeb`; classify `CompanyWeb` / `OfficeWeb` per Owner decision (retire/`[Obsolete]` or remove after DB cleanup); keep `Mobile` & `AdminWeb`. | Align channel enum with `CAND-001 Q2.3` (`WebPlatform` for `ShipperWeb`, `PartnerWeb` for `PartnerWeb`). |
-| `ChannelAccountTypePolicy.cs` | Enforce exact `CAND-001` matrix: `Mobile` -> `[Shipper, Driver]`; `WebPlatform` -> `[Shipper]`; `PartnerWeb` -> `[TransportPartner]`; `AdminWeb` -> `[]`. | Enforces `Q2.3` channel-to-intent matrix at registration entry. |
-| `RegistrationApiEndpoints.cs` | Replace fallback array (`L43-51`) with `[UserAccountType.Shipper, UserAccountType.Driver, UserAccountType.TransportPartner]`. | Stops advertising retired `Customer`/`IndividualMerchant`/etc. on `GET /api/user-management/account-types`. |
-| `SharedResource.resx` & `.ar.resx` | Add/ensure `AccountType_Shipper`, `AccountType_Driver`, `AccountType_TransportPartner` localized strings. | `RegistrationApiEndpoints.cs:57` resolves `localizer[$"AccountType_{t}"]`. |
-| `UserProfile.cs` & `RegistrationProcess.cs` | Keep `AccountType` (`UserAccountType`) representing `PrimaryIntent` (`UserProfile`) / registration intent (`RegistrationProcess`); coordinate `ProfileType` removal with `DB-03-B`. | Separates `PrimaryIntent` from deprecated `ProfileType` without deleting `TransportCompany`/`TransportOffice` entities. |
-| Downstream Services, Drafts, Coordinators & `MerchantManagement` | Remove compile-time switches on removed `UserAccountType` members (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `TransportOffice`, `TransportCompany`) — **requires Owner/Architecture alignment on how legacy specialized draft/verification checks map to capability-based vs `PrimaryIntent` checks** (see Section 10). | Prevents compilation break when `VerificationSharedEnums.UserAccountType` is narrowed to 3 values. |
-| Test Suites (`26` files) | Update `CustomerRegistrationStep1IntegrationTests`, `PhaseC1*`, fixtures, and unit tests to `Shipper`/`Driver`/`TransportPartner` and `WebPlatform`/`PartnerWeb`. | Keeps 100% test pass rate per DoD. |
+| `ClientChannel.cs` | Add `WebPlatform` and `PartnerWeb`; remove `CompanyWeb`, `OfficeWeb`, and `TransportCompanyWeb` from the active contract (after pre-migration data/usage inspection). | Aligns active channel contract with `CAND-001 Q2.3` without retaining retired channels for compatibility. |
+| `ChannelAccountTypePolicy.cs` | Map `Mobile` -> `[Shipper, Driver]`; `WebPlatform` -> `[Shipper]`; `PartnerWeb` -> `[TransportPartner]`; `AdminWeb` -> `[]`. | Enforces `CAND-001 Q2.3` registration matrix. |
+| `RegistrationApiEndpoints.cs` | Update `GET /api/user-management/account-types` fallback list (`L43-51`) to `[Shipper, Driver, TransportPartner]`. | Stops advertising retired types. |
+| `SharedResource.resx` & `.ar.resx` | Ensure `AccountType_Shipper`, `AccountType_Driver`, `AccountType_TransportPartner` exist in AR/EN. | Required by `RegistrationApiEndpoints.cs:57`. |
+| `VerificationSharedEnums.cs` | Narrow `UserAccountType` to `Shipper`, `Driver`, `TransportPartner` **only once** coupled downstream packages (`DB-03-B`, Drafts/Commercial/TransportPartner decoupling, `Administration` sync) are ready so compilation never breaks. | Prevents breaking the 28 prod / 26 test files prematurely. |
 
 ---
 
-## 6. Compatibility with `CAND-002` & Architectural Documents
+## 8. Ordered Execution Plan & Package Boundaries
 
-- **Reconciling the `CAND-002` Documentation Lag (`G3-CENTRAL-DATABASE-REVIEW.md:388`):**
-  - `G3-CENTRAL-DATABASE-REVIEW.md:388` currently documents `trusted_devices.client_channel` values as `Mobile`, `CompanyWeb`, `OfficeWeb`.
-  - **Recommended Handling (Requires Owner Confirmation, Do Not Silently Alter `CAND-002`):** Add an explicit reconciliation note / addendum in `CAND-002/G3-CENTRAL-DATABASE-REVIEW.md` aligning `trusted_devices.client_channel` and `user_sessions.client_channel` to the approved `CAND-001` channels (`Mobile`, `WebPlatform`, `PartnerWeb`, plus `AdminWeb` where applicable in sessions) so `CAND-001` and `CAND-002` share one `ClientChannel` enum.
-- **Preserving `ApplicationScope` Separation:** `CAND-002` session rules (`Web Scope`, `ShipperApp Session Scope`, `DriverApp Session Scope`, `Admin Scope`) remain untouched and strictly separate from `ClientChannel`.
-- **Preserving Domain Entities & Driver Domain Boundary:** `TransportCompany`, `TransportOffice`, and `DriverProfile` remain intact. `FleetDriver` is kept out of `UserAccountType` and `PrimaryIntent`.
+*(Separated cleanly across Design/Code, Migration Creation, Pre-Deployment DB Gate, and Migration Application. `Clean-Slate` is **not** assumed as a prerequisite for refactoring).*
 
----
-
-## 7. Required Tests & Verification Cases
-
-1. **`GET /api/user-management/account-types`:**
-   - No channel -> returns `Shipper`, `Driver`, `TransportPartner` with localized AR/EN labels.
-   - `Mobile` -> `Shipper`, `Driver`.
-   - `WebPlatform` -> `Shipper`.
-   - `PartnerWeb` -> `TransportPartner`.
-   - `AdminWeb` -> `[]` (and `POST /registrations` with `AdminWeb` rejects all account types).
-2. **Rejection of Legacy/Invalid Values:**
-   - `Customer`, `IndividualMerchant`, `CompanyMerchant`, `TransportOffice`, `TransportCompany`, `FleetDriver` -> `422 InvalidAccountType`.
-   - `CompanyWeb`, `OfficeWeb`, `TransportCompanyWeb`, `WebPortal` -> `422 InvalidChannel` (once retired).
-   - Cross-channel mismatches (e.g. `Driver` on `WebPlatform` or `PartnerWeb`; `TransportPartner` on `Mobile` or `WebPlatform`) -> `422 AccountTypeNotAllowedForChannel`.
-3. **`PrimaryIntent` Persistence & Immutability:**
-   - `UserProfile.AccountType` persists `Shipper` / `Driver` / `TransportPartner` without `ProfileType` coupling.
-   - `trg_user_profiles_immutable_account_type` & `trg_registration_processes_immutable_account_type` still block updates.
-4. **Full Build & Suite:** `dotnet build` (`0` errors) and full Unit + HTTP Integration test suite pass after refactoring.
+1. **Step 1 — Pre-Migration Data & Usage Inspection Gate (Before Removing Legacy Channels/Values):** Inspect live `hamoola_dev` (`registration_processes.registration_channel`, `account_type`, `user_profiles.account_type`, `administration.verification_cases.account_type`) and existing backups/logs without deleting historical data.
+2. **Step 2 — `DB-03-A` Active Registration Channel & Matrix Update:** Add `WebPlatform`/`PartnerWeb` to `ClientChannel.cs`, update `ChannelAccountTypePolicy.cs`, `RegistrationApiEndpoints.cs`, and `SharedResource`, and retire `CompanyWeb`/`OfficeWeb`/`TransportCompanyWeb` from active registration.
+3. **Step 3 — `DB-03-B` (`ProfileType` Removal — Separate Package):** Execute `ProfileType` / `IProfileTypeResolver` removal in `UserManagement` (outside `DB-03-A`).
+4. **Step 4 — Downstream Decoupling & `Administration.VerificationCase` Sync (Separate Coordinated Package(s)):** Refactor legacy `UserAccountType` branches in Drafts, Coordinators, `MerchantManagement`, and `Administration` (`VerificationCaseConfiguration` + services), then narrow `VerificationSharedEnums.UserAccountType` to 3 values.
+5. **Step 5 — Migration Creation (Separate from Code Refactoring):** Generate `UserManagementDbContext` migrations (`ck_registration_processes_valid_account_type`, `ck_user_profiles_valid_account_type`, plus `DB-03-B` `profile_type` removal). Retain **both** deployment paths documented in `DB-02`:
+   - **Path A (Single-Window / Downtime):** 1 Migration (`Feat_Cand001_PrimaryIntentAndDropProfileType`).
+   - **Path B (Gradual / Zero-Downtime Expand-and-Contract):** 2 Migrations (`1A` drops `ck_user_profiles_profile_type_matches_account` & `NOT NULL`; `1B` drops `profile_type` after App v2).
+6. **Step 6 — Live DB Inspection, Backup & Deployment Gate + Migration Application:** When `hamoola_dev` (`5434`) is online, run `pg_dump -Fc` backup, apply authorized `Clean-Slate` (dev only if needed), and apply Migrations with `Pre-Check Guard`.
 
 ---
 
-## 8. Risks, Dependencies & Discovered Conflicts
+## 9. Verification & Future Test Requirements (Not Executed Yet)
 
-1. **High Coupling of Removed Enum Members (`28` Prod + `26` Test Files):** Narrowing `UserAccountType` in `VerificationSharedEnums.cs` immediately breaks compilation in `UserManagement` Drafts, Coordinators, `PostgreSqlUserProfileCreationService`, `TransportCompany*`, `TransportOffice*`, and `MerchantManagement` unless decoupled together or phased.
-2. **Cross-Module `Administration` Constraint (`VerificationCaseConfiguration.cs:13-15`):** `administration.verification_cases` still has `ck_verification_cases_valid_account_type` checking the 6 legacy values. Creating a verification case for `Shipper` or `TransportPartner` will fail PostgreSQL `CHECK` unless `Administration` is aligned or decoupled from `UserAccountType`.
-3. **Coupling with `DB-03-B` (`ProfileType` & `UserProfileCreation`) and `DB-02` `UserManagement` Migration:** Updating `ck_user_profiles_valid_account_type` and `ck_registration_processes_valid_account_type` requires `hamoola_dev` `Clean-Slate` (authorized separately) + coordinated code changes.
-4. **Existing Web/Mobile Alignment:** `FlutterShared` (`first_registration_screen.dart`) and `WebShared` (`FirstRegistrationView.tsx`) already target `Shipper`, `Driver`, `TransportPartner` for G4 UI, so aligning Backend `UserAccountType` removes the UI-to-Backend contract mismatch.
+*(None of the tests below have been executed in this design-only task).*
+
+### A. Public Registration Channel Matrix (4 Channels)
+1. `Mobile` -> allows `Shipper` & `Driver`; rejects `TransportPartner`.
+2. `WebPlatform` -> allows `Shipper`; rejects `Driver` & `TransportPartner`.
+3. `PartnerWeb` -> allows `TransportPartner`; rejects `Shipper` & `Driver`.
+4. `AdminWeb` -> returns `[]` on `GET /account-types` and rejects all `POST /registrations` attempts.
+5. Legacy/unapproved values (`Customer`, `IndividualMerchant`, `CompanyMerchant`, `TransportOffice`, `TransportCompany`, `FleetDriver`, `CompanyWeb`, `OfficeWeb`, `TransportCompanyWeb`, `WebPortal`) -> rejected (`422`).
+
+### B. `AdminWeb` Login Tests (Strictly Separate from Public Registration)
+- Verified separately under `CAND-002` Admin Identity tests (`Admin Scope`, `user_sessions.client_channel = AdminWeb`, no `trusted_devices` enrollment, no external registration flow).
+
+### C. Future Migration & Live DB Verification Requirements (Post-`DB-03` Implementation)
+- EF `PendingModelChangesWarning = 0`, Migration `Up/Down/Up`, `Pre-Check Guard` rejection on legacy rows, and live `hamoola_dev` constraint verification.
 
 ---
 
-## 9. Ordered Small-Step Implementation Plan (For Future Execution)
+## 10. Categorized Open Items & Decision Ownership
 
-1. **Step 1 — Resolve Open Alignment Questions (Section 10):** Confirm `CAND-002:388` doc update, `ClientChannel` legacy value retirement (`CompanyWeb`/`OfficeWeb`), and handling of downstream Drafts/Coordinators/`Administration`.
-2. **Step 2 — Update `ClientChannel` & `ChannelAccountTypePolicy` + `SharedResource`:** Add `WebPlatform` & `PartnerWeb`, update matrix, and add `AccountType_{Shipper,Driver,TransportPartner}` resources.
-3. **Step 3 — Decouple Downstream Services from Legacy `UserAccountType` Members:** Refactor `RegistrationApiEndpoints`, `PostgreSqlUserProfileCreationService`, Drafts, Coordinators, and `MerchantManagement` contracts cleanly (keeping `TransportCompany` & `TransportOffice` domain entities intact).
-4. **Step 4 — Narrow `UserAccountType` to 3 Values:** Remove the 6 legacy values (keeping `Driver`) in `VerificationSharedEnums.cs`.
-5. **Step 5 — Coordinate `UserManagement` (and `Administration` if in-scope) Schema Constraints:** Apply `ck_*_valid_account_type` updates alongside `DB-03-B` / `DB-02` migration plan.
-6. **Step 6 — Update & Run Test Suite:** Update the 26 affected test files, add `DB-03-A` verification cases (Section 7), and verify `dotnet build` + all unit/integration tests pass.
-
----
-
-## 10. Settled Decisions vs Open Product Owner Questions
-
-### Already Settled (Strictly Followed — Not Reopened)
-- `UserAccountType` values = `Shipper`, `Driver`, `TransportPartner` only (`Q2.1`, `AD-051`, `DEC-EVO-01.5`).
-- `PrimaryIntent` = `UserProfile.AccountType`, separate from `AspNetUsers` and `ProfileType` (`AD-047`, `DEC-EVO-01.1`).
-- `FleetDriver` is **not** a `UserAccountType` or `PrimaryIntent`; `TransportCompany` and `TransportOffice` domain entities are preserved.
-- `CAND-001` `ClientChannel` values = `Mobile`, `WebPlatform`, `PartnerWeb`, `AdminWeb` (admin login only), strictly separate from `ApplicationScope`.
-
-### Open Questions / Recommendations Requiring Product Owner Decision Before Coding `DB-03-A`
-1. **Updating `CAND-002/G3-CENTRAL-DATABASE-REVIEW.md:388`:** Approve updating the `CAND-002` `trusted_devices.client_channel` list from `Mobile`, `CompanyWeb`, `OfficeWeb` to `Mobile`, `WebPlatform`, `PartnerWeb` (plus `AdminWeb` policy note).
-2. **Deprecation vs Immediate Removal of `CompanyWeb` & `OfficeWeb` in `ClientChannel.cs`:** Should `CompanyWeb` and `OfficeWeb` be **removed immediately** from `ClientChannel.cs` (rejecting them with `422 InvalidChannel`), or kept temporarily marked `[Obsolete]` (like `TransportCompanyWeb`) for historical read compatibility while blocked in `ChannelAccountTypePolicy`?
-3. **Handling Legacy `UserAccountType` Branches in Downstream Drafts, Coordinators & `Administration.VerificationCase`:** When `UserAccountType` is narrowed to `Shipper`, `Driver`, `TransportPartner`, should the downstream Draft/Coordinator switches (e.g., `IndividualMerchant`/`CompanyMerchant`/`TransportOffice`/`TransportCompany` checks) and `Administration`'s `ck_verification_cases_valid_account_type` be:
-   - *(Option A)* Mapped/decoupled onto capability/draft-subject types (`DraftSubjectType`) in `DB-03-A`, OR
-   - *(Option B)* Temporarily isolated/deferred with `Administration` updated in a coordinated follow-up package?
+1. **Design Recommendations Ready for Confirmation (Consistent with Prior Decisions):**
+   - `trusted_devices.client_channel` = `Mobile`, `WebPlatform`, `PartnerWeb` (no `AdminWeb`); `user_sessions.client_channel` = those 3 + `AdminWeb`.
+   - Remove `CompanyWeb`, `OfficeWeb`, `TransportCompanyWeb` from the active `ClientChannel` contract after pre-migration data inspection.
+   - Keep `ProfileType` removal strictly in `DB-03-B` and keep both `DB-02` deployment paths (Single-Window and Expand-and-Contract).
+2. **Documentation Alignment Work with `CAND-002` (Needs Approval to Edit `CAND-002`):**
+   - Update `feature-structure-workspace/CAND-002/G3-CENTRAL-DATABASE-REVIEW.md:388` to replace `CompanyWeb`, `OfficeWeb` with `WebPlatform`, `PartnerWeb` (and clarify `AdminWeb` in `user_sessions` only).
+3. **Technical Dependencies Requiring Separate Execution Packages:**
+   - `DB-03-B`: `ProfileType` / `IProfileTypeResolver` removal + `UserProfileCreationService` alignment.
+   - Commercial / Org / TransportPartner Drafts & Coordinators decoupling (replacing `IndividualMerchant`, `CompanyMerchant`, `TransportOffice`, `TransportCompany` branches while preserving domain entities).
+   - `Administration.VerificationCase` sync (`ck_verification_cases_valid_account_type` + `UserManagement` <-> `Administration` contract).
+4. **True Product Owner Decisions Requiring Approval:**
+   - **PO-1:** Approve the `CAND-002` G3 doc alignment for `ClientChannel` (`Mobile`, `WebPlatform`, `PartnerWeb` for `trusted_devices`; + `AdminWeb` for `user_sessions`).
+   - **PO-2:** Confirm whether existing `hamoola_dev` historical rows using `CompanyWeb`/`OfficeWeb` or legacy `AccountType` values will be handled via `Clean-Slate` on `hamoola_dev` (per `DEC-EVO-01.2`) or require a specific historical retention/mapping rule.
+   - **PO-3:** Approve the package sequencing/ownership for decoupling downstream Drafts, Coordinators, and `Administration.VerificationCase` before narrowing `VerificationSharedEnums.UserAccountType`.
