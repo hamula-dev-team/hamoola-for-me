@@ -3,7 +3,6 @@
 ## البوابات المشمولة
 - ShipperWeb: تسجيل حساب Shipper.
 - PartnerWeb: تسجيل حساب TransportPartner.
-- MainWeb: توجيه المستخدم فقط، ولا يجمع بيانات التسجيل ولا ينفذ خطواته.
 - AdminWeb: خارج التسجيل العام.
 - لا يوجد DriverWeb.
 
