@@ -1,6 +1,6 @@
 # Identity Module Technical Reference (`Hamoola.Identity`)
 
-**Status:** Verified against Source Code, EF Core Migrations, `Hamoola.Identity.Tests` (`83/83` passed), and `hamoola_dev` PostgreSQL (`17` tables in `identity`, `3/3` migrations applied)  
+**Status:** Verified against Source Code, EF Core Migrations, `Hamoola.Identity.Tests` (`83/83` passed), and `hamoola_dev` PostgreSQL (`17` tables in `identity`, `4/4` migrations applied)
 **Target Framework:** `.NET 10` (`net10.0`)  
 **Module Entry Point:** `Hamoola.Identity.ModuleRegistration.RegisterIdentityModule` -> `IdentityModuleExtensions.AddIdentityModule` ([`ModuleRegistration.cs`](../../../Hamoola-Backend/Backend/Modules/Identity/ModuleRegistration.cs), [`IdentityModuleExtensions.cs`](../../../Hamoola-Backend/Backend/Modules/Identity/Infrastructure/IdentityModuleExtensions.cs))  
 **Related Governance:** [Architecture Map](../README.md) | [Architecture Decision Records](architecture-decision-records.md) (`AD-051`..`AD-054`)  
@@ -107,7 +107,7 @@ Sources: [`IdentitySessionContracts.cs`](../../../Hamoola-Backend/Backend/Module
 
 `ApplicationIdentityDbContext` ([`ApplicationIdentityDbContext.cs`](../../../Hamoola-Backend/Backend/Modules/Identity/Infrastructure/ApplicationIdentityDbContext.cs)) targets schema `"identity"` with migration history table `identity."__EFMigrationsHistory"`. Connection string uses `ConnectionStrings:DefaultConnection` with a local fallback to `"Host=localhost;Port=5434;Database=hamoola_dev;Username=postgres;Password=postgres_dev_password;"`.
 
-### 5.1 EF Core Migrations (3 Applied in `hamoola_dev`)
+### 5.1 EF Core Migrations (4 Applied in `hamoola_dev`)
 Location: `Hamoola-Backend/Backend/Modules/Identity/Infrastructure/Migrations/`
 
 | # | Migration ID | Scope |
@@ -115,6 +115,7 @@ Location: `Hamoola-Backend/Backend/Modules/Identity/Infrastructure/Migrations/`
 | 1 | `20261118014331_InitialIdentity` | Creates `identity` schema and the 7 ASP.NET Identity tables (`AspNetRoles`, `AspNetUsers`, `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserRoles`, `AspNetUserTokens`) |
 | 2 | `20261123212439_RealignedIdentitySchema` | Creates 9 `snake_case` tables (`otp_challenges`, `otp_send_logs`, `password_recoveries`, `password_recovery_send_logs`, `phone_lockouts`, `provisioning_requests`, `user_sessions`, `verification_proofs`, `refresh_tokens`) with indexes and FKs |
 | 3 | `20261125214637_AddApplicationUserIsEnabled` | Adds `IsEnabled boolean NOT NULL DEFAULT TRUE` to `identity."AspNetUsers"` |
+| 4 | `20261127173139_PhaseETransportCompanyAccountStatus` | Adds `account_status integer NOT NULL DEFAULT 1`, `ix_aspnetusers_account_status`, and `chk_aspnetusers_account_status_is_enabled_sync` to `identity."AspNetUsers"` |
 
 ### 5.2 Tables in `identity` Schema (17 Total: `__EFMigrationsHistory` + 16 Data Tables)
 
@@ -186,4 +187,4 @@ These caveats reflect actual current runtime code and **must not** be misread as
 ## 8. Verification Baseline
 
 - **Unit & Architecture Tests:** `dotnet test Hamoola-Backend/Backend/tests/Hamoola.Identity.Tests/Hamoola.Identity.Tests.csproj --no-build` -> **83/83 passed** (covers `IdentityArchitectureTests`, entity/EF configuration, auth & sessions, role authorization, account security, password management, dev OTP logging, registration OTP, and idempotent provisioning).
-- **Database (`hamoola_dev`):** PostgreSQL 18 on `localhost:5434` — `identity` schema contains **17 tables** (`__EFMigrationsHistory` + 7 `AspNet*` + 9 custom `snake_case` tables) and **3/3 migrations** applied.
+- **Database (`hamoola_dev`):** PostgreSQL 18 on `localhost:5434` — `identity` schema contains **17 tables** (`__EFMigrationsHistory` + 7 `AspNet*` + 9 custom `snake_case` tables) and **4/4 migrations** applied.

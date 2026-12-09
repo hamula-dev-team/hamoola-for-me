@@ -1,5 +1,11 @@
 # التصميم التقني المتكامل: نظام إدارة الأجهزة الموثوقة والجلسات واستعادة الحساب — Hamoola
 
+> [!WARNING]
+> **تنبيه مرجعي وتاريخي:** بعض أقسام هذه الوثيقة تاريخية ولم تعد مرجعاً حاكماً عند التعارض مع القرارات المعتمدة الأحدث:
+> - **أنواع الحسابات والقنوات المعتمدة حالياً:** تُؤخذ من وثائق `CAND-001` وقرارات `G3` الأحدث (`Shipper`, `Driver`, `TransportPartner`)، ولا تُستخدم أنواع الحسابات الستة القديمة الواردة في القسم `0.1` كأساس لتصميم Migrations الحالية.
+> - **تهيئة قاعدة البيانات (`hamoola_dev`):** سياسة `Zero DB Reset Policy` (`ADR-DB-10`) الواردة في القسم `1.1` لا تحكم قرار تهيئة `hamoola_dev`؛ المرجع الحاكم هو `feature-structure-workspace/CAND-001/DATABASE-DESIGN.md` وقرارات التطور المعتمدة (`DEC-EVO-01.2`).
+> - **تصميم جداول `CAND-002` (`user_sessions`, `trusted_devices`, `device_verification_challenges`, `device_otp_send_logs`, `restricted_access_records`):** المرجع الحاكم هو `feature-structure-workspace/CAND-002/G3-CENTRAL-DATABASE-REVIEW.md` وملحقاته المعتمدة.
+
 **نوع الوثيقة:** Technical Architecture, Database, API, Flutter & Test Design Specification  
 **الحالة:** تصميم تقني مرجعي؛ بعض قواعده معتمدة وبعضها خطة تصميم. تُقرأ حالة التنفيذ والتحقق من الفهرس ولا يستنتج اكتمال التطبيق من وجود هذا التصميم.  
 **النطاق الزمني:** الإصدار الأول (`V1`)  

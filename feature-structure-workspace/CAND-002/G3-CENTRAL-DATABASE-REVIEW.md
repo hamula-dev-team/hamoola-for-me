@@ -1976,13 +1976,15 @@ CHECK (
 
 ### 10.3.2 توسعة `identity.user_sessions`
 
+> **المرجع الأعلى:** عند أي تعارض بين هذه الخلاصة والملحق المعتمد لإغلاق قرارات المالك (`G3-JDB-08` و`G3-JDB-10` أعلاه)، يكون الملحق المعتمد هو المرجع الحاكم.
+
 تضاف الأعمدة السبعة التالية، مع بقاء الأعمدة الحالية دون حذف أو إعادة تسمية:
 
 | العمود | النوع المبدئي المعتمد | Nullability/قاعدة القيمة |
 |---|---|---|
 | `trusted_device_id` | `uuid` | NULL لـ AdminWeb؛ NOT NULL للجلسة الخارجية النشطة؛ NULL تاريخياً فقط إذا لم يكن الجهاز الموثوق قد أنشئ |
-| `application_scope` | `varchar(50)` | NOT NULL للجلسات الخارجية |
-| `client_channel` | `varchar(30)` | NOT NULL |
+| `application_scope` | `varchar(50)` | NOT NULL دائماً (لجميع الجلسات) |
+| `client_channel` | `varchar(30)` | NOT NULL دائماً |
 | `max_session_expires_at_utc` | `timestamptz` | NULL لـ AdminWeb فقط؛ مطلوب للجلسات الخارجية |
 | `revoke_reason_code` | `varchar(64)` | NULL؛ يبقى `revoke_reason` النصي القديم |
 | `replaced_by_device_name` | `varchar(150)` | NULL |
@@ -2001,9 +2003,9 @@ CHECK (
 - التدقيق: `created_at_utc timestamptz NOT NULL`, `updated_at_utc timestamptz NOT NULL`.
 - `id` هو معرف سجل الجهاز الداخلي، و`device_uuid` هو معرف تثبيت العميل؛ لا يستخدم MAC Address كهوية جهاز. لا يخزن السر الأصلي، بل HMAC-SHA256 فقط.
 
-**ب. `identity.device_verification_challenges` — الأعمدة المبدئية المعتمدة**
+**ب. `identity.device_verification_challenges` — 23 عموداً معتمداً (وفق ملحق قرار المالك)**
 
-`id uuid PK`, `user_id uuid NOT NULL`, `login_attempt_id uuid NULL`, `trusted_device_id uuid NULL`, `device_uuid varchar(100) NULL`, `device_name varchar(150) NULL`, `platform varchar(50) NULL`, `client_channel varchar(30) NOT NULL`, `application_scope varchar(50) NOT NULL`, `purpose varchar(40) NOT NULL`, `phone_number_e164 varchar(20) NOT NULL`, `otp_digest bytea NOT NULL`, `hmac_key_version varchar(50) NOT NULL`, `can_verify_otp boolean NOT NULL DEFAULT FALSE`, `failed_attempts integer NOT NULL DEFAULT 0`, `resend_count integer NOT NULL DEFAULT 0`, `last_sent_at_utc timestamptz NOT NULL`, `resend_available_at_utc timestamptz NOT NULL`, `expires_at_utc timestamptz NOT NULL`, `is_consumed boolean NOT NULL DEFAULT FALSE`, `consumed_at_utc timestamptz NULL`, `proof_token_hash bytea NULL`, `proof_expires_at_utc timestamptz NULL`, `created_at_utc timestamptz NOT NULL`.
+`id uuid PK`, `user_id uuid NOT NULL`, `login_attempt_id uuid NULL`, `trusted_device_id uuid NULL`, `device_uuid varchar(100) NOT NULL`, `device_name varchar(150) NULL`, `platform varchar(50) NULL`, `client_channel varchar(30) NOT NULL`, `application_scope varchar(50) NOT NULL`, `purpose varchar(40) NOT NULL`, `phone_number_e164 varchar(20) NOT NULL`, `otp_digest bytea NOT NULL`, `hmac_key_version varchar(50) NOT NULL`, `can_verify_otp boolean NOT NULL DEFAULT FALSE`, `failed_attempts integer NOT NULL DEFAULT 0`, `resend_count integer NOT NULL DEFAULT 0`, `last_sent_at_utc timestamptz NULL` (NULL قبل أول إرسال ناجح، ثم NOT NULL), `resend_available_at_utc timestamptz NULL` (NULL قبل أول إرسال ناجح، ثم NOT NULL), `expires_at_utc timestamptz NULL` (NULL قبل أول إرسال ناجح، ثم NOT NULL), `is_consumed boolean NOT NULL DEFAULT FALSE`, `consumed_at_utc timestamptz NULL`, `created_at_utc timestamptz NOT NULL`, `user_session_id uuid NULL` (مطلوب فقط لـ `ChangePasswordVerification`). *(حُذفت حقول `proof_token_hash` و`proof_expires_at_utc` في V1؛ راجع ملحق التكوين المراجع لجدول `device_verification_challenges` أعلاه بوصفه المرجع الأعلى).*
 
 أغراض التحدي المبدئية المعتمدة: `NewDeviceLogin`, `TrustExpiredRelogin`, `AccountRecoveryKeepPhone`, `ChangePasswordVerification`. هذا الجدول ليس بديلاً عن `identity.otp_challenges` الخاص بالتسجيل. تحدي الجهاز: صلاحية 5 دقائق، قفل التحدي الحالي بعد 5 محاولات خاطئة، إعادة الإرسال بعد 60 ثانية، وحد 3 عمليات إرسال خلال 15 دقيقة. لا تعمم هذه الحدود على OTP التسجيل أو AdminWeb. لا يخزن OTP الأصلي.
 
