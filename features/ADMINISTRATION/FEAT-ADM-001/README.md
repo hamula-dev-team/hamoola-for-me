@@ -2,33 +2,33 @@
 
 **المجال:** `ADMINISTRATION`  
 **الموديول الوظيفي المالك:** `Administration`  
-**الموديولات المساندة:** `Identity`  
+**الموديول المساند:** `Identity`  
 **التطبيق:** `AdminWeb`  
-**الحالة:** قيد التحليل — القرارات الوظيفية الأساسية معتمدة، ويجري استكمال التوثيق الموحد  
+**الحالة:** Approved — القرارات الوظيفية والتصميم المستهدف موثقان؛ التنفيذ البرمجي Pending  
 **الفرع:** `feature/FEAT-ADM-001-admin-account-provisioning`
 
 ## الغرض
-تأسيس أول حساب `SuperAdmin` وحيد، وتمكينه من الدخول إلى `AdminWeb`، ثم إنشاء حسابات موظفي الإدارة وإسناد أدوارهم وصلاحياتهم، مع حفظ بيانات حساب الدخول وإسناد الدور/التخصص وحالة التفعيل في مصادر البيانات المعتمدة، دون ملف شخصي تفصيلي للموظف، والتحقق من قدرة الحسابات المنشأة على تسجيل الدخول والوصول المصرح به فقط.
+تأسيس حساب `SuperAdmin` وحيد، ثم تمكينه من إنشاء حسابات موظفي الإدارة وإسناد أدوارهم وتخصصاتهم وإدارة تفعيلهم، مع فصل حسابات الإدارة عن حسابات المستخدمين العاديين.
+
+## المرجع الوظيفي الوحيد
+- [الميزة.md](الميزة.md) — المرجع الوظيفي الموحد للميزة والقرارات المعتمدة `ADM-001-DEC-01` إلى `ADM-001-DEC-20`.
+
+## خطة التصميم التقني
+- [DATABASE-IMPLEMENTATION-PLAN.md](DATABASE-IMPLEMENTATION-PLAN.md) — التصميم المستهدف للجداول الخمسة والقيود والفهارس وPostgreSQL routines وأدوار قاعدة البيانات والمعاملات وترتيب النشر.
 
 ## نقطة اكتمال الميزة
-تنتهي الميزة عند تحقق ما يلي:
-1. تهيئة حساب `SuperAdmin` واحد فقط وفق آلية التهيئة المعتمدة.
-2. نجاح تسجيل دخوله إلى `AdminWeb` ضمن `Admin Scope`.
-3. قدرته على إنشاء حسابات الموظفين الإداريين المعتمدين وإسناد أدوارهم/صلاحياتهم.
-4. حفظ حساب الهوية بالبريد الإلكتروني الفريد وكلمة المرور (كتجزئة آمنة)، وحفظ الحد الأدنى من سجل التفويض الإداري وإسنادات الدور/التخصص وحالة التفعيل في قواعد البيانات التي يملكها كل موديول.
-5. نجاح تسجيل دخول الموظفين المنشئين والتحقق من فرض صلاحياتهم من الخادم.
-6. رفض أي وصول لا تغطيه صلاحية معتمدة وفق `AD-048 Default Deny`.
+1. تهيئة حساب `SuperAdmin` واحد فقط عبر Bootstrap محمي لمرة واحدة.
+2. تسجيل دخوله إلى `AdminWeb` ضمن `Admin Scope`.
+3. تمكينه من إنشاء حسابات الموظفين الإداريين المعتمدة وإسناد دور واحد وتخصص واحد عند انطباقه.
+4. حفظ بيانات اعتماد الدخول لدى `Identity` وسجل الموظف والتفويض لدى `Administration`.
+5. فرض حالة الحساب والموظف والدور الحالي عند كل طلب محمي، وفق `AD-048 — Default Deny`.
 
-لا تشمل الميزة تنفيذ وظائف المراجعة أو الدعم أو المالية أو إدارة حسابات المستخدمين العاديين؛ بل تقتصر على تأسيس الحسابات الإدارية وإسناد صلاحياتها والتحقق من الدخول والتفويض.
+## مراجع معمارية حاكمة
+- [AD-048 — Default Deny](../../../docs/architecture/decisions/architecture-decision-records.md#ad-048-default-deny)
+- [AD-055 — استثناء المعاملة المنسقة لـ ADM-001](../../../docs/architecture/decisions/architecture-decision-records.md#ad-055-limited-admin-provisioning-transaction)
+- [معمارية Identity وUserManagement وAdministration](../../../docs/architecture/decisions/identity-user-management-administration-architecture.md)
+- [مرجع Identity](../../../docs/architecture/decisions/identity-module-reference.md)
+- [مواصفة Administration Phase 1](../../../docs/architecture/decisions/administration-phase1-technical-specification.md)
 
-## ملفات الميزة
-- `الميزة.md`: المرجع الوظيفي الوحيد بعد اعتماد القرارات.
-- `DECISION-BASELINE-REVIEW.md`: سجل مؤقت لجرد القرارات والمراجع والفجوات قبل نقل خلاصتها إلى `الميزة.md`. يُحذف أو يؤرشف خارج مجلد الميزة بعد إتمام الاعتماد والدمج وفق معيار التوثيق.
-
-## مراجع حاكمة
-- [DEC-ADM-02 — إدارة حسابات الموظفين](../../../docs/architecture/decisions/identity-user-management-administration-architecture.md#master-canonical-26-9)
-- [AD-048 — Default Deny](../../../docs/architecture/decisions/architecture-decision-records.md)
-- [AD-052 — Application Scopes](../../../docs/architecture/decisions/architecture-decision-records.md#ad-052-application-scopes)
-- [مرجع هوية وإدارة المستخدمين والإدارة](../../../docs/architecture/decisions/identity-user-management-administration-architecture.md)
-- [مرجع هوية الدخول الحالي](../../../docs/architecture/decisions/identity-module-reference.md)
-- [مواصفة الإدارة التقنية Phase 1](../../../docs/architecture/decisions/administration-phase1-technical-specification.md)
+## حدود الحالة
+اعتماد القرارات والتصميم لا يعني تنفيذها. لا توجد موافقة ضمن هذه الحزمة على تعديل الكود أو إنشاء/تطبيق Migrations أو تغيير قاعدة البيانات أو تشغيل الاختبارات.
