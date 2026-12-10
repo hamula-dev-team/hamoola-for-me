@@ -1,6 +1,6 @@
 # خطة تصميم قاعدة بيانات حسابات الإدارة — FEAT-ADM-001
 
-**الحالة:** Approved Target Design — Implementation Pending  
+**الحالة:** التصميم معتمد؛ ترحيلا SQL-first مطبقان على `hamoola_dev` محلياً؛ routines وخدمات الميزة والاختبارات Pending
 **الموديول المالك لسجل الموظف:** `Administration`  
 **الموديول المالك لحساب الدخول والجلسة:** `Identity`  
 **قاعدة البيانات:** PostgreSQL واحدة، بمخططي `identity` و`administration`
@@ -54,16 +54,21 @@
 ### 3.3 `identity.admin_sessions`
 
 - `id uuid PRIMARY KEY`, `admin_account_id uuid NOT NULL` FK إلى `admin_accounts`.
-- `session_token_hash bytea NULL` — Hash السر فقط.
+- `session_token_hash bytea NULL` — Hash SHA-256 لسر الجلسة فقط؛ طوله 32 بايت. لا يخزن السر الأصلي.
 - `is_active boolean NOT NULL`.
 - `created_at_utc`, `last_activity_at_utc`, `idle_expires_at_utc`, `absolute_expires_at_utc` من نوع `timestamptz NOT NULL`.
-- `revoked_at_utc timestamptz NULL`, `revoke_reason_code varchar(64) NULL`.
+- `ended_at_utc timestamptz NULL`, `end_reason_code varchar(40) NULL`.
 
 قيود وفهارس:
 - فهرس فريد جزئي على `admin_account_id WHERE is_active = TRUE` لجلسة نشطة واحدة.
-- قيد يضمن وجود Hash للجلسة الفعالة وعدم احتفاظ الجلسة غير الفعالة به.
+- قيد يفرض أن `session_token_hash` إما NULL أو بطول 32 بايت، مع فهرس فريد جزئي عليه عندما لا يكون NULL.
+- الجلسة الفعالة يجب أن تملك Hash بطول 32 بايت، وأن يكون `ended_at_utc` و`end_reason_code` فيها NULL.
+- الجلسة غير الفعالة يجب ألا تملك Hash، ويجب أن يكون `ended_at_utc` و`end_reason_code` موجودين؛ ويكون السبب إحدى القيم الخمس المحددة أدناه.
+- `last_activity_at_utc >= created_at_utc`، و`absolute_expires_at_utc = created_at_utc + INTERVAL '8 hours'`، و`idle_expires_at_utc = LEAST(last_activity_at_utc + INTERVAL '30 minutes', absolute_expires_at_utc)`، و`ended_at_utc >= created_at_utc` عند وجوده.
 - فهارس مساعدة على الحساب ومواعيد الانتهاء.
 - لا IP ولا User-Agent ولا Device Fingerprint.
+
+وفق `ADM-001-DEC-24`، القيم المسموحة لـ `end_reason_code` هي `IdleTimeout`, `AbsoluteMaxCapReached`, `ReplacedByNewLogin`, `UserLogout`, و`AdminRevoked` فقط. يحمل `AdminRevoked` معنى الإنهاء القسري من النظام أو الإدارة، وليس بالضرورة إجراءً يدويًا؛ ويستخدم عند تعطيل الموظف أو تغيير دوره أو كلمة مروره أو اكتشاف إعادة استخدام Refresh Token. لا تضاف رموز أخرى.
 
 Cookie تحمل معرف الجلسة وسراً عشوائياً مستقلاً عالي الإنتروبيا بطول 256-bit. خصائصها `HttpOnly` و`Secure`. لا تحفظ البريد أو كلمة المرور.
 
@@ -126,28 +131,55 @@ Cookie تحمل معرف الجلسة وسراً عشوائياً مستقلاً
 
 | الدور | LOGIN | الصلاحية |
 |---|---:|---|
-| `adm001_schema_owner` | NOLOGIN | مالك المخططات والجداول والقيود والفهارس |
-| `adm001_routine_owner` | NOLOGIN | مالك routines وأقل صلاحيات DML لازمة على الجداول الخمسة |
-| `app_runtime` | LOGIN | قراءة محدودة فقط؛ بلا DML على جداول الميزة |
-| `adm001_coordinator` | LOGIN | EXECUTE على routines المحددة فقط؛ بلا DML مباشر |
-| هوية Migrations | منفصلة | تستخدم وقت النشر فقط ولا تستخدمها الخدمات |
+| `adm001_schema_owner` | NOLOGIN | يملك جداول ADM-001 الجديدة وفهارسها وقيودها فقط. لا يملك مخططي `identity` أو `administration` ولا جداول EF migration history القائمة، ولا تستخدمه خدمة. |
+| `adm001_routine_owner` | NOLOGIN | يملك routines ذات `SECURITY DEFINER`، وله أقل `SELECT/INSERT/UPDATE` لازمة على جداول الميزة؛ لا يملك الجداول ولا عضوية في `adm001_schema_owner`. لا يمنح `DELETE` أو `TRUNCATE` إلا إذا أثبت عقد إجراء معتمد الحاجة إليه. |
+| `app_runtime` | LOGIN | هوية التشغيل العادية؛ لا تمنح أي صلاحية مباشرة على الجداول الخمسة ولا عضوية في أدوار المالك/المنسق. تستمر صلاحياته المحدودة على بيانات بقية التطبيق وفق إعدادها القائم. |
+| `adm001_coordinator` | LOGIN | هوية اتصال منفصلة لمنسق ADM-001؛ `USAGE` على المخططين و`EXECUTE` على تواقيع الإجراءات المصرح بها فقط، بلا `SELECT` أو DML أو عضوية أدوار. لا تستخدمها بقية الخدمات. |
+| `adm001_migrator` | LOGIN | هوية نشر منفصلة ومؤقتة الاستخدام، `NOSUPERUSER/NOCREATEDB/NOCREATEROLE/NOINHERIT`، ويسمح لها `SET ROLE` إلى `adm001_schema_owner` لأوامر النشر فقط. لا تستخدمها الخدمات أو المنسق. |
 
-ضوابط `SECURITY DEFINER`: `search_path=pg_catalog`، تأهيل كل أسماء الكائنات، منع SQL ديناميكي، `REVOKE EXECUTE FROM PUBLIC`، وضبط default privileges. يجب حصر اعتماد `adm001_coordinator` في مكوّن المنسق المخصص؛ لا تستطيع قاعدة البيانات إثبات أن كل استدعاء جاء من ذلك المكوّن إذا شاركت مكونات أخرى بيانات اعتماده.
+إنشاء الأدوار وعضوية `adm001_migrator` صلاحية تجهيز بنية تحتية/DBA خارج التطبيق؛ لا تحتوي ملفات النشر على كلمات مرور ثابتة. لا تكون `app_runtime` أو `adm001_coordinator` أو `adm001_routine_owner` أعضاءً في `adm001_schema_owner` أو `adm001_migrator`. يجب أن يستخدم التطبيق اعتمادين/مجموعتي connection pool منفصلتين: `app_runtime` للتشغيل المعتاد و`adm001_coordinator` لاستدعاءات ADM-001؛ إعادة استخدام `DefaultConnection` ذي صلاحيات كتابة عامة لا تحقق هذا النموذج.
+
+### حماية routines والصلاحيات الافتراضية
+
+- تنشأ routines من مالكها `adm001_routine_owner`، وتكون `SECURITY DEFINER`، مع `SET search_path = pg_catalog` ثابت لكل routine. تؤهل كل إشارة إلى كائن خارج `pg_catalog` بالكامل، مثل `identity.admin_accounts`، ولا تقبل أسماء مخططات/جداول/أعمدة أو أجزاء SQL من المدخلات ولا تستخدم SQL ديناميكياً.
+- لا تمنح `CREATE` على المخططين إلى `PUBLIC` أو أدوار التطبيق. لا تمنح `USAGE` إلا للأدوار التي تحتاجه، ولا تمنح `EXECUTE` افتراضياً. تسحب `EXECUTE` من `PUBLIC` لكل توقيع صريح، ثم تمنح التواقيع المطلوبة فقط إلى `adm001_coordinator`.
+- لا تتغير ملكية المخططين المشتركين. يمنح مالكهما الحالي `USAGE` و`CREATE` إلى `adm001_schema_owner` بقدر الحاجة إلى إنشاء كائنات الميزة، ولا ينفذ `ALTER SCHEMA ... OWNER`. يضبط كل مالك كائن امتيازاته الافتراضية للكائنات التي ينشئها: `adm001_schema_owner` لجداول الميزة، و`adm001_routine_owner` للإجراءات. لا يحصل `PUBLIC` على امتيازات الجداول أو التسلسلات أو `EXECUTE` على الدوال المنشأة مستقبلاً. تطبق الامتيازات الصريحة بعد كل نشر كذلك؛ ولا تفترض default privileges منح routine owner حق الوصول إلى الجداول.
+- تعاد ملكية كل routine إلى `adm001_routine_owner` ويعاد تطبيق `REVOKE ... FROM PUBLIC` و`GRANT EXECUTE` على التوقيع الكامل في كل نشر. لا يقبل أي إجراء قيمة يفسرها كـ SQL أو اسم كائن. يمنع فصل أدوار `NOLOGIN` وغياب عضوية التطبيق فيها انتحال مالك الإجراء من التطبيق.
+- القاعدة تمنع DML المباشر بهويات التشغيل نفسها. حصر استخدام بيانات اعتماد `adm001_coordinator` بمكوّن المنسق حد تشغيلي/تطبيقي؛ إذا سرّبت بياناته يستطيع حاملها استدعاء الإجراءات الممنوحة، وإن قاعدة البيانات لا تثبت هوية المكوّن البرمجي الذي أجرى الاتصال.
+
+### ترتيب إنشاء الأدوار والتحقق منها
+
+1. ينشئ مسؤول قاعدة البيانات الأدوار `NOLOGIN` و`adm001_migrator` و`app_runtime` و`adm001_coordinator` عبر قناة إدارة أسرار معتمدة، ويمنح `adm001_schema_owner` `USAGE` و`CREATE` اللازمين على المخططين القائمين دون تغيير مالكيهما. يضبط عضوية `SET ROLE` دون منح `SUPERUSER` أو `CREATEROLE` لهوية النشر.
+2. يضبط مالك كل دور امتيازاته الافتراضية على الكائنات التي ينشئها، ويمنع `CREATE` على المخططين عن `PUBLIC` وأدوار التشغيل. لا يملك `adm001_schema_owner` سجلات EF history؛ يظل إنشاء سجل التاريخ وتحديثه بهوية Migrations الأصلية بعد `RESET ROLE`.
+3. تمنح صلاحية DML الدنيا من مالك الجداول إلى `adm001_routine_owner` بعد إنشاء الجداول. لا تمنح أي DML على الجداول الخمسة إلى `app_runtime` أو `adm001_coordinator` أو `PUBLIC`.
+4. تتحقق حزمة النشر بعد التطبيق، باستعلامات قراءة فقط على `pg_roles`, `pg_namespace`, `pg_class`, `pg_proc` و`information_schema`: `rolcanlogin`/`rolsuper`/`rolcreaterole`، ملاك المخططات والجداول والدوال، `prosecdef`، إعداد `proconfig` الذي يحوي `search_path=pg_catalog`، وACL للدوال والجداول. كما تتحقق بـ `has_table_privilege` أن صلاحيات DML المباشرة لـ `app_runtime` و`adm001_coordinator` و`PUBLIC` غير موجودة، وبـ `has_function_privilege` أن المنسق يملك EXECUTE على المطلوب فقط وأن `PUBLIC` لا يملكه. توثق نتائج الفحص في سجل النشر ولا تتضمن أسراراً.
 
 ## 8. حدود المعاملة وترتيب النشر
 
 قاعدة البيانات PostgreSQL واحدة؛ لذلك ينفذ منسق ADM-001 العمليات التي تتطلب اتساق حساب Identity وسجل موظف Administration داخل معاملة واحدة. هذا استثناء محدد من `AD-014` و`AD-030` وموثق في `AD-055`. لا توجد Distributed Transaction ولا تعميم على بقية الموديولات، ولا يستبدل ذلك Outbox.
 
-ترتيب النشر المستهدف:
-1. إنشاء الأدوار وملكية المخططات والصلاحيات الأساسية.
-2. إنشاء جداول Identity الأربعة وقيودها وفهارسها.
-3. إنشاء جدول Administration الوحيد وقيوده وفهارسه.
-4. إنشاء routines وامتيازاتها بعد وجود الجداول.
-5. التحقق من grants وdefault privileges وSECURITY DEFINER وsearch_path.
-6. نشر مكوّن المنسق وخدمات Identity/Administration بعد جاهزية routines.
-7. تنفيذ Bootstrap التشغيلي الأول مرة واحدة بواسطة المسؤول التقني عبر إجراء نشر محمي.
+### Bootstrap State الأولي
 
-لا تنشأ Migration الآن؛ تفاصيل ترتيب Migrations التنفيذية تثبت في حزمة التنفيذ بعد اعتمادها.
+- ينشئ ترحيل Identity الجدول ثم يدرج الصف الوحيد `(id=1, is_completed=false, bootstrap_admin_account_id=NULL, completed_at_utc=NULL)` ضمن معاملة الترحيل نفسها. يكون الإدراج `INSERT ... ON CONFLICT (id) DO NOTHING` كي تكون إعادة محاولة النشر غير مدمرة؛ لا يستخدم `DO UPDATE` ولا يعيد `is_completed` إلى false أو يمسح هوية/وقت Bootstrap المكتمل.
+- `PRIMARY KEY(id)` مع `CHECK(id=1)` يمنعان أكثر من صف. هذان القيدان لا يضمنان وجود صف، لذلك لا يسمح إجراء Bootstrap بالتهيئة أو الإصلاح: عليه قفل الصف `SELECT ... FOR UPDATE` والتحقق من وجوده، وإذا غاب أو كان غير مكتمل الاتساق يفشل مغلقاً. الصف ينشأ عبر الترحيل فقط.
+- روتين Bootstrap يتحقق من أن الصف موجود وغير مكتمل، ثم ينشئ حساب Identity وسجل الموظف الأول في Administration ويحدث صف Bootstrap إلى المكتمل مع الحساب والتوقيت، ضمن استدعاء واحد داخل معاملة PostgreSQL واحدة. لا ينفذ الروتين `COMMIT` داخلياً؛ أي فشل يؤدي إلى تراجع كامل للحساب والموظف وحالة Bootstrap.
+- لا يملك `adm001_routine_owner` أو أدوار التشغيل حق حذف صف Bootstrap أو إدراج صف بديل. تحديث الإكمال وحده مسموح للإجراء المحدد. إعادة تشغيل النشر لا تعيد تشغيل Bootstrap؛ سجل EF migration يمنع تكرار الترحيل، و`ON CONFLICT DO NOTHING` لا يغير حالة موجودة، والروتين لا يفتح الحالة مجدداً.
+
+### تسلسل النشر
+
+1. يجهز DBA الأدوار وملكية المخططات وdefault privileges والهوية المنفصلة للترحيل، دون منح DML لخدمات التطبيق.
+2. تشغل هوية `adm001_migrator` ترحيلات Identity؛ تنفذ أوامر DDL داخل الترحيل بعد `SET LOCAL ROLE adm001_schema_owner`، ثم `RESET ROLE` قبل أن يسجل EF تاريخ الترحيل بهوية Migrations الأصلية. ينشئ الترحيل جداول Identity الأربعة وصف Bootstrap الأولي.
+3. تشغل الهوية نفسها ترحيلات Administration بالطريقة ذاتها لإنشاء جدولها الوحيد. لا يعلن النشر جاهزاً ولا يبدأ التطبيق إذا نجح سياق واحد وفشل الآخر.
+4. بعد وجود الجداول الخمسة، تنشر ملفات SQL للإجراءات المملوكة لـ `adm001_routine_owner` وتمنح الصلاحيات. تكون الملفات قابلة لإعادة التشغيل: `CREATE OR REPLACE` للتواقيع الثابتة، ثم إعادة تطبيق المالك و`REVOKE` و`GRANT`؛ ولا تغير حالة Bootstrap. تغييرات التوقيع/الحذف تحتاج إصدار نشر مضبوطاً وتعالج الامتيازات القديمة صراحة.
+5. تتحقق الأتمتة من الأدوار والملكية وACL و`SECURITY DEFINER` و`search_path` وعدم امتلاك التشغيل DML، قبل نشر الخدمات.
+6. تضبط الخدمات اعتمادي `app_runtime` و`adm001_coordinator` منفصلين، ولا توصل حركة ADM-001 قبل نجاح تحقق الصلاحيات والإجراءات.
+7. ينفذ Bootstrap الأول مرة واحدة عبر الإجراء المحمي. لا يعاد تلقائياً عند إعادة تشغيل النشر أو عند تعطل/تعطيل الحساب.
+
+كل ترحيل EF يخص سياقه ويملك سجل تاريخ منفصلاً في مخططه؛ لا توجد معاملة EF واحدة تمتد بين السياقين. شرط الاتساق هو عدم إتاحة التطبيق حتى اكتمال كلا الترحيلين ونشر routines. معاملات أعمال ADM-001 التي تعبر المخططين تنفذ لاحقاً باستدعاء الإجراء/المعاملة المشتركة كما يحدده `AD-055`.
+
+تحتوي أوامر DDL في كل Migration على `SET LOCAL ROLE adm001_schema_owner` و`RESET ROLE`، وتعمل ضمن معاملة EF الافتراضية دون `suppressTransaction`. لذلك تنفذ أداة EF بهوية `adm001_migrator` التي تملك عضوية `SET` المصرح بها؛ يظل EF على هوية Migrations عند إنشاء/تحديث سجل التاريخ بعد `RESET ROLE`. لا تمنح هوية الترحيل DDL أوسع من هذه العضوية، ولا يمر اتصالها إلى التطبيق. يجب التحقق من هذا التسلسل في SQL الناتج قبل أي تطبيق.
+
+أُنشئت لاحقاً ترحيلات SQL-first بالمعرفين `20261210113000_Feat_Adm001_AdminAccountsAndSessions` و`20261210113100_Feat_Adm001_AdminEmployees`، وطُبقت على قاعدة التطوير المحلية `hamoola_dev` بعد مراجعة SQL وموافقة التطبيق. يسجل تاريخ EF ست ترحيلات سابقة في Identity وثماني ترحيلات سابقة في Administration، وأضيف سجل ADM-001 واحد لكل سياق. هذا سجل تنفيذ محلي ولا يغير التصميم أو يسمح بإعادة تطبيق الترحيلات السابقة.
 
 ## 9. ما لم يعتمد ضمن هذه الخطة
 
@@ -155,4 +187,16 @@ Cookie تحمل معرف الجلسة وسراً عشوائياً مستقلاً
 
 ## 10. حالة التحقق
 
-لم تنفذ هذه الحزمة كوداً أو Migrations أو عمليات قاعدة بيانات أو اختبارات. يظل التصميم `Approved Target Design — Implementation Pending`. الاختبارات الكاملة تنفذ بعد اكتمال تطوير الميزة.
+تحققت ملفات الترحيل واكتشاف EF وبناء مشروعي Identity وAdministration وAPI. طُبق الترحيلان على `hamoola_dev`، وأصبحت سجلات التاريخ 7 في Identity و9 في Administration مع بقاء جميع السجلات السابقة. الجداول الأربعة في Identity والجدول في Administration موجودة ومملوكة لـ `adm001_schema_owner`؛ بقي مالكا المخططين وسجلا EF كما كانا. لم تعدل DbContexts أو Model Snapshots أو الترحيلات التاريخية. لم تنفذ اختبارات الميزة، وما زال تنفيذ routines والخدمات والواجهات والتحقق الكامل Pending.
+
+## 11. إعداد Design-Time وترحيلات SQL-first
+
+مصنعا `ApplicationIdentityDbContext` و`AdministrationDbContext` يقرآن `ConnectionStrings:DefaultConnection` من مخزن User Secrets المشترك مع `Hamoola.API` (تعلن المشاريع الثلاثة UserSecretsId نفسه) ثم من متغير البيئة `ConnectionStrings__DefaultConnection` ذي الأولوية الأعلى. لا يوجد fallback لاتصال أو كلمة مرور ثابتة؛ إذا لم يوجد الإعداد يفشل المصنع برسالة توضح اسم المفتاح دون كشف قيمته. لا يلزم تعديل `.env` أو Compose. يظل `IDesignTimeDbContextFactory` داخل كل مشروع سياق، لذا يستخدم المشروع نفسه لـ `--project` و`--startup-project`.
+
+إعداد التطوير المحلي يكون مرة واحدة في مخزن User Secrets غير المتعقب وفق إرشادات `Hamoola-Backend/CONTRIBUTING.md`؛ لا تحفظ قيمة الاتصال في Git أو ملفات المشروع. يمكن لموفر أسرار محلي ضبط متغير البيئة المذكور للجلسة الحالية بدلاً من User Secrets.
+
+لا تستخدم `dotnet ef migrations add` لهذه الميزة، لأن النموذج وModel Snapshots سيبقيان دون كيانات ADM-001. تنشأ يدويًا Migration class وDesigner لكل سياق، بمعرف بالشكل `yyyyMMddHHmmss_Feat_Adm001_AdminAccountsAndSessions` و`yyyyMMddHHmmss_Feat_Adm001_AdminEmployees`، مع `[DbContext]` و`[Migration]` و`Up`/`Down` صريحين. ينفذ `Up` و`Down` أوامر SQL المقررة عبر `migrationBuilder.Sql(...)`؛ ويطابق `BuildTargetModel` في Designer نموذج Snapshot الحالي، دون تعديل Snapshot أو تمثيل الجداول الجديدة ككيانات EF.
+
+يدخل كل `Up` في معاملة EF الافتراضية، ينفذ `SET LOCAL ROLE adm001_schema_owner` قبل DDL ثم `RESET ROLE` بعده وقبل كتابة EF لسجل التاريخ. يلزم أن تكون هوية Migrations عضواً مسموحاً لها بـ `SET ROLE` وأن تملك صلاحياتها على سجل التاريخ. يكون `Down` معكوسًا وبترتيب إسقاط يحترم المفاتيح الأجنبية.
+
+تم إنشاء ملفات Migration وDesigner يدوياً، والتحقق من SQL واكتشاف EF والبناء، ثم التطبيق على قاعدة التطوير المحلية بالترتيب: Identity ثم Administration. تستخدم الترحيلات `SET LOCAL ROLE adm001_schema_owner` قبل DDL و`RESET ROLE` قبل تسجيل EF history؛ وأثبتت ملكية الجداول الدور المحدد. استخدم الاتصال المحلي هوية EF الفعلية `postgres`، وهي superuser، لذا لم تمنحها عضوية إضافية ولم ينشأ دور `adm001_migrator` محلياً. يظل `adm001_migrator` هو نموذج هوية النشر المستهدفة للبيئات الأخرى. تبقى Snapshots دون تعديل بموجب قرار SQL-first، ولا يعني التطبيق المحلي نشر routines أو تشغيل الميزة.
