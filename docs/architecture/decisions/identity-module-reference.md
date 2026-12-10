@@ -188,3 +188,32 @@ These caveats reflect actual current runtime code and **must not** be misread as
 
 - **Unit & Architecture Tests:** `dotnet test Hamoola-Backend/Backend/tests/Hamoola.Identity.Tests/Hamoola.Identity.Tests.csproj --no-build` -> **83/83 passed** (covers `IdentityArchitectureTests`, entity/EF configuration, auth & sessions, role authorization, account security, password management, dev OTP logging, registration OTP, and idempotent provisioning).
 - **Database (`hamoola_dev`):** PostgreSQL 18 on `localhost:5434` — `identity` schema contains **17 tables** (`__EFMigrationsHistory` + 7 `AspNet*` + 9 custom `snake_case` tables) and **4/4 migrations** applied.
+
+
+---
+
+## 9. Administrative Identity — Target Design (FEAT-ADM-001)
+
+**Status:** Approved target design; implementation pending. The preceding sections remain the verified As-Is reference for the current Identity implementation. This section does not claim that the new administrative account model, tables, routines, or endpoints have been implemented, and does not claim that the current `AspNetUsers`-based administrative login has already been removed.
+
+### 9.1 Ownership and separation
+
+- Administrative login accounts are separate from `AspNetUsers`; Identity owns their credentials, password hashes, lockout state, sessions, and refresh tokens.
+- Administration owns the minimal employee record, active state, single role, and reviewer specialization.
+- The five approved roles remain `SuperAdmin`, `VerificationReviewer`, `Admin`, `Support`, and `FinanceAdmin`. No individual permissions table is introduced; `AD-048 Default Deny` remains authoritative.
+- The target design contains exactly five feature tables: `identity.admin_accounts`, `identity.admin_bootstrap_state`, `identity.admin_sessions`, `identity.admin_refresh_tokens`, and `administration.admin_employees`.
+
+### 9.2 Authentication and session policy
+
+- Bootstrap is one-time and never automatically reopens.
+- One active administrative session per account; 30-minute idle timeout and 8-hour absolute lifetime.
+- Secure cookie carries a session identifier and a random 256-bit secret; only its hash is stored.
+- No IP/User-Agent device identity, no remember-me option, and no application-managed remembering of email/password.
+- Refresh tokens are single-use and rotated; reuse of a replaced token revokes its family and session.
+- Every protected request revalidates session, account, employee activation, and current role; any missing or inconsistent dependency fails closed.
+
+### 9.3 PostgreSQL transaction boundary
+
+For FEAT-ADM-001 only, coordinated PostgreSQL transactions may span `identity` and `administration` schemas for operations requiring atomic consistency. Writes are exposed through narrowly scoped `SECURITY DEFINER` routines; application identities receive no direct DML on feature tables. This is the limited exception recorded in [AD-055](architecture-decision-records.md#ad-055-limited-admin-provisioning-transaction), not a change to the general module ownership model.
+
+**Feature references:** [Functional decisions](../../../features/ADMINISTRATION/FEAT-ADM-001/الميزة.md) · [Database implementation plan](../../../features/ADMINISTRATION/FEAT-ADM-001/DATABASE-IMPLEMENTATION-PLAN.md)
