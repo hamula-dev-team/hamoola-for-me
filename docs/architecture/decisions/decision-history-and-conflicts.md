@@ -226,3 +226,22 @@
 
 القرارات الجديدة أو التوسعات التي تتطلب موافقة لا تضاف إلى جدول القرارات المعتمدة. تعرض في [تقرير المراجعة المستقل](identity-usermanagement-master-review-open-decisions.md)، مع المصادر والبدائل والتوصية والأثر ومعايير القبول المقترحة.
 
+
+
+## 27. FEAT-ADM-001 — تسوية قرارات حسابات الإدارة
+
+### 27.1 التصميم الحاكم
+
+- المرجع الوظيفي الموحد: [FEAT-ADM-001/الميزة.md](../../../features/ADMINISTRATION/FEAT-ADM-001/الميزة.md)، ويضم القرارات `ADM-001-DEC-01..20`.
+- المرجع التقني: [خطة قاعدة البيانات](../../../features/ADMINISTRATION/FEAT-ADM-001/DATABASE-IMPLEMENTATION-PLAN.md).
+- التصميم المستهدف خمسة جداول فقط: `identity.admin_accounts`, `identity.admin_bootstrap_state`, `identity.admin_sessions`, `identity.admin_refresh_tokens`, `administration.admin_employees`.
+- ألغي جدول `administration.admin_employee_role_assignments` من التصميم السابق؛ الدور والتخصص محفوظان في `admin_employees`. لا ينشأ جدول سادس أو جدول صلاحيات فردية.
+- يحل التصميم الحالي محل خطة قاعدة البيانات السابقة ذات الستة جداول؛ لا تستخدم الخطة القديمة مرجعاً للتنفيذ.
+
+### 27.2 التعارض المعماري والمعالجة
+
+كان `AD-014` و`AD-030` يقرران فصل الملكية والمعاملات المحلية المستقلة كقاعدة عامة. لا يغير ADM-001 ملكية Identity أو Administration، لكنه يحتاج ذرية إنشاء حساب الدخول وسجل الموظف في PostgreSQL واحدة. حسم هذا التداخل بالاستثناء المحدود `AD-055`: معاملة منسقة واحدة عبر المخططين من خلال routines مقيدة، دون Distributed Transaction أو تعميم أو منح DML مباشر للخدمات.
+
+### 27.3 حالة التنفيذ
+
+جميع القرارات والتصميم هنا `Approved — Implementation Pending`. لم تنفذ هذه الحزمة كوداً أو Migrations أو تغييرات قاعدة بيانات أو اختبارات، ولا تعلن أي عنصر `Verified`.
