@@ -1121,3 +1121,86 @@
 | Tester / Date | |
 
 **قاعدة الإغلاق النهائية:** لا تعتبر أي Feature مكتملة لمجرد نجاح Build أو Smoke Test. تغلق فقط بعد تنفيذ كل الاختبارات المسجلة في قسمها، وإرفاق أدلتها، ومعالجة كل Failed، وحسم أو قبول كل Blocked بقرار صريح من مالك المنتج.
+ 
+---
+
+# ملحق الاختبارات — DESIGN-CLOSURE-01 (2026-12-10)
+
+**الحالة:** حالات اختبار مضافة إلى الخطة؛ جميعها `Not Run` حتى تنفيذ الميزة واكتمالها. لا تعد هذه القائمة تقرير نجاح.
+
+## A. CAND-001
+
+| Test ID | النوع | الحالة | النتيجة المتوقعة |
+|---|---|---|---|
+| DCL-C1-001 | Integration | Not Run | يعيد Backend الإصدار `2026.1` بوصفه الإصدار المعرف، ولا يفعله للتسجيل قبل اعتماد نصه. |
+| DCL-C1-002 | API/UI | Not Run | يمنع بدء التسجيل إذا لم يوجد نص شروط معتمد/فعال، ولا يعرض التطبيق نصاً افتراضياً. |
+| DCL-C1-003 | Integration | Not Run | عند قبول بوابة SMS للطلب ثم انقطاع الاتصال، تبقى العملية Reserved ولا يحتسب الإرسال نجاحاً أو فشلاً. |
+| DCL-C1-004 | Integration | Not Run | بعد 90 ثانية من الحجز المجهول تبدأ المصالحة ولا يتحرر الحجز تلقائياً. |
+| DCL-C1-005 | Integration | Not Run | نتيجة مثبتة بالنجاح تنقل السجل إلى Succeeded مرة واحدة فقط. |
+| DCL-C1-006 | Integration | Not Run | نتيجة مثبتة بالفشل تنقل السجل إلى FailedReleased وتسمح باستكمال التدفق وفق حدود الإرسال. |
+| DCL-C1-007 | Security/Concurrency | Not Run | لا يسمح بإرسال بديل أو تجاوز حد الهاتف بينما نتيجة العملية السابقة مجهولة. |
+| DCL-C1-008 | Integration | Not Run | عند غياب قدرة الاستعلام الموثوق تبقى العملية معلقة وتُحال للتشغيل؛ لا يحدث retry عشوائي. |
+| DCL-C1-009 | Regression | Not Run | مهلة الحجز 90 ثانية لا تغير OTP validity 5 دقائق أو ResendCooldown 60 ثانية أو حد 6/hour و10/day. |
+
+## B. CAND-002
+
+| Test ID | النوع | الحالة | النتيجة المتوقعة |
+|---|---|---|---|
+| DCL-C2-001 | DB/Integration | Not Run | تقبل جلسات Admin Scope قيمة NULL في trusted_device_id، بينما تلتزم الجلسات الخارجية بقواعد ربط الجهاز بعد التهيئة. |
+| DCL-C2-002 | DB | Not Run | ترفض قاعدة البيانات جلسة خارجية نشطة ثانية للمستخدم نفسه داخل Application Scope نفسه، وتسمح بالجلسة في Scope مستقل. |
+| DCL-C2-003 | DB/Concurrency | Not Run | لا يمكن تثبيت أكثر من جهاز Primary نشط واحد للحساب. |
+| DCL-C2-004 | DB | Not Run | يرفض تكرار سجل TrustedDevice النشط للمستخدم ومعرف تثبيت الجهاز نفسيهما. |
+| DCL-C2-005 | DB/Concurrency | Not Run | لا يوجد أكثر من تحدٍّ قابل للتحقق للسياق المحدد، وتبقى التحديات المنتهية/المستهلكة غير قابلة للتحقق. |
+| DCL-C2-006 | DB/Concurrency | Not Run | لا يمكن إنشاء وصول مقيد Pending/Active ثانٍ للمستخدم داخل Application Scope نفسه. |
+| DCL-C2-007 | DB | Not Run | ترفض قاعدة البيانات تكرار بصمة Refresh Token أو تناقض أوقات وحالات الجلسة. |
+| DCL-C2-008 | Integration | Not Run | إعادة Login بنفس LoginOperationId والبيانات لا تنشئ جلسة ثانية وتعيد نتيجة العملية الأصلية بأمان. |
+| DCL-C2-009 | API/Security | Not Run | إعادة LoginOperationId مع بيانات مختلفة ترجع Idempotency Conflict ولا تغير العملية الأولى. |
+| DCL-C2-010 | Security/Regression | Not Run | إعادة نتيجة Login لا تعيد جلسة منتهية/ملغاة ولا تتجاوز حالة الحساب أو الجهاز أو Scope. |
+| DCL-C2-011 | Integration | Not Run | Refresh retry بالمعرف نفسه خلال دقيقتين يعيد النتيجة المشفرة نفسها دون إنشاء رمز ثانٍ. |
+| DCL-C2-012 | Security | Not Run | Refresh retry بعد انتهاء نافذة الدقيقتين لا يكشف النتيجة السرية ولا يمدد الجلسة. |
+| DCL-C2-013 | Security | Not Run | استخدام Refresh Token القديم في عملية مختلفة يفعّل سياسة reuse وإبطال العائلة. |
+| DCL-C2-014 | Integration | Not Run | غموض SMS توثيق الجهاز يبقي الحجز Reserved حتى المصالحة؛ لا ينشأ تحدٍّ بديل عشوائي. |
+| DCL-C2-015 | Regression | Not Run | حدود SMS الجهاز 5 دقائق/60 ثانية/3 خلال 15 دقيقة مستقلة عن حدود OTP التسجيل. |
+| DCL-C2-016 | Concurrency | Not Run | اعتماد Restricted Access الفائز وحده يصبح Active؛ المحاولة الخاسرة لا تنشئ وصولاً مقبولاً في Identity. |
+| DCL-C2-017 | Integration | Not Run | يطلب إلغاء اعتماد المحاولة الخاسرة خارجياً عند دعم المزود، ويرفضه Identity حتى لو تعذر الإلغاء الخارجي. |
+| DCL-C2-018 | Concurrency/Regression | Not Run | لا يلغى الاعتماد السابق قبل ثبوت نجاح البديل، ولا يمنح وصول مؤقت عند نتيجة مجهولة. |
+| DCL-C2-019 | Integration | Not Run | العمليات الحساسة تستعلم عن النتيجة المجهولة قبل إعادة التنفيذ؛ لا تكرر إرسال/إصدار/استهلاكاً. |
+| DCL-C2-020 | Operations | Not Run | عامل المصالحة يعالج فقط SMS وRestricted Access وفق عقودهما ولا ينشئ Outbox أو سجلات عامة غير معتمدة. |
+| DCL-C2-021 | DB/Regression | Not Run | الإلغاء والانتهاء لا يحذفان سجلات الأجهزة والجلسات والتحديات والرموز والوصول المقيد فوراً. |
+| DCL-C2-022 | UI/E2E | Not Run | تعمل تدفقات G4 على ShipperApp وDriverApp وShipperWeb وPartnerWeb وAdminWeb؛ MainWeb يوجه فقط. |
+| DCL-C2-023 | UI/Regression | Not Run | لا تعرض واجهات AdminWeb OTP الجهاز أو إدارة أجهزة المستخدم الخارجي، ولا تظهر شاشة دخول في MainWeb. |
+| DCL-C2-024 | UI/Acceptance | Not Run | تقتصر إدارة الأجهزة على الوظائف الخمس المعتمدة ولا تظهر وظيفة سادسة. |
+
+## C. FEAT-ADM-001
+
+| Test ID | النوع | الحالة | النتيجة المتوقعة |
+|---|---|---|---|
+| DCL-ADM-001 | Integration/Security | Not Run | إشارة نشاط صالحة مرتبطة بجلسة الإدارة تحدث last_activity_at_utc، ولا تتجاوز الحد المطلق 8 ساعات. |
+| DCL-ADM-002 | Integration | Not Run | طلبات الخلفية وpolling لا تحدث وقت النشاط. |
+| DCL-ADM-003 | Security | Not Run | لا يقبل endpoint النشاط جلسة منتهية/ملغاة أو إشارة مكررة/مغرقِة بما يمدد المهلة. |
+| DCL-ADM-004 | UI/Security | Not Run | تحفظ المسودة المسموح بها في sessionStorage فقط وترتبط بحساب الموظف والنموذج. |
+| DCL-ADM-005 | Security | Not Run | لا تحفظ كلمات المرور أو الرموز أو الحقول الحساسة أو غير المدرجة في allowlist. |
+| DCL-ADM-006 | UI/E2E | Not Run | بعد الدخول مجدداً تظهر المسودة للمراجعة ولا ترسل تلقائياً؛ يتطلب الإرسال إجراءً صريحاً. |
+| DCL-ADM-007 | UI/Regression | Not Run | تمسح المسودة بعد نجاح الحفظ/الإرسال أو حذفها الصريح، ولا تستعاد لحساب موظف آخر. |
+| DCL-ADM-008 | Security/Integration | Not Run | 30 محاولة دخول/IP خلال 15 دقيقة تسمح وفق السياسة، والمحاولة الزائدة ترجع 429 وRetry-After. |
+| DCL-ADM-009 | Security/Integration | Not Run | قفل الحساب بعد خمس محاولات فاشلة/15 دقيقة يبقى مستقلاً عن حد IP. |
+| DCL-ADM-010 | Security | Not Run | لا يسبب تجاوز حد IP قفل حسابات موظفين آخرين يشتركون في IP. |
+| DCL-ADM-011 | Security | Not Run | لا يثق النظام بترويسة Forwarded من مصدر غير موثوق لتحديد IP. |
+| DCL-ADM-012 | Unit/Integration | Not Run | تقبل سياسة كلمة المرور 14 محرفاً فأكثر وترفض أقل من 14. |
+| DCL-ADM-013 | Security | Not Run | ترفض كلمات المرور الشائعة/المسربة وفق القائمة المحلية، ولا تفرض تغييراً دورياً. |
+| DCL-ADM-014 | Authorization/E2E | Not Run | إعادة تعيين كلمة مرور الموظف متاحة لـ SuperAdmin فقط ولا يوجد استرداد ذاتي أو MFA/OTP جديد في النطاق. |
+| DCL-ADM-015 | Security/Operations | Not Run | لا ترسل كلمة المرور الصريحة عبر البريد أو SMS؛ يسجل إجراء التسليم المنفصل دون تسجيل السر. |
+| DCL-ADM-016 | Operations/Security | Not Run | لا ينفذ استرداد آخر SuperAdmin إلا بمسؤول مخول وموافقتين وإثبات تعذر الحسابات المعتادة. |
+| DCL-ADM-017 | Integration/Audit | Not Run | استرداد SuperAdmin يبطل الجلسات المتأثرة ويوثق المنفذ والموافقات والنتيجة دون إعادة فتح Bootstrap. |
+| DCL-ADM-018 | DB/Regression | Not Run | تبقى سجلات جلسات الإدارة ورموزها المنتهية/الملغاة متاحة للتدقيق ولا تحذف فورياً. |
+
+## D. شروط خارجية — Blocked until verified
+
+| Check ID | النوع | الحالة | شرط الإغلاق |
+|---|---|---|---|
+| DCL-EXT-001 | Product/Legal | Blocked | اعتماد نص شروط 2026.1 قبل تفعيل التسجيل. |
+| DCL-EXT-002 | Integration/Operations | Blocked | إثبات قدرة Android SMS Gateway على الاستعلام الموثوق عن حالة الإرسال؛ وإلا توثيق مسار تشغيل يدوي للنتيجة المجهولة. |
+| DCL-EXT-003 | Integration | Blocked | إثبات دعم مزود Restricted Access لإلغاء اعتماد المحاولة الخاسرة أو توثيق عدم دعمه. |
+| DCL-EXT-004 | DB/Architecture | Blocked | مطابقة قاعدة CAND-002 الحية وMigration History وEF ModelSnapshot قبل اعتماد DDL/Migration تنفيذية. |
+
+**إجمالي الملحق:** 55 حالة جديدة (51 اختباراً + 4 شروط خارجية)، جميعها Not Run أو Blocked كما هو موضح. تبقى حالات الاختبار السابقة في الخطة قائمة، ولا تستبدل هذه الإضافات أي اختبار سابق.
