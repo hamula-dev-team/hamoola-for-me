@@ -5,8 +5,8 @@
 |---|---|
 | المرحلة | G4 — Application & UI/UX Design |
 | الميزة | CAND-002 |
-| الحالة | Draft — G4 Platform Matrix and Screen Scope Prepared; Owner Review Pending |
-| الفرع | feature/shared/cand-002-login-sessions |
+| الحالة | Scope Approved — Detailed UI/UX Deliverables Pending (2026-12-10) |
+| فرع التخطيط | `planning/feature-cycle-cand001-cand002-adm001-20261210` |
 | تاريخ التوثيق | 2026-12-09 |
 | المرجع الوظيفي | [WORKING-ANALYSIS-G0-G2.md](WORKING-ANALYSIS-G0-G2.md) |
 | مرجع قاعدة البيانات | [G3-CENTRAL-DATABASE-REVIEW.md](G3-CENTRAL-DATABASE-REVIEW.md) |
