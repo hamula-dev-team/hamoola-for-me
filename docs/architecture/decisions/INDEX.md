@@ -58,6 +58,7 @@
 | AD-052 | اعتماد نطاقات الجلسات (`Web`, `ShipperApp`, `DriverApp`, `Admin`) والتمييز عن `ClientChannel` (`TASK 05` — محدّث بفصل `Mobile Scope`) | Approved (`2026-12-06`؛ محدّث `2026-12-07`) | Identity, User Management | نطاقات الجلسات | [ADR](architecture-decision-records.md#ad-052-application-scopes) | يوضح نطاقات `DEC-DEV-01` ويكمل `AD-051` | التنفيذ مؤجل ضمن تصميم الجلسات |
 | AD-053 | توحيد ترتيب التسجيل وملكية Feature التسجيل لـ `User Management` (`TASK 05`) | Approved (`2026-12-06`) | User Management (المالك), Identity (المساند) | التسجيل وتدفق البداية | [ADR](architecture-decision-records.md#ad-053-registration-flow-and-ownership) | يوحّد Mobile والويب ويحسم ملكية أول Feature | التنفيذ مؤجل لمواصفة التسجيل |
 | AD-054 | الحساب الموحد للشاحن والتاجر وقواعد صلاحية الوصول إلى البوابات (`TASK 05`) | Approved (`2026-12-06`) | Identity, User Management, Merchant, Transport Partner, Administration | الوصول للبوابات والتاجر الموحد | [ADR](architecture-decision-records.md#ad-054-unified-shipper-and-portal-access) | يكمل `AD-045`, `AD-047`, `AD-048`, `AD-051` | التنفيذ تدريجي حسب الميزات |
+| AD-055 | استثناء معاملة PostgreSQL منسقة ومحدودة لإنشاء حسابات الإدارة | Approved — implementation pending | Identity, Administration | FEAT-ADM-001 فقط | [ADR](architecture-decision-records.md#ad-055-limited-admin-provisioning-transaction) | استثناء محدد من AD-014/AD-030؛ لا تعميم | [خطة ADM-001](../../../features/ADMINISTRATION/FEAT-ADM-001/DATABASE-IMPLEMENTATION-PLAN.md) |
 
 ### قرارات وظيفية ومراجع أصلية
 
