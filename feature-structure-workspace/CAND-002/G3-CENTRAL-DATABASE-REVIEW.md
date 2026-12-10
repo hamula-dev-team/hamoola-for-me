@@ -1,6 +1,6 @@
 # سجل المرحلة 3 المشتركة — تصميم بيانات PostgreSQL المركزية بين CAND-001 وCAND-002
 
-> **الحالة:** Working Document — G3-JDB-01 through G3-JDB-14 Approved (G3-JDB-12 retains explicitly deferred sub-items); G3 design decisions approved; final baseline/data compatibility and feature-document synchronization remain pending  
+> **الحالة:** G3-JDB-01 through G3-JDB-14 — Design Decisions Approved; DESIGN-CLOSURE-01 closes the remaining functional/design decisions for JDB-08, JDB-10 and JDB-12. Live PostgreSQL baseline, legacy-data compatibility, EF ModelSnapshot/Migration History matching and final feature-document synchronization remain mandatory before executable DDL or Migration.  
 > **الإصدار:** 0.14.0  
 > **تاريخ الإنشاء:** 2026-12-08  
 > **الفرع:** `feature/shared/cand-002-login-sessions`  
@@ -2138,17 +2138,18 @@ CHECK (
 
 ## 10.7 حدود الحزمة والمسائل المحالة
 
-هذه الحزمة تكتمل على مستوى مخرجات G3 الستة بوصفها تصميم As-Is/To-Be وخطة تغييرات وترحيل وأثر بيانات. لا تدعي حسم العناصر التالية التي بقيت مؤجلة صراحةً في سجل القرارات:
+تُقرأ هذه الحزمة مع سجل `DESIGN-CLOSURE-01` المعتمد بتاريخ 2026-12-10؛ وأحكامه الأحدث تسود على أي صياغة أقدم في هذا الملف. حُسمت وظيفياً قواعد Login Idempotency وRefresh Result Recovery ومصالحة SMS وRestricted Access ومعرفات العمليات وWorkers المصالحة المحدودة. لا تعاد هذه المسائل إلى حالة Open.
 
-- Idempotency النهائي لإعادة Login بعد فقد الاستجابة.
-- عقد استرجاع نتيجة Refresh عند فقد الاستجابة.
-- تسوية إرسال SMS ذي النتيجة المجهولة أو النجاح المتأخر.
-- تسوية اعتماد Restricted Access الخارجي لمحاولة خاسرة.
-- API Contracts وHTTP Status/Error Codes وBackground Workers/Outbox.
-- مدد الاحتفاظ/الأرشفة النهائية حيث لم يعتمد قرار محدد بعد.
-- مطابقة DDL الحي بتاريخ التنفيذ مع EF Core ModelSnapshot وMigration History.
+تبقى الأعمال التالية تفاصيل تنفيذ/تكامل أو شروطاً خارجية، وليست قرارات وظيفية مفتوحة:
 
-هذه إحالات محددة إلى المراحل والقرارات المالكة، ولا تسمح بإنشاء أعمدة أو جداول إضافية أو اختراع آليات تخزين لحلها.
+- اختيار التخزين الفيزيائي الآمن لنتيجة Login الأصلية ونتيجة Refresh المشفرة، دون إنشاء جدول عام أو تخزين غير لازم.
+- استكمال عقود API التفصيلية وHTTP Status/Error Codes وفق قواعد DCL-C2-09.
+- إثبات قدرة Android SMS Gateway على الاستعلام الموثوق؛ وإذا لم تدعم ذلك تبقى النتيجة المجهولة معلقة وتُحال لمسار الدعم/التشغيل (DCL-EXT-002).
+- إثبات دعم مزود Restricted Access لإلغاء اعتماد المحاولة الخاسرة أو توثيق عدم دعمه؛ رفض Identity للاعتماد الخاسر إلزامي في الحالتين (DCL-EXT-003).
+- اعتماد مدد الاحتفاظ/الأرشفة النهائية في سياسة مستقلة؛ لا توجد مدة رقمية معتمدة هنا.
+- مطابقة DDL الحي والبيانات وEF Core ModelSnapshot وMigration History قبل أي DDL أو Migration تنفيذية (DCL-EXT-004).
+
+لا يجيز هذا القسم إنشاء جداول إضافية أو Outbox عام أو Workers خارج المصالحة اللازمة، ولا يجيز أي تنفيذ قبل الموافقة المستقلة.
 
 ## 10.8 قائمة تحقق مخرجات G3
 
@@ -2161,7 +2162,7 @@ CHECK (
 | 5. خطة Migration | 10.5 | مكتمل كخطة غير منفذة |
 | 6. أثر التغييرات على البيانات القديمة | 10.6 | مكتمل مع منع Backfill التخمين |
 
-**حالة التسليم:** `G3 Deliverables Prepared — Design Package Ready for Owner Review`. تبقى إعادة استخراج خط الأساس الحي ومطابقته شرطاً قبل إنشاء Migration أو تعديل EF Core أو قاعدة البيانات؛ ولا تعتبر هذه الحزمة تصريحاً بالتنفيذ.
+**حالة التسليم:** `G3 Design Decisions Approved — Live Baseline Validation Pending`. القرارات التصميمية معتمدة؛ وتبقى إعادة استخراج خط الأساس الحي ومطابقته شرطاً قبل اعتماد DDL التنفيذي أو إنشاء/تطبيق Migration أو تعديل EF Core أو قاعدة البيانات. لا تعتبر هذه الحزمة تصريحاً بالتنفيذ.
  
 ---
 
@@ -2179,3 +2180,14 @@ CHECK (
 - **DCL-C2-10:** لا حذف تشغيلي فوري لسجلات الأجهزة والجلسات والتحديات والرموز والوصول المقيد؛ مدد الأرشفة والحذف النهائي مؤجلة لسياسة مستقلة.
 - **DCL-C2-11:** اعتماد نطاق G4 ومصفوفة المنصات كما هي؛ لا إعادة فتح G2 أو إضافة وظيفة سادسة لإدارة الأجهزة. اعتماد النطاق لا يعني أن الأصول البصرية النهائية أُنتجت.
 - **قيد حاكم:** لا DDL أو EF Core أو Migration أو تغيير Backend الآن. مطابقة قاعدة البيانات الحية وModelSnapshot وMigration History شرط قبل اعتماد أي DDL تنفيذي.
+
+## 10.9 مواءمة الحالة بعد DESIGN-CLOSURE-01 — المرجع الحاكم الحالي
+
+هذا الملحق يثبت الحالة الحالية بعد اعتماد DESIGN-CLOSURE-01، ويسود عند التعارض مع الصياغات التاريخية السابقة في سجل G3:
+
+1. **G3-JDB-08:** أُغلق القرار التصميمي للأعمدة السبعة في `identity.user_sessions` بما يشمل Nullability وقواعد الاتساق. لا يعني ذلك اعتماد DDL تنفيذي أو تخمين قيم السجلات القديمة.
+2. **G3-JDB-10:** أُغلقت قواعد السلامة والفهارس وظيفياً. تظل مطابقة الأسماء والـ Predicates والقيود المقترحة مع القاعدة الحية والبيانات الحالية شرطاً قبل DDL.
+3. **G3-JDB-12:** قواعد LoginOperationId وRefresh recovery وSMS Unknown Outcome وRestricted Access الفائز وعمليات المصالحة محدودة النطاق محسومة في DCL-C2-05..09. ما بقي هو تفصيل العقود والتخزين والتنفيذ والتكاملات الخارجية المحددة في 10.7، وليس إعادة فتح القواعد.
+4. **فصل جلسات الإدارة:** جلسات موظفي AdminWeb الجديدة يملكها `identity.admin_sessions` وفق FEAT-ADM-001. لا تنشئ عمليات AdminWeb الجديدة صفوفاً في `identity.user_sessions`. يظل `is_administrative_session` وبيانات الجلسات الإدارية الموجودة تاريخياً في `user_sessions` جزءاً من As-Is فقط؛ لا حذف ولا نقل ولا Backfill تلقائي. تُفحص هذه الصفوف وتُعالج بخطة انتقال صريحة قبل فرض القيود الفيزيائية التي قد تتأثر بها.
+5. **جلسات المستخدمين الخارجيين:** كل صف جديد في `identity.user_sessions` يمثل جلسة خارجية، ويلتزم بقيم `application_scope` و`client_channel` و`trusted_device_id` و`max_session_expires_at_utc` المطلوبة. تبقى حقول سبب الإلغاء والاستبدال اختيارية وفق حالتها، مع اتساق زوج حقلي الاستبدال.
+6. **G3 ليست إذناً تنفيذياً:** يلزم فحص PostgreSQL الحي وMigration History وEF ModelSnapshot والبيانات القديمة وخطة التراجع قبل أي DDL أو Migration.
