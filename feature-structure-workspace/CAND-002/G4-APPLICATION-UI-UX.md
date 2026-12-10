@@ -5,8 +5,8 @@
 |---|---|
 | المرحلة | G4 — Application & UI/UX Design |
 | الميزة | CAND-002 |
-| الحالة | Draft — G4 Platform Matrix and Screen Scope Prepared; Owner Review Pending |
-| الفرع | feature/shared/cand-002-login-sessions |
+| الحالة | Scope Approved — Detailed UI/UX Deliverables Pending (2026-12-10) |
+| فرع التخطيط | `planning/feature-cycle-cand001-cand002-adm001-20261210` |
 | تاريخ التوثيق | 2026-12-09 |
 | المرجع الوظيفي | [WORKING-ANALYSIS-G0-G2.md](WORKING-ANALYSIS-G0-G2.md) |
 | مرجع قاعدة البيانات | [G3-CENTRAL-DATABASE-REVIEW.md](G3-CENTRAL-DATABASE-REVIEW.md) |
@@ -34,6 +34,8 @@
 | MainWeb | لا كواجهة مصادقة مستقلة؛ توجيه فقط | توجيه المستخدم إلى ShipperWeb أو PartnerWeb | تصميم توجيهي | لا حساب ولا جلسة مستقلة ولا نموذج دخول خاص |
 
 **النتيجة:** خمس واجهات تطبيقية تدخل في نطاق CAND-002: ShipperApp وDriverApp وShipperWeb وPartnerWeb وAdminWeb. MainWeb لا ينفذ مصادقة مستقلة.
+
+**فصل جلسات الإدارة:** جلسة موظف AdminWeb تُنشأ وتُدار حصراً ضمن `identity.admin_sessions` وفق FEAT-ADM-001، ولا تنشئ صفاً جديداً في `identity.user_sessions`. أما `identity.user_sessions` فيخدم جلسات المستخدمين الخارجيين؛ وأي صفوف إدارية قديمة فيه تعامل كسجلات Legacy أثناء فحص البيانات، لا كنمط إنشاء مستقبلي.
 
 ## 3. مبادئ واجهة مشتركة ملزمة
 
@@ -262,3 +264,15 @@ Admin Login (Email + Password) ← تحقق Identity وأهلية الحساب �
 | الإصدار | التاريخ | التغيير |
 |---|---|---|
 | 0.1.0 | 2026-12-09 | إنشاء وثيقة G4، وتوثيق مصفوفة المنصات وتدفقات الدخول وإدارة الأجهزة والوصول المقيد والإجابات على أسئلة G4 بالاستناد إلى G0–G3. |
+ 
+---
+
+## اعتماد نطاق G4 — DESIGN-CLOSURE-01 (2026-12-10)
+
+**اعتماد مالك المنتج:** تم اعتماد نطاق G4 ومصفوفة المنصات والتدفقات وحدود الوظائف كما هي في هذه الوثيقة:
+- ShipperApp وDriverApp وShipperWeb وPartnerWeb وAdminWeb ضمن نطاق واجهات المصادقة المعنية.
+- MainWeb للتوجيه فقط، دون شاشة دخول أو جلسة مستقلة.
+- إدارة الأجهزة تظل محصورة في الوظائف الخمس المعتمدة، ولا تضاف وظيفة سادسة.
+- لا يعاد فتح سيناريوهات G2 أو تطبيق TrustedDevice/Device OTP على AdminWeb.
+
+**تمييز حالة المخرجات:** الاعتماد يغلق نطاق ومتطلبات G4، لكنه لا يدعي اكتمال إنتاج Wireframes أو الأصول البصرية النهائية. تظل مخرجات التصميم التفصيلية والتنفيذ والاختبارات اللاحقة ضمن بواباتها. التفاصيل في [DESIGN-CLOSURE-01](../DESIGN-CLOSURE-01-APPROVED.md)، القرار DCL-C2-11.
