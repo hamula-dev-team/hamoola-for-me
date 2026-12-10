@@ -1734,10 +1734,10 @@ WHERE id = @oldTokenId
 
 | العمود | نوع PostgreSQL المعتمد تصميمياً | Nullability |
 |---|---|---|
-| `trusted_device_id` | `uuid` | NULL مسموح وفق قواعد الربط أدناه |
+| `trusted_device_id` | `uuid` | NOT NULL للجلسات الخارجية الجديدة؛ NULL فقط للسجلات التاريخية التي لا يمكن إثبات ربط جهازها، بعد تسوية موثقة |
 | `application_scope` | `varchar(50)` | NOT NULL |
 | `client_channel` | `varchar(30)` | NOT NULL |
-| `max_session_expires_at_utc` | `timestamptz` | NULL مسموح للجلسات الإدارية فقط؛ مطلوب للجلسات الخارجية |
+| `max_session_expires_at_utc` | `timestamptz` | NOT NULL للجلسات الخارجية الجديدة؛ لا ينطبق على جلسات الإدارة المخزنة في `admin_sessions`. أي NULL في صفوف `user_sessions` الإدارية التاريخية يخضع لفحص Legacy ولا ينشأ مثله مستقبلاً |
 | `revoke_reason_code` | `varchar(64)` | NULL مسموح |
 | `replaced_by_device_name` | `varchar(150)` | NULL مسموح |
 | `replaced_at_utc` | `timestamptz` | NULL مسموح |
@@ -1745,7 +1745,7 @@ WHERE id = @oldTokenId
 قواعد الاتساق:
 - يجب أن يكون `replaced_by_device_name` و`replaced_at_utc` إما كلاهما NULL أو كلاهما NOT NULL.
 - `application_scope` و`client_channel` مطلوبان دائماً؛ ولا يحل أحدهما محل الآخر.
-- `max_session_expires_at_utc` يبقى NULL مسموحاً على مستوى العمود حتى تتمكن جلسات AdminWeb من عدم تحديد سقف خارجي؛ ويمنع القيد المعتمد أدناه NULL للجلسات الخارجية.
+- `max_session_expires_at_utc` مطلوب لكل جلسة خارجية جديدة في `user_sessions`. جلسات AdminWeb الجديدة تستخدم `admin_sessions` ولا تخضع لهذا العمود؛ أما الصفوف الإدارية التاريخية في `user_sessions` فتخضع لفحص Legacy ولا تنشأ مثلها جلسات جديدة.
 - لا يضاف Default اصطناعي لأي من الأعمدة السبعة.
 
 ### 2. القاعدة النهائية لارتباط `trusted_device_id`
@@ -1760,8 +1760,9 @@ CHECK (
 )
 ```
 
-- جلسة AdminWeb: يجب أن يكون `trusted_device_id` NULL.
-- الجلسة الخارجية النشطة: يجب أن يكون `trusted_device_id` NOT NULL.
+- لا تنشئ عمليات AdminWeb الجديدة جلسات في `user_sessions`؛ جلسات الإدارة تملكها `identity.admin_sessions` وفق FEAT-ADM-001.
+- أي صف قديم يحمل `is_administrative_session = TRUE` في `user_sessions` يعامل كسجل Legacy فقط؛ لا ينشأ مثله مستقبلاً ولا يحذف أو ينقل تلقائياً.
+- الجلسة الخارجية النشطة الجديدة: يجب أن يكون `trusted_device_id` NOT NULL.
 - الجلسة الخارجية التاريخية غير النشطة: يسمح بـ NULL إذا لم يكن لها جهاز موثوق مثبت سابقاً.
 - لا يُنشأ Trusted Device افتراضي أو Backfill تخميني للجلسات القديمة.
 - تظل سلامة FK وملكية الجهاز وتطابق `user_id` والتحقق من أن الجهاز غير ملغى مسؤوليات مستقلة وفق العلاقات والتحقق التطبيقي المعتمد.
@@ -1771,9 +1772,9 @@ CHECK (
 
 #### 3.1 `identity.user_sessions`
 
-- الإبقاء على Partial Unique Index للجلسة الخارجية النشطة الواحدة لكل `(user_id, application_scope)` بشرط `is_active = TRUE AND is_administrative_session = FALSE`، واستبدال الفهرس القديم غير الفريد عند التنفيذ بعد فحصه.
+- الإبقاء على Partial Unique Index للجلسة الخارجية النشطة الواحدة لكل `(user_id, application_scope)`؛ وتستبعد صفوف Legacy الإدارية القديمة إن بقيت (`is_administrative_session = TRUE`). لا تنشئ جلسات AdminWeb الجديدة في هذا الجدول. يستبدل الفهرس القديم غير الفريد عند التنفيذ بعد فحصه.
 - الإبقاء على `chk_user_sessions_active_revoked_sync`: `CHECK (is_active = FALSE OR revoked_at_utc IS NULL)`.
-- الإبقاء على `chk_user_sessions_max_cap` وفق الصيغة المعتمدة سابقاً: الجلسات الخارجية تتطلب سقفاً غير NULL، لا يقل عن `created_at_utc`، ولا يتجاوز انتهاء Refresh Token ذلك السقف؛ جلسات AdminWeb مستثناة.
+- الإبقاء على `chk_user_sessions_max_cap` للجلسات الخارجية الجديدة: السقف غير NULL، لا يقل عن `created_at_utc`، ولا يتجاوز انتهاء Refresh Token ذلك السقف. الاستثناء التاريخي للصفوف الإدارية القديمة لا يجيز إنشاء جلسات AdminWeb جديدة في `user_sessions`؛ جلساتها الجديدة في `admin_sessions`.
 - اعتماد قيد الربط المعدل في القسم 2 أعلاه بدلاً من الصيغة السابقة التي كانت تشترط Trusted Device لكل جلسة غير إدارية بما فيها التاريخية غير النشطة.
 - اعتماد قيد اتساق حقول الاستبدال: `(replaced_by_device_name IS NULL AND replaced_at_utc IS NULL) OR (replaced_by_device_name IS NOT NULL AND replaced_at_utc IS NOT NULL)`.
 
