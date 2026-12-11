@@ -40,6 +40,7 @@
 | 27 | `feature-structure-workspace/CAND-001/DB-03-B-PROFILETYPE-REMOVAL-DESIGN.md` | `4 (Design Plan)` | `24,175 B` | خطة إزالة `ProfileType` | أُزيل في `hamoola_dev` ويُمنع وجوده في `Greenfield` |
 | 28 | `docs/architecture/database/database-evolution-decision-log.md` | `3/4 (Mixed)` | `101,713 B` | `DEC-EVO-01.* / 02.* / 03.* Approved (Conceptual)` مع نصوص `Roadmap` | **ملف مختلط** يحوي قرارات معتمدة مفاهيمياً وإشارات لملف `roadmap` المحذوف |
 | 29 | `docs/architecture/database/01-identity-primary-intent.md` | `3/4 (Mixed)` | `315,527 B` | تحليل `PrimaryIntent` و`DEC-EVO` مع قوائم فحص `As-Is` قديمة | **ملف مختلط** يحوي إشارات لجداول محذوفة و`ModelSnapshot` قديم |
+| *(ملحق `GDB-02`)* | `docs/architecture/decisions/user-management-module-technical-specification.md` | `3` | مفحوص في `GDB-02` | `Approved — Implementation Pending` (`2026-12-04`) | يوثق `UM-REVIEW-01..17` و`CONF-01..08` و`INT-CONF-01..04`؛ يُقرأ مع تحديث `IDENTITY-TAXONOMY-01 (2026-12-11)` الذي ألغى الانقسام الفردي/الشركي للتجار لصالح `CommercialShipper` الموحد |
 
 ---
 
