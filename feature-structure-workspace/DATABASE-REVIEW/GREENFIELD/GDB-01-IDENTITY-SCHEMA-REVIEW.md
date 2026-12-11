@@ -5,7 +5,7 @@
 | **المرحلة** | `GDB-01` — مراجعة مخطط `identity` (بعد اعتماد `GDB-00` في Commit `ac7e680635a279a2842e1833e3a5967a520b1434`) |
 | **الموديول المالك المستهدف** | `Hamoola.Identity` (`BACKEND-REBUILD-03`) |
 | **خط الأساس المفحوص (`As-Is`)** | [`HAMOOLA-DEV-ACTUAL-INVENTORY.md`](../HAMOOLA-DEV-ACTUAL-INVENTORY.md) + فحص عميق للصلاحيات و`pg_attribute.attacl` و`pg_proc` في `hamoola_dev` |
-| **حالة الوثيقة** | **`Completed — Awaiting Product Owner Approval before GDB-02`** *(لا تنفيذ DDL أو EF أو Migrations في هذه المرحلة)* |
+| **حالة الوثيقة** | **`Completed — Owner Approved (five decisions recorded); GDB-02 may start`** *(لا تنفيذ DDL أو EF أو Migrations في هذه المرحلة)* |
 | **التاريخ** | `2026-12-11` |
 
 ---
@@ -16,9 +16,9 @@
 
 ### أبرز نتائج المراجعة والتوصيات
 1. **إسقاط الإرث غير المستخدم (`7` جداول) وتأجيل خارج نطاق V1 (`2` جدولان):**
-   - إسقاط جداول الأدوار والمطالبات الإرثية لـ EF Identity (`AspNetRoles`, `AspNetUserRoles`, `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens` — `6` جداول فارغة بلا مبرر وظيفي) بالإضافة إلى `phone_lockouts` غير المستخدم فعلياً (`identity-module-reference.md §7.3`) ما لم يقر المالك قفل هاتف عابر للتحديات.
+   - إسقاط جداول الأدوار والمطالبات الإرثية لـ EF Identity (`AspNetRoles`, `AspNetUserRoles`, `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens` — `6` جداول فارغة بلا مبرر وظيفي) بالإضافة إلى `phone_lockouts` غير المستخدم فعلياً (`identity-module-reference.md §7.3`) — **إسقاط معتمد من مالك المنتج في GDB-01**.
    - تأجيل جدولي `password_recoveries` و`password_recovery_send_logs` لما بعد `V1` (`CAND-003` حسب `CAND-002 G2`).
-   - إبقاء `16` جدولاً وظيفياً أساسياً (منها `__EFMigrationsHistory` لترحيلات `Greenfield` المستقبلية): `users` (إعادة هيكلة `AspNetUsers`) + `5` جداول تسجيل (`otp_challenges`, `otp_send_logs`, `verification_proofs`, `provisioning_requests` — أو `4` بعد إسقاط `phone_lockouts`) + `6` جداول مصادقة وأجهزة (`trusted_devices`, `user_sessions`, `refresh_tokens`, `device_verification_challenges`, `device_otp_send_logs`, `restricted_access_records`) + `4` جداول إدارية معزولة (`admin_accounts`, `admin_bootstrap_state`, `admin_sessions`, `admin_refresh_tokens`). *(ملحوظة: المجموع `1 + 4 + 6 + 4 + 1 (__EFMigrationsHistory) = 16` جدولاً في `Greenfield`).*
+   - إبقاء `16` جدولاً وظيفياً أساسياً (منها `__EFMigrationsHistory` لترحيلات `Greenfield` المستقبلية): `users` (نموذج نظيف معتمد بدلاً من `AspNetUsers`) + `5` جداول تسجيل (`otp_challenges`, `otp_send_logs`, `verification_proofs`, `provisioning_requests` — أو `4` بعد إسقاط `phone_lockouts`) + `6` جداول مصادقة وأجهزة (`trusted_devices`, `user_sessions`, `refresh_tokens`, `device_verification_challenges`, `device_otp_send_logs`, `restricted_access_records`) + `4` جداول إدارية معزولة (`admin_accounts`, `admin_bootstrap_state`, `admin_sessions`, `admin_refresh_tokens`). *(ملحوظة: المجموع `1 + 4 + 6 + 4 + 1 (__EFMigrationsHistory) = 16` جدولاً في `Greenfield`).*
 2. **معالجة العيوب الهيكلية والأمنية المؤكدة:**
    - سد فجوة تفرد رقم الهاتف الغائب عن `AspNetUsers` (`DEF-001`).
    - تحويل حقول الحالة الرقمية المبهمة (`otp_challenges.state`, `AspNetUsers.account_status`) إلى نصوص مضبوطة بـ `CHECK Constraints` واضحة (`DEF-005`).
@@ -58,7 +58,7 @@
 - **الحالات ودورة الحياة:** `Active`, `Suspended`, `Disabled` (`UM-REVIEW-01`)؛ لا يُسمح بتسجيل الدخول قبل وصول `RegistrationProcess` إلى `Completed` (`G2-05`).
 - **التزامن ومنع التكرار:** يضمن القيد `UNIQUE (phone_number_e164)` + معاملة `ProvisionAsync` منع حسابين لنفس الهاتف حتى مع التزامن (`Q7.1`).
 - **الأمان والاحتفاظ:** `password_hash` بناتج `IPasswordHasher` فقط؛ يُمنع استرداد الحسابات الإدارية من هذا الجدول (`FEAT-ADM-001`)؛ ولا يُحذف الصف حفاظاً على أثر التدقيق (`Disabled` بدل الحذف).
-- **التصنيف النهائي:** **`Refactor / Consolidate` → إلى `identity.users`** *(رهن اعتماد المالك في `§8 #1`: إسقاط حقول البريد/`2FA` وتسميات `AspNet` أو الإبقاء عليها)*.
+- **التصنيف النهائي:** **`Refactor / Consolidate` → إلى `identity.users`** *(اعتماد المالك: `identity.users` النظيف؛ لا يُستخدم اسم `AspNetUsers`.)*.
 - **السبب والأثر والاختبارات:** يتوافق مع إزالة حزمة `Microsoft.AspNetCore.Identity.EntityFrameworkCore` في `BACKEND-REBUILD-05` ويحسم `DEF-001` و`DEF-005`؛ الاختبارات المطلوبة: تفرد رقم الهاتف، انتقالات `account_status`, وقفل المحاولات الفاشلة.
 
 #### 3.2–3.7 `AspNetRoles`, `AspNetUserRoles`, `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens` (**`Drop from Greenfield`**)
@@ -93,10 +93,10 @@
 - **التزامن:** `pg_advisory_xact_lock` على `phone_number_e164`؛ فهرس `ix_otp_send_logs_phone_quota` على `(phone_number_e164, sent_at_utc DESC)` و`WHERE status = 'Reserved'` للمصالحة بعد `90s`.
 - **الاختبارات المطلوبة:** إنفاذ `60s`, `6/h`, `10/24h`، بقاء الحجز عند `Reserved` `90s` وعدم تحريره عشوائياً، وتحريره إلى `FailedReleased` فقط عند إثبات الفشل (`Fail-Closed`).
 
-#### 3.10 `identity.phone_lockouts` (**`Drop from Greenfield`** *— رهن تأكيد المالك في `DEF-006`*)
+#### 3.10 `identity.phone_lockouts` (**`Drop from Greenfield`** *— قرار مالك المنتج معتمد*)
 - **الغرض الملاحظ:** `phone_number PK`, `lockout_level`, `locked_until_utc`. أثبتت `identity-module-reference.md §7.3` أنه غير مستخدم برمجياً في وقت التشغيل (`0` صفوف).
 - **السبب:** `CAND-001 Q3.4` و`CAND-002 3.6.16` يقفلان التحدي (`OtpChallenge` / `DeviceVerificationChallenge`) بعد `5` أخطاء، بينما تضبط `otp_send_logs` و`device_otp_send_logs` سقوف الإرسال؛ ولا يوجد نص وظيفي معتمد لقفل زمني متعدد المستويات (`lockout_level`) على رقم الهاتف خارج التحديات وسجلات الإرسال.
-- **الأثر والبديل:** إسقاطه يبسط النموذج ويمنع الارتباك، إلا إذا اعتمد المالك قاعدة قفل هاتف صريحة عابرة للعمليات (`§8 #4`).
+- **الأثر والبديل:** إسقاطه يبسط النموذج ويمنع الارتباك، وقد اعتمد المالك إسقاطه؛ لا تُضاف سياسة قفل هاتف عابرة للعمليات ضمن هذا التصميم.
 
 #### 3.11 `identity.verification_proofs` (**`Keep / Correct`**)
 - **الغرض:** إثبات التحقق الداخلي أحادي الاستخدام المملوك لـ `Identity` حصراً (`10` دقائق — `G2-03`)، ويدعم الإرجاع `Idempotent` عند تكرار `VerifyOtpAsync` (`Q7.1`).
@@ -110,7 +110,7 @@
 - **الغرض:** ضمان `Idempotency` وعدم تكرار `ApplicationUser` تحت التزامن والانقطاع (`G2-04`, `Q7.1`), والمرجع الحاسم لـ `GetProvisioningStatusAsync`.
 - **المراجعة والتحسينات (`DEF-007`, `DEF-022`):**
   - تغيير `FK identity_user_id` من `ON DELETE CASCADE` إلى **`ON DELETE RESTRICT`** لحماية سجل الـ Provisioning، وإضافة **`UNIQUE (identity_user_id)`** لمنع ربط حساب واحد بطلبين.
-  - الإبقاء على `client_channel`, `device_id`, `encrypted_initial_device_secret`, `initial_device_secret_expires_at_utc`, `initial_device_secret_key_version` رهناً بحسم `DEF-007` (الاحتفاظ بالاسترداد المشفر `2m` في `Identity` أم `UserManagement` — وتوصيتنا ببقائها هنا في `Identity` لأن `TrustedDevice` و`DeviceSecretToken` ملك أصيل لـ `Identity` حسب `BACKEND-REBUILD-03`).
+  - الإبقاء على `client_channel`, `device_id`, `encrypted_initial_device_secret`, `initial_device_secret_expires_at_utc`, `initial_device_secret_key_version` وفق قرار المالك: حفظ استرداد `DeviceSecretToken` الأولي المشفر بنافذة `2m` في `Identity` فقط (`provisioning_requests`)، دون نسخة مكررة في `UserManagement`. يبقى فحص أثر القرار على `registration_operations` في GDB-02 والتحقق من التدفق المتكامل في GDB-06.
 
 ---
 
@@ -244,15 +244,22 @@
 
 ---
 
-## 8. القرارات التي تحتاج اعتماد مالك المنتج قبل الانتقال النهائي للفيزيائي (`GDB-07`)
+## 8. قرارات مالك المنتج المعتمدة في GDB-01
 
-| # | المسألة | الخيارات المتاحة | التوصية الهندسية (تحت الاعتماد) |
+اعتمد مالك المنتج القرارات الخمسة التالية صراحةً بتاريخ `2026-12-11`، وهي قرارات تصميمية ملزمة لمراحل Greenfield اللاحقة:
+
+| # | المسألة | القرار المعتمد | حدود القرار / ما يبقى مفتوحاً |
 |---|---|---|---|
-| **1** | **نموذج جدول المستخدمين (`AspNetUsers` vs `identity.users` النظيف)** | **أ:** إنشاء `identity.users` النظيف بمسميات واضحة وحذف البريد/`TwoFactor`/جدول `AspNet*`؛ أو **ب:** استبقاء اسم `"AspNetUsers"` وملحقات EF Identity. | **(أ) `identity.users` النظيف** لأن حزمة EF Core Identity أزيلت في Reset ولا يوجد استخدام للبريد أو الأدوار المدمجة في `V1`. |
-| **2** | **فصل أم دمج سجلات إرسال OTP (`otp_send_logs` و`device_otp_send_logs`)** | **أ:** بقاؤهما جدولين مستقلين بحدود مستقلة (`6/h و10/24h` للتسجيل مقابل `3/15m` للأجهزة)؛ أو **ب:** جدول موحد بنوع `flow_type`. | **(أ) الإبقاء على جدولين مستقلين** التزاماً بنص `DCL-C2-07` («لا تخلط هذه الحدود مع OTP التسجيل») مع إضافة `provider_message_id` لكليهما. |
-| **3** | **موضع حفظ استرداد `DeviceSecretToken` الأولي (`2m` — `DEF-007`)** | **أ:** حفظ الاسترداد في `Identity` (`provisioning_requests`) فقط عند تفعيل الإنشاء التلقائي لـ `TrustedDevice` في `ProvisionAsync`؛ أو **ب:** إبقاء التسليم لاحقاً في `CAND-002 Login` دون حفظ نسخة في التسجيل؛ أو **ج:** التكرار الحالي في `UserManagement` و`Identity`. | **(أ)** ليتطابق مع قرار `CAND-002 G2 (2026-12-10)` ومع ملكية `Identity` للأجهزة الموثوقة، مع حذف التكرار غير المبرر (يُستكمل فحص شق `registration_operations` في `GDB-02` و`GDB-06`). |
-| **4** | **مصير `identity.phone_lockouts` (`DEF-006`)** | **أ:** إسقاطه من `Greenfield` والاكتفاء بقفل التحدي بعد `5` أخطاء وبسقوف الإرسال في `otp_send_logs`؛ أو **ب:** تفعيله بسياسة قفل هاتف زمنية صريحة. | **(أ) الإسقاط** لعدم وجود قاعدة وظيفية معتمدة لقفل الهاتف متعدد المستويات (`lockout_level`) في `CAND-001` أو `CAND-002`. |
-| **5** | **حفظ `Terms` والـ `PasswordRecovery` (`CAND-003`)** | تأكيد تأجيل `password_recoveries` و`password_recovery_send_logs` لما بعد `V1` (`CAND-003`). | **التأجيل (`Defer Post-V1`)** لتطابق نطاق الدورة الحالية (`CAND-001`, `CAND-002`, `FEAT-ADM-001`). |
+| **1** | نموذج جدول المستخدمين | **اعتماد `identity.users` النظيف** بدلاً من `AspNetUsers`. | يعتمد اسم الجدول النظيف. تبقى تفاصيل الأعمدة والقيود ضمن المواصفات اللاحقة؛ وما لم يحدده المالك لا يُغلق بالتخمين. |
+| **2** | فصل سجلات إرسال OTP | **الإبقاء على `otp_send_logs` و`device_otp_send_logs` جدولين منفصلين.** | تبقى حدود الإرسال مستقلة وفق `DCL-C1-02` و`DCL-C2-07`؛ لا يُدمجان في جدول ذي `flow_type`. |
+| **3** | موضع استرداد `DeviceSecretToken` الأولي (`2m`) | **Identity فقط**؛ يحفظ الاسترداد المشفر في `identity.provisioning_requests`، ولا تُحفظ نسخة مكررة في `UserManagement`. | قرار الملكية/الموضع محسوم. يبقى فحص أثره على `registration_operations` في GDB-02 والتحقق من التسلسل المتكامل في GDB-06 مفتوحاً كعمل مراجعة تكامل، وليس كخيار لإعادة نقل الملكية. |
+| **4** | مصير `identity.phone_lockouts` (`DEF-006`) | **إسقاط الجدول من Greenfield.** | يعتمد قفل التحدي بعد `5` أخطاء وسقوف الإرسال القائمة؛ لا تُنشأ سياسة قفل هاتف عابرة للتحديات دون قرار جديد صريح. |
+| **5** | استعادة كلمة المرور (`DEF-016`) | **تأجيل `password_recoveries` و`password_recovery_send_logs` إلى `CAND-003` (ما بعد V1).** | لا تدخل هذه الجداول في تصميم قاعدة Greenfield الخاص بنطاق `CAND-001` و`CAND-002` و`FEAT-ADM-001` الحالي. |
+
+### المسائل التي لم تُحسم
+
+لا تمثل الموافقة على القرارات الخمسة اعتماداً تلقائياً لكل توصية أو تصنيف أو تفصيل آخر في هذا التقرير. تبقى البنود التي لم يحددها المالك مفتوحة أو في حالتها السابقة، ومنها مصير جداول `AspNetRoles` الست وملحقاتها (`DEF-009`)، وتفاصيل صلاحيات PostgreSQL (`DEF-021` وGDB-05)، وبقية التحسينات والقيود الفنية. لا تُحوّل أي توصية إلى قرار معتمد دون موافقة صريحة.
+
 
 ---
 
