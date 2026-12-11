@@ -165,7 +165,7 @@
 - **الأعمدة الفعلية (`13`) والعيوب:**
   - `V1` الأساسي الصالح: `id (uuid PK)`, `user_id (uuid NOT NULL + UNIQUE ix_user_profiles_user_id)`, `full_name (varchar(200) NOT NULL)`, `account_type (varchar(50) NOT NULL CHECK IN ('Shipper', 'Driver', 'TransportPartner'))` + Trigger ثبات `account_type`, `created_at_utc`, `updated_at_utc`. *(أُزيل `profile_type` وقيد التطابق فعلاً في `20261209201704` ويظل محذوفاً أبداً.)*
   - **أعمدة Legacy واجب إسقاطها:** `verification_status`, `verified_version`, `approved_at_utc` (مصنفة رسمياً غير موثوقة في `DEC-EVO-02.4.C1..C3` و`CONF-08`).
-  - **أعمدة `KYC` (`Post-V1` — `CAND-005`):** `approved_identity_snapshot_id`, `is_identity_approved`, `official_identity_payload (jsonb)`, `official_identity_version` ← لا تنتمي لتسجيل `CAND-001 V1` وتُعزل إلى جدول/كيان توثيق هوية مستقل عند تفعيل `KYC` (`PO-GDB02-04`).
+  - **بيانات الهوية الرسمية (`KYC`):** `official_identity_payload (jsonb)` و`official_identity_version` تُعزل عن `user_profiles` إلى كيان الهوية الشخصية عند تصميم/تفعيل مسار KYC. أما `is_identity_approved` فيبقى في `user_profiles` بوصفه مصدر الحقيقة الوحيد لحالة اعتماد الهوية وفق `DEC-EVO-02.2`؛ ولا يُنشأ بديل مكرر. يرتبط `approved_identity_snapshot_id` بلقطة الهوية المعتمدة، ويُحدد موضعه وعلاقته الفيزيائية في GDB-08/09.
   - **العلاقات الواردة:** هدف لـ `13` مفتاح `FK` كلها بوضع `ON DELETE CASCADE` (`DEF-028`)؛ يجب تحويلها في `Greenfield` إلى `ON DELETE RESTRICT` وحظر الحذف الفيزيائي للملف البشري.
 
 #### 5.5 `user_management.user_profile_drafts` ← **`Defer Post-V1`** *(مع إعادة هيكلة إلزامية قبل التفعيل)*
@@ -365,8 +365,9 @@
    - إنسان واحد = حساب واحد في `identity.users` = صف واحد في `user_management.user_profiles` (محمي بقيد `UNIQUE (user_id)`).
    - عند إتمام `CAND-001` يُنشأ `user_profiles` الأساسي فقط (`id`, `user_id`, `full_name`, `account_type`, `created_at_utc`, `updated_at_utc`)، ويُمنع إنشاء أي صف في الجداول التخصصية (`DEC-EVO-01.3`) أو الإنشاء التلقائي من خدمات رفع الوثائق (`DEC-EVO-01.6`).
 2. **فصل التمثيل الأولي عن `KYC` والـ `Legacy`:**
-   - الاسم الأولي المدخل في التسجيل (`full_name`) يظل في `user_profiles`؛ بينما الاسم الرباعي المشتق من بطاقة الهوية بعد التوثيق (`DEC-USER-001.1`) وبيانات `official_identity_payload` ومخرجات المراجعة لا تنتمي لتسجيل `CAND-001`، كما أُسقط حق `verification_status` / `verified_version` / `approved_at_utc` رسمياً (`DEC-EVO-02.4.C1..C3`, `CONF-08`).
-   - لذا يُصمم `user_profiles` في `Greenfield V1` بـ **`7` أعمدة نقية** فقط (`id`, `user_id`, `full_name`, `account_type`, `created_at_utc`, `updated_at_utc` + قابلية التوسع النظيف)، بينما تُعزل حالة الـ `KYC` إلى جدول `personal_identity_verifications` عند فتح `CAND-005` (`Post-V1`).
+   - الاسم الأولي المدخل في التسجيل (`full_name`) يظل في `user_profiles`؛ بينما الاسم الرباعي المشتق من بطاقة الهوية بعد التوثيق (`DEC-USER-001.1`) وبيانات `official_identity_payload` ومخرجات المراجعة لا تنتمي إلى التسجيل الأولي، كما تُسقط أعمدة `verification_status` / `verified_version` / `approved_at_utc` بوصفها Legacy (`DEC-EVO-02.4.C1..C3`, `CONF-08`).
+   - وفق اعتماد المالك `PO-GDB02-04`، يبقى `is_identity_approved` في `user_profiles` وفق `DEC-EVO-02.2`؛ وتُعزل بيانات الهوية الرسمية التفصيلية (`official_identity_payload`, `official_identity_version`) إلى كيان الهوية الشخصية، ويرتبط `approved_identity_snapshot_id` بلقطة الهوية المعتمدة دون تكرار حالة الاعتماد.
+   - لذلك يتضمن `user_profiles` في Greenfield V1 الأعمدة الأساسية الستة (`id`, `user_id`, `full_name`, `account_type`, `created_at_utc`, `updated_at_utc`) إضافة إلى `is_identity_approved` وفق عقد مصدر الحقيقة المعتمد؛ ولا يحتوي أعمدة KYC التفصيلية أو أعمدة Legacy.
 3. **إلغاء `ProfileType` نهائياً:**
    - تأكيد عدم عودة `ProfileType` أو `ck_user_profiles_profile_type_matches_account` (`DEC-EVO-01.1`).
 4. **تفكيك `user_profile_drafts` (`Post-V1`):**
@@ -458,7 +459,7 @@
 | `transport_license_issuing_authority_catalog` | `0` صفوف | يخدم تراخيص `TransportPartner` (`UM-REVIEW-10`), يبدأ فارغاً ويشترط `legal_basis_reference` | **`Defer Post-V1`** *(مع قيد عدم خلو `legal_basis_reference` وصلاحيات إدارية محصورة)* |
 | `transport_license_authority_audit_logs` | `0` صفوف | أثر تدقيق تعديلات كتالوج جهات الإصدار | **`Defer Post-V1`** *(مع تغيير `FK` من `CASCADE` إلى `ON DELETE RESTRICT`)* |
 
-*(ملاحظة `DEF-017` — جدول الشروط والأحكام):* لا يوجد حالياً جدول `terms_versions` في `hamoola_dev` وتُحفظ `terms_version` كنص داخل `registration_processes` مع استرجاع `"2026.1"` عبر إعدادات الخدمة. يُعرض في `PO-GDB02-04` خيار إضافة جدول مرجعي `user_management.terms_versions` (غير مفعل حتى اعتماد النص القانوني من مالك المنتج وفق `DCL-C1-01`).
+*(ملاحظة `DEF-017` — جدول الشروط والأحكام):* لا يوجد جدول `terms_versions` في `hamoola_dev` وتُحفظ `terms_version` كنص داخل `registration_processes` مع استرجاع `"2026.1"` عبر إعدادات الخدمة. **حُسم PO-GDB02-04 بإنشاء `user_management.terms_versions`** كمصدر حقيقة لإصدارات الشروط ونصوصها وحالة تفعيلها؛ ولا يُفعل `2026.1` قبل اعتماد نصه القانوني وفق `DCL-C1-01`. لا يُعد هذا القرار اعتماداً للنص القانوني ولا إذناً بتنفيذ DDL قبل GDB-12.
 
 ---
 
@@ -469,7 +470,7 @@
 | 1 | `registration_processes` | `UserManagement` | **`Keep / Correct`** | يبقى أساس `CAND-001` مع تصحيح `phone_number_e164`/`registration_channel` (`NOT NULL` + مصفوفة التوافق), `last_activity_at_utc`, `registration_process_expires_at_utc`, فهارس `UNIQUE` لـ `provisioning_request_id`/`identity_user_id`, وإزالة `device_id DEFAULT ''` وفرض `CHECK (btrim(device_id) <> '')` |
 | 2 | `registration_operations` | `UserManagement` | **`Keep / Correct`** | يبقى أساس `IdempotencyKey` في `CAND-001`؛ **إسقاط الأعمدة الـ 3 للسر الأولي** (`GDB-01 #3`)؛ وتصحيح `NOT NULL` على حقول التوكن و`idempotency_expires_at_utc` (`DEF-003`) + `ON DELETE RESTRICT` |
 | 3 | `__EFMigrationsHistory` | `UserManagement` | **`Keep / Correct`** | بداية نظيفة بسلسلة ترحيلات `Greenfield` الخاصة بـ `UserManagementDbContext` فقط |
-| 4 | `user_profiles` | `UserManagement` | **`Refactor / Consolidate`** | نواة `V1` النقية (`id, user_id, full_name, account_type, created_at_utc, updated_at_utc`)؛ **إسقاط** الأعمدة الإرثية (`verification_status`, `verified_version`, `approved_at_utc`)، وعزل أعمدة `KYC` (`official_identity_*`) إلى ما بعد `V1` (`PO-GDB02-04`) |
+| 4 | `user_profiles` | `UserManagement` | **`Refactor / Consolidate`** | نواة `V1`: الأعمدة الأساسية الستة مع `is_identity_approved` كمصدر الحقيقة وفق `DEC-EVO-02.2`؛ **إسقاط** أعمدة Legacy (`verification_status`, `verified_version`, `approved_at_utc`) وعزل `official_identity_payload` و`official_identity_version`؛ ربط `approved_identity_snapshot_id` بكيان/لقطة الهوية دون حالة مكررة (`PO-GDB02-04`) |
 | 5 | `company_merchant_profiles` | `UserManagement` | **`Refactor / Consolidate`** | يُصمم بديله الموحد **`commercial_shipper_profiles`** الشامل للفردي والمنشأة القانونية (`IDENTITY-TAXONOMY-01`, `AD-046`) دون تقسيم ودون قيود نشاط (`AD-033..035`)؛ توقيت التفعيل في `PO-GDB02-01` |
 | 6 | `authorized_representatives` | `UserManagement` | **`Drop from Greenfield`** | لا يُنشأ بديل له؛ صاحب حساب `CommercialShipper` هو الممثل القانوني الوحيد، ويُمنع تفويض شخص آخر (`DEC-COM-001`) |
 | 7 | `user_profile_drafts` | `UserManagement` | **`Defer Post-V1`** | مؤجل لما بعد `CAND-001 V1` مع تفكيك إلزامي للمزج الرباعي إلى مسودات متخصصة (`DEF-024`) |
@@ -506,7 +507,7 @@
 
 ## 14. التصميم المفاهيمي المستهدف لمخطط `user_management` في `Greenfield`
 
-### 14.1 النواة التنفيذية المحددة لدورة `V1` (`CAND-001` — `4` جداول، أو `5` مع `terms_versions` عند الاعتماد)
+### 14.1 النواة التنفيذية المحددة لدورة `V1` (`CAND-001` — `5` جداول بعد اعتماد `terms_versions`)
 
 ```mermaid
 erDiagram
@@ -520,8 +521,9 @@ erDiagram
 |---:|---|---|
 | 1 | `user_management.registration_processes` | `registration_binding_id PK`, `provisioning_request_id UNIQUE`, `identity_user_id UNIQUE WHERE NOT NULL`, `account_type NOT NULL CHECK ('Shipper','Driver','TransportPartner')` + Trigger ثابت, `registration_channel NOT NULL CHECK` + قيد مصفوفة التوافق مع `account_type`, `device_id NOT NULL CHECK (btrim(device_id) <> '')`, `full_name NOT NULL`, `phone_number_e164 NOT NULL CHECK`, `status NOT NULL CHECK (10 statuses)`, `terms_accepted CHECK (=true)`, `terms_version`, `terms_accepted_at_utc`, `registration_process_expires_at_utc NOT NULL`, `last_activity_at_utc NOT NULL`, `retry_count CHECK (>=0)`, `next_retry_at_utc`, `last_error`, `created_at_utc`, `updated_at_utc` |
 | 2 | `user_management.registration_operations` | `idempotency_key PK`, `request_fingerprint`, `fingerprint_key_version`, `registration_binding_id FK RESTRICT`, `registration_access_token_hash NULL`, `encrypted_registration_access_token NULL`, `token_encryption_key_version NULL`, `registration_access_token_expires_at_utc NULL`, `encrypted_verification_proof NULL`, `proof_encryption_key_version NULL`, `verification_proof_expires_at_utc NULL`, `idempotency_expires_at_utc NULL`, `masked_phone_number`, `otp_expires_at_utc`, `resend_available_at_utc`, `otp_dispatch_succeeded` *(**دون** أعمدة `initial_device_secret_*` الثلاثة وفق قرار `GDB-01 #3`)* |
-| 3 | `user_management.user_profiles` | `id uuid PK`, `user_id uuid NOT NULL UNIQUE`, `full_name varchar(200) NOT NULL`, `account_type varchar(50) NOT NULL CHECK ('Shipper','Driver','TransportPartner')` + Trigger ثبات مع `SET search_path = pg_catalog`, `created_at_utc timestamptz NOT NULL`, `updated_at_utc timestamptz NOT NULL` *(نظيف تماماً من `profile_type`, ومن أعمدة Legacy `verification_status`/`verified_version`/`approved_at_utc`, ومن حشو `KYC` في `V1`)* |
-| 4 | `user_management.__EFMigrationsHistory` | سجل ترحيلات `UserManagementDbContext` في `Greenfield` فقط |
+| 3 | `user_management.user_profiles` | `id uuid PK`, `user_id uuid NOT NULL UNIQUE`, `full_name varchar(200) NOT NULL`, `account_type varchar(50) NOT NULL CHECK ('Shipper','Driver','TransportPartner')` + Trigger ثبات مع `SET search_path = pg_catalog`, `is_identity_approved boolean NOT NULL DEFAULT false`, `created_at_utc timestamptz NOT NULL`, `updated_at_utc timestamptz NOT NULL` *(دون `profile_type` أو أعمدة Legacy أو بيانات الهوية الرسمية التفصيلية؛ `is_identity_approved` هو مصدر الحقيقة وفق `DEC-EVO-02.2`)* |
+| 4 | `user_management.terms_versions` | سجل إصدارات الشروط ونصوصها وحالة تفعيلها واعتمادها؛ لا يُفعل `2026.1` قبل اعتماد نصه قانونياً وفق `DCL-C1-01`. تفاصيل الأعمدة والقيود تُحسم في GDB-09. |
+| 5 | `user_management.__EFMigrationsHistory` | سجل ترحيلات `UserManagementDbContext` في `Greenfield` فقط |
 
 ### 14.2 ملحق التوسع التجاري الموحد (`CommercialShipper` — جاهز كمخطط معماري معتمد الحدود)
 - يضاف فقط عند تفعيل ميزة `CommercialShipper` بترحيل مستقل لاحقاً وفق اعتماد المالك في `PO-GDB02-01`:
@@ -559,7 +561,9 @@ erDiagram
 
 ## 16. القرارات المفتوحة لاعتماد مالك المنتج *(Proposed / Needs Owner Approval)*
 
-> **الالتزام بالمنهجية:** جميع القرارات المحسومة (`PrimaryIntent`, `CommercialShipper`, `AD-046`, `Driver`, `TransportPartner`, `GDB-01 #3`) ثابتة ولا يُعاد فتحها. حُسمت قرارات `PO-GDB02-01` و`PO-GDB02-02` و`PO-GDB02-03` بموافقة مالك المنتج؛ وتبقى `PO-GDB02-04` و`PO-GDB02-05` فقط بحاجة إلى حسم صريح.
+> **تحديث حالة PO-GDB02-04:** أُغلق بقرار مالك المنتج بتاريخ `2026-12-11`؛ وتبقى `PO-GDB02-05` وحدها مفتوحة.
+
+> **الالتزام بالمنهجية:** جميع القرارات المحسومة (`PrimaryIntent`, `CommercialShipper`, `AD-046`, `Driver`, `TransportPartner`, `GDB-01 #3`) ثابتة ولا يُعاد فتحها. حُسمت قرارات `PO-GDB02-01` إلى `PO-GDB02-04` بموافقة مالك المنتج؛ وتبقى `PO-GDB02-05` فقط بحاجة إلى حسم صريح.
 
 **`PO-GDB02-02` — Owner Approved / Closed:** لا يُضاف `previous_registration_binding_id` أو `Self-FK` أو فهرس في `V1`. عند تغيير الرقم تُغلق محاولة `PendingVerification` السابقة كـ `Cancelled` مع توثيق السبب في `last_error`، وتُنشأ عملية جديدة بمعرف ربط مستقل؛ ويُدرج `PreviousRegistrationBindingId` برمجياً في بصمة `Idempotency-Key`. هذا تنفيذ للقرار السابق في `CAND-001/G3-04`، وليس قراراً جديداً بتغيير التدفق.
 
@@ -568,7 +572,7 @@ erDiagram
 | **`PO-GDB02-01`** | **حُسم — توقيت إنشاء `CommercialShipper` ومنع الممثل المفوض (`DEC-COM-001`):** صاحب الحساب نفسه هو الممثل القانوني الوحيد، ولا يُنشأ جدول ممثلين. | **اعتماد المالك:** تأجيل إنشاء `commercial_shipper_profiles` و`commercial_shipper_drafts` إلى ترحيل ميزة `CommercialShipper` المستقل بعد `V1`؛ وإسقاط `commercial_shipper_representatives` نهائياً، وتصنيف `authorized_representatives` التاريخي ضمن `Drop from Greenfield`. | **`Owner Approved`** — لا يعاد فتح هذا القرار في GDB-02. |
 
 | **`PO-GDB02-03`** | **حُسم — نوع `idempotency_key` (`DEF-003`) وقيمة `device_id` لقناتي الويب (`DEF-007`).** | **اعتماد المالك:** (أ) إلزام جميع عملاء التسجيل الأربعة بتوليد `UUIDv4` وإرساله في ترويسة `Idempotency-Key`، وتخزينه في `registration_operations.idempotency_key` بنوع PostgreSQL `uuid` كمفتاح أساسي فريد؛ مع إبقاء `request_fingerprint` مستقلة. (ب) إزالة `DEFAULT ''` من `registration_processes.device_id`، وإلزام القيمة غير الفارغة لجميع طلبات التسجيل؛ وفي `ShipperWeb` و`PartnerWeb` تكون معرّف تثبيت متصفح ثابتاً عبر دورة التسجيل وإعادات المحاولة، وليس MAC أو بصمة عتاد. | **Owner Approved / Closed.** تفاصيل صيغة `DeviceId` وتطبيعها وتكاملها مع `Identity` والتحقق عند إنشاء الجهاز الموثوق واسترداد السر الأولي تُراجع في `GDB-06` دون إعادة فتح قرار الإلزام أو ملكية السر. |
-| **`PO-GDB02-04`** | **عزل أعمدة `KYC` عن `user_profiles` (`DEF-018`) وتمثيل الشروط والأحكام (`DEF-017`):** | **أ (`KYC`):** إزالة أعمدة `Legacy` (`verification_status`, `verified_version`, `approved_at_utc`) **وأيضاً** عزل `official_identity_*` / `is_identity_approved` إلى كيان `KYC` لاحق لتبقى `user_profiles` نقية لـ `CAND-001 V1`، مقابل إبقاء أعمدة `is_identity_approved` داخل `user_profiles` فارغة مؤقتاً.<br>**ب (`Terms`):** إنشاء جدول `terms_versions` (غير مفعل حتى اعتماد نص `2026.1` قانونياً وفق `DCL-C1-01`) مقابل الاكتفاء بإعدادات التطبيق كما هي. | **الخيار الأول في (أ):** عزل أعمدة `KYC` عن `user_profiles` في `V1` لمنع تلوث النموذج ببيانات لا يكتبها أي مسار `V1`؛ وإضافة `terms_versions` (`الخيار الأول في ب`) ليكون `Backend` مصدر حقيقة قابل للتدقيق عند اعتماد النص القانوني من المالك. |
+| **`PO-GDB02-04` — Owner Approved / Closed (2026-12-11):** يبقى `is_identity_approved` في `user_profiles` وفق `DEC-EVO-02.2`؛ تُعزل بيانات الهوية الرسمية التفصيلية (`official_identity_payload`, `official_identity_version`) إلى كيان الهوية الشخصية؛ ويرتبط `approved_identity_snapshot_id` بلقطة الهوية المعتمدة دون حالة مكررة. تُسقط أعمدة Legacy الثلاثة. يُنشأ `user_management.terms_versions` ويكون Backend مصدر الحقيقة، مع منع تفعيل `2026.1` قبل اعتماد النص قانونياً وفق `DCL-C1-01`. التفاصيل الفيزيائية للعلاقة والجدول تُستكمل في GDB-08/09. | **Owner Approved / Closed.** |
 | **`PO-GDB02-05`** | **اعتماد قائمة الإسقاط والتأجيل الكاملة لبقية جداول `user_management` (`27` جدولاً):** | الموافقة الصريحة على إسقاط الجداول الـ `10` المكررة/الملغاة (`individual_merchant_profiles`, `authorized_representatives`, `commercial_activity_catalog`, `merchant_selected_activities`, `driver_license_drafts`, `verification_documents`, `transport_office_*` الأربع) وتأجيل الجداول الـ `18` الخاصة بـ `KYC`/`Driver`/`TransportPartner`/الوثائق لما بعد `V1`. | التوصية بالاعتماد لحماية بساطة `Greenfield V1` وعدم تكرار أخطاء الماضي عند فتح كل ميزة تالية. |
 
 ---
@@ -661,3 +665,18 @@ erDiagram
 - الإجمالي يظل `33` جدولاً.
 
 **حدود التنفيذ:** اعتماد وظيفي وتصميمي فقط؛ لا يتضمن DDL أو EF Entities أو Migrations أو تعديلاً لقاعدة البيانات أو كود التنفيذ.
+
+
+## ملحق اعتماد مالك المنتج — `PO-GDB02-04` (2026-12-11)
+
+**الحالة: `Owner Approved / Closed — Design Decision`**
+
+1. إسقاط `verification_status`, `verified_version`, `approved_at_utc` من تصميم Greenfield بوصفها أعمدة Legacy غير موثوقة.
+2. إبقاء `is_identity_approved` داخل `user_management.user_profiles` باعتباره مصدر الحقيقة الوحيد لاعتماد الهوية الشخصية وفق `DEC-EVO-02.2`؛ ويسري دون إنشاء حالة مكررة أو خلطه باعتماد الرخصة أو المنشأة أو الأهلية المهنية.
+3. عزل `official_identity_payload` و`official_identity_version` عن `user_profiles` إلى كيان الهوية الشخصية عند تصميم/تفعيل KYC.
+4. ربط `approved_identity_snapshot_id` بلقطة الهوية المعتمدة؛ يُحسم شكل FK/العلاقة الفيزيائية في GDB-08/09 مع الحفاظ على حدود المخططات وعدم إنشاء حالة اعتماد ثانية.
+5. إنشاء `user_management.terms_versions` ليكون Backend مصدر الحقيقة المركزي لإصدارات الشروط ونصوصها وحالة تفعيلها. يحتفظ `registration_processes` ببيانات موافقة المستخدم وإصدارها ووقتها.
+6. اعتماد `2026.1` كمعرف الإصدار الأول لا يعني تفعيله؛ لا يُسمح ببدء التسجيل بهذا الإصدار قبل اعتماد نصه القانوني من مالك المنتج وفق `DCL-C1-01`، ولا يجوز توفير نص افتراضي أو غير معتمد.
+7. هذا اعتماد تصميمي فقط؛ لا ينفذ DDL أو EF Entities أو Migrations أو أي تغيير في قاعدة البيانات قبل بوابة التنفيذ المعتمدة في GDB-12.
+
+**الأثر على CAND-001:** يجب أن يطابق تصميم `user_profiles` وقراءة الشروط عقد هذا القرار؛ وتُحدّث وثيقة الميزة لتوثيق عدم التعارض.
