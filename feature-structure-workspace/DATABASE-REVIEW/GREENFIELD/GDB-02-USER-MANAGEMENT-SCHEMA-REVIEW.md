@@ -23,7 +23,7 @@
    - **إصلاح `registration_operations` (`DEF-003`):** رفع تعارض `NOT NULL` عن حقول `registration_access_token_*` (للسماح بمسح بيانات الوصول عند الحالات النهائية والاستبدال) وعن `idempotency_expires_at_utc` (حتى لا تنتهي صلاحية عملية `RetryPending` غير النهائية)، وتدقيق صيغة `idempotency_key`.
    - **تطهير `user_profiles` (`DEF-018`, `DEC-EVO-02.4`):** إبقاء `profile_type` محذوفاً (`DEC-EVO-01.1`)، إسقاط الأعمدة الإرثية غير الموثوقة (`verification_status`, `verified_version`, `approved_at_utc`)، وعزل أعمدة الـ `KYC` (`official_identity_*`, `approved_identity_snapshot_id`, `is_identity_approved`) عن نواة `V1`.
 3. **التصميم الموحد لـ `CommercialShipper` وحماية حدود `Driver` و`TransportPartner`:**
-   - تصميم نموذج `CommercialShipper` موحد يحفظ بيانات الشخص الطبيعي والمنشأة القانونية والممثل الواحد (`V1`) دون إنشاء `IndividualCommercialProfile` أو `OrganizationProfile` تجاري منفصل، ومع إبقاء `UserProfile` المالك المالي الوحيد (`AD-046`).
+   - تصميم نموذج `CommercialShipper` موحد يحفظ بيانات صاحب الحساب والمنشأة القانونية، مع كون صاحب الحساب نفسه الممثل القانوني الوحيد دون إنشاء `IndividualCommercialProfile` أو `OrganizationProfile` تجاري منفصل، ومع إبقاء `UserProfile` المالك المالي الوحيد (`AD-046`).
    - رصد مخالفات صريحة في الجداول التاريخية لـ `Driver` (`DEC-EVO-03.5` بحفظ بيانات الرخصة المنظمة)، و`DocumentUploadOperations` / `VerificationRequests` (`UM-REVIEW-16` بوضع `LeaseOwner`/`LeaseExpiresAtUtc`)، و`VerificationRequests`/`Snapshots` (`AD-051` بفرض القيم الـ `12` القديمة بما يشابه `DEF-012`), وازدواجية `profile_documents` مقابل `verification_documents` (`UM-REVIEW-13`).
 
 ### ملخص التصنيف النهائي للجداول الـ `33`
@@ -31,10 +31,10 @@
 | التصنيف في `Greenfield` | عدد الجداول | ملخص التكوين |
 |---|---:|---|
 | **`Keep / Correct`** | **`3`** | `registration_processes`, `registration_operations`, `__EFMigrationsHistory` *(نواة التهيئة والتسجيل في `V1` مع تصحيح القيود وحذف سر الجهاز المكرر)* |
-| **`Refactor / Consolidate`** | **`3`** | `user_profiles` *(نواة `V1` منقاة)* + `company_merchant_profiles` و`authorized_representatives` *(مصممان كمرجعية معمارية لنموذج `CommercialShipper` الموحد؛ توقيت التفعيل معروض لقرار المالك في `PO-GDB02-01`)* |
+| **`Refactor / Consolidate`** | **`2`** | `user_profiles` *(نواة `V1` منقاة)* + `company_merchant_profiles` فقط *(الأصل المفاهيمي لـ `commercial_shipper_profiles`؛ ويُسقط `authorized_representatives` وفق `DEC-COM-001`)* |
 | **`Defer Post-V1`** | **`18`** | `user_profile_drafts`, `individual_profiles`, `driver_profiles`, `transport_company_*` (`7` جداول تندمج في `TransportPartner` الموحد), `profile_documents`, `document_upload_operations`, `verification_snapshots`, `verification_snapshot_documents`, `verification_requests`, `company_legal_form_catalog`, `transport_license_issuing_authority_catalog`, `transport_license_authority_audit_logs` |
-| **`Drop from Greenfield`** | **`9`** | `individual_merchant_profiles`, `commercial_activity_catalog`, `merchant_selected_activities`, `driver_license_drafts`, `verification_documents`, ومجموعة الانقسام المكررة `transport_office_*` (`4` جداول تُدمج متطلباتها في `TransportPartner` الموحد) |
-| **المجموع الكلي** | **`33`** | **`3 + 3 + 18 + 9 = 33` جدولاً** |
+| **`Drop from Greenfield`** | **`10`** | `individual_merchant_profiles`, `authorized_representatives`, `commercial_activity_catalog`, `merchant_selected_activities`, `driver_license_drafts`, `verification_documents`, ومجموعة `transport_office_*` (`4` جداول) |
+| **المجموع الكلي** | **`33`** | **`3 + 2 + 18 + 10 = 33` جدولاً** |
 
 ---
 
@@ -196,11 +196,11 @@
   3. توحيد استخراج بيانات السجل التجاري والرخصة والغرفة التجارية عبر المراجعة الإدارية (`DEC-DOC-001`, `CONF-02`)، وإبقاء `UserProfile` المالك المالي الوحيد (`AD-046`).
   4. **ضابط نطاق `V1`:** لا يُنشأ تلقائياً أثناء تسجيل `CAND-001` (`DEC-EVO-01.3`)؛ وتُعرض مسألة تضمين جدوله الفيزيائي في أساس `Greenfield V1` أم تفعيله في ميزة `CommercialShipper` مباشرة لقرار المالك في `PO-GDB02-01`.
 
-#### 5.9 `user_management.authorized_representatives` ← **`Refactor / Consolidate`** *(المستهدف: `commercial_shipper_representatives`)*
+#### 5.9 `user_management.authorized_representatives` ← **`Drop from Greenfield`**
 - **الأعمدة (`22`):** `id (PK)`, `company_merchant_profile_id (FK CASCADE + UNIQUE)`, `full_name`, `identity_document_type`, `identity_document_number`, `representative_capacity`, `authorization_document_id`, `authorization_expiry_date`, `is_identity_approved`, `updated_at_utc`, `approved_identity_snapshot_id`, `approved_identity_version`, `document_number`, `issue_date`, `issuing_authority`, `representation_basis`, `representative_status`, `scope_of_powers`, `suspended_at_utc`, `suspended_by_admin_id`, `suspension_reason`, `validity_start_date`.
 - **الملاحظات (`DEF-010`, `DEF-029`):**
   1. يفرض فعلاً تمثيلاً واحداً نشطاً (`ix_authorized_representatives_company_id UNIQUE`)، وهو ما يتوافق مع قاعدة الممثل الواحد في `V1` (`AD-045`, `IDENTITY-TAXONOMY-01`, `UM-REVIEW §6.4 #1`) مع وجوب إعادة ربط الـ `FK` بـ `commercial_shipper_profiles` وتحويله إلى `ON DELETE RESTRICT`.
-  2. يحتوي تكراراً لأعمدة الوثيقة (`identity_document_number` و`document_number`, `issuing_authority`, `issue_date`) مع جدول `profile_documents` خلافاً لـ `DEC-DOC-001`؛ وتُنظف أدوار الوثائق في التصميم الموحد بحيث يُحفظ مستند التمثيل والهوية في `profile_documents` (`authorization_document_id`), ويُميز بين **صاحب الحساب نفسه** وممثل مفوض.
+  2. يحتوي تكراراً لأعمدة الوثيقة (`identity_document_number` و`document_number`, `issuing_authority`, `issue_date`) مع جدول `profile_documents` خلافاً لـ `DEC-DOC-001`؛ وتُنظف أدوار الوثائق في التصميم الموحد بحيث يُحفظ مستند التمثيل والهوية في `profile_documents` (`authorization_document_id`), ويُسقط مستند تفويض شخص آخر من متطلبات `CommercialShipper`؛ وتظل هوية صاحب الحساب ووثائق المنشأة/النشاط هي الأدلة ذات الصلة.
 
 #### 5.10 `user_management.commercial_activity_catalog` ← **`Drop from Greenfield`**
 - **الأعمدة (`9`, `0` صفوف):** `id`, `code (UNIQUE)`, `name_ar`, `name_en`, `category`, `is_eligible_for_merchant`, `is_active`, `created_at_utc`, `updated_at_utc`.
@@ -382,12 +382,12 @@
 2. **منع الازدواج الممنوع:** يُحظر إنشاء `IndividualCommercialProfile` أو `OrganizationProfile` كملف تجاري مستقل أو إعادة تقسيم `IndividualMerchant` و`CompanyMerchant` أو إضافة نوع رابع إلى `PrimaryIntent`.
 3. **تعارض `V1` مع `TransportPartner`:** لا يُفعّل الحساب نفسه قدرات `CommercialShipper` و`TransportPartner` معاً في `V1`.
 4. **الملكية المالية الوحيدة (`AD-046`):** المالك المالي هو **`UserProfile` لصاحب الحساب دائماً**، حتى لو كان النشاط التجاري منشأة مسجلة قانونياً؛ لا تملك المنشأة محفظة أو مستحقات منفصلة، وتُحفظ بياناتها القانونية لأغراض التعريف والتحقق والفوترة فقط.
-5. **الممثل القانوني الواحد في `V1` (`AD-045`):** يُسمح بتمثيل واحد نشط فقط: إما صاحب الحساب نفسه بصفة شخصية/مالك، أو ممثل مفوض واحد موثق الهوية ومستند التمثيل القانوني.
+5. **الممثل القانوني الوحيد (`DEC-COM-001`):** صاحب الحساب نفسه هو الممثل القانوني الوحيد لـ `CommercialShipper`. يُمنع منعاً باتاً إضافة أو تسجيل أو دعوة شخص آخر مفوض، ولا يُنشأ جدول ممثلين أو مستند تفويض لشخص آخر.
 6. **إزالة قيود النشاط الملغاة (`AD-033..035`):** لا يرتبط `CommercialShipper` بـ `commercial_activity_catalog` أو `merchant_selected_activities`.
 7. **جمع الوثائق دون نسخ يدوي (`DEC-CUST-001` #6/#8, `DEC-DOC-001`):** تُرفع وثائق النشاط (مثل السجل التجاري، رخصة مزاولة المهنة، وثيقة الغرفة التجارية، وعقد التأسيس/مستند التمثيل عند انطباقهما؛ مع اختيارية الرقم الضريبي عند التقديم)، وتستخرج الإدارة البيانات الرسمية عند الاعتماد.
 
 ### 8.2 الكيانات المفاهيمية البديلة الموحدة (`CommercialShipper` Target Model)
-بدلاً من الجداول الخمسة القديمة (`individual_merchant_profiles`, `company_merchant_profiles`, `authorized_representatives`, `commercial_activity_catalog`, `merchant_selected_activities`), يتكون التصميم الموحد من **كيانين أساسيين + مسودة واحدة عند التفعيل**:
+بدلاً من الجداول الخمسة القديمة (`individual_merchant_profiles`, `company_merchant_profiles`, `authorized_representatives`, `commercial_activity_catalog`, `merchant_selected_activities`)، يتكون التصميم الموحد من **كيان أساسي واحد + مسودة واحدة عند التفعيل**؛ ولا يوجد كيان ممثل مفوض:
 
 1. **`user_management.commercial_shipper_profiles`** *(بديل موحد لـ `individual_merchant_profiles` + `company_merchant_profiles`)*:
    - **الهوية والربط:** `user_profile_id (uuid PK REFERENCES user_management.user_profiles(id) ON DELETE RESTRICT)` — يضمن علاقة `1:1` مع حساب `Shipper` واحد دون كيان مالي مستقل. *(يُصاحب ذلك بقاء `financial_owner_user_profile_id` مفهوماً ثابتاً مساوياً لصاحب الحساب البشري `user_profile_id` دون محفظة منشأة).*
@@ -398,17 +398,10 @@
      - حالة الاعتماد التجاري المفصولة عن حالة الحساب البشري وعن الاعتماد الشخصي (`DEC-CUST-001 #2–3`): `commercial_status` (`NotSubmitted`/`Approved`/`Suspended` أو بوليان+إصدار مرتبط بلقطة `Administration`), `is_commercial_approved (bool NOT NULL DEFAULT false)`, `approved_commercial_snapshot_id (uuid NULL)`, `official_commercial_version (int NOT NULL DEFAULT 0)`, `approved_at_utc`, `created_at_utc`, `updated_at_utc`.
    - **الفهارس والقيود المقترحة:** فهرس غير فريد (أو فريد شرطي موثق بعد التحقق من جواز تعدد سجلات الأفراد/تجددها) على `commercial_registration_number WHERE commercial_registration_number IS NOT NULL`، وعدم فرض قيود تمنع قبول التاجر الفردي بدون `company_purpose`/`registered_capital`/`tax_number`.
 
-2. **`user_management.commercial_shipper_representatives`** *(بديل موحد ومنقح لـ `authorized_representatives`)*:
-   - يربط بـ `commercial_shipper_profile_id (uuid NOT NULL REFERENCES commercial_shipper_profiles(user_profile_id) ON DELETE RESTRICT)`.
-   - يفرض قاعدة الممثل الواحد في `V1` عبر فهرس فريد جزئي **`UNIQUE (commercial_shipper_profile_id) WHERE representative_status IN ('Pending', 'Approved', 'Active')`** (يمنع وجود ممثلين نشطين بالتوازي ويسمح بالاستبدال التاريخي الموثق!).
-   - يميز صراحةً بين:
-     - `representation_mode`: صاحب الحساب نفسه (`SelfOwner`) مقابل ممثل قانوني مفوض (`DelegatedRepresentative`).
-     - عند التفويض: `full_name`, `identity_document_type`, `identity_document_number`, `representation_basis`, `representative_capacity`, `scope_of_powers`, `authorization_document_id (FK -> profile_documents ON DELETE RESTRICT)`, `validity_start_date`, `authorization_expiry_date`, ومعلومات المراجعة الإدارية للحالة (`representative_status`, `approved_identity_snapshot_id`, `suspended_*`)، مع **إسقاط الأعمدة المكررة** (`document_number`, `issue_date`, `issuing_authority` الزائدة عن مستند التمثيل في `profile_documents`).
-
-3. **`user_management.commercial_shipper_drafts`** *(بديل مستقل لـ `user_profile_drafts.commercial_*`)*:
+2. **`user_management.commercial_shipper_drafts`** *(بديل مستقل لـ `user_profile_drafts.commercial_*`)*:
    - يفصل مسودة النشاط التجاري للشاحن عن مسودة الهوية الشخصية (`90d` تجميد) وعن مسودات `TransportPartner` (`UM-REVIEW-04`, `UM-REVIEW-16 §6.4 #6`).
 
-> **ملاحظة حوكمة `PO-GDB02-01`:** يتضمن التصميم أعلاه الهيكل الكامل لـ `CommercialShipper` المملوك لـ `Hamoola.UserManagement` وفق `BACKEND-REBUILD-03`؛ ويُرفع لمالك المنتج قرار توقيت إنشاء جداوله الفيزيائية في الترحيلات الأولية (`V1` مقابل ميزة `CommercialShipper` اللاحقة).
+> **ملاحظة حوكمة `PO-GDB02-01`: اعتمد المالك تأجيل إنشاء `commercial_shipper_profiles` إلى ترحيل ميزة `CommercialShipper` اللاحقة، مع إسقاط جدول الممثلين نهائياً (`DEC-COM-001`).
 
 ---
 
@@ -632,3 +625,36 @@ erDiagram
 
 **تنبيه الحالة:** هذا الملحق يحدّث أساس التصميم الوظيفي فقط؛ لا يعني إنشاء جداول أو تنفيذ DDL أو EF Entities أو Migrations أو تعديل قاعدة البيانات.
 
+
+
+---
+
+## ملحق اعتماد مالك المنتج — `PO-GDB02-01` و`DEC-COM-001`
+
+**الحالة:** `Owner Approved — Must Be Reflected in Greenfield Design`  
+**تاريخ الاعتماد:** `2026-12-11`.
+
+### القرار الأول: توقيت إنشاء ملف CommercialShipper
+
+1. لا يُنشأ جدول `commercial_shipper_profiles` ضمن الترحيل الأساسي لـ `Greenfield V1`.
+2. يُنشأ عند تفعيل ميزة `CommercialShipper` بترحيل مستقل خاص بها.
+3. يبقى التصميم المفاهيمي الموحد مرجعاً للميزة، ولا يعاد فتح قرار عدم إنشاء `IndividualCommercialProfile` أو `OrganizationProfile` تجاري مستقل.
+4. هذا التأجيل لا يعني إسقاط ميزة `CommercialShipper`؛ بل يحدد توقيت إنشاء بنيتها الفيزيائية فقط.
+
+### القرار الثاني: الممثل القانوني ومنع التفويض
+
+1. صاحب حساب `CommercialShipper` نفسه هو الممثل القانوني الوحيد للمنشأة/النشاط أمام حمولة.
+2. يُمنع منعاً باتاً إضافة أو تسجيل أو دعوة أي شخص آخر بصفة ممثل مفوض.
+3. يُسقط `commercial_shipper_representatives` من التصميم المستهدف، ويُصنف الجدول التاريخي `authorized_representatives` ضمن `Drop from Greenfield`.
+4. لا تُنشأ واجهات أو APIs أو علاقات أو صلاحيات أو مستندات تفويض لشخص آخر في مسار `CommercialShipper`.
+5. تستخدم هوية صاحب الحساب المعتمدة، وتُحفظ وثائق المنشأة والنشاط لإثبات الكيان وارتباطه بصاحب الحساب.
+6. يبقى `UserProfile` لصاحب الحساب المالك المالي الوحيد وفق `AD-046`.
+
+### أثر القرار على تصنيف الجداول
+
+- `Refactor / Consolidate = 2`: `user_profiles` و`company_merchant_profiles` كمصدر مفاهيمي لـ `commercial_shipper_profiles`.
+- `Drop from Greenfield = 10`: يضاف `authorized_representatives` إلى الجداول المسقطة.
+- تبقى الأعداد الأخرى: `Keep / Correct = 3` و`Defer Post-V1 = 18`.
+- الإجمالي يظل `33` جدولاً.
+
+**حدود التنفيذ:** اعتماد وظيفي وتصميمي فقط؛ لا يتضمن DDL أو EF Entities أو Migrations أو تعديلاً لقاعدة البيانات أو كود التنفيذ.
