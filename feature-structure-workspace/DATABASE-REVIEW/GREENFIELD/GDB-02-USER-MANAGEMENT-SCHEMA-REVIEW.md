@@ -384,7 +384,7 @@
 4. **الملكية المالية الوحيدة (`AD-046`):** المالك المالي هو **`UserProfile` لصاحب الحساب دائماً**، حتى لو كان النشاط التجاري منشأة مسجلة قانونياً؛ لا تملك المنشأة محفظة أو مستحقات منفصلة، وتُحفظ بياناتها القانونية لأغراض التعريف والتحقق والفوترة فقط.
 5. **الممثل القانوني الوحيد (`DEC-COM-001`):** صاحب الحساب نفسه هو الممثل القانوني الوحيد لـ `CommercialShipper`. يُمنع منعاً باتاً إضافة أو تسجيل أو دعوة شخص آخر مفوض، ولا يُنشأ جدول ممثلين أو مستند تفويض لشخص آخر.
 6. **إزالة قيود النشاط الملغاة (`AD-033..035`):** لا يرتبط `CommercialShipper` بـ `commercial_activity_catalog` أو `merchant_selected_activities`.
-7. **جمع الوثائق دون نسخ يدوي (`DEC-CUST-001` #6/#8, `DEC-DOC-001`):** تُرفع وثائق النشاط (مثل السجل التجاري، رخصة مزاولة المهنة، وثيقة الغرفة التجارية، وعقد التأسيس/مستند التمثيل عند انطباقهما؛ مع اختيارية الرقم الضريبي عند التقديم)، وتستخرج الإدارة البيانات الرسمية عند الاعتماد.
+7. **جمع الوثائق دون نسخ يدوي (`DEC-CUST-001` #6/#8, `DEC-DOC-001`):** تُرفع وثائق النشاط (مثل السجل التجاري، رخصة مزاولة المهنة، وثيقة الغرفة التجارية، وعقد التأسيس عند انطباقه؛ مع اختيارية الرقم الضريبي عند التقديم)، وتستخرج الإدارة البيانات الرسمية عند الاعتماد.
 
 ### 8.2 الكيانات المفاهيمية البديلة الموحدة (`CommercialShipper` Target Model)
 بدلاً من الجداول الخمسة القديمة (`individual_merchant_profiles`, `company_merchant_profiles`, `authorized_representatives`, `commercial_activity_catalog`, `merchant_selected_activities`)، يتكون التصميم الموحد من **كيان أساسي واحد + مسودة واحدة عند التفعيل**؛ ولا يوجد كيان ممثل مفوض:
@@ -470,7 +470,7 @@
 | 3 | `__EFMigrationsHistory` | `UserManagement` | **`Keep / Correct`** | بداية نظيفة بسلسلة ترحيلات `Greenfield` الخاصة بـ `UserManagementDbContext` فقط |
 | 4 | `user_profiles` | `UserManagement` | **`Refactor / Consolidate`** | نواة `V1` النقية (`id, user_id, full_name, account_type, created_at_utc, updated_at_utc`)؛ **إسقاط** الأعمدة الإرثية (`verification_status`, `verified_version`, `approved_at_utc`)، وعزل أعمدة `KYC` (`official_identity_*`) إلى ما بعد `V1` (`PO-GDB02-04`) |
 | 5 | `company_merchant_profiles` | `UserManagement` | **`Refactor / Consolidate`** | يُصمم بديله الموحد **`commercial_shipper_profiles`** الشامل للفردي والمنشأة القانونية (`IDENTITY-TAXONOMY-01`, `AD-046`) دون تقسيم ودون قيود نشاط (`AD-033..035`)؛ توقيت التفعيل في `PO-GDB02-01` |
-| 6 | `authorized_representatives` | `UserManagement` | **`Refactor / Consolidate`** | يُصمم بديله المنقح **`commercial_shipper_representatives`** مرتبطاً بـ `commercial_shipper_profiles` بممثل واحد نشط في `V1` و`ON DELETE RESTRICT` وإزالة تكرار حقول الوثائق (`DEC-DOC-001`) |
+| 6 | `authorized_representatives` | `UserManagement` | **`Drop from Greenfield`** | لا يُنشأ بديل له؛ صاحب حساب `CommercialShipper` هو الممثل القانوني الوحيد، ويُمنع تفويض شخص آخر (`DEC-COM-001`) |
 | 7 | `user_profile_drafts` | `UserManagement` | **`Defer Post-V1`** | مؤجل لما بعد `CAND-001 V1` مع تفكيك إلزامي للمزج الرباعي إلى مسودات متخصصة (`DEF-024`) |
 | 8 | `individual_profiles` | `UserManagement` | **`Defer Post-V1`** | خاص بمخرجات `KYC` (`CAND-005`) مع معالجة التكرار مع `official_identity_payload` |
 | 9 | `driver_profiles` | `Driver` *(خارج V1)* | **`Defer Post-V1`** | محذوف مشروعه في `BACKEND-REBUILD-03`؛ ويتطلب قبل التفعيل حذف حقول الرخصة النصية/التاريخية لمخالفة `DEC-EVO-03.5` (`DEF-023`) وإضافة `WorkMode` |
@@ -499,7 +499,7 @@
 | 32 | `transport_office_activity_license_versions` | `TransportPartner` *(خارج V1)* | **`Drop from Greenfield`** | مسار الانقسام المكرر الملغى بـ `AD-044`؛ `issuing_authority_id` و`submitted_against_foundation_version` يُدمجان في `transport_partner_license_versions` |
 | 33 | `transport_office_license_drafts` | `TransportPartner` *(خارج V1)* | **`Drop from Greenfield`** | مسار الانقسام المكرر الملغى بـ `AD-044` |
 
-*(تدقيق المجموع: `Keep / Correct = 3` (`#1..#3`), `Refactor / Consolidate = 3` (`#4..#6`), `Defer Post-V1 = 18` (`#7..#24`), `Drop from Greenfield = 9` (`#25..#33`) ← المجموع **`33` جدولاً**.)*
+*(تدقيق المجموع بعد اعتماد `DEC-COM-001`: `Keep / Correct = 3` (`#1..#3`), `Refactor / Consolidate = 2` (`#4..#5`), `Defer Post-V1 = 18` (`#7..#24`), `Drop from Greenfield = 10` (يشمل `authorized_representatives` مع الجداول `#25..#33`) ← المجموع **`33` جدولاً**.)*
 
 ---
 
@@ -523,9 +523,9 @@ erDiagram
 | 4 | `user_management.__EFMigrationsHistory` | سجل ترحيلات `UserManagementDbContext` في `Greenfield` فقط |
 
 ### 14.2 ملحق التوسع التجاري الموحد (`CommercialShipper` — جاهز كمخطط معماري معتمد الحدود)
-- يضاف فقط عند تفعيل ميزة `CommercialShipper` (أو في `V1` إذا اختار المالك الخيار `أ` في `PO-GDB02-01`):
-  - `user_management.commercial_shipper_profiles` (`user_profile_id PK/FK RESTRICT` — المالك المالي يظل `user_profiles` وفق `AD-046`)
-  - `user_management.commercial_shipper_representatives` (`id PK`, `commercial_shipper_profile_id FK RESTRICT` + `UNIQUE WHERE active`)
+- يضاف فقط عند تفعيل ميزة `CommercialShipper` بترحيل مستقل لاحقاً وفق اعتماد المالك في `PO-GDB02-01`:
+  - `user_management.commercial_shipper_profiles` (`user_profile_id PK/FK RESTRICT` — المالك المالي يظل `user_profiles` وفق `AD-046`).
+  - **لا يوجد جدول `commercial_shipper_representatives`**؛ صاحب الحساب نفسه هو الممثل القانوني الوحيد وفق `DEC-COM-001`.
   - `user_management.commercial_shipper_drafts` + التكامل مع `profile_documents` و`company_legal_form_catalog` عند وصول مرحلة التوثيق.
 
 ---
@@ -551,7 +551,7 @@ erDiagram
 | **`DEF-026`** | `High` | `document_upload_operations`, `verification_requests` | وجود أعمدة `lease_owner`/`lease_expires_at_utc` و`ingestion_lease_owner`/`ingestion_lease_expires_at_utc` بالمخالفة الصريحة لـ `UM-REVIEW-16` (`ADM-07-03`: استخدام `SKIP LOCKED` فقط دون `Lease`) |
 | **`DEF-027`** | `High` | `profile_documents`, `verification_documents` | ازدواجية نظامي المستندات (`UM-REVIEW-13` / `INT-CONF-01`), وقصور فهرس `ux_profile_documents_user_profile_id_document_type_active` عن دعم تعدد منشآت `TransportPartner` (`DEC-PRT-001 #4`), وغياب حد `15 MiB` في DB |
 | **`DEF-028`** | `Medium` | FKs / فهارس / Triggers / ACLs في `user_management` | `22` FK بوضع `ON DELETE CASCADE` (منها جميع الـ `13` إلى `user_profiles`), غياب `UNIQUE` على `registration_processes(provisioning_request_id)` و`(identity_user_id)`, فراغ `device_id DEFAULT ''`, غياب `SET search_path = pg_catalog` عن `3` دوال Trigger + عبارة `final-rejected` (`CONF-06`), وانعدام صلاحيات `app_runtime` |
-| **`DEF-029`** | `Medium` | `commercial_activity_catalog`, `merchant_selected_activities`, `authorized_representatives`, `individual_profiles` | بقاء جدولي الأنشطة التجارية الملغيين بـ `AD-033..035`؛ وتكرار حقول الوثائق في `authorized_representatives` خلافاً لـ `DEC-DOC-001`؛ وتكرار `individual_profiles` مع `official_identity_payload` |
+| **`DEF-029`** | `Medium` | `commercial_activity_catalog`, `merchant_selected_activities`, `authorized_representatives`, `individual_profiles` | بقاء جدولي الأنشطة التجارية الملغيين بـ `AD-033..035`؛ وجدول `authorized_representatives` التاريخي المسقط وفق `DEC-COM-001`؛ وتكرار `individual_profiles` مع `official_identity_payload` |
 | **`DEF-030`** | `Medium` | `company_legal_form_catalog`, `transport_company_licenses`, `transport_company_profiles` | غياب مصفوفة أهلية الشكل القانوني بالنشاط (`UM-REVIEW-14`)، وغياب فترة السماح `14d` وتنبيهات `30d/7d` (`CONF-04`) وحوكمة التغييرات الجوهرية (`UM-REVIEW-11`) عن مسار تراخيص الشركات، واقتصار `transport_company_profiles` على منشأة واحدة (`DEC-PRT-001 #4`) |
 
 ---
@@ -562,11 +562,11 @@ erDiagram
 
 | # | المسألة والأدلة المتصلة | الخيارات الحقيقية والآثار المترتبة | التوصية الهندسية *(معروضة بصورة مستقلة غير ملزمة)* |
 |---|---|---|---|
-| **`PO-GDB02-01`** | **نطاق إنشاء جداول `CommercialShipper` الفيزيائية في الترحيل الأول لـ `Greenfield V1`:** هل تُنشأ جداول `commercial_shipper_profiles` و`commercial_shipper_representatives` الآن أم تقتصر نواة `V1` الفيزيائية على `CAND-001` (`registration_processes`, `registration_operations`, `user_profiles`) وتُضاف جداول `CommercialShipper` في ترحيل ميزة التاجر الموحد لاحقاً؟ | **أ:** الإدراج الفوري لجدولي `CommercialShipper` ضمن أساس `V1` (مع إبقائها فارغة أثناء التسجيل التزاماً بـ `DEC-EVO-01.3`).<br>**ب:** الاقتصار في `V1` على الجداول الـ `4` الأساسية لـ `CAND-001` واعتماد التصميم الموحد لـ `CommercialShipper` مرجعاً جاهزاً للتنفيذ في دورته، خاصة أنه يعتمد على `company_legal_form_catalog` و`profile_documents` و`VerificationRequest` المؤجلة عن `V1`. | **الخيار (ب):** يحافظ على اتساق دورة `CAND-001 / CAND-002 / FEAT-ADM-001` وتوصية [`FEATURE-CYCLE-IMPLEMENTATION-AND-FINAL-TESTS.md`](../../FEATURE-CYCLE-IMPLEMENTATION-AND-FINAL-TESTS.md) (دون جداول غير مستهلكة في الكود أو فروع ربط معلقة مع `profile_documents` المؤجل). |
+| **`PO-GDB02-01`** | **حُسم — توقيت إنشاء `CommercialShipper` ومنع الممثل المفوض (`DEC-COM-001`):** صاحب الحساب نفسه هو الممثل القانوني الوحيد، ولا يُنشأ جدول ممثلين. | **اعتماد المالك:** تأجيل إنشاء `commercial_shipper_profiles` و`commercial_shipper_drafts` إلى ترحيل ميزة `CommercialShipper` المستقل بعد `V1`؛ وإسقاط `commercial_shipper_representatives` نهائياً، وتصنيف `authorized_representatives` التاريخي ضمن `Drop from Greenfield`. | **`Owner Approved`** — لا يعاد فتح هذا القرار في GDB-02. |
 | **`PO-GDB02-02`** | **تمثيل `previous_registration_binding_id` (`DEF-002`, `CAND-001 Q4.2`):** الحقل مفقود في `hamoola_dev` وسط اختلاف بين draft `CAND-001/DATABASE-DESIGN.md` (`G3-04` اكتفى بالبصمة و`last_error`) و`GDB-00 DEF-002`. | **أ:** إضافة عمود `previous_registration_binding_id uuid NULL` بمفتاح `Self-FK ON DELETE RESTRICT` وفهرس متسق في `registration_processes`.<br>**ب:** الإبقاء على مقترح `G3-04` بتسجيله في البصمة و`last_error` فقط دون عمود جدولي. | **الخيار (أ):** يوفر ربطاً علائقياً قابلاً للتدقيق والمطابقة البرمجية والمطالبة بالتحقق في اختبارات تبديل رقم الهاتف (`C1-*`) بتكلفة عمود Nullable واحد. |
 | **`PO-GDB02-03`** | **نوع `idempotency_key` (`DEF-003`) وقيمة `device_id` لقناتي الويب (`DEF-007`):** جدول `registration_operations` يفرض `uuid`، بينما ترويسة HTTP `Idempotency-Key` قد تختلف؛ و`registration_processes.device_id` تملك `DEFAULT ''`. | **أ:** بالنسبة لـ `idempotency_key`: تغيير نوعه إلى `varchar(128)` (مرن لجميع العملاء) مقابل الإلزام الصريح في عقد API بصيغة `UUIDv4` (`uuid`).<br>**ب:** بالنسبة لـ `device_id`: إزالة `DEFAULT ''`؛ فإما `NOT NULL CHECK (btrim(device_id) <> '')` (التزام بتوليد معرف تثبيت للمتصفح في `ShipperWeb`/`PartnerWeb`) أو السماح بـ `NULL` لقناتي الويب فقط (`Q5.3` مقابل `G2`). | يُوصى بـ `uuid` إذا التزمت جميع عميلات `Hamoola` بتوليد `UUIDv4` (أفضل فهرسة)، وبإلزام `CHECK (btrim(device_id) <> '')` بعد مراجعة تنسيقه مع `Identity` في `GDB-06`. |
 | **`PO-GDB02-04`** | **عزل أعمدة `KYC` عن `user_profiles` (`DEF-018`) وتمثيل الشروط والأحكام (`DEF-017`):** | **أ (`KYC`):** إزالة أعمدة `Legacy` (`verification_status`, `verified_version`, `approved_at_utc`) **وأيضاً** عزل `official_identity_*` / `is_identity_approved` إلى كيان `KYC` لاحق لتبقى `user_profiles` نقية لـ `CAND-001 V1`، مقابل إبقاء أعمدة `is_identity_approved` داخل `user_profiles` فارغة مؤقتاً.<br>**ب (`Terms`):** إنشاء جدول `terms_versions` (غير مفعل حتى اعتماد نص `2026.1` قانونياً وفق `DCL-C1-01`) مقابل الاكتفاء بإعدادات التطبيق كما هي. | **الخيار الأول في (أ):** عزل أعمدة `KYC` عن `user_profiles` في `V1` لمنع تلوث النموذج ببيانات لا يكتبها أي مسار `V1`؛ وإضافة `terms_versions` (`الخيار الأول في ب`) ليكون `Backend` مصدر حقيقة قابل للتدقيق عند اعتماد النص القانوني من المالك. |
-| **`PO-GDB02-05`** | **اعتماد قائمة الإسقاط والتأجيل الكاملة لبقية جداول `user_management` (`27` جدولاً):** | الموافقة الصريحة على إسقاط الجداول الـ `9` المكررة/الملغاة (`individual_merchant_profiles`, `commercial_activity_catalog`, `merchant_selected_activities`, `driver_license_drafts`, `verification_documents`, `transport_office_*` الأربع) وتأجيل الجداول الـ `18` الخاصة بـ `KYC`/`Driver`/`TransportPartner`/الوثائق لما بعد `V1`. | التوصية بالاعتماد لحماية بساطة `Greenfield V1` وعدم تكرار أخطاء الماضي عند فتح كل ميزة تالية. |
+| **`PO-GDB02-05`** | **اعتماد قائمة الإسقاط والتأجيل الكاملة لبقية جداول `user_management` (`27` جدولاً):** | الموافقة الصريحة على إسقاط الجداول الـ `10` المكررة/الملغاة (`individual_merchant_profiles`, `authorized_representatives`, `commercial_activity_catalog`, `merchant_selected_activities`, `driver_license_drafts`, `verification_documents`, `transport_office_*` الأربع) وتأجيل الجداول الـ `18` الخاصة بـ `KYC`/`Driver`/`TransportPartner`/الوثائق لما بعد `V1`. | التوصية بالاعتماد لحماية بساطة `Greenfield V1` وعدم تكرار أخطاء الماضي عند فتح كل ميزة تالية. |
 
 ---
 
