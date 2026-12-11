@@ -363,3 +363,26 @@
 - **الوضع الحالي (`As-Is`) مقابل المستهدف (`To-Be`) والـ Migrations المستقبلية:**
   - **البند 6 (`IndividualCommercialProfile`):** *الوضع الحالي:* `CommercialMerchantDraftService` يشترط حقول النشاط الملغاة (`AD-033..035`). *المستهدف:* إزالة الاشتراط برمجياً مع بقاء الأعمدة التاريخية، وتطبيق الوثائق الثلاث (`DEC-CUST-001` #6) ومنع النسخ اليدوي (`DEC-DOC-001`) وفحص `DraftStatus` في `UM-REVIEW-04` (لا Migration حذف؛ مواءمة في البند 6).
   - **البندان 7 و8 (`OrganizationProfile` و`TransportPartnerProfile`):** *الوضع الحالي:* مساران منفصلان (`transport_office_*` و`transport_company_*`)، و`verification_documents` (`10 MiB` + `Presigned URL`) في شركة النقل، و`SharedTransaction` و`LeaseToken` في `Administration`. *المستهدف:* توحيدهما تحت `OrganizationProfile` + `TransportPartnerProfile` في `TransportResources` عبر البوابتين (`UM-REVIEW-07`)، وتعدد الأنشطة (`UM-REVIEW-08`)، ودورة `Authorization`/`LicenseVersion` مع تنبيهات `30d/7d` وفترة السماح `14d` (`UM-REVIEW-09`)، وكتالوج الجهات (`UM-REVIEW-10`)، وحوكمة التغيير الجوهري (`UM-REVIEW-11`)، والأشكال القانونية (`UM-REVIEW-14`)، والنطاق الجغرافي (`UM-REVIEW-15`)، وتوحيد التخزين في `profile_documents` (`15 MiB` + `/stream` — `UM-REVIEW-13`)، وإزالة `SharedTransaction` و`Lease` (`UM-REVIEW-16`) ضمن الـ Migrations المستقبلية للبنود 7–9.
+
+
+## اعتماد مالك المنتج — `PO-GDB02-04` (2026-12-11)
+
+**الحالة:** `Owner Approved / Closed — Design Decision`  
+**النطاق:** Greenfield `user_management`، موضع حالة اعتماد الهوية الشخصية، ومرجعية الشروط والأحكام.
+
+### القرار المعتمد
+
+1. **أعمدة Legacy:** إسقاط `user_profiles.verification_status`, `verified_version`, و`approved_at_utc` من تصميم Greenfield؛ فهي غير موثوقة ولا تمثل مصدراً عاماً لحالات الاعتماد.
+2. **حالة اعتماد الهوية:** الإبقاء على `user_profiles.is_identity_approved` باعتباره مصدر الحقيقة الوحيد لاعتماد الهوية الشخصية، تنفيذاً واستمراراً لـ `DEC-EVO-02.2`. لا تُنشأ حالة بديلة أو مكررة، ولا يُفسر هذا الحقل على أنه اعتماد للرخصة أو المنشأة أو الأهلية المهنية.
+3. **بيانات الهوية الرسمية:** عزل `official_identity_payload` و`official_identity_version` عن `user_profiles` إلى كيان الهوية الشخصية عند تصميم/تفعيل KYC.
+4. **لقطة الهوية:** يرتبط `approved_identity_snapshot_id` بلقطة الهوية المعتمدة. يُحسم شكل العلاقة الفيزيائية في GDB-08/09 مع الحفاظ على حدود المخططات وعدم تكرار حالة الاعتماد.
+5. **الشروط والأحكام:** إنشاء `user_management.terms_versions` ليكون Backend مصدر الحقيقة المركزي لإصدارات الشروط ونصوصها وحالة تفعيلها. يستمر `registration_processes` في حفظ موافقة المستخدم الصريحة وإصدارها ووقت الموافقة.
+6. **شرط التفعيل القانوني:** `2026.1` هو معرف الإصدار الأول، لكنه لا يصبح فعالاً ولا يسمح ببدء التسجيل به قبل اعتماد نص الشروط نفسه من مالك المنتج وفق `DCL-C1-01`. يُمنع النص الافتراضي أو غير المعتمد.
+7. **حدود التنفيذ:** هذا قرار تصميمي وتوثيقي؛ لا DDL أو EF Entities أو Migrations أو تعديل لقاعدة البيانات قبل اكتمال بوابات مراجعة Greenfield واعتماد GDB-12.
+
+### التوافق مع القرارات السابقة
+
+- يثبت هذا القرار استمرار `DEC-EVO-02.2` ولا يلغيه أو يغير ملكية `IsIdentityApproved`.
+- تبقى `DEC-EVO-02.4.C1..C3` مرجع إسقاط أعمدة Legacy الثلاثة.
+- ينفذ `DCL-C1-01` بإضافة جدول مرجعي مركزي، مع إبقاء شرط اعتماد النص القانوني قبل التفعيل.
+- تُحدّث وثيقة `CAND-001` و`GDB-02` لتتطابقا مع هذا القرار؛ وعند أي تعارض تكون هذه الموافقة الصريحة الأحدث هي المرجع الحاكم في نطاقها.
