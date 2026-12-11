@@ -116,7 +116,7 @@
   - إعادة استخدام مسار المعاينة المحمي الموجود (`GET /api/user-management/documents/{documentId}` أو المسار الموحد `/stream` وفق `UM-REVIEW-13`) دون إضافة `PUT` أو `stream` مكررين بلا حاجة.
   - فحص `DraftStatus` في Backend عند كل تعديل أو رفع أو حذف لمنع التعديل في الحالات: `Submitted`, `UnderReview`, `Frozen`, `Approved`.
 - **معايير القبول:**
-  - `UM-REVIEW-04-AC-01`: نجاح الرفع والاستبدال في الحالات المسموح بها (`Draft`, `ActionRequired`).
+  - `UM-REVIEW-04-AC-01`: نجاح الرفع والاستبدال قبل الإرسال في حالة `Draft` فقط. بعد إرسال الطلب وقبوله للمراجعة، لا يسمح للمستخدم بالتعديل أو الرفع حتى تسجل الإدارة قرار رفض صريحاً يفتح إعادة التقديم، أو يكون المستخدم معتمداً ويبدأ مسار تحديث مستقل وفق `DEC-DOC-002`.
   - `UM-REVIEW-04-AC-02`: نجاح الحذف باستخدام `expectedEditVersion` ورفض الإصدار القديم (`409`) دون فقدان بيانات.
   - `UM-REVIEW-04-AC-03`: رفض التعديل والرفع والحذف في الحالات المقفلة (`Submitted`, `UnderReview`, `Frozen`, `Approved`).
   - `UM-REVIEW-04-AC-04`: منع الوصول لمستندات مستخدم آخر (`IDOR`) وعدم خلط اعتماد الهوية الشخصية بمنع حذف مستند تجاري قيد المسودة.
@@ -289,3 +289,22 @@
 | `transport-office-verification-design.md` | بوابتا `Gate 1/2`، نشاطا المكتب/الوكالة (`UM-REVIEW-08`)، كتالوج الجهات (`UM-REVIEW-10`)، حوكمة تغييرات المنشأة (`UM-REVIEW-11`)، الأشكال القانونية (`UM-REVIEW-14`)، وحسم `TaxCard` و`DEC-DOC-001` (`CONF-01`, `CONF-03`, `CONF-04`) | `Tech Spec` (§3, §5, §6, §7, §8) + `Baseline` (`DEC-UM-001`) + `database-evolution` | `Fully Transferred` |
 | `transport-office-verification-implementation-plan.md` | ترتيب الـ Migrations وتوصيات QA (`Class B`) وربطها بخارطة الطريق | `Tech Spec` (§8) + `database-evolution-dependency-register.md` | `Fully Transferred` |
 | `user-management-module-reference.md` | جرد الـ `As-Is` للكيانات، الـ Endpoints، العمال الخلفيين، الهجرات، والتحذيرات الميدانية | `Tech Spec` (§9 `As-Is Baseline Appendix`) + [../database/../database/database-schema-inventory-as-is.md](../database/database-schema-inventory-as-is.md) | `As-Is Baseline Preserved` |
+
+
+---
+
+## ملحق مواءمة مع القرار `DEC-DOC-002` — قفل المستندات وتحديثها بعد الاعتماد
+
+**الحالة:** `Approved — Implementation Pending`  
+**المرجع الحاكم:** [`identity-profile-and-document-decisions.md`](identity-profile-and-document-decisions.md#dec-doc-002).
+
+يُقرأ `UM-REVIEW-04` بعد اعتماد `DEC-DOC-002` وفق الضوابط التالية:
+
+1. صلاحية الرفع والاستبدال والحذف في `Draft` تخص مرحلة تجهيز المستند قبل إرسال طلب المراجعة فقط.
+2. تُلغى أي قراءة تسمح للمستخدم بالتعديل في `ActionRequired` لمجرد كونها حالة مسودة/استكمال عامة؛ لا تفتح صلاحية المستخدم إلا بعد قرار إداري صريح بالرفض يتيح إعادة التقديم، ويكون نطاق إعادة الرفع هو المستندات/البيانات المطلوب تصحيحها.
+3. بعد الإرسال الناجح، تكون حالات `Submitted` و`UnderReview` وأي حالة انتظار قرار إداري حالات قفل كامل للمستخدم. وتظهر له الرسالة: «تم إرسال طلبك سابقاً، وطلبك قيد المراجعة لدى الإدارة».
+4. لا يُعامل `Approved` على أنه حالة مسودة قابلة للتعديل المباشر؛ بل يفتح للمستخدم شاشة عرض المستندات المعتمدة وإجراءات تحديث منفصلة على مستوى كل مستند، مع حفظ الإصدارات السابقة وإخضاع الإصدار الجديد للمراجعة الإدارية.
+5. إذا استُخدم `ActionRequired` داخلياً لأغراض سير العمل، فلا يمنح بذاته صلاحية رفع للمستخدم؛ يجب أن يكون القرار الإداري المسجل هو رفض الطلب وفتح إعادة التقديم وفق `DEC-DOC-002`. لا يُسمح بحالة معلقة أو رسالة إدارية غير نهائية بتجاوز القفل.
+6. تظل ضوابط `expectedEditVersion` و`IDOR` واختبارات API/Integration نافذة، وتضاف إليها اختبارات قفل الطلب المرسل وسجل إصدارات التحديث.
+
+عند أي تعارض بين صياغة أقدم في `UM-REVIEW-04` وبين القاعدة أعلاه، تكون الأولوية للقرار الأحدث والأعلى `DEC-DOC-002`.
