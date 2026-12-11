@@ -5,7 +5,7 @@
 | **المرجعية الرئيسية** | [`GREENFIELD-DATABASE-IMPLEMENTATION-PLAN.md`](../../GREENFIELD-DATABASE-IMPLEMENTATION-PLAN.md) |
 | **خط الأساس الموصوف (`As-Is`)** | [`HAMOOLA-DEV-ACTUAL-INVENTORY.md`](../HAMOOLA-DEV-ACTUAL-INVENTORY.md) |
 | **الفرع** | `planning/feature-cycle-cand001-cand002-adm001-20261210` |
-| **المرحلة النشطة الآن** | **`GDB-00`** *(المراحل `GDB-01..GDB-12` مغلقة حتى اعتماد مالك المنتج)* |
+| **المرحلة النشطة الآن** | **`GDB-01 Completed — Awaiting Owner Review before GDB-02`** *(تم اعتماد `GDB-00` في Commit `ac7e6806`)* |
 | **تاريخ التحديث** | `2026-12-11` |
 
 ---
@@ -14,14 +14,14 @@
 
 | المرحلة | النطاق | الحالة الحالية | مخرجات المرحلة المحددة | عدد البنود المرصودة للتحقق |
 |---|---|---|---|---|
-| **`GDB-00`** | تثبيت مصادر الحقيقة وسجل المراجعة ومصفوفة المصادر وسجل الأخطاء الأولي | **`Completed — Awaiting Owner Review`** | `GDB-00-MASTER-REVIEW-REGISTER.md`, `GDB-00-SOURCE-TRACEABILITY-MATRIX.md`, `GDB-00-INITIAL-DEFECT-REGISTER.md` | `29` مصدراً فُحص + `9` مراجع مفقودة/محذوفة + `18` عيباً/فجوة أولية |
-| **`GDB-01`** | مراجعة مخطط `identity` | **`Blocked — Pending GDB-00 Approval`** | لم ينشأ بعد (`GDB-01-IDENTITY-SCHEMA-REVIEW.md`) | `25` جدولاً فعلياً في `hamoola_dev` + `10` دوال `identity.*` + `1` trigger |
-| **`GDB-02`** | مراجعة مخطط `user_management` وحدود `CommercialShipper` | **`Not Started`** | لم ينشأ بعد (`GDB-02-USER-MANAGEMENT-SCHEMA-REVIEW.md`) | `33` جدولاً فعلياً في `hamoola_dev` + `3` دوال/triggers |
+| **`GDB-00`** | تثبيت مصادر الحقيقة وسجل المراجعة ومصفوفة المصادر وسجل الأخطاء الأولي | **`Approved (`ac7e6806`)`** | `GDB-00-MASTER-REVIEW-REGISTER.md`, `GDB-00-SOURCE-TRACEABILITY-MATRIX.md`, `GDB-00-INITIAL-DEFECT-REGISTER.md` | `29` مصدراً فُحص + `9` مراجع مفقودة/محذوفة + `18` عيباً/فجوة أولية |
+| **`GDB-01`** | مراجعة مخطط `identity` | **`Completed — Awaiting Owner Review`** | [`GDB-01-IDENTITY-SCHEMA-REVIEW.md`](GDB-01-IDENTITY-SCHEMA-REVIEW.md) + تحديث سجل العيوب (`DEF-019..022`) | `25` جدولاً في `hamoola_dev` (`16` مستهدفاً، `7` إسقاط، `2` تأجيل) + `10` دوال + `1` trigger + ACLs |
+| **`GDB-02`** | مراجعة مخطط `user_management` وحدود `CommercialShipper` | **`Blocked — Pending GDB-01 Approval`** | لم ينشأ بعد (`GDB-02-USER-MANAGEMENT-SCHEMA-REVIEW.md`) | `33` جدولاً فعلياً في `hamoola_dev` + `3` دوال/triggers |
 | **`GDB-03`** | مراجعة مخطط `administration` | **`Not Started`** | لم ينشأ بعد (`GDB-03-ADMINISTRATION-SCHEMA-REVIEW.md`) | `11` جدولاً فعلياً في `hamoola_dev` |
 | **`GDB-04`** | مراجعة مخطط `transport_resources` | **`Not Started`** | لم ينشأ بعد (`GDB-04-TRANSPORT-RESOURCES-REVIEW.md`) | `8` جداول فعلياً في `hamoola_dev` |
 | **`GDB-05`** | مراجعة مخطط `public` والأدوار والصلاحيات العامة | **`Not Started`** | لم ينشأ بعد (`GDB-05-PUBLIC-AND-SECURITY-REVIEW.md`) | امتداد `btree_gist` (`212` دالة C) + أدوار الخادم و`adm001_*` |
 | **`GDB-06`** | مراجعة التكامل العابر للمخططات | **`Not Started`** | لم ينشأ بعد | عقود `BuildingBlocks`, `0` Cross-Schema FKs, أقفال PostgreSQL |
-| **`GDB-07`** | حسم القرارات المفتوحة وإغلاق التعارضات | **`Not Started`** | لم ينشأ بعد | إغلاق `DEF-001..DEF-018` وما يستجد في `GDB-01..06` |
+| **`GDB-07`** | حسم القرارات المفتوحة وإغلاق التعارضات | **`Not Started`** | لم ينشأ بعد | إغلاق `DEF-001..DEF-022` وما يستجد في `GDB-02..06` |
 | **`GDB-08`** | التصميم المنطقي الموحد (`Logical Model & ERD`) | **`Not Started`** | لم ينشأ بعد | بعد إغلاق `GDB-07` |
 | **`GDB-09`** | التصميم الفيزيائي الكامل لقاعدة `Greenfield` | **`Not Started`** | لم ينشأ بعد | بعد اعتماد `GDB-08` |
 | **`GDB-10`** | مواءمة `Entities`, `DbContexts`, `Migrations`, و`Seed` | **`Not Started`** | لم ينشأ بعد | بعد اعتماد `GDB-09` |
@@ -50,4 +50,6 @@
 - [x] التحقق من وجود وحالات جميع وثائق الحقيقة (`29` وثيقة موجودة + رصد `9` مراجع مفقودة/محذوفة في التوثيق التاريخي).
 - [x] عدم المساس بقاعدة `hamoola_dev` أو كود `Hamoola-Backend/Backend/`.
 - [x] إنشاء سجل المراجعة الرئيسي ومصفوفة المصادر وسجل الأخطاء الأولي دون إنشاء ملفات فارغة لمراحل لاحقة.
-- [ ] **اعتماد مالك المنتج لمخرجات `GDB-00` لإطلاق `GDB-01` (`identity` schema).**
+- [x] **اعتماد مالك المنتج لمخرجات `GDB-00` لإطلاق `GDB-01` (`identity` schema).** *(اعتُمد في Commit `ac7e6806`)*
+- [x] **إتمام مراجعة `GDB-01` (`identity` schema — `25` جدولاً، `10` دوال، `1` trigger، وACLs).**
+- [ ] **اعتماد مالك المنتج لمخرجات `GDB-01` وحسم قرارات `#1..#5` لإطلاق `GDB-02` (`user_management` schema).**
