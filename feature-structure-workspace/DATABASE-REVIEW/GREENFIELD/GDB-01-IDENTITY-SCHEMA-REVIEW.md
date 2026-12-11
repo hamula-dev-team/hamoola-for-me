@@ -202,7 +202,7 @@
 *(تبقى المعرفات `DEF-001`..`DEF-018` محفوظة في [`GDB-00-INITIAL-DEFECT-REGISTER.md`](GDB-00-INITIAL-DEFECT-REGISTER.md) مع إضافة `DEF-019` إلى `DEF-022` دون إعادة استخدام أي معرف):*
 
 - **عيوب مؤكدة يجب تصحيحها في `Greenfield`:** `DEF-001` (تفرد الهاتف في جدول المستخدمين)، `DEF-004` و`DEF-019` (`provider_message_id` لمصالحة SMS في الجدولين)، `DEF-005` (حالات `otp_challenges` الرقمية وغياب `ux_active` وغموض `account_status int`)، `DEF-008` (تنظيف `user_sessions` من `is_administrative_session` و`NULL` الانتقالية)، `DEF-009` (`6` جداول `AspNetRoles/*` مهجورة)، `DEF-016` (تأجيل `password_recoveries*` لـ `CAND-003`)، `DEF-020` (`C2-DB-A` تناسق `revoke_reason_code` وتكرار `revoke_reason` وتناسق `previous_device_secret_*`)، `DEF-021` (فجوة صلاحيات `app_runtime`/`cand002_app_runtime` وعضوية `cand002_migrator` في `adm001_schema_owner`)، و`DEF-022` (ربط `otp_challenge_id` في `verification_proofs` وتحويل حذف الـ FK إلى `RESTRICT`).
-- **فجوات/مسائل تتطلب حسم مالك المنتج قبل التثبيت:** `DEF-006` (إسقاط `phone_lockouts` أم اعتماد قفل هاتف صريح) و`DEF-007` (التدفق الفعلي لـ `device_id` وتسليم سر الجهاز الأولي بين `CAND-001 /complete` و`CAND-002 /login`).
+- **القرارات التي حسمها مالك المنتج:** `DEF-006` إسقاط `phone_lockouts`، وموضع استرداد السر الأولي في `DEF-007` هو `Identity` فقط. **العمل المتبقي وليس قراراً مفتوحاً:** فحص توافق `registration_operations` في GDB-02 والتحقق من التدفق المتكامل في GDB-06.
 
 ---
 
@@ -280,6 +280,6 @@
 | العنصر | القرار في `Greenfield` | السبب الموثق |
 |---|---|---|
 | `AspNetRoles`, `AspNetUserRoles`, `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens` (`6` جداول + `2` Sequences) | **`Drop from Greenfield`** | الأدوار الإدارية محصورة في `administration.admin_employees` (`ADM-001-DEC-02`)، ولا يوجد دخول خارجي بأطراف ثالثة أو أدوار مستخدمين خارجيين أو Claims مخصصة في `V1`. |
-| `phone_lockouts` (`1` جدول) | **`Drop from Greenfield`** *(رهن اعتماد #4)* | غير مستخدم برمجياً (`identity-module-reference.md §7.3`) ولا توجد قاعدة عمل معتمدة لقفل الهاتف متعدد المستويات بخلاف قفل التحدي وسقوف الإرسال. |
+| `phone_lockouts` (`1` جدول) | **`Drop from Greenfield`** *(قرار مالك المنتج معتمد)* | غير مستخدم برمجياً (`identity-module-reference.md §7.3`) ولا توجد قاعدة عمل معتمدة لقفل الهاتف متعدد المستويات بخلاف قفل التحدي وسقوف الإرسال. |
 | `password_recoveries`, `password_recovery_send_logs` (`2` جدولان) | **`Defer Post-V1`** | نسيت كلمة المرور خارج الجلسة مصنفة صراحةً ضمن ميزة `CAND-003` الخارجة عن نطاق `V1` الحالي (`CAND-002 WORKING-ANALYSIS-G0-G2.md:30`). |
 | عمود `is_administrative_session` و`revoke_reason` المكرر في `user_sessions`؛ وحقول البريد/`TwoFactor` في `users` | **`Drop Columns in Greenfield`** | فصل الجلسات الإدارية في `admin_sessions` (`DCL-C2-03`)، توحيد سبب الإلغاء في `revoke_reason_code`، وقصر هوية المستخدم الخارجي في `V1` على الهاتف وكلمة المرور. |
