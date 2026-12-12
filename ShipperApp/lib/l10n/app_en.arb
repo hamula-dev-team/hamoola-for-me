@@ -1,0 +1,550 @@
+{
+  "@@locale": "en",
+  "appTitle": "Hamoula Shipper",
+  "@appTitle": {
+    "description": "Application title used by the OS task switcher."
+  },
+  "appBrandName": "Hamoula",
+  "@appBrandName": {
+    "description": "Brand name displayed next to the Hamoula logo in the header."
+  },
+  "screenRegisterLanguageSwitch": "عربي / EN",
+  "@screenRegisterLanguageSwitch": {
+    "description": "Language toggle pill button label on RegisterScreen."
+  },
+  "screenRegisterLanguageSwitchSemantics": "Switch language between Arabic and English",
+  "@screenRegisterLanguageSwitchSemantics": {
+    "description": "Accessibility label for the language toggle pill on RegisterScreen."
+  },
+  "screenRegisterHeroTitle": "Welcome to Hamoula",
+  "@screenRegisterHeroTitle": {
+    "description": "Main hero heading on RegisterScreen."
+  },
+  "screenRegisterHeroSubtitle": "Create your account now",
+  "@screenRegisterHeroSubtitle": {
+    "description": "Hero subtitle on RegisterScreen."
+  },
+  "screenRegisterIdentitySectionTitle": "Enter your name as shown on your ID",
+  "@screenRegisterIdentitySectionTitle": {
+    "description": "Section header above the 2x2 name fields grid on RegisterScreen."
+  },
+  "screenRegisterFirstNameLabel": "First Name",
+  "@screenRegisterFirstNameLabel": {
+    "description": "Floating label for first name field on RegisterScreen."
+  },
+  "screenRegisterFirstNameHint": "First Name",
+  "@screenRegisterFirstNameHint": {
+    "description": "Placeholder hint for first name field on RegisterScreen."
+  },
+  "screenRegisterSecondNameLabel": "Second Name",
+  "@screenRegisterSecondNameLabel": {
+    "description": "Floating label for second name field on RegisterScreen."
+  },
+  "screenRegisterSecondNameHint": "Second Name",
+  "@screenRegisterSecondNameHint": {
+    "description": "Placeholder hint for second name field on RegisterScreen."
+  },
+  "screenRegisterThirdNameLabel": "Third Name",
+  "@screenRegisterThirdNameLabel": {
+    "description": "Floating label for third name field on RegisterScreen."
+  },
+  "screenRegisterThirdNameHint": "Third Name",
+  "@screenRegisterThirdNameHint": {
+    "description": "Placeholder hint for third name field on RegisterScreen."
+  },
+  "screenRegisterLastNameLabel": "Last Name",
+  "@screenRegisterLastNameLabel": {
+    "description": "Floating label for surname/family name field on RegisterScreen."
+  },
+  "screenRegisterLastNameHint": "Last Name / Family Name",
+  "@screenRegisterLastNameHint": {
+    "description": "Placeholder hint for surname/family name field on RegisterScreen."
+  },
+  "screenRegisterPhoneLabel": "Mobile Number",
+  "@screenRegisterPhoneLabel": {
+    "description": "Floating label for mobile number field on RegisterScreen."
+  },
+  "screenRegisterPhoneHint": "77X XXX XXX",
+  "@screenRegisterPhoneHint": {
+    "description": "Placeholder hint for Yemeni mobile number field on RegisterScreen."
+  },
+  "screenRegisterCountrySelectorSemantics": "Select country dial code",
+  "@screenRegisterCountrySelectorSemantics": {
+    "description": "Accessibility label for the country code selector on RegisterScreen."
+  },
+  "screenRegisterCountrySheetTitle": "Select Country Code",
+  "@screenRegisterCountrySheetTitle": {
+    "description": "Title of the country code modal bottom sheet on RegisterScreen."
+  },
+  "screenRegisterCountryYemen": "Yemen",
+  "@screenRegisterCountryYemen": {
+    "description": "Country name for Yemen (+967) in the country selector sheet."
+  },
+  "screenRegisterCountrySaudi": "Saudi Arabia",
+  "@screenRegisterCountrySaudi": {
+    "description": "Country name for Saudi Arabia (+966) in the country selector sheet."
+  },
+  "screenRegisterCountryUae": "United Arab Emirates",
+  "@screenRegisterCountryUae": {
+    "description": "Country name for UAE (+971) in the country selector sheet."
+  },
+  "screenRegisterCountryOman": "Oman",
+  "@screenRegisterCountryOman": {
+    "description": "Country name for Oman (+968) in the country selector sheet."
+  },
+  "screenRegisterTermsPrefix": "I agree to the ",
+  "@screenRegisterTermsPrefix": {
+    "description": "Prefix text before the clickable terms link on RegisterScreen."
+  },
+  "screenRegisterTermsLink": "Terms & Conditions",
+  "@screenRegisterTermsLink": {
+    "description": "Clickable terms link text on RegisterScreen."
+  },
+  "screenRegisterTermsToggleSemantics": "Agree to Terms and Conditions",
+  "@screenRegisterTermsToggleSemantics": {
+    "description": "Accessibility label for the circular agreement toggle on RegisterScreen."
+  },
+  "screenRegisterTermsModalTitle": "Terms & Conditions",
+  "@screenRegisterTermsModalTitle": {
+    "description": "Title of the Terms & Conditions preview modal opened from RegisterScreen."
+  },
+  "screenRegisterTermsModalBody": "By creating a Hamoula Shipper account, you confirm that your identity details and mobile number are accurate and belong to you. Shipments, carrier bookings, and electronic waybills are subject to Hamoula platform verification, safety standards, and applicable transport regulations.",
+  "@screenRegisterTermsModalBody": {
+    "description": "Summary body inside the Terms & Conditions preview modal on RegisterScreen."
+  },
+  "screenRegisterTermsModalAcceptBtn": "Agree & Close",
+  "@screenRegisterTermsModalAcceptBtn": {
+    "description": "Primary action button inside the Terms & Conditions modal."
+  },
+  "screenRegisterTermsModalCloseBtn": "Close",
+  "@screenRegisterTermsModalCloseBtn": {
+    "description": "Secondary close button inside the Terms & Conditions modal."
+  },
+  "screenRegisterSubmitBtn": "Create Account",
+  "@screenRegisterSubmitBtn": {
+    "description": "Primary CTA button text on RegisterScreen."
+  },
+  "screenRegisterValidationReadyMessage": "All details are valid. Proceeding to create your account.",
+  "@screenRegisterValidationReadyMessage": {
+    "description": "Confirmation message shown when RegisterScreen form passes client validation."
+  },
+  "screenRegisterLoginPrompt": "Already have an account? ",
+  "@screenRegisterLoginPrompt": {
+    "description": "Prefix prompt before the Login link on RegisterScreen."
+  },
+  "screenRegisterLoginLink": "Sign In",
+  "@screenRegisterLoginLink": {
+    "description": "Clickable Login navigation link on RegisterScreen."
+  },
+  "screenRegisterSupportDivider": "Or contact support",
+  "@screenRegisterSupportDivider": {
+    "description": "Divider label above the two support cards on RegisterScreen."
+  },
+  "screenRegisterSupportTollFree": "Toll-Free Number",
+  "@screenRegisterSupportTollFree": {
+    "description": "Label on the toll-free phone support card on RegisterScreen."
+  },
+  "screenRegisterSupportWhatsapp": "WhatsApp",
+  "@screenRegisterSupportWhatsapp": {
+    "description": "Label on the WhatsApp support card on RegisterScreen."
+  },
+  "screenRegisterSupportLaunchFailed": "Unable to open the support channel on this device.",
+  "@screenRegisterSupportLaunchFailed": {
+    "description": "Feedback shown when launching phone dialer or WhatsApp fails on RegisterScreen."
+  },
+  "screenLoginHeroTitle": "Welcome back to Hamoula",
+  "@screenLoginHeroTitle": {
+    "description": "Main hero heading on LoginScreen."
+  },
+  "screenLoginHeroSubtitle": "Sign in to continue and manage your shipments",
+  "@screenLoginHeroSubtitle": {
+    "description": "Hero subtitle on LoginScreen."
+  },
+  "screenLoginPasswordLabel": "Password",
+  "@screenLoginPasswordLabel": {
+    "description": "Floating label for password input field on LoginScreen."
+  },
+  "screenLoginPasswordHint": "Enter your password",
+  "@screenLoginPasswordHint": {
+    "description": "Placeholder hint for password input field on LoginScreen."
+  },
+  "screenLoginPasswordShowSemantics": "Show password",
+  "@screenLoginPasswordShowSemantics": {
+    "description": "Accessibility label for revealing password on LoginScreen."
+  },
+  "screenLoginPasswordHideSemantics": "Hide password",
+  "@screenLoginPasswordHideSemantics": {
+    "description": "Accessibility label for hiding password on LoginScreen."
+  },
+  "screenLoginForgotPassword": "Forgot Password?",
+  "@screenLoginForgotPassword": {
+    "description": "Forgot password action link below the password field on LoginScreen."
+  },
+  "screenLoginSubmitBtn": "Sign In",
+  "@screenLoginSubmitBtn": {
+    "description": "Primary CTA button text on LoginScreen."
+  },
+  "screenLoginRegisterPrompt": "Don't have an account? ",
+  "@screenLoginRegisterPrompt": {
+    "description": "Prompt text before Create New Account link on LoginScreen."
+  },
+  "screenLoginRegisterLink": "Create New Account",
+  "@screenLoginRegisterLink": {
+    "description": "Clickable registration navigation link on LoginScreen."
+  },
+  "screenLoginValidationReadyMessage": "Credentials verified. Proceeding to sign in.",
+  "@screenLoginValidationReadyMessage": {
+    "description": "Confirmation message shown when LoginScreen form passes sequential validation."
+  },
+  "screenPasswordResetTitle": "Reset Password",
+  "@screenPasswordResetTitle": {
+    "description": "Title on the PasswordResetScreen (PASSWORD_RESET OTP flow)."
+  },
+  "screenPasswordResetSubtitle": "We will send a verification code (OTP) to reset your password.",
+  "@screenPasswordResetSubtitle": {
+    "description": "Subtitle on the PasswordResetScreen."
+  },
+  "screenPasswordResetPhonePreview": "Target mobile number: {phone}",
+  "@screenPasswordResetPhonePreview": {
+    "description": "Displays the prefilled mobile number passed from LoginScreen to PasswordResetScreen.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "screenPasswordResetNoPhoneHint": "Enter your registered mobile number to receive an OTP.",
+  "@screenPasswordResetNoPhoneHint": {
+    "description": "Prompt shown on PasswordResetScreen when no phone number was entered beforehand."
+  },
+  "screenPasswordResetBackToLoginBtn": "Back to Sign In",
+  "@screenPasswordResetBackToLoginBtn": {
+    "description": "Button to return to LoginScreen from PasswordResetScreen."
+  },
+  "screenOtpRegistrationHeading": "Verify Mobile Number",
+  "@screenOtpRegistrationHeading": {
+    "description": "Hero heading on OtpVerificationScreen when verifying registration."
+  },
+  "screenOtpPasswordResetHeading": "Reset Password",
+  "@screenOtpPasswordResetHeading": {
+    "description": "Hero heading on OtpVerificationScreen when verifying password reset."
+  },
+  "screenOtpSubtitle": "Enter the 6-digit verification code sent to your number",
+  "@screenOtpSubtitle": {
+    "description": "Subtitle on OtpVerificationScreen below the hero heading."
+  },
+  "screenOtpResendCountdown": "Resend code in {time}",
+  "@screenOtpResendCountdown": {
+    "description": "Non-clickable countdown text while the 5-minute OTP resend timer is active.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenOtpResendBtn": "Resend Code",
+  "@screenOtpResendBtn": {
+    "description": "Interactive resend button shown on OtpVerificationScreen when countdown reaches 00:00."
+  },
+  "screenOtpResendSuccess": "A new verification code has been sent.",
+  "@screenOtpResendSuccess": {
+    "description": "Feedback shown after tapping Resend Code on OtpVerificationScreen."
+  },
+  "screenOtpRegistrationCta": "Verify Code",
+  "@screenOtpRegistrationCta": {
+    "description": "Primary CTA button text on OtpVerificationScreen for registration flow."
+  },
+  "screenOtpPasswordResetCta": "Verify & Continue",
+  "@screenOtpPasswordResetCta": {
+    "description": "Primary CTA button text on OtpVerificationScreen for password reset flow."
+  },
+  "screenOtpIncompleteError": "Please enter the complete 6-digit verification code",
+  "@screenOtpIncompleteError": {
+    "description": "Single validation error shown when fewer than 6 OTP digits are entered."
+  },
+  "screenOtpVerifiedSuccess": "Verification code confirmed.",
+  "@screenOtpVerifiedSuccess": {
+    "description": "Confirmation feedback when all 6 OTP digits are submitted."
+  },
+  "screenOtpDigitSemantics": "Verification code digit {index}",
+  "@screenOtpDigitSemantics": {
+    "description": "Accessibility label for each of the 6 OTP digit input boxes.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "screenSetPasswordCreateHeading": "Set Password",
+  "@screenSetPasswordCreateHeading": {
+    "description": "Heading on SetPasswordScreen when creating a new account."
+  },
+  "screenSetPasswordCreateSubtitle": "Create a strong password to protect your Hamoula account",
+  "@screenSetPasswordCreateSubtitle": {
+    "description": "Subtitle on SetPasswordScreen when creating a new account."
+  },
+  "screenSetPasswordCreateCta": "Save & Continue",
+  "@screenSetPasswordCreateCta": {
+    "description": "CTA button on SetPasswordScreen when creating a new account."
+  },
+  "screenSetPasswordResetHeading": "Set New Password",
+  "@screenSetPasswordResetHeading": {
+    "description": "Heading on SetPasswordScreen when resetting password."
+  },
+  "screenSetPasswordResetSubtitle": "Enter a new password for your account and confirm it to continue",
+  "@screenSetPasswordResetSubtitle": {
+    "description": "Subtitle on SetPasswordScreen when resetting password."
+  },
+  "screenSetPasswordResetCta": "Save New Password",
+  "@screenSetPasswordResetCta": {
+    "description": "CTA button on SetPasswordScreen when resetting password."
+  },
+  "screenSetPasswordLabel": "Password",
+  "@screenSetPasswordLabel": {
+    "description": "Label for the password field on SetPasswordScreen."
+  },
+  "screenSetPasswordHint": "Enter your password",
+  "@screenSetPasswordHint": {
+    "description": "Placeholder hint for the password field on SetPasswordScreen."
+  },
+  "screenSetPasswordConfirmLabel": "Confirm Password",
+  "@screenSetPasswordConfirmLabel": {
+    "description": "Label for the confirm password field on SetPasswordScreen."
+  },
+  "screenSetPasswordConfirmHint": "Re-enter your password",
+  "@screenSetPasswordConfirmHint": {
+    "description": "Placeholder hint for the confirm password field on SetPasswordScreen."
+  },
+  "screenSetPasswordHelper": "• At least 8 characters (letters and numbers)",
+  "@screenSetPasswordHelper": {
+    "description": "Password strength helper text on SetPasswordScreen."
+  },
+  "screenSetPasswordResetSuccess": "Your new password has been saved. Please sign in.",
+  "@screenSetPasswordResetSuccess": {
+    "description": "Confirmation message shown after saving a new password in reset flow."
+  },
+  "screenHomeGreetingPrefix": "Hello, ",
+  "@screenHomeGreetingPrefix": {
+    "description": "Greeting prefix shown before the shipper name in HomeScreen top bar."
+  },
+  "screenHomeDefaultShipperName": "Ahmed Mohammed",
+  "@screenHomeDefaultShipperName": {
+    "description": "Default shipper name displayed in HomeScreen greeting when none is set."
+  },
+  "screenHomeNotificationsSemantics": "Notifications",
+  "@screenHomeNotificationsSemantics": {
+    "description": "Accessibility label for the notification bell button on HomeScreen."
+  },
+  "screenHomeNotificationsEmpty": "No new notifications right now.",
+  "@screenHomeNotificationsEmpty": {
+    "description": "Feedback shown when tapping the notification bell while empty."
+  },
+  "screenHomeUnverifiedTitle": "Your account is not verified yet",
+  "@screenHomeUnverifiedTitle": {
+    "description": "Title of the unverified account banner card on HomeScreen."
+  },
+  "screenHomeUnverifiedBody": "Complete your personal identity details to create shipment requests and receive offers.",
+  "@screenHomeUnverifiedBody": {
+    "description": "Body description of the unverified account banner card on HomeScreen."
+  },
+  "screenHomeUnverifiedBtn": "Verify Your Account Now",
+  "@screenHomeUnverifiedBtn": {
+    "description": "Primary action button inside the unverified account banner card on HomeScreen."
+  },
+  "screenHomeUnderReviewTitle": "Verification Request Under Review",
+  "@screenHomeUnderReviewTitle": {
+    "description": "Title of the under-review status card on HomeScreen."
+  },
+  "screenHomeUnderReviewBody": "Your identity verification request is currently under review. You will be notified once activated.",
+  "@screenHomeUnderReviewBody": {
+    "description": "Body description of the under-review status card on HomeScreen."
+  },
+  "screenHomeActionNewShipment": "New Shipment Request",
+  "@screenHomeActionNewShipment": {
+    "description": "Quick action card label for creating a new shipment on HomeScreen."
+  },
+  "screenHomeActionMyShipments": "My Active Shipments",
+  "@screenHomeActionMyShipments": {
+    "description": "Quick action card label for viewing active shipments on HomeScreen."
+  },
+  "screenHomeActivityTitle": "Activity Summary",
+  "@screenHomeActivityTitle": {
+    "description": "Section title above the activity summary card on HomeScreen."
+  },
+  "screenHomeEmptyTitle": "No shipments currently",
+  "@screenHomeEmptyTitle": {
+    "description": "Empty state title inside the activity summary card on HomeScreen."
+  },
+  "screenHomeEmptySubtitle": "Your latest shipments and their live statuses will appear here",
+  "@screenHomeEmptySubtitle": {
+    "description": "Empty state subtitle inside the activity summary card on HomeScreen."
+  },
+  "screenHomeUnverifiedGuardTitle": "Account Verification Required",
+  "@screenHomeUnverifiedGuardTitle": {
+    "description": "Dialog title shown when tapping New Shipment Request while unverified."
+  },
+  "screenHomeUnverifiedGuardBody": "Please verify your personal identity first to create shipment requests and receive carrier offers.",
+  "@screenHomeUnverifiedGuardBody": {
+    "description": "Dialog message shown when tapping New Shipment Request while UNVERIFIED."
+  },
+  "screenHomeUnverifiedGuardUnderReviewBody": "Your verification request is under review. You will be able to create shipment requests as soon as it is approved.",
+  "@screenHomeUnverifiedGuardUnderReviewBody": {
+    "description": "Dialog message shown when tapping New Shipment Request while UNDER_REVIEW."
+  },
+  "screenHomeUnverifiedGuardVerifyBtn": "Verify Now",
+  "@screenHomeUnverifiedGuardVerifyBtn": {
+    "description": "Primary CTA in the unverified shipment guard dialog."
+  },
+  "screenHomeUnverifiedGuardLaterBtn": "Later",
+  "@screenHomeUnverifiedGuardLaterBtn": {
+    "description": "Dismiss button in the unverified shipment guard dialog."
+  },
+  "screenHomeVerifiedCreateReady": "Opening new shipment request flow.",
+  "@screenHomeVerifiedCreateReady": {
+    "description": "Feedback shown when an ACTIVE shipper taps New Shipment Request."
+  },
+  "navTabHome": "Home",
+  "@navTabHome": {
+    "description": "Bottom navigation label for the Home tab."
+  },
+  "navTabShipments": "My Shipments",
+  "@navTabShipments": {
+    "description": "Bottom navigation label for the My Shipments tab."
+  },
+  "navTabWallet": "Wallet",
+  "@navTabWallet": {
+    "description": "Bottom navigation label for the Wallet tab."
+  },
+  "navTabAccount": "My Account",
+  "@navTabAccount": {
+    "description": "Bottom navigation label for the My Account tab."
+  },
+  "screenShipmentsEmptySubtitle": "Active and past shipments will be listed here once created.",
+  "@screenShipmentsEmptySubtitle": {
+    "description": "Empty state subtitle on the My Shipments tab."
+  },
+  "screenWalletBalanceLabel": "Available Balance",
+  "@screenWalletBalanceLabel": {
+    "description": "Label above the wallet balance on the Wallet tab."
+  },
+  "screenWalletBalanceZero": "0.00 YER",
+  "@screenWalletBalanceZero": {
+    "description": "Default zero balance display on the Wallet tab."
+  },
+  "screenWalletEmptySubtitle": "Your shipment payments and wallet transactions will appear here.",
+  "@screenWalletEmptySubtitle": {
+    "description": "Empty state subtitle on the Wallet tab."
+  },
+  "screenAccountLanguageLabel": "App Language",
+  "@screenAccountLanguageLabel": {
+    "description": "Language row label inside the My Account tab."
+  },
+  "screenAccountStatusLabel": "Account Status",
+  "@screenAccountStatusLabel": {
+    "description": "Verification status row label inside the My Account tab."
+  },
+  "screenAccountStatusUnverified": "Unverified",
+  "@screenAccountStatusUnverified": {
+    "description": "Account status badge text for UNVERIFIED."
+  },
+  "screenAccountStatusUnderReview": "Under Review",
+  "@screenAccountStatusUnderReview": {
+    "description": "Account status badge text for UNDER_REVIEW."
+  },
+  "screenAccountStatusActive": "Verified & Active",
+  "@screenAccountStatusActive": {
+    "description": "Account status badge text for ACTIVE."
+  },
+  "screenAccountSignOutBtn": "Sign Out",
+  "@screenAccountSignOutBtn": {
+    "description": "Sign out button inside the My Account tab."
+  },
+  "screenVerifyIdentityTitle": "Identity Verification",
+  "@screenVerifyIdentityTitle": {
+    "description": "Title on the /verify-identity placeholder screen."
+  },
+  "screenVerifyIdentitySubtitle": "Upload your personal identity details here to activate shipment creation.",
+  "@screenVerifyIdentitySubtitle": {
+    "description": "Subtitle on the /verify-identity placeholder screen."
+  },
+  "screenVerifyIdentityBackBtn": "Back to Home",
+  "@screenVerifyIdentityBackBtn": {
+    "description": "Button to return to HomeScreen from /verify-identity."
+  },
+  "errorValidationFieldRequired": "This field is required.",
+  "@errorValidationFieldRequired": {
+    "description": "Generic required field validation error."
+  },
+  "errorValidationNameTooShort": "Enter at least 2 characters.",
+  "@errorValidationNameTooShort": {
+    "description": "Validation error when an identity name part is shorter than 2 characters."
+  },
+  "errorValidationPhoneRequired": "Please enter your mobile number.",
+  "@errorValidationPhoneRequired": {
+    "description": "Validation error when mobile number is empty."
+  },
+  "errorValidationYemenPhoneInvalid": "Enter a valid 9-digit Yemeni number starting with 70, 71, 73, 77, or 78.",
+  "@errorValidationYemenPhoneInvalid": {
+    "description": "Validation error for invalid Yemeni mobile number when +967 is selected."
+  },
+  "errorValidationPhoneInvalid": "Enter a valid mobile number (8 to 12 digits).",
+  "@errorValidationPhoneInvalid": {
+    "description": "Validation error for non-Yemen mobile number format."
+  },
+  "errorValidationTermsRequired": "Please agree to the Terms & Conditions to continue.",
+  "@errorValidationTermsRequired": {
+    "description": "Validation error when user taps Create Account without accepting terms."
+  },
+  "errorValidationPasswordRequired": "Please enter your password.",
+  "@errorValidationPasswordRequired": {
+    "description": "Validation error when password input is empty on LoginScreen."
+  },
+  "errorValidationPasswordTooShort": "Password must be at least 6 characters.",
+  "@errorValidationPasswordTooShort": {
+    "description": "Validation error when password is shorter than 6 characters on LoginScreen."
+  },
+  "errorValidationPasswordStrength": "Password must be at least 8 characters and include letters and numbers.",
+  "@errorValidationPasswordStrength": {
+    "description": "Validation error when new password on SetPasswordScreen does not meet strength rules."
+  },
+  "errorValidationConfirmPasswordRequired": "Please confirm your password.",
+  "@errorValidationConfirmPasswordRequired": {
+    "description": "Validation error when confirm password field is empty on SetPasswordScreen."
+  },
+  "errorValidationPasswordsDoNotMatch": "Passwords do not match.",
+  "@errorValidationPasswordsDoNotMatch": {
+    "description": "Validation error when confirm password does not match password on SetPasswordScreen."
+  },
+  "errorNetworkOffline": "No internet connection. Please check your network and try again.",
+  "@errorNetworkOffline": {
+    "description": "Centralized offline network error message."
+  },
+  "errorNetworkTimeout": "The request timed out. Please try again.",
+  "@errorNetworkTimeout": {
+    "description": "Centralized network timeout error message."
+  },
+  "errorHttpUnauthorized": "Your session has expired. Please sign in again.",
+  "@errorHttpUnauthorized": {
+    "description": "Centralized HTTP 401 unauthorized error message."
+  },
+  "errorHttpForbidden": "You do not have permission to perform this action.",
+  "@errorHttpForbidden": {
+    "description": "Centralized HTTP 403 forbidden error message."
+  },
+  "errorHttpNotFound": "The requested resource could not be found.",
+  "@errorHttpNotFound": {
+    "description": "Centralized HTTP 404 not found error message."
+  },
+  "errorHttpConflict": "A data conflict occurred. Please refresh and try again.",
+  "@errorHttpConflict": {
+    "description": "Centralized HTTP 409 conflict error message."
+  },
+  "errorHttpServerError": "A server error occurred. Please try again shortly.",
+  "@errorHttpServerError": {
+    "description": "Centralized HTTP 500 server error message."
+  },
+  "errorUnknown": "An unexpected error occurred. Please try again.",
+  "@errorUnknown": {
+    "description": "Centralized fallback unknown error message."
+  }
+}
