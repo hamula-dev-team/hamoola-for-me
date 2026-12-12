@@ -47,3 +47,4 @@ If the active branch is `main`:
 | `.agent/rules/04-git-workflow.md` | `always_on` | Multi-project branching, umbrella integration & scoped merge protocol |
 | `.agent/rules/05-localization-and-rtl.md` | `always_on` | Zero-hardcoded-copy, error catalog & `AR`/`EN` (`RTL`/`LTR`) standard |
 | `.agent/rules/06-mainweb-architecture.md` | `glob` (`MainWeb/**`) | Dedicated `MainWeb` public corporate website & portal gateway architecture |
+| `.agent/rules/07-dependency-and-installation-gate.md` | `always_on` | Mandatory version compatibility check & installation approval gate |
