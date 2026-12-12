@@ -1,0 +1,550 @@
+{
+  "@@locale": "en",
+  "appTitle": "Hamoula Driver",
+  "@appTitle": {
+    "description": "Application title used by the OS task switcher."
+  },
+  "appBrandName": "Hamoula",
+  "@appBrandName": {
+    "description": "Brand name displayed next to the Hamoula logo in the header."
+  },
+  "screenLoginLanguageSwitch": "عربي / EN",
+  "@screenLoginLanguageSwitch": {
+    "description": "Language toggle pill button label on LoginScreen."
+  },
+  "screenLoginLanguageSwitchSemantics": "Switch language between Arabic and English",
+  "@screenLoginLanguageSwitchSemantics": {
+    "description": "Accessibility label for the language toggle pill on LoginScreen."
+  },
+  "screenLoginHeroTitle": "Welcome back to Hamoula",
+  "@screenLoginHeroTitle": {
+    "description": "Main hero heading on LoginScreen."
+  },
+  "screenLoginHeroSubtitle": "Sign in to start your trips and manage transport orders",
+  "@screenLoginHeroSubtitle": {
+    "description": "Hero subtitle on LoginScreen."
+  },
+  "screenLoginPhoneLabel": "Mobile Number",
+  "@screenLoginPhoneLabel": {
+    "description": "Floating label for mobile number field on LoginScreen."
+  },
+  "screenLoginPhoneHint": "77X XXX XXX",
+  "@screenLoginPhoneHint": {
+    "description": "Placeholder hint for Yemeni mobile number field on LoginScreen."
+  },
+  "screenLoginCountrySelectorSemantics": "Select country dial code",
+  "@screenLoginCountrySelectorSemantics": {
+    "description": "Accessibility label for the country code selector on LoginScreen."
+  },
+  "screenLoginCountrySheetTitle": "Select Country Code",
+  "@screenLoginCountrySheetTitle": {
+    "description": "Title of the country code modal bottom sheet on LoginScreen."
+  },
+  "screenLoginCountryYemen": "Yemen",
+  "@screenLoginCountryYemen": {
+    "description": "Country name for Yemen (+967) in the country selector sheet."
+  },
+  "screenLoginCountrySaudi": "Saudi Arabia",
+  "@screenLoginCountrySaudi": {
+    "description": "Country name for Saudi Arabia (+966) in the country selector sheet."
+  },
+  "screenLoginCountryUae": "United Arab Emirates",
+  "@screenLoginCountryUae": {
+    "description": "Country name for UAE (+971) in the country selector sheet."
+  },
+  "screenLoginCountryOman": "Oman",
+  "@screenLoginCountryOman": {
+    "description": "Country name for Oman (+968) in the country selector sheet."
+  },
+  "screenLoginPasswordLabel": "Password",
+  "@screenLoginPasswordLabel": {
+    "description": "Floating label for password input field on LoginScreen."
+  },
+  "screenLoginPasswordHint": "Enter your password",
+  "@screenLoginPasswordHint": {
+    "description": "Placeholder hint for password input field on LoginScreen."
+  },
+  "screenLoginPasswordShowSemantics": "Show password",
+  "@screenLoginPasswordShowSemantics": {
+    "description": "Accessibility label for revealing password on LoginScreen."
+  },
+  "screenLoginPasswordHideSemantics": "Hide password",
+  "@screenLoginPasswordHideSemantics": {
+    "description": "Accessibility label for hiding password on LoginScreen."
+  },
+  "screenLoginForgotPassword": "Forgot Password?",
+  "@screenLoginForgotPassword": {
+    "description": "Forgot password link below password field on LoginScreen."
+  },
+  "screenLoginSubmitBtn": "Sign In",
+  "@screenLoginSubmitBtn": {
+    "description": "Primary CTA button text on LoginScreen."
+  },
+  "screenLoginValidationReadyMessage": "Credentials verified. Proceeding to sign in.",
+  "@screenLoginValidationReadyMessage": {
+    "description": "Confirmation message shown when LoginScreen form passes sequential validation."
+  },
+  "screenLoginRegisterPrompt": "Don't have an account? ",
+  "@screenLoginRegisterPrompt": {
+    "description": "Prompt text before Create New Account link on LoginScreen."
+  },
+  "screenLoginRegisterLink": "Create New Account",
+  "@screenLoginRegisterLink": {
+    "description": "Clickable registration link on LoginScreen."
+  },
+  "screenLoginSupportDivider": "Or contact support",
+  "@screenLoginSupportDivider": {
+    "description": "Divider label above the two support cards on LoginScreen."
+  },
+  "screenLoginSupportTollFree": "Toll-Free Number",
+  "@screenLoginSupportTollFree": {
+    "description": "Label on the toll-free phone support card on LoginScreen."
+  },
+  "screenLoginSupportWhatsapp": "WhatsApp",
+  "@screenLoginSupportWhatsapp": {
+    "description": "Label on the WhatsApp support card on LoginScreen."
+  },
+  "screenLoginSupportLaunchFailed": "Unable to open the support channel on this device.",
+  "@screenLoginSupportLaunchFailed": {
+    "description": "Feedback shown when launching phone dialer or WhatsApp fails."
+  },
+  "screenRegisterHeroTitle": "Welcome to Hamoula",
+  "@screenRegisterHeroTitle": {
+    "description": "Main hero heading on Driver RegisterScreen."
+  },
+  "screenRegisterHeroSubtitle": "Create your driver account now",
+  "@screenRegisterHeroSubtitle": {
+    "description": "Hero subtitle on Driver RegisterScreen."
+  },
+  "screenRegisterIdentitySectionTitle": "Enter your name as shown on your ID",
+  "@screenRegisterIdentitySectionTitle": {
+    "description": "Section header above the 2x2 name fields grid on Driver RegisterScreen."
+  },
+  "screenRegisterFirstNameLabel": "First Name",
+  "@screenRegisterFirstNameLabel": {
+    "description": "Floating label for first name field on Driver RegisterScreen."
+  },
+  "screenRegisterFirstNameHint": "First Name",
+  "@screenRegisterFirstNameHint": {
+    "description": "Placeholder hint for first name field on Driver RegisterScreen."
+  },
+  "screenRegisterSecondNameLabel": "Second Name",
+  "@screenRegisterSecondNameLabel": {
+    "description": "Floating label for second name field on Driver RegisterScreen."
+  },
+  "screenRegisterSecondNameHint": "Second Name",
+  "@screenRegisterSecondNameHint": {
+    "description": "Placeholder hint for second name field on Driver RegisterScreen."
+  },
+  "screenRegisterThirdNameLabel": "Third Name",
+  "@screenRegisterThirdNameLabel": {
+    "description": "Floating label for third name field on Driver RegisterScreen."
+  },
+  "screenRegisterThirdNameHint": "Third Name",
+  "@screenRegisterThirdNameHint": {
+    "description": "Placeholder hint for third name field on Driver RegisterScreen."
+  },
+  "screenRegisterLastNameLabel": "Last Name",
+  "@screenRegisterLastNameLabel": {
+    "description": "Floating label for last/family name field on Driver RegisterScreen."
+  },
+  "screenRegisterLastNameHint": "Last Name / Family Name",
+  "@screenRegisterLastNameHint": {
+    "description": "Placeholder hint for last/family name field on Driver RegisterScreen."
+  },
+  "screenRegisterTermsPrefix": "I agree to the ",
+  "@screenRegisterTermsPrefix": {
+    "description": "Prefix text before the clickable terms link on Driver RegisterScreen."
+  },
+  "screenRegisterTermsLink": "Terms & Conditions",
+  "@screenRegisterTermsLink": {
+    "description": "Clickable terms link text on Driver RegisterScreen."
+  },
+  "screenRegisterTermsToggleSemantics": "Agree to Terms and Conditions",
+  "@screenRegisterTermsToggleSemantics": {
+    "description": "Accessibility label for the circular agreement toggle on Driver RegisterScreen."
+  },
+  "screenRegisterTermsModalTitle": "Terms & Conditions",
+  "@screenRegisterTermsModalTitle": {
+    "description": "Title of the Terms & Conditions preview modal on Driver RegisterScreen."
+  },
+  "screenRegisterTermsModalBody": "By creating a Hamoula Driver account, you confirm that your personal identity details, driving credentials, and mobile number are accurate and belong to you. Transport assignments, trip execution, and carrier settlements are subject to Hamoula verification, road safety standards, and platform policies.",
+  "@screenRegisterTermsModalBody": {
+    "description": "Terms summary body inside the Terms & Conditions preview modal on Driver RegisterScreen."
+  },
+  "screenRegisterTermsModalAcceptBtn": "Agree & Close",
+  "@screenRegisterTermsModalAcceptBtn": {
+    "description": "Primary action button inside the Terms & Conditions modal."
+  },
+  "screenRegisterTermsModalCloseBtn": "Close",
+  "@screenRegisterTermsModalCloseBtn": {
+    "description": "Secondary close button inside the Terms & Conditions modal."
+  },
+  "screenRegisterSubmitBtn": "Create Account",
+  "@screenRegisterSubmitBtn": {
+    "description": "Primary CTA button text on Driver RegisterScreen."
+  },
+  "screenRegisterValidationReadyMessage": "All details are valid. Proceeding to create your driver account.",
+  "@screenRegisterValidationReadyMessage": {
+    "description": "Confirmation message shown when Driver RegisterScreen passes sequential validation."
+  },
+  "screenRegisterLoginPrompt": "Already have an account? ",
+  "@screenRegisterLoginPrompt": {
+    "description": "Prompt text before Sign In link on Driver RegisterScreen."
+  },
+  "screenRegisterLoginLink": "Sign In",
+  "@screenRegisterLoginLink": {
+    "description": "Clickable Sign In navigation link on Driver RegisterScreen."
+  },
+  "screenOtpRegistrationHeading": "Verify Mobile Number",
+  "@screenOtpRegistrationHeading": {
+    "description": "Hero heading on Driver OtpVerificationScreen for registration."
+  },
+  "screenOtpPasswordResetHeading": "Reset Password",
+  "@screenOtpPasswordResetHeading": {
+    "description": "Hero heading on Driver OtpVerificationScreen for password reset."
+  },
+  "screenOtpSubtitle": "Enter the 6-digit verification code sent to your number",
+  "@screenOtpSubtitle": {
+    "description": "Subtitle on Driver OtpVerificationScreen below the hero heading."
+  },
+  "screenOtpResendCountdown": "Resend code in {time}",
+  "@screenOtpResendCountdown": {
+    "description": "Non-clickable countdown text while the 5-minute OTP resend timer is active.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenOtpResendBtn": "Resend Code",
+  "@screenOtpResendBtn": {
+    "description": "Interactive resend button shown on Driver OtpVerificationScreen when timer ends."
+  },
+  "screenOtpResendSuccess": "A new verification code has been sent.",
+  "@screenOtpResendSuccess": {
+    "description": "Feedback shown after tapping Resend Code on Driver OtpVerificationScreen."
+  },
+  "screenOtpRegistrationCta": "Verify Code",
+  "@screenOtpRegistrationCta": {
+    "description": "Primary CTA button text on Driver OtpVerificationScreen for registration."
+  },
+  "screenOtpPasswordResetCta": "Verify & Continue",
+  "@screenOtpPasswordResetCta": {
+    "description": "Primary CTA button text on Driver OtpVerificationScreen for password reset."
+  },
+  "screenOtpIncompleteError": "Please enter the complete 6-digit verification code",
+  "@screenOtpIncompleteError": {
+    "description": "Single validation error shown when fewer than 6 OTP digits are entered."
+  },
+  "screenOtpDigitSemantics": "Verification code digit {index}",
+  "@screenOtpDigitSemantics": {
+    "description": "Accessibility label for each of the 6 OTP digit boxes.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "screenSetPasswordCreateHeading": "Set Password",
+  "@screenSetPasswordCreateHeading": {
+    "description": "Heading on Driver SetPasswordScreen when creating a new account."
+  },
+  "screenSetPasswordCreateSubtitle": "Create a strong password to protect your Hamoula account",
+  "@screenSetPasswordCreateSubtitle": {
+    "description": "Subtitle on Driver SetPasswordScreen when creating a new account."
+  },
+  "screenSetPasswordCreateCta": "Save & Continue",
+  "@screenSetPasswordCreateCta": {
+    "description": "CTA button on Driver SetPasswordScreen when creating a new account."
+  },
+  "screenSetPasswordResetHeading": "Set New Password",
+  "@screenSetPasswordResetHeading": {
+    "description": "Heading on Driver SetPasswordScreen when resetting password."
+  },
+  "screenSetPasswordResetSubtitle": "Enter your new account password and confirm it to continue",
+  "@screenSetPasswordResetSubtitle": {
+    "description": "Subtitle on Driver SetPasswordScreen when resetting password."
+  },
+  "screenSetPasswordResetCta": "Save New Password",
+  "@screenSetPasswordResetCta": {
+    "description": "CTA button on Driver SetPasswordScreen when resetting password."
+  },
+  "screenSetPasswordLabel": "Password",
+  "@screenSetPasswordLabel": {
+    "description": "Floating label for the password field on Driver SetPasswordScreen."
+  },
+  "screenSetPasswordHint": "Enter your password",
+  "@screenSetPasswordHint": {
+    "description": "Placeholder hint for the password field on Driver SetPasswordScreen."
+  },
+  "screenSetPasswordConfirmLabel": "Confirm Password",
+  "@screenSetPasswordConfirmLabel": {
+    "description": "Floating label for the confirm password field on Driver SetPasswordScreen."
+  },
+  "screenSetPasswordConfirmHint": "Re-enter your password",
+  "@screenSetPasswordConfirmHint": {
+    "description": "Placeholder hint for the confirm password field on Driver SetPasswordScreen."
+  },
+  "screenSetPasswordHelper": "• At least 8 characters (letters and numbers)",
+  "@screenSetPasswordHelper": {
+    "description": "Password strength helper hint on Driver SetPasswordScreen."
+  },
+  "screenSetPasswordResetSuccess": "Your new password has been saved. Please sign in.",
+  "@screenSetPasswordResetSuccess": {
+    "description": "Confirmation message shown after resetting driver password."
+  },
+  "screenHomePlaceholderTitle": "Driver Home",
+  "@screenHomePlaceholderTitle": {
+    "description": "Title on the temporary Driver /home placeholder screen."
+  },
+  "screenHomeGreetingPrefix": "Hello, ",
+  "@screenHomeGreetingPrefix": {
+    "description": "Greeting prefix shown before the driver name on HomeScreen."
+  },
+  "screenHomeDefaultDriverName": "Ahmed Mohammed",
+  "@screenHomeDefaultDriverName": {
+    "description": "Default driver name shown in HomeScreen greeting when none is set."
+  },
+  "screenHomeNotificationsSemantics": "Notifications",
+  "@screenHomeNotificationsSemantics": {
+    "description": "Accessibility label for the notification bell button on Driver HomeScreen."
+  },
+  "screenHomeNotificationsEmpty": "No new notifications right now.",
+  "@screenHomeNotificationsEmpty": {
+    "description": "Feedback shown when tapping the notification bell while empty."
+  },
+  "screenHomeUnverifiedTitle": "Your account is not verified yet",
+  "@screenHomeUnverifiedTitle": {
+    "description": "Title of the unverified driver card on HomeScreen."
+  },
+  "screenHomeUnverifiedBody": "Complete your identity and driver's license details to receive transport orders and start your trips.",
+  "@screenHomeUnverifiedBody": {
+    "description": "Body description of the unverified driver card on HomeScreen."
+  },
+  "screenHomeUnverifiedBtn": "Verify Your Account Now",
+  "@screenHomeUnverifiedBtn": {
+    "description": "Primary action button inside the unverified driver card on HomeScreen."
+  },
+  "screenHomeUnderReviewTitle": "Verification Request Under Review",
+  "@screenHomeUnderReviewTitle": {
+    "description": "Title of the under-review driver status card on HomeScreen."
+  },
+  "screenHomeUnderReviewBody": "Your identity and driver's license details are currently under review. We will notify you once activated.",
+  "@screenHomeUnderReviewBody": {
+    "description": "Body description of the under-review driver status card on HomeScreen."
+  },
+  "screenHomeActionAvailableOrders": "Available Orders",
+  "@screenHomeActionAvailableOrders": {
+    "description": "Quick action card label for available transport orders on Driver HomeScreen."
+  },
+  "screenHomeActionMyTrips": "My Active Trips",
+  "@screenHomeActionMyTrips": {
+    "description": "Quick action card label for active trips on Driver HomeScreen."
+  },
+  "screenHomeActivityTitle": "Activity Summary",
+  "@screenHomeActivityTitle": {
+    "description": "Section title above the activity summary card on Driver HomeScreen."
+  },
+  "screenHomeEmptyTitle": "No trips currently",
+  "@screenHomeEmptyTitle": {
+    "description": "Empty state title inside the activity summary card on Driver HomeScreen."
+  },
+  "screenHomeEmptySubtitle": "Your latest trips and their statuses will appear here",
+  "@screenHomeEmptySubtitle": {
+    "description": "Empty state subtitle inside the activity summary card on Driver HomeScreen."
+  },
+  "screenHomeUnverifiedGuardTitle": "Account Verification Required",
+  "@screenHomeUnverifiedGuardTitle": {
+    "description": "Modal title shown when tapping Available Orders while unverified."
+  },
+  "screenHomeUnverifiedGuardBody": "Please complete your identity and driver's license verification first to browse and accept transport orders.",
+  "@screenHomeUnverifiedGuardBody": {
+    "description": "Modal body shown when tapping Available Orders while UNVERIFIED."
+  },
+  "screenHomeUnverifiedGuardUnderReviewBody": "Your verification request is currently under review. You can accept transport orders once approved.",
+  "@screenHomeUnverifiedGuardUnderReviewBody": {
+    "description": "Modal body shown when tapping Available Orders while UNDER_REVIEW."
+  },
+  "screenHomeUnverifiedGuardVerifyBtn": "Verify Now",
+  "@screenHomeUnverifiedGuardVerifyBtn": {
+    "description": "Primary CTA button in the unverified orders guard modal."
+  },
+  "screenHomeUnverifiedGuardLaterBtn": "Later",
+  "@screenHomeUnverifiedGuardLaterBtn": {
+    "description": "Dismiss button in the unverified orders guard modal."
+  },
+  "screenHomeVerifiedOrdersReady": "Opening available transport orders.",
+  "@screenHomeVerifiedOrdersReady": {
+    "description": "Feedback shown when an ACTIVE driver taps Available Orders."
+  },
+  "navTabHome": "Home",
+  "@navTabHome": {
+    "description": "Bottom navigation label for the Home tab."
+  },
+  "navTabTrips": "My Trips",
+  "@navTabTrips": {
+    "description": "Bottom navigation label for the My Trips tab."
+  },
+  "navTabWallet": "Wallet",
+  "@navTabWallet": {
+    "description": "Bottom navigation label for the Wallet tab."
+  },
+  "navTabAccount": "My Account",
+  "@navTabAccount": {
+    "description": "Bottom navigation label for the My Account tab."
+  },
+  "screenTripsEmptySubtitle": "Your active and completed trips will appear here once started.",
+  "@screenTripsEmptySubtitle": {
+    "description": "Empty state subtitle on the My Trips tab."
+  },
+  "screenWalletBalanceLabel": "Available Balance",
+  "@screenWalletBalanceLabel": {
+    "description": "Label above the wallet balance on the Wallet tab."
+  },
+  "screenWalletBalanceZero": "0.00 YER",
+  "@screenWalletBalanceZero": {
+    "description": "Default zero balance display on the Wallet tab."
+  },
+  "screenWalletEmptySubtitle": "Your trip earnings and financial transactions will appear here.",
+  "@screenWalletEmptySubtitle": {
+    "description": "Empty state subtitle on the Wallet tab."
+  },
+  "screenAccountLanguageLabel": "App Language",
+  "@screenAccountLanguageLabel": {
+    "description": "Language row label inside the My Account tab."
+  },
+  "screenAccountStatusLabel": "Account Status",
+  "@screenAccountStatusLabel": {
+    "description": "Verification status row label inside the My Account tab."
+  },
+  "screenAccountStatusUnverified": "Unverified",
+  "@screenAccountStatusUnverified": {
+    "description": "Account status text for UNVERIFIED."
+  },
+  "screenAccountStatusUnderReview": "Under Review",
+  "@screenAccountStatusUnderReview": {
+    "description": "Account status text for UNDER_REVIEW."
+  },
+  "screenAccountStatusActive": "Verified & Active",
+  "@screenAccountStatusActive": {
+    "description": "Account status text for ACTIVE."
+  },
+  "screenAccountSignOutBtn": "Sign Out",
+  "@screenAccountSignOutBtn": {
+    "description": "Sign out button inside the My Account tab."
+  },
+  "screenVerifyDriverTitle": "Driver Verification",
+  "@screenVerifyDriverTitle": {
+    "description": "Title on the /verify-driver placeholder screen."
+  },
+  "screenVerifyDriverSubtitle": "Select your driver type and complete uploading your identity and license details to activate transport orders.",
+  "@screenVerifyDriverSubtitle": {
+    "description": "Subtitle on the /verify-driver placeholder screen."
+  },
+  "screenVerifyDriverBackBtn": "Back to Home",
+  "@screenVerifyDriverBackBtn": {
+    "description": "Button to return to HomeScreen from /verify-driver."
+  },
+  "screenPasswordResetTitle": "Reset Password",
+  "@screenPasswordResetTitle": {
+    "description": "Title on the PasswordReset placeholder screen."
+  },
+  "screenPasswordResetSubtitle": "We will send a verification code (OTP) to reset your password.",
+  "@screenPasswordResetSubtitle": {
+    "description": "Subtitle on the PasswordReset placeholder screen."
+  },
+  "screenPasswordResetPhonePreview": "Target mobile number: {phone}",
+  "@screenPasswordResetPhonePreview": {
+    "description": "Displays the prefilled mobile number passed from LoginScreen.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "screenPasswordResetNoPhoneHint": "Enter your registered mobile number to receive an OTP.",
+  "@screenPasswordResetNoPhoneHint": {
+    "description": "Prompt shown on PasswordReset screen when no phone number was entered."
+  },
+  "screenPasswordResetBackToLoginBtn": "Back to Sign In",
+  "@screenPasswordResetBackToLoginBtn": {
+    "description": "Button to return to LoginScreen from PasswordReset screen."
+  },
+  "errorValidationPhoneRequired": "Please enter your mobile number.",
+  "@errorValidationPhoneRequired": {
+    "description": "Validation error when mobile number is empty."
+  },
+  "errorValidationFieldRequired": "This field is required.",
+  "@errorValidationFieldRequired": {
+    "description": "Generic required field validation error."
+  },
+  "errorValidationNameTooShort": "Enter at least 2 characters.",
+  "@errorValidationNameTooShort": {
+    "description": "Validation error when an identity name part is shorter than 2 characters."
+  },
+  "errorValidationTermsRequired": "Please agree to the Terms & Conditions to continue.",
+  "@errorValidationTermsRequired": {
+    "description": "Validation error when user taps Create Account without accepting terms."
+  },
+  "errorValidationYemenPhoneInvalid": "Enter a valid 9-digit Yemeni number starting with 70, 71, 73, 77, or 78.",
+  "@errorValidationYemenPhoneInvalid": {
+    "description": "Validation error for invalid Yemeni mobile number when +967 is selected."
+  },
+  "errorValidationPhoneInvalid": "Enter a valid mobile number (8 to 12 digits).",
+  "@errorValidationPhoneInvalid": {
+    "description": "Validation error for non-Yemen mobile number format."
+  },
+  "errorValidationPasswordRequired": "Please enter your password.",
+  "@errorValidationPasswordRequired": {
+    "description": "Validation error when password input is empty."
+  },
+  "errorValidationPasswordTooShort": "Password must be at least 6 characters.",
+  "@errorValidationPasswordTooShort": {
+    "description": "Validation error when password is shorter than 6 characters."
+  },
+  "errorValidationPasswordStrength": "Password must be at least 8 characters and include letters and numbers.",
+  "@errorValidationPasswordStrength": {
+    "description": "Validation error when new password does not meet 8+ char alphanumeric rule."
+  },
+  "errorValidationConfirmPasswordRequired": "Please confirm your password.",
+  "@errorValidationConfirmPasswordRequired": {
+    "description": "Validation error when confirm password field is empty."
+  },
+  "errorValidationPasswordsDoNotMatch": "Passwords do not match.",
+  "@errorValidationPasswordsDoNotMatch": {
+    "description": "Validation error when confirm password does not match password."
+  },
+  "errorNetworkOffline": "No internet connection. Please check your network and try again.",
+  "@errorNetworkOffline": {
+    "description": "Centralized offline network error message."
+  },
+  "errorNetworkTimeout": "The request timed out. Please try again.",
+  "@errorNetworkTimeout": {
+    "description": "Centralized network timeout error message."
+  },
+  "errorHttpUnauthorized": "Your session has expired. Please sign in again.",
+  "@errorHttpUnauthorized": {
+    "description": "Centralized HTTP 401 unauthorized error message."
+  },
+  "errorHttpForbidden": "You do not have permission to perform this action.",
+  "@errorHttpForbidden": {
+    "description": "Centralized HTTP 403 forbidden error message."
+  },
+  "errorHttpNotFound": "The requested resource could not be found.",
+  "@errorHttpNotFound": {
+    "description": "Centralized HTTP 404 not found error message."
+  },
+  "errorHttpConflict": "A data conflict occurred. Please refresh and try again.",
+  "@errorHttpConflict": {
+    "description": "Centralized HTTP 409 conflict error message."
+  },
+  "errorHttpServerError": "A server error occurred. Please try again shortly.",
+  "@errorHttpServerError": {
+    "description": "Centralized HTTP 500 server error message."
+  },
+  "errorUnknown": "An unexpected error occurred. Please try again.",
+  "@errorUnknown": {
+    "description": "Centralized fallback unknown error message."
+  }
+}
