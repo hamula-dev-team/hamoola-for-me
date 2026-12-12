@@ -1,0 +1,33 @@
+/** Design system color, typography, and geometry tokens for AdminWeb. */
+export const ADMIN_THEME = {
+  colors: {
+    primary: '#4338CA',
+    navy: '#0F172A',
+    canvas: '#F1F5F9',
+    surface: '#FFFFFF',
+    borderDefault: '#CBD5E1',
+    borderSubtle: '#E2E8F0',
+    borderFocused: '#4338CA',
+    error: '#DC2626',
+    errorBg: '#FEE2E2',
+    approved: '#16A34A',
+    approvedBg: '#DCFCE7',
+    underReview: '#D97706',
+    underReviewBg: '#FEF3C7',
+    textPrimary: '#0F172A',
+    textSecondary: '#64748B',
+    placeholder: '#94A3B8',
+    noticeBg: '#FFFBEB',
+    noticeBorder: '#FDE68A',
+    noticeText: '#78350F',
+    brandOrange: '#EF7800',
+  },
+  fontFamily: "'Cairo', system-ui, sans-serif",
+  radii: {
+    input: 12,
+    button: 12,
+    card: 16,
+    notice: 10,
+    pill: 999,
+  },
+} as const;
