@@ -48,3 +48,5 @@ If the active branch is `main`:
 | `.agent/rules/05-localization-and-rtl.md` | `always_on` | Zero-hardcoded-copy, error catalog & `AR`/`EN` (`RTL`/`LTR`) standard |
 | `.agent/rules/06-mainweb-architecture.md` | `glob` (`MainWeb/**`) | Dedicated `MainWeb` public corporate website & portal gateway architecture |
 | `.agent/rules/07-dependency-and-installation-gate.md` | `always_on` | Mandatory version compatibility check & installation approval gate |
+| `.agent/rules/08-icons-and-responsive-ui.md` | `always_on` | Local custom vector icons & platform-adaptive responsive UI standard |
+| `.agent/rules/09-sequential-validation-and-feedback.md` | `always_on` | Sequential single-error validation & focus-dismissal UX standard |
