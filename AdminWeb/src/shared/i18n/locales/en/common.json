@@ -1,0 +1,38 @@
+{
+  "brand": {
+    "name": "Hamoula",
+    "subtitle": "Operations & Control",
+    "pageTitle": "Hamoula — Operations & Control"
+  },
+  "language": {
+    "toggleLabel": "عربي / EN",
+    "toggleAriaLabel": "Switch language between Arabic and English"
+  },
+  "validation": {
+    "common": {
+      "required": "This field is required."
+    }
+  },
+  "errors": {
+    "network": {
+      "offline": "No internet connection. Please check your network and try again.",
+      "timeout": "The request timed out. Please try again."
+    },
+    "http": {
+      "unauthorized": "Your session has expired. Please sign in again.",
+      "forbidden": "You do not have permission to perform this action.",
+      "notFound": "The requested resource could not be found.",
+      "conflict": "A data conflict occurred. Please refresh and try again.",
+      "serverError": "A server error occurred. Please try again shortly."
+    },
+    "unknown": "An unexpected error occurred. Please try again."
+  },
+  "screens": {
+    "VerificationQueueScreen": {
+      "title": "Verification Center (KYC / KYB)",
+      "subtitle": "Signed in successfully. This view is ready for driver, shipper, and carrier verification queues.",
+      "statusBadge": "Status: Ready for Queue Integration",
+      "signOutButton": "Sign Out"
+    }
+  }
+}
