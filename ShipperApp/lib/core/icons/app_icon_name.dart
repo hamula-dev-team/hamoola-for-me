@@ -23,6 +23,23 @@ enum AppIconName {
   flagSaudi,
   flagUae,
   flagOman,
+  arrowBack,
+  arrowForward,
+  chevronEnd,
+  search,
+  sliders,
+  folderDraft,
+  plus,
+  minus,
+  edit,
+  trash,
+  mapPin,
+  clock,
+  calendar,
+  camera,
+  paperclip,
+  crosshair,
+  checkCircle,
 }
 
 /// Standardized icon dimension tokens.

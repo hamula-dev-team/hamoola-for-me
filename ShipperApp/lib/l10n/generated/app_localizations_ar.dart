@@ -447,4 +447,591 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorUnknown => 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get screenShipmentsTitle => 'شحناتي';
+
+  @override
+  String get screenShipmentsSubtitle => 'إدارة ومتابعة جميع شحناتك';
+
+  @override
+  String get screenShipmentsRequestBtn => '+ طلب شحنة';
+
+  @override
+  String get screenShipmentsSearchSemantics => 'بحث في الشحنات';
+
+  @override
+  String get screenShipmentsDraftsPortalTitle => 'مسودات الشحنات';
+
+  @override
+  String screenShipmentsDraftsPortalCount(int count) {
+    return '$count مسودات غير منشورة';
+  }
+
+  @override
+  String screenShipmentsFilterAll(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterAwaitingOffers(int count) {
+    return 'بانتظار العروض ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterAwaitingEscrow(int count) {
+    return 'بانتظار الضمان ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterInTransit(int count) {
+    return 'قيد النقل ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterCompleted(int count) {
+    return 'المكتملة ($count)';
+  }
+
+  @override
+  String get screenShipmentsSearchHint => 'ابحث باسم البضاعة أو رقم الشحنة...';
+
+  @override
+  String screenShipmentsCardTitle(String number) {
+    return 'شحنة #$number';
+  }
+
+  @override
+  String screenShipmentsDistanceLabel(int km) {
+    return '$km كم';
+  }
+
+  @override
+  String screenShipmentsWeightTonsLabel(String weight) {
+    return '$weight طن';
+  }
+
+  @override
+  String get screenShipmentsStatusAwaitingOffers => 'في السوق';
+
+  @override
+  String get screenShipmentsStatusAwaitingEscrow => 'بانتظار الضمان';
+
+  @override
+  String get screenShipmentsStatusInTransit => 'قيد النقل';
+
+  @override
+  String get screenShipmentsStatusCompleted => 'مكتملة';
+
+  @override
+  String screenShipmentsBannerNewOffers(int count) {
+    return '● $count عروض أسعار جديدة';
+  }
+
+  @override
+  String screenShipmentsBannerEscrowTimer(String time) {
+    return '⏱ المتبقي لتأكيد الضمان: $time س';
+  }
+
+  @override
+  String screenShipmentsBannerTransitRemaining(int km) {
+    return 'الشاحنة في الطريق - المتبقي: $km كم';
+  }
+
+  @override
+  String get screenShipmentsActionReviewOffers => 'مراجعة العروض';
+
+  @override
+  String get screenShipmentsActionConfirmEscrow => 'تأكيد الضمان';
+
+  @override
+  String get screenShipmentsActionTrackTrip => 'تتبع الرحلة';
+
+  @override
+  String get screenShipmentsActionViewDetails => 'عرض التفاصيل';
+
+  @override
+  String screenShipmentsActionPreviewMessage(String number) {
+    return 'تم فتح معاينة الشحنة #$number';
+  }
+
+  @override
+  String get screenShipmentsEmptyFilteredTitle => 'لا توجد شحنات مطابقة';
+
+  @override
+  String get screenShipmentsEmptyFilteredSubtitle =>
+      'جرّب تغيير حالة التصفية أو كلمات البحث';
+
+  @override
+  String get screenDraftsTitle => 'مسودات الشحنات';
+
+  @override
+  String get screenDraftsSearchHint => 'ابحث بالبضاعة أو المدينة...';
+
+  @override
+  String get screenDraftsLocalSectionTitle => 'محفوظة على الجهاز فقط';
+
+  @override
+  String get screenDraftsOfficialSectionTitle => 'المسودات الرسمية';
+
+  @override
+  String get screenDraftsLocalBadge => 'محفوظة على الجهاز فقط';
+
+  @override
+  String get screenDraftsOfficialBadge => 'مسودة رسمية';
+
+  @override
+  String get screenDraftsUnsentEditsBadge => 'توجد تعديلات غير مرسلة';
+
+  @override
+  String screenDraftsVersionLabel(int version) {
+    return 'النسخة $version';
+  }
+
+  @override
+  String get screenDraftsResumeBtn => 'استكمال المسودة';
+
+  @override
+  String get screenDraftsOpenBtn => 'فتح وتعديل';
+
+  @override
+  String get screenDraftsDeleteBtn => 'حذف';
+
+  @override
+  String get screenDraftsDeleteConfirmTitle => 'حذف المسودة؟';
+
+  @override
+  String get screenDraftsDeleteConfirmBody =>
+      'سيتم حذف هذه المسودة بشكل نهائي ولن تتمكن من استعادتها.';
+
+  @override
+  String get screenDraftsDeleteConfirmBtn => 'حذف نهائياً';
+
+  @override
+  String get screenDraftsCancelBtn => 'إلغاء';
+
+  @override
+  String get screenDraftsEmptyTitle => 'لا توجد مسودات حالياً';
+
+  @override
+  String get screenDraftsEmptySubtitle =>
+      'ابدأ بطلب شحنة جديدة وسيتم حفظ مسوداتك هنا تلقائياً';
+
+  @override
+  String get screenDraftsUntitledCargo => 'شحنة قيد الإعداد';
+
+  @override
+  String get screenCreateShipmentTitle => 'طلب شحنة جديدة';
+
+  @override
+  String get screenCreateShipmentSaveDraftBtn => 'حفظ كمسودة';
+
+  @override
+  String get screenCreateShipmentSavedLocally => 'محفوظ محلياً';
+
+  @override
+  String get screenCreateShipmentSavingLocally => 'جارٍ الحفظ محلياً...';
+
+  @override
+  String get screenCreateShipmentDraftSavedToast => 'تم حفظ المسودة بنجاح';
+
+  @override
+  String get screenCreateShipmentStepCargo => '1. البضاعة';
+
+  @override
+  String get screenCreateShipmentStepLocations => '2. المواقع';
+
+  @override
+  String get screenCreateShipmentStepOperations => '3. التشغيل';
+
+  @override
+  String get screenCreateShipmentStepAttachments => '4. المرفقات';
+
+  @override
+  String get screenCreateShipmentPrevBtn => 'السابق';
+
+  @override
+  String get screenCreateShipmentCancelBtn => 'إلغاء';
+
+  @override
+  String get screenCreateShipmentNextLocationsBtn => 'التالي: المواقع';
+
+  @override
+  String get screenCreateShipmentNextOperationsBtn => 'المتابعة للتشغيل';
+
+  @override
+  String get screenCreateShipmentNextAttachmentsBtn => 'التالي: المرفقات';
+
+  @override
+  String get screenCreateShipmentSaveReviewBtn => 'حفظ ومراجعة الشحنة';
+
+  @override
+  String get screenCreateShipmentReadySuccess =>
+      'تم حفظ بيانات الشحنة بنجاح وهي جاهزة للمراجعة';
+
+  @override
+  String get screenCreateShipmentCargoCategoryTitle => 'فئة البضاعة';
+
+  @override
+  String get screenCreateShipmentCategoryFood => 'مواد غذائية ومشروبات';
+
+  @override
+  String get screenCreateShipmentCategoryConstruction => 'مواد بناء وإنشاءات';
+
+  @override
+  String get screenCreateShipmentCategoryCommercial => 'بضائع تجارية عامة';
+
+  @override
+  String get screenCreateShipmentCategoryEquipment => 'أجهزة ومعدات';
+
+  @override
+  String get screenCreateShipmentCategoryOther => 'أخرى';
+
+  @override
+  String get screenCreateShipmentCargoDetailsTitle => 'تفاصيل البضاعة والأصناف';
+
+  @override
+  String get screenCreateShipmentDescriptionLabel => 'الوصف';
+
+  @override
+  String get screenCreateShipmentDescriptionHint =>
+      'مثال: شحنة مياه معبأة وعصائر مغلفة على طبليات';
+
+  @override
+  String get screenCreateShipmentAddItemBtn => '+ إضافة صنف آخر';
+
+  @override
+  String get screenCreateShipmentItemSheetTitle => 'إضافة صنف';
+
+  @override
+  String get screenCreateShipmentItemEditSheetTitle => 'تعديل الصنف';
+
+  @override
+  String get screenCreateShipmentItemNameLabel => 'اسم الصنف';
+
+  @override
+  String get screenCreateShipmentItemNameHint => 'مثال: مياه معبأة (صناديق)';
+
+  @override
+  String get screenCreateShipmentItemQtyLabel => 'الكمية';
+
+  @override
+  String get screenCreateShipmentItemUnitLabel => 'وحدة الكمية';
+
+  @override
+  String get screenCreateShipmentItemSaveBtn => 'حفظ الصنف';
+
+  @override
+  String get screenCreateShipmentUnitCarton => 'كرتون';
+
+  @override
+  String get screenCreateShipmentUnitPallet => 'طبلية';
+
+  @override
+  String get screenCreateShipmentUnitBag => 'كيس';
+
+  @override
+  String get screenCreateShipmentUnitBarrel => 'برميل';
+
+  @override
+  String get screenCreateShipmentUnitPiece => 'قطعة';
+
+  @override
+  String get screenCreateShipmentUnitOther => 'أخرى';
+
+  @override
+  String get screenCreateShipmentTotalWeightTitle =>
+      'الوزن الإجمالي وسياسة الوزن';
+
+  @override
+  String get screenCreateShipmentWeightLabel => 'الوزن';
+
+  @override
+  String get screenCreateShipmentWeightHint => '18.5';
+
+  @override
+  String get screenCreateShipmentWeightUnitTon => 'طن (Ton)';
+
+  @override
+  String get screenCreateShipmentWeightUnitKg => 'كجم (Kg)';
+
+  @override
+  String get screenCreateShipmentWeightEstimated => 'وزن تقريبي (تقريبياً)';
+
+  @override
+  String get screenCreateShipmentWeightExact => 'وزن دقيق (ميزان)';
+
+  @override
+  String get screenCreateShipmentLocationSearchHint =>
+      'البحث عن مدينة، محافظة أو منطقة...';
+
+  @override
+  String get screenCreateShipmentAssignOriginChip => 'تعيين كنقطة تحميل';
+
+  @override
+  String get screenCreateShipmentAssignDestChip => 'تعيين كنقطة تفريغ';
+
+  @override
+  String screenCreateShipmentMapDistance(int km) {
+    return 'المسافة: ~$km كم';
+  }
+
+  @override
+  String get screenCreateShipmentLocateMeBtn => 'تحديد موقعي الحالي';
+
+  @override
+  String get screenCreateShipmentLocateMeToast =>
+      'تم تحديث نقطة التحميل حسب موقعك الحالي';
+
+  @override
+  String get screenCreateShipmentOriginTitle => 'موقع التحميل (البداية)';
+
+  @override
+  String get screenCreateShipmentDestTitle => 'موقع التفريغ (الوصول)';
+
+  @override
+  String get screenCreateShipmentAddressPlaceholder =>
+      'اضغط لتحديد العنوان التفصيلي وجهة الاتصال';
+
+  @override
+  String screenCreateShipmentContactLabel(String name, String phone) {
+    return 'جهة الاتصال: $name · $phone';
+  }
+
+  @override
+  String get screenCreateShipmentAddStopBtn => '+ إضافة نقطة توقف إضافية';
+
+  @override
+  String screenCreateShipmentExtraStopTitle(int index) {
+    return 'نقطة توقف إضافية #$index';
+  }
+
+  @override
+  String get screenCreateShipmentEditLocationTitle => 'تعديل تفاصيل الموقع';
+
+  @override
+  String get screenCreateShipmentCityLabel => 'المدينة';
+
+  @override
+  String get screenCreateShipmentAddressLabel => 'العنوان التفصيلي وأقرب معلم';
+
+  @override
+  String get screenCreateShipmentContactNameLabel => 'اسم جهة الاتصال';
+
+  @override
+  String get screenCreateShipmentContactPhoneLabel => 'رقم الجوال';
+
+  @override
+  String get screenCreateShipmentSaveLocationBtn => 'حفظ الموقع';
+
+  @override
+  String get screenCreateShipmentTruckSpecsTitle => 'مواصفات الشاحنة المطلوبة';
+
+  @override
+  String get screenCreateShipmentTruckTypeLabel => 'نوع الشاحنة';
+
+  @override
+  String get screenCreateShipmentTruckPickup => 'بيك أب';
+
+  @override
+  String get screenCreateShipmentTruckDyna => 'دينا';
+
+  @override
+  String get screenCreateShipmentTruckMedium => 'شاحنة متوسطة (لوري)';
+
+  @override
+  String get screenCreateShipmentTruckHeavy => 'شاحنة ثقيلة (سقس)';
+
+  @override
+  String get screenCreateShipmentTruckTrailer => 'تريلا (رأس قاطر)';
+
+  @override
+  String get screenCreateShipmentTruckOther => 'أخرى';
+
+  @override
+  String get screenCreateShipmentTrailerTypeLabel => 'نوع المقطورة / الهيكل';
+
+  @override
+  String get screenCreateShipmentBodyTypeLabel => 'نوع الهيكل المناسب';
+
+  @override
+  String get screenCreateShipmentCustomVehicleLabel => 'وصف المركبة المطلوبة';
+
+  @override
+  String get screenCreateShipmentCustomVehicleHint =>
+      'اكتب مواصفات المركبة أو الشاحنة المطلوبة...';
+
+  @override
+  String get screenCreateShipmentBodyFlatbed => 'سطحة 13.6 م مفتوحة';
+
+  @override
+  String get screenCreateShipmentBodyReefer => 'مبرد';
+
+  @override
+  String get screenCreateShipmentBodyCurtain => 'ستائر جانبية';
+
+  @override
+  String get screenCreateShipmentBodyTipper => 'قلاب';
+
+  @override
+  String get screenCreateShipmentBodyTanker => 'صهريج';
+
+  @override
+  String get screenCreateShipmentBodyLowbed => 'لوبد';
+
+  @override
+  String get screenCreateShipmentBodyClosedBox => 'صندوق مغلق';
+
+  @override
+  String get screenCreateShipmentBodyOpenBox => 'مفتوح';
+
+  @override
+  String get screenCreateShipmentBodyRefrigerated => 'مبرد';
+
+  @override
+  String get screenCreateShipmentAllowAltVehicle =>
+      'السماح للناقلين باقتراح مركبة بديلة';
+
+  @override
+  String get screenCreateShipmentScheduleTitle => 'الجدولة ومواعيد التسليم';
+
+  @override
+  String get screenCreateShipmentLoadingDateLabel => 'تاريخ ووقت التحميل';
+
+  @override
+  String get screenCreateShipmentDeliveryDateLabel => 'آخر موعد للتسليم';
+
+  @override
+  String get screenCreateShipmentPricingTitle => 'نمط التسعير والعملة';
+
+  @override
+  String get screenCreateShipmentCurrencyLabel => 'العملة المعتمدة';
+
+  @override
+  String get screenCreateShipmentCurrencyYer => 'ريال يمني (YER)';
+
+  @override
+  String get screenCreateShipmentCurrencySar => 'ريال سعودي (SAR)';
+
+  @override
+  String get screenCreateShipmentCurrencyUsd => 'دولار أمريكي (USD)';
+
+  @override
+  String get screenCreateShipmentPricingModeLabel => 'نمط التسعير';
+
+  @override
+  String get screenCreateShipmentPricingOpenBidding =>
+      'مزايدة مفتوحة - سوق العروض';
+
+  @override
+  String get screenCreateShipmentPricingFixedPrice => 'سعر محدد';
+
+  @override
+  String get screenCreateShipmentDeclaredValueLabel =>
+      'القيمة التقديرية المصرحة للبضاعة (اختياري)';
+
+  @override
+  String get screenCreateShipmentDeclaredValueHint => 'أدخل القيمة التقديرية';
+
+  @override
+  String get screenCreateShipmentVerifyBannerText =>
+      'النشر في السوق يتطلب إكمال توثيق الحساب';
+
+  @override
+  String get screenCreateShipmentVerifyNowBtn => 'توثيق الآن';
+
+  @override
+  String get screenCreateShipmentPhotosTitle => 'صور البضاعة - مطلوب';
+
+  @override
+  String get screenCreateShipmentPhotosHint =>
+      'الحد الأقصى 4 صور · صيغ JPG, PNG حتى 5 ميجابايت';
+
+  @override
+  String get screenCreateShipmentAddPhotoBtn => 'إضافة صورة';
+
+  @override
+  String screenCreateShipmentPhotoSampleName(int index) {
+    return 'صورة البضاعة #$index';
+  }
+
+  @override
+  String get screenCreateShipmentDocsTitle => 'الوثائق الداعمة - اختياري';
+
+  @override
+  String get screenCreateShipmentDocsDropzoneTitle =>
+      'إرفاق وثيقة (بيان الشحنة، فاتورة، إذن تحميل...)';
+
+  @override
+  String get screenCreateShipmentDocsHint => 'صيغ PDF, JPG حتى 10 ميجابايت';
+
+  @override
+  String screenCreateShipmentDocSampleName(int index) {
+    return 'بيان الشحنة #$index.pdf';
+  }
+
+  @override
+  String get screenCreateShipmentReadinessTitle => 'ملخص الجاهزية';
+
+  @override
+  String get screenCreateShipmentReadinessCargoOk =>
+      'تم استيفاء بيانات البضاعة';
+
+  @override
+  String get screenCreateShipmentReadinessCargoPending =>
+      'بيانات البضاعة غير مكتملة بعد';
+
+  @override
+  String get screenCreateShipmentReadinessRouteOk =>
+      'تم تحديد مسار التحميل والتفريغ';
+
+  @override
+  String get screenCreateShipmentReadinessRoutePending =>
+      'مسار التحميل والتفريغ غير مكتمل';
+
+  @override
+  String get screenCreateShipmentReadinessTruckOk => 'تم تحديد مواصفات الشاحنة';
+
+  @override
+  String get screenCreateShipmentReadinessTruckPending =>
+      'مواصفات الشاحنة غير مكتملة';
+
+  @override
+  String get errorCreateShipmentSelectCategory => 'يرجى اختيار فئة البضاعة';
+
+  @override
+  String get errorCreateShipmentCargoDetails =>
+      'يرجى إدخال وصف البضاعة أو إضافة صنف واحد على الأقل';
+
+  @override
+  String get errorCreateShipmentWeight =>
+      'يرجى إدخال وزن إجمالي صحيح أكبر من صفر';
+
+  @override
+  String get errorCreateShipmentOriginStop =>
+      'يرجى تحديد موقع التحميل (البداية)';
+
+  @override
+  String get errorCreateShipmentDestStop => 'يرجى تحديد موقع التفريغ (الوصول)';
+
+  @override
+  String get errorCreateShipmentTruckType => 'يرجى اختيار نوع الشاحنة المطلوبة';
+
+  @override
+  String get errorCreateShipmentTrailerOrBody =>
+      'يرجى اختيار نوع المقطورة أو الهيكل المناسب';
+
+  @override
+  String get errorCreateShipmentCustomVehicle =>
+      'يرجى كتابة وصف المركبة المطلوبة';
+
+  @override
+  String get errorCreateShipmentLoadingDate => 'يرجى تحديد تاريخ ووقت التحميل';
+
+  @override
+  String get errorCreateShipmentDeliveryDate => 'يرجى تحديد آخر موعد للتسليم';
+
+  @override
+  String get errorCreateShipmentPhotos =>
+      'يرجى إرفاق صورة واحدة على الأقل للبضاعة';
 }

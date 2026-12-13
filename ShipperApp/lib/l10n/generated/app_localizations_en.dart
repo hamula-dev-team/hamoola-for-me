@@ -450,4 +450,601 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnknown => 'An unexpected error occurred. Please try again.';
+
+  @override
+  String get screenShipmentsTitle => 'My Shipments';
+
+  @override
+  String get screenShipmentsSubtitle => 'Manage and track all your shipments';
+
+  @override
+  String get screenShipmentsRequestBtn => '+ Request Shipment';
+
+  @override
+  String get screenShipmentsSearchSemantics => 'Search shipments';
+
+  @override
+  String get screenShipmentsDraftsPortalTitle => 'Shipment Drafts';
+
+  @override
+  String screenShipmentsDraftsPortalCount(int count) {
+    return '$count unpublished drafts';
+  }
+
+  @override
+  String screenShipmentsFilterAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterAwaitingOffers(int count) {
+    return 'Awaiting Offers ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterAwaitingEscrow(int count) {
+    return 'Awaiting Escrow ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterInTransit(int count) {
+    return 'In Transit ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterCompleted(int count) {
+    return 'Completed ($count)';
+  }
+
+  @override
+  String get screenShipmentsSearchHint =>
+      'Search by cargo or shipment number...';
+
+  @override
+  String screenShipmentsCardTitle(String number) {
+    return 'Shipment #$number';
+  }
+
+  @override
+  String screenShipmentsDistanceLabel(int km) {
+    return '$km km';
+  }
+
+  @override
+  String screenShipmentsWeightTonsLabel(String weight) {
+    return '$weight Ton';
+  }
+
+  @override
+  String get screenShipmentsStatusAwaitingOffers => 'In Market';
+
+  @override
+  String get screenShipmentsStatusAwaitingEscrow => 'Awaiting Escrow';
+
+  @override
+  String get screenShipmentsStatusInTransit => 'In Transit';
+
+  @override
+  String get screenShipmentsStatusCompleted => 'Completed';
+
+  @override
+  String screenShipmentsBannerNewOffers(int count) {
+    return '● $count new price offers';
+  }
+
+  @override
+  String screenShipmentsBannerEscrowTimer(String time) {
+    return '⏱ Remaining to confirm escrow: ${time}h';
+  }
+
+  @override
+  String screenShipmentsBannerTransitRemaining(int km) {
+    return 'Truck en route - remaining: $km km';
+  }
+
+  @override
+  String get screenShipmentsActionReviewOffers => 'Review Offers';
+
+  @override
+  String get screenShipmentsActionConfirmEscrow => 'Confirm Escrow';
+
+  @override
+  String get screenShipmentsActionTrackTrip => 'Track Trip';
+
+  @override
+  String get screenShipmentsActionViewDetails => 'View Details';
+
+  @override
+  String screenShipmentsActionPreviewMessage(String number) {
+    return 'Opened preview for shipment #$number';
+  }
+
+  @override
+  String get screenShipmentsEmptyFilteredTitle => 'No matching shipments';
+
+  @override
+  String get screenShipmentsEmptyFilteredSubtitle =>
+      'Try changing the status filter or search query';
+
+  @override
+  String get screenDraftsTitle => 'Shipment Drafts';
+
+  @override
+  String get screenDraftsSearchHint => 'Search by cargo or city...';
+
+  @override
+  String get screenDraftsLocalSectionTitle => 'Saved on device only';
+
+  @override
+  String get screenDraftsOfficialSectionTitle => 'Official Drafts';
+
+  @override
+  String get screenDraftsLocalBadge => 'Saved on device only';
+
+  @override
+  String get screenDraftsOfficialBadge => 'Official Draft';
+
+  @override
+  String get screenDraftsUnsentEditsBadge => 'Unsent local edits';
+
+  @override
+  String screenDraftsVersionLabel(int version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get screenDraftsResumeBtn => 'Resume Draft';
+
+  @override
+  String get screenDraftsOpenBtn => 'Open & Edit';
+
+  @override
+  String get screenDraftsDeleteBtn => 'Delete';
+
+  @override
+  String get screenDraftsDeleteConfirmTitle => 'Delete draft?';
+
+  @override
+  String get screenDraftsDeleteConfirmBody =>
+      'This draft will be permanently removed and cannot be recovered.';
+
+  @override
+  String get screenDraftsDeleteConfirmBtn => 'Delete';
+
+  @override
+  String get screenDraftsCancelBtn => 'Cancel';
+
+  @override
+  String get screenDraftsEmptyTitle => 'No drafts yet';
+
+  @override
+  String get screenDraftsEmptySubtitle =>
+      'Start a new shipment request and your drafts will appear here';
+
+  @override
+  String get screenDraftsUntitledCargo => 'Shipment in progress';
+
+  @override
+  String get screenCreateShipmentTitle => 'New Shipment Request';
+
+  @override
+  String get screenCreateShipmentSaveDraftBtn => 'Save as Draft';
+
+  @override
+  String get screenCreateShipmentSavedLocally => 'Saved locally';
+
+  @override
+  String get screenCreateShipmentSavingLocally => 'Saving locally...';
+
+  @override
+  String get screenCreateShipmentDraftSavedToast => 'Draft saved successfully';
+
+  @override
+  String get screenCreateShipmentStepCargo => '1. Cargo';
+
+  @override
+  String get screenCreateShipmentStepLocations => '2. Locations';
+
+  @override
+  String get screenCreateShipmentStepOperations => '3. Operations';
+
+  @override
+  String get screenCreateShipmentStepAttachments => '4. Attachments';
+
+  @override
+  String get screenCreateShipmentPrevBtn => 'Previous';
+
+  @override
+  String get screenCreateShipmentCancelBtn => 'Cancel';
+
+  @override
+  String get screenCreateShipmentNextLocationsBtn => 'Next: Locations';
+
+  @override
+  String get screenCreateShipmentNextOperationsBtn => 'Continue to Operations';
+
+  @override
+  String get screenCreateShipmentNextAttachmentsBtn => 'Next: Attachments';
+
+  @override
+  String get screenCreateShipmentSaveReviewBtn => 'Save & Review Shipment';
+
+  @override
+  String get screenCreateShipmentReadySuccess =>
+      'Shipment saved and ready for review';
+
+  @override
+  String get screenCreateShipmentCargoCategoryTitle => 'Cargo Category';
+
+  @override
+  String get screenCreateShipmentCategoryFood => 'Food & Beverages';
+
+  @override
+  String get screenCreateShipmentCategoryConstruction =>
+      'Construction Materials';
+
+  @override
+  String get screenCreateShipmentCategoryCommercial =>
+      'General Commercial Goods';
+
+  @override
+  String get screenCreateShipmentCategoryEquipment => 'Equipment & Machinery';
+
+  @override
+  String get screenCreateShipmentCategoryOther => 'Other';
+
+  @override
+  String get screenCreateShipmentCargoDetailsTitle => 'Cargo Details & Items';
+
+  @override
+  String get screenCreateShipmentDescriptionLabel => 'Description';
+
+  @override
+  String get screenCreateShipmentDescriptionHint =>
+      'e.g., Bottled water and packaged juices on pallets';
+
+  @override
+  String get screenCreateShipmentAddItemBtn => '+ Add Another Item';
+
+  @override
+  String get screenCreateShipmentItemSheetTitle => 'Add Cargo Item';
+
+  @override
+  String get screenCreateShipmentItemEditSheetTitle => 'Edit Cargo Item';
+
+  @override
+  String get screenCreateShipmentItemNameLabel => 'Item Name';
+
+  @override
+  String get screenCreateShipmentItemNameHint => 'e.g., Bottled water (cases)';
+
+  @override
+  String get screenCreateShipmentItemQtyLabel => 'Quantity';
+
+  @override
+  String get screenCreateShipmentItemUnitLabel => 'Quantity Unit';
+
+  @override
+  String get screenCreateShipmentItemSaveBtn => 'Save Item';
+
+  @override
+  String get screenCreateShipmentUnitCarton => 'Carton';
+
+  @override
+  String get screenCreateShipmentUnitPallet => 'Pallet';
+
+  @override
+  String get screenCreateShipmentUnitBag => 'Bag';
+
+  @override
+  String get screenCreateShipmentUnitBarrel => 'Barrel';
+
+  @override
+  String get screenCreateShipmentUnitPiece => 'Piece';
+
+  @override
+  String get screenCreateShipmentUnitOther => 'Other';
+
+  @override
+  String get screenCreateShipmentTotalWeightTitle => 'Total Weight & Mode';
+
+  @override
+  String get screenCreateShipmentWeightLabel => 'Weight';
+
+  @override
+  String get screenCreateShipmentWeightHint => '18.5';
+
+  @override
+  String get screenCreateShipmentWeightUnitTon => 'Ton';
+
+  @override
+  String get screenCreateShipmentWeightUnitKg => 'Kg';
+
+  @override
+  String get screenCreateShipmentWeightEstimated => 'Estimated Weight';
+
+  @override
+  String get screenCreateShipmentWeightExact => 'Exact Weight (Scale)';
+
+  @override
+  String get screenCreateShipmentLocationSearchHint =>
+      'Search city, governorate, or area...';
+
+  @override
+  String get screenCreateShipmentAssignOriginChip => 'Set as Loading Point';
+
+  @override
+  String get screenCreateShipmentAssignDestChip => 'Set as Unloading Point';
+
+  @override
+  String screenCreateShipmentMapDistance(int km) {
+    return 'Distance: ~$km km';
+  }
+
+  @override
+  String get screenCreateShipmentLocateMeBtn => 'Use Current Location';
+
+  @override
+  String get screenCreateShipmentLocateMeToast =>
+      'Loading point updated to your current location';
+
+  @override
+  String get screenCreateShipmentOriginTitle => 'Loading Location (Origin)';
+
+  @override
+  String get screenCreateShipmentDestTitle =>
+      'Unloading Location (Destination)';
+
+  @override
+  String get screenCreateShipmentAddressPlaceholder =>
+      'Tap to set detailed address and contact';
+
+  @override
+  String screenCreateShipmentContactLabel(String name, String phone) {
+    return 'Contact: $name · $phone';
+  }
+
+  @override
+  String get screenCreateShipmentAddStopBtn => '+ Add Extra Stop';
+
+  @override
+  String screenCreateShipmentExtraStopTitle(int index) {
+    return 'Extra Stop #$index';
+  }
+
+  @override
+  String get screenCreateShipmentEditLocationTitle => 'Edit Location Details';
+
+  @override
+  String get screenCreateShipmentCityLabel => 'City';
+
+  @override
+  String get screenCreateShipmentAddressLabel => 'Detailed Address & Landmark';
+
+  @override
+  String get screenCreateShipmentContactNameLabel => 'Contact Person Name';
+
+  @override
+  String get screenCreateShipmentContactPhoneLabel => 'Mobile Number';
+
+  @override
+  String get screenCreateShipmentSaveLocationBtn => 'Save Location';
+
+  @override
+  String get screenCreateShipmentTruckSpecsTitle =>
+      'Required Truck Specifications';
+
+  @override
+  String get screenCreateShipmentTruckTypeLabel => 'Truck Type';
+
+  @override
+  String get screenCreateShipmentTruckPickup => 'Utility Truck (Light)';
+
+  @override
+  String get screenCreateShipmentTruckDyna => 'Light Truck (Dyna)';
+
+  @override
+  String get screenCreateShipmentTruckMedium => 'Medium Truck (Lorry)';
+
+  @override
+  String get screenCreateShipmentTruckHeavy => 'Heavy Truck';
+
+  @override
+  String get screenCreateShipmentTruckTrailer => 'Tractor Trailer';
+
+  @override
+  String get screenCreateShipmentTruckOther => 'Other';
+
+  @override
+  String get screenCreateShipmentTrailerTypeLabel => 'Trailer / Body Type';
+
+  @override
+  String get screenCreateShipmentBodyTypeLabel => 'Matching Body Type';
+
+  @override
+  String get screenCreateShipmentCustomVehicleLabel =>
+      'Custom Vehicle Description';
+
+  @override
+  String get screenCreateShipmentCustomVehicleHint =>
+      'Describe the required vehicle...';
+
+  @override
+  String get screenCreateShipmentBodyFlatbed => '13.6m Open Flatbed';
+
+  @override
+  String get screenCreateShipmentBodyReefer => 'Refrigerated (Reefer)';
+
+  @override
+  String get screenCreateShipmentBodyCurtain => 'Curtain Sider';
+
+  @override
+  String get screenCreateShipmentBodyTipper => 'Tipper / Dump';
+
+  @override
+  String get screenCreateShipmentBodyTanker => 'Tanker';
+
+  @override
+  String get screenCreateShipmentBodyLowbed => 'Lowbed';
+
+  @override
+  String get screenCreateShipmentBodyClosedBox => 'Closed Box';
+
+  @override
+  String get screenCreateShipmentBodyOpenBox => 'Open Box';
+
+  @override
+  String get screenCreateShipmentBodyRefrigerated => 'Refrigerated';
+
+  @override
+  String get screenCreateShipmentAllowAltVehicle =>
+      'Allow carriers to propose an alternative vehicle';
+
+  @override
+  String get screenCreateShipmentScheduleTitle => 'Schedule & Delivery';
+
+  @override
+  String get screenCreateShipmentLoadingDateLabel => 'Loading Date & Time';
+
+  @override
+  String get screenCreateShipmentDeliveryDateLabel => 'Delivery Deadline';
+
+  @override
+  String get screenCreateShipmentPricingTitle => 'Pricing Mode & Currency';
+
+  @override
+  String get screenCreateShipmentCurrencyLabel => 'Currency';
+
+  @override
+  String get screenCreateShipmentCurrencyYer => 'Yemeni Rial (YER)';
+
+  @override
+  String get screenCreateShipmentCurrencySar => 'Saudi Riyal (SAR)';
+
+  @override
+  String get screenCreateShipmentCurrencyUsd => 'US Dollar (USD)';
+
+  @override
+  String get screenCreateShipmentPricingModeLabel => 'Pricing Mode';
+
+  @override
+  String get screenCreateShipmentPricingOpenBidding =>
+      'Open Bidding Marketplace';
+
+  @override
+  String get screenCreateShipmentPricingFixedPrice => 'Fixed Price';
+
+  @override
+  String get screenCreateShipmentDeclaredValueLabel =>
+      'Declared Cargo Value (Optional)';
+
+  @override
+  String get screenCreateShipmentDeclaredValueHint => 'Enter estimated value';
+
+  @override
+  String get screenCreateShipmentVerifyBannerText =>
+      'Publishing to the marketplace requires completing account verification';
+
+  @override
+  String get screenCreateShipmentVerifyNowBtn => 'Verify Now';
+
+  @override
+  String get screenCreateShipmentPhotosTitle => 'Cargo Photos - Required';
+
+  @override
+  String get screenCreateShipmentPhotosHint =>
+      'Up to 4 photos · JPG, PNG formats up to 5 MB';
+
+  @override
+  String get screenCreateShipmentAddPhotoBtn => 'Add Photo';
+
+  @override
+  String screenCreateShipmentPhotoSampleName(int index) {
+    return 'Cargo Photo #$index';
+  }
+
+  @override
+  String get screenCreateShipmentDocsTitle => 'Supporting Documents - Optional';
+
+  @override
+  String get screenCreateShipmentDocsDropzoneTitle =>
+      'Attach document (manifest, invoice, loading permit...)';
+
+  @override
+  String get screenCreateShipmentDocsHint => 'PDF, JPG formats up to 10 MB';
+
+  @override
+  String screenCreateShipmentDocSampleName(int index) {
+    return 'Shipment_Manifest_$index.pdf';
+  }
+
+  @override
+  String get screenCreateShipmentReadinessTitle => 'Readiness Summary';
+
+  @override
+  String get screenCreateShipmentReadinessCargoOk => 'Cargo details completed';
+
+  @override
+  String get screenCreateShipmentReadinessCargoPending =>
+      'Cargo details not completed yet';
+
+  @override
+  String get screenCreateShipmentReadinessRouteOk =>
+      'Loading & unloading route selected';
+
+  @override
+  String get screenCreateShipmentReadinessRoutePending =>
+      'Route stops not completed yet';
+
+  @override
+  String get screenCreateShipmentReadinessTruckOk =>
+      'Truck specifications completed';
+
+  @override
+  String get screenCreateShipmentReadinessTruckPending =>
+      'Truck specifications not completed yet';
+
+  @override
+  String get errorCreateShipmentSelectCategory =>
+      'Please select a cargo category';
+
+  @override
+  String get errorCreateShipmentCargoDetails =>
+      'Please enter a cargo description or add at least one item';
+
+  @override
+  String get errorCreateShipmentWeight =>
+      'Please enter a valid total weight greater than zero';
+
+  @override
+  String get errorCreateShipmentOriginStop =>
+      'Please select the loading location';
+
+  @override
+  String get errorCreateShipmentDestStop =>
+      'Please select the unloading location';
+
+  @override
+  String get errorCreateShipmentTruckType =>
+      'Please select the required truck type';
+
+  @override
+  String get errorCreateShipmentTrailerOrBody =>
+      'Please select the matching trailer or body type';
+
+  @override
+  String get errorCreateShipmentCustomVehicle =>
+      'Please describe the custom vehicle';
+
+  @override
+  String get errorCreateShipmentLoadingDate =>
+      'Please choose the loading date and time';
+
+  @override
+  String get errorCreateShipmentDeliveryDate =>
+      'Please choose the delivery deadline';
+
+  @override
+  String get errorCreateShipmentPhotos =>
+      'Please attach at least one cargo photo';
 }
