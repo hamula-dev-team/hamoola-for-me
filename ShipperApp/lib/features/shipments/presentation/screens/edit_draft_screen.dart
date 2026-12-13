@@ -1,0 +1,516 @@
+import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:shipper_app/core/icons/app_icon.dart';
+import 'package:shipper_app/core/icons/app_icon_name.dart';
+import 'package:shipper_app/core/l10n/l10n_extension.dart';
+import 'package:shipper_app/core/session/shipper_session_controller.dart';
+import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/features/shipments/data/local_shipments_repository.dart';
+import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
+import 'package:shipper_app/features/shipments/domain/shipments_repository.dart';
+import 'package:shipper_app/features/shipments/presentation/controllers/create_shipment_controller.dart';
+import 'package:shipper_app/features/shipments/presentation/widgets/attachments_step_view.dart';
+import 'package:shipper_app/features/shipments/presentation/widgets/cargo_step_view.dart';
+import 'package:shipper_app/features/shipments/presentation/widgets/draft_sheets.dart';
+import 'package:shipper_app/features/shipments/presentation/widgets/locations_step_view.dart';
+import 'package:shipper_app/features/shipments/presentation/widgets/operations_step_view.dart';
+
+/// 4-step unified flow for editing an existing local or official shipment draft.
+class EditDraftScreen extends StatefulWidget {
+  const EditDraftScreen({
+    super.key,
+    required this.sessionController,
+    required this.draftId,
+    this.repository,
+    this.tileProvider,
+  });
+
+  final ShipperSessionController sessionController;
+  final String draftId;
+  final ShipmentsRepository? repository;
+  final TileProvider? tileProvider;
+
+  @override
+  State<EditDraftScreen> createState() => _EditDraftScreenState();
+}
+
+class _EditDraftScreenState extends State<EditDraftScreen> {
+  final Map<CreateShipmentValidationField, GlobalKey> _fieldKeys = {
+    for (final field in CreateShipmentValidationField.values) field: GlobalKey(),
+  };
+
+  late final CreateShipmentController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = CreateShipmentController(
+      repository: widget.repository ?? LocalShipmentsRepository(),
+      initialDraftId: widget.draftId,
+    );
+    _controller.initialize();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSave() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    try {
+      await _controller.saveAsDraft();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: ShipperColors.success,
+            content: Text(context.l10n.screenCreateShipmentDraftSavedToast),
+          ),
+        );
+      context.pop(true);
+    } on DraftVersionConflictException catch (conflict) {
+      if (!mounted) return;
+      final action = await showDraftVersionConflictSheet(context);
+      if (!mounted || action == null) return;
+
+      if (action == DraftConflictResolutionAction.refreshFromServer) {
+        if (conflict.latestServerDraft != null) {
+          await _controller.reloadFromServerDraft(conflict.latestServerDraft!);
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              backgroundColor: ShipperColors.primary,
+              content: Text(context.l10n.screenDraftConflictUpdatedToast),
+            ),
+          );
+      } else if (action == DraftConflictResolutionAction.keepLocalEdits) {
+        await _controller.saveAsDraft(forceSave: true);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              backgroundColor: ShipperColors.success,
+              content: Text(context.l10n.screenCreateShipmentDraftSavedToast),
+            ),
+          );
+        context.pop(true);
+      }
+    }
+  }
+
+  Future<void> _handleBackOrCancel() async {
+    await _controller.saveLocallyNow();
+    if (mounted) {
+      context.pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final step = _controller.currentStep;
+        final isSavedLocally =
+            !_controller.isSavingLocally && _controller.savedLocallyBanner;
+
+        return Scaffold(
+          backgroundColor: ShipperColors.background,
+          appBar: AppBar(
+            backgroundColor: ShipperColors.surface,
+            elevation: 0,
+            leading: IconButton(
+              onPressed: _handleBackOrCancel,
+              icon: const AppIcon(
+                AppIconName.arrowBack,
+                size: AppIconSize.lg,
+                color: ShipperColors.textPrimary,
+                matchTextDirection: true,
+              ),
+            ),
+            title: Text(
+              l10n.screenEditDraftTitle,
+              style: const TextStyle(
+                fontFamily: ShipperTheme.fontFamily,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: ShipperColors.textPrimary,
+              ),
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: ElevatedButton(
+                  onPressed: _controller.isSavingOfficial ? null : _handleSave,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: ShipperColors.primary,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 16,
+                    ),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.screenDraftActionSave,
+                    style: const TextStyle(
+                      fontFamily: ShipperTheme.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: !_controller.isInitialized
+                ? const Center(child: CircularProgressIndicator())
+                : Column(
+                    children: [
+                      // Local Auto-Save Status Strip
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 16,
+                          vertical: 7,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: ShipperColors.surface,
+                          border: Border(
+                            bottom: BorderSide(
+                              color: ShipperColors.borderSubtle,
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AppIcon(
+                              isSavedLocally
+                                  ? AppIconName.checkCircle
+                                  : AppIconName.clock,
+                              size: AppIconSize.xs,
+                              color: isSavedLocally
+                                  ? ShipperColors.success
+                                  : ShipperColors.amberDark,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isSavedLocally
+                                  ? l10n.screenEditDraftSavedLocallyStatus
+                                  : l10n.screenEditDraftUnsavedChangesStatus,
+                              style: TextStyle(
+                                fontFamily: ShipperTheme.fontFamily,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isSavedLocally
+                                    ? ShipperColors.success
+                                    : ShipperColors.amberDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Freely Navigable 4-Step Horizontal Stepper
+                      Container(
+                        color: ShipperColors.surface,
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          12,
+                          10,
+                          12,
+                          10,
+                        ),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _EditStepPill(
+                                label: l10n.screenCreateShipmentStepCargo,
+                                selected: step == CreateShipmentStep.cargo,
+                                completed: _controller.draft.isCargoReady,
+                                onTap: () => _controller
+                                    .selectStep(CreateShipmentStep.cargo),
+                              ),
+                              const SizedBox(width: 8),
+                              _EditStepPill(
+                                label: l10n.screenCreateShipmentStepLocations,
+                                selected: step == CreateShipmentStep.locations,
+                                completed: _controller.draft.isLocationsReady,
+                                onTap: () => _controller
+                                    .selectStep(CreateShipmentStep.locations),
+                              ),
+                              const SizedBox(width: 8),
+                              _EditStepPill(
+                                label: l10n.screenCreateShipmentStepOperations,
+                                selected: step == CreateShipmentStep.operations,
+                                completed: _controller.draft.isOperationsReady,
+                                onTap: () => _controller
+                                    .selectStep(CreateShipmentStep.operations),
+                              ),
+                              const SizedBox(width: 8),
+                              _EditStepPill(
+                                label: l10n.screenCreateShipmentStepAttachments,
+                                selected:
+                                    step == CreateShipmentStep.attachments,
+                                completed: _controller.draft.isAttachmentsReady,
+                                onTap: () => _controller
+                                    .selectStep(CreateShipmentStep.attachments),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Step Body
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final horizontalPadding =
+                                constraints.maxWidth < 360 ? 14.0 : 20.0;
+
+                            return SingleChildScrollView(
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                horizontalPadding,
+                                16,
+                                horizontalPadding,
+                                24 + MediaQuery.viewInsetsOf(context).bottom,
+                              ),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: ShipperSizes.maxContentWidth,
+                                  ),
+                                  child: switch (step) {
+                                    CreateShipmentStep.cargo => CargoStepView(
+                                        controller: _controller,
+                                        fieldKeys: _fieldKeys,
+                                        showDeclaredCargoValue: true,
+                                      ),
+                                    CreateShipmentStep.locations =>
+                                      LocationsStepView(
+                                        controller: _controller,
+                                        fieldKeys: _fieldKeys,
+                                        tileProvider: widget.tileProvider,
+                                      ),
+                                    CreateShipmentStep.operations =>
+                                      OperationsStepView(
+                                        controller: _controller,
+                                        fieldKeys: _fieldKeys,
+                                        showDeclaredCargoValue: false,
+                                      ),
+                                    CreateShipmentStep.attachments =>
+                                      AttachmentsStepView(
+                                        controller: _controller,
+                                        sessionController:
+                                            widget.sessionController,
+                                        fieldKeys: _fieldKeys,
+                                      ),
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          bottomNavigationBar: !_controller.isInitialized
+              ? null
+              : DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: ShipperColors.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: ShipperColors.borderSubtle,
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        12,
+                        16,
+                        12,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: step == CreateShipmentStep.cargo
+                                  ? _handleBackOrCancel
+                                  : _controller.goToPreviousStep,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                side: const BorderSide(
+                                  color: ShipperColors.borderDefault,
+                                  width: 1.2,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(
+                                step == CreateShipmentStep.cargo
+                                    ? l10n.screenDraftActionCancel
+                                    : l10n.screenDraftActionPrevious,
+                                style: const TextStyle(
+                                  fontFamily: ShipperTheme.fontFamily,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: ShipperColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton(
+                              onPressed: step == CreateShipmentStep.attachments
+                                  ? (_controller.isSavingOfficial
+                                      ? null
+                                      : _handleSave)
+                                  : _controller.goToNextStep,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: ShipperColors.primary,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 48),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (step ==
+                                      CreateShipmentStep.attachments) ...[
+                                    const AppIcon(
+                                      AppIconName.check,
+                                      size: AppIconSize.sm,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      step == CreateShipmentStep.attachments
+                                          ? l10n.screenDraftActionSave
+                                          : l10n.screenDraftActionNext,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: ShipperTheme.fontFamily,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  if (step !=
+                                      CreateShipmentStep.attachments) ...[
+                                    const SizedBox(width: 6),
+                                    const AppIcon(
+                                      AppIconName.arrowForward,
+                                      size: AppIconSize.sm,
+                                      color: Colors.white,
+                                      matchTextDirection: true,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _EditStepPill extends StatelessWidget {
+  const _EditStepPill({
+    required this.label,
+    required this.selected,
+    required this.completed,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool completed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(ShipperRadii.pill);
+    return Material(
+      color: selected
+          ? ShipperColors.primary
+          : (completed
+              ? ShipperColors.whatsappBadgeBg
+              : ShipperColors.tollFreeBadgeBg),
+      shape: RoundedRectangleBorder(borderRadius: borderRadius),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: borderRadius,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (completed && !selected) ...[
+                const AppIcon(
+                  AppIconName.check,
+                  size: AppIconSize.xs,
+                  color: ShipperColors.success,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: ShipperTheme.fontFamily,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? Colors.white
+                      : (completed
+                          ? ShipperColors.success
+                          : ShipperColors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

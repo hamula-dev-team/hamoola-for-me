@@ -774,10 +774,180 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get screenDraftsEmptySubtitle =>
-      'Start a new shipment request and your drafts will appear here';
+      'You can save any shipment request as a draft to complete and publish later';
+
+  @override
+  String get screenDraftsCreateNewBtn => '+ Create New Draft';
 
   @override
   String get screenDraftsUntitledCargo => 'Shipment in progress';
+
+  @override
+  String get screenDraftDetailsTitle => 'Draft Details';
+
+  @override
+  String screenDraftDetailsNumberTitle(String number) {
+    return 'Draft #$number';
+  }
+
+  @override
+  String get screenEditDraftTitle => 'Edit Draft';
+
+  @override
+  String get screenDraftActionSave => 'Save';
+
+  @override
+  String get screenDraftActionEdit => 'Edit';
+
+  @override
+  String get screenDraftActionDelete => 'Delete';
+
+  @override
+  String get screenDraftActionPublish => 'Publish';
+
+  @override
+  String get screenDraftActionCancel => 'Cancel';
+
+  @override
+  String get screenDraftActionNext => 'Next';
+
+  @override
+  String get screenDraftActionPrevious => 'Previous';
+
+  @override
+  String screenDraftDetailsLocalStatus(int version) {
+    return '● Saved Locally · Version $version';
+  }
+
+  @override
+  String screenDraftDetailsLocalSubtitle(String time) {
+    return 'Last saved: $time · Not published to market yet';
+  }
+
+  @override
+  String screenDraftDetailsOfficialStatus(int version) {
+    return 'Official Draft · Version $version';
+  }
+
+  @override
+  String screenDraftDetailsOfficialSubtitle(String time) {
+    return 'Last saved: $time';
+  }
+
+  @override
+  String get screenDraftDetailsPendingBanner =>
+      'There are unsaved local edits not synced to the server';
+
+  @override
+  String get screenDraftDetailsDisabledCategoryBanner =>
+      'This category has been disabled by administration; please select an alternative category before publishing';
+
+  @override
+  String get screenEditDraftSavedLocallyStatus => '● Saved Locally';
+
+  @override
+  String get screenEditDraftUnsavedChangesStatus => 'Unsaved changes';
+
+  @override
+  String get screenDraftDetailsCargoTitle => 'Cargo Details';
+
+  @override
+  String get screenDraftDetailsCargoEmpty =>
+      'Cargo details have not been entered yet';
+
+  @override
+  String screenDraftDetailsCategoryLine(String category) {
+    return 'Category: $category';
+  }
+
+  @override
+  String screenDraftDetailsItemsSummaryLine(String items) {
+    return 'Quantity: $items';
+  }
+
+  @override
+  String screenDraftDetailsTotalWeightLine(String weight) {
+    return 'Total Weight: $weight';
+  }
+
+  @override
+  String screenDraftDetailsDeclaredValueLine(String value) {
+    return 'Declared Value: $value';
+  }
+
+  @override
+  String get screenDraftDetailsRouteTitle => 'Route & Contacts';
+
+  @override
+  String screenDraftDetailsOriginLabel(String location) {
+    return 'Loading Location: $location';
+  }
+
+  @override
+  String screenDraftDetailsDestLabel(String location) {
+    return 'Unloading Location: $location';
+  }
+
+  @override
+  String screenDraftDetailsApproxDistance(int km) {
+    return 'Estimated Distance: $km km';
+  }
+
+  @override
+  String get screenDraftDetailsOpsTitle => 'Operations & Pricing';
+
+  @override
+  String screenDraftDetailsLoadingScheduleLine(String date) {
+    return 'Loading Date: $date';
+  }
+
+  @override
+  String screenDraftDetailsPricingSummaryLine(String mode, String currency) {
+    return 'Pricing: $mode · $currency';
+  }
+
+  @override
+  String screenDraftDetailsAttachmentsTitle(int count) {
+    return 'Attachments ($count)';
+  }
+
+  @override
+  String get screenDraftDetailsAttachmentsEmpty => 'No attachments';
+
+  @override
+  String get screenDraftDetailsPublishReadyToast =>
+      'Draft is ready for publishing';
+
+  @override
+  String get screenDraftDetailsPublishIncompleteError =>
+      'Please complete required fields via Edit before publishing';
+
+  @override
+  String get screenDraftDetailsNotFoundTitle => 'Draft not found';
+
+  @override
+  String get screenDraftDeleteSheetTitle => 'Delete Draft';
+
+  @override
+  String get screenDraftDeleteSheetBody =>
+      'Are you sure you want to permanently delete this draft? This action cannot be undone.';
+
+  @override
+  String get screenDraftConflictSheetTitle => 'Draft Revision Conflict';
+
+  @override
+  String get screenDraftConflictSheetBody =>
+      'This draft was updated on the server from another session. Choose whether to update your copy or keep your edits.';
+
+  @override
+  String get screenDraftConflictRefreshBtn => 'Update Copy';
+
+  @override
+  String get screenDraftConflictKeepMineBtn => 'Keep My Edits';
+
+  @override
+  String get screenDraftConflictUpdatedToast =>
+      'Draft updated to latest server copy';
 
   @override
   String get screenCreateShipmentTitle => 'New Shipment Request';

@@ -9,6 +9,7 @@ import 'package:shipper_app/features/shipments/data/local_shipments_repository.d
 import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
 import 'package:shipper_app/features/shipments/domain/shipments_repository.dart';
 import 'package:shipper_app/features/shipments/presentation/controllers/shipments_list_controller.dart';
+import 'package:shipper_app/features/shipments/presentation/widgets/draft_sheets.dart';
 import 'package:shipper_app/features/shipments/presentation/widgets/shipment_l10n_mapper.dart';
 import 'package:shipper_app/l10n/generated/app_localizations.dart';
 
@@ -31,7 +32,6 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
   late final ShipmentsListController _controller;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  bool _isOpeningOfficial = false;
 
   @override
   void initState() {
@@ -61,17 +61,15 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
     _controller.resetDraftFilters();
   }
 
-  Future<void> _openCreateShipment({
-    String? draftId,
-    bool readOnly = false,
-  }) async {
-    final query = <String>[
-      if (draftId != null) 'draftId=$draftId',
-      if (readOnly) 'readOnly=true',
-    ].join('&');
-    final location =
-        query.isEmpty ? '/shipments/create' : '/shipments/create?$query';
-    await context.push(location);
+  Future<void> _openCreateShipment() async {
+    await context.push('/shipments/create');
+    if (mounted) {
+      await _controller.refreshDrafts();
+    }
+  }
+
+  Future<void> _openDraftDetails(ShipmentDraft draft) async {
+    await context.push('/shipments/draft-details?draftId=${draft.id}');
     if (mounted) {
       await _controller.refreshDrafts();
     }
@@ -139,307 +137,22 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
     );
   }
 
-  Future<void> _handleLocalDraftTap(ShipmentDraft draft) async {
-    final l10n = context.l10n;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: ShipperColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.screenDraftsLocalActionTitle,
-                  style: const TextStyle(
-                    fontFamily: ShipperTheme.fontFamily,
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: ShipperColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.screenDraftsLocalActionBody,
-                  style: const TextStyle(
-                    fontFamily: ShipperTheme.fontFamily,
-                    fontSize: 13.5,
-                    color: ShipperColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton(
-                  onPressed: () => Navigator.of(sheetContext).pop('restore'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ShipperColors.primary,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 46),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenDraftsRestoreBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(sheetContext).pop('discard'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 46),
-                    side: const BorderSide(
-                      color: ShipperColors.error,
-                      width: 1.2,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenDraftsDiscardDeleteBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: ShipperColors.error,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    if (!mounted) return;
-    if (choice == 'restore') {
-      await _openCreateShipment(draftId: draft.id);
-    } else if (choice == 'discard') {
-      final deleted = await _controller.deleteDraft(draft.id);
-      if (deleted && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              backgroundColor: ShipperColors.textPrimary,
-              content: Text(l10n.screenDraftsDeleteSuccessToast),
-            ),
-          );
-      }
-    }
-  }
-
-  Future<void> _handleOfficialDraftTap(ShipmentDraft draft) async {
-    if (_isOpeningOfficial) return;
-    setState(() => _isOpeningOfficial = true);
-    ShipmentDraft? latest;
-    try {
-      latest = await _controller.fetchLatestOfficialDraft(draft.id);
-    } finally {
-      if (mounted) {
-        setState(() => _isOpeningOfficial = false);
-      }
-    }
-    if (!mounted) return;
-    final target = latest ?? draft;
-
-    if (!target.hasUnsentLocalChanges) {
-      await _openCreateShipment(draftId: target.id, readOnly: true);
-      return;
-    }
-
-    final l10n = context.l10n;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: ShipperColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.screenDraftsConflictTitle,
-                  style: const TextStyle(
-                    fontFamily: ShipperTheme.fontFamily,
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: ShipperColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.screenDraftsConflictBody,
-                  style: const TextStyle(
-                    fontFamily: ShipperTheme.fontFamily,
-                    fontSize: 13.5,
-                    color: ShipperColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton(
-                  onPressed: () => Navigator.of(sheetContext).pop('local'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ShipperColors.primary,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 46),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenDraftsRestoreLocalEditsBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(sheetContext).pop('server'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 46),
-                    side: const BorderSide(
-                      color: ShipperColors.primary,
-                      width: 1.2,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenDraftsAdoptServerBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: ShipperColors.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(sheetContext).pop('discard'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 46),
-                    side: const BorderSide(
-                      color: ShipperColors.error,
-                      width: 1.2,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenDraftsDiscardLocalBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: ShipperColors.error,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    if (!mounted || choice == null) return;
-    if (choice == 'local') {
-      await _openCreateShipment(draftId: target.id);
-    } else if (choice == 'server') {
-      await _controller.adoptServerVersion(target.id);
-      if (mounted) {
-        await _openCreateShipment(draftId: target.id, readOnly: true);
-      }
-    } else if (choice == 'discard') {
-      await _controller.discardLocalEdits(target.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              backgroundColor: ShipperColors.textPrimary,
-              content: Text(l10n.screenDraftsDiscardLocalToast),
-            ),
-          );
-      }
-    }
-  }
-
   Future<void> _confirmDelete(ShipmentDraft draft) async {
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: ShipperColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          title: Text(l10n.screenDraftsDeleteConfirmTitle),
-          content: Text(
-            draft.isOfficial
-                ? l10n.screenDraftsDeleteOfficialConfirmBody
-                : l10n.screenDraftsDeleteConfirmBody,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.screenDraftsCancelBtn),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ShipperColors.error,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 42),
-              ),
-              child: Text(l10n.screenDraftsDeleteConfirmBtn),
-            ),
-          ],
-        );
-      },
+    final deleted = await showDeleteDraftConfirmationSheet(
+      context,
+      onConfirmDelete: () => _controller.deleteDraft(draft.id),
     );
 
-    if (confirmed == true) {
-      final deleted = await _controller.deleteDraft(draft.id);
-      if (deleted && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              backgroundColor: ShipperColors.textPrimary,
-              content: Text(l10n.screenDraftsDeleteSuccessToast),
-            ),
-          );
-      }
+    if (deleted && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: ShipperColors.textPrimary,
+            content: Text(l10n.screenDraftsDeleteSuccessToast),
+          ),
+        );
     }
   }
 
@@ -576,7 +289,7 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (_isOpeningOfficial || _controller.isDeletingDraft)
+                          if (_controller.isDeletingDraft)
                             const Padding(
                               padding: EdgeInsetsDirectional.only(bottom: 10),
                               child: LinearProgressIndicator(
@@ -659,12 +372,17 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                               subtitle: _controller.allDrafts.isEmpty
                                   ? l10n.screenDraftsEmptySubtitle
                                   : l10n.screenDraftsNoMatchSubtitle,
-                              actionLabel: _controller.hasActiveDraftFilters
-                                  ? l10n.screenDraftsResetFilterBtn
-                                  : null,
-                              onAction: _controller.hasActiveDraftFilters
-                                  ? _resetFilters
-                                  : null,
+                              actionLabel: _controller.allDrafts.isEmpty
+                                  ? l10n.screenDraftsCreateNewBtn
+                                  : (_controller.hasActiveDraftFilters
+                                      ? l10n.screenDraftsResetFilterBtn
+                                      : null),
+                              onAction: _controller.allDrafts.isEmpty
+                                  ? _openCreateShipment
+                                  : (_controller.hasActiveDraftFilters
+                                      ? _resetFilters
+                                      : null),
+                              isPrimaryAction: _controller.allDrafts.isEmpty,
                             )
                           else ...[
                             // Section 1: Saved on Device (Unsent)
@@ -681,7 +399,7 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                                   draft: localDrafts[i],
                                   isArabic: isArabic,
                                   onOpen: () =>
-                                      _handleLocalDraftTap(localDrafts[i]),
+                                      _openDraftDetails(localDrafts[i]),
                                   onDelete: () =>
                                       _confirmDelete(localDrafts[i]),
                                 ),
@@ -705,7 +423,7 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                                 _OfficialDraftCard(
                                   draft: pageOfficialDrafts[i],
                                   isArabic: isArabic,
-                                  onOpen: () => _handleOfficialDraftTap(
+                                  onOpen: () => _openDraftDetails(
                                     pageOfficialDrafts[i],
                                   ),
                                   onDelete: () =>
@@ -912,15 +630,15 @@ class _LocalDraftCard extends StatelessWidget {
     return Material(
       color: ShipperColors.amberCardBg,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
-        side: BorderSide(
-          color: ShipperColors.secondary.withValues(alpha: 0.6),
-          width: 1.2,
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(
+          color: Color(0xFFFDE68A),
+          width: 1,
         ),
       ),
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsetsDirectional.all(14),
           child: Column(
@@ -1092,15 +810,15 @@ class _OfficialDraftCard extends StatelessWidget {
     return Material(
       color: ShipperColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(
           color: ShipperColors.borderSubtle,
-          width: 1.2,
+          width: 1,
         ),
       ),
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsetsDirectional.all(14),
           child: Column(
@@ -1420,12 +1138,14 @@ class _EmptyDraftsCard extends StatelessWidget {
     required this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.isPrimaryAction = false,
   });
 
   final String title;
   final String subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool isPrimaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1472,28 +1192,50 @@ class _EmptyDraftsCard extends StatelessWidget {
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 14),
-            OutlinedButton(
-              onPressed: onAction,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(140, 40),
-                side: const BorderSide(
-                  color: ShipperColors.primary,
-                  width: 1.2,
+            if (isPrimaryAction)
+              ElevatedButton(
+                onPressed: onAction,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: ShipperColors.primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(180, 44),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontFamily: ShipperTheme.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              )
+            else
+              OutlinedButton(
+                onPressed: onAction,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(140, 40),
+                  side: const BorderSide(
+                    color: ShipperColors.primary,
+                    width: 1.2,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontFamily: ShipperTheme.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: ShipperColors.primary,
+                  ),
                 ),
               ),
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  fontFamily: ShipperTheme.fontFamily,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: ShipperColors.primary,
-                ),
-              ),
-            ),
           ],
         ],
       ),

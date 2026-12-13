@@ -42,6 +42,8 @@ enum AppIconName {
   checkCircle,
   wifiOff,
   refresh,
+  send,
+  warningTriangle,
 }
 
 /// Standardized icon dimension tokens.

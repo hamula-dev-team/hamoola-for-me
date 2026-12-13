@@ -14,10 +14,12 @@ class CargoStepView extends StatelessWidget {
     super.key,
     required this.controller,
     required this.fieldKeys,
+    this.showDeclaredCargoValue = false,
   });
 
   final CreateShipmentController controller;
   final Map<CreateShipmentValidationField, GlobalKey> fieldKeys;
+  final bool showDeclaredCargoValue;
 
   Future<void> _openItemSheet(
     BuildContext context, {
@@ -169,6 +171,44 @@ class CargoStepView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (draft.isCategoryDisabled) ...[
+          Container(
+            padding: const EdgeInsetsDirectional.all(14),
+            decoration: BoxDecoration(
+              color: ShipperColors.amberCardBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFFFDE68A),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AppIcon(
+                  AppIconName.warningTriangle,
+                  size: AppIconSize.md,
+                  color: ShipperColors.amberDark,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.screenDraftDetailsDisabledCategoryBanner,
+                    style: const TextStyle(
+                      fontFamily: ShipperTheme.fontFamily,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: ShipperColors.amberDark,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
         // 1. Cargo Category Card
         _StepSectionCard(
           key: fieldKeys[CreateShipmentValidationField.category],
@@ -353,6 +393,21 @@ class CargoStepView extends StatelessWidget {
             ],
           ),
         ),
+        if (showDeclaredCargoValue) ...[
+          const SizedBox(height: 14),
+          _StepSectionCard(
+            title: l10n.screenCreateShipmentDeclaredValueLabel,
+            child: TextField(
+              controller: controller.declaredValueController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                hintText: l10n.screenCreateShipmentDeclaredValueHint,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

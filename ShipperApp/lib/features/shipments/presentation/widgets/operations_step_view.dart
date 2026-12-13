@@ -15,10 +15,12 @@ class OperationsStepView extends StatelessWidget {
     super.key,
     required this.controller,
     required this.fieldKeys,
+    this.showDeclaredCargoValue = true,
   });
 
   final CreateShipmentController controller;
   final Map<CreateShipmentValidationField, GlobalKey> fieldKeys;
+  final bool showDeclaredCargoValue;
 
   Future<void> _pickDateTime(
     BuildContext context, {
@@ -350,17 +352,19 @@ class OperationsStepView extends StatelessWidget {
                   );
                 },
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller.declaredValueController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              if (showDeclaredCargoValue) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller.declaredValueController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: l10n.screenCreateShipmentDeclaredValueLabel,
+                    hintText: l10n.screenCreateShipmentDeclaredValueHint,
+                  ),
                 ),
-                decoration: InputDecoration(
-                  labelText: l10n.screenCreateShipmentDeclaredValueLabel,
-                  hintText: l10n.screenCreateShipmentDeclaredValueHint,
-                ),
-              ),
+              ],
             ],
           ),
         ),

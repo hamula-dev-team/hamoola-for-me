@@ -101,6 +101,10 @@ class AppVectorIconPainter extends CustomPainter {
         _paintWifiOff(canvas, size);
       case AppIconName.refresh:
         _paintRefresh(canvas, size);
+      case AppIconName.send:
+        _paintSend(canvas, size);
+      case AppIconName.warningTriangle:
+        _paintWarningTriangle(canvas, size);
     }
   }
 
@@ -1326,6 +1330,45 @@ class AppVectorIconPainter extends CustomPainter {
       ..lineTo(20.2, 4.6)
       ..lineTo(19.4, 9.2);
     canvas.drawPath(arrow, p);
+    canvas.restore();
+  }
+
+  void _paintSend(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final plane = Path()
+      ..moveTo(21.0, 3.5)
+      ..lineTo(10.2, 14.3)
+      ..moveTo(21.0, 3.5)
+      ..lineTo(14.4, 21.0)
+      ..lineTo(10.2, 14.3)
+      ..lineTo(3.2, 10.1)
+      ..close();
+    canvas.drawPath(plane, p);
+    canvas.restore();
+  }
+
+  void _paintWarningTriangle(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final tri = Path()
+      ..moveTo(12.0, 3.8)
+      ..lineTo(21.0, 19.6)
+      ..quadraticBezierTo(21.3, 20.4, 20.3, 20.4)
+      ..lineTo(3.7, 20.4)
+      ..quadraticBezierTo(2.7, 20.4, 3.0, 19.6)
+      ..close();
+    canvas.drawPath(tri, p);
+    canvas.drawLine(const Offset(12.0, 9.6), const Offset(12.0, 14.2), p);
+    canvas.drawCircle(
+      const Offset(12.0, 17.1),
+      1.05,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
     canvas.restore();
   }
 

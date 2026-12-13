@@ -1017,13 +1017,267 @@
   "@screenDraftsEmptyTitle": {
     "description": "Empty drafts screen title."
   },
-  "screenDraftsEmptySubtitle": "Start a new shipment request and your drafts will appear here",
+  "screenDraftsEmptySubtitle": "You can save any shipment request as a draft to complete and publish later",
   "@screenDraftsEmptySubtitle": {
     "description": "Empty drafts screen subtitle."
+  },
+  "screenDraftsCreateNewBtn": "+ Create New Draft",
+  "@screenDraftsCreateNewBtn": {
+    "description": "Primary CTA in empty drafts state."
   },
   "screenDraftsUntitledCargo": "Shipment in progress",
   "@screenDraftsUntitledCargo": {
     "description": "Fallback title for empty draft card."
+  },
+  "screenDraftDetailsTitle": "Draft Details",
+  "@screenDraftDetailsTitle": {
+    "description": "AppBar title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsNumberTitle": "Draft #{number}",
+  "@screenDraftDetailsNumberTitle": {
+    "description": "AppBar title on DraftDetailsScreen when shipment number exists.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "screenEditDraftTitle": "Edit Draft",
+  "@screenEditDraftTitle": {
+    "description": "AppBar title on EditDraftScreen."
+  },
+  "screenDraftActionSave": "Save",
+  "@screenDraftActionSave": {
+    "description": "Concise Save action button label."
+  },
+  "screenDraftActionEdit": "Edit",
+  "@screenDraftActionEdit": {
+    "description": "Concise Edit action button label."
+  },
+  "screenDraftActionDelete": "Delete",
+  "@screenDraftActionDelete": {
+    "description": "Concise Delete action button label."
+  },
+  "screenDraftActionPublish": "Publish",
+  "@screenDraftActionPublish": {
+    "description": "Concise Publish action button label."
+  },
+  "screenDraftActionCancel": "Cancel",
+  "@screenDraftActionCancel": {
+    "description": "Concise Cancel action button label."
+  },
+  "screenDraftActionNext": "Next",
+  "@screenDraftActionNext": {
+    "description": "Concise Next action button label."
+  },
+  "screenDraftActionPrevious": "Previous",
+  "@screenDraftActionPrevious": {
+    "description": "Concise Previous action button label."
+  },
+  "screenDraftDetailsLocalStatus": "● Saved Locally · Version {version}",
+  "@screenDraftDetailsLocalStatus": {
+    "description": "Status card heading for local draft.",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsLocalSubtitle": "Last saved: {time} · Not published to market yet",
+  "@screenDraftDetailsLocalSubtitle": {
+    "description": "Status card subtitle for local draft.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsOfficialStatus": "Official Draft · Version {version}",
+  "@screenDraftDetailsOfficialStatus": {
+    "description": "Status card heading for official draft.",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsOfficialSubtitle": "Last saved: {time}",
+  "@screenDraftDetailsOfficialSubtitle": {
+    "description": "Status card subtitle for official draft.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsPendingBanner": "There are unsaved local edits not synced to the server",
+  "@screenDraftDetailsPendingBanner": {
+    "description": "Amber banner when official draft has unsent local changes."
+  },
+  "screenDraftDetailsDisabledCategoryBanner": "This category has been disabled by administration; please select an alternative category before publishing",
+  "@screenDraftDetailsDisabledCategoryBanner": {
+    "description": "Amber warning when draft cargo category is disabled."
+  },
+  "screenEditDraftSavedLocallyStatus": "● Saved Locally",
+  "@screenEditDraftSavedLocallyStatus": {
+    "description": "Auto-save indicator when changes are saved locally."
+  },
+  "screenEditDraftUnsavedChangesStatus": "Unsaved changes",
+  "@screenEditDraftUnsavedChangesStatus": {
+    "description": "Auto-save indicator when there are unsaved changes."
+  },
+  "screenDraftDetailsCargoTitle": "Cargo Details",
+  "@screenDraftDetailsCargoTitle": {
+    "description": "Summary card 1 title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsCargoEmpty": "Cargo details have not been entered yet",
+  "@screenDraftDetailsCargoEmpty": {
+    "description": "Placeholder when cargo details are empty in draft details."
+  },
+  "screenDraftDetailsCategoryLine": "Category: {category}",
+  "@screenDraftDetailsCategoryLine": {
+    "description": "Category line on DraftDetailsScreen.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsItemsSummaryLine": "Quantity: {items}",
+  "@screenDraftDetailsItemsSummaryLine": {
+    "description": "Items summary line on DraftDetailsScreen.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsTotalWeightLine": "Total Weight: {weight}",
+  "@screenDraftDetailsTotalWeightLine": {
+    "description": "Weight line on DraftDetailsScreen.",
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsDeclaredValueLine": "Declared Value: {value}",
+  "@screenDraftDetailsDeclaredValueLine": {
+    "description": "Declared cargo value line on DraftDetailsScreen.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsRouteTitle": "Route & Contacts",
+  "@screenDraftDetailsRouteTitle": {
+    "description": "Summary card 2 title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsOriginLabel": "Loading Location: {location}",
+  "@screenDraftDetailsOriginLabel": {
+    "description": "Origin address line on DraftDetailsScreen.",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsDestLabel": "Unloading Location: {location}",
+  "@screenDraftDetailsDestLabel": {
+    "description": "Destination address line on DraftDetailsScreen.",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsApproxDistance": "Estimated Distance: {km} km",
+  "@screenDraftDetailsApproxDistance": {
+    "description": "Distance summary line on DraftDetailsScreen.",
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsOpsTitle": "Operations & Pricing",
+  "@screenDraftDetailsOpsTitle": {
+    "description": "Summary card 3 title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsLoadingScheduleLine": "Loading Date: {date}",
+  "@screenDraftDetailsLoadingScheduleLine": {
+    "description": "Loading schedule line on DraftDetailsScreen.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsPricingSummaryLine": "Pricing: {mode} · {currency}",
+  "@screenDraftDetailsPricingSummaryLine": {
+    "description": "Pricing and currency line on DraftDetailsScreen.",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsAttachmentsTitle": "Attachments ({count})",
+  "@screenDraftDetailsAttachmentsTitle": {
+    "description": "Summary card 4 title on DraftDetailsScreen.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsAttachmentsEmpty": "No attachments",
+  "@screenDraftDetailsAttachmentsEmpty": {
+    "description": "Placeholder when draft has zero attachments."
+  },
+  "screenDraftDetailsPublishReadyToast": "Draft is ready for publishing",
+  "@screenDraftDetailsPublishReadyToast": {
+    "description": "Feedback when draft passes publish readiness validation."
+  },
+  "screenDraftDetailsPublishIncompleteError": "Please complete required fields via Edit before publishing",
+  "@screenDraftDetailsPublishIncompleteError": {
+    "description": "Feedback when trying to publish an incomplete draft."
+  },
+  "screenDraftDetailsNotFoundTitle": "Draft not found",
+  "@screenDraftDetailsNotFoundTitle": {
+    "description": "Title when requested draft could not be located."
+  },
+  "screenDraftDeleteSheetTitle": "Delete Draft",
+  "@screenDraftDeleteSheetTitle": {
+    "description": "Title of delete confirmation bottom sheet."
+  },
+  "screenDraftDeleteSheetBody": "Are you sure you want to permanently delete this draft? This action cannot be undone.",
+  "@screenDraftDeleteSheetBody": {
+    "description": "Body warning of delete confirmation bottom sheet."
+  },
+  "screenDraftConflictSheetTitle": "Draft Revision Conflict",
+  "@screenDraftConflictSheetTitle": {
+    "description": "Title of version conflict bottom sheet."
+  },
+  "screenDraftConflictSheetBody": "This draft was updated on the server from another session. Choose whether to update your copy or keep your edits.",
+  "@screenDraftConflictSheetBody": {
+    "description": "Body of version conflict bottom sheet."
+  },
+  "screenDraftConflictRefreshBtn": "Update Copy",
+  "@screenDraftConflictRefreshBtn": {
+    "description": "Button to update draft with latest server version."
+  },
+  "screenDraftConflictKeepMineBtn": "Keep My Edits",
+  "@screenDraftConflictKeepMineBtn": {
+    "description": "Button to keep local edits and force save."
+  },
+  "screenDraftConflictUpdatedToast": "Draft updated to latest server copy",
+  "@screenDraftConflictUpdatedToast": {
+    "description": "Toast after refreshing draft from server copy."
   },
   "screenCreateShipmentTitle": "New Shipment Request",
   "@screenCreateShipmentTitle": {

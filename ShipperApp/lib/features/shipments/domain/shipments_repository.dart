@@ -1,5 +1,12 @@
 import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
 
+/// Thrown when saving an official draft hits a revision conflict (409).
+class DraftVersionConflictException implements Exception {
+  const DraftVersionConflictException({this.latestServerDraft});
+
+  final ShipmentDraft? latestServerDraft;
+}
+
 /// Repository contract for managing shipments and local/official drafts.
 abstract class ShipmentsRepository {
   Future<List<ShipmentSummary>> fetchShipments();
@@ -13,7 +20,10 @@ abstract class ShipmentsRepository {
 
   Future<ShipmentDraft> saveLocalDraft(ShipmentDraft draft);
 
-  Future<ShipmentDraft> saveOfficialDraft(ShipmentDraft draft);
+  Future<ShipmentDraft> saveOfficialDraft(
+    ShipmentDraft draft, {
+    bool forceSave = false,
+  });
 
   /// Replaces pending local changes with the clean official server copy.
   Future<ShipmentDraft?> adoptServerVersion(String draftId);

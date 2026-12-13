@@ -11,6 +11,7 @@ class LocalShipmentsRepository implements ShipmentsRepository {
     SharedPreferences? preferences,
     this.simulateOffline = false,
     this.simulateShipmentsError = false,
+    this.simulateVersionConflict = false,
   }) : _injectedPreferences = preferences;
 
   static const String _draftsStorageKey = 'shipper_app_shipment_drafts_v1';
@@ -18,6 +19,7 @@ class LocalShipmentsRepository implements ShipmentsRepository {
   final SharedPreferences? _injectedPreferences;
   bool simulateOffline;
   bool simulateShipmentsError;
+  bool simulateVersionConflict;
 
   Future<SharedPreferences> _prefs() async {
     return _injectedPreferences ?? SharedPreferences.getInstance();
@@ -191,10 +193,31 @@ class LocalShipmentsRepository implements ShipmentsRepository {
   }
 
   @override
-  Future<ShipmentDraft> saveOfficialDraft(ShipmentDraft draft) async {
+  Future<ShipmentDraft> saveOfficialDraft(
+    ShipmentDraft draft, {
+    bool forceSave = false,
+  }) async {
     final prefs = await _prefs();
     final current = await fetchDrafts();
-    final nextRevision = draft.isOfficial ? draft.revisionNumber + 1 : 1;
+    final index = current.indexWhere((item) => item.id == draft.id);
+    if (simulateVersionConflict && !forceSave && index >= 0) {
+      final serverCopy = current[index].copyWith(
+        revisionNumber: current[index].revisionNumber + 1,
+        hasUnsentLocalChanges: false,
+      );
+      throw DraftVersionConflictException(latestServerDraft: serverCopy);
+    }
+
+    final existingServerRevision =
+        index >= 0 && current[index].isOfficial ? current[index].revisionNumber : 0;
+    final nextRevision = draft.isOfficial
+        ? (forceSave
+            ? (existingServerRevision > draft.revisionNumber
+                    ? existingServerRevision
+                    : draft.revisionNumber) +
+                1
+            : draft.revisionNumber + 1)
+        : 1;
     final updated = draft.copyWith(
       isOfficial: true,
       revisionNumber: nextRevision,
@@ -202,7 +225,6 @@ class LocalShipmentsRepository implements ShipmentsRepository {
       hasUnsentLocalChanges: false,
     );
 
-    final index = current.indexWhere((item) => item.id == updated.id);
     if (index >= 0) {
       current[index] = updated;
     } else {

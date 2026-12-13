@@ -76,6 +76,7 @@ class CreateShipmentController extends ChangeNotifier {
 
   CreateShipmentValidationField? _activeErrorField;
   CreateShipmentErrorKey? _activeErrorKey;
+  CargoCategory? _disabledCategorySnapshot;
   Timer? _autoSaveDebounce;
 
   bool get isInitialized => _initialized;
@@ -83,6 +84,8 @@ class CreateShipmentController extends ChangeNotifier {
   bool get isSavingLocally => _isSavingLocally;
   bool get isSavingOfficial => _isSavingOfficial;
   bool get savedLocallyBanner => _savedLocallyBanner;
+  bool get hasUnsavedOfficialEdits =>
+      _draft.isOfficial && (_draft.hasUnsentLocalChanges || !_savedLocallyBanner);
   CreateShipmentStep get currentStep => _currentStep;
   ShipmentDraft get draft => _draft;
   String get locationSearchQuery => _locationSearchQuery;
@@ -150,6 +153,8 @@ class CreateShipmentController extends ChangeNotifier {
           pricingMode: PricingModeOption.openBidding,
         );
 
+    _disabledCategorySnapshot =
+        _draft.isCategoryDisabled ? _draft.category : null;
     _syncTextControllersFromDraft();
     _initialized = true;
     _isLoadingDraft = false;
@@ -157,10 +162,12 @@ class CreateShipmentController extends ChangeNotifier {
   }
 
   void _syncTextControllersFromDraft() {
+    _initialized = false;
     descriptionController.text = _draft.cargoDescription;
     weightController.text = _draft.weightInput;
     customVehicleController.text = _draft.customVehicleDescription;
     declaredValueController.text = _draft.declaredCargoValue;
+    _initialized = true;
   }
 
   void _onDescriptionFocus() {
@@ -230,7 +237,12 @@ class CreateShipmentController extends ChangeNotifier {
 
   // --- Step 1: Cargo & Items ---
   void setCategory(CargoCategory category) {
-    _draft = _draft.copyWith(category: category);
+    final stillDisabled =
+        _disabledCategorySnapshot != null && category == _disabledCategorySnapshot;
+    _draft = _draft.copyWith(
+      category: category,
+      isCategoryDisabled: stillDisabled,
+    );
     clearErrorIfField(CreateShipmentValidationField.category);
     _scheduleLocalAutoSave();
     notifyListeners();
@@ -482,18 +494,39 @@ class CreateShipmentController extends ChangeNotifier {
   }
 
   /// Explicit draft save (accepts empty or partial drafts at any time).
-  Future<ShipmentDraft> saveAsDraft() async {
+  Future<ShipmentDraft> saveAsDraft({bool forceSave = false}) async {
+    _autoSaveDebounce?.cancel();
     _clearActiveError();
     _isSavingOfficial = true;
     notifyListeners();
     try {
-      _draft = await repository.saveOfficialDraft(_draft);
+      _draft = await repository.saveOfficialDraft(
+        _draft,
+        forceSave: forceSave,
+      );
+      _disabledCategorySnapshot =
+          _draft.isCategoryDisabled ? _draft.category : null;
       _savedLocallyBanner = true;
       return _draft;
     } finally {
       _isSavingOfficial = false;
       notifyListeners();
     }
+  }
+
+  /// Replaces the edited draft with the latest server copy after conflict resolution.
+  Future<void> reloadFromServerDraft(ShipmentDraft serverDraft) async {
+    _autoSaveDebounce?.cancel();
+    final saved = await repository.saveLocalDraft(
+      serverDraft.copyWith(hasUnsentLocalChanges: false),
+    );
+    _draft = saved.copyWith(hasUnsentLocalChanges: false);
+    _disabledCategorySnapshot =
+        _draft.isCategoryDisabled ? _draft.category : null;
+    _savedLocallyBanner = true;
+    _syncTextControllersFromDraft();
+    _clearActiveError();
+    notifyListeners();
   }
 
   /// Sequential single-error validation triggered ONLY when user taps Save & Review.

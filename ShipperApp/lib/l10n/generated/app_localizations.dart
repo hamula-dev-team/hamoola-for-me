@@ -1430,14 +1430,278 @@ abstract class AppLocalizations {
   /// Empty drafts screen subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Start a new shipment request and your drafts will appear here'**
+  /// **'You can save any shipment request as a draft to complete and publish later'**
   String get screenDraftsEmptySubtitle;
+
+  /// Primary CTA in empty drafts state.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Create New Draft'**
+  String get screenDraftsCreateNewBtn;
 
   /// Fallback title for empty draft card.
   ///
   /// In en, this message translates to:
   /// **'Shipment in progress'**
   String get screenDraftsUntitledCargo;
+
+  /// AppBar title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft Details'**
+  String get screenDraftDetailsTitle;
+
+  /// AppBar title on DraftDetailsScreen when shipment number exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft #{number}'**
+  String screenDraftDetailsNumberTitle(String number);
+
+  /// AppBar title on EditDraftScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Draft'**
+  String get screenEditDraftTitle;
+
+  /// Concise Save action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get screenDraftActionSave;
+
+  /// Concise Edit action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get screenDraftActionEdit;
+
+  /// Concise Delete action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get screenDraftActionDelete;
+
+  /// Concise Publish action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get screenDraftActionPublish;
+
+  /// Concise Cancel action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get screenDraftActionCancel;
+
+  /// Concise Next action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get screenDraftActionNext;
+
+  /// Concise Previous action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get screenDraftActionPrevious;
+
+  /// Status card heading for local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'● Saved Locally · Version {version}'**
+  String screenDraftDetailsLocalStatus(int version);
+
+  /// Status card subtitle for local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved: {time} · Not published to market yet'**
+  String screenDraftDetailsLocalSubtitle(String time);
+
+  /// Status card heading for official draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Draft · Version {version}'**
+  String screenDraftDetailsOfficialStatus(int version);
+
+  /// Status card subtitle for official draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved: {time}'**
+  String screenDraftDetailsOfficialSubtitle(String time);
+
+  /// Amber banner when official draft has unsent local changes.
+  ///
+  /// In en, this message translates to:
+  /// **'There are unsaved local edits not synced to the server'**
+  String get screenDraftDetailsPendingBanner;
+
+  /// Amber warning when draft cargo category is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This category has been disabled by administration; please select an alternative category before publishing'**
+  String get screenDraftDetailsDisabledCategoryBanner;
+
+  /// Auto-save indicator when changes are saved locally.
+  ///
+  /// In en, this message translates to:
+  /// **'● Saved Locally'**
+  String get screenEditDraftSavedLocallyStatus;
+
+  /// Auto-save indicator when there are unsaved changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get screenEditDraftUnsavedChangesStatus;
+
+  /// Summary card 1 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo Details'**
+  String get screenDraftDetailsCargoTitle;
+
+  /// Placeholder when cargo details are empty in draft details.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo details have not been entered yet'**
+  String get screenDraftDetailsCargoEmpty;
+
+  /// Category line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Category: {category}'**
+  String screenDraftDetailsCategoryLine(String category);
+
+  /// Items summary line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity: {items}'**
+  String screenDraftDetailsItemsSummaryLine(String items);
+
+  /// Weight line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Weight: {weight}'**
+  String screenDraftDetailsTotalWeightLine(String weight);
+
+  /// Declared cargo value line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Declared Value: {value}'**
+  String screenDraftDetailsDeclaredValueLine(String value);
+
+  /// Summary card 2 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Route & Contacts'**
+  String get screenDraftDetailsRouteTitle;
+
+  /// Origin address line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Location: {location}'**
+  String screenDraftDetailsOriginLabel(String location);
+
+  /// Destination address line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Unloading Location: {location}'**
+  String screenDraftDetailsDestLabel(String location);
+
+  /// Distance summary line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated Distance: {km} km'**
+  String screenDraftDetailsApproxDistance(int km);
+
+  /// Summary card 3 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations & Pricing'**
+  String get screenDraftDetailsOpsTitle;
+
+  /// Loading schedule line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Date: {date}'**
+  String screenDraftDetailsLoadingScheduleLine(String date);
+
+  /// Pricing and currency line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing: {mode} · {currency}'**
+  String screenDraftDetailsPricingSummaryLine(String mode, String currency);
+
+  /// Summary card 4 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments ({count})'**
+  String screenDraftDetailsAttachmentsTitle(int count);
+
+  /// Placeholder when draft has zero attachments.
+  ///
+  /// In en, this message translates to:
+  /// **'No attachments'**
+  String get screenDraftDetailsAttachmentsEmpty;
+
+  /// Feedback when draft passes publish readiness validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft is ready for publishing'**
+  String get screenDraftDetailsPublishReadyToast;
+
+  /// Feedback when trying to publish an incomplete draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Please complete required fields via Edit before publishing'**
+  String get screenDraftDetailsPublishIncompleteError;
+
+  /// Title when requested draft could not be located.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft not found'**
+  String get screenDraftDetailsNotFoundTitle;
+
+  /// Title of delete confirmation bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Draft'**
+  String get screenDraftDeleteSheetTitle;
+
+  /// Body warning of delete confirmation bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to permanently delete this draft? This action cannot be undone.'**
+  String get screenDraftDeleteSheetBody;
+
+  /// Title of version conflict bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft Revision Conflict'**
+  String get screenDraftConflictSheetTitle;
+
+  /// Body of version conflict bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft was updated on the server from another session. Choose whether to update your copy or keep your edits.'**
+  String get screenDraftConflictSheetBody;
+
+  /// Button to update draft with latest server version.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Copy'**
+  String get screenDraftConflictRefreshBtn;
+
+  /// Button to keep local edits and force save.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep My Edits'**
+  String get screenDraftConflictKeepMineBtn;
+
+  /// Toast after refreshing draft from server copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft updated to latest server copy'**
+  String get screenDraftConflictUpdatedToast;
 
   /// AppBar title on CreateShipmentScreen.
   ///

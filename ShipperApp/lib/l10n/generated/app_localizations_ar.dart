@@ -769,10 +769,179 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get screenDraftsEmptySubtitle =>
-      'ابدأ بطلب شحنة جديدة وسيتم حفظ مسوداتك هنا تلقائياً';
+      'يمكنك حفظ أي طلب شحنة كمسودة لاستكماله ونشره لاحقاً';
+
+  @override
+  String get screenDraftsCreateNewBtn => '+ إنشاء مسودة جديدة';
 
   @override
   String get screenDraftsUntitledCargo => 'شحنة قيد الإعداد';
+
+  @override
+  String get screenDraftDetailsTitle => 'تفاصيل المسودة';
+
+  @override
+  String screenDraftDetailsNumberTitle(String number) {
+    return 'مسودة #$number';
+  }
+
+  @override
+  String get screenEditDraftTitle => 'تعديل المسودة';
+
+  @override
+  String get screenDraftActionSave => 'حفظ';
+
+  @override
+  String get screenDraftActionEdit => 'تعديل';
+
+  @override
+  String get screenDraftActionDelete => 'حذف';
+
+  @override
+  String get screenDraftActionPublish => 'نشر';
+
+  @override
+  String get screenDraftActionCancel => 'إلغاء';
+
+  @override
+  String get screenDraftActionNext => 'التالي';
+
+  @override
+  String get screenDraftActionPrevious => 'السابق';
+
+  @override
+  String screenDraftDetailsLocalStatus(int version) {
+    return '● محفوظة محلياً · نسخة $version';
+  }
+
+  @override
+  String screenDraftDetailsLocalSubtitle(String time) {
+    return 'آخر حفظ: $time · لم يتم النشر في السوق بعد';
+  }
+
+  @override
+  String screenDraftDetailsOfficialStatus(int version) {
+    return 'مسودة رسمية · نسخة $version';
+  }
+
+  @override
+  String screenDraftDetailsOfficialSubtitle(String time) {
+    return 'آخر حفظ: $time';
+  }
+
+  @override
+  String get screenDraftDetailsPendingBanner =>
+      'توجد تعديلات محلية غير محفوظة على الخادم';
+
+  @override
+  String get screenDraftDetailsDisabledCategoryBanner =>
+      'تم إيقاف هذا التصنيف من الإدارة؛ يرجى اختيار تصنيف بديل قبل النشر';
+
+  @override
+  String get screenEditDraftSavedLocallyStatus => '● محفوظ محلياً';
+
+  @override
+  String get screenEditDraftUnsavedChangesStatus => 'توجد تعديلات غير محفوظة';
+
+  @override
+  String get screenDraftDetailsCargoTitle => 'تفاصيل البضاعة';
+
+  @override
+  String get screenDraftDetailsCargoEmpty => 'لم يتم إدخال بيانات البضاعة بعد';
+
+  @override
+  String screenDraftDetailsCategoryLine(String category) {
+    return 'التصنيف: $category';
+  }
+
+  @override
+  String screenDraftDetailsItemsSummaryLine(String items) {
+    return 'الكمية: $items';
+  }
+
+  @override
+  String screenDraftDetailsTotalWeightLine(String weight) {
+    return 'الوزن الإجمالي: $weight';
+  }
+
+  @override
+  String screenDraftDetailsDeclaredValueLine(String value) {
+    return 'القيمة المصرح بها: $value';
+  }
+
+  @override
+  String get screenDraftDetailsRouteTitle => 'مسار الرحلة';
+
+  @override
+  String screenDraftDetailsOriginLabel(String location) {
+    return 'موقع التحميل: $location';
+  }
+
+  @override
+  String screenDraftDetailsDestLabel(String location) {
+    return 'موقع التفريغ: $location';
+  }
+
+  @override
+  String screenDraftDetailsApproxDistance(int km) {
+    return 'مسافة تقديرية: $km كم';
+  }
+
+  @override
+  String get screenDraftDetailsOpsTitle => 'التشغيل والتسعير';
+
+  @override
+  String screenDraftDetailsLoadingScheduleLine(String date) {
+    return 'تاريخ التحميل: $date';
+  }
+
+  @override
+  String screenDraftDetailsPricingSummaryLine(String mode, String currency) {
+    return 'التسعير: $mode · $currency';
+  }
+
+  @override
+  String screenDraftDetailsAttachmentsTitle(int count) {
+    return 'المرفقات ($count)';
+  }
+
+  @override
+  String get screenDraftDetailsAttachmentsEmpty => 'لا توجد مرفقات';
+
+  @override
+  String get screenDraftDetailsPublishReadyToast =>
+      'المسودة جاهزة للنشر في السوق';
+
+  @override
+  String get screenDraftDetailsPublishIncompleteError =>
+      'يرجى استكمال البيانات المطلوبة أولاً عبر زر تعديل قبل النشر';
+
+  @override
+  String get screenDraftDetailsNotFoundTitle => 'تعذر العثور على المسودة';
+
+  @override
+  String get screenDraftDeleteSheetTitle => 'حذف المسودة';
+
+  @override
+  String get screenDraftDeleteSheetBody =>
+      'هل أنت متأكد من حذف هذه المسودة نهائياً؟ لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get screenDraftConflictSheetTitle => 'تعارض في نسخة المسودة';
+
+  @override
+  String get screenDraftConflictSheetBody =>
+      'تم تحديث هذه المسودة على الخادم من جلسة أخرى. اختر بين تحديث النسخة أو الاحتفاظ بتعديلاتك.';
+
+  @override
+  String get screenDraftConflictRefreshBtn => 'تحديث النسخة';
+
+  @override
+  String get screenDraftConflictKeepMineBtn => 'الاحتفاظ بتعديلاتي';
+
+  @override
+  String get screenDraftConflictUpdatedToast =>
+      'تم تحديث المسودة بأحدث نسخة من الخادم';
 
   @override
   String get screenCreateShipmentTitle => 'طلب شحنة جديدة';
