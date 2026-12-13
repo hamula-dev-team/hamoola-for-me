@@ -585,9 +585,9 @@
       }
     }
   },
-  "screenShipmentsFilterAwaitingOffers": "Awaiting Offers ({count})",
-  "@screenShipmentsFilterAwaitingOffers": {
-    "description": "Awaiting offers status filter chip.",
+  "screenShipmentsFilterInMarket": "In Market ({count})",
+  "@screenShipmentsFilterInMarket": {
+    "description": "In market status filter chip.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -597,6 +597,15 @@
   "screenShipmentsFilterAwaitingEscrow": "Awaiting Escrow ({count})",
   "@screenShipmentsFilterAwaitingEscrow": {
     "description": "Awaiting escrow status filter chip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsFilterPreparing": "Preparing ({count})",
+  "@screenShipmentsFilterPreparing": {
+    "description": "Preparing status filter chip.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -652,13 +661,17 @@
       }
     }
   },
-  "screenShipmentsStatusAwaitingOffers": "In Market",
-  "@screenShipmentsStatusAwaitingOffers": {
-    "description": "Status pill for awaiting offers."
+  "screenShipmentsStatusInMarket": "In Market",
+  "@screenShipmentsStatusInMarket": {
+    "description": "Status pill for in market shipments."
   },
   "screenShipmentsStatusAwaitingEscrow": "Awaiting Escrow",
   "@screenShipmentsStatusAwaitingEscrow": {
     "description": "Status pill for awaiting escrow."
+  },
+  "screenShipmentsStatusPreparing": "Preparing",
+  "@screenShipmentsStatusPreparing": {
+    "description": "Status pill for preparing shipments."
   },
   "screenShipmentsStatusInTransit": "In Transit",
   "@screenShipmentsStatusInTransit": {
@@ -685,6 +698,10 @@
         "type": "String"
       }
     }
+  },
+  "screenShipmentsBannerPreparing": "Driver assigned · Heading to load",
+  "@screenShipmentsBannerPreparing": {
+    "description": "Contextual banner for preparing state."
   },
   "screenShipmentsBannerTransitRemaining": "Truck en route - remaining: {km} km",
   "@screenShipmentsBannerTransitRemaining": {
@@ -728,23 +745,87 @@
   "@screenShipmentsEmptyFilteredSubtitle": {
     "description": "Empty state subtitle when filter or search yields no results."
   },
+  "screenShipmentsResetFilterBtn": "Reset Filter",
+  "@screenShipmentsResetFilterBtn": {
+    "description": "Button to reset active shipment filters and search."
+  },
+  "screenShipmentsEmptyAllTitle": "No shipments yet",
+  "@screenShipmentsEmptyAllTitle": {
+    "description": "Empty state title when user has zero shipments."
+  },
+  "screenShipmentsEmptyAllSubtitle": "Start by requesting your first shipment to receive carrier offers",
+  "@screenShipmentsEmptyAllSubtitle": {
+    "description": "Empty state subtitle when user has zero shipments."
+  },
+  "screenShipmentsErrorTitle": "Unable to load shipments",
+  "@screenShipmentsErrorTitle": {
+    "description": "Error state title on MyShipmentsScreen."
+  },
+  "screenShipmentsErrorSubtitle": "A connection error occurred. Please try again.",
+  "@screenShipmentsErrorSubtitle": {
+    "description": "Error state subtitle on MyShipmentsScreen."
+  },
+  "screenShipmentsRetryBtn": "Retry",
+  "@screenShipmentsRetryBtn": {
+    "description": "Retry action button on error state."
+  },
+  "screenShipmentsOfflineBanner": "You are offline · You can continue working on local drafts",
+  "@screenShipmentsOfflineBanner": {
+    "description": "Offline banner shown when connectivity is unavailable."
+  },
   "screenDraftsTitle": "Shipment Drafts",
   "@screenDraftsTitle": {
     "description": "AppBar title on ShipmentDraftsScreen."
   },
-  "screenDraftsSearchHint": "Search by cargo or city...",
+  "screenDraftsSubtitle": "Manage and edit unpublished drafts",
+  "@screenDraftsSubtitle": {
+    "description": "Subtitle under Shipment Drafts AppBar title."
+  },
+  "screenDraftsSearchHint": "Search by cargo name or shipment number...",
   "@screenDraftsSearchHint": {
     "description": "Search hint on ShipmentDraftsScreen."
   },
-  "screenDraftsLocalSectionTitle": "Saved on device only",
+  "screenDraftsFilterSemantics": "Filter drafts",
+  "@screenDraftsFilterSemantics": {
+    "description": "Accessibility label for filter icon button on drafts screen."
+  },
+  "screenDraftsFilterAll": "All",
+  "@screenDraftsFilterAll": {
+    "description": "Draft filter chip All."
+  },
+  "screenDraftsFilterSavedLocally": "Saved Locally",
+  "@screenDraftsFilterSavedLocally": {
+    "description": "Draft filter chip Saved Locally."
+  },
+  "screenDraftsFilterOfficialDrafts": "Official Drafts",
+  "@screenDraftsFilterOfficialDrafts": {
+    "description": "Draft filter chip Official Drafts."
+  },
+  "screenDraftsFilterPendingEdits": "Pending Edits",
+  "@screenDraftsFilterPendingEdits": {
+    "description": "Draft filter chip Pending Edits."
+  },
+  "screenDraftsResetFilterBtn": "Reset Filter",
+  "@screenDraftsResetFilterBtn": {
+    "description": "Button to reset draft filter and search."
+  },
+  "screenDraftsNoMatchTitle": "No matching drafts",
+  "@screenDraftsNoMatchTitle": {
+    "description": "Title when no drafts match active filter or search."
+  },
+  "screenDraftsNoMatchSubtitle": "Try changing the filter or search query",
+  "@screenDraftsNoMatchSubtitle": {
+    "description": "Subtitle when no drafts match active filter or search."
+  },
+  "screenDraftsLocalSectionTitle": "Saved on Device (Unsent)",
   "@screenDraftsLocalSectionTitle": {
     "description": "Section title for local unsent drafts."
   },
-  "screenDraftsOfficialSectionTitle": "Official Drafts",
+  "screenDraftsOfficialSectionTitle": "Official System Drafts",
   "@screenDraftsOfficialSectionTitle": {
     "description": "Section title for official drafts."
   },
-  "screenDraftsLocalBadge": "Saved on device only",
+  "screenDraftsLocalBadge": "● Saved Locally",
   "@screenDraftsLocalBadge": {
     "description": "Badge on local-only draft card."
   },
@@ -752,9 +833,80 @@
   "@screenDraftsOfficialBadge": {
     "description": "Badge on official draft card."
   },
-  "screenDraftsUnsentEditsBadge": "Unsent local edits",
+  "screenDraftsUnsentEditsBadge": "Pending Edits",
   "@screenDraftsUnsentEditsBadge": {
     "description": "Badge on official draft with local edits."
+  },
+  "screenDraftsCategoryDisabledBadge": "Category Disabled",
+  "@screenDraftsCategoryDisabledBadge": {
+    "description": "Alert badge when official draft cargo category was disabled."
+  },
+  "screenDraftsEmptyDraftTitle": "Empty draft (no cargo)",
+  "@screenDraftsEmptyDraftTitle": {
+    "description": "Title for a local draft without cargo details."
+  },
+  "screenDraftsCityUnspecified": "Unspecified",
+  "@screenDraftsCityUnspecified": {
+    "description": "Fallback city label when destination or origin is unset."
+  },
+  "screenDraftsRouteSummary": "{origin} → {destination}",
+  "@screenDraftsRouteSummary": {
+    "description": "Route summary line on draft cards.",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      },
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftsLastLocalEdit": "Last edited: {time}",
+  "@screenDraftsLastLocalEdit": {
+    "description": "Timestamp label for local draft edits.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftsLastOfficialSave": "Last official save: {time} · Version {version}",
+  "@screenDraftsLastOfficialSave": {
+    "description": "Timestamp and version label for official draft saves.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsTimeJustNow": "Just now",
+  "@screenDraftsTimeJustNow": {
+    "description": "Relative time label for edits under 1 minute."
+  },
+  "screenDraftsTimeMinutesAgo": "{minutes}m ago",
+  "@screenDraftsTimeMinutesAgo": {
+    "description": "Relative time label in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsTimeHoursAgo": "{hours}h ago",
+  "@screenDraftsTimeHoursAgo": {
+    "description": "Relative time label in hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsTimeYesterday": "Yesterday",
+  "@screenDraftsTimeYesterday": {
+    "description": "Relative time label for edits from yesterday or earlier."
   },
   "screenDraftsVersionLabel": "Version {version}",
   "@screenDraftsVersionLabel": {
@@ -765,11 +917,11 @@
       }
     }
   },
-  "screenDraftsResumeBtn": "Resume Draft",
+  "screenDraftsResumeBtn": "Open Draft",
   "@screenDraftsResumeBtn": {
     "description": "Button to resume local draft."
   },
-  "screenDraftsOpenBtn": "Open & Edit",
+  "screenDraftsOpenBtn": "View Draft",
   "@screenDraftsOpenBtn": {
     "description": "Button to open official draft."
   },
@@ -785,6 +937,14 @@
   "@screenDraftsDeleteConfirmBody": {
     "description": "Delete confirmation dialog body."
   },
+  "screenDraftsDeleteOfficialConfirmBody": "This draft will be permanently deleted from the system and cannot be recovered.",
+  "@screenDraftsDeleteOfficialConfirmBody": {
+    "description": "Delete confirmation body for official system drafts."
+  },
+  "screenDraftsDeleteSuccessToast": "Draft deleted successfully",
+  "@screenDraftsDeleteSuccessToast": {
+    "description": "Confirmation message after deleting a draft."
+  },
   "screenDraftsDeleteConfirmBtn": "Delete",
   "@screenDraftsDeleteConfirmBtn": {
     "description": "Confirm delete button."
@@ -792,6 +952,66 @@
   "screenDraftsCancelBtn": "Cancel",
   "@screenDraftsCancelBtn": {
     "description": "Cancel delete button."
+  },
+  "screenDraftsLocalActionTitle": "Resume Local Draft",
+  "@screenDraftsLocalActionTitle": {
+    "description": "Title on confirmation sheet when tapping a local draft."
+  },
+  "screenDraftsLocalActionBody": "This draft is stored only on your device and has not been submitted yet.",
+  "@screenDraftsLocalActionBody": {
+    "description": "Body on confirmation sheet when tapping a local draft."
+  },
+  "screenDraftsRestoreBtn": "Restore Draft",
+  "@screenDraftsRestoreBtn": {
+    "description": "Action button to restore a local draft into editor."
+  },
+  "screenDraftsDiscardDeleteBtn": "Discard & Delete",
+  "@screenDraftsDiscardDeleteBtn": {
+    "description": "Action button to discard and delete a local draft."
+  },
+  "screenDraftsConflictTitle": "Pending Local Edits Found",
+  "@screenDraftsConflictTitle": {
+    "description": "Title on conflict sheet when opening an official draft with unsent local changes."
+  },
+  "screenDraftsConflictBody": "This official draft has unsent changes stored on your device. How would you like to proceed?",
+  "@screenDraftsConflictBody": {
+    "description": "Body explaining pending local edits conflict resolution."
+  },
+  "screenDraftsRestoreLocalEditsBtn": "Restore Local Edits",
+  "@screenDraftsRestoreLocalEditsBtn": {
+    "description": "Keep local changes and open editor."
+  },
+  "screenDraftsAdoptServerBtn": "Adopt Server Version",
+  "@screenDraftsAdoptServerBtn": {
+    "description": "Discard local changes and open clean official version."
+  },
+  "screenDraftsDiscardLocalBtn": "Discard Local Edits",
+  "@screenDraftsDiscardLocalBtn": {
+    "description": "Discard local edits and remain on drafts screen."
+  },
+  "screenDraftsDiscardLocalToast": "Pending local edits discarded",
+  "@screenDraftsDiscardLocalToast": {
+    "description": "Feedback after discarding pending local edits."
+  },
+  "screenDraftsPrevPageBtn": "Previous",
+  "@screenDraftsPrevPageBtn": {
+    "description": "Pagination Previous button."
+  },
+  "screenDraftsNextPageBtn": "Next",
+  "@screenDraftsNextPageBtn": {
+    "description": "Pagination Next button."
+  },
+  "screenDraftsPageIndicator": "Page {current} of {total}",
+  "@screenDraftsPageIndicator": {
+    "description": "Pagination indicator label.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   },
   "screenDraftsEmptyTitle": "No drafts yet",
   "@screenDraftsEmptyTitle": {
@@ -808,6 +1028,18 @@
   "screenCreateShipmentTitle": "New Shipment Request",
   "@screenCreateShipmentTitle": {
     "description": "AppBar title on CreateShipmentScreen."
+  },
+  "screenCreateShipmentPreviewTitle": "Draft Preview",
+  "@screenCreateShipmentPreviewTitle": {
+    "description": "AppBar title when viewing official draft in read-only mode."
+  },
+  "screenCreateShipmentEditDraftBtn": "Edit Draft",
+  "@screenCreateShipmentEditDraftBtn": {
+    "description": "Action button to switch from read-only preview to edit mode."
+  },
+  "screenCreateShipmentReadOnlyBanner": "Read-only preview mode",
+  "@screenCreateShipmentReadOnlyBanner": {
+    "description": "Status strip label when draft is opened in read-only preview mode."
   },
   "screenCreateShipmentSaveDraftBtn": "Save as Draft",
   "@screenCreateShipmentSaveDraftBtn": {

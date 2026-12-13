@@ -97,6 +97,10 @@ class AppVectorIconPainter extends CustomPainter {
         _paintCrosshair(canvas, size);
       case AppIconName.checkCircle:
         _paintCheckCircle(canvas, size);
+      case AppIconName.wifiOff:
+        _paintWifiOff(canvas, size);
+      case AppIconName.refresh:
+        _paintRefresh(canvas, size);
     }
   }
 
@@ -1274,6 +1278,54 @@ class AppVectorIconPainter extends CustomPainter {
       ..lineTo(10.8, 14.6)
       ..lineTo(15.8, 9.4);
     canvas.drawPath(check, p);
+    canvas.restore();
+  }
+
+  void _paintWifiOff(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    canvas.drawArc(
+      const Rect.fromLTWH(2.6, 5.2, 18.8, 15.0),
+      -2.45,
+      1.76,
+      false,
+      p,
+    );
+    canvas.drawArc(
+      const Rect.fromLTWH(6.2, 9.2, 11.6, 10.4),
+      -2.35,
+      1.56,
+      false,
+      p,
+    );
+    canvas.drawCircle(
+      const Offset(12.0, 18.2),
+      1.5,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawLine(const Offset(3.4, 3.6), const Offset(20.6, 20.6), p);
+    canvas.restore();
+  }
+
+  void _paintRefresh(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.9);
+    canvas.drawArc(
+      const Rect.fromLTWH(4.0, 4.0, 16.0, 16.0),
+      -0.4,
+      4.9,
+      false,
+      p,
+    );
+    final arrow = Path()
+      ..moveTo(15.6, 4.2)
+      ..lineTo(20.2, 4.6)
+      ..lineTo(19.4, 9.2);
+    canvas.drawPath(arrow, p);
     canvas.restore();
   }
 

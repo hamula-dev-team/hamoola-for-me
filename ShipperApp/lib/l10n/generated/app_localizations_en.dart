@@ -477,13 +477,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String screenShipmentsFilterAwaitingOffers(int count) {
-    return 'Awaiting Offers ($count)';
+  String screenShipmentsFilterInMarket(int count) {
+    return 'In Market ($count)';
   }
 
   @override
   String screenShipmentsFilterAwaitingEscrow(int count) {
     return 'Awaiting Escrow ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterPreparing(int count) {
+    return 'Preparing ($count)';
   }
 
   @override
@@ -516,10 +521,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get screenShipmentsStatusAwaitingOffers => 'In Market';
+  String get screenShipmentsStatusInMarket => 'In Market';
 
   @override
   String get screenShipmentsStatusAwaitingEscrow => 'Awaiting Escrow';
+
+  @override
+  String get screenShipmentsStatusPreparing => 'Preparing';
 
   @override
   String get screenShipmentsStatusInTransit => 'In Transit';
@@ -536,6 +544,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String screenShipmentsBannerEscrowTimer(String time) {
     return '⏱ Remaining to confirm escrow: ${time}h';
   }
+
+  @override
+  String get screenShipmentsBannerPreparing =>
+      'Driver assigned · Heading to load';
 
   @override
   String screenShipmentsBannerTransitRemaining(int km) {
@@ -567,25 +579,118 @@ class AppLocalizationsEn extends AppLocalizations {
       'Try changing the status filter or search query';
 
   @override
+  String get screenShipmentsResetFilterBtn => 'Reset Filter';
+
+  @override
+  String get screenShipmentsEmptyAllTitle => 'No shipments yet';
+
+  @override
+  String get screenShipmentsEmptyAllSubtitle =>
+      'Start by requesting your first shipment to receive carrier offers';
+
+  @override
+  String get screenShipmentsErrorTitle => 'Unable to load shipments';
+
+  @override
+  String get screenShipmentsErrorSubtitle =>
+      'A connection error occurred. Please try again.';
+
+  @override
+  String get screenShipmentsRetryBtn => 'Retry';
+
+  @override
+  String get screenShipmentsOfflineBanner =>
+      'You are offline · You can continue working on local drafts';
+
+  @override
   String get screenDraftsTitle => 'Shipment Drafts';
 
   @override
-  String get screenDraftsSearchHint => 'Search by cargo or city...';
+  String get screenDraftsSubtitle => 'Manage and edit unpublished drafts';
 
   @override
-  String get screenDraftsLocalSectionTitle => 'Saved on device only';
+  String get screenDraftsSearchHint =>
+      'Search by cargo name or shipment number...';
 
   @override
-  String get screenDraftsOfficialSectionTitle => 'Official Drafts';
+  String get screenDraftsFilterSemantics => 'Filter drafts';
 
   @override
-  String get screenDraftsLocalBadge => 'Saved on device only';
+  String get screenDraftsFilterAll => 'All';
+
+  @override
+  String get screenDraftsFilterSavedLocally => 'Saved Locally';
+
+  @override
+  String get screenDraftsFilterOfficialDrafts => 'Official Drafts';
+
+  @override
+  String get screenDraftsFilterPendingEdits => 'Pending Edits';
+
+  @override
+  String get screenDraftsResetFilterBtn => 'Reset Filter';
+
+  @override
+  String get screenDraftsNoMatchTitle => 'No matching drafts';
+
+  @override
+  String get screenDraftsNoMatchSubtitle =>
+      'Try changing the filter or search query';
+
+  @override
+  String get screenDraftsLocalSectionTitle => 'Saved on Device (Unsent)';
+
+  @override
+  String get screenDraftsOfficialSectionTitle => 'Official System Drafts';
+
+  @override
+  String get screenDraftsLocalBadge => '● Saved Locally';
 
   @override
   String get screenDraftsOfficialBadge => 'Official Draft';
 
   @override
-  String get screenDraftsUnsentEditsBadge => 'Unsent local edits';
+  String get screenDraftsUnsentEditsBadge => 'Pending Edits';
+
+  @override
+  String get screenDraftsCategoryDisabledBadge => 'Category Disabled';
+
+  @override
+  String get screenDraftsEmptyDraftTitle => 'Empty draft (no cargo)';
+
+  @override
+  String get screenDraftsCityUnspecified => 'Unspecified';
+
+  @override
+  String screenDraftsRouteSummary(String origin, String destination) {
+    return '$origin → $destination';
+  }
+
+  @override
+  String screenDraftsLastLocalEdit(String time) {
+    return 'Last edited: $time';
+  }
+
+  @override
+  String screenDraftsLastOfficialSave(String time, int version) {
+    return 'Last official save: $time · Version $version';
+  }
+
+  @override
+  String get screenDraftsTimeJustNow => 'Just now';
+
+  @override
+  String screenDraftsTimeMinutesAgo(int minutes) {
+    return '${minutes}m ago';
+  }
+
+  @override
+  String screenDraftsTimeHoursAgo(int hours) {
+    return '${hours}h ago';
+  }
+
+  @override
+  String get screenDraftsTimeYesterday => 'Yesterday';
 
   @override
   String screenDraftsVersionLabel(int version) {
@@ -593,10 +698,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get screenDraftsResumeBtn => 'Resume Draft';
+  String get screenDraftsResumeBtn => 'Open Draft';
 
   @override
-  String get screenDraftsOpenBtn => 'Open & Edit';
+  String get screenDraftsOpenBtn => 'View Draft';
 
   @override
   String get screenDraftsDeleteBtn => 'Delete';
@@ -609,10 +714,60 @@ class AppLocalizationsEn extends AppLocalizations {
       'This draft will be permanently removed and cannot be recovered.';
 
   @override
+  String get screenDraftsDeleteOfficialConfirmBody =>
+      'This draft will be permanently deleted from the system and cannot be recovered.';
+
+  @override
+  String get screenDraftsDeleteSuccessToast => 'Draft deleted successfully';
+
+  @override
   String get screenDraftsDeleteConfirmBtn => 'Delete';
 
   @override
   String get screenDraftsCancelBtn => 'Cancel';
+
+  @override
+  String get screenDraftsLocalActionTitle => 'Resume Local Draft';
+
+  @override
+  String get screenDraftsLocalActionBody =>
+      'This draft is stored only on your device and has not been submitted yet.';
+
+  @override
+  String get screenDraftsRestoreBtn => 'Restore Draft';
+
+  @override
+  String get screenDraftsDiscardDeleteBtn => 'Discard & Delete';
+
+  @override
+  String get screenDraftsConflictTitle => 'Pending Local Edits Found';
+
+  @override
+  String get screenDraftsConflictBody =>
+      'This official draft has unsent changes stored on your device. How would you like to proceed?';
+
+  @override
+  String get screenDraftsRestoreLocalEditsBtn => 'Restore Local Edits';
+
+  @override
+  String get screenDraftsAdoptServerBtn => 'Adopt Server Version';
+
+  @override
+  String get screenDraftsDiscardLocalBtn => 'Discard Local Edits';
+
+  @override
+  String get screenDraftsDiscardLocalToast => 'Pending local edits discarded';
+
+  @override
+  String get screenDraftsPrevPageBtn => 'Previous';
+
+  @override
+  String get screenDraftsNextPageBtn => 'Next';
+
+  @override
+  String screenDraftsPageIndicator(int current, int total) {
+    return 'Page $current of $total';
+  }
 
   @override
   String get screenDraftsEmptyTitle => 'No drafts yet';
@@ -626,6 +781,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get screenCreateShipmentTitle => 'New Shipment Request';
+
+  @override
+  String get screenCreateShipmentPreviewTitle => 'Draft Preview';
+
+  @override
+  String get screenCreateShipmentEditDraftBtn => 'Edit Draft';
+
+  @override
+  String get screenCreateShipmentReadOnlyBanner => 'Read-only preview mode';
 
   @override
   String get screenCreateShipmentSaveDraftBtn => 'Save as Draft';

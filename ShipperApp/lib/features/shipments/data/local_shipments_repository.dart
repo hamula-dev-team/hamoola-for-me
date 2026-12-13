@@ -7,12 +7,17 @@ import 'package:shipper_app/features/shipments/domain/shipments_repository.dart'
 
 /// Local persistence and sample-seed implementation of [ShipmentsRepository].
 class LocalShipmentsRepository implements ShipmentsRepository {
-  LocalShipmentsRepository({SharedPreferences? preferences})
-      : _injectedPreferences = preferences;
+  LocalShipmentsRepository({
+    SharedPreferences? preferences,
+    this.simulateOffline = false,
+    this.simulateShipmentsError = false,
+  }) : _injectedPreferences = preferences;
 
   static const String _draftsStorageKey = 'shipper_app_shipment_drafts_v1';
 
   final SharedPreferences? _injectedPreferences;
+  bool simulateOffline;
+  bool simulateShipmentsError;
 
   Future<SharedPreferences> _prefs() async {
     return _injectedPreferences ?? SharedPreferences.getInstance();
@@ -20,6 +25,9 @@ class LocalShipmentsRepository implements ShipmentsRepository {
 
   @override
   Future<List<ShipmentSummary>> fetchShipments() async {
+    if (simulateOffline || simulateShipmentsError) {
+      throw StateError('Unable to fetch shipments');
+    }
     return const <ShipmentSummary>[
       ShipmentSummary(
         id: 'sh-408',
@@ -34,7 +42,7 @@ class LocalShipmentsRepository implements ShipmentsRepository {
         weightTons: 18.5,
         truckTypeAr: 'تريلا مسطحة',
         truckTypeEn: 'Flatbed Trailer',
-        state: ShipmentOperationalState.awaitingOffers,
+        state: ShipmentOperationalState.inMarket,
         offerCount: 4,
       ),
       ShipmentSummary(
@@ -52,6 +60,21 @@ class LocalShipmentsRepository implements ShipmentsRepository {
         truckTypeEn: 'Heavy Truck',
         state: ShipmentOperationalState.awaitingEscrow,
         escrowRemainingHours: '01:45',
+      ),
+      ShipmentSummary(
+        id: 'sh-406',
+        referenceNumber: '406',
+        originCityAr: 'صنعاء',
+        originCityEn: 'Sana\'a',
+        destinationCityAr: 'الحديدة',
+        destinationCityEn: 'Al Hudaydah',
+        distanceKm: 226,
+        cargoCategoryAr: 'مواد غذائية ومشروبات',
+        cargoCategoryEn: 'Food & Beverages',
+        weightTons: 15.0,
+        truckTypeAr: 'شاحنة متوسطة (لوري)',
+        truckTypeEn: 'Medium Lorry',
+        state: ShipmentOperationalState.preparing,
       ),
       ShipmentSummary(
         id: 'sh-399',
@@ -119,6 +142,33 @@ class LocalShipmentsRepository implements ShipmentsRepository {
       if (draft.id == draftId) return draft;
     }
     return null;
+  }
+
+  @override
+  Future<ShipmentDraft?> fetchLatestOfficialDraft(String draftId) async {
+    if (simulateOffline) {
+      throw StateError('Offline');
+    }
+    return findDraftById(draftId);
+  }
+
+  @override
+  Future<ShipmentDraft?> adoptServerVersion(String draftId) async {
+    return discardLocalEdits(draftId);
+  }
+
+  @override
+  Future<ShipmentDraft?> discardLocalEdits(String draftId) async {
+    final prefs = await _prefs();
+    final current = await fetchDrafts();
+    final index = current.indexWhere((item) => item.id == draftId);
+    if (index < 0) return null;
+    final clean = current[index].copyWith(
+      hasUnsentLocalChanges: false,
+    );
+    current[index] = clean;
+    await _persistDrafts(prefs, current);
+    return clean;
   }
 
   @override
@@ -246,19 +296,11 @@ class LocalShipmentsRepository implements ShipmentsRepository {
           latitude: aden.coordinates.latitude,
           longitude: aden.coordinates.longitude,
         ),
-        destinationStop: LocationStopDraft(
-          cityId: taiz.id,
-          cityNameAr: taiz.nameAr,
-          cityNameEn: taiz.nameEn,
-          address: taiz.defaultAddressAr,
-          contactName: 'ماجد الحداد',
-          contactPhone: '711223344',
-          latitude: taiz.coordinates.latitude,
-          longitude: taiz.coordinates.longitude,
-        ),
+        destinationStop: null,
       ),
       ShipmentDraft(
         id: 'draft-official-1',
+        referenceNumber: '405',
         isOfficial: true,
         revisionNumber: 3,
         hasUnsentLocalChanges: true,
@@ -307,8 +349,9 @@ class LocalShipmentsRepository implements ShipmentsRepository {
       ),
       ShipmentDraft(
         id: 'draft-official-2',
+        referenceNumber: '404',
         isOfficial: true,
-        revisionNumber: 1,
+        revisionNumber: 2,
         updatedAtEpochMs: now - const Duration(hours: 18).inMilliseconds,
         category: CargoCategory.constructionMaterials,
         cargoDescription: 'مواد بناء وإسمنت معبأ',
@@ -337,8 +380,10 @@ class LocalShipmentsRepository implements ShipmentsRepository {
       ),
       ShipmentDraft(
         id: 'draft-official-3',
+        referenceNumber: '403',
         isOfficial: true,
-        revisionNumber: 2,
+        revisionNumber: 1,
+        isCategoryDisabled: true,
         updatedAtEpochMs: now - const Duration(days: 2).inMilliseconds,
         category: CargoCategory.generalCommercial,
         cargoDescription: 'مستلزمات تجارية وتغليف',

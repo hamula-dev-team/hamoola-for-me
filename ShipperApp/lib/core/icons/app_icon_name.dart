@@ -40,6 +40,8 @@ enum AppIconName {
   paperclip,
   crosshair,
   checkCircle,
+  wifiOff,
+  refresh,
 }
 
 /// Standardized icon dimension tokens.

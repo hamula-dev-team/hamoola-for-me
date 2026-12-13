@@ -22,12 +22,14 @@ class CreateShipmentScreen extends StatefulWidget {
     super.key,
     required this.sessionController,
     this.draftId,
+    this.initialReadOnly = false,
     this.repository,
     this.tileProvider,
   });
 
   final ShipperSessionController sessionController;
   final String? draftId;
+  final bool initialReadOnly;
   final ShipmentsRepository? repository;
   final TileProvider? tileProvider;
 
@@ -41,10 +43,12 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
   };
 
   late final CreateShipmentController _controller;
+  late bool _isReadOnly;
 
   @override
   void initState() {
     super.initState();
+    _isReadOnly = widget.initialReadOnly;
     _controller = CreateShipmentController(
       repository: widget.repository ?? LocalShipmentsRepository(),
       initialDraftId: widget.draftId,
@@ -105,7 +109,9 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
   }
 
   Future<void> _handleBackNavigation() async {
-    await _controller.saveLocallyNow();
+    if (!_isReadOnly) {
+      await _controller.saveLocallyNow();
+    }
     if (mounted) {
       context.pop();
     }
@@ -135,7 +141,9 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
               ),
             ),
             title: Text(
-              l10n.screenCreateShipmentTitle,
+              _isReadOnly
+                  ? l10n.screenCreateShipmentPreviewTitle
+                  : l10n.screenCreateShipmentTitle,
               style: const TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 17,
@@ -146,19 +154,41 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
             actions: [
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 12),
-                child: TextButton(
-                  onPressed:
-                      _controller.isSavingOfficial ? null : _handleSaveAsDraft,
-                  child: Text(
-                    l10n.screenCreateShipmentSaveDraftBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: ShipperColors.primary,
-                    ),
-                  ),
-                ),
+                child: _isReadOnly
+                    ? ElevatedButton(
+                        onPressed: () => setState(() => _isReadOnly = false),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: ShipperColors.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 36),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(
+                          l10n.screenCreateShipmentEditDraftBtn,
+                          style: const TextStyle(
+                            fontFamily: ShipperTheme.fontFamily,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      )
+                    : TextButton(
+                        onPressed: _controller.isSavingOfficial
+                            ? null
+                            : _handleSaveAsDraft,
+                        child: Text(
+                          l10n.screenCreateShipmentSaveDraftBtn,
+                          style: const TextStyle(
+                            fontFamily: ShipperTheme.fontFamily,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: ShipperColors.primary,
+                          ),
+                        ),
+                      ),
               ),
             ],
           ),
@@ -193,9 +223,11 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              _controller.isSavingLocally
-                                  ? l10n.screenCreateShipmentSavingLocally
-                                  : l10n.screenCreateShipmentSavedLocally,
+                              _isReadOnly
+                                  ? l10n.screenCreateShipmentReadOnlyBanner
+                                  : (_controller.isSavingLocally
+                                      ? l10n.screenCreateShipmentSavingLocally
+                                      : l10n.screenCreateShipmentSavedLocally),
                               style: const TextStyle(
                                 fontFamily: ShipperTheme.fontFamily,
                                 fontSize: 12,
@@ -276,30 +308,37 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                                   constraints: const BoxConstraints(
                                     maxWidth: ShipperSizes.maxContentWidth,
                                   ),
-                                  child: switch (step) {
-                                    CreateShipmentStep.cargo => CargoStepView(
-                                        controller: _controller,
-                                        fieldKeys: _fieldKeys,
-                                      ),
-                                    CreateShipmentStep.locations =>
-                                      LocationsStepView(
-                                        controller: _controller,
-                                        fieldKeys: _fieldKeys,
-                                        tileProvider: widget.tileProvider,
-                                      ),
-                                    CreateShipmentStep.operations =>
-                                      OperationsStepView(
-                                        controller: _controller,
-                                        fieldKeys: _fieldKeys,
-                                      ),
-                                    CreateShipmentStep.attachments =>
-                                      AttachmentsStepView(
-                                        controller: _controller,
-                                        sessionController:
-                                            widget.sessionController,
-                                        fieldKeys: _fieldKeys,
-                                      ),
-                                  },
+                                  child: IgnorePointer(
+                                    ignoring: _isReadOnly,
+                                    child: Opacity(
+                                      opacity: _isReadOnly ? 0.92 : 1.0,
+                                      child: switch (step) {
+                                        CreateShipmentStep.cargo =>
+                                          CargoStepView(
+                                            controller: _controller,
+                                            fieldKeys: _fieldKeys,
+                                          ),
+                                        CreateShipmentStep.locations =>
+                                          LocationsStepView(
+                                            controller: _controller,
+                                            fieldKeys: _fieldKeys,
+                                            tileProvider: widget.tileProvider,
+                                          ),
+                                        CreateShipmentStep.operations =>
+                                          OperationsStepView(
+                                            controller: _controller,
+                                            fieldKeys: _fieldKeys,
+                                          ),
+                                        CreateShipmentStep.attachments =>
+                                          AttachmentsStepView(
+                                            controller: _controller,
+                                            sessionController:
+                                                widget.sessionController,
+                                            fieldKeys: _fieldKeys,
+                                          ),
+                                      },
+                                    ),
+                                  ),
                                 ),
                               ),
                             );
@@ -365,7 +404,9 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                             flex: 2,
                             child: ElevatedButton(
                               onPressed: step == CreateShipmentStep.attachments
-                                  ? _handleSaveAndReview
+                                  ? (_isReadOnly
+                                      ? () => setState(() => _isReadOnly = false)
+                                      : _handleSaveAndReview)
                                   : _controller.goToNextStep,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: ShipperColors.primary,
@@ -380,7 +421,8 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   if (step ==
-                                      CreateShipmentStep.attachments) ...[
+                                          CreateShipmentStep.attachments &&
+                                      !_isReadOnly) ...[
                                     const AppIcon(
                                       AppIconName.check,
                                       size: AppIconSize.sm,
@@ -398,7 +440,9 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                                         CreateShipmentStep.operations =>
                                           l10n.screenCreateShipmentNextAttachmentsBtn,
                                         CreateShipmentStep.attachments =>
-                                          l10n.screenCreateShipmentSaveReviewBtn,
+                                          _isReadOnly
+                                              ? l10n.screenCreateShipmentEditDraftBtn
+                                              : l10n.screenCreateShipmentSaveReviewBtn,
                                       },
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,

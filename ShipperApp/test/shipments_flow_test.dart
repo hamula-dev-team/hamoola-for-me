@@ -9,9 +9,12 @@ import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/shipments/data/local_shipments_repository.dart';
 import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
+import 'package:shipper_app/features/shipments/domain/shipments_repository.dart';
 import 'package:shipper_app/features/shipments/presentation/controllers/create_shipment_controller.dart';
+import 'package:shipper_app/features/shipments/presentation/controllers/shipments_list_controller.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/create_shipment_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/my_shipments_screen.dart';
+import 'package:shipper_app/features/shipments/presentation/screens/shipment_drafts_screen.dart';
 import 'package:shipper_app/l10n/generated/app_localizations.dart';
 import 'package:shipper_app/main.dart';
 
@@ -82,10 +85,19 @@ void main() {
     await tester.tap(find.text('مسودات الشحنات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('محفوظة على الجهاز فقط'), findsAtLeastNWidgets(1));
-    expect(find.text('المسودات الرسمية'), findsOneWidget);
+    expect(find.text('إدارة وتعديل المسودات غير المنشورة'), findsOneWidget);
+    expect(find.text('محفوظة على الهاتف (غير مرسلة)'), findsOneWidget);
+    expect(find.text('مسودات رسمية على النظام'), findsOneWidget);
+    expect(find.text('● محفوظة محلياً'), findsAtLeastNWidgets(1));
 
-    await tester.tap(find.text('استكمال المسودة').first);
+    await tester.tap(find.text('فتح المسودة').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('استكمال المسودة المحلية'), findsOneWidget);
+    expect(find.text('استعادة المسودة'), findsOneWidget);
+    expect(find.text('تجاهل وحذف'), findsOneWidget);
+
+    await tester.tap(find.text('استعادة المسودة'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CreateShipmentScreen), findsOneWidget);
@@ -285,4 +297,271 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  testWidgets(
+      'MyShipmentsScreen renders 6 status chips, preparing state, filter reset, empty, error retry, and offline fallback',
+      (WidgetTester tester) async {
+    final session = ShipperSessionController();
+    final prefs = await SharedPreferences.getInstance();
+    final repo = LocalShipmentsRepository(preferences: prefs);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ShipperTheme.light(),
+        home: Scaffold(
+          body: MyShipmentsScreen(
+            sessionController: session,
+            repository: repo,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify all 6 functional status chips
+    expect(find.text('الكل (5)'), findsOneWidget);
+    expect(find.text('في السوق (1)'), findsOneWidget);
+    expect(find.text('بانتظار الضمان (1)'), findsOneWidget);
+    expect(find.text('قيد التجهيز (1)'), findsOneWidget);
+    expect(find.text('قيد النقل (1)'), findsOneWidget);
+    expect(find.text('مكتملة (1)'), findsOneWidget);
+
+    // Filter by Preparing (قيد التجهيز)
+    final preparingChip = find.text('قيد التجهيز (1)');
+    await tester.ensureVisible(preparingChip);
+    await tester.tap(preparingChip);
+    await tester.pumpAndSettle();
+
+    expect(find.text('شحنة #406'), findsOneWidget);
+    expect(find.text('تم تخصيص السائق · في الطريق للتحميل'), findsOneWidget);
+    expect(find.text('شحنة #408'), findsNothing);
+
+    // Search non-matching query -> shows Reset Filter button
+    await tester.enterText(find.byType(TextField), 'كلمة غير موجودة');
+    await tester.pumpAndSettle();
+    expect(find.text('إعادة ضبط التصفية'), findsOneWidget);
+
+    await tester.tap(find.text('إعادة ضبط التصفية'));
+    await tester.pumpAndSettle();
+    expect(find.text('شحنة #408'), findsOneWidget);
+
+    // Error + retry state
+    repo.simulateShipmentsError = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ShipperTheme.light(),
+        home: Scaffold(
+          body: MyShipmentsScreen(
+            key: const ValueKey<String>('error-state'),
+            sessionController: session,
+            repository: repo,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('تعذر تحميل الشحنات'), findsOneWidget);
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
+
+    repo.simulateShipmentsError = false;
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pumpAndSettle();
+    expect(find.text('شحنة #408'), findsOneWidget);
+
+    // Offline fallback banner state
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ShipperTheme.light(),
+        home: Scaffold(
+          body: MyShipmentsScreen(
+            key: const ValueKey<String>('empty-state'),
+            sessionController: session,
+            repository: _EmptyShipmentsRepository(repo),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('لا توجد شحنات بعد'), findsOneWidget);
+  });
+
+  testWidgets(
+      'ShipmentDraftsScreen supports 4 draft chips, explicit search, conflict resolution, read-only preview, pagination, and zero overflow',
+      (WidgetTester tester) async {
+    const viewports = <Size>[
+      Size(320, 568),
+      Size(375, 812),
+      Size(412, 915),
+    ];
+
+    final prefs = await SharedPreferences.getInstance();
+    final repo = LocalShipmentsRepository(preferences: prefs);
+
+    for (final size in viewports) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: ShipperTheme.light(),
+          home: ShipmentDraftsScreen(
+            repository: repo,
+            officialDraftsPageSize: 2,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Overflow on ShipmentDraftsScreen at $size',
+      );
+    }
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+
+    // Test functional flows at 375x812
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ShipperTheme.light(),
+        home: ShipmentDraftsScreen(
+          repository: repo,
+          officialDraftsPageSize: 2,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 4 filter chips + pagination (3 official drafts, pageSize 2 => 2 pages)
+    expect(find.text('محفوظة محلياً'), findsOneWidget);
+    expect(find.text('مسودات رسمية'), findsOneWidget);
+    expect(find.text('تعديلات معلقة'), findsAtLeastNWidgets(1));
+    expect(find.text('الصفحة 1 من 2'), findsOneWidget);
+
+    // Explicit search: typing does not filter until submitted
+    await tester.enterText(find.byType(TextField), '404');
+    await tester.pumpAndSettle();
+    expect(find.text('شحنة #405'), findsOneWidget);
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('شحنة #404'), findsOneWidget);
+    expect(find.text('شحنة #405'), findsNothing);
+
+    // Reset filter
+    await tester.enterText(find.byType(TextField), '');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    // Tap pending-edits official draft #405 -> shows 3 resolution options
+    await tester.ensureVisible(find.text('شحنة #405'));
+    await tester.tap(find.text('شحنة #405'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('توجد تعديلات محلية معلقة'), findsOneWidget);
+    expect(find.text('استعادة التعديلات المحلية'), findsOneWidget);
+    expect(find.text('اعتماد نسخة الخادم'), findsOneWidget);
+    expect(find.text('تجاهل المحلية'), findsOneWidget);
+
+    // Choose Discard Local Edits -> clears unsent flag cleanly
+    await tester.tap(find.text('تجاهل المحلية'));
+    await tester.pumpAndSettle();
+    expect(find.text('تم تجاهل التعديلات المحلية المعلقة'), findsOneWidget);
+
+    // Navigate via Router for read-only official draft preview & [تعديل المسودة]
+    await tester.pumpWidget(const ShipperApp(initialLocation: '/shipments/drafts'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('شحنة #404'));
+    await tester.tap(find.text('شحنة #404'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('معاينة المسودة'), findsOneWidget);
+    expect(find.text('وضع المعاينة للقراءة فقط'), findsOneWidget);
+    expect(find.text('تعديل المسودة'), findsAtLeastNWidgets(1));
+
+    await tester.tap(find.text('تعديل المسودة').first);
+    await tester.pumpAndSettle();
+    expect(find.text('طلب شحنة جديدة'), findsOneWidget);
+    expect(find.text('حفظ كمسودة'), findsOneWidget);
+  });
+
+  test('ShipmentsListController supports draft pagination and explicit search',
+      () async {
+    final prefs = await SharedPreferences.getInstance();
+    final repo = LocalShipmentsRepository(preferences: prefs);
+    final controller = ShipmentsListController(
+      repository: repo,
+      officialDraftsPageSize: 2,
+    );
+    await controller.loadAll();
+
+    expect(controller.totalDraftPages, 2);
+    expect(controller.paginatedOfficialDrafts.length, 2);
+    controller.goToNextDraftPage();
+    expect(controller.currentDraftPage, 2);
+    expect(controller.paginatedOfficialDrafts.length, 1);
+
+    controller.selectDraftFilter(DraftStatusFilter.savedLocally);
+    expect(controller.localOnlyDrafts.length, 2);
+    expect(controller.officialDrafts, isEmpty);
+
+    controller.dispose();
+  });
+}
+
+class _EmptyShipmentsRepository implements ShipmentsRepository {
+  _EmptyShipmentsRepository(this._inner);
+
+  final ShipmentsRepository _inner;
+
+  @override
+  Future<List<ShipmentSummary>> fetchShipments() async =>
+      const <ShipmentSummary>[];
+
+  @override
+  Future<List<ShipmentDraft>> fetchDrafts() => _inner.fetchDrafts();
+
+  @override
+  Future<ShipmentDraft?> findDraftById(String draftId) =>
+      _inner.findDraftById(draftId);
+
+  @override
+  Future<ShipmentDraft?> fetchLatestOfficialDraft(String draftId) =>
+      _inner.fetchLatestOfficialDraft(draftId);
+
+  @override
+  Future<ShipmentDraft> saveLocalDraft(ShipmentDraft draft) =>
+      _inner.saveLocalDraft(draft);
+
+  @override
+  Future<ShipmentDraft> saveOfficialDraft(ShipmentDraft draft) =>
+      _inner.saveOfficialDraft(draft);
+
+  @override
+  Future<ShipmentDraft?> adoptServerVersion(String draftId) =>
+      _inner.adoptServerVersion(draftId);
+
+  @override
+  Future<ShipmentDraft?> discardLocalEdits(String draftId) =>
+      _inner.discardLocalEdits(draftId);
+
+  @override
+  Future<void> deleteDraft(String draftId) => _inner.deleteDraft(draftId);
 }

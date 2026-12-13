@@ -935,17 +935,23 @@ abstract class AppLocalizations {
   /// **'All ({count})'**
   String screenShipmentsFilterAll(int count);
 
-  /// Awaiting offers status filter chip.
+  /// In market status filter chip.
   ///
   /// In en, this message translates to:
-  /// **'Awaiting Offers ({count})'**
-  String screenShipmentsFilterAwaitingOffers(int count);
+  /// **'In Market ({count})'**
+  String screenShipmentsFilterInMarket(int count);
 
   /// Awaiting escrow status filter chip.
   ///
   /// In en, this message translates to:
   /// **'Awaiting Escrow ({count})'**
   String screenShipmentsFilterAwaitingEscrow(int count);
+
+  /// Preparing status filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing ({count})'**
+  String screenShipmentsFilterPreparing(int count);
 
   /// In transit status filter chip.
   ///
@@ -983,17 +989,23 @@ abstract class AppLocalizations {
   /// **'{weight} Ton'**
   String screenShipmentsWeightTonsLabel(String weight);
 
-  /// Status pill for awaiting offers.
+  /// Status pill for in market shipments.
   ///
   /// In en, this message translates to:
   /// **'In Market'**
-  String get screenShipmentsStatusAwaitingOffers;
+  String get screenShipmentsStatusInMarket;
 
   /// Status pill for awaiting escrow.
   ///
   /// In en, this message translates to:
   /// **'Awaiting Escrow'**
   String get screenShipmentsStatusAwaitingEscrow;
+
+  /// Status pill for preparing shipments.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get screenShipmentsStatusPreparing;
 
   /// Status pill for in transit.
   ///
@@ -1018,6 +1030,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'⏱ Remaining to confirm escrow: {time}h'**
   String screenShipmentsBannerEscrowTimer(String time);
+
+  /// Contextual banner for preparing state.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver assigned · Heading to load'**
+  String get screenShipmentsBannerPreparing;
 
   /// Contextual banner for transit progress.
   ///
@@ -1067,34 +1085,130 @@ abstract class AppLocalizations {
   /// **'Try changing the status filter or search query'**
   String get screenShipmentsEmptyFilteredSubtitle;
 
+  /// Button to reset active shipment filters and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Filter'**
+  String get screenShipmentsResetFilterBtn;
+
+  /// Empty state title when user has zero shipments.
+  ///
+  /// In en, this message translates to:
+  /// **'No shipments yet'**
+  String get screenShipmentsEmptyAllTitle;
+
+  /// Empty state subtitle when user has zero shipments.
+  ///
+  /// In en, this message translates to:
+  /// **'Start by requesting your first shipment to receive carrier offers'**
+  String get screenShipmentsEmptyAllSubtitle;
+
+  /// Error state title on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load shipments'**
+  String get screenShipmentsErrorTitle;
+
+  /// Error state subtitle on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'A connection error occurred. Please try again.'**
+  String get screenShipmentsErrorSubtitle;
+
+  /// Retry action button on error state.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get screenShipmentsRetryBtn;
+
+  /// Offline banner shown when connectivity is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline · You can continue working on local drafts'**
+  String get screenShipmentsOfflineBanner;
+
   /// AppBar title on ShipmentDraftsScreen.
   ///
   /// In en, this message translates to:
   /// **'Shipment Drafts'**
   String get screenDraftsTitle;
 
+  /// Subtitle under Shipment Drafts AppBar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and edit unpublished drafts'**
+  String get screenDraftsSubtitle;
+
   /// Search hint on ShipmentDraftsScreen.
   ///
   /// In en, this message translates to:
-  /// **'Search by cargo or city...'**
+  /// **'Search by cargo name or shipment number...'**
   String get screenDraftsSearchHint;
+
+  /// Accessibility label for filter icon button on drafts screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter drafts'**
+  String get screenDraftsFilterSemantics;
+
+  /// Draft filter chip All.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get screenDraftsFilterAll;
+
+  /// Draft filter chip Saved Locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Locally'**
+  String get screenDraftsFilterSavedLocally;
+
+  /// Draft filter chip Official Drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Drafts'**
+  String get screenDraftsFilterOfficialDrafts;
+
+  /// Draft filter chip Pending Edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Edits'**
+  String get screenDraftsFilterPendingEdits;
+
+  /// Button to reset draft filter and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Filter'**
+  String get screenDraftsResetFilterBtn;
+
+  /// Title when no drafts match active filter or search.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching drafts'**
+  String get screenDraftsNoMatchTitle;
+
+  /// Subtitle when no drafts match active filter or search.
+  ///
+  /// In en, this message translates to:
+  /// **'Try changing the filter or search query'**
+  String get screenDraftsNoMatchSubtitle;
 
   /// Section title for local unsent drafts.
   ///
   /// In en, this message translates to:
-  /// **'Saved on device only'**
+  /// **'Saved on Device (Unsent)'**
   String get screenDraftsLocalSectionTitle;
 
   /// Section title for official drafts.
   ///
   /// In en, this message translates to:
-  /// **'Official Drafts'**
+  /// **'Official System Drafts'**
   String get screenDraftsOfficialSectionTitle;
 
   /// Badge on local-only draft card.
   ///
   /// In en, this message translates to:
-  /// **'Saved on device only'**
+  /// **'● Saved Locally'**
   String get screenDraftsLocalBadge;
 
   /// Badge on official draft card.
@@ -1106,8 +1220,68 @@ abstract class AppLocalizations {
   /// Badge on official draft with local edits.
   ///
   /// In en, this message translates to:
-  /// **'Unsent local edits'**
+  /// **'Pending Edits'**
   String get screenDraftsUnsentEditsBadge;
+
+  /// Alert badge when official draft cargo category was disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Disabled'**
+  String get screenDraftsCategoryDisabledBadge;
+
+  /// Title for a local draft without cargo details.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty draft (no cargo)'**
+  String get screenDraftsEmptyDraftTitle;
+
+  /// Fallback city label when destination or origin is unset.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get screenDraftsCityUnspecified;
+
+  /// Route summary line on draft cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{origin} → {destination}'**
+  String screenDraftsRouteSummary(String origin, String destination);
+
+  /// Timestamp label for local draft edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Last edited: {time}'**
+  String screenDraftsLastLocalEdit(String time);
+
+  /// Timestamp and version label for official draft saves.
+  ///
+  /// In en, this message translates to:
+  /// **'Last official save: {time} · Version {version}'**
+  String screenDraftsLastOfficialSave(String time, int version);
+
+  /// Relative time label for edits under 1 minute.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get screenDraftsTimeJustNow;
+
+  /// Relative time label in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m ago'**
+  String screenDraftsTimeMinutesAgo(int minutes);
+
+  /// Relative time label in hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h ago'**
+  String screenDraftsTimeHoursAgo(int hours);
+
+  /// Relative time label for edits from yesterday or earlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get screenDraftsTimeYesterday;
 
   /// Version label on official draft card.
   ///
@@ -1118,13 +1292,13 @@ abstract class AppLocalizations {
   /// Button to resume local draft.
   ///
   /// In en, this message translates to:
-  /// **'Resume Draft'**
+  /// **'Open Draft'**
   String get screenDraftsResumeBtn;
 
   /// Button to open official draft.
   ///
   /// In en, this message translates to:
-  /// **'Open & Edit'**
+  /// **'View Draft'**
   String get screenDraftsOpenBtn;
 
   /// Button to delete a draft.
@@ -1145,6 +1319,18 @@ abstract class AppLocalizations {
   /// **'This draft will be permanently removed and cannot be recovered.'**
   String get screenDraftsDeleteConfirmBody;
 
+  /// Delete confirmation body for official system drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft will be permanently deleted from the system and cannot be recovered.'**
+  String get screenDraftsDeleteOfficialConfirmBody;
+
+  /// Confirmation message after deleting a draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft deleted successfully'**
+  String get screenDraftsDeleteSuccessToast;
+
   /// Confirm delete button.
   ///
   /// In en, this message translates to:
@@ -1156,6 +1342,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get screenDraftsCancelBtn;
+
+  /// Title on confirmation sheet when tapping a local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume Local Draft'**
+  String get screenDraftsLocalActionTitle;
+
+  /// Body on confirmation sheet when tapping a local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft is stored only on your device and has not been submitted yet.'**
+  String get screenDraftsLocalActionBody;
+
+  /// Action button to restore a local draft into editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Draft'**
+  String get screenDraftsRestoreBtn;
+
+  /// Action button to discard and delete a local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard & Delete'**
+  String get screenDraftsDiscardDeleteBtn;
+
+  /// Title on conflict sheet when opening an official draft with unsent local changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Local Edits Found'**
+  String get screenDraftsConflictTitle;
+
+  /// Body explaining pending local edits conflict resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'This official draft has unsent changes stored on your device. How would you like to proceed?'**
+  String get screenDraftsConflictBody;
+
+  /// Keep local changes and open editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Local Edits'**
+  String get screenDraftsRestoreLocalEditsBtn;
+
+  /// Discard local changes and open clean official version.
+  ///
+  /// In en, this message translates to:
+  /// **'Adopt Server Version'**
+  String get screenDraftsAdoptServerBtn;
+
+  /// Discard local edits and remain on drafts screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Local Edits'**
+  String get screenDraftsDiscardLocalBtn;
+
+  /// Feedback after discarding pending local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending local edits discarded'**
+  String get screenDraftsDiscardLocalToast;
+
+  /// Pagination Previous button.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get screenDraftsPrevPageBtn;
+
+  /// Pagination Next button.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get screenDraftsNextPageBtn;
+
+  /// Pagination indicator label.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {current} of {total}'**
+  String screenDraftsPageIndicator(int current, int total);
 
   /// Empty drafts screen title.
   ///
@@ -1180,6 +1444,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New Shipment Request'**
   String get screenCreateShipmentTitle;
+
+  /// AppBar title when viewing official draft in read-only mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft Preview'**
+  String get screenCreateShipmentPreviewTitle;
+
+  /// Action button to switch from read-only preview to edit mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Draft'**
+  String get screenCreateShipmentEditDraftBtn;
+
+  /// Status strip label when draft is opened in read-only preview mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only preview mode'**
+  String get screenCreateShipmentReadOnlyBanner;
 
   /// Top AppBar Save as Draft action button.
   ///

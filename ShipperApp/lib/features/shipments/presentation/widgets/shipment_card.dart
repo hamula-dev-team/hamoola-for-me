@@ -23,8 +23,8 @@ class ShipmentCard extends StatelessWidget {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     final statusVisual = switch (shipment.state) {
-      ShipmentOperationalState.awaitingOffers => (
-          label: l10n.screenShipmentsStatusAwaitingOffers,
+      ShipmentOperationalState.inMarket => (
+          label: l10n.screenShipmentsStatusInMarket,
           bg: ShipperColors.softBlueBadgeBg,
           fg: ShipperColors.primary,
           bannerBg: ShipperColors.amberCardBg,
@@ -51,6 +51,19 @@ class ShipmentCard extends StatelessWidget {
           buttonFg: ShipperColors.textPrimary,
           isOutlined: false,
           bannerIcon: AppIconName.clock,
+        ),
+      ShipmentOperationalState.preparing => (
+          label: l10n.screenShipmentsStatusPreparing,
+          bg: ShipperColors.softBlueBadgeBg,
+          fg: ShipperColors.primary,
+          bannerBg: ShipperColors.softBlueBadgeBg,
+          bannerFg: ShipperColors.primary,
+          bannerText: l10n.screenShipmentsBannerPreparing,
+          buttonLabel: l10n.screenShipmentsActionViewDetails,
+          buttonBg: ShipperColors.primary,
+          buttonFg: Colors.white,
+          isOutlined: false,
+          bannerIcon: AppIconName.checkCircle,
         ),
       ShipmentOperationalState.inTransit => (
           label: l10n.screenShipmentsStatusInTransit,

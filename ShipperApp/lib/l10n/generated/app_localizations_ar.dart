@@ -474,13 +474,18 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String screenShipmentsFilterAwaitingOffers(int count) {
-    return 'بانتظار العروض ($count)';
+  String screenShipmentsFilterInMarket(int count) {
+    return 'في السوق ($count)';
   }
 
   @override
   String screenShipmentsFilterAwaitingEscrow(int count) {
     return 'بانتظار الضمان ($count)';
+  }
+
+  @override
+  String screenShipmentsFilterPreparing(int count) {
+    return 'قيد التجهيز ($count)';
   }
 
   @override
@@ -490,7 +495,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String screenShipmentsFilterCompleted(int count) {
-    return 'المكتملة ($count)';
+    return 'مكتملة ($count)';
   }
 
   @override
@@ -512,10 +517,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get screenShipmentsStatusAwaitingOffers => 'في السوق';
+  String get screenShipmentsStatusInMarket => 'في السوق';
 
   @override
   String get screenShipmentsStatusAwaitingEscrow => 'بانتظار الضمان';
+
+  @override
+  String get screenShipmentsStatusPreparing => 'قيد التجهيز';
 
   @override
   String get screenShipmentsStatusInTransit => 'قيد النقل';
@@ -532,6 +540,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String screenShipmentsBannerEscrowTimer(String time) {
     return '⏱ المتبقي لتأكيد الضمان: $time س';
   }
+
+  @override
+  String get screenShipmentsBannerPreparing =>
+      'تم تخصيص السائق · في الطريق للتحميل';
 
   @override
   String screenShipmentsBannerTransitRemaining(int km) {
@@ -563,25 +575,116 @@ class AppLocalizationsAr extends AppLocalizations {
       'جرّب تغيير حالة التصفية أو كلمات البحث';
 
   @override
+  String get screenShipmentsResetFilterBtn => 'إعادة ضبط التصفية';
+
+  @override
+  String get screenShipmentsEmptyAllTitle => 'لا توجد شحنات بعد';
+
+  @override
+  String get screenShipmentsEmptyAllSubtitle =>
+      'ابدأ بطلب شحنتك الأولى لتلقي عروض الناقلين';
+
+  @override
+  String get screenShipmentsErrorTitle => 'تعذر تحميل الشحنات';
+
+  @override
+  String get screenShipmentsErrorSubtitle =>
+      'حدث خطأ أثناء الاتصال. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get screenShipmentsRetryBtn => 'إعادة المحاولة';
+
+  @override
+  String get screenShipmentsOfflineBanner =>
+      'أنت غير متصل بالإنترنت · يمكنك متابعة العمل على المسودات المحلية';
+
+  @override
   String get screenDraftsTitle => 'مسودات الشحنات';
 
   @override
-  String get screenDraftsSearchHint => 'ابحث بالبضاعة أو المدينة...';
+  String get screenDraftsSubtitle => 'إدارة وتعديل المسودات غير المنشورة';
 
   @override
-  String get screenDraftsLocalSectionTitle => 'محفوظة على الجهاز فقط';
+  String get screenDraftsSearchHint => 'ابحث باسم البضاعة أو رقم الشحنة...';
 
   @override
-  String get screenDraftsOfficialSectionTitle => 'المسودات الرسمية';
+  String get screenDraftsFilterSemantics => 'تصفية المسودات';
 
   @override
-  String get screenDraftsLocalBadge => 'محفوظة على الجهاز فقط';
+  String get screenDraftsFilterAll => 'الكل';
+
+  @override
+  String get screenDraftsFilterSavedLocally => 'محفوظة محلياً';
+
+  @override
+  String get screenDraftsFilterOfficialDrafts => 'مسودات رسمية';
+
+  @override
+  String get screenDraftsFilterPendingEdits => 'تعديلات معلقة';
+
+  @override
+  String get screenDraftsResetFilterBtn => 'إعادة ضبط التصفية';
+
+  @override
+  String get screenDraftsNoMatchTitle => 'لا توجد مسودات مطابقة';
+
+  @override
+  String get screenDraftsNoMatchSubtitle => 'جرّب تغيير التصفية أو كلمات البحث';
+
+  @override
+  String get screenDraftsLocalSectionTitle => 'محفوظة على الهاتف (غير مرسلة)';
+
+  @override
+  String get screenDraftsOfficialSectionTitle => 'مسودات رسمية على النظام';
+
+  @override
+  String get screenDraftsLocalBadge => '● محفوظة محلياً';
 
   @override
   String get screenDraftsOfficialBadge => 'مسودة رسمية';
 
   @override
-  String get screenDraftsUnsentEditsBadge => 'توجد تعديلات غير مرسلة';
+  String get screenDraftsUnsentEditsBadge => 'تعديلات معلقة';
+
+  @override
+  String get screenDraftsCategoryDisabledBadge => 'تصنيف معطل';
+
+  @override
+  String get screenDraftsEmptyDraftTitle => 'مسودة فارغة (بدون بضاعة)';
+
+  @override
+  String get screenDraftsCityUnspecified => 'غير محدد';
+
+  @override
+  String screenDraftsRouteSummary(String origin, String destination) {
+    return '$origin ← $destination';
+  }
+
+  @override
+  String screenDraftsLastLocalEdit(String time) {
+    return 'آخر تعديل: $time';
+  }
+
+  @override
+  String screenDraftsLastOfficialSave(String time, int version) {
+    return 'آخر حفظ رسمي: $time · النسخة $version';
+  }
+
+  @override
+  String get screenDraftsTimeJustNow => 'الآن';
+
+  @override
+  String screenDraftsTimeMinutesAgo(int minutes) {
+    return 'منذ $minutes دقائق';
+  }
+
+  @override
+  String screenDraftsTimeHoursAgo(int hours) {
+    return 'منذ $hours ساعات';
+  }
+
+  @override
+  String get screenDraftsTimeYesterday => 'أمس';
 
   @override
   String screenDraftsVersionLabel(int version) {
@@ -589,10 +692,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get screenDraftsResumeBtn => 'استكمال المسودة';
+  String get screenDraftsResumeBtn => 'فتح المسودة';
 
   @override
-  String get screenDraftsOpenBtn => 'فتح وتعديل';
+  String get screenDraftsOpenBtn => 'عرض المسودة';
 
   @override
   String get screenDraftsDeleteBtn => 'حذف';
@@ -605,10 +708,61 @@ class AppLocalizationsAr extends AppLocalizations {
       'سيتم حذف هذه المسودة بشكل نهائي ولن تتمكن من استعادتها.';
 
   @override
+  String get screenDraftsDeleteOfficialConfirmBody =>
+      'سيتم حذف هذه المسودة نهائياً من النظام ولن تتمكن من استعادتها.';
+
+  @override
+  String get screenDraftsDeleteSuccessToast => 'تم حذف المسودة بنجاح';
+
+  @override
   String get screenDraftsDeleteConfirmBtn => 'حذف نهائياً';
 
   @override
   String get screenDraftsCancelBtn => 'إلغاء';
+
+  @override
+  String get screenDraftsLocalActionTitle => 'استكمال المسودة المحلية';
+
+  @override
+  String get screenDraftsLocalActionBody =>
+      'هذه المسودة محفوظة على هاتفك فقط ولم تُرسل إلى النظام بعد.';
+
+  @override
+  String get screenDraftsRestoreBtn => 'استعادة المسودة';
+
+  @override
+  String get screenDraftsDiscardDeleteBtn => 'تجاهل وحذف';
+
+  @override
+  String get screenDraftsConflictTitle => 'توجد تعديلات محلية معلقة';
+
+  @override
+  String get screenDraftsConflictBody =>
+      'تحتوي هذه المسودة الرسمية على تعديلات محفوظة على هاتفك لم تُرسل بعد. كيف تود المتابعة؟';
+
+  @override
+  String get screenDraftsRestoreLocalEditsBtn => 'استعادة التعديلات المحلية';
+
+  @override
+  String get screenDraftsAdoptServerBtn => 'اعتماد نسخة الخادم';
+
+  @override
+  String get screenDraftsDiscardLocalBtn => 'تجاهل المحلية';
+
+  @override
+  String get screenDraftsDiscardLocalToast =>
+      'تم تجاهل التعديلات المحلية المعلقة';
+
+  @override
+  String get screenDraftsPrevPageBtn => 'السابق';
+
+  @override
+  String get screenDraftsNextPageBtn => 'التالي';
+
+  @override
+  String screenDraftsPageIndicator(int current, int total) {
+    return 'الصفحة $current من $total';
+  }
 
   @override
   String get screenDraftsEmptyTitle => 'لا توجد مسودات حالياً';
@@ -622,6 +776,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get screenCreateShipmentTitle => 'طلب شحنة جديدة';
+
+  @override
+  String get screenCreateShipmentPreviewTitle => 'معاينة المسودة';
+
+  @override
+  String get screenCreateShipmentEditDraftBtn => 'تعديل المسودة';
+
+  @override
+  String get screenCreateShipmentReadOnlyBanner => 'وضع المعاينة للقراءة فقط';
 
   @override
   String get screenCreateShipmentSaveDraftBtn => 'حفظ كمسودة';

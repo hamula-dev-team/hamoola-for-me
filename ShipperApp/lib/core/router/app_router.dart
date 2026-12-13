@@ -102,6 +102,7 @@ GoRouter createAppRouter(
         builder: (context, state) => CreateShipmentScreen(
           sessionController: sessionController,
           draftId: state.uri.queryParameters['draftId'],
+          initialReadOnly: state.uri.queryParameters['readOnly'] == 'true',
         ),
       ),
       GoRoute(

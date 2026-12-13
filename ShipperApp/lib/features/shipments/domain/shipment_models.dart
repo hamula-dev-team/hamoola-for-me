@@ -3,18 +3,28 @@ import 'package:latlong2/latlong.dart';
 /// Filter tabs displayed on the My Shipments screen.
 enum ShipmentStatusFilter {
   all,
-  awaitingOffers,
+  inMarket,
   awaitingEscrow,
+  preparing,
   inTransit,
   completed,
 }
 
 /// Operational lifecycle states displayed on shipment cards.
 enum ShipmentOperationalState {
-  awaitingOffers,
+  inMarket,
   awaitingEscrow,
+  preparing,
   inTransit,
   completed,
+}
+
+/// Filter tabs displayed on the Shipment Drafts screen.
+enum DraftStatusFilter {
+  all,
+  savedLocally,
+  officialDrafts,
+  pendingEdits,
 }
 
 /// Weight unit options supported in the shipment creation wizard.
@@ -409,6 +419,8 @@ class ShipmentDraft {
     required this.isOfficial,
     required this.revisionNumber,
     required this.updatedAtEpochMs,
+    this.referenceNumber,
+    this.isCategoryDisabled = false,
     this.hasUnsentLocalChanges = false,
     this.category,
     this.cargoDescription = '',
@@ -436,6 +448,8 @@ class ShipmentDraft {
   final bool isOfficial;
   final int revisionNumber;
   final int updatedAtEpochMs;
+  final String? referenceNumber;
+  final bool isCategoryDisabled;
   final bool hasUnsentLocalChanges;
 
   // Step 1: Cargo & Items
@@ -534,6 +548,15 @@ class ShipmentDraft {
 
   bool get isAttachmentsReady => photos.isNotEmpty;
 
+  bool get isEmptyDraft =>
+      category == null &&
+      cargoDescription.trim().isEmpty &&
+      items.isEmpty &&
+      weightInput.trim().isEmpty &&
+      originStop == null &&
+      destinationStop == null &&
+      truckType == null;
+
   int approximateDistanceKm() {
     final origin = originStop;
     final dest = destinationStop;
@@ -552,6 +575,8 @@ class ShipmentDraft {
     bool? isOfficial,
     int? revisionNumber,
     int? updatedAtEpochMs,
+    String? referenceNumber,
+    bool? isCategoryDisabled,
     bool? hasUnsentLocalChanges,
     CargoCategory? category,
     bool clearCategory = false,
@@ -584,6 +609,8 @@ class ShipmentDraft {
       isOfficial: isOfficial ?? this.isOfficial,
       revisionNumber: revisionNumber ?? this.revisionNumber,
       updatedAtEpochMs: updatedAtEpochMs ?? this.updatedAtEpochMs,
+      referenceNumber: referenceNumber ?? this.referenceNumber,
+      isCategoryDisabled: isCategoryDisabled ?? this.isCategoryDisabled,
       hasUnsentLocalChanges:
           hasUnsentLocalChanges ?? this.hasUnsentLocalChanges,
       category: clearCategory ? null : (category ?? this.category),
@@ -620,6 +647,8 @@ class ShipmentDraft {
         'isOfficial': isOfficial,
         'revisionNumber': revisionNumber,
         'updatedAtEpochMs': updatedAtEpochMs,
+        'referenceNumber': referenceNumber,
+        'isCategoryDisabled': isCategoryDisabled,
         'hasUnsentLocalChanges': hasUnsentLocalChanges,
         'category': category?.name,
         'cargoDescription': cargoDescription,
@@ -649,6 +678,8 @@ class ShipmentDraft {
       isOfficial: json['isOfficial'] as bool? ?? false,
       revisionNumber: (json['revisionNumber'] as num?)?.toInt() ?? 1,
       updatedAtEpochMs: (json['updatedAtEpochMs'] as num?)?.toInt() ?? 0,
+      referenceNumber: json['referenceNumber'] as String?,
+      isCategoryDisabled: json['isCategoryDisabled'] as bool? ?? false,
       hasUnsentLocalChanges: json['hasUnsentLocalChanges'] as bool? ?? false,
       category: CargoCategory.values.cast<CargoCategory?>().firstWhere(
             (e) => e?.name == json['category'],
