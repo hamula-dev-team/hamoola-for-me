@@ -47,7 +47,10 @@ class _EditDraftScreenState extends State<EditDraftScreen> {
   void initState() {
     super.initState();
     _controller = CreateShipmentController(
-      repository: widget.repository ?? LocalShipmentsRepository(),
+      repository: widget.repository ??
+          LocalShipmentsRepository(
+            accountId: widget.sessionController.accountId,
+          ),
       initialDraftId: widget.draftId,
     );
     _controller.initialize();

@@ -7,6 +7,11 @@ class DraftVersionConflictException implements Exception {
   final ShipmentDraft? latestServerDraft;
 }
 
+/// Thrown when an official save is attempted while another official op is in flight.
+class OfficialOperationInFlightException implements Exception {
+  const OfficialOperationInFlightException();
+}
+
 /// Thrown when network connectivity is unavailable while loading official drafts.
 class DraftsOfflineException implements Exception {
   const DraftsOfflineException();

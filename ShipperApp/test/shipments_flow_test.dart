@@ -1,11 +1,15 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
+import 'package:shipper_app/core/storage/database/shipper_local_db.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/shipments/data/local_shipments_repository.dart';
 import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
@@ -39,8 +43,27 @@ class _InMemoryTileProvider extends TileProvider {
 }
 
 void main() {
-  setUp(() {
+  late Directory testDbDir;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+  });
+
+  setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    testDbDir = await Directory.systemTemp.createTemp('shipper_ui_sqlite_');
+    await ShipperLocalDb.configureForTests(
+      factory: databaseFactoryFfiNoIsolate,
+      databasePath: inMemoryDatabasePath,
+      mediaRootPath: p.join(testDbDir.path, 'app_drafts_media'),
+    );
+  });
+
+  tearDown(() async {
+    await ShipperLocalDb.resetTestConfiguration();
+    if (await testDbDir.exists()) {
+      await testDbDir.delete(recursive: true);
+    }
   });
 
   testWidgets(

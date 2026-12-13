@@ -37,7 +37,10 @@ class _MyShipmentsScreenState extends State<MyShipmentsScreen> {
   void initState() {
     super.initState();
     _controller = ShipmentsListController(
-      repository: widget.repository ?? LocalShipmentsRepository(),
+      repository: widget.repository ??
+          LocalShipmentsRepository(
+            accountId: widget.sessionController.accountId,
+          ),
     );
     _controller.loadAll();
   }

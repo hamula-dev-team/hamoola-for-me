@@ -155,24 +155,44 @@ class CargoItemDraft {
     required this.name,
     required this.quantity,
     required this.unit,
+    this.serverLoadItemId,
+    this.itemOrder,
+    this.weightValue,
+    this.weightUnit,
+    this.notes,
   });
 
   final String id;
   final String name;
   final int quantity;
   final CargoItemUnit unit;
+  final String? serverLoadItemId;
+  final int? itemOrder;
+  final String? weightValue;
+  final String? weightUnit;
+  final String? notes;
 
   CargoItemDraft copyWith({
     String? id,
     String? name,
     int? quantity,
     CargoItemUnit? unit,
+    String? serverLoadItemId,
+    int? itemOrder,
+    String? weightValue,
+    String? weightUnit,
+    String? notes,
   }) {
     return CargoItemDraft(
       id: id ?? this.id,
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
+      serverLoadItemId: serverLoadItemId ?? this.serverLoadItemId,
+      itemOrder: itemOrder ?? this.itemOrder,
+      weightValue: weightValue ?? this.weightValue,
+      weightUnit: weightUnit ?? this.weightUnit,
+      notes: notes ?? this.notes,
     );
   }
 
@@ -361,12 +381,22 @@ class DraftPhotoAttachment {
     required this.label,
     required this.sizeLabel,
     this.isUploaded = true,
+    this.serverAttachmentId,
+    this.currentFileId,
+    this.localFilePath,
+    this.contentType,
+    this.sizeBytes,
   });
 
   final String id;
   final String label;
   final String sizeLabel;
   final bool isUploaded;
+  final String? serverAttachmentId;
+  final String? currentFileId;
+  final String? localFilePath;
+  final String? contentType;
+  final int? sizeBytes;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
@@ -391,11 +421,21 @@ class DraftDocumentAttachment {
     required this.id,
     required this.fileName,
     required this.sizeLabel,
+    this.serverAttachmentId,
+    this.currentFileId,
+    this.localFilePath,
+    this.contentType,
+    this.sizeBytes,
   });
 
   final String id;
   final String fileName;
   final String sizeLabel;
+  final String? serverAttachmentId;
+  final String? currentFileId;
+  final String? localFilePath;
+  final String? contentType;
+  final int? sizeBytes;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
@@ -419,6 +459,8 @@ class ShipmentDraft {
     required this.isOfficial,
     required this.revisionNumber,
     required this.updatedAtEpochMs,
+    this.localRevision = 1,
+    this.linkedLoadId,
     this.referenceNumber,
     this.isCategoryDisabled = false,
     this.hasUnsentLocalChanges = false,
@@ -448,6 +490,8 @@ class ShipmentDraft {
   final bool isOfficial;
   final int revisionNumber;
   final int updatedAtEpochMs;
+  final int localRevision;
+  final String? linkedLoadId;
   final String? referenceNumber;
   final bool isCategoryDisabled;
   final bool hasUnsentLocalChanges;
@@ -575,6 +619,8 @@ class ShipmentDraft {
     bool? isOfficial,
     int? revisionNumber,
     int? updatedAtEpochMs,
+    int? localRevision,
+    String? linkedLoadId,
     String? referenceNumber,
     bool? isCategoryDisabled,
     bool? hasUnsentLocalChanges,
@@ -609,6 +655,8 @@ class ShipmentDraft {
       isOfficial: isOfficial ?? this.isOfficial,
       revisionNumber: revisionNumber ?? this.revisionNumber,
       updatedAtEpochMs: updatedAtEpochMs ?? this.updatedAtEpochMs,
+      localRevision: localRevision ?? this.localRevision,
+      linkedLoadId: linkedLoadId ?? this.linkedLoadId,
       referenceNumber: referenceNumber ?? this.referenceNumber,
       isCategoryDisabled: isCategoryDisabled ?? this.isCategoryDisabled,
       hasUnsentLocalChanges:

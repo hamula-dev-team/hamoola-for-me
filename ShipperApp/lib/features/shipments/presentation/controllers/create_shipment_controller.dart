@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:shipper_app/core/storage/database/shipper_local_db.dart';
 import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
 import 'package:shipper_app/features/shipments/domain/shipments_repository.dart';
 
@@ -112,9 +113,10 @@ class CreateShipmentController extends ChangeNotifier {
 
     _draft = loaded ??
         ShipmentDraft(
-          id: 'draft-local-${now.microsecondsSinceEpoch}',
+          id: ShipperLocalDb.generateUuidV4(),
           isOfficial: false,
           revisionNumber: 1,
+          localRevision: 1,
           updatedAtEpochMs: now.millisecondsSinceEpoch,
           category: CargoCategory.foodAndBeverage,
           cargoDescription: '',
@@ -254,7 +256,7 @@ class CreateShipmentController extends ChangeNotifier {
     required CargoItemUnit unit,
   }) {
     final item = CargoItemDraft(
-      id: 'item-${DateTime.now().microsecondsSinceEpoch}',
+      id: ShipperLocalDb.generateUuidV4(),
       name: name.trim(),
       quantity: quantity,
       unit: unit,
@@ -475,7 +477,7 @@ class CreateShipmentController extends ChangeNotifier {
   void _scheduleLocalAutoSave() {
     _savedLocallyBanner = false;
     _autoSaveDebounce?.cancel();
-    _autoSaveDebounce = Timer(const Duration(milliseconds: 220), () {
+    _autoSaveDebounce = Timer(const Duration(milliseconds: 500), () {
       saveLocallyNow();
     });
   }
@@ -487,6 +489,8 @@ class CreateShipmentController extends ChangeNotifier {
     try {
       _draft = await repository.saveLocalDraft(_draft);
       _savedLocallyBanner = true;
+    } catch (_) {
+      _savedLocallyBanner = false;
     } finally {
       _isSavingLocally = false;
       notifyListeners();
