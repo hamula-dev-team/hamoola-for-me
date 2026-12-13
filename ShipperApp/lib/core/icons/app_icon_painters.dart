@@ -105,6 +105,10 @@ class AppVectorIconPainter extends CustomPainter {
         _paintSend(canvas, size);
       case AppIconName.warningTriangle:
         _paintWarningTriangle(canvas, size);
+      case AppIconName.cloudOff:
+        _paintCloudOff(canvas, size);
+      case AppIconName.cloudSystem:
+        _paintCloudSystem(canvas, size);
     }
   }
 
@@ -1369,6 +1373,45 @@ class AppVectorIconPainter extends CustomPainter {
         ..color = color
         ..style = PaintingStyle.fill,
     );
+    canvas.restore();
+  }
+
+  void _paintCloudSystem(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final cloud = Path()
+      ..moveTo(7.0, 18.2)
+      ..lineTo(17.4, 18.2)
+      ..cubicTo(19.9, 18.2, 21.6, 16.4, 21.6, 14.1)
+      ..cubicTo(21.6, 11.9, 20.0, 10.2, 17.8, 10.0)
+      ..cubicTo(17.1, 6.8, 14.3, 4.8, 11.2, 5.2)
+      ..cubicTo(8.3, 5.6, 6.2, 7.8, 6.0, 10.6)
+      ..cubicTo(3.9, 11.0, 2.4, 12.7, 2.4, 14.7)
+      ..cubicTo(2.4, 16.7, 4.3, 18.2, 7.0, 18.2)
+      ..close();
+    canvas.drawPath(cloud, p);
+    canvas.restore();
+  }
+
+  void _paintCloudOff(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final leftArc = Path()
+      ..moveTo(8.4, 18.2)
+      ..lineTo(6.8, 18.2)
+      ..cubicTo(4.3, 18.2, 2.4, 16.7, 2.4, 14.6)
+      ..cubicTo(2.4, 12.6, 3.9, 10.9, 6.0, 10.5)
+      ..cubicTo(6.1, 9.5, 6.5, 8.6, 7.1, 7.9);
+    canvas.drawPath(leftArc, p);
+    final rightArc = Path()
+      ..moveTo(10.8, 5.4)
+      ..cubicTo(14.1, 4.9, 17.1, 6.8, 17.8, 10.0)
+      ..cubicTo(20.0, 10.2, 21.6, 11.9, 21.6, 14.1)
+      ..cubicTo(21.6, 15.6, 20.8, 16.9, 19.5, 17.6);
+    canvas.drawPath(rightArc, p);
+    canvas.drawLine(const Offset(3.4, 3.6), const Offset(20.6, 20.4), p);
     canvas.restore();
   }
 

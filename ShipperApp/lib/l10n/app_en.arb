@@ -805,7 +805,7 @@
   "@screenDraftsFilterPendingEdits": {
     "description": "Draft filter chip Pending Edits."
   },
-  "screenDraftsResetFilterBtn": "Reset Filter",
+  "screenDraftsResetFilterBtn": "Reset",
   "@screenDraftsResetFilterBtn": {
     "description": "Button to reset draft filter and search."
   },
@@ -817,15 +817,28 @@
   "@screenDraftsNoMatchSubtitle": {
     "description": "Subtitle when no drafts match active filter or search."
   },
-  "screenDraftsLocalSectionTitle": "Saved on Device (Unsent)",
-  "@screenDraftsLocalSectionTitle": {
-    "description": "Section title for local unsent drafts."
+  "screenDraftsOfflineBanner": "Offline · Local drafts available",
+  "@screenDraftsOfflineBanner": {
+    "description": "Soft error banner when offline on drafts screen."
   },
-  "screenDraftsOfficialSectionTitle": "Official System Drafts",
+  "screenDraftsServerErrorTitle": "Unable to connect to server",
+  "@screenDraftsServerErrorTitle": {
+    "description": "Error card title when official drafts fail to load."
+  },
+  "screenDraftsLocalSectionTitle": "Saved Locally ({count})",
+  "@screenDraftsLocalSectionTitle": {
+    "description": "Section title for local unsent drafts.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsOfficialSectionTitle": "Official Drafts",
   "@screenDraftsOfficialSectionTitle": {
     "description": "Section title for official drafts."
   },
-  "screenDraftsLocalBadge": "● Saved Locally",
+  "screenDraftsLocalBadge": "Saved Locally",
   "@screenDraftsLocalBadge": {
     "description": "Badge on local-only draft card."
   },
@@ -841,7 +854,7 @@
   "@screenDraftsCategoryDisabledBadge": {
     "description": "Alert badge when official draft cargo category was disabled."
   },
-  "screenDraftsEmptyDraftTitle": "Empty draft (no cargo)",
+  "screenDraftsEmptyDraftTitle": "Empty Draft",
   "@screenDraftsEmptyDraftTitle": {
     "description": "Title for a local draft without cargo details."
   },
@@ -870,7 +883,7 @@
       }
     }
   },
-  "screenDraftsLastOfficialSave": "Last official save: {time} · Version {version}",
+  "screenDraftsLastOfficialSave": "Last saved: {time} · Version {version}",
   "@screenDraftsLastOfficialSave": {
     "description": "Timestamp and version label for official draft saves.",
     "placeholders": {
@@ -916,6 +929,22 @@
         "type": "int"
       }
     }
+  },
+  "screenDraftPendingSheetTitle": "Pending Local Edits",
+  "@screenDraftPendingSheetTitle": {
+    "description": "Title on bottom sheet when tapping an official draft with pending local edits."
+  },
+  "screenDraftPendingContinueEditBtn": "Continue Editing",
+  "@screenDraftPendingContinueEditBtn": {
+    "description": "Concise button to resume editing local changes."
+  },
+  "screenDraftPendingSystemCopyBtn": "System Copy",
+  "@screenDraftPendingSystemCopyBtn": {
+    "description": "Concise button to view/adopt system copy."
+  },
+  "screenDraftPendingDiscardBtn": "Discard Edits",
+  "@screenDraftPendingDiscardBtn": {
+    "description": "Concise button to discard local edits."
   },
   "screenDraftsResumeBtn": "Open Draft",
   "@screenDraftsResumeBtn": {

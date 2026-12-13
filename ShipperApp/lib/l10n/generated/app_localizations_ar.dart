@@ -623,7 +623,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenDraftsFilterPendingEdits => 'تعديلات معلقة';
 
   @override
-  String get screenDraftsResetFilterBtn => 'إعادة ضبط التصفية';
+  String get screenDraftsResetFilterBtn => 'إعادة ضبط';
 
   @override
   String get screenDraftsNoMatchTitle => 'لا توجد مسودات مطابقة';
@@ -632,13 +632,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenDraftsNoMatchSubtitle => 'جرّب تغيير التصفية أو كلمات البحث';
 
   @override
-  String get screenDraftsLocalSectionTitle => 'محفوظة على الهاتف (غير مرسلة)';
+  String get screenDraftsOfflineBanner => 'غير متصل · المسودات المحلية متاحة';
 
   @override
-  String get screenDraftsOfficialSectionTitle => 'مسودات رسمية على النظام';
+  String get screenDraftsServerErrorTitle => 'تعذر الاتصال بالخادم';
 
   @override
-  String get screenDraftsLocalBadge => '● محفوظة محلياً';
+  String screenDraftsLocalSectionTitle(int count) {
+    return 'محفوظة محلياً ($count)';
+  }
+
+  @override
+  String get screenDraftsOfficialSectionTitle => 'مسودات رسمية';
+
+  @override
+  String get screenDraftsLocalBadge => 'محفوظة محلياً';
 
   @override
   String get screenDraftsOfficialBadge => 'مسودة رسمية';
@@ -650,7 +658,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenDraftsCategoryDisabledBadge => 'تصنيف معطل';
 
   @override
-  String get screenDraftsEmptyDraftTitle => 'مسودة فارغة (بدون بضاعة)';
+  String get screenDraftsEmptyDraftTitle => 'مسودة فارغة';
 
   @override
   String get screenDraftsCityUnspecified => 'غير محدد';
@@ -667,7 +675,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String screenDraftsLastOfficialSave(String time, int version) {
-    return 'آخر حفظ رسمي: $time · النسخة $version';
+    return 'آخر حفظ: $time · نسخة $version';
   }
 
   @override
@@ -688,8 +696,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String screenDraftsVersionLabel(int version) {
-    return 'النسخة $version';
+    return 'نسخة $version';
   }
+
+  @override
+  String get screenDraftPendingSheetTitle => 'تعديلات محلية معلقة';
+
+  @override
+  String get screenDraftPendingContinueEditBtn => 'متابعة التعديل';
+
+  @override
+  String get screenDraftPendingSystemCopyBtn => 'نسخة النظام';
+
+  @override
+  String get screenDraftPendingDiscardBtn => 'تجاهل التعديلات';
 
   @override
   String get screenDraftsResumeBtn => 'فتح المسودة';

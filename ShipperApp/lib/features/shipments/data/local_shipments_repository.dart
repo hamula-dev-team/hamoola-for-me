@@ -11,6 +11,7 @@ class LocalShipmentsRepository implements ShipmentsRepository {
     SharedPreferences? preferences,
     this.simulateOffline = false,
     this.simulateShipmentsError = false,
+    this.simulateOfficialDraftsError = false,
     this.simulateVersionConflict = false,
   }) : _injectedPreferences = preferences;
 
@@ -19,6 +20,7 @@ class LocalShipmentsRepository implements ShipmentsRepository {
   final SharedPreferences? _injectedPreferences;
   bool simulateOffline;
   bool simulateShipmentsError;
+  bool simulateOfficialDraftsError;
   bool simulateVersionConflict;
 
   Future<SharedPreferences> _prefs() async {
@@ -135,6 +137,24 @@ class LocalShipmentsRepository implements ShipmentsRepository {
       await _persistDrafts(prefs, seeded);
       return seeded;
     }
+  }
+
+  @override
+  Future<List<ShipmentDraft>> fetchLocalDrafts() async {
+    final all = await fetchDrafts();
+    return all.where((d) => !d.isOfficial).toList();
+  }
+
+  @override
+  Future<List<ShipmentDraft>> fetchOfficialDrafts() async {
+    if (simulateOffline) {
+      throw const DraftsOfflineException();
+    }
+    if (simulateOfficialDraftsError) {
+      throw StateError('Unable to reach server');
+    }
+    final all = await fetchDrafts();
+    return all.where((d) => d.isOfficial).toList();
   }
 
   @override

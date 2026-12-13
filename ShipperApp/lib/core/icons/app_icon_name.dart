@@ -44,6 +44,8 @@ enum AppIconName {
   refresh,
   send,
   warningTriangle,
+  cloudOff,
+  cloudSystem,
 }
 
 /// Standardized icon dimension tokens.

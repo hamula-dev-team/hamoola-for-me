@@ -75,6 +75,42 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
     }
   }
 
+  Future<void> _handleCardTap(ShipmentDraft draft) async {
+    if (!draft.isOfficial || !draft.hasUnsentLocalChanges) {
+      await _openDraftDetails(draft);
+      return;
+    }
+
+    final action = await showPendingLocalEditsSheet(context, draft: draft);
+    if (!mounted || action == null) return;
+    final l10n = context.l10n;
+
+    switch (action) {
+      case PendingLocalEditsAction.continueEditing:
+        await context.push('/shipments/edit?draftId=${draft.id}');
+        if (mounted) {
+          await _controller.refreshDrafts();
+        }
+      case PendingLocalEditsAction.systemCopy:
+        await _controller.adoptServerVersion(draft.id);
+        if (mounted) {
+          await _openDraftDetails(draft);
+        }
+      case PendingLocalEditsAction.discardEdits:
+        await _controller.discardLocalEdits(draft.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                backgroundColor: ShipperColors.textPrimary,
+                content: Text(l10n.screenDraftsDiscardLocalToast),
+              ),
+            );
+        }
+    }
+  }
+
   Future<void> _openFilterQuickSheet() async {
     final l10n = context.l10n;
     await showModalBottomSheet<void>(
@@ -289,6 +325,12 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_controller.isOffline) ...[
+                            _OfflineDraftsBanner(
+                              message: l10n.screenDraftsOfflineBanner,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           if (_controller.isDeletingDraft)
                             const Padding(
                               padding: EdgeInsetsDirectional.only(bottom: 10),
@@ -364,42 +406,43 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                                   EdgeInsetsDirectional.symmetric(vertical: 32),
                               child: Center(child: CircularProgressIndicator()),
                             )
-                          else if (!hasAnyResults)
+                          else if (!_controller.hasOfficialDraftsError &&
+                              _controller.allDrafts.isEmpty)
                             _EmptyDraftsCard(
-                              title: _controller.allDrafts.isEmpty
-                                  ? l10n.screenDraftsEmptyTitle
-                                  : l10n.screenDraftsNoMatchTitle,
-                              subtitle: _controller.allDrafts.isEmpty
-                                  ? l10n.screenDraftsEmptySubtitle
-                                  : l10n.screenDraftsNoMatchSubtitle,
-                              actionLabel: _controller.allDrafts.isEmpty
-                                  ? l10n.screenDraftsCreateNewBtn
-                                  : (_controller.hasActiveDraftFilters
-                                      ? l10n.screenDraftsResetFilterBtn
-                                      : null),
-                              onAction: _controller.allDrafts.isEmpty
-                                  ? _openCreateShipment
-                                  : (_controller.hasActiveDraftFilters
-                                      ? _resetFilters
-                                      : null),
-                              isPrimaryAction: _controller.allDrafts.isEmpty,
+                              icon: AppIconName.folderDraft,
+                              title: l10n.screenDraftsEmptyTitle,
+                              actionLabel: l10n.screenShipmentsRequestBtn,
+                              onAction: _openCreateShipment,
+                              isPrimaryAction: true,
+                            )
+                          else if (!_controller.hasOfficialDraftsError &&
+                              !hasAnyResults)
+                            _EmptyDraftsCard(
+                              icon: AppIconName.search,
+                              title: l10n.screenDraftsNoMatchTitle,
+                              subtitle: l10n.screenDraftsNoMatchSubtitle,
+                              actionLabel: _controller.hasActiveDraftFilters
+                                  ? l10n.screenDraftsResetFilterBtn
+                                  : null,
+                              onAction: _controller.hasActiveDraftFilters
+                                  ? _resetFilters
+                                  : null,
                             )
                           else ...[
-                            // Section 1: Saved on Device (Unsent)
+                            // Section 1: Saved Locally (Unsent)
                             if (localDrafts.isNotEmpty) ...[
                               _DraftSectionHeader(
-                                title: l10n.screenDraftsLocalSectionTitle,
-                                count: localDrafts.length,
+                                title: l10n.screenDraftsLocalSectionTitle(
+                                  localDrafts.length,
+                                ),
                                 color: ShipperColors.amberDark,
-                                badgeBg: ShipperColors.amberBadgeBg,
                               ),
                               const SizedBox(height: 10),
                               for (int i = 0; i < localDrafts.length; i++) ...[
                                 _LocalDraftCard(
                                   draft: localDrafts[i],
                                   isArabic: isArabic,
-                                  onOpen: () =>
-                                      _openDraftDetails(localDrafts[i]),
+                                  onOpen: () => _handleCardTap(localDrafts[i]),
                                   onDelete: () =>
                                       _confirmDelete(localDrafts[i]),
                                 ),
@@ -408,8 +451,21 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                               const SizedBox(height: 12),
                             ],
 
-                            // Section 2: Official System Drafts
-                            if (pageOfficialDrafts.isNotEmpty) ...[
+                            // Section 2: Official Drafts (or Offline / Server Error card)
+                            if (_controller.hasOfficialDraftsError &&
+                                _controller.selectedDraftFilter !=
+                                    DraftStatusFilter.savedLocally) ...[
+                              _DraftSectionHeader(
+                                title: l10n.screenDraftsOfficialSectionTitle,
+                                color: ShipperColors.primary,
+                              ),
+                              const SizedBox(height: 10),
+                              _OfficialDraftsErrorCard(
+                                title: l10n.screenDraftsServerErrorTitle,
+                                retryLabel: l10n.screenShipmentsRetryBtn,
+                                onRetry: _controller.retryLoad,
+                              ),
+                            ] else if (pageOfficialDrafts.isNotEmpty) ...[
                               _DraftSectionHeader(
                                 title: l10n.screenDraftsOfficialSectionTitle,
                                 count: officialDrafts.length,
@@ -423,9 +479,8 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                                 _OfficialDraftCard(
                                   draft: pageOfficialDrafts[i],
                                   isArabic: isArabic,
-                                  onOpen: () => _openDraftDetails(
-                                    pageOfficialDrafts[i],
-                                  ),
+                                  onOpen: () =>
+                                      _handleCardTap(pageOfficialDrafts[i]),
                                   onDelete: () =>
                                       _confirmDelete(pageOfficialDrafts[i]),
                                 ),
@@ -443,6 +498,13 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                                         _controller.totalDraftPages
                                     ? _controller.goToNextDraftPage
                                     : null,
+                              ),
+                            ] else if (_controller.hasOfficialDraftsError &&
+                                !hasAnyResults) ...[
+                              _OfficialDraftsErrorCard(
+                                title: l10n.screenDraftsServerErrorTitle,
+                                retryLabel: l10n.screenShipmentsRetryBtn,
+                                onRetry: _controller.retryLoad,
                               ),
                             ],
                           ],
@@ -554,15 +616,15 @@ class _DraftFilterChip extends StatelessWidget {
 class _DraftSectionHeader extends StatelessWidget {
   const _DraftSectionHeader({
     required this.title,
-    required this.count,
     required this.color,
-    required this.badgeBg,
+    this.count,
+    this.badgeBg,
   });
 
   final String title;
-  final int count;
+  final int? count;
   final Color color;
-  final Color badgeBg;
+  final Color? badgeBg;
 
   @override
   Widget build(BuildContext context) {
@@ -581,26 +643,28 @@ class _DraftSectionHeader extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: 8,
-            vertical: 2,
-          ),
-          decoration: BoxDecoration(
-            color: badgeBg,
-            borderRadius: BorderRadius.circular(ShipperRadii.pill),
-          ),
-          child: Text(
-            '$count',
-            style: TextStyle(
-              fontFamily: ShipperTheme.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: color,
+        if (count != null && badgeBg != null) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 8,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              color: badgeBg,
+              borderRadius: BorderRadius.circular(ShipperRadii.pill),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontFamily: ShipperTheme.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -801,7 +865,10 @@ class _OfficialDraftCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final refNumber = draft.referenceNumber ?? '${draft.revisionNumber}';
+    final cleanRef = (draft.referenceNumber ?? '${draft.revisionNumber}')
+        .replaceAll('#', '')
+        .trim();
+    final refNumber = cleanRef.isNotEmpty ? cleanRef : '${draft.revisionNumber}';
     final cargoTitle = _buildCargoTitle(l10n, draft);
     final routeText = _buildRouteText(l10n, draft, isArabic);
     final distanceKm = draft.approximateDistanceKm();
@@ -834,7 +901,7 @@ class _OfficialDraftCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          l10n.screenShipmentsCardTitle(refNumber),
+                          l10n.screenDraftDetailsNumberTitle(refNumber),
                           style: const TextStyle(
                             fontFamily: ShipperTheme.fontFamily,
                             fontSize: 15,
@@ -1132,40 +1199,81 @@ class _PaginationBar extends StatelessWidget {
   }
 }
 
-class _EmptyDraftsCard extends StatelessWidget {
-  const _EmptyDraftsCard({
+class _OfflineDraftsBanner extends StatelessWidget {
+  const _OfflineDraftsBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 14,
+        vertical: 11,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFFECACA),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          const AppIcon(
+            AppIconName.wifiOff,
+            size: AppIconSize.sm,
+            color: ShipperColors.error,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontFamily: ShipperTheme.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: ShipperColors.error,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfficialDraftsErrorCard extends StatelessWidget {
+  const _OfficialDraftsErrorCard({
     required this.title,
-    required this.subtitle,
-    this.actionLabel,
-    this.onAction,
-    this.isPrimaryAction = false,
+    required this.retryLabel,
+    required this.onRetry,
   });
 
   final String title;
-  final String subtitle;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-  final bool isPrimaryAction;
+  final String retryLabel;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(
         horizontal: 20,
-        vertical: 32,
+        vertical: 28,
       ),
       decoration: BoxDecoration(
         color: ShipperColors.surface,
-        borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: ShipperColors.borderSubtle,
-          width: 1.2,
+          width: 1,
         ),
       ),
       child: Column(
         children: [
           const AppIcon(
-            AppIconName.folderDraft,
+            AppIconName.cloudOff,
             size: AppIconSize.xxl,
             color: ShipperColors.placeholder,
           ),
@@ -1180,16 +1288,102 @@ class _EmptyDraftsCard extends StatelessWidget {
               color: ShipperColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const AppIcon(
+              AppIconName.refresh,
+              size: AppIconSize.sm,
+              color: ShipperColors.primary,
+            ),
+            label: Text(
+              retryLabel,
+              style: const TextStyle(
+                fontFamily: ShipperTheme.fontFamily,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: ShipperColors.primary,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(150, 42),
+              side: const BorderSide(
+                color: ShipperColors.primary,
+                width: 1.2,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyDraftsCard extends StatelessWidget {
+  const _EmptyDraftsCard({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+    this.isPrimaryAction = false,
+  });
+
+  final AppIconName icon;
+  final String title;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool isPrimaryAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 20,
+        vertical: 32,
+      ),
+      decoration: BoxDecoration(
+        color: ShipperColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: ShipperColors.borderSubtle,
+          width: 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          AppIcon(
+            icon,
+            size: AppIconSize.xxl,
+            color: ShipperColors.placeholder,
+          ),
+          const SizedBox(height: 12),
           Text(
-            subtitle,
+            title,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: ShipperTheme.fontFamily,
-              fontSize: 13,
-              color: ShipperColors.textSecondary,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: ShipperColors.textPrimary,
             ),
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: ShipperTheme.fontFamily,
+                fontSize: 13,
+                color: ShipperColors.textSecondary,
+              ),
+            ),
+          ],
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 14),
             if (isPrimaryAction)

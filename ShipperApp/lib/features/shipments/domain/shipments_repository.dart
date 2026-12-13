@@ -7,11 +7,20 @@ class DraftVersionConflictException implements Exception {
   final ShipmentDraft? latestServerDraft;
 }
 
+/// Thrown when network connectivity is unavailable while loading official drafts.
+class DraftsOfflineException implements Exception {
+  const DraftsOfflineException();
+}
+
 /// Repository contract for managing shipments and local/official drafts.
 abstract class ShipmentsRepository {
   Future<List<ShipmentSummary>> fetchShipments();
 
   Future<List<ShipmentDraft>> fetchDrafts();
+
+  Future<List<ShipmentDraft>> fetchLocalDrafts();
+
+  Future<List<ShipmentDraft>> fetchOfficialDrafts();
 
   Future<ShipmentDraft?> findDraftById(String draftId);
 

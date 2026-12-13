@@ -88,9 +88,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('إدارة وتعديل المسودات غير المنشورة'), findsOneWidget);
-    expect(find.text('محفوظة على الهاتف (غير مرسلة)'), findsOneWidget);
-    expect(find.text('مسودات رسمية على النظام'), findsOneWidget);
-    expect(find.text('● محفوظة محلياً'), findsAtLeastNWidgets(1));
+    expect(find.text('محفوظة محلياً (2)'), findsOneWidget);
+    expect(find.text('مسودات رسمية'), findsAtLeastNWidgets(2));
+    expect(find.text('محفوظة محلياً'), findsAtLeastNWidgets(2));
+    expect(find.text('مسودة #405'), findsOneWidget);
+    expect(find.textContaining('#405#'), findsNothing);
+    expect(find.textContaining('Replacing Offline Warning'), findsNothing);
 
     await tester.tap(find.text('فتح المسودة').first);
     await tester.pumpAndSettle();
@@ -457,53 +460,49 @@ void main() {
     await tester.pumpAndSettle();
 
     // 4 filter chips + pagination (3 official drafts, pageSize 2 => 2 pages)
-    expect(find.text('محفوظة محلياً'), findsOneWidget);
-    expect(find.text('مسودات رسمية'), findsOneWidget);
+    expect(find.text('محفوظة محلياً'), findsAtLeastNWidgets(1));
+    expect(find.text('مسودات رسمية'), findsAtLeastNWidgets(1));
     expect(find.text('تعديلات معلقة'), findsAtLeastNWidgets(1));
     expect(find.text('الصفحة 1 من 2'), findsOneWidget);
+    expect(find.text('مسودة #405'), findsOneWidget);
+    expect(find.textContaining('#405#'), findsNothing);
 
-    // Explicit search: typing does not filter until submitted
+    // State 3: Explicit search non-match -> No match card + [إعادة ضبط]
     await tester.enterText(find.byType(TextField), '404');
     await tester.pumpAndSettle();
-    expect(find.text('شحنة #405'), findsOneWidget);
+    expect(find.text('مسودة #405'), findsOneWidget);
 
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(find.text('شحنة #404'), findsOneWidget);
-    expect(find.text('شحنة #405'), findsNothing);
+    expect(find.text('مسودة #404'), findsOneWidget);
+    expect(find.text('مسودة #405'), findsNothing);
 
-    // Reset filter
-    await tester.enterText(find.byType(TextField), '');
+    await tester.enterText(find.byType(TextField), 'كلمة غير مطابقة');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
+    expect(find.text('لا توجد مسودات مطابقة'), findsOneWidget);
+    expect(find.text('إعادة ضبط'), findsOneWidget);
 
-    // Tap pending-edits official draft #405 -> navigates to DraftDetailsScreen -> pending edits + EditDraftScreen
+    await tester.tap(find.text('إعادة ضبط'));
+    await tester.pumpAndSettle();
+    expect(find.text('مسودة #405'), findsOneWidget);
+
+    // State 7: Tap pending-edits official draft #405 -> opens concise Conflict Sheet
     await tester.pumpWidget(const ShipperApp(initialLocation: '/shipments/drafts'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('شحنة #405'));
-    await tester.tap(find.text('شحنة #405'));
+    await tester.ensureVisible(find.text('مسودة #405'));
+    await tester.tap(find.text('مسودة #405'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DraftDetailsScreen), findsOneWidget);
-    expect(find.text('مسودة #405'), findsOneWidget);
-    expect(find.text('توجد تعديلات محلية غير محفوظة على الخادم'), findsOneWidget);
+    expect(find.text('تعديلات محلية معلقة'), findsOneWidget);
+    expect(find.text('مسودة #405'), findsAtLeastNWidgets(1));
+    expect(find.text('متابعة التعديل'), findsOneWidget);
+    expect(find.text('نسخة النظام'), findsOneWidget);
+    expect(find.text('تجاهل التعديلات'), findsOneWidget);
+    expect(find.text('إلغاء'), findsOneWidget);
 
-    // Trigger Delete Confirmation Bottom Sheet inside DraftDetailsScreen and cancel
-    await tester.tap(find.text('حذف'));
-    await tester.pumpAndSettle();
-    expect(find.text('حذف المسودة'), findsOneWidget);
-    expect(
-      find.text(
-        'هل أنت متأكد من حذف هذه المسودة نهائياً؟ لا يمكن التراجع عن هذا الإجراء.',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('إلغاء'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DraftDetailsScreen), findsOneWidget);
-
-    // Tap Edit -> navigate 4 steps of EditDraftScreen and tap Save
-    await tester.tap(find.text('تعديل').first);
+    // Tap [متابعة التعديل] -> opens EditDraftScreen -> navigate 4 steps & Save -> returns
+    await tester.tap(find.text('متابعة التعديل'));
     await tester.pumpAndSettle();
     expect(find.byType(EditDraftScreen), findsOneWidget);
     expect(find.text('تعديل المسودة'), findsOneWidget);
@@ -521,6 +520,27 @@ void main() {
     expect(find.text('صور البضاعة - مطلوب'), findsOneWidget);
 
     await tester.tap(find.text('حفظ').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShipmentDraftsScreen), findsOneWidget);
+
+    // Tap clean official draft #404 -> DraftDetailsScreen -> Delete sheet & cancel
+    await tester.ensureVisible(find.text('مسودة #404'));
+    await tester.tap(find.text('مسودة #404'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DraftDetailsScreen), findsOneWidget);
+    expect(find.text('مسودة #404'), findsOneWidget);
+
+    await tester.tap(find.text('حذف'));
+    await tester.pumpAndSettle();
+    expect(find.text('حذف المسودة'), findsOneWidget);
+    expect(
+      find.text(
+        'هل أنت متأكد من حذف هذه المسودة نهائياً؟ لا يمكن التراجع عن هذا الإجراء.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('إلغاء'));
     await tester.pumpAndSettle();
     expect(find.byType(DraftDetailsScreen), findsOneWidget);
   });
@@ -628,7 +648,7 @@ void main() {
     expect(find.text('تم تحديث المسودة بأحدث نسخة من الخادم'), findsOneWidget);
     repo.simulateVersionConflict = false;
 
-    // 3. Verify Empty Drafts State on ShipmentDraftsScreen
+    // 3. State 2: Verify Empty Drafts State on ShipmentDraftsScreen
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('ar'),
@@ -636,6 +656,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         theme: ShipperTheme.light(),
         home: ShipmentDraftsScreen(
+          key: const ValueKey<String>('empty-drafts'),
           repository: _EmptyDraftsRepository(repo),
         ),
       ),
@@ -643,11 +664,59 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('لا توجد مسودات حالياً'), findsOneWidget);
-    expect(
-      find.text('يمكنك حفظ أي طلب شحنة كمسودة لاستكماله ونشره لاحقاً'),
-      findsOneWidget,
+    expect(find.text('+ طلب شحنة'), findsAtLeastNWidgets(1));
+
+    // 4. State 4: Offline with Local Drafts + Retry
+    repo.simulateOffline = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ShipperTheme.light(),
+        home: ShipmentDraftsScreen(
+          key: const ValueKey<String>('offline-drafts'),
+          repository: repo,
+        ),
+      ),
     );
-    expect(find.text('+ إنشاء مسودة جديدة'), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    expect(find.text('غير متصل · المسودات المحلية متاحة'), findsOneWidget);
+    expect(find.textContaining('Replacing Offline Warning'), findsNothing);
+    expect(find.text('محفوظة محلياً (2)'), findsOneWidget);
+    expect(find.text('تعذر الاتصال بالخادم'), findsOneWidget);
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
+    expect(find.text('الصفحة 1 من 1'), findsNothing);
+
+    repo.simulateOffline = false;
+    await tester.ensureVisible(find.text('إعادة المحاولة'));
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pumpAndSettle();
+    expect(find.text('غير متصل · المسودات المحلية متاحة'), findsNothing);
+    expect(find.text('مسودة #405'), findsOneWidget);
+
+    // 5. State 5: Online Server Error on Official Drafts Section
+    repo.simulateOfficialDraftsError = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ShipperTheme.light(),
+        home: ShipmentDraftsScreen(
+          key: const ValueKey<String>('server-error-drafts'),
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('غير متصل · المسودات المحلية متاحة'), findsNothing);
+    expect(find.text('محفوظة محلياً (2)'), findsOneWidget);
+    expect(find.text('تعذر الاتصال بالخادم'), findsOneWidget);
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
+    repo.simulateOfficialDraftsError = false;
   });
 
   test('ShipmentsListController supports draft pagination and explicit search',
@@ -687,6 +756,13 @@ class _EmptyShipmentsRepository implements ShipmentsRepository {
   Future<List<ShipmentDraft>> fetchDrafts() => _inner.fetchDrafts();
 
   @override
+  Future<List<ShipmentDraft>> fetchLocalDrafts() => _inner.fetchLocalDrafts();
+
+  @override
+  Future<List<ShipmentDraft>> fetchOfficialDrafts() =>
+      _inner.fetchOfficialDrafts();
+
+  @override
   Future<ShipmentDraft?> findDraftById(String draftId) =>
       _inner.findDraftById(draftId);
 
@@ -722,4 +798,12 @@ class _EmptyDraftsRepository extends _EmptyShipmentsRepository {
 
   @override
   Future<List<ShipmentDraft>> fetchDrafts() async => const <ShipmentDraft>[];
+
+  @override
+  Future<List<ShipmentDraft>> fetchLocalDrafts() async =>
+      const <ShipmentDraft>[];
+
+  @override
+  Future<List<ShipmentDraft>> fetchOfficialDrafts() async =>
+      const <ShipmentDraft>[];
 }

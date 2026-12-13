@@ -628,7 +628,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenDraftsFilterPendingEdits => 'Pending Edits';
 
   @override
-  String get screenDraftsResetFilterBtn => 'Reset Filter';
+  String get screenDraftsResetFilterBtn => 'Reset';
 
   @override
   String get screenDraftsNoMatchTitle => 'No matching drafts';
@@ -638,13 +638,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Try changing the filter or search query';
 
   @override
-  String get screenDraftsLocalSectionTitle => 'Saved on Device (Unsent)';
+  String get screenDraftsOfflineBanner => 'Offline · Local drafts available';
 
   @override
-  String get screenDraftsOfficialSectionTitle => 'Official System Drafts';
+  String get screenDraftsServerErrorTitle => 'Unable to connect to server';
 
   @override
-  String get screenDraftsLocalBadge => '● Saved Locally';
+  String screenDraftsLocalSectionTitle(int count) {
+    return 'Saved Locally ($count)';
+  }
+
+  @override
+  String get screenDraftsOfficialSectionTitle => 'Official Drafts';
+
+  @override
+  String get screenDraftsLocalBadge => 'Saved Locally';
 
   @override
   String get screenDraftsOfficialBadge => 'Official Draft';
@@ -656,7 +664,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenDraftsCategoryDisabledBadge => 'Category Disabled';
 
   @override
-  String get screenDraftsEmptyDraftTitle => 'Empty draft (no cargo)';
+  String get screenDraftsEmptyDraftTitle => 'Empty Draft';
 
   @override
   String get screenDraftsCityUnspecified => 'Unspecified';
@@ -673,7 +681,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String screenDraftsLastOfficialSave(String time, int version) {
-    return 'Last official save: $time · Version $version';
+    return 'Last saved: $time · Version $version';
   }
 
   @override
@@ -696,6 +704,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String screenDraftsVersionLabel(int version) {
     return 'Version $version';
   }
+
+  @override
+  String get screenDraftPendingSheetTitle => 'Pending Local Edits';
+
+  @override
+  String get screenDraftPendingContinueEditBtn => 'Continue Editing';
+
+  @override
+  String get screenDraftPendingSystemCopyBtn => 'System Copy';
+
+  @override
+  String get screenDraftPendingDiscardBtn => 'Discard Edits';
 
   @override
   String get screenDraftsResumeBtn => 'Open Draft';

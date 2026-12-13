@@ -179,8 +179,9 @@ class _DraftDetailsScreenState extends State<DraftDetailsScreen> {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final draft = _draft;
 
-    final appBarTitle = (draft != null && draft.referenceNumber != null)
-        ? l10n.screenDraftDetailsNumberTitle(draft.referenceNumber!)
+    final cleanNumber = draft?.referenceNumber?.replaceAll('#', '').trim();
+    final appBarTitle = (cleanNumber != null && cleanNumber.isNotEmpty)
+        ? l10n.screenDraftDetailsNumberTitle(cleanNumber)
         : l10n.screenDraftDetailsTitle;
 
     return Scaffold(

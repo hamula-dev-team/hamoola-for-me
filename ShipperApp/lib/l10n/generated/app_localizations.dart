@@ -1178,7 +1178,7 @@ abstract class AppLocalizations {
   /// Button to reset draft filter and search.
   ///
   /// In en, this message translates to:
-  /// **'Reset Filter'**
+  /// **'Reset'**
   String get screenDraftsResetFilterBtn;
 
   /// Title when no drafts match active filter or search.
@@ -1193,22 +1193,34 @@ abstract class AppLocalizations {
   /// **'Try changing the filter or search query'**
   String get screenDraftsNoMatchSubtitle;
 
+  /// Soft error banner when offline on drafts screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Local drafts available'**
+  String get screenDraftsOfflineBanner;
+
+  /// Error card title when official drafts fail to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to connect to server'**
+  String get screenDraftsServerErrorTitle;
+
   /// Section title for local unsent drafts.
   ///
   /// In en, this message translates to:
-  /// **'Saved on Device (Unsent)'**
-  String get screenDraftsLocalSectionTitle;
+  /// **'Saved Locally ({count})'**
+  String screenDraftsLocalSectionTitle(int count);
 
   /// Section title for official drafts.
   ///
   /// In en, this message translates to:
-  /// **'Official System Drafts'**
+  /// **'Official Drafts'**
   String get screenDraftsOfficialSectionTitle;
 
   /// Badge on local-only draft card.
   ///
   /// In en, this message translates to:
-  /// **'● Saved Locally'**
+  /// **'Saved Locally'**
   String get screenDraftsLocalBadge;
 
   /// Badge on official draft card.
@@ -1232,7 +1244,7 @@ abstract class AppLocalizations {
   /// Title for a local draft without cargo details.
   ///
   /// In en, this message translates to:
-  /// **'Empty draft (no cargo)'**
+  /// **'Empty Draft'**
   String get screenDraftsEmptyDraftTitle;
 
   /// Fallback city label when destination or origin is unset.
@@ -1256,7 +1268,7 @@ abstract class AppLocalizations {
   /// Timestamp and version label for official draft saves.
   ///
   /// In en, this message translates to:
-  /// **'Last official save: {time} · Version {version}'**
+  /// **'Last saved: {time} · Version {version}'**
   String screenDraftsLastOfficialSave(String time, int version);
 
   /// Relative time label for edits under 1 minute.
@@ -1288,6 +1300,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version {version}'**
   String screenDraftsVersionLabel(int version);
+
+  /// Title on bottom sheet when tapping an official draft with pending local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Local Edits'**
+  String get screenDraftPendingSheetTitle;
+
+  /// Concise button to resume editing local changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Editing'**
+  String get screenDraftPendingContinueEditBtn;
+
+  /// Concise button to view/adopt system copy.
+  ///
+  /// In en, this message translates to:
+  /// **'System Copy'**
+  String get screenDraftPendingSystemCopyBtn;
+
+  /// Concise button to discard local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Edits'**
+  String get screenDraftPendingDiscardBtn;
 
   /// Button to resume local draft.
   ///

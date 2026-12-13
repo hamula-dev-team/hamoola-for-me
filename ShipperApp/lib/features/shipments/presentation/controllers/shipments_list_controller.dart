@@ -21,6 +21,7 @@ class ShipmentsListController extends ChangeNotifier {
   String _submittedDraftSearchQuery = '';
   bool _isLoading = false;
   bool _hasShipmentsError = false;
+  bool _hasOfficialDraftsError = false;
   bool _isOffline = false;
   bool _isDeletingDraft = false;
   int _currentDraftPage = 1;
@@ -33,6 +34,7 @@ class ShipmentsListController extends ChangeNotifier {
   String get draftSearchQuery => _submittedDraftSearchQuery;
   bool get isLoading => _isLoading;
   bool get hasShipmentsError => _hasShipmentsError;
+  bool get hasOfficialDraftsError => _hasOfficialDraftsError;
   bool get isOffline => _isOffline;
   bool get isDeletingDraft => _isDeletingDraft;
   int get currentDraftPage => _currentDraftPage;
@@ -153,13 +155,12 @@ class ShipmentsListController extends ChangeNotifier {
   Future<void> loadAll({bool isOffline = false}) async {
     _isLoading = true;
     _hasShipmentsError = false;
+    _hasOfficialDraftsError = false;
     _isOffline = isOffline;
     notifyListeners();
 
     try {
-      // Local drafts always load offline-first.
-      _drafts = await repository.fetchDrafts();
-      _clampDraftPage();
+      await _loadDraftsInternal(forceOffline: isOffline);
 
       if (_isOffline) {
         _hasShipmentsError = false;
@@ -186,9 +187,34 @@ class ShipmentsListController extends ChangeNotifier {
   }
 
   Future<void> refreshDrafts() async {
-    _drafts = await repository.fetchDrafts();
-    _clampDraftPage();
+    await _loadDraftsInternal(forceOffline: false);
     notifyListeners();
+  }
+
+  Future<void> _loadDraftsInternal({required bool forceOffline}) async {
+    final local = await repository.fetchLocalDrafts();
+    if (forceOffline) {
+      _isOffline = true;
+      _hasOfficialDraftsError = true;
+      _drafts = local;
+      _clampDraftPage();
+      return;
+    }
+    try {
+      final official = await repository.fetchOfficialDrafts();
+      _isOffline = false;
+      _hasOfficialDraftsError = false;
+      _drafts = <ShipmentDraft>[...local, ...official]
+        ..sort((a, b) => b.updatedAtEpochMs.compareTo(a.updatedAtEpochMs));
+    } on DraftsOfflineException {
+      _isOffline = true;
+      _hasOfficialDraftsError = true;
+      _drafts = local;
+    } catch (_) {
+      _hasOfficialDraftsError = true;
+      _drafts = local;
+    }
+    _clampDraftPage();
   }
 
   void selectFilter(ShipmentStatusFilter filter) {
