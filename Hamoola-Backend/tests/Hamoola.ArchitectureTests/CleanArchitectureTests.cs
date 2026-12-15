@@ -1,5 +1,6 @@
 using System.Reflection;
 using Hamoola.BuildingBlocks;
+using Hamoola.Modules.Administration.APIs;
 using Hamoola.Modules.Catalog.APIs;
 using Hamoola.Modules.Identity.APIs;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ namespace Hamoola.ArchitectureTests;
 public sealed class CleanArchitectureTests
 {
     private static readonly Assembly BuildingBlocksAssembly = typeof(BuildingBlocksExtensions).Assembly;
+    private static readonly Assembly AdministrationAssembly = typeof(AdministrationModuleExtensions).Assembly;
     private static readonly Assembly CatalogAssembly = typeof(CatalogModuleExtensions).Assembly;
     private static readonly Assembly IdentityAssembly = typeof(IdentityModuleExtensions).Assembly;
     private static readonly Assembly ApiAssembly = typeof(Program).Assembly;
@@ -36,6 +38,7 @@ public sealed class CleanArchitectureTests
     }
 
     [Theory]
+    [InlineData("Administration")]
     [InlineData("Catalog")]
     [InlineData("Identity")]
     public void ModuleDomain_Types_MustNotDependOnOuterLayersOrPersistence(string moduleName)
@@ -59,6 +62,7 @@ public sealed class CleanArchitectureTests
     }
 
     [Theory]
+    [InlineData("Administration")]
     [InlineData("Catalog")]
     [InlineData("Identity")]
     public void ModuleApplication_Types_MustNotDependOnInfrastructureOrHttp(string moduleName)
@@ -81,6 +85,7 @@ public sealed class CleanArchitectureTests
     }
 
     [Theory]
+    [InlineData("Administration")]
     [InlineData("Catalog")]
     [InlineData("Identity")]
     public void ModuleInfrastructure_PersistenceTypes_MustBeInternal(string moduleName)
@@ -100,11 +105,23 @@ public sealed class CleanArchitectureTests
     [Fact]
     public void Modules_MustRemainIsolatedFromEachOtherInternals()
     {
+        var adminRefs = AdministrationAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty);
         var catalogRefs = CatalogAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty);
         var identityRefs = IdentityAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty);
 
+        Assert.DoesNotContain(adminRefs, r => r.StartsWith("Hamoola.Modules.Catalog", StringComparison.Ordinal));
+        Assert.DoesNotContain(adminRefs, r => r.StartsWith("Hamoola.Modules.Identity", StringComparison.Ordinal));
+        Assert.DoesNotContain(catalogRefs, r => r.StartsWith("Hamoola.Modules.Administration", StringComparison.Ordinal));
         Assert.DoesNotContain(catalogRefs, r => r.StartsWith("Hamoola.Modules.Identity", StringComparison.Ordinal));
         Assert.DoesNotContain(identityRefs, r => r.StartsWith("Hamoola.Modules.Catalog", StringComparison.Ordinal));
+
+        var forbiddenAdminInternals = new[]
+        {
+            "Hamoola.Modules.Administration.Domain",
+            "Hamoola.Modules.Administration.Infrastructure",
+            "Hamoola.Modules.Administration.APIs"
+        };
+        Assert.Empty(CollectTypeDependencyViolations(IdentityAssembly.GetTypes().ToList(), forbiddenAdminInternals));
     }
 
     [Fact]
@@ -113,6 +130,7 @@ public sealed class CleanArchitectureTests
         var apiTypes = ApiAssembly.GetTypes();
         var forbiddenPrefixes = new[]
         {
+            "Hamoola.Modules.Administration.Infrastructure",
             "Hamoola.Modules.Catalog.Infrastructure",
             "Hamoola.Modules.Identity.Infrastructure",
             "Microsoft.EntityFrameworkCore"
@@ -127,6 +145,7 @@ public sealed class CleanArchitectureTests
 
     private static (Assembly Assembly, string RootNamespace) ResolveModule(string moduleName) => moduleName switch
     {
+        "Administration" => (AdministrationAssembly, "Hamoola.Modules.Administration"),
         "Catalog" => (CatalogAssembly, "Hamoola.Modules.Catalog"),
         "Identity" => (IdentityAssembly, "Hamoola.Modules.Identity"),
         _ => throw new ArgumentOutOfRangeException(nameof(moduleName), moduleName, null)

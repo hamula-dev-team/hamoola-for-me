@@ -6,7 +6,7 @@ This directory records the database-layer structure and refactoring scripts appl
 
 | PostgreSQL Schema | Backend Module / Bounded Context | Owned Tables | Intra-Schema FKs | Cross-Schema FKs |
 | :--- | :--- | :--- | :---: | :---: |
-| `administration` | `Administration` | `admin_departments`, `admin_roles`, `admin_permissions`, `admin_permission_dependencies`, `admin_role_permissions`, `admin_staff`, `admin_staff_roles`, `admin_staff_permissions`, `admin_audit_logs` | Kept intact | **0** |
+| `administration` | `Administration` | `admin_departments`, `admin_roles`, `admin_permissions`, `admin_permission_dependencies`, `admin_role_permissions`, `admin_staff`, `admin_staff_roles`, `admin_staff_permissions`, `admin_audit_logs`, `system_settings` | Kept intact | **0** |
 | `catalog` | `Catalog` (Static Reference) | `arab_nationalities`, `vehicle_unit_types`, `vehicle_body_types`, `license_vehicle_compatibilities` | `fk_lvc_transport_unit_type` | **0** |
 | `identity` | `Identity` | `users`, `portals`, `terms_versions`, `user_terms_acceptances`, `user_portal_accounts`, `otp_verifications` | Kept intact | **0** |
 | `profiles` | `Profiles` | `identities`, `companies`, `shippers`, `drivers`, `partners`, `vehicles` | Kept intact | **0** |

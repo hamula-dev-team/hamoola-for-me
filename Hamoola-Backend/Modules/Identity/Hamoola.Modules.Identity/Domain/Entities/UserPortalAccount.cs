@@ -21,4 +21,32 @@ public sealed class UserPortalAccount
 
     public User? User { get; private set; }
     public Portal? Portal { get; private set; }
+
+    public static UserPortalAccount CreateInitial(
+        Guid userId,
+        string portalCode,
+        PortalAccountType initialAccountType,
+        DateTimeOffset now)
+    {
+        return new UserPortalAccount
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = userId,
+            PortalCode = portalCode.Trim().ToUpperInvariant(),
+            AccountType = initialAccountType,
+            VerificationStatus = AccountVerificationStatus.Unverified,
+            AccountStatus = PortalAccountStatus.Active,
+            VerifiedAt = null
+        };
+    }
+
+    public static (UserRole Role, PortalAccountType InitialAccountType)? ResolvePortalDefaults(string portalCode)
+        => portalCode.Trim().ToUpperInvariant() switch
+        {
+            "SHIPPER_APP" => (UserRole.Shipper, PortalAccountType.ShipperIndividual),
+            "SHIPPER_WEB" => (UserRole.Shipper, PortalAccountType.ShipperIndividual),
+            "DRIVER_APP" => (UserRole.Driver, PortalAccountType.Driver),
+            "PARTNER_WEB" => (UserRole.Partner, PortalAccountType.TransportPartner),
+            _ => null
+        };
 }

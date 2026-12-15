@@ -10,7 +10,9 @@ public enum ErrorType
     Conflict = 2,
     Unauthorized = 3,
     Forbidden = 4,
-    Unexpected = 5
+    TooManyRequests = 5,
+    ServiceUnavailable = 6,
+    Unexpected = 7
 }
 
 /// <summary>
@@ -37,6 +39,12 @@ public sealed record Error(
 
     public static Error Forbidden(string code, IReadOnlyDictionary<string, object?>? args = null)
         => new(code, ErrorType.Forbidden, args);
+
+    public static Error TooManyRequests(string code, IReadOnlyDictionary<string, object?>? args = null)
+        => new(code, ErrorType.TooManyRequests, args);
+
+    public static Error ServiceUnavailable(string code, IReadOnlyDictionary<string, object?>? args = null)
+        => new(code, ErrorType.ServiceUnavailable, args);
 
     public static Error Unexpected(string code, IReadOnlyDictionary<string, object?>? args = null)
         => new(code, ErrorType.Unexpected, args);

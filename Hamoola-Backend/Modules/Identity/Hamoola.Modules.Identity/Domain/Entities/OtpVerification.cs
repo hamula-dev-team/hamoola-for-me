@@ -23,4 +23,44 @@ public sealed class OtpVerification
 
     public User? User { get; private set; }
     public Portal? Portal { get; private set; }
+
+    public static OtpVerification Create(
+        Guid id,
+        Guid? userId,
+        string portalCode,
+        string countryCode,
+        string phoneNumber,
+        OtpPurpose purpose,
+        string otpCodeHash,
+        DateTimeOffset expiresAt,
+        DateTimeOffset createdAt)
+    {
+        return new OtpVerification
+        {
+            Id = id,
+            UserId = userId,
+            PortalCode = portalCode.Trim().ToUpperInvariant(),
+            CountryCode = countryCode.Trim(),
+            PhoneNumber = phoneNumber.Trim(),
+            Purpose = purpose,
+            OtpCodeHash = otpCodeHash,
+            AttemptCount = 0,
+            ExpiresAt = expiresAt,
+            VerifiedAt = null,
+            CreatedAt = createdAt
+        };
+    }
+
+    public void IncrementAttempt()
+    {
+        if (AttemptCount < short.MaxValue)
+        {
+            AttemptCount += 1;
+        }
+    }
+
+    public void MarkVerified(DateTimeOffset verifiedAt)
+    {
+        VerifiedAt = verifiedAt;
+    }
 }

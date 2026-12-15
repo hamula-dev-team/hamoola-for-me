@@ -1,0 +1,22 @@
+{
+  "Administration": {
+    "SystemSettings": {
+      "List": {
+        "Success": "System settings loaded successfully."
+      },
+      "GetByKey": {
+        "Success": "System setting details loaded successfully.",
+        "NotFound": "The requested system setting key was not found."
+      },
+      "Update": {
+        "Success": "System setting updated and audited successfully.",
+        "NotFound": "The requested system setting key was not found.",
+        "ReadOnlySetting": "This setting is read-only and cannot be modified.",
+        "ConcurrencyConflict": "This setting was modified by another staff member. Refresh and try again.",
+        "InvalidValue": "The provided value does not match the required setting type.",
+        "OutOfBounds": "The provided value must be within the allowed range ({min} to {max}).",
+        "Forbidden": "You do not have permission to manage system settings."
+      }
+    }
+  }
+}

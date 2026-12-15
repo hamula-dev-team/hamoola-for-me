@@ -11,6 +11,42 @@
         "InvalidRole": "The requested target role is invalid (allowed: SHIPPER, DRIVER, PARTNER).",
         "NotFound": "No active terms and conditions version was found for this role."
       }
+    },
+    "Registration": {
+      "Start": {
+        "Success": "Registration details saved and verification code sent successfully.",
+        "InvalidInput": "Please provide a valid portal code and terms version.",
+        "InvalidNames": "All four full-name parts are required and each must be at least 2 characters.",
+        "InvalidPhone": "The mobile phone number format is invalid for the selected country code.",
+        "InvalidPortal": "The specified portal is inactive or does not support phone onboarding.",
+        "InvalidTerms": "The selected terms version is invalid or does not match the portal role.",
+        "AlreadyRegistered": "This mobile number is already registered; please sign in with your mobile number and password.",
+        "PhoneBelongsToDifferentRole": "This mobile number is already registered under a different role.",
+        "PendingRegistrationActive": "An active verification code is pending for this number; please wait until it expires before switching roles."
+      }
+    },
+    "Otp": {
+      "Resend": {
+        "Success": "Verification code resent successfully.",
+        "InvalidInput": "OTP resend request parameters are missing or invalid.",
+        "InvalidPhone": "The mobile phone number format is invalid for the selected country code.",
+        "InvalidPortal": "The specified portal is inactive or does not support phone verification.",
+        "UserNotFound": "No matching account was found for the provided mobile number and portal.",
+        "AlreadyCompleted": "This account has already completed registration; please sign in directly.",
+        "CooldownActive": "Please wait {seconds} seconds before requesting a new verification code.",
+        "RateLimitExceeded": "Hourly SMS limit reached ({limit} requests per hour). Please try again later.",
+        "DeliveryFailed": "Unable to dispatch the verification SMS right now. Please try again shortly."
+      },
+      "Verify": {
+        "Success": "Mobile number verified successfully. You may now set your password.",
+        "InvalidInput": "The entered verification code is incomplete or has an invalid format.",
+        "InvalidPhone": "The mobile phone number format is invalid for the selected country code.",
+        "InvalidPortal": "The specified portal is inactive or does not support phone verification.",
+        "ChallengeNotFound": "No active verification challenge was found for this number. Please request a new code.",
+        "Expired": "The verification code has expired. Please request a new code.",
+        "MaxAttemptsExceeded": "Maximum incorrect verification attempts exceeded. Please request a new code.",
+        "InvalidCode": "Incorrect verification code. Remaining attempts: {remaining}."
+      }
     }
   }
 }

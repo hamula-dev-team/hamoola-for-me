@@ -14,4 +14,15 @@ public sealed class UserTermsAcceptance
 
     public User? User { get; private set; }
     public TermsVersion? TermsVersion { get; private set; }
+
+    public static UserTermsAcceptance Create(Guid userId, Guid termsVersionId, DateTimeOffset acceptedAt)
+    {
+        return new UserTermsAcceptance
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = userId,
+            TermsVersionId = termsVersionId,
+            AcceptedAt = acceptedAt
+        };
+    }
 }

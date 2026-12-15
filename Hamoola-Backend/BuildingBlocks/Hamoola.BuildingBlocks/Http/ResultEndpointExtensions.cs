@@ -33,6 +33,8 @@ public static class ResultEndpointExtensions
             ErrorType.Forbidden => "Common.Forbidden",
             ErrorType.NotFound => "Common.NotFound",
             ErrorType.Conflict => "Common.Conflict",
+            ErrorType.TooManyRequests => "Common.TooManyRequests",
+            ErrorType.ServiceUnavailable => "Common.ServiceUnavailable",
             _ => "Common.UnexpectedError"
         };
 
@@ -43,6 +45,8 @@ public static class ResultEndpointExtensions
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
             ErrorType.NotFound => StatusCodes.Status404NotFound,
             ErrorType.Conflict => StatusCodes.Status409Conflict,
+            ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
+            ErrorType.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status500InternalServerError
         };
 
