@@ -1,0 +1,114 @@
+{
+  "screens": {
+    "MainLandingScreen": {
+      "hero": {
+        "badge": "Next-Generation Digital Freight Network",
+        "headline": "Hamoola.. Faster Shipping, Smarter Matching, Limitless Logistics",
+        "subheading": "An integrated digital platform connecting shippers and transport partners in a smart ecosystem built for efficiency, safety, and savings",
+        "ctaButton": "Choose Your Portal"
+      },
+      "routingCards": {
+        "sectionAria": "Hamoola Platform Portals",
+        "shippers": {
+          "title": "For Shippers (Individuals & Businesses)",
+          "subtitle": "Create shipping orders and manage freight operations effortlessly",
+          "cta": "Enter Shipper Portal",
+          "note": "Also accessible via the Shipper Mobile App"
+        },
+        "partners": {
+          "title": "For Transport Partners & Fleets",
+          "subtitle": "Expand your business reach and receive commercial freight opportunities directly",
+          "cta": "Enter Partner Portal"
+        },
+        "drivers": {
+          "title": "For Drivers (Independent or Fleet)",
+          "subtitle": "Start trips and receive dispatch assignments flexibly on mobile",
+          "guidancePill": "Mobile App Operation Only",
+          "guidanceNote": "Driver onboarding and trip execution run exclusively on mobile with no web portal"
+        }
+      },
+      "features": {
+        "title": "Why Everyone Chooses Hamoola",
+        "subtitle": "Smart logistics capabilities tailored for every participant in road freight",
+        "items": {
+          "directMatching": {
+            "title": "Fast & Direct Matching",
+            "description": "Instant direct connection between cargo owners and verified transport fleets."
+          },
+          "seamlessDigital": {
+            "title": "Seamless Digital Experience",
+            "description": "Unified management for all shipping workflows from a single place."
+          },
+          "transparency": {
+            "title": "Full Clarity & Transparency",
+            "description": "Fair pricing and clear visibility across every stage of the trip."
+          },
+          "flexibility": {
+            "title": "Built for Individuals & Enterprises",
+            "description": "Flexible shipping options tailored to fit every business scale."
+          }
+        }
+      },
+      "faq": {
+        "title": "Frequently Asked Questions",
+        "subtitle": "Quick answers guiding every participant to the right Hamoola workspace",
+        "items": {
+          "shipperAccess": {
+            "question": "Can I use the same account across the Shipper Web Portal and Mobile App?",
+            "answer": "Yes. Individual and business shippers use the exact same mobile number and password seamlessly across both Shipper Web Portal and Shipper Mobile App."
+          },
+          "partnerOnboarding": {
+            "question": "How do transport companies and fleet owners join Hamoola?",
+            "answer": "Transport companies enter the Partner Web Portal, verify their authorized representative, commercial registration, transport license, and fleet vehicles, then manage affiliated drivers directly inside the portal."
+          },
+          "driverPath": {
+            "question": "Why is there no web portal for driver registration?",
+            "answer": "Both independent and fleet driver workflows are purpose-built for field mobility, live verification, and trip execution exclusively on mobile."
+          },
+          "verificationStandards": {
+            "question": "Why does Hamoola enforce strict pre-trip verification?",
+            "answer": "Upfront verification of identities, commercial registers, licenses, and license-to-vehicle compatibility safeguards cargo integrity and trust for everyone."
+          }
+        }
+      },
+      "policies": {
+        "modalTitle": "Approved Terms & Policies",
+        "effectiveVersion": "Active Version: v1.0",
+        "shipper": {
+          "title": "Shipper Terms",
+          "body": "By creating a Hamoola Shipper account, you confirm that your identity details and mobile number are accurate and belong to you. Shipments, carrier bookings, and electronic waybills are subject to Hamoola platform verification, safety standards, and applicable transport regulations."
+        },
+        "partner": {
+          "title": "Transport Partner Terms",
+          "body": "By creating a Hamoola Transport Partner account, you confirm that your enterprise details, commercial registration, transport licenses, authorized representative information, and mobile number are accurate and belong to you. Fleet and driver operations, transport contracts, and settlements are subject to Hamoola verification and applicable transport regulations."
+        },
+        "driver": {
+          "title": "Driver Terms",
+          "body": "By creating a Hamoola Driver account, you confirm that your personal identity details, driving credentials, and mobile number are accurate and belong to you. Transport assignments, trip execution, and carrier settlements are subject to Hamoola verification, road safety standards, and platform policies."
+        }
+      },
+      "contact": {
+        "modalTitle": "Contact Hamoola Team",
+        "subtitle": "Supporting shippers, transport companies, and enterprise inquiries",
+        "supportHoursLabel": "Operational Support Hours",
+        "supportHoursValue": "Sunday – Thursday, 8:00 AM – 6:00 PM",
+        "channelsLabel": "Support Channels",
+        "channelsValue": "Corporate email and unified customer care hotline",
+        "guidanceNote": "To manage active shipments or verification requests, please sign in directly to your designated portal."
+      },
+      "footer": {
+        "policiesHeading": "Policies",
+        "portalsHeading": "Portals",
+        "supportHeading": "Support",
+        "shipperTerms": "Shipper Terms",
+        "partnerTerms": "Transport Partner Terms",
+        "driverTerms": "Driver Terms",
+        "shipperPortal": "Shipper Portal",
+        "partnerPortal": "Partner Portal",
+        "faq": "FAQ",
+        "contactUs": "Contact Us",
+        "copyright": "All rights reserved © Hamoola 2026"
+      }
+    }
+  }
+}

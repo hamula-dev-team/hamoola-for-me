@@ -1,0 +1,46 @@
+{
+  "brand": {
+    "name": "Hamoola",
+    "tagline": "Digital Freight & Road Transport Platform",
+    "pageTitle": "Hamoola — Digital Freight & Road Transport Platform"
+  },
+  "nav": {
+    "about": "About",
+    "features": "Features",
+    "choosePortal": "Choose Portal",
+    "faq": "FAQ",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "actions": {
+    "languageLabel": "English",
+    "switchLanguageAria": "Switch language to Arabic",
+    "signIn": "Sign In",
+    "getStarted": "Get Started",
+    "shipperPortal": "Shipper Portal",
+    "partnerPortal": "Partner Portal",
+    "shipperRegister": "Register as Shipper",
+    "partnerRegister": "Register as Transport Partner",
+    "close": "Close"
+  },
+  "validation": {
+    "common": {
+      "required": "This field is required"
+    }
+  },
+  "errors": {
+    "network": {
+      "offline": "Unable to connect to the network right now. Please try again later.",
+      "timeout": "Connection timed out. Please try again."
+    },
+    "http": {
+      "unauthorized": "Unauthorized access.",
+      "forbidden": "You do not have permission for this action.",
+      "notFound": "Requested page not found.",
+      "conflict": "A data conflict occurred.",
+      "serverError": "An unexpected server error occurred."
+    },
+    "portalUrlMissing": "The target portal URL is not configured in environment variables.",
+    "unknown": "An unexpected error occurred."
+  }
+}
