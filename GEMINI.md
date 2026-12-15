@@ -50,3 +50,4 @@ If the active branch is `main`:
 | `.agent/rules/07-dependency-and-installation-gate.md` | `always_on` | Mandatory version compatibility check & installation approval gate |
 | `.agent/rules/08-icons-and-responsive-ui.md` | `always_on` | Local custom vector icons & platform-adaptive responsive UI standard |
 | `.agent/rules/09-sequential-validation-and-feedback.md` | `always_on` | Sequential single-error validation & focus-dismissal UX standard |
+| `.agent/rules/10-postgres-efcore-governance.md` | `always_on` | Hybrid PostgreSQL 18 + EF Core governance across all modules |
