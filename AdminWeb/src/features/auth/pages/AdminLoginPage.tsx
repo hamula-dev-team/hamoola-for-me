@@ -1,8 +1,10 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../../../shared/components/LanguageSwitcherPill.tsx';
+import { ThemeToggleIconButton } from '../../../shared/components/ThemeToggleIconButton.tsx';
 import {
   type AdminLoginField,
   type AdminLoginValidationError,
@@ -13,6 +15,7 @@ import {
 export function AdminLoginPage() {
   const { t } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
+  const { loginStaffByEmail } = useAdminStore();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +47,8 @@ export function AdminLoginPage() {
     }
 
     setActiveError(null);
-    navigate('/verification-queue');
+    loginStaffByEmail(email);
+    navigate('/dashboard');
   };
 
   const emailHasError = activeError?.field === 'email';
@@ -53,8 +57,9 @@ export function AdminLoginPage() {
   return (
     <div className="min-h-screen w-full bg-[#F1F5F9] px-4 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-5xl flex-col sm:min-h-[calc(100vh-4rem)]">
-        {/* Top Header Bar: end-aligned language switcher pill */}
-        <header className="flex w-full items-center justify-end">
+        {/* Top Header Bar: end-aligned theme toggle icon & language switcher pill */}
+        <header className="flex w-full items-center justify-end gap-2.5">
+          <ThemeToggleIconButton />
           <LanguageSwitcherPill />
         </header>
 

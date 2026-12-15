@@ -8,6 +8,10 @@
     "toggleLabel": "عربي / EN",
     "toggleAriaLabel": "Switch language between Arabic and English"
   },
+  "theme": {
+    "switchToDarkAria": "Enable dark mode",
+    "switchToLightAria": "Enable light mode"
+  },
   "validation": {
     "common": {
       "required": "This field is required."

@@ -64,7 +64,7 @@ function renderIconPaths(name: AppIconName) {
             width="12.2"
             height="10.6"
             rx="2.2"
-            fill="#0F172A"
+            fill="var(--admin-text-primary, #0F172A)"
           />
           <rect
             x="4.2"
@@ -76,7 +76,7 @@ function renderIconPaths(name: AppIconName) {
           />
           <path
             d="M14.8 8.2H18.6C19.3 8.2 19.8 8.5 20.1 9.1L21.6 12C21.8 12.4 21.9 12.8 21.9 13.3V15.8H14.8V8.2Z"
-            stroke="#0F172A"
+            stroke="var(--admin-text-primary, #0F172A)"
             strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -85,9 +85,21 @@ function renderIconPaths(name: AppIconName) {
             d="M16.2 9.6H18.6L19.9 12.1H16.2V9.6Z"
             fill="#EF7800"
           />
-          <circle cx="6.8" cy="17.8" r="2.1" stroke="#0F172A" strokeWidth="1.75" />
+          <circle
+            cx="6.8"
+            cy="17.8"
+            r="2.1"
+            stroke="var(--admin-text-primary, #0F172A)"
+            strokeWidth="1.75"
+          />
           <circle cx="6.8" cy="17.8" r="0.7" fill="#EF7800" />
-          <circle cx="18.0" cy="17.8" r="2.1" stroke="#0F172A" strokeWidth="1.75" />
+          <circle
+            cx="18.0"
+            cy="17.8"
+            r="2.1"
+            stroke="var(--admin-text-primary, #0F172A)"
+            strokeWidth="1.75"
+          />
           <circle cx="18.0" cy="17.8" r="0.7" fill="#EF7800" />
         </>
       );
@@ -217,6 +229,36 @@ function renderIconPaths(name: AppIconName) {
           />
           <circle cx="12" cy="15.9" r="1.05" fill="currentColor" />
         </>
+      );
+
+    case 'sun':
+      return (
+        <>
+          <circle
+            cx="12"
+            cy="12"
+            r="4"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M12 2.5V4.7M12 19.3V21.5M4.9 4.9L6.5 6.5M17.5 17.5L19.1 19.1M2.5 12H4.7M19.3 12H21.5M4.9 19.1L6.5 17.5M17.5 6.5L19.1 4.9"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
+    case 'moon':
+      return (
+        <path
+          d="M20.2 14.4A8.2 8.2 0 0 1 9.6 3.8A8.4 8.4 0 1 0 20.2 14.4Z"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       );
   }
 }

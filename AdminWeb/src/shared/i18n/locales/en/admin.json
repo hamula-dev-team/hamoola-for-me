@@ -1,0 +1,307 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "verificationQueue": "Verification Center",
+    "shippers": "Shippers",
+    "drivers": "Drivers",
+    "partners": "Transport Partners",
+    "vehicles": "Vehicles",
+    "entities": "Entities & Compliance",
+    "fleet": "Fleet & Compatibility",
+    "staff": "Departments & Staff",
+    "roles": "Roles & Permissions",
+    "auditLogs": "Audit Logs",
+    "signOut": "Sign Out",
+    "previewRole": "Preview Staff Role",
+    "effectivePermsCount": "{{count}} active permissions"
+  },
+  "dashboard": {
+    "title": "Admin Control Dashboard",
+    "subtitle": "Welcome {{name}} — Department: {{dept}}. Modules and cards adapt dynamically to your effective permissions.",
+    "quickActions": "Quick Actions Available to You",
+    "stats": {
+      "pendingRequests": "Pending Verification Requests",
+      "activeEntities": "Active Verified Entities",
+      "suspendedEntities": "Suspended / Revoked Entities",
+      "activeStaff": "Active Admin Staff",
+      "activeAffiliations": "Active Fleet Affiliations",
+      "auditCount": "Recorded Audit Events"
+    },
+    "departmentsTitle": "The 6 Approved Administrative Departments",
+    "departmentsSubtitle": "Reference organizational structure and active staff allocation",
+    "staffInDept": "{{count}} staff",
+    "recentAuditTitle": "Latest Administrative Audit Events",
+    "noPending": "No pending requests right now."
+  },
+  "queue": {
+    "title": "Verification Center",
+    "subtitle": "Review and approve driver and company applications",
+    "allStatusesOption": "All Statuses ({{count}})",
+    "statusOptions": {
+      "SUBMITTED": "Pending Review ({{count}})",
+      "APPROVED": "Approved ({{count}})",
+      "REJECTED": "Rejected / Awaiting Applicant ({{count}})"
+    },
+    "rejectedBucketHint": "These cases are currently rejected and waiting for the applicant to re-upload corrected documents before returning to Pending Review.",
+    "statusLabels": {
+      "SUBMITTED": "Pending Review",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    },
+    "kpi": {
+      "firstTimeTitle": "First-Time Verification Requests",
+      "firstTimeSubtitle": "New accounts awaiting initial approval",
+      "updatesTitle": "Upgrades & Document Updates",
+      "updatesSubtitle": "Shipper upgrades, fleet additions, or updated documents"
+    },
+    "sections": {
+      "firstTimeBanner": "First-Time Verification Requests (New Accounts - {{count}})",
+      "updatesBanner": "Upgrades & Document Updates (Existing Accounts - {{count}})",
+      "firstTimeEmpty": "No first-time verification requests right now",
+      "updatesEmpty": "No upgrades or document updates right now"
+    },
+    "docSummaries": {
+      "driverIndependent": "Independent Driver • National ID & License",
+      "driverFleet": "Fleet Driver • National ID & License",
+      "shipperId": "Individual Shipper • National ID",
+      "partnerCompany": "Transport Company • CR & Transport License",
+      "businessShipper": "Business Shipper • CR & Tax Card",
+      "vehicleReg": "Vehicle Verification • Vehicle Registration"
+    },
+    "updatedBadges": {
+      "upgradeBusinessShipper": "Upgrade: Individual → Business Shipper",
+      "addVehicle": "Addition: New Fleet Vehicle",
+      "cr": "Update: Commercial Register",
+      "vehicleReg": "Update: Vehicle Registration",
+      "license": "Update: Driver License",
+      "id": "Update: National ID"
+    },
+    "tabs": {
+      "ALL": "All",
+      "PERSONAL_ID": "Identity",
+      "DRIVER": "Drivers",
+      "COMPANY": "Companies",
+      "VEHICLE": "Vehicles"
+    },
+    "applicantCol": "Applicant",
+    "typeDocCol": "Account & Document Type",
+    "dateCol": "Request Date",
+    "statusCol": "Status",
+    "actionCol": "Action",
+    "openReviewBtn": "Review",
+    "viewAuditBtn": "View",
+    "noApprovePerm": "View only — missing approval permission",
+    "personalIdGuardError": "Personal ID must be approved first before approving Driver or Company.",
+    "rejectPlaceholder": "Write a clear reason for rejection...",
+    "confirmReject": "Confirm Reject",
+    "cancel": "Cancel"
+  },
+  "entities": {
+    "title": "Verified Entities & Compliance",
+    "subtitle": "Manage operational statuses (ACTIVE / SUSPENDED / REVOKED) for shippers, drivers, partners, and vehicles",
+    "statusReasonPlaceholder": "Reason for suspension or revocation (required)...",
+    "suspendBtn": "Suspend",
+    "activateBtn": "Reactivate",
+    "revokeBtn": "Revoke"
+  },
+  "profiles": {
+    "radar": {
+      "title": "Document Expiry Radar",
+      "all": "All",
+      "valid": "Valid",
+      "expiringSoon": "Expiring <= 30d",
+      "expired": "Expired"
+    },
+    "openRequestBannerSubmitted": "An update or upgrade request for this account is pending review",
+    "openRequestBannerRejected": "A rejected update request is awaiting applicant resubmission",
+    "statusModal": {
+      "suspendTitle": "Suspend Operational Profile",
+      "revokeTitle": "Permanently Revoke Profile",
+      "activateTitle": "Reactivate Profile",
+      "cascadePreviewTitle": "Database Cascade Impact Preview",
+      "reasonLabel": "Compliance Reason (logged in immutable audit trail)",
+      "confirmAction": "Confirm Action"
+    },
+    "common": {
+      "notFound": "Requested profile could not be found.",
+      "approvedAt": "Approved On",
+      "approvedBy": "Approved By",
+      "statusReasonLabel": "Compliance Reason",
+      "verifiedDocumentsTitle": "Verified Documents Archive",
+      "expiryCol": "Document Expiry",
+      "openProfileBtn": "Open Profile",
+      "openVehicleBtn": "Open Vehicle",
+      "emptyList": "No profiles match the active filters.",
+      "none": "None"
+    },
+    "fields": {
+      "fullName": "Verified Full Name",
+      "phone": "Mobile Phone",
+      "nationality": "Nationality",
+      "idNumber": "National ID Number",
+      "issuingAuthority": "Issuing Authority",
+      "idIssueDate": "ID Issue Date",
+      "idExpiryDate": "ID Expiry Date",
+      "birthInfo": "Place & Date of Birth",
+      "enterpriseName": "Enterprise Name",
+      "crNumber": "Commercial Registration #",
+      "crExpiry": "CR Expiry Date",
+      "companyCode": "Partner Code",
+      "transportLicenseNumber": "Transport License #",
+      "transportLicenseExpiry": "Transport License Expiry",
+      "shipperAccountKind": "Shipper Account Type",
+      "sourceRequestId": "Initial Approval Request",
+      "upgradeRecord": "Business Upgrade Record",
+      "licenseNumber": "Driver License #",
+      "licenseCategory": "License Category",
+      "licenseExpiryDate": "License Expiry Date",
+      "commercialGuarantee": "Commercial Guarantee",
+      "transportUnitType": "Transport Unit Type",
+      "bodyType": "Body Type",
+      "maxLoadTons": "Max Load",
+      "registrationExpiry": "Registration Expiry"
+    },
+    "shippers": {
+      "title": "Verified Shippers",
+      "subtitle": "360° directory of individual and business shippers with ID and CR monitoring",
+      "backToList": "Back to Shippers",
+      "searchPlaceholder": "Search by shipper name, company, CR, or ID number...",
+      "colName": "Shipper / Enterprise",
+      "colType": "Shipper Type",
+      "colIdentifier": "ID / CR Number",
+      "companyCardTitle": "Company & Commercial Registration",
+      "repIdentityTitle": "Verified Authorized Representative",
+      "personalIdentityTitle": "Verified Personal Identity",
+      "pendingUpgradeLink": "Open Upgrade Request in Queue",
+      "tabs": {
+        "details": "Shipper & Identity Info",
+        "documents": "Verified Documents",
+        "history": "Status & Upgrade History"
+      }
+    },
+    "drivers": {
+      "title": "Verified Drivers",
+      "subtitle": "Compliance oversight for independent owner-operators and company fleet drivers",
+      "backToList": "Back to Drivers",
+      "searchPlaceholder": "Search by driver name, phone, or license number...",
+      "colDriver": "Driver",
+      "colCategory": "Work Type",
+      "colLicense": "License & Category",
+      "colFleetScope": "Vehicles / Parent Partner",
+      "licenseSectionTitle": "Verified Driver License",
+      "guaranteeAttached": "Verified & On File",
+      "drivingNowBadge": "Driving Now (ACTIVE)",
+      "standbyVehicleBadge": "Standby / Parked",
+      "affiliatedPartnerLabel": "Affiliated Transport Partner",
+      "noPartnerAffiliated": "Not affiliated with a partner",
+      "openPartnerBtn": "Open Partner",
+      "assignedVehicleLabel": "Currently Assigned Vehicle",
+      "noVehicleAssigned": "No active vehicle assignment",
+      "ownedVehiclesCount": "{{count}} owned vehicle(s)",
+      "multiVehicleRuleNote": "Independent drivers may verify multiple owned vehicles, but only one vehicle can be active at a time.",
+      "noOwnedVehicles": "No verified vehicles owned by this driver yet.",
+      "tabs": {
+        "independentProfile": "ID, License & Guarantee",
+        "fleetProfile": "Identity & Driver License",
+        "ownedVehicles": "Owned Vehicles",
+        "documents": "Verified Documents",
+        "assignmentsHistory": "Assignment History",
+        "affiliationsAndAssignments": "Affiliations & Assignments"
+      }
+    },
+    "partners": {
+      "title": "Verified Transport Partners",
+      "subtitle": "Oversight of commercial registrations, transport licenses, affiliated drivers, and company fleet",
+      "backToList": "Back to Partners",
+      "searchPlaceholder": "Search by enterprise name, HML-TP code, or CR...",
+      "colPartner": "Transport Partner",
+      "colFleetSize": "Linked Fleet Size",
+      "colAffiliationStatus": "Affiliation Status",
+      "driversCount": "{{count}} driver(s)",
+      "vehiclesCount": "{{count}} vehicle(s)",
+      "companySpecsTitle": "Company & Transport Licensing",
+      "readOnlyOversightHint": "AdminWeb provides read-only compliance oversight. Hiring fleet drivers and assigning company trucks remain exclusively inside PartnerWeb.",
+      "driversOversightNote": "Oversight view — click any driver to open their full 360° profile",
+      "vehiclesOversightNote": "Oversight view — click any vehicle to open its 360° profile",
+      "viewDriverProfileBtn": "View Driver Profile",
+      "noAffiliatedDrivers": "No affiliated drivers found for this partner.",
+      "noVehicles": "No verified vehicles registered to this partner yet.",
+      "tabs": {
+        "companyAndRep": "Company & Rep Info",
+        "affiliatedDrivers": "Affiliated Drivers",
+        "companyVehicles": "Company Vehicles",
+        "documents": "Verified Documents"
+      }
+    },
+    "vehicles": {
+      "title": "Verified Vehicles",
+      "subtitle": "360° vehicle directory across partners and owner-operators with custody & registration expiry",
+      "backToList": "Back to Vehicles",
+      "searchPlaceholder": "Search by plate number, owner, or assigned driver...",
+      "colPlate": "Plate Number",
+      "colUnitBody": "Unit, Body & Capacity",
+      "colDrivingState": "Driving State",
+      "colAssignedDriver": "Current Assigned Driver",
+      "partnerFleetBadge": "Partner Fleet",
+      "independentOwnerBadge": "Independent Owner",
+      "ownerCardTitle": "Owner / Operating Entity",
+      "openOwnerBtn": "Open Owner Profile",
+      "activeCustodyTitle": "Current Active Custody",
+      "unassigned": "No active driver assigned",
+      "specsCardTitle": "Technical Specs & Registration",
+      "compatibleLicensesTitle": "Compatible Driver License Categories",
+      "tabs": {
+        "specsAndCustody": "Specs, Owner & Custody",
+        "assignmentHistory": "Assignment History",
+        "documents": "Vehicle & Registration Docs"
+      }
+    }
+  },
+  "fleet": {
+    "title": "Fleet Operations & Compatibility",
+    "subtitle": "Monitor partner-driver affiliations, vehicle assignments, and license compatibility matrix",
+    "affiliationsTitle": "Partner-Driver Affiliations",
+    "assignmentsTitle": "Vehicle-Driver Assignments",
+    "compatTitle": "License-Vehicle Compatibility Matrix",
+    "toggleCompat": "Toggle Active"
+  },
+  "staff": {
+    "title": "The 6 Departments & Admin Staff",
+    "subtitle": "Assign staff across the 6 departments, configure roles and direct permissions, and control status & passwords",
+    "addStaffBtn": "Add New Staff",
+    "allDepartments": "All 6 Departments",
+    "protectedBadge": "Protected Root Account",
+    "editAccessBtn": "Edit Dept & Permissions",
+    "resetPassBtn": "Reset Password",
+    "suspendBtn": "Suspend Staff",
+    "activateBtn": "Activate Staff",
+    "passwordResetDone": "Password updated by Executive Management and recorded in audit logs.",
+    "createModalTitle": "Create Administrative Staff",
+    "fullNameLabel": "Full Name (Arabic)",
+    "emailLabel": "Corporate Email",
+    "jobTitleLabel": "Job Title",
+    "departmentLabel": "Department",
+    "rolesLabel": "Assigned Roles",
+    "directPermsLabel": "Additional Direct Permissions",
+    "autoImpliedNote": "Cross-department AUTO_IMPLIED dependencies are granted automatically by the database trigger.",
+    "saveBtn": "Save"
+  },
+  "roles": {
+    "title": "System Roles & Permission Matrix",
+    "subtitle": "6 protected system roles (is_system), 14 atomic permissions, and AUTO_IMPLIED dependency rules",
+    "systemBadge": "Protected System Role",
+    "matrixTitle": "Role-Permission Matrix",
+    "depsTitle": "Cross-Department AUTO_IMPLIED Dependencies"
+  },
+  "audit": {
+    "title": "Immutable Administrative Audit Logs",
+    "subtitle": "Complete trace of verification approvals, rejections, compliance actions, and staff governance",
+    "filterAll": "All Actions",
+    "actorCol": "Actor Staff",
+    "actionCol": "Action",
+    "permissionCol": "Permission Used",
+    "targetCol": "Schema / Table",
+    "reasonCol": "Reason / Metadata",
+    "timeCol": "Timestamp"
+  }
+}

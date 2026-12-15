@@ -8,6 +8,10 @@
     "toggleLabel": "عربي / EN",
     "toggleAriaLabel": "تبديل اللغة بين العربية والإنجليزية"
   },
+  "theme": {
+    "switchToDarkAria": "تفعيل الوضع الليلي",
+    "switchToLightAria": "تفعيل الوضع النهاري"
+  },
   "validation": {
     "common": {
       "required": "هذا الحقل مطلوب."
