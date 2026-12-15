@@ -4,7 +4,9 @@ export type AppIconName =
   | 'lock'
   | 'eye'
   | 'eyeOff'
-  | 'shieldWarning';
+  | 'shieldWarning'
+  | 'sun'
+  | 'moon';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

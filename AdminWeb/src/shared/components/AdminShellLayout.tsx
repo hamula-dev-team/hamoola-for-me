@@ -20,6 +20,7 @@ import { useAdminStore } from '../admin/adminStore.ts';
 import type { PermissionCode } from '../admin/types.ts';
 import { AppIcon } from './icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from './LanguageSwitcherPill.tsx';
+import { ThemeToggleIconButton } from './ThemeToggleIconButton.tsx';
 
 interface NavItemConfig {
   to: string;
@@ -276,6 +277,7 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
                     ))}
                 </select>
               </div>
+              <ThemeToggleIconButton />
               <LanguageSwitcherPill />
             </div>
           </header>

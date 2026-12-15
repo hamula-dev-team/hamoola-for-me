@@ -1,6 +1,8 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --admin-primary: #4338CA;
   --admin-navy: #0F172A;
   --admin-canvas: #F1F5F9;
@@ -20,6 +22,29 @@
   --admin-notice-bg: #FFFBEB;
   --admin-notice-border: #FDE68A;
   --admin-notice-text: #78350F;
+}
+
+html.dark {
+  color-scheme: dark;
+  --admin-primary: #818CF8;
+  --admin-navy: #F1F5F9;
+  --admin-canvas: #0B1120;
+  --admin-surface: #131C31;
+  --admin-border-default: #334155;
+  --admin-border-subtle: #293548;
+  --admin-border-focused: #818CF8;
+  --admin-error: #F87171;
+  --admin-error-bg: rgba(127, 29, 29, 0.35);
+  --admin-approved: #4ADE80;
+  --admin-approved-bg: rgba(20, 83, 45, 0.38);
+  --admin-review: #FBBF24;
+  --admin-review-bg: rgba(120, 53, 15, 0.35);
+  --admin-text-primary: #F1F5F9;
+  --admin-text-secondary: #94A3B8;
+  --admin-placeholder: #64748B;
+  --admin-notice-bg: #2B200B;
+  --admin-notice-border: rgba(245, 158, 11, 0.35);
+  --admin-notice-text: #FCD34D;
 }
 
 @layer base {
@@ -42,6 +67,11 @@
   select {
     font-family: inherit;
   }
+
+  html.dark option {
+    background-color: #131C31;
+    color: #F1F5F9;
+  }
 }
 
 .admin-input {
@@ -55,13 +85,17 @@
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
+html.dark .admin-input {
+  background-color: #1E293B;
+}
+
 .admin-input::placeholder {
   color: var(--admin-placeholder);
 }
 
 .admin-input:focus {
   border: 1.8px solid var(--admin-border-focused);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.12);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
 }
 
 .admin-input--error {
@@ -70,5 +104,125 @@
 
 .admin-input--error:focus {
   border: 1.8px solid var(--admin-border-focused);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.12);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+
+@layer utilities {
+  html.dark .bg-\[\#F1F5F9\],
+  html.dark .bg-\[\#F4F6FA\] {
+    background-color: #0B1120;
+  }
+
+  html.dark .bg-\[\#FFFFFF\] {
+    background-color: #131C31;
+  }
+
+  html.dark .bg-\[\#F8FAFC\] {
+    background-color: #1E293B;
+  }
+
+  html.dark .bg-\[\#E2E8F0\] {
+    background-color: #293548;
+  }
+
+  html.dark .bg-\[\#EEF2FF\] {
+    background-color: rgba(49, 46, 129, 0.42);
+  }
+
+  html.dark .bg-\[\#FFFBEB\],
+  html.dark .bg-\[\#FEF3C7\],
+  html.dark .bg-\[\#FFF7ED\] {
+    background-color: rgba(120, 53, 15, 0.34);
+  }
+
+  html.dark .bg-\[\#DCFCE7\],
+  html.dark .bg-\[\#F0FDF4\],
+  html.dark .bg-\[\#BBF7D0\] {
+    background-color: rgba(20, 83, 45, 0.38);
+  }
+
+  html.dark .bg-\[\#FEE2E2\],
+  html.dark .bg-\[\#FEF2F2\] {
+    background-color: rgba(127, 29, 29, 0.34);
+  }
+
+  html.dark .hover\:bg-\[\#F1F5F9\]:hover,
+  html.dark .hover\:bg-\[\#F8FAFC\]:hover {
+    background-color: #1E293B;
+  }
+
+  html.dark .hover\:bg-\[\#EEF2FF\]:hover {
+    background-color: rgba(49, 46, 129, 0.55);
+  }
+
+  html.dark .hover\:bg-\[\#FEE2E2\]:hover {
+    background-color: rgba(127, 29, 29, 0.5);
+  }
+
+  html.dark .text-\[\#0F172A\],
+  html.dark .text-\[\#1E293B\] {
+    color: #F1F5F9;
+  }
+
+  html.dark .text-\[\#475569\] {
+    color: #CBD5E1;
+  }
+
+  html.dark .text-\[\#64748B\],
+  html.dark .text-\[\#94A3B8\] {
+    color: #94A3B8;
+  }
+
+  html.dark .text-\[\#4338CA\],
+  html.dark .text-\[\#3730A3\],
+  html.dark .text-\[\#312E81\] {
+    color: #A5B4FC;
+  }
+
+  html.dark .text-\[\#78350F\],
+  html.dark .text-\[\#92400E\],
+  html.dark .text-\[\#B45309\],
+  html.dark .text-\[\#D97706\],
+  html.dark .text-\[\#C2410C\] {
+    color: #FCD34D;
+  }
+
+  html.dark .text-\[\#15803D\],
+  html.dark .text-\[\#166534\],
+  html.dark .text-\[\#16A34A\] {
+    color: #86EFAC;
+  }
+
+  html.dark .text-\[\#991B1B\],
+  html.dark .text-\[\#B91C1C\],
+  html.dark .text-\[\#DC2626\] {
+    color: #FCA5A5;
+  }
+
+  html.dark .border-\[\#E2E8F0\],
+  html.dark .border-\[\#F1F5F9\] {
+    border-color: #293548;
+  }
+
+  html.dark .border-\[\#CBD5E1\] {
+    border-color: #334155;
+  }
+
+  html.dark .border-\[\#E0E7FF\],
+  html.dark .border-\[\#C7D2FE\] {
+    border-color: rgba(99, 102, 241, 0.38);
+  }
+
+  html.dark .border-\[\#FDE68A\] {
+    border-color: rgba(245, 158, 11, 0.36);
+  }
+
+  html.dark .border-\[\#FECACA\],
+  html.dark .border-\[\#FCA5A5\] {
+    border-color: rgba(239, 68, 68, 0.36);
+  }
+
+  html.dark .border-\[\#BBF7D0\] {
+    border-color: rgba(34, 197, 94, 0.36);
+  }
 }
