@@ -1,3 +1,5 @@
+import { getActiveWebTheme } from '../theme/useTheme.ts';
+
 export type TargetPortalKey = 'shipper' | 'partner';
 export type PortalIntent = 'login' | 'register';
 
@@ -17,6 +19,7 @@ export function getPortalUrl(
       : normalizeBaseUrl(import.meta.env.VITE_PARTNER_WEB_URL);
 
   if (!baseUrl) return null;
-  if (!intent) return baseUrl;
-  return `${baseUrl}/${intent}`;
+  const target = intent ? `${baseUrl}/${intent}` : baseUrl;
+  const theme = getActiveWebTheme();
+  return `${target}?theme=${theme}`;
 }

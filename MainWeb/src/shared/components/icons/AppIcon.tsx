@@ -16,7 +16,9 @@ export type AppIconName =
   | 'menu'
   | 'close'
   | 'shieldCheck'
-  | 'truck';
+  | 'truck'
+  | 'sun'
+  | 'moon';
 
 const SIZE_MAP: Record<AppIconSize, number> = {
   xs: 14,
@@ -195,6 +197,17 @@ export function AppIcon({
           <circle cx="7.5" cy="17.5" r="2" />
           <circle cx="17.5" cy="17.5" r="2" />
         </>
+      )}
+
+      {name === 'sun' && (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+        </>
+      )}
+
+      {name === 'moon' && (
+        <path d="M20.2 14.4A8.2 8.2 0 0 1 9.6 3.8a8.4 8.4 0 1 0 10.6 10.6Z" />
       )}
     </svg>
   );

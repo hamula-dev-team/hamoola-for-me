@@ -1,6 +1,8 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --brand-primary: #2563EB;
   --brand-primary-hover: #1D4ED8;
   --brand-navy: #0F172A;
@@ -8,6 +10,17 @@
   --brand-bg: #F8FAFC;
   --brand-surface: #FFFFFF;
   --brand-border: #E2E8F0;
+}
+
+html.dark {
+  color-scheme: dark;
+  --brand-primary: #3B82F6;
+  --brand-primary-hover: #2563EB;
+  --brand-navy: #F1F5F9;
+  --brand-text-secondary: #CBD5E1;
+  --brand-bg: #0B1120;
+  --brand-surface: #131C31;
+  --brand-border: #293548;
 }
 
 @layer base {
