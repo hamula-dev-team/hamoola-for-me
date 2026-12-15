@@ -1,0 +1,191 @@
+import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useShipperSession } from '../../../shared/session/shipperSession.ts';
+import { useSequentialFormError } from '../../../shared/validation/useSequentialFormError.ts';
+import {
+  type CountryOption,
+  SUPPORTED_COUNTRIES,
+  validatePhoneNumber,
+} from '../../../shared/validation/validators.ts';
+import { AuthSplitShell } from '../components/AuthSplitShell.tsx';
+import { CountryPhoneField } from '../components/CountryPhoneField.tsx';
+
+type LoginField = 'phone' | 'password';
+
+export function LoginPage() {
+  const { t } = useTranslation(['auth', 'common']);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { loginWithPhone } = useShipperSession();
+
+  const [selectedCountry, setSelectedCountry] = useState<CountryOption>(
+    SUPPORTED_COUNTRIES[0],
+  );
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const { activeError, showError, clearError } =
+    useSequentialFormError<LoginField>();
+
+  const resetSuccess = searchParams.get('reset') === 'success';
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+
+    const phoneErrorKey = validatePhoneNumber(
+      phoneNumber,
+      selectedCountry.dialCode,
+    );
+    if (phoneErrorKey) {
+      showError('phone', phoneErrorKey);
+      return;
+    }
+
+    if (!password) {
+      showError('password', 'validation.password.required');
+      return;
+    }
+
+    const result = loginWithPhone(
+      selectedCountry.dialCode,
+      phoneNumber,
+      password,
+    );
+    if (!result.ok && result.errorKey) {
+      showError('password', result.errorKey);
+      return;
+    }
+
+    navigate('/dashboard', { replace: true });
+  };
+
+  return (
+    <AuthSplitShell>
+      <div className="space-y-6">
+        <header className="space-y-1.5 text-start">
+          <h1 className="text-[24px] font-bold text-[#0F172A]">
+            {t('screens.LoginScreen.title')}
+          </h1>
+          <p className="text-[14px] text-[#64748B]">
+            {t('screens.LoginScreen.subtitle')}
+          </p>
+        </header>
+
+        {resetSuccess && (
+          <div className="flex items-center gap-2 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-3.5 py-2.5 text-[13px] font-bold text-[#15803D]">
+            <AppIcon name="checkCircle" size="sm" className="shrink-0" />
+            <span>{t('screens.ForgotPasswordScreen.resetSuccessBanner')}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div data-field-id="phone">
+            <CountryPhoneField
+              id="login-phone"
+              label={t('screens.LoginScreen.phoneLabel')}
+              selectedCountry={selectedCountry}
+              phoneValue={phoneNumber}
+              errorText={
+                activeError?.field === 'phone'
+                  ? t(activeError.messageKey, { ns: 'common' })
+                  : null
+              }
+              onSelectCountry={(country) => {
+                clearError();
+                setSelectedCountry(country);
+              }}
+              onChangePhone={(digits) => {
+                clearError();
+                setPhoneNumber(digits);
+              }}
+              onFocusPhone={clearError}
+            />
+          </div>
+
+          <div data-field-id="password" className="space-y-1.5 text-start">
+            <label
+              htmlFor="login-password"
+              className="block text-[13px] font-bold text-[#0F172A]"
+            >
+              {t('screens.LoginScreen.passwordLabel')}
+            </label>
+            <div
+              className={[
+                'flex items-center rounded-xl border bg-white px-3 transition-colors',
+                activeError?.field === 'password'
+                  ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
+                  : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15',
+              ].join(' ')}
+            >
+              <AppIcon name="lock" size="sm" className="shrink-0 text-[#64748B]" />
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onFocus={clearError}
+                onChange={(e) => {
+                  clearError();
+                  setPassword(e.target.value);
+                }}
+                placeholder={t('screens.LoginScreen.passwordPlaceholder')}
+                className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={t(
+                  showPassword
+                    ? 'screens.LoginScreen.hidePasswordAria'
+                    : 'screens.LoginScreen.showPasswordAria',
+                )}
+                className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100"
+              >
+                <AppIcon name={showPassword ? 'eyeOff' : 'eye'} size="sm" />
+              </button>
+            </div>
+
+            {activeError?.field === 'password' && (
+              <p role="alert" className="text-[12px] font-semibold text-[#DC2626]">
+                {t(activeError.messageKey, { ns: 'common' })}
+              </p>
+            )}
+
+            <div className="flex justify-end pt-0.5">
+              <Link
+                to="/forgot-password"
+                className="text-[13px] font-semibold text-[#0F4C81] hover:underline"
+              >
+                {t('screens.LoginScreen.forgotPasswordLink')}
+              </Link>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+          >
+            <span>{t('screens.LoginScreen.submitButton')}</span>
+            <AppIcon
+              name="arrowForward"
+              size="sm"
+              className="transition-transform rtl:rotate-180 rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1"
+            />
+          </button>
+        </form>
+
+        <p className="text-center text-[13px] font-semibold text-[#64748B]">
+          {t('screens.LoginScreen.noAccountPrefix')}{' '}
+          <Link
+            to="/register"
+            className="font-bold text-[#0F4C81] hover:underline"
+          >
+            {t('screens.LoginScreen.createAccountLink')}
+          </Link>
+        </p>
+      </div>
+    </AuthSplitShell>
+  );
+}

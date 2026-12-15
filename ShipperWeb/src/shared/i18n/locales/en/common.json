@@ -1,0 +1,136 @@
+{
+  "brand": {
+    "name": "Hamoola",
+    "portalTitle": "Shipper Portal",
+    "topBarTitle": "Hamoola - Shipper Portal",
+    "pageTitle": "Hamoola — Shipper Web Portal"
+  },
+  "topBar": {
+    "aboutPlatform": "About Platform",
+    "supportHelp": "Support & Help",
+    "languageLabel": "English",
+    "switchLanguageAria": "Switch language to Arabic"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "shipments": "My Shipments",
+    "documents": "My Profile & Documents",
+    "signOut": "Sign Out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "countries": {
+    "YE": "Yemen",
+    "SA": "Saudi Arabia",
+    "AE": "UAE",
+    "OM": "Oman"
+  },
+  "nationalities": {
+    "YE": "Yemen",
+    "SA": "Saudi Arabia",
+    "AE": "UAE",
+    "OM": "Oman",
+    "KW": "Kuwait",
+    "QA": "Qatar",
+    "BH": "Bahrain",
+    "EG": "Egypt",
+    "JO": "Jordan",
+    "LB": "Lebanon",
+    "SY": "Syria",
+    "IQ": "Iraq",
+    "PS": "Palestine",
+    "SD": "Sudan",
+    "LY": "Libya",
+    "TN": "Tunisia",
+    "DZ": "Algeria",
+    "MA": "Morocco",
+    "MR": "Mauritania",
+    "SO": "Somalia",
+    "DJ": "Djibouti",
+    "KM": "Comoros"
+  },
+  "actions": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "replace": "Replace",
+    "remove": "Delete"
+  },
+  "supportModal": {
+    "title": "Shipper Support & Assistance",
+    "subtitle": "Our shipper care team is available to assist with shipments and verification",
+    "hoursLabel": "Support Hours",
+    "hoursValue": "Sunday – Thursday, 8:00 AM – 6:00 PM",
+    "note": "You can complete identity verification or track your approval status directly inside the Shipper Portal."
+  },
+  "validation": {
+    "common": {
+      "required": "This field is required",
+      "nameTooShort": "Name must be at least 2 characters"
+    },
+    "phone": {
+      "required": "Please enter your mobile number",
+      "invalidYemen": "Enter a valid 9-digit Yemeni number starting with 70, 71, 73, 77, or 78",
+      "invalidNineDigits": "Enter a valid 9-digit mobile number",
+      "invalidOman": "Enter a valid 8-digit Omani mobile number"
+    },
+    "terms": {
+      "required": "You must accept the Shipper Account Terms & Conditions first"
+    },
+    "otp": {
+      "incomplete": "Please enter the complete 6-digit verification code"
+    },
+    "password": {
+      "required": "Please enter a password",
+      "tooShort": "Password must be at least 8 characters",
+      "lettersAndNumbers": "Password must contain both letters and numbers",
+      "confirmRequired": "Please confirm your password",
+      "mismatch": "Passwords do not match"
+    },
+    "identity": {
+      "nationalityRequired": "Please select your nationality",
+      "idNumberRequired": "Please enter your National ID number",
+      "idNumberFormat": "ID number may contain letters, digits, or hyphens only",
+      "issuingAuthorityRequired": "Please enter the issuing authority",
+      "issueDateRequired": "Please select the issue date",
+      "expiryDateRequired": "Please select the expiry date",
+      "expiryBeforeIssue": "Expiry date must be after issue date",
+      "expiredDocument": "Expired National ID cannot be submitted for verification",
+      "placeOfBirthRequired": "Please enter place of birth",
+      "birthDateRequired": "Please select date of birth",
+      "issueBeforeBirth": "Issue date must be after date of birth",
+      "idFrontRequired": "Please attach the front photo of your National ID",
+      "idBackRequired": "Please attach the back photo of your National ID",
+      "selfieRequired": "Please attach a selfie holding your National ID"
+    },
+    "company": {
+      "enterpriseNameRequired": "Please enter the enterprise commercial name",
+      "crNumberRequired": "Please enter the commercial registration number",
+      "crExpiryRequired": "Please select the commercial registration expiry date",
+      "crExpired": "Expired commercial registration cannot be submitted",
+      "crAttachmentRequired": "Please upload Commercial Registration PDF or both Front and Back images",
+      "crBackRequired": "Please also upload the back page of the Commercial Registration",
+      "crFrontRequired": "Please also upload the front page of the Commercial Registration",
+      "taxCardRequired": "Please upload the Tax Card document"
+    },
+    "attachment": {
+      "invalidType": "Unsupported file type. Allowed formats: JPEG, PNG, WEBP, or PDF",
+      "tooLarge": "File size exceeds the 15 MB maximum limit",
+      "emptyFile": "Selected file is empty"
+    }
+  },
+  "errors": {
+    "network": {
+      "offline": "Unable to reach the network. Please try again later.",
+      "timeout": "Connection timed out. Please try again."
+    },
+    "http": {
+      "unauthorized": "Invalid phone number or password.",
+      "forbidden": "This account belongs to another portal and cannot access ShipperWeb.",
+      "notFound": "Requested record was not found.",
+      "conflict": "This phone number is already registered.",
+      "serverError": "An unexpected server error occurred."
+    },
+    "unknown": "An unexpected error occurred."
+  }
+}

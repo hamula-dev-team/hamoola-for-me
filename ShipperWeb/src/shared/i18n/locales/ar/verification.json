@@ -1,0 +1,169 @@
+{
+  "screens": {
+    "ShipperShell": {
+      "statusBanners": {
+        "unverifiedText": "حسابك غير موثق بعد — قم بتوثيق هويتك لبدء إرسال طلبات الشحن",
+        "unverifiedAction": "توثيق الهوية الآن",
+        "pendingText": "طلب توثيق الهوية قيد المراجعة من قبل فريق حمولة",
+        "rejectedText": "تم رفض طلب توثيق الهوية — {{reason}}",
+        "rejectedAction": "مراجعة وتحديث الطلب",
+        "createShipmentButton": "إنشاء شحنة جديدة",
+        "upgradePromptTitle": "هل تمثل شركة أو مؤسسة؟",
+        "upgradePromptSubtitle": "رقِّ حسابك إلى شاحن تجاري",
+        "businessVerifiedBadge": "حساب شاحن تجاري موثق",
+        "businessPendingBadge": "طلب الترقية إلى شاحن تجاري قيد المراجعة"
+      }
+    },
+    "DashboardScreen": {
+      "welcomeHeading": "مرحباً، {{name}}",
+      "defaultShipperName": "شريك الشحن",
+      "subtitle": "نظرة عامة على حالة التوثيق والشحنات في بوابة الشاحن",
+      "accountTypeLabel": "نوع الحساب الحالي",
+      "accountTypes": {
+        "SHIPPER_INDIVIDUAL": "شاحن فردي",
+        "SHIPPER_BUSINESS": "شاحن تجاري"
+      },
+      "verificationStatuses": {
+        "UNVERIFIED": "غير موثق بعد",
+        "UNDER_REVIEW": "قيد المراجعة",
+        "VERIFIED": "موثق ومعتمد",
+        "REJECTED": "مرفوض — يحتاج تحديث"
+      },
+      "cards": {
+        "activeShipmentsTitle": "الشحنات النشطة",
+        "activeShipmentsEmpty": "ستظهر شحناتك الجارية هنا فور إرسالها",
+        "identityStatusTitle": "حالة توثيق الهوية",
+        "commercialStatusTitle": "حالة الحساب التجاري",
+        "notUpgradedYet": "حساب فردي حالي — يمكنك الترقية في أي وقت",
+        "goToVerify": "الانتقال لتوثيق الهوية",
+        "goToUpgrade": "الترقية إلى شاحن تجاري",
+        "goToDocuments": "عرض ملفي ووثائقي"
+      }
+    },
+    "VerifyIdentityScreen": {
+      "breadcrumbParent": "ملفي ووثائقي",
+      "title": "توثيق الحساب",
+      "heading": "توثيق الهوية الوطنية",
+      "subtitle": "يرجى مراجعة وتحديث بيانات هويتك الشخصية بدقة مطابقة للوثيقة الرسمية",
+      "alreadyVerifiedNote": "تم اعتماد هويتك الوطنية مسبقاً ولا يمكن تعديل الحقول إلا عند فتح طلب تحديث من صفحة الوثائق.",
+      "cards": {
+        "fullNameTitle": "الاسم الرباعي",
+        "idDetailsTitle": "بيانات البطاقة",
+        "attachmentsTitle": "مرفقات الهوية"
+      },
+      "fields": {
+        "firstName": "الاسم الأول",
+        "secondName": "اسم الأب",
+        "thirdName": "اسم الجد",
+        "lastName": "اللقب",
+        "documentType": "نوع الوثيقة",
+        "documentTypeFixedValue": "الهوية الوطنية",
+        "nationality": "الجنسية",
+        "nationalityPlaceholder": "اختر الجنسية",
+        "idNumber": "رقم الهوية",
+        "idNumberPlaceholder": "أدخل رقم الهوية الوطنية",
+        "issuingAuthority": "جهة الإصدار",
+        "issuingAuthorityPlaceholder": "مثال: الأحوال المدنية - أمانة العاصمة",
+        "issueDate": "تاريخ الإصدار",
+        "expiryDate": "تاريخ الانتهاء",
+        "placeOfBirth": "مكان الميلاد",
+        "placeOfBirthPlaceholder": "أدخل مدينة الميلاد",
+        "birthDate": "تاريخ الميلاد"
+      },
+      "attachments": {
+        "ID_FRONT": {
+          "title": "صورة الوجه الأمامي للهوية",
+          "hint": "اضغط هنا لاختيار صورة الوجه الأمامي"
+        },
+        "ID_BACK": {
+          "title": "صورة الوجه الخلفي",
+          "hint": "اضغط هنا لاختيار صورة الوجه الخلفي"
+        },
+        "SELFIE_WITH_ID": {
+          "title": "صورة شخصية وأنت تحمل البطاقة",
+          "hint": "اضغط هنا لرفع صورة واضحة لوجهك والبطاقة"
+        }
+      },
+      "submitButton": "إرسال طلب التوثيق للمراجعة",
+      "submittedSuccess": "تم إرسال طلب توثيق الهوية بنجاح، وهو الآن قيد المراجعة."
+    },
+    "UpgradeBusinessScreen": {
+      "breadcrumbParent": "ملفي ووثائقي",
+      "title": "الترقية إلى شاحن تجاري",
+      "subtitle": "أدخل بيانات المنشأة والسجل التجاري لترقية حسابك الفردي إلى شاحن تجاري",
+      "requiresVerifiedNote": "يجب اعتماد توثيق الهوية الوطنية أولاً قبل تقديم طلب الترقية إلى شاحن تجاري.",
+      "cardCompanyTitle": "بيانات المنشأة والسجل التجاري",
+      "cardDocsTitle": "مرفقات السجل التجاري والضريبة",
+      "fields": {
+        "enterpriseName": "الاسم التجاري للمنشأة",
+        "enterpriseNamePlaceholder": "مثال: مؤسسة الرواد للتجارة والاستيراد",
+        "crNumber": "رقم السجل التجاري",
+        "crNumberPlaceholder": "أدخل رقم السجل التجاري",
+        "crExpiryDate": "تاريخ انتهاء السجل التجاري"
+      },
+      "crModeHint": "أرفق ملف السجل التجاري كاملاً أو صورتي الوجه والظهر مع البطاقة الضريبية",
+      "attachments": {
+        "CR_PDF": {
+          "title": "ملف السجل التجاري الشامل",
+          "hint": "اضغط لإرفاق ملف السجل التجاري"
+        },
+        "CR_FRONT": {
+          "title": "صورة وجه السجل التجاري",
+          "hint": "اضغط لإرفاق الواجهة الأمامية للسجل"
+        },
+        "CR_BACK": {
+          "title": "صورة ظهر السجل التجاري",
+          "hint": "اضغط لإرفاق الواجهة الخلفية للسجل"
+        },
+        "TAX_CARD": {
+          "title": "البطاقة الضريبية",
+          "hint": "اضغط لإرفاق البطاقة الضريبية (إلزامي)"
+        }
+      },
+      "submitButton": "إرسال طلب الترقية للمراجعة"
+    },
+    "ProfileDocumentsScreen": {
+      "title": "ملفي ووثائقي",
+      "subtitle": "حالة الوثائق والملف الشخصي المعتمدة والمستقلة",
+      "statuses": {
+        "NOT_SUBMITTED": "لم تُرفع بعد",
+        "UNDER_REVIEW": "قيد المراجعة",
+        "APPROVED": "معتمدة",
+        "REJECTED": "مرفوضة",
+        "EXPIRED": "منتهية الصلاحية"
+      },
+      "identityCard": {
+        "title": "الهوية الوطنية",
+        "fullNameLabel": "الاسم الرباعي",
+        "idNumberLabel": "رقم الهوية",
+        "verifiedAtLabel": "تاريخ التحقق",
+        "expiryLabel": "تاريخ الانتهاء",
+        "stateLabel": "الحالة",
+        "validStateText": "معتمدة وصالحة",
+        "startVerifyButton": "بدء توثيق الهوية",
+        "updateButton": "تحديث الوثيقة"
+      },
+      "companyCard": {
+        "title": "بيانات المنشأة والسجل التجاري",
+        "enterpriseNameLabel": "الاسم التجاري للمنشأة",
+        "crNumberLabel": "رقم السجل التجاري",
+        "crExpiryLabel": "تاريخ الانتهاء",
+        "attachmentsLabel": "مرفق السجل التجاري والبطاقة الضريبية",
+        "emptyNote": "أنت حالياً على حساب شاحن فردي؛ يمكنك الترقية إلى شاحن تجاري بعد اعتماد الهوية.",
+        "upgradeButton": "الترقية إلى شاحن تجاري",
+        "updateButton": "تحديث الوثيقة",
+        "independentNote": "انتهاء السجل التجاري أو تحديثه لا يؤثر على صلاحية هويتك الفردية المعتمدة."
+      }
+    },
+    "ShipmentsScreen": {
+      "title": "شحناتي",
+      "subtitle": "إدارة طلبات الشحن وبوالص الشحن الإلكترونية",
+      "lockedTitle": "إنشاء الشحنات متاح بعد توثيق الهوية",
+      "lockedSubtitle": "أكمل توثيق الهوية الوطنية أولاً للبدء في نشر طلبات الشحن واستقبال عروض شركات النقل.",
+      "verifyNowButton": "توثيق الهوية الآن",
+      "readyTitle": "حسابك موثق وجاهز لإدارة الشحنات",
+      "readySubtitle": "لا توجد شحنات مضافة حالياً. سيتم ربط نموذج إنشاء الشحنات وتتبعها في المرحلة التشغيلية القادمة.",
+      "createOrderButton": "إنشاء شحنة جديدة"
+    }
+  }
+}

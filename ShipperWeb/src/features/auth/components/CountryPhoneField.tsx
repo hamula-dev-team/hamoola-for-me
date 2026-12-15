@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import {
+  type CountryOption,
+  normalizePhoneDigits,
+  SUPPORTED_COUNTRIES,
+} from '../../../shared/validation/validators.ts';
+
+interface CountryPhoneFieldProps {
+  id: string;
+  label: string;
+  selectedCountry: CountryOption;
+  phoneValue: string;
+  errorText: string | null;
+  onSelectCountry: (country: CountryOption) => void;
+  onChangePhone: (digits: string) => void;
+  onFocusPhone: () => void;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+}
+
+export function CountryPhoneField({
+  id,
+  label,
+  selectedCountry,
+  phoneValue,
+  errorText,
+  onSelectCountry,
+  onChangePhone,
+  onFocusPhone,
+  inputRef,
+}: CountryPhoneFieldProps) {
+  const { t } = useTranslation('common');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (event: MouseEvent) => {
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const handleDigitsChange = (raw: string) => {
+    const clean = normalizePhoneDigits(raw).slice(0, selectedCountry.maxLength);
+    onChangePhone(clean);
+  };
+
+  return (
+    <div ref={wrapperRef} className="space-y-1.5 text-start">
+      <label
+        htmlFor={id}
+        className="block text-[13px] font-bold text-[#0F172A]"
+      >
+        {label}
+      </label>
+
+      <div
+        dir="ltr"
+        className={[
+          'relative flex items-center rounded-xl border bg-white transition-colors',
+          errorText
+            ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
+            : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15',
+        ].join(' ')}
+      >
+        {/* Country Selector */}
+        <div className="relative shrink-0 border-e border-[#E2E8F0]">
+          <button
+            type="button"
+            onClick={() => {
+              onFocusPhone();
+              setDropdownOpen((prev) => !prev);
+            }}
+            className="flex h-12 cursor-pointer items-center gap-2 px-3 text-[13px] font-bold text-[#0F172A] hover:bg-slate-50"
+          >
+            <AppIcon name={selectedCountry.flagIcon} customSize={22} />
+            <span className="tabular-nums">{selectedCountry.dialCode}</span>
+            <AppIcon name="chevronDown" size="xs" className="text-[#64748B]" />
+          </button>
+
+          {dropdownOpen && (
+            <div className="absolute start-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-[#E2E8F0] bg-white p-1 shadow-lg">
+              {SUPPORTED_COUNTRIES.map((country) => (
+                <button
+                  key={country.isoCode}
+                  type="button"
+                  onClick={() => {
+                    onSelectCountry(country);
+                    setDropdownOpen(false);
+                  }}
+                  className={[
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors',
+                    country.isoCode === selectedCountry.isoCode
+                      ? 'bg-[#EFF6FF] text-[#0F4C81]'
+                      : 'text-[#0F172A] hover:bg-slate-50',
+                  ].join(' ')}
+                >
+                  <span className="flex items-center gap-2">
+                    <AppIcon name={country.flagIcon} customSize={20} />
+                    <span>{t(`countries.${country.isoCode}`)}</span>
+                  </span>
+                  <span className="text-[12px] text-[#64748B] tabular-nums">
+                    {country.dialCode}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Numeric Phone Input (always LTR) */}
+        <input
+          ref={inputRef}
+          id={id}
+          type="tel"
+          inputMode="numeric"
+          dir="ltr"
+          value={phoneValue}
+          onFocus={onFocusPhone}
+          onChange={(e) => handleDigitsChange(e.target.value)}
+          placeholder={selectedCountry.placeholder}
+          className="h-12 w-full bg-transparent px-3 text-start text-[14.5px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none tabular-nums"
+        />
+
+        <span className="pe-3 text-[#94A3B8]">
+          <AppIcon name="phone" size="sm" />
+        </span>
+      </div>
+
+      {errorText && (
+        <p role="alert" className="text-[12px] font-semibold text-[#DC2626]">
+          {errorText}
+        </p>
+      )}
+    </div>
+  );
+}

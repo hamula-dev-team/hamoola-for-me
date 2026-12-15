@@ -1,0 +1,169 @@
+{
+  "screens": {
+    "ShipperShell": {
+      "statusBanners": {
+        "unverifiedText": "Your account is not verified yet — verify your identity to start creating shipment requests",
+        "unverifiedAction": "Verify Identity Now",
+        "pendingText": "Your identity verification request is currently under review by Hamoola",
+        "rejectedText": "Identity verification was rejected — {{reason}}",
+        "rejectedAction": "Review & Update Request",
+        "createShipmentButton": "Create New Shipment",
+        "upgradePromptTitle": "Representing a company or establishment?",
+        "upgradePromptSubtitle": "Upgrade to a Commercial Shipper",
+        "businessVerifiedBadge": "Verified Business Shipper",
+        "businessPendingBadge": "Commercial Shipper Upgrade Under Review"
+      }
+    },
+    "DashboardScreen": {
+      "welcomeHeading": "Welcome, {{name}}",
+      "defaultShipperName": "Shipper Partner",
+      "subtitle": "Overview of your verification status and shipping activity",
+      "accountTypeLabel": "Current Account Type",
+      "accountTypes": {
+        "SHIPPER_INDIVIDUAL": "Individual Shipper",
+        "SHIPPER_BUSINESS": "Business Shipper"
+      },
+      "verificationStatuses": {
+        "UNVERIFIED": "Unverified",
+        "UNDER_REVIEW": "Under Review",
+        "VERIFIED": "Verified",
+        "REJECTED": "Rejected — Update Required"
+      },
+      "cards": {
+        "activeShipmentsTitle": "Active Shipments",
+        "activeShipmentsEmpty": "Your active cargo shipments will appear here once dispatched",
+        "identityStatusTitle": "Identity Verification Status",
+        "commercialStatusTitle": "Commercial Account Status",
+        "notUpgradedYet": "Currently an individual shipper — upgrade anytime",
+        "goToVerify": "Go to Identity Verification",
+        "goToUpgrade": "Upgrade to Business Shipper",
+        "goToDocuments": "Open My Profile & Documents"
+      }
+    },
+    "VerifyIdentityScreen": {
+      "breadcrumbParent": "My Profile & Documents",
+      "title": "Account Verification",
+      "heading": "National ID Verification",
+      "subtitle": "Review and complete your personal identity details accurately matching your official ID card",
+      "alreadyVerifiedNote": "Your National ID is already verified. Open an update request from My Profile & Documents if renewal is needed.",
+      "cards": {
+        "fullNameTitle": "Four-Part Full Name",
+        "idDetailsTitle": "National ID Details",
+        "attachmentsTitle": "Identity Attachments"
+      },
+      "fields": {
+        "firstName": "First Name",
+        "secondName": "Father's Name",
+        "thirdName": "Grandfather's Name",
+        "lastName": "Family Name",
+        "documentType": "Document Type",
+        "documentTypeFixedValue": "National ID",
+        "nationality": "Nationality",
+        "nationalityPlaceholder": "Select nationality",
+        "idNumber": "National ID Number",
+        "idNumberPlaceholder": "Enter National ID number",
+        "issuingAuthority": "Issuing Authority",
+        "issuingAuthorityPlaceholder": "e.g., Civil Status Authority",
+        "issueDate": "Issue Date",
+        "expiryDate": "Expiry Date",
+        "placeOfBirth": "Place of Birth",
+        "placeOfBirthPlaceholder": "Enter city of birth",
+        "birthDate": "Date of Birth"
+      },
+      "attachments": {
+        "ID_FRONT": {
+          "title": "National ID Front Photo",
+          "hint": "Click to upload front photo"
+        },
+        "ID_BACK": {
+          "title": "National ID Back Photo",
+          "hint": "Click to upload back photo"
+        },
+        "SELFIE_WITH_ID": {
+          "title": "Selfie Holding Your ID",
+          "hint": "Click to upload a clear selfie holding your ID"
+        }
+      },
+      "submitButton": "Submit Verification for Review",
+      "submittedSuccess": "Your identity verification request has been submitted and is now under review."
+    },
+    "UpgradeBusinessScreen": {
+      "breadcrumbParent": "My Profile & Documents",
+      "title": "Upgrade to Commercial Shipper",
+      "subtitle": "Provide your establishment and commercial registration details to upgrade to a Business Shipper account",
+      "requiresVerifiedNote": "Your National ID must be verified first before submitting a commercial upgrade request.",
+      "cardCompanyTitle": "Establishment & Commercial Registration",
+      "cardDocsTitle": "Commercial & Tax Documents",
+      "fields": {
+        "enterpriseName": "Enterprise Commercial Name",
+        "enterpriseNamePlaceholder": "e.g., Al-Rowad Trading & Logistics",
+        "crNumber": "Commercial Registration Number",
+        "crNumberPlaceholder": "Enter CR number",
+        "crExpiryDate": "CR Expiry Date"
+      },
+      "crModeHint": "Upload a single Commercial Registration document OR both front and back pages alongside the Tax Card",
+      "attachments": {
+        "CR_PDF": {
+          "title": "Commercial Registration File",
+          "hint": "Click to upload CR document"
+        },
+        "CR_FRONT": {
+          "title": "Commercial Registration (Front)",
+          "hint": "Click to upload CR front page"
+        },
+        "CR_BACK": {
+          "title": "Commercial Registration (Back)",
+          "hint": "Click to upload CR back page"
+        },
+        "TAX_CARD": {
+          "title": "Tax Card Document",
+          "hint": "Click to upload Tax Card (Required)"
+        }
+      },
+      "submitButton": "Submit Upgrade for Review"
+    },
+    "ProfileDocumentsScreen": {
+      "title": "My Profile & Documents",
+      "subtitle": "Independent verification status for your personal identity and commercial establishment",
+      "statuses": {
+        "NOT_SUBMITTED": "Not Submitted",
+        "UNDER_REVIEW": "Under Review",
+        "APPROVED": "Verified",
+        "REJECTED": "Rejected",
+        "EXPIRED": "Expired"
+      },
+      "identityCard": {
+        "title": "National ID",
+        "fullNameLabel": "Full Name",
+        "idNumberLabel": "ID Number",
+        "verifiedAtLabel": "Verified On",
+        "expiryLabel": "Expiry Date",
+        "stateLabel": "Status",
+        "validStateText": "Verified & Valid",
+        "startVerifyButton": "Start ID Verification",
+        "updateButton": "Update Document"
+      },
+      "companyCard": {
+        "title": "Establishment & Commercial Registration",
+        "enterpriseNameLabel": "Enterprise Name",
+        "crNumberLabel": "CR Number",
+        "crExpiryLabel": "Expiry Date",
+        "attachmentsLabel": "CR & Tax Card Attachments",
+        "emptyNote": "You are currently on an Individual Shipper account. You can upgrade once your identity is verified.",
+        "upgradeButton": "Upgrade to Commercial Shipper",
+        "updateButton": "Update Document",
+        "independentNote": "An expired or updating commercial document never invalidates your verified personal identity."
+      }
+    },
+    "ShipmentsScreen": {
+      "title": "My Shipments",
+      "subtitle": "Manage cargo requests and electronic waybills",
+      "lockedTitle": "Shipping unlocks after identity verification",
+      "lockedSubtitle": "Complete your National ID verification first to publish shipment requests and receive quotes from verified carriers.",
+      "verifyNowButton": "Verify Identity Now",
+      "readyTitle": "Your shipper account is verified and ready",
+      "readySubtitle": "No shipments created yet. Shipment creation and live tracking connect in the upcoming operations module.",
+      "createOrderButton": "Create New Shipment"
+    }
+  }
+}
