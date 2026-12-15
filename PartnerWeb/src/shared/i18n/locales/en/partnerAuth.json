@@ -1,0 +1,105 @@
+{
+  "screens": {
+    "AuthBrandPanel": {
+      "badgeSeparator": "|",
+      "title": "Welcome to Hamoola Carrier Portal",
+      "subtitle": "The digital platform for managing truck fleets, drivers, and receiving freight orders",
+      "bullets": {
+        "fleetManagement": "Unified management of vehicles and affiliated fleet drivers from one place",
+        "directShipments": "Receive direct transport orders from major shippers and enterprises",
+        "instantCustody": "Instant vehicle custody assignment with license compatibility checks",
+        "unifiedKyb": "Unified digital verification for company and fleet without intermediaries"
+      },
+      "carrierOnlyNotice": "Dedicated exclusively to verified transport companies and fleet owners"
+    },
+    "LoginScreen": {
+      "title": "Sign In",
+      "subtitle": "Enter your credentials to access your transport company account",
+      "phoneLabel": "Country Code & Mobile Number",
+      "phonePlaceholder": "770 000 000",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter password",
+      "showPasswordAria": "Show password",
+      "hidePasswordAria": "Hide password",
+      "forgotPasswordLink": "Forgot password?",
+      "submitButton": "Sign In",
+      "noAccountPrefix": "Don't have an account?",
+      "createAccountLink": "Create new account"
+    },
+    "RegisterSteps": {
+      "step1": "Representative Info",
+      "step2": "Verify Mobile",
+      "step3": "Password"
+    },
+    "RegisterScreen": {
+      "title": "Create Transport Partner Account",
+      "representativeAlert": "Authorized representative personal details (per National ID — not the company commercial name)",
+      "firstNameLabel": "First Name",
+      "firstNamePlaceholder": "e.g. Salem",
+      "secondNameLabel": "Father's Name",
+      "secondNamePlaceholder": "e.g. Saeed",
+      "thirdNameLabel": "Grandfather's Name",
+      "thirdNamePlaceholder": "e.g. Mohammed",
+      "lastNameLabel": "Last Name",
+      "lastNamePlaceholder": "e.g. Baamer",
+      "phoneLabel": "Country Code & Mobile Number",
+      "phonePlaceholder": "770 000 000",
+      "termsPrefix": "I accept the",
+      "termsLink": "Transport Partner Account Terms & Conditions",
+      "submitButton": "Continue",
+      "haveAccountPrefix": "Already have an account?",
+      "loginLink": "Sign In"
+    },
+    "OtpScreen": {
+      "title": "Verify Mobile Number",
+      "subtitle": "A 6-digit verification code was sent to",
+      "editPhoneButton": "Edit Number",
+      "resendCountdown": "Resend code in {{time}}",
+      "resendAction": "Resend Code",
+      "submitButton": "Confirm & Continue",
+      "haveAccountPrefix": "Already have an account?",
+      "loginLink": "Sign In"
+    },
+    "SetPasswordScreen": {
+      "title": "Set Password",
+      "subtitle": "Create a strong password to protect your carrier account",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter new password",
+      "confirmPasswordLabel": "Confirm Password",
+      "confirmPasswordPlaceholder": "Re-enter password",
+      "strengthPrefix": "Password Strength:",
+      "strengthLevels": {
+        "weak": "Weak",
+        "medium": "Medium",
+        "strong": "Strong"
+      },
+      "rules": {
+        "minLength": "At least 8 characters",
+        "lettersAndNumbers": "Contains letters and numbers",
+        "match": "Both passwords match"
+      },
+      "submitButton": "Complete & Create Account",
+      "haveAccountPrefix": "Already have an account?",
+      "loginLink": "Sign In"
+    },
+    "ForgotPasswordScreen": {
+      "phoneStepTitle": "Reset Password",
+      "phoneStepSubtitle": "Enter the registered representative mobile number to receive a code",
+      "phoneLabel": "Country Code & Mobile Number",
+      "sendCodeButton": "Send Verification Code",
+      "otpTitle": "Confirm Recovery Code",
+      "otpSubtitle": "A 6-digit verification code was sent to",
+      "resetPasswordTitle": "Set New Password",
+      "resetPasswordSubtitle": "Enter a new secure password for your carrier account",
+      "saveNewPasswordButton": "Save Password & Sign In",
+      "backToLogin": "Back to Sign In",
+      "resetSuccessBanner": "Password updated successfully. You can sign in now."
+    },
+    "PartnerTermsModal": {
+      "title": "Terms & Conditions - Transport Partner Account",
+      "version": "Approved Version: 1.0",
+      "body": "By creating a Transport Partner account on Hamoola, you represent as the authorized company delegate that all submitted National ID, Commercial Registration, and Land Transport License details are accurate and valid, and you assume full operational accountability for affiliated drivers, vehicles, and electronic waybills.",
+      "acceptButton": "Accept & Continue"
+    }
+  }
+}

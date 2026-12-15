@@ -1,0 +1,105 @@
+{
+  "screens": {
+    "AuthBrandPanel": {
+      "badgeSeparator": "|",
+      "title": "أهلاً بك في بوابة شركات النقل من حمولة",
+      "subtitle": "المنصة الرقمية لإدارة أساطيل الشاحنات والسائقين واستقبال طلبات النقل",
+      "bullets": {
+        "fleetManagement": "إدارة شاملة لأسطول المركبات والسائقين التابعين من مكان واحد",
+        "directShipments": "استقبال طلبات النقل المباشرة من كبار الشاحنين والمنشآت",
+        "instantCustody": "إسناد فوري للعُهد ومتابعة توافق رخص القيادة والتراخيص",
+        "unifiedKyb": "توثيق رقمي موحّد للمنشأة والمركبات دون وسطاء"
+      },
+      "carrierOnlyNotice": "بوابة مخصصة لحسابات شركات النقل وأصحاب الأساطيل المعتمدة فقط"
+    },
+    "LoginScreen": {
+      "title": "تسجيل الدخول",
+      "subtitle": "أدخل بياناتك للوصول إلى حساب شركة النقل الخاص بك",
+      "phoneLabel": "رمز الدولة ورقم الجوال",
+      "phonePlaceholder": "770 000 000",
+      "passwordLabel": "كلمة المرور",
+      "passwordPlaceholder": "أدخل كلمة المرور",
+      "showPasswordAria": "إظهار كلمة المرور",
+      "hidePasswordAria": "إخفاء كلمة المرور",
+      "forgotPasswordLink": "نسيت كلمة المرور؟",
+      "submitButton": "دخول",
+      "noAccountPrefix": "ليس لديك حساب؟",
+      "createAccountLink": "إنشاء حساب جديد"
+    },
+    "RegisterSteps": {
+      "step1": "بيانات المفوّض",
+      "step2": "تأكيد الجوال",
+      "step3": "كلمة المرور"
+    },
+    "RegisterScreen": {
+      "title": "إنشاء حساب شركة نقل جديد",
+      "representativeAlert": "بيانات المفوّض بإدارة حساب شركة النقل (حسب البطاقة الشخصية وليس اسم الشركة)",
+      "firstNameLabel": "الاسم الأول",
+      "firstNamePlaceholder": "مثال: سالم",
+      "secondNameLabel": "اسم الأب",
+      "secondNamePlaceholder": "مثال: سعيد",
+      "thirdNameLabel": "اسم الجد",
+      "thirdNamePlaceholder": "مثال: محمد",
+      "lastNameLabel": "اللقب",
+      "lastNamePlaceholder": "مثال: باعمر",
+      "phoneLabel": "رمز الدولة ورقم الجوال",
+      "phonePlaceholder": "770 000 000",
+      "termsPrefix": "أوافق على",
+      "termsLink": "شروط وأحكام حساب شركة النقل",
+      "submitButton": "متابعة",
+      "haveAccountPrefix": "لديك حساب بالفعل؟",
+      "loginLink": "تسجيل الدخول"
+    },
+    "OtpScreen": {
+      "title": "تأكيد رقم الجوال",
+      "subtitle": "تم إرسال رمز التحقق المكون من ٦ أرقام إلى الرقم",
+      "editPhoneButton": "تعديل الرقم",
+      "resendCountdown": "إعادة إرسال الرمز خلال {{time}}",
+      "resendAction": "إعادة إرسال الرمز",
+      "submitButton": "تأكيد المتابعة",
+      "haveAccountPrefix": "لديك حساب بالفعل؟",
+      "loginLink": "تسجيل الدخول"
+    },
+    "SetPasswordScreen": {
+      "title": "تعيين كلمة المرور",
+      "subtitle": "أنشئ كلمة مرور قوية لحماية حساب شركة النقل الخاص بك",
+      "passwordLabel": "كلمة المرور",
+      "passwordPlaceholder": "أدخل كلمة المرور الجديدة",
+      "confirmPasswordLabel": "تأكيد كلمة المرور",
+      "confirmPasswordPlaceholder": "أعد كتابة كلمة المرور",
+      "strengthPrefix": "قوة كلمة المرور:",
+      "strengthLevels": {
+        "weak": "ضعيفة",
+        "medium": "متوسطة",
+        "strong": "قوية"
+      },
+      "rules": {
+        "minLength": "٨ أحرف على الأقل",
+        "lettersAndNumbers": "تحتوي على حروف وأرقام",
+        "match": "تطابق كلمتي المرور"
+      },
+      "submitButton": "إتمام وإنشاء الحساب",
+      "haveAccountPrefix": "لديك حساب بالفعل؟",
+      "loginLink": "تسجيل الدخول"
+    },
+    "ForgotPasswordScreen": {
+      "phoneStepTitle": "استعادة كلمة المرور",
+      "phoneStepSubtitle": "أدخل رقم جوال المفوّض المسجّل لإرسال رمز التحقق",
+      "phoneLabel": "رمز الدولة ورقم الجوال",
+      "sendCodeButton": "إرسال رمز التحقق",
+      "otpTitle": "تأكيد رمز الاستعادة",
+      "otpSubtitle": "تم إرسال رمز التحقق المكون من ٦ أرقام إلى الرقم",
+      "resetPasswordTitle": "تعيين كلمة مرور جديدة",
+      "resetPasswordSubtitle": "أدخل كلمة مرور جديدة وآمنة لحساب شركة النقل",
+      "saveNewPasswordButton": "حفظ كلمة المرور والدخول",
+      "backToLogin": "العودة لتسجيل الدخول",
+      "resetSuccessBanner": "تم تحديث كلمة المرور بنجاح، يمكنك الدخول الآن."
+    },
+    "PartnerTermsModal": {
+      "title": "الشروط والأحكام - حساب شركة النقل",
+      "version": "الإصدار المعتمد: ١.٠",
+      "body": "بإنشائك حساب شركة نقل في منصة حمولة، فإنك تقرّ بصفتك المفوّض النظامي عن المنشأة بصحة بيانات الهوية الشخصية والسجل التجاري وترخيص مزاولة النقل البري وتوافق على مسؤولية الشركة الكاملة عن مركباتها وسائقيها التابعين وبوالص النقل المعتمدة في المنصة.",
+      "acceptButton": "أوافق وأتابع"
+    }
+  }
+}

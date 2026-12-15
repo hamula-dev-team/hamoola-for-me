@@ -1,0 +1,196 @@
+{
+  "screens": {
+    "PartnerShell": {
+      "roleTitle": "Fleet Manager",
+      "banners": {
+        "unverifiedText": "Your carrier account is not verified yet — complete representative & company details to activate",
+        "unverifiedAction": "Complete Verification",
+        "pendingText": "Unified transport partner verification request is under review by Hamoola",
+        "rejectedText": "Verification request rejected — {{reason}}",
+        "rejectedAction": "Review & Update",
+        "verifiedText": "Transport Partner account verified — manage your fleet and receive freight orders",
+        "addVehicleCta": "+ Add Vehicle",
+        "docsSummaryText": "Entity & Delegate Documents: {{validCount}} valid • {{warningCount}} expiring soon",
+        "docsWarningPill": "Expiring Soon"
+      }
+    },
+    "HomeScreen": {
+      "welcomeHeading": "Welcome, {{name}}",
+      "defaultCompanyFallback": "Transport Partner",
+      "subtitle": "Control panel for land transport fleet & logistics operations",
+      "companyCodeLabel": "Unique Company Code:",
+      "companyCodePending": "Generated upon approval",
+      "copySuccessToast": "Company code copied to clipboard",
+      "kpis": {
+        "vehicles": "Verified Vehicles",
+        "vehiclesSub": "Active compliant units",
+        "drivers": "Affiliated Drivers",
+        "driversSub": "Verified platform drivers",
+        "assignments": "Active Custody",
+        "assignmentsSub": "Assigned vehicles & docs",
+        "shipments": "Transport Orders",
+        "shipmentsSub": "Total transport requests"
+      },
+      "fleetTable": {
+        "title": "Active Fleet Status",
+        "filterButton": "Filter",
+        "filterAll": "All",
+        "colVehiclePlate": "Vehicle & Plate",
+        "colUnitBody": "Unit & Body Type",
+        "colAssignedDriver": "Assigned Driver",
+        "colStatus": "Status",
+        "unassigned": "Unassigned",
+        "emptyRow": "No vehicles added yet; register your first vehicle from Fleet Vehicles.",
+        "states": {
+          "IN_TRIP": "In Trip",
+          "READY": "Ready"
+        }
+      }
+    },
+    "VerificationWizardScreen": {
+      "title": "Unified Carrier Verification Wizard",
+      "subtitle": "Submit Authorized Representative National ID alongside Land Transport Company documents in one request",
+      "steps": {
+        "step1": "Representative ID",
+        "step2": "Company & License"
+      },
+      "alreadyVerifiedNote": "Primary verification is already approved. Visit Profile & Documents to update any individual document.",
+      "repNameCardTitle": "Representative Four-Part Name",
+      "repIdCardTitle": "Representative National ID Details",
+      "repDocsCardTitle": "Representative ID Attachments",
+      "companyCardTitle": "Transport Company Details",
+      "companyDocsCardTitle": "Company & License Attachments",
+      "fields": {
+        "firstName": "First Name",
+        "secondName": "Father's Name",
+        "thirdName": "Grandfather's Name",
+        "lastName": "Last Name",
+        "documentType": "Document Type",
+        "documentTypeFixedValue": "National ID",
+        "nationality": "Nationality",
+        "idNumber": "National ID Number",
+        "idNumberPlaceholder": "Enter National ID number",
+        "issuingAuthority": "Issuing Authority",
+        "issuingAuthorityPlaceholder": "e.g. Civil Status Authority",
+        "issueDate": "Issue Date",
+        "expiryDate": "Expiry Date",
+        "placeOfBirth": "Place of Birth",
+        "placeOfBirthPlaceholder": "Enter city of birth",
+        "birthDate": "Date of Birth",
+        "enterpriseName": "Commercial Name",
+        "enterpriseNamePlaceholder": "e.g. Golden Caravan Transport Co.",
+        "crNumber": "Commercial Registration Number",
+        "crNumberPlaceholder": "1010582741",
+        "crExpiryDate": "CR Expiry Date",
+        "transportLicenseNumber": "Land Transport Practice License No.",
+        "transportLicensePlaceholder": "402918273",
+        "transportLicenseExpiry": "License Expiry Date"
+      },
+      "attachments": {
+        "ID_FRONT": { "title": "ID Front", "hint": "" },
+        "ID_BACK": { "title": "ID Back", "hint": "" },
+        "SELFIE_WITH_ID": { "title": "Selfie with ID", "hint": "" },
+        "CR_PDF": { "title": "Commercial Register", "hint": "" },
+        "TAX_CARD": { "title": "Tax Card", "hint": "" },
+        "TRANSPORT_LICENSE": { "title": "Land Transport License", "hint": "" }
+      },
+      "nextToCompanyButton": "Continue to Company & License",
+      "backToIdentityButton": "Back to Representative ID",
+      "submitButton": "Submit Verification Request for Review"
+    },
+    "VehiclesScreen": {
+      "workspaceTitle": "Fleet Vehicle Verification & Affiliated Driver Custody Assignment",
+      "summaryBadge": "{{vehiclesCount}} verified vehicles • {{assignmentsCount}} active custody",
+      "lockedNotice": "Note: Company verification must be approved first to submit vehicles and custody assignments.",
+      "formTitle": "Add & Verify New Vehicle",
+      "formSubtitle": "Enter vehicle specs to submit verification and approval request",
+      "fields": {
+        "unitType": "Transport Unit Type",
+        "bodyType": "Body Type",
+        "maxLoadTons": "Load (Tons)",
+        "plateNumber": "Plate Number",
+        "platePlaceholder": "e.g. ABC 1234",
+        "regExpiryDate": "Registration Expiry",
+        "trailerHeader": "Additional Trailer Details (Tractor with Trailer)",
+        "trailerPlateNumber": "Trailer Plate Number",
+        "trailerPlatePlaceholder": "e.g. TRL 8890",
+        "trailerRegExpiry": "Trailer Registration Expiry",
+        "mandatoryPhotosTitle": "Mandatory Vehicle Photos (6 Attachments)"
+      },
+      "attachments": {
+        "VEHICLE_FRONT": { "title": "Front" },
+        "VEHICLE_BACK": { "title": "Back" },
+        "VEHICLE_RIGHT": { "title": "Right Side" },
+        "VEHICLE_LEFT": { "title": "Left Side" },
+        "REG_CARD": { "title": "Registration" },
+        "VEHICLE_PLATE": { "title": "Plate" }
+      },
+      "submitVehicleButton": "Submit Vehicle for Verification",
+      "custodyCard": {
+        "title": "Assign Vehicle to Fleet Driver",
+        "subtitle": "Link verified vehicle with an affiliated company driver",
+        "vehicleLabel": "Selected Vehicle",
+        "driverLabel": "Affiliated Driver",
+        "noVehiclesOption": "No vehicles available yet",
+        "noDriversOption": "No affiliated drivers yet",
+        "compatibilityOk": "Driver license category matches vehicle ({{category}})",
+        "compatibilityMismatch": "Incompatible license category — required: {{category}}",
+        "startDateLabel": "Assignment Start Date",
+        "notesLabel": "Custody Terms & Notes",
+        "notesPlaceholder": "Acknowledgement of vehicle handover with operating cards",
+        "confirmButton": "Confirm Custody Assignment",
+        "activeListTitle": "Active Custody Assignments"
+      }
+    },
+    "DriversScreen": {
+      "title": "Affiliated Fleet Drivers",
+      "subtitle": "Manage verified fleet drivers linked via your unique company code",
+      "inviteTitle": "Invite Verified Fleet Driver",
+      "driverPhoneLabel": "Driver Mobile Number",
+      "driverNameLabel": "Driver Name",
+      "licenseCatLabel": "License Category",
+      "inviteButton": "Send Fleet Invitation",
+      "listTitle": "Affiliated Drivers List",
+      "emptyDrivers": "No affiliated drivers linked yet."
+    },
+    "ProfileDocumentsScreen": {
+      "title": "Profile & Documents",
+      "subtitle": "Manage and renew official documents independently without interrupting valid status",
+      "statuses": {
+        "NOT_SUBMITTED": "Not Submitted",
+        "UNDER_REVIEW": "Under Review",
+        "APPROVED": "Valid & Approved",
+        "REJECTED": "Rejected",
+        "EXPIRED": "Expiring Soon"
+      },
+      "vehiclesSummaryBadge": "{{valid}} valid • {{attention}} needs update",
+      "updateButton": "Update Document",
+      "cards": {
+        "repIdTitle": "Representative National ID",
+        "companyCrTitle": "Commercial Register & Tax Card",
+        "transportLicenseTitle": "Land Transport Practice License",
+        "vehiclesTitle": "Vehicle Registrations Record"
+      },
+      "labels": {
+        "repApprovedName": "Verified Representative",
+        "idNumber": "National ID",
+        "company": "Company",
+        "crNumber": "CR Number",
+        "licenseNumber": "License No.",
+        "expiryDate": "Expiry Date",
+        "totalFleet": "Total Fleet",
+        "fleetValue": "{{count}} verified vehicles",
+        "expiredReg": "Registration Needs Update",
+        "nearestExpiry": "Nearest Expiry"
+      },
+      "licenseRenewalModal": {
+        "title": "Update Land Transport Practice License",
+        "subtitle": "Renewing this license operates independently without suspending representative ID or CR",
+        "licenseNumberLabel": "Land Transport License Number",
+        "expiryLabel": "New Expiry Date",
+        "attachmentTitle": "New License Scan / Document",
+        "submitButton": "Submit License Renewal"
+      }
+    }
+  }
+}

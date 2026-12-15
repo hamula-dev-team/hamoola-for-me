@@ -1,0 +1,183 @@
+{
+  "brand": {
+    "name": "Hamoola",
+    "portalTitle": "Carrier Portal",
+    "topBarTitle": "Hamoola - Carrier Portal",
+    "pageTitle": "Hamoola — Transport Partner Portal"
+  },
+  "topBar": {
+    "aboutPlatform": "About Platform",
+    "supportHelp": "Support & Help",
+    "languageLabel": "English",
+    "switchLanguageAria": "Switch language to Arabic",
+    "switchToDarkAria": "Enable dark mode",
+    "switchToLightAria": "Enable light mode"
+  },
+  "nav": {
+    "home": "Dashboard",
+    "verification": "Company Verification",
+    "vehicles": "Fleet Vehicles",
+    "drivers": "Fleet Drivers",
+    "assignments": "Vehicle Custody",
+    "documents": "Company Documents",
+    "signOut": "Sign Out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "countries": {
+    "YE": "Yemen",
+    "SA": "Saudi Arabia",
+    "AE": "UAE",
+    "OM": "Oman"
+  },
+  "nationalities": {
+    "YE": "Yemen",
+    "SA": "Saudi Arabia",
+    "AE": "UAE",
+    "OM": "Oman",
+    "KW": "Kuwait",
+    "QA": "Qatar",
+    "BH": "Bahrain",
+    "EG": "Egypt",
+    "JO": "Jordan",
+    "LB": "Lebanon",
+    "SY": "Syria",
+    "IQ": "Iraq",
+    "PS": "Palestine",
+    "SD": "Sudan",
+    "LY": "Libya",
+    "TN": "Tunisia",
+    "DZ": "Algeria",
+    "MA": "Morocco",
+    "MR": "Mauritania",
+    "SO": "Somalia",
+    "DJ": "Djibouti",
+    "KM": "Comoros"
+  },
+  "unitTypes": {
+    "TRACTOR_WITH_TRAILER": "Tractor with Trailer",
+    "HEAVY_TRUCK": "Heavy Truck",
+    "DYNA": "Dyna",
+    "DUMP_TRUCK": "Dump Truck",
+    "REFRIGERATED_TRUCK": "Refrigerated Truck",
+    "TANKER_TRUCK": "Tanker Truck",
+    "TRACTOR": "Tractor",
+    "HEAVY_EQUIPMENT": "Heavy Equipment Carrier"
+  },
+  "bodyTypes": {
+    "FLATBED": "Open Flatbed",
+    "CLOSED_BOX": "Closed Box",
+    "OPEN_SIDES": "Open Sides",
+    "REFRIGERATED": "Refrigerated & Frozen",
+    "CONTAINER_CARRIER": "Container Carrier",
+    "DUMP": "Dump",
+    "TANKER": "Liquid Tanker",
+    "EQUIPMENT_CARRIER": "Heavy Equipment Carrier",
+    "OTHER": "Other Custom Body"
+  },
+  "licenseCategories": {
+    "HEAVY_TRANSPORT": "Heavy Transport",
+    "MEDIUM_TRANSPORT": "Medium Transport",
+    "PUBLIC_WORKS": "Public Works Equipment"
+  },
+  "actions": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "replace": "Replace",
+    "remove": "Delete",
+    "back": "Back",
+    "next": "Next"
+  },
+  "supportModal": {
+    "title": "Carrier & Fleet Operations Support",
+    "subtitle": "Our carrier onboarding team is available for verification and fleet guidance",
+    "hoursLabel": "Support Hours",
+    "hoursValue": "Sunday – Thursday, 8:00 AM – 6:00 PM",
+    "note": "Complete your unified representative and carrier verification, then manage vehicles and fleet drivers inside PartnerWeb."
+  },
+  "validation": {
+    "common": {
+      "required": "This field is required",
+      "nameTooShort": "Name must be at least 2 characters"
+    },
+    "phone": {
+      "required": "Please enter your mobile number",
+      "invalidYemen": "Enter a valid 9-digit Yemeni number starting with 70, 71, 73, 77, or 78",
+      "invalidNineDigits": "Enter a valid 9-digit mobile number",
+      "invalidOman": "Enter a valid 8-digit Omani mobile number"
+    },
+    "terms": {
+      "required": "You must accept the Carrier Account Terms & Conditions first"
+    },
+    "otp": {
+      "incomplete": "Please enter the complete 6-digit verification code"
+    },
+    "password": {
+      "required": "Please enter a password",
+      "tooShort": "Password must be at least 8 characters",
+      "lettersAndNumbers": "Password must contain both letters and numbers",
+      "confirmRequired": "Please confirm your password",
+      "mismatch": "Passwords do not match"
+    },
+    "identity": {
+      "nationalityRequired": "Please select nationality",
+      "idNumberRequired": "Please enter National ID number",
+      "idNumberFormat": "ID number may contain letters, digits, or hyphens only",
+      "issuingAuthorityRequired": "Please enter issuing authority",
+      "issueDateRequired": "Please select issue date",
+      "expiryDateRequired": "Please select expiry date",
+      "expiryBeforeIssue": "Expiry date must be after issue date",
+      "expiredDocument": "Expired National ID cannot be submitted",
+      "placeOfBirthRequired": "Please enter place of birth",
+      "birthDateRequired": "Please select date of birth",
+      "issueBeforeBirth": "Issue date must be after date of birth",
+      "idFrontRequired": "Please attach the front photo of the National ID",
+      "idBackRequired": "Please attach the back photo of the National ID",
+      "selfieRequired": "Please attach a selfie holding the National ID"
+    },
+    "company": {
+      "enterpriseNameRequired": "Please enter transport company commercial name",
+      "crNumberRequired": "Please enter Commercial Registration number",
+      "crExpiryRequired": "Please select Commercial Registration expiry date",
+      "crExpired": "Expired Commercial Registration cannot be submitted",
+      "licenseNumberRequired": "Please enter Land Transport License number",
+      "licenseExpiryRequired": "Please select Land Transport License expiry date",
+      "licenseExpired": "Expired Land Transport License cannot be submitted",
+      "crAttachmentRequired": "Please attach CR PDF or both Front and Back images",
+      "crBackRequired": "Please also upload the back page of Commercial Registration",
+      "crFrontRequired": "Please also upload the front page of Commercial Registration",
+      "taxCardRequired": "Please upload the Tax Card document",
+      "transportLicenseRequired": "Please upload the Land Transport License document"
+    },
+    "vehicle": {
+      "plateRequired": "Please enter vehicle plate number",
+      "maxLoadInvalid": "Max load in tons must be greater than zero",
+      "regExpiryRequired": "Please select registration expiry date",
+      "regExpired": "Expired registration card cannot be submitted",
+      "trailerPlateRequired": "Please enter trailer plate number",
+      "trailerExpiryRequired": "Please select trailer registration expiry date",
+      "trailerExpired": "Expired trailer registration cannot be submitted",
+      "photoRequired": "Please upload this mandatory photo before submitting"
+    },
+    "attachment": {
+      "invalidType": "Unsupported file type. Allowed formats: JPEG, PNG, WEBP, or PDF",
+      "tooLarge": "File size exceeds 15 MB maximum limit",
+      "emptyFile": "Selected file is empty"
+    }
+  },
+  "errors": {
+    "network": {
+      "offline": "Unable to reach the network. Please try again later.",
+      "timeout": "Connection timed out. Please try again."
+    },
+    "http": {
+      "unauthorized": "Invalid phone number or password.",
+      "forbidden": "This account is not authorized for the Carrier Portal.",
+      "notFound": "Requested record was not found.",
+      "conflict": "Mobile number is already registered in PartnerWeb.",
+      "serverError": "Unexpected server error occurred."
+    },
+    "unknown": "An unexpected error occurred."
+  }
+}

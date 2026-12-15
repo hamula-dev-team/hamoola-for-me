@@ -1,0 +1,196 @@
+{
+  "screens": {
+    "PartnerShell": {
+      "roleTitle": "مدير الأسطول",
+      "banners": {
+        "unverifiedText": "حساب منشأتك غير موثق بعد — أكمل بيانات المفوّض ومنشأة النقل لتفعيل الحساب",
+        "unverifiedAction": "إكمال التوثيق",
+        "pendingText": "طلب التوثيق الموحّد لشركة النقل قيد المراجعة لدى فريق حمولة",
+        "rejectedText": "تم رفض طلب التوثيق — {{reason}}",
+        "rejectedAction": "مراجعة وتحديث الطلب",
+        "verifiedText": "حساب شركة النقل موثق ومعتمد — يمكنك إدارة أسطولك واستقبال طلبات النقل",
+        "addVehicleCta": "+ إضافة مركبة",
+        "docsSummaryText": "حالة وثائق المنشأة والمفوّض: {{validCount}} وثائق سارية • {{warningCount}} وثيقة قاربت على الانتهاء",
+        "docsWarningPill": "وثيقة قاربت على الانتهاء"
+      }
+    },
+    "HomeScreen": {
+      "welcomeHeading": "مرحباً بك، {{name}}",
+      "defaultCompanyFallback": "شركة النقل",
+      "subtitle": "لوحة التحكم وإدارة أسطول النقل البري والخدمات اللوجستية",
+      "companyCodeLabel": "كود الشركة الفريد:",
+      "companyCodePending": "يُنشأ بعد الاعتماد",
+      "copySuccessToast": "تم نسخ كود الشركة بنجاح",
+      "kpis": {
+        "vehicles": "المركبات الموثقة",
+        "vehiclesSub": "مركبة نشطة ومطابقة",
+        "drivers": "السائقون المرتبطون",
+        "driversSub": "سائق معتمد بالمنصة",
+        "assignments": "العُهد النشطة",
+        "assignmentsSub": "عهد ومستندات مسندة",
+        "shipments": "طلبات النقل",
+        "shipmentsSub": "إجمالي طلبات النقل"
+      },
+      "fleetTable": {
+        "title": "حالة الأسطول النشط",
+        "filterButton": "تصفية",
+        "filterAll": "الكل",
+        "colVehiclePlate": "المركبة واللوحة",
+        "colUnitBody": "نوع الوحدة والهيكل",
+        "colAssignedDriver": "السائق المُسند",
+        "colStatus": "الحالة",
+        "unassigned": "غير مسندة",
+        "emptyRow": "لا توجد مركبات مضافة بعد؛ أضف أول مركبة من شاشة أسطول المركبات.",
+        "states": {
+          "IN_TRIP": "في رحلة",
+          "READY": "جاهزة"
+        }
+      }
+    },
+    "VerificationWizardScreen": {
+      "title": "معالج التوثيق الموحّد لشركة النقل",
+      "subtitle": "استكمل بيانات المفوّض ومنشأة النقل وترخيص مزاولة النقل البري في طلب واحد",
+      "steps": {
+        "step1": "هوية المفوّض",
+        "step2": "منشأة النقل والترخيص"
+      },
+      "alreadyVerifiedNote": "تم اعتماد التوثيق الأساسي مسبقاً؛ لتحديث وثيقة محددة انتقل إلى شاشة ملفي ووثائقي.",
+      "repNameCardTitle": "الاسم الرباعي للمفوّض",
+      "repIdCardTitle": "بيانات الهوية الوطنية للمفوّض",
+      "repDocsCardTitle": "مرفقات هوية المفوّض",
+      "companyCardTitle": "بيانات منشأة النقل",
+      "companyDocsCardTitle": "مرفقات المنشأة والترخيص",
+      "fields": {
+        "firstName": "الاسم الأول",
+        "secondName": "اسم الأب",
+        "thirdName": "اسم الجد",
+        "lastName": "اللقب",
+        "documentType": "نوع الوثيقة",
+        "documentTypeFixedValue": "الهوية الوطنية",
+        "nationality": "الجنسية",
+        "idNumber": "رقم الهوية",
+        "idNumberPlaceholder": "أدخل رقم الهوية الوطنية",
+        "issuingAuthority": "جهة الإصدار",
+        "issuingAuthorityPlaceholder": "مثال: الأحوال المدنية",
+        "issueDate": "تاريخ الإصدار",
+        "expiryDate": "تاريخ الانتهاء",
+        "placeOfBirth": "مكان الميلاد",
+        "placeOfBirthPlaceholder": "أدخل مدينة الميلاد",
+        "birthDate": "تاريخ الميلاد",
+        "enterpriseName": "الاسم التجاري",
+        "enterpriseNamePlaceholder": "مثال: شركة القافلة الذهبية للنقل",
+        "crNumber": "رقم السجل التجاري",
+        "crNumberPlaceholder": "1010582741",
+        "crExpiryDate": "تاريخ انتهاء السجل",
+        "transportLicenseNumber": "رقم ترخيص مزاولة النقل البري",
+        "transportLicensePlaceholder": "402918273",
+        "transportLicenseExpiry": "تاريخ انتهاء الترخيص"
+      },
+      "attachments": {
+        "ID_FRONT": { "title": "وجه الهوية", "hint": "" },
+        "ID_BACK": { "title": "ظهر الهوية", "hint": "" },
+        "SELFIE_WITH_ID": { "title": "سيلفي بالبطاقة", "hint": "" },
+        "CR_PDF": { "title": "السجل التجاري", "hint": "" },
+        "TAX_CARD": { "title": "البطاقة الضريبية", "hint": "" },
+        "TRANSPORT_LICENSE": { "title": "ترخيص النقل البري", "hint": "" }
+      },
+      "nextToCompanyButton": "متابعة إلى منشأة النقل والترخيص",
+      "backToIdentityButton": "الرجوع لهوية المفوّض",
+      "submitButton": "إرسال طلب التوثيق للمراجعة"
+    },
+    "VehiclesScreen": {
+      "workspaceTitle": "إدارة وتوثيق مركبات الأسطول وإسناد العُهد للسائقين التابعين",
+      "summaryBadge": "{{vehiclesCount}} مركبة موثقة • {{assignmentsCount}} عهدة نشطة",
+      "lockedNotice": "ملاحظة: يجب اعتماد توثيق منشأة النقل أولاً لإرسال طلبات المركبات والعُهد.",
+      "formTitle": "إضافة وتوثيق مركبة جديدة",
+      "formSubtitle": "أدخل بيانات المركبة لتقديم طلب التوثيق والاعتماد",
+      "fields": {
+        "unitType": "نوع وحدة النقل",
+        "bodyType": "نوع الهيكل",
+        "maxLoadTons": "الحمولة بالطن",
+        "plateNumber": "رقم اللوحة",
+        "platePlaceholder": "مثال: أ ب ج 1234",
+        "regExpiryDate": "انتهاء الاستمارة",
+        "trailerHeader": "بيانات المقطورة الإضافية (قاطرة مع مقطورة)",
+        "trailerPlateNumber": "رقم لوحة المقطورة",
+        "trailerPlatePlaceholder": "مثال: م ق ط 8890",
+        "trailerRegExpiry": "انتهاء استمارة المقطورة",
+        "mandatoryPhotosTitle": "صور المركبة الإلزامية (٦ مرفقات)"
+      },
+      "attachments": {
+        "VEHICLE_FRONT": { "title": "أمامية" },
+        "VEHICLE_BACK": { "title": "خلفية" },
+        "VEHICLE_RIGHT": { "title": "جانب أيمن" },
+        "VEHICLE_LEFT": { "title": "جانب أيسر" },
+        "REG_CARD": { "title": "الاستمارة" },
+        "VEHICLE_PLATE": { "title": "اللوحة" }
+      },
+      "submitVehicleButton": "إرسال المركبة للتوثيق",
+      "custodyCard": {
+        "title": "إسناد مركبة لسائق أسطول",
+        "subtitle": "ربط المركبة الموثقة بسائق من أسطول المنشأة",
+        "vehicleLabel": "المركبة المختارة للإسناد",
+        "driverLabel": "السائق التابع",
+        "noVehiclesOption": "لا توجد مركبات متاحة للإسناد بعد",
+        "noDriversOption": "لا يوجد سائقون مرتبطون بعد",
+        "compatibilityOk": "فئة رخصة السائق متوافقة مع المركبة ({{category}})",
+        "compatibilityMismatch": "فئة رخصة السائق غير متوافقة — يُشترط: {{category}}",
+        "startDateLabel": "تاريخ بدء الإسناد",
+        "notesLabel": "ملاحظات وشروط العُهدة",
+        "notesPlaceholder": "تعهد باستلام المركبة بكافة ملحقاتها وبطاقة التشغيل",
+        "confirmButton": "تأكيد إسناد العُهدة",
+        "activeListTitle": "العُهد النشطة حالياً"
+      }
+    },
+    "DriversScreen": {
+      "title": "السائقون التابعون للشركة",
+      "subtitle": "إدارة ارتباط سائقي الأسطول المعتمدين بكود الشركة الفريد",
+      "inviteTitle": "دعوة سائق أسطول موثّق",
+      "driverPhoneLabel": "رقم جوال السائق",
+      "driverNameLabel": "اسم السائق التابع",
+      "licenseCatLabel": "فئة الرخصة",
+      "inviteButton": "إرسال دعوة الانضمام للأسطول",
+      "listTitle": "قائمة السائقين المرتبطين",
+      "emptyDrivers": "لم تتم إضافة أو ربط سائقين بعد."
+    },
+    "ProfileDocumentsScreen": {
+      "title": "ملفي ووثائقي",
+      "subtitle": "إدارة وتحديث الوثائق الرسمية بشكل مستقل دون التأثير على صلاحية الحساب",
+      "statuses": {
+        "NOT_SUBMITTED": "لم تُرفع بعد",
+        "UNDER_REVIEW": "قيد المراجعة",
+        "APPROVED": "سارية ومعتمدة",
+        "REJECTED": "مرفوضة",
+        "EXPIRED": "قارب على الانتهاء"
+      },
+      "vehiclesSummaryBadge": "{{valid}} سارية • {{attention}} بحاجة للتحديث",
+      "updateButton": "تحديث الوثيقة",
+      "cards": {
+        "repIdTitle": "هوية المفوّض الوطنية",
+        "companyCrTitle": "السجل التجاري والضريبة",
+        "transportLicenseTitle": "ترخيص مزاولة النقل البري",
+        "vehiclesTitle": "سجل وثائق المركبات"
+      },
+      "labels": {
+        "repApprovedName": "المفوّض المعتمد",
+        "idNumber": "رقم الهوية",
+        "company": "المنشأة",
+        "crNumber": "رقم السجل",
+        "licenseNumber": "رقم الترخيص",
+        "expiryDate": "تاريخ الانتهاء",
+        "totalFleet": "إجمالي الأسطول",
+        "fleetValue": "{{count}} مركبة موثقة",
+        "expiredReg": "استمارة تحتاج تحديث",
+        "nearestExpiry": "أقرب انتهاء"
+      },
+      "licenseRenewalModal": {
+        "title": "تحديث ترخيص مزاولة النقل البري",
+        "subtitle": "تجديد الترخيص مستقل تماماً ولا يوقف صلاحية هوية المفوّض أو السجل التجاري",
+        "licenseNumberLabel": "رقم ترخيص النقل البري",
+        "expiryLabel": "تاريخ الانتهاء الجديد",
+        "attachmentTitle": "ملف أو صورة الترخيص الجديد",
+        "submitButton": "إرسال تحديث الترخيص"
+      }
+    }
+  }
+}
