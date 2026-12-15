@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../../../shared/components/LanguageSwitcherPill.tsx';
 import {
@@ -13,6 +14,7 @@ import {
 export function AdminLoginPage() {
   const { t } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
+  const { loginStaffByEmail } = useAdminStore();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +46,8 @@ export function AdminLoginPage() {
     }
 
     setActiveError(null);
-    navigate('/verification-queue');
+    loginStaffByEmail(email);
+    navigate('/dashboard');
   };
 
   const emailHasError = activeError?.field === 'email';

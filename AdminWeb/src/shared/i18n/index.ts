@@ -1,8 +1,10 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import arAdmin from './locales/ar/admin.json';
 import arAuth from './locales/ar/auth.json';
 import arCommon from './locales/ar/common.json';
+import enAdmin from './locales/en/admin.json';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
 
@@ -20,16 +22,18 @@ void i18n.use(initReactI18next).init({
     ar: {
       common: arCommon,
       auth: arAuth,
+      admin: arAdmin,
     },
     en: {
       common: enCommon,
       auth: enAuth,
+      admin: enAdmin,
     },
   },
   lng: 'ar',
   fallbackLng: 'ar',
   defaultNS: 'common',
-  ns: ['common', 'auth'],
+  ns: ['common', 'auth', 'admin'],
   interpolation: {
     escapeValue: false,
   },
