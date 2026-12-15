@@ -1,0 +1,16 @@
+{
+  "Identity": {
+    "Portals": {
+      "List": {
+        "Success": "Available portals loaded successfully."
+      }
+    },
+    "Terms": {
+      "GetActive": {
+        "Success": "Active terms and conditions loaded successfully.",
+        "InvalidRole": "The requested target role is invalid (allowed: SHIPPER, DRIVER, PARTNER).",
+        "NotFound": "No active terms and conditions version was found for this role."
+      }
+    }
+  }
+}

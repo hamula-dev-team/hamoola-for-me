@@ -4,15 +4,30 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="libphonenumber-csharp" Version="9.0.43" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Modules\Catalog\Hamoola.Modules.Catalog\Hamoola.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Hamoola.Modules.Identity\Hamoola.Modules.Identity.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hamoola.ArchitectureTests" />
   </ItemGroup>
 
 </Project>

@@ -1,3 +1,9 @@
 <Solution>
+  <Project Path="BuildingBlocks/Hamoola.BuildingBlocks/Hamoola.BuildingBlocks.csproj" />
+  <Project Path="Modules/Catalog/Hamoola.Modules.Catalog/Hamoola.Modules.Catalog.csproj" />
+  <Project Path="Modules/Identity/Hamoola.Modules.Identity/Hamoola.Modules.Identity.csproj" />
   <Project Path="Hamoola.API/Hamoola.API.csproj" />
+  <Project Path="tests/Hamoola.ArchitectureTests/Hamoola.ArchitectureTests.csproj" />
+  <Project Path="tests/Hamoola.UnitTests/Hamoola.UnitTests.csproj" />
+  <Project Path="tests/Hamoola.IntegrationTests/Hamoola.IntegrationTests.csproj" />
 </Solution>

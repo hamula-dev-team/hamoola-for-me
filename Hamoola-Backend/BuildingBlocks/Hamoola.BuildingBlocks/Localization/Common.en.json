@@ -1,0 +1,11 @@
+{
+  "Common": {
+    "Success": "Operation completed successfully.",
+    "ValidationFailed": "The request failed validation.",
+    "Unauthorized": "Authentication is required to access this resource.",
+    "Forbidden": "You do not have permission to perform this action.",
+    "NotFound": "The requested resource was not found.",
+    "Conflict": "The request conflicts with the current resource state.",
+    "UnexpectedError": "An unexpected error occurred. Please try again later."
+  }
+}
