@@ -24,21 +24,21 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px] dark:bg-black/65"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-6 text-start shadow-2xl"
+        className="w-full max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-6 text-start shadow-2xl dark:border-[#293548] dark:bg-[#131C31]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-[#293548]">
           <div>
-            <h2 className="text-[17px] font-bold text-[#0F172A]">
+            <h2 className="text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {t('screens.TermsModal.title')}
             </h2>
-            <p className="mt-0.5 text-[12px] font-semibold text-[#64748B]">
+            <p className="mt-0.5 text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               {t('screens.TermsModal.version')}
             </p>
           </div>
@@ -46,13 +46,13 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
             type="button"
             onClick={onClose}
             aria-label={t('actions.close', { ns: 'common' })}
-            className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100"
+            className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#1E293B]"
           >
             <AppIcon name="close" size="sm" />
           </button>
         </div>
 
-        <p className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[14px] leading-relaxed text-[#0F172A]">
+        <p className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[14px] leading-relaxed text-[#0F172A] dark:border-[#293548] dark:bg-[#1E293B] dark:text-[#E2E8F0]">
           {t('screens.TermsModal.body')}
         </p>
 
@@ -60,7 +60,7 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-slate-50"
+            className="cursor-pointer rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-slate-50 dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] dark:hover:bg-[#293548]"
           >
             {t('actions.cancel', { ns: 'common' })}
           </button>
@@ -70,7 +70,7 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
               onAccept();
               onClose();
             }}
-            className="cursor-pointer rounded-xl bg-[#0F4C81] px-5 py-2 text-[13px] font-bold text-white hover:bg-[#0B3B64]"
+            className="cursor-pointer rounded-xl bg-[#0F4C81] px-5 py-2 text-[13px] font-bold text-white hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
           >
             {t('screens.TermsModal.acceptButton')}
           </button>

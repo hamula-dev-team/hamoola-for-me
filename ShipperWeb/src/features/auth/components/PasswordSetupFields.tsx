@@ -31,10 +31,10 @@ export function PasswordSetupFields({
   const strengthLabelKey = `screens.RegisterScreen.step3.strengthLevels.${rules.strength}`;
   const strengthTextColor =
     rules.strength === 'strong'
-      ? 'text-[#15803D]'
+      ? 'text-[#15803D] dark:text-[#4ADE80]'
       : rules.strength === 'medium'
-        ? 'text-[#B45309]'
-        : 'text-[#64748B]';
+        ? 'text-[#B45309] dark:text-[#FBBF24]'
+        : 'text-[#64748B] dark:text-[#94A3B8]';
 
   const filledSegments =
     password.length === 0
@@ -73,19 +73,23 @@ export function PasswordSetupFields({
       <div data-field-id="password" className="space-y-1.5 text-start">
         <label
           htmlFor="password"
-          className="block text-[13px] font-bold text-[#0F172A]"
+          className="block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
         >
           {t('screens.RegisterScreen.step3.passwordLabel')}
         </label>
         <div
           className={[
-            'flex items-center rounded-xl border bg-white px-3 transition-colors',
+            'flex items-center rounded-xl border bg-white px-3 transition-colors dark:bg-[#1E293B]',
             passwordErrorText
-              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
-              : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15',
+              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
+              : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
           ].join(' ')}
         >
-          <AppIcon name="lock" size="sm" className="shrink-0 text-[#64748B]" />
+          <AppIcon
+            name="lock"
+            size="sm"
+            className="shrink-0 text-[#64748B] dark:text-[#94A3B8]"
+          />
           <input
             id="password"
             type={showPassword ? 'text' : 'password'}
@@ -96,7 +100,7 @@ export function PasswordSetupFields({
               onChangePassword(e.target.value);
             }}
             placeholder={t('screens.RegisterScreen.step3.passwordPlaceholder')}
-            className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+            className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
           />
           <button
             type="button"
@@ -106,13 +110,16 @@ export function PasswordSetupFields({
                 ? 'screens.LoginScreen.hidePasswordAria'
                 : 'screens.LoginScreen.showPasswordAria',
             )}
-            className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100"
+            className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#293548]"
           >
             <AppIcon name={showPassword ? 'eyeOff' : 'eye'} size="sm" />
           </button>
         </div>
         {passwordErrorText && (
-          <p role="alert" className="text-[12px] font-semibold text-[#DC2626]">
+          <p
+            role="alert"
+            className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
+          >
             {passwordErrorText}
           </p>
         )}
@@ -122,19 +129,23 @@ export function PasswordSetupFields({
       <div data-field-id="confirmPassword" className="space-y-1.5 text-start">
         <label
           htmlFor="confirmPassword"
-          className="block text-[13px] font-bold text-[#0F172A]"
+          className="block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
         >
           {t('screens.RegisterScreen.step3.confirmPasswordLabel')}
         </label>
         <div
           className={[
-            'flex items-center rounded-xl border bg-white px-3 transition-colors',
+            'flex items-center rounded-xl border bg-white px-3 transition-colors dark:bg-[#1E293B]',
             confirmErrorText
-              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
-              : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15',
+              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
+              : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
           ].join(' ')}
         >
-          <AppIcon name="lock" size="sm" className="shrink-0 text-[#64748B]" />
+          <AppIcon
+            name="lock"
+            size="sm"
+            className="shrink-0 text-[#64748B] dark:text-[#94A3B8]"
+          />
           <input
             id="confirmPassword"
             type={showConfirm ? 'text' : 'password'}
@@ -147,7 +158,7 @@ export function PasswordSetupFields({
             placeholder={t(
               'screens.RegisterScreen.step3.confirmPasswordPlaceholder',
             )}
-            className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+            className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
           />
           <button
             type="button"
@@ -157,13 +168,16 @@ export function PasswordSetupFields({
                 ? 'screens.LoginScreen.hidePasswordAria'
                 : 'screens.LoginScreen.showPasswordAria',
             )}
-            className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100"
+            className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#293548]"
           >
             <AppIcon name={showConfirm ? 'eyeOff' : 'eye'} size="sm" />
           </button>
         </div>
         {confirmErrorText && (
-          <p role="alert" className="text-[12px] font-semibold text-[#DC2626]">
+          <p
+            role="alert"
+            className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
+          >
             {confirmErrorText}
           </p>
         )}
@@ -178,12 +192,14 @@ export function PasswordSetupFields({
                 key={segment}
                 className={[
                   'h-1.5 flex-1 rounded-full transition-colors',
-                  segment <= filledSegments ? activeBarColor : 'bg-[#E2E8F0]',
+                  segment <= filledSegments
+                    ? activeBarColor
+                    : 'bg-[#E2E8F0] dark:bg-[#293548]',
                 ].join(' ')}
               />
             ))}
           </div>
-          <p className="text-[12px] font-bold text-[#475569]">
+          <p className="text-[12px] font-bold text-[#475569] dark:text-[#CBD5E1]">
             {t('screens.RegisterScreen.step3.strengthPrefix')}{' '}
             <span className={strengthTextColor}>{t(strengthLabelKey)}</span>
           </p>
@@ -195,13 +211,19 @@ export function PasswordSetupFields({
               key={item.label}
               className={[
                 'flex items-center gap-2 text-[12px] font-semibold transition-colors',
-                item.passed ? 'text-[#15803D]' : 'text-[#64748B]',
+                item.passed
+                  ? 'text-[#15803D] dark:text-[#4ADE80]'
+                  : 'text-[#64748B] dark:text-[#94A3B8]',
               ].join(' ')}
             >
               <AppIcon
                 name="check"
                 size="xs"
-                className={item.passed ? 'text-[#15803D]' : 'text-[#94A3B8]'}
+                className={
+                  item.passed
+                    ? 'text-[#15803D] dark:text-[#4ADE80]'
+                    : 'text-[#94A3B8] dark:text-[#64748B]'
+                }
               />
               <span>{item.label}</span>
             </li>

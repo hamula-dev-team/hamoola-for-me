@@ -113,10 +113,10 @@ export function ForgotPasswordPage() {
         {step === 1 && (
           <form onSubmit={handlePhoneSubmit} noValidate className="space-y-5">
             <header className="space-y-1.5 text-start">
-              <h1 className="text-[22px] font-bold text-[#0F172A]">
+              <h1 className="text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {t('screens.ForgotPasswordScreen.phoneStepTitle')}
               </h1>
-              <p className="text-[14px] text-[#64748B]">
+              <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.ForgotPasswordScreen.phoneStepSubtitle')}
               </p>
             </header>
@@ -146,7 +146,7 @@ export function ForgotPasswordPage() {
 
             <button
               type="submit"
-              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
             >
               <span>{t('screens.ForgotPasswordScreen.sendCodeButton')}</span>
               <AppIcon
@@ -161,18 +161,18 @@ export function ForgotPasswordPage() {
         {step === 2 && (
           <form onSubmit={handleOtpSubmit} noValidate className="space-y-5">
             <header className="space-y-1.5 text-center">
-              <h1 className="text-[22px] font-bold text-[#0F172A]">
+              <h1 className="text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {t('screens.ForgotPasswordScreen.otpTitle')}
               </h1>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.ForgotPasswordScreen.otpSubtitle')}
               </p>
             </header>
 
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 dark:border-[#1E40AF] dark:bg-[#172554]/50">
               <span
                 dir="ltr"
-                className="text-[15px] font-bold tracking-wide text-[#0F172A] tabular-nums"
+                className="text-[15px] font-bold tracking-wide text-[#0F172A] tabular-nums dark:text-[#F1F5F9]"
               >
                 {formatPhoneDisplay(selectedCountry.dialCode, phoneNumber)}
               </span>
@@ -182,7 +182,7 @@ export function ForgotPasswordPage() {
                   clearError();
                   setStep(1);
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-[#0F4C81] hover:bg-white/70"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-[#0F4C81] hover:bg-white/70 dark:text-[#60A5FA] dark:hover:bg-[#1E293B]"
               >
                 <AppIcon name="pencil" size="xs" />
                 <span>{t('screens.RegisterScreen.step2.editPhoneButton')}</span>
@@ -199,14 +199,14 @@ export function ForgotPasswordPage() {
               {activeError?.field === 'otp' && (
                 <p
                   role="alert"
-                  className="text-[12px] font-semibold text-[#DC2626]"
+                  className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
                 >
                   {t(activeError.messageKey, { ns: 'common' })}
                 </p>
               )}
             </div>
 
-            <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#64748B]">
+            <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               <AppIcon name="clock" size="xs" />
               {secondsLeft > 0 ? (
                 <span className="tabular-nums">
@@ -222,7 +222,7 @@ export function ForgotPasswordPage() {
                     setOtpDigits(['', '', '', '', '', '']);
                     setSecondsLeft(RESEND_SECONDS);
                   }}
-                  className="cursor-pointer font-bold text-[#0F4C81] hover:underline"
+                  className="cursor-pointer font-bold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
                 >
                   {t('screens.RegisterScreen.step2.resendAction')}
                 </button>
@@ -231,7 +231,7 @@ export function ForgotPasswordPage() {
 
             <button
               type="submit"
-              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
             >
               <span>{t('screens.RegisterScreen.step2.submitButton')}</span>
               <AppIcon
@@ -246,10 +246,10 @@ export function ForgotPasswordPage() {
         {step === 3 && (
           <form onSubmit={handleResetSubmit} noValidate className="space-y-5">
             <header className="space-y-1.5 text-center">
-              <h1 className="text-[22px] font-bold text-[#0F172A]">
+              <h1 className="text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {t('screens.ForgotPasswordScreen.resetPasswordTitle')}
               </h1>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.ForgotPasswordScreen.resetPasswordSubtitle')}
               </p>
             </header>
@@ -274,7 +274,7 @@ export function ForgotPasswordPage() {
 
             <button
               type="submit"
-              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
             >
               <span>
                 {t('screens.ForgotPasswordScreen.saveNewPasswordButton')}
@@ -289,7 +289,10 @@ export function ForgotPasswordPage() {
         )}
 
         <p className="text-center text-[13px] font-semibold">
-          <Link to="/login" className="font-bold text-[#0F4C81] hover:underline">
+          <Link
+            to="/login"
+            className="font-bold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
+          >
             {t('screens.ForgotPasswordScreen.backToLogin')}
           </Link>
         </p>

@@ -32,7 +32,9 @@ export type AppIconName =
   | 'close'
   | 'menu'
   | 'helpCircle'
-  | 'userCircle';
+  | 'userCircle'
+  | 'sun'
+  | 'moon';
 
 const SIZE_MAP: Record<AppIconSize, number> = {
   xs: 14,
@@ -351,6 +353,17 @@ export function AppIcon({
           <circle cx="12" cy="9.5" r="2.8" />
           <path d="M7.5 18.2c1-2.1 2.7-3.2 4.5-3.2s3.5 1.1 4.5 3.2" />
         </>
+      )}
+
+      {name === 'sun' && (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+        </>
+      )}
+
+      {name === 'moon' && (
+        <path d="M20.2 14.4A8.2 8.2 0 0 1 9.6 3.8a8.4 8.4 0 1 0 10.6 10.6Z" />
       )}
     </svg>
   );

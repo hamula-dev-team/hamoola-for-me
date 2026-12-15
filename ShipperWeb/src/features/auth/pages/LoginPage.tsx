@@ -66,16 +66,16 @@ export function LoginPage() {
     <AuthSplitShell>
       <div className="space-y-6">
         <header className="space-y-1.5 text-start">
-          <h1 className="text-[24px] font-bold text-[#0F172A]">
+          <h1 className="text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
             {t('screens.LoginScreen.title')}
           </h1>
-          <p className="text-[14px] text-[#64748B]">
+          <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
             {t('screens.LoginScreen.subtitle')}
           </p>
         </header>
 
         {resetSuccess && (
-          <div className="flex items-center gap-2 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-3.5 py-2.5 text-[13px] font-bold text-[#15803D]">
+          <div className="flex items-center gap-2 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-3.5 py-2.5 text-[13px] font-bold text-[#15803D] dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#86EFAC]">
             <AppIcon name="checkCircle" size="sm" className="shrink-0" />
             <span>{t('screens.ForgotPasswordScreen.resetSuccessBanner')}</span>
           </div>
@@ -108,19 +108,23 @@ export function LoginPage() {
           <div data-field-id="password" className="space-y-1.5 text-start">
             <label
               htmlFor="login-password"
-              className="block text-[13px] font-bold text-[#0F172A]"
+              className="block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
             >
               {t('screens.LoginScreen.passwordLabel')}
             </label>
             <div
               className={[
-                'flex items-center rounded-xl border bg-white px-3 transition-colors',
+                'flex items-center rounded-xl border bg-white px-3 transition-colors dark:bg-[#1E293B]',
                 activeError?.field === 'password'
-                  ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
-                  : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15',
+                  ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
+                  : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
               ].join(' ')}
             >
-              <AppIcon name="lock" size="sm" className="shrink-0 text-[#64748B]" />
+              <AppIcon
+                name="lock"
+                size="sm"
+                className="shrink-0 text-[#64748B] dark:text-[#94A3B8]"
+              />
               <input
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
@@ -131,7 +135,7 @@ export function LoginPage() {
                   setPassword(e.target.value);
                 }}
                 placeholder={t('screens.LoginScreen.passwordPlaceholder')}
-                className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
               />
               <button
                 type="button"
@@ -141,14 +145,17 @@ export function LoginPage() {
                     ? 'screens.LoginScreen.hidePasswordAria'
                     : 'screens.LoginScreen.showPasswordAria',
                 )}
-                className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100"
+                className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#293548]"
               >
                 <AppIcon name={showPassword ? 'eyeOff' : 'eye'} size="sm" />
               </button>
             </div>
 
             {activeError?.field === 'password' && (
-              <p role="alert" className="text-[12px] font-semibold text-[#DC2626]">
+              <p
+                role="alert"
+                className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
+              >
                 {t(activeError.messageKey, { ns: 'common' })}
               </p>
             )}
@@ -156,7 +163,7 @@ export function LoginPage() {
             <div className="flex justify-end pt-0.5">
               <Link
                 to="/forgot-password"
-                className="text-[13px] font-semibold text-[#0F4C81] hover:underline"
+                className="text-[13px] font-semibold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
               >
                 {t('screens.LoginScreen.forgotPasswordLink')}
               </Link>
@@ -165,7 +172,7 @@ export function LoginPage() {
 
           <button
             type="submit"
-            className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+            className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
           >
             <span>{t('screens.LoginScreen.submitButton')}</span>
             <AppIcon
@@ -176,11 +183,11 @@ export function LoginPage() {
           </button>
         </form>
 
-        <p className="text-center text-[13px] font-semibold text-[#64748B]">
+        <p className="text-center text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
           {t('screens.LoginScreen.noAccountPrefix')}{' '}
           <Link
             to="/register"
-            className="font-bold text-[#0F4C81] hover:underline"
+            className="font-bold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
           >
             {t('screens.LoginScreen.createAccountLink')}
           </Link>

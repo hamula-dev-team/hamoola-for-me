@@ -29,10 +29,10 @@ export function AuthStepProgress({ currentStep }: AuthStepProgressProps) {
                   className={[
                     'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold tabular-nums',
                     isCompleted
-                      ? 'bg-[#DCFCE7] text-[#15803D]'
+                      ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D]/60 dark:text-[#86EFAC]'
                       : isActive
-                        ? 'bg-[#0F4C81] text-white'
-                        : 'border border-[#CBD5E1] bg-white text-[#64748B]',
+                        ? 'bg-[#0F4C81] text-white dark:bg-[#1D4ED8]'
+                        : 'border border-[#CBD5E1] bg-white text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]',
                   ].join(' ')}
                 >
                   {isCompleted ? (
@@ -45,10 +45,10 @@ export function AuthStepProgress({ currentStep }: AuthStepProgressProps) {
                   className={[
                     'text-[12px] sm:text-[12.5px]',
                     isActive
-                      ? 'font-bold text-[#0F172A]'
+                      ? 'font-bold text-[#0F172A] dark:text-[#F1F5F9]'
                       : isCompleted
-                        ? 'font-semibold text-[#15803D]'
-                        : 'font-medium text-[#64748B]',
+                        ? 'font-semibold text-[#15803D] dark:text-[#86EFAC]'
+                        : 'font-medium text-[#64748B] dark:text-[#94A3B8]',
                   ].join(' ')}
                 >
                   {step.label}
@@ -58,7 +58,9 @@ export function AuthStepProgress({ currentStep }: AuthStepProgressProps) {
                 <li
                   aria-hidden="true"
                   className={`h-[1.5px] flex-1 ${
-                    currentStep > step.num ? 'bg-[#15803D]/40' : 'bg-[#E2E8F0]'
+                    currentStep > step.num
+                      ? 'bg-[#15803D]/40 dark:bg-[#4ADE80]/40'
+                      : 'bg-[#E2E8F0] dark:bg-[#293548]'
                   }`}
                 />
               )}

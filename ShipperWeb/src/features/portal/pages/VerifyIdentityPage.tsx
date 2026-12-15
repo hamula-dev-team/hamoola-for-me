@@ -212,24 +212,24 @@ export function VerifyIdentityPage() {
       <div data-field-id={field} className="space-y-1.5 text-start">
         <label
           htmlFor={`vid-${field}`}
-          className="block text-[12px] font-bold text-[#475569]"
+          className="block text-[12px] font-bold text-[#475569] dark:text-[#CBD5E1]"
         >
           {label}
         </label>
         <div
           className={[
-            'flex items-center rounded-xl border bg-white px-3 transition-colors',
+            'flex items-center rounded-xl border bg-white px-3 transition-colors dark:bg-[#1E293B]',
             isErr
-              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
-              : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15',
-            isLocked ? 'bg-slate-50 opacity-85' : '',
+              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
+              : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
+            isLocked ? 'bg-slate-50 opacity-85 dark:bg-[#0F172A]' : '',
           ].join(' ')}
         >
           {options?.withPencil && !isLocked && (
             <AppIcon
               name="pencil"
               size="xs"
-              className="me-2 shrink-0 text-[#94A3B8]"
+              className="me-2 shrink-0 text-[#94A3B8] dark:text-[#64748B]"
             />
           )}
           <input
@@ -244,13 +244,16 @@ export function VerifyIdentityPage() {
             }}
             placeholder={options?.placeholder}
             className={[
-              'h-11 w-full bg-transparent text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none',
+              'h-11 w-full bg-transparent text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]',
               options?.tabular ? 'tabular-nums' : '',
             ].join(' ')}
           />
         </div>
         {isErr && (
-          <p role="alert" className="text-[12px] font-semibold text-[#DC2626]">
+          <p
+            role="alert"
+            className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
+          >
             {t(activeError.messageKey, { ns: 'common' })}
           </p>
         )}
@@ -263,25 +266,28 @@ export function VerifyIdentityPage() {
       <div className="space-y-6 text-start">
         {/* Breadcrumb & Header */}
         <header className="space-y-1.5">
-          <p className="text-[13px] font-semibold text-[#64748B]">
-            <Link to="/profile/documents" className="hover:text-[#0F4C81]">
+          <p className="text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+            <Link
+              to="/profile/documents"
+              className="hover:text-[#0F4C81] dark:hover:text-[#60A5FA]"
+            >
               {t('screens.VerifyIdentityScreen.breadcrumbParent')}
             </Link>{' '}
             /{' '}
-            <span className="text-[#0F172A]">
+            <span className="text-[#0F172A] dark:text-[#F1F5F9]">
               {t('screens.VerifyIdentityScreen.title')}
             </span>
           </p>
-          <h1 className="text-[24px] font-bold text-[#0F172A]">
+          <h1 className="text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
             {t('screens.VerifyIdentityScreen.heading')}
           </h1>
-          <p className="text-[14px] text-[#64748B]">
+          <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
             {t('screens.VerifyIdentityScreen.subtitle')}
           </p>
         </header>
 
         {isLocked && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-4 py-3 text-[13px] font-bold text-[#15803D]">
+          <div className="flex items-center gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-4 py-3 text-[13px] font-bold text-[#15803D] dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#86EFAC]">
             <AppIcon name="shieldCheck" size="md" className="shrink-0" />
             <span>{t('screens.VerifyIdentityScreen.alreadyVerifiedNote')}</span>
           </div>
@@ -289,8 +295,8 @@ export function VerifyIdentityPage() {
 
         <form onSubmit={handleSubmit} noValidate className="space-y-5">
           {/* Card 1: Four-Part Name */}
-          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs">
-            <h2 className="mb-4 text-[16px] font-bold text-[#0F172A]">
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
+            <h2 className="mb-4 text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {t('screens.VerifyIdentityScreen.cards.fullNameTitle')}
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -326,17 +332,17 @@ export function VerifyIdentityPage() {
           </section>
 
           {/* Card 2: National ID Card Details */}
-          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs">
-            <h2 className="mb-4 text-[16px] font-bold text-[#0F172A]">
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
+            <h2 className="mb-4 text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {t('screens.VerifyIdentityScreen.cards.idDetailsTitle')}
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Fixed Document Type */}
               <div className="space-y-1.5 text-start">
-                <label className="block text-[12px] font-bold text-[#475569]">
+                <label className="block text-[12px] font-bold text-[#475569] dark:text-[#CBD5E1]">
                   {t('screens.VerifyIdentityScreen.fields.documentType')}
                 </label>
-                <div className="flex h-11 items-center rounded-xl border border-[#CBD5E1] bg-slate-50 px-3 text-[14px] font-bold text-[#0F172A]">
+                <div className="flex h-11 items-center rounded-xl border border-[#CBD5E1] bg-slate-50 px-3 text-[14px] font-bold text-[#0F172A] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9]">
                   {t(
                     'screens.VerifyIdentityScreen.fields.documentTypeFixedValue',
                   )}
@@ -347,7 +353,7 @@ export function VerifyIdentityPage() {
               <div data-field-id="nationalityCode" className="space-y-1.5">
                 <label
                   htmlFor="vid-nationality"
-                  className="block text-[12px] font-bold text-[#475569]"
+                  className="block text-[12px] font-bold text-[#475569] dark:text-[#CBD5E1]"
                 >
                   {t('screens.VerifyIdentityScreen.fields.nationality')}
                 </label>
@@ -361,10 +367,10 @@ export function VerifyIdentityPage() {
                     setNationalityCode(e.target.value);
                   }}
                   className={[
-                    'h-11 w-full rounded-xl border bg-white px-3 text-[14px] font-semibold text-[#0F172A] focus:outline-none',
+                    'h-11 w-full rounded-xl border bg-white px-3 text-[14px] font-semibold text-[#0F172A] focus:outline-none dark:bg-[#1E293B] dark:text-[#F1F5F9]',
                     activeError?.field === 'nationalityCode'
-                      ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
-                      : 'border-[#CBD5E1] focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/15',
+                      ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
+                      : 'border-[#CBD5E1] focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus:border-[#60A5FA]',
                   ].join(' ')}
                 >
                   {ARAB_NATIONALITY_CODES.map((code) => (
@@ -376,7 +382,7 @@ export function VerifyIdentityPage() {
                 {activeError?.field === 'nationalityCode' && (
                   <p
                     role="alert"
-                    className="text-[12px] font-semibold text-[#DC2626]"
+                    className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
                   >
                     {t(activeError.messageKey, { ns: 'common' })}
                   </p>
@@ -442,8 +448,8 @@ export function VerifyIdentityPage() {
           </section>
 
           {/* Card 3: Attachments */}
-          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs">
-            <h2 className="mb-4 text-[16px] font-bold text-[#0F172A]">
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
+            <h2 className="mb-4 text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {t('screens.VerifyIdentityScreen.cards.attachmentsTitle')}
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -518,7 +524,7 @@ export function VerifyIdentityPage() {
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="cursor-pointer rounded-xl bg-[#0F4C81] px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+                className="cursor-pointer rounded-xl bg-[#0F4C81] px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
               >
                 {t('screens.VerifyIdentityScreen.submitButton')}
               </button>

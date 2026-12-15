@@ -9,7 +9,9 @@
     "aboutPlatform": "عن المنصة",
     "supportHelp": "الدعم والمساعدة",
     "languageLabel": "عربي",
-    "switchLanguageAria": "تغيير اللغة إلى الإنجليزية"
+    "switchLanguageAria": "تغيير اللغة إلى الإنجليزية",
+    "switchToDarkAria": "تفعيل الوضع الليلي",
+    "switchToLightAria": "تفعيل الوضع النهاري"
   },
   "nav": {
     "dashboard": "الرئيسية",

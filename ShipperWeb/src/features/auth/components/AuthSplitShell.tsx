@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ThemeToggleIconButton } from '../../../shared/components/ThemeToggleIconButton.tsx';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { getMainWebUrl } from '../../../shared/config/portalConfig.ts';
 
@@ -26,26 +27,26 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] dark:bg-[#0B1120]">
       {/* Minimal Top Utility Bar (Full Width) */}
-      <header className="w-full border-b border-[#E2E8F0] bg-white">
+      <header className="w-full border-b border-[#E2E8F0] bg-white dark:border-[#293548] dark:bg-[#111827]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <AppIcon
               name="shipperCubeBrand"
               customSize={30}
-              color="#0F4C81"
+              className="text-[#0F4C81] dark:text-[#60A5FA]"
             />
-            <span className="text-[15.5px] font-bold text-[#0F172A]">
+            <span className="text-[15.5px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {t('brand.topBarTitle', { ns: 'common' })}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[13px] font-semibold text-[#475569]">
+          <div className="flex flex-wrap items-center gap-3 text-[13px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
             {mainWebUrl && (
               <a
                 href={mainWebUrl}
-                className="transition-colors hover:text-[#0F4C81]"
+                className="transition-colors hover:text-[#0F4C81] dark:hover:text-[#60A5FA]"
               >
                 {t('topBar.aboutPlatform', { ns: 'common' })}
               </a>
@@ -53,7 +54,7 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
             <button
               type="button"
               onClick={() => setSupportOpen(true)}
-              className="cursor-pointer transition-colors hover:text-[#0F4C81]"
+              className="cursor-pointer transition-colors hover:text-[#0F4C81] dark:hover:text-[#60A5FA]"
             >
               {t('topBar.supportHelp', { ns: 'common' })}
             </button>
@@ -61,11 +62,12 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
               type="button"
               onClick={toggleLanguage}
               aria-label={t('topBar.switchLanguageAria', { ns: 'common' })}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[12.5px] font-bold text-[#0F172A] hover:border-[#0F4C81] hover:text-[#0F4C81]"
+              className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[12.5px] font-bold text-[#0F172A] hover:border-[#0F4C81] hover:text-[#0F4C81] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:border-[#60A5FA] dark:hover:text-[#60A5FA]"
             >
               <AppIcon name="globe" size="xs" />
               <span>{t('topBar.languageLabel', { ns: 'common' })}</span>
             </button>
+            <ThemeToggleIconButton />
           </div>
         </div>
       </header>
@@ -73,7 +75,7 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
       {/* Split 50 / 50 Grid */}
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-12">
         {/* Start Panel (50% on desktop): Brand Welcome Panel */}
-        <aside className="relative flex flex-col justify-center overflow-hidden bg-[#0F4C81] px-6 py-10 text-white sm:px-12 lg:col-span-6 lg:px-14 lg:py-14">
+        <aside className="relative flex flex-col justify-center overflow-hidden bg-[#0F4C81] px-6 py-10 text-white dark:bg-[#0A2540] sm:px-12 lg:col-span-6 lg:px-14 lg:py-14">
           {/* Subtle isometric cargo-box line art matching ShipperWeb mockup */}
           <svg
             aria-hidden="true"
@@ -135,8 +137,8 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
         </aside>
 
         {/* End Panel (50% on desktop): Form Canvas */}
-        <main className="flex items-center justify-center bg-[#F8FAFC] px-4 py-10 sm:px-8 lg:col-span-6">
-          <div className="w-full max-w-[480px] rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-[0_4px_20px_rgba(15,23,42,0.04)] sm:p-8">
+        <main className="flex items-center justify-center bg-[#F8FAFC] px-4 py-10 dark:bg-[#0B1120] sm:px-8 lg:col-span-6">
+          <div className="w-full max-w-[480px] rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-[0_4px_20px_rgba(15,23,42,0.04)] dark:border-[#293548] dark:bg-[#131C31] dark:shadow-none sm:p-8">
             {children}
           </div>
         </main>
@@ -145,21 +147,21 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
       {/* Support Modal */}
       {supportOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[2px] dark:bg-black/65"
           role="dialog"
           aria-modal="true"
           onClick={() => setSupportOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 text-start shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 text-start shadow-2xl dark:border-[#293548] dark:bg-[#131C31]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-[#293548]">
               <div>
-                <h2 className="text-[17px] font-bold text-[#0F172A]">
+                <h2 className="text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                   {t('supportModal.title', { ns: 'common' })}
                 </h2>
-                <p className="mt-0.5 text-[12.5px] text-[#64748B]">
+                <p className="mt-0.5 text-[12.5px] text-[#64748B] dark:text-[#94A3B8]">
                   {t('supportModal.subtitle', { ns: 'common' })}
                 </p>
               </div>
@@ -167,21 +169,21 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
                 type="button"
                 onClick={() => setSupportOpen(false)}
                 aria-label={t('actions.close', { ns: 'common' })}
-                className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100"
+                className="cursor-pointer rounded-lg p-1 text-[#64748B] hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#1E293B]"
               >
                 <AppIcon name="close" size="sm" />
               </button>
             </div>
             <div className="mt-4 space-y-3 text-[13.5px]">
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-                <div className="text-[12px] font-semibold text-[#64748B]">
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 dark:border-[#293548] dark:bg-[#1E293B]">
+                <div className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                   {t('supportModal.hoursLabel', { ns: 'common' })}
                 </div>
-                <div className="mt-1 font-bold text-[#0F172A]">
+                <div className="mt-1 font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                   {t('supportModal.hoursValue', { ns: 'common' })}
                 </div>
               </div>
-              <p className="text-[13px] text-[#475569]">
+              <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                 {t('supportModal.note', { ns: 'common' })}
               </p>
             </div>
@@ -189,7 +191,7 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
               <button
                 type="button"
                 onClick={() => setSupportOpen(false)}
-                className="cursor-pointer rounded-xl bg-[#0F4C81] px-5 py-2 text-[13px] font-bold text-white hover:bg-[#0B3B64]"
+                className="cursor-pointer rounded-xl bg-[#0F4C81] px-5 py-2 text-[13px] font-bold text-white hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
               >
                 {t('actions.close', { ns: 'common' })}
               </button>

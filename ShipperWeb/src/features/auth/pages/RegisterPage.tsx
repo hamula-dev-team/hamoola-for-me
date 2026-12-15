@@ -169,7 +169,7 @@ export function RegisterPage() {
       <div data-field-id={field} className="space-y-1.5 text-start">
         <label
           htmlFor={`reg-${field}`}
-          className="block text-[13px] font-bold text-[#0F172A]"
+          className="block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
         >
           {t(labelKey)}
         </label>
@@ -184,14 +184,17 @@ export function RegisterPage() {
           }}
           placeholder={t(placeholderKey)}
           className={[
-            'h-11 w-full rounded-xl border bg-white px-3 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none',
+            'h-11 w-full rounded-xl border bg-white px-3 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]',
             isError
-              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15'
-              : 'border-[#CBD5E1] focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/15',
+              ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
+              : 'border-[#CBD5E1] focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus:border-[#60A5FA]',
           ].join(' ')}
         />
         {isError && (
-          <p role="alert" className="text-[12px] font-semibold text-[#DC2626]">
+          <p
+            role="alert"
+            className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
+          >
             {t(activeError.messageKey, { ns: 'common' })}
           </p>
         )}
@@ -207,10 +210,10 @@ export function RegisterPage() {
         {step === 1 && (
           <form onSubmit={handleStep1Submit} noValidate className="space-y-4">
             <header className="space-y-1 text-start">
-              <h1 className="text-[22px] font-bold text-[#0F172A]">
+              <h1 className="text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {t('screens.RegisterScreen.step1.title')}
               </h1>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.RegisterScreen.step1.subtitle')}
               </p>
             </header>
@@ -256,17 +259,17 @@ export function RegisterPage() {
                     clearError();
                     setTermsAccepted(e.target.checked);
                   }}
-                  className="mt-1 h-4 w-4 cursor-pointer rounded border-[#CBD5E1] accent-[#0F4C81]"
+                  className="mt-1 h-4 w-4 cursor-pointer rounded border-[#CBD5E1] accent-[#0F4C81] dark:border-[#334155] dark:accent-[#3B82F6]"
                 />
                 <label
                   htmlFor="reg-terms"
-                  className="cursor-pointer text-[13px] font-semibold text-[#475569]"
+                  className="cursor-pointer text-[13px] font-semibold text-[#475569] dark:text-[#CBD5E1]"
                 >
                   {t('screens.RegisterScreen.step1.termsPrefix')}{' '}
                   <button
                     type="button"
                     onClick={() => setTermsModalOpen(true)}
-                    className="cursor-pointer font-bold text-[#0F4C81] hover:underline"
+                    className="cursor-pointer font-bold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
                   >
                     {t('screens.RegisterScreen.step1.termsLink')}
                   </button>
@@ -275,7 +278,7 @@ export function RegisterPage() {
               {activeError?.field === 'terms' && (
                 <p
                   role="alert"
-                  className="text-[12px] font-semibold text-[#DC2626]"
+                  className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
                 >
                   {t(activeError.messageKey, { ns: 'common' })}
                 </p>
@@ -284,7 +287,7 @@ export function RegisterPage() {
 
             <button
               type="submit"
-              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
             >
               <span>{t('screens.RegisterScreen.step1.submitButton')}</span>
               <AppIcon
@@ -299,18 +302,18 @@ export function RegisterPage() {
         {step === 2 && (
           <form onSubmit={handleStep2Submit} noValidate className="space-y-5">
             <header className="space-y-1 text-center">
-              <h1 className="text-[22px] font-bold text-[#0F172A]">
+              <h1 className="text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {t('screens.RegisterScreen.step2.title')}
               </h1>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.RegisterScreen.step2.subtitle')}
               </p>
             </header>
 
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 dark:border-[#1E40AF] dark:bg-[#172554]/50">
               <span
                 dir="ltr"
-                className="text-[15px] font-bold tracking-wide text-[#0F172A] tabular-nums"
+                className="text-[15px] font-bold tracking-wide text-[#0F172A] tabular-nums dark:text-[#F1F5F9]"
               >
                 {formatPhoneDisplay(selectedCountry.dialCode, phoneNumber)}
               </span>
@@ -320,7 +323,7 @@ export function RegisterPage() {
                   clearError();
                   setStep(1);
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-[#0F4C81] hover:bg-white/70"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-[#0F4C81] hover:bg-white/70 dark:text-[#60A5FA] dark:hover:bg-[#1E293B]"
               >
                 <AppIcon name="pencil" size="xs" />
                 <span>{t('screens.RegisterScreen.step2.editPhoneButton')}</span>
@@ -337,14 +340,14 @@ export function RegisterPage() {
               {activeError?.field === 'otp' && (
                 <p
                   role="alert"
-                  className="text-[12px] font-semibold text-[#DC2626]"
+                  className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
                 >
                   {t(activeError.messageKey, { ns: 'common' })}
                 </p>
               )}
             </div>
 
-            <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#64748B]">
+            <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               <AppIcon name="clock" size="xs" />
               {secondsLeft > 0 ? (
                 <span className="tabular-nums">
@@ -360,7 +363,7 @@ export function RegisterPage() {
                     setOtpDigits(['', '', '', '', '', '']);
                     setSecondsLeft(RESEND_SECONDS);
                   }}
-                  className="cursor-pointer font-bold text-[#0F4C81] hover:underline"
+                  className="cursor-pointer font-bold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
                 >
                   {t('screens.RegisterScreen.step2.resendAction')}
                 </button>
@@ -369,7 +372,7 @@ export function RegisterPage() {
 
             <button
               type="submit"
-              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
             >
               <span>{t('screens.RegisterScreen.step2.submitButton')}</span>
               <AppIcon
@@ -384,10 +387,10 @@ export function RegisterPage() {
         {step === 3 && (
           <form onSubmit={handleStep3Submit} noValidate className="space-y-5">
             <header className="space-y-1 text-center">
-              <h1 className="text-[22px] font-bold text-[#0F172A]">
+              <h1 className="text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {t('screens.RegisterScreen.step3.title')}
               </h1>
-              <p className="text-[13px] text-[#64748B]">
+              <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.RegisterScreen.step3.subtitle')}
               </p>
             </header>
@@ -412,7 +415,7 @@ export function RegisterPage() {
 
             <button
               type="submit"
-              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
+              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
             >
               <span>{t('screens.RegisterScreen.step3.submitButton')}</span>
               <AppIcon
@@ -424,9 +427,12 @@ export function RegisterPage() {
           </form>
         )}
 
-        <p className="text-center text-[13px] font-semibold text-[#64748B]">
+        <p className="text-center text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
           {t(`screens.RegisterScreen.step${step}.haveAccountPrefix`)}{' '}
-          <Link to="/login" className="font-bold text-[#0F4C81] hover:underline">
+          <Link
+            to="/login"
+            className="font-bold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
+          >
             {t(`screens.RegisterScreen.step${step}.loginLink`)}
           </Link>
         </p>

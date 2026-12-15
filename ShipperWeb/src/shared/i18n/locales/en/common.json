@@ -9,7 +9,9 @@
     "aboutPlatform": "About Platform",
     "supportHelp": "Support & Help",
     "languageLabel": "English",
-    "switchLanguageAria": "Switch language to Arabic"
+    "switchLanguageAria": "Switch language to Arabic",
+    "switchToDarkAria": "Enable dark mode",
+    "switchToLightAria": "Enable light mode"
   },
   "nav": {
     "dashboard": "Dashboard",

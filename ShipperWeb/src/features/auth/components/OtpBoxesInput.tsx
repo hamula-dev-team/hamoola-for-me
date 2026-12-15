@@ -88,10 +88,10 @@ export function OtpBoxesInput({
           onPaste={handlePaste}
           aria-label={String(index + 1)}
           className={[
-            'h-13 w-11 rounded-xl border bg-white text-center text-[20px] font-bold text-[#0F172A] transition-all focus:outline-none tabular-nums sm:h-14 sm:w-12',
+            'h-13 w-11 rounded-xl border bg-white text-center text-[20px] font-bold text-[#0F172A] transition-all focus:outline-none tabular-nums dark:bg-[#1E293B] dark:text-[#F1F5F9] sm:h-14 sm:w-12',
             hasError
-              ? 'border-2 border-[#DC2626] ring-2 ring-[#DC2626]/15'
-              : 'border-[#CBD5E1] focus:border-2 focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/15',
+              ? 'border-2 border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
+              : 'border-[#CBD5E1] focus:border-2 focus:border-[#0F4C81] focus:ring-2 focus:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus:border-[#60A5FA]',
           ].join(' ')}
         />
       ))}
