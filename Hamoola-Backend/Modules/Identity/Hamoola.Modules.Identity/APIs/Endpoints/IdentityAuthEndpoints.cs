@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Localization;
 using Hamoola.Modules.Identity.Application.Features.Auth;
@@ -44,5 +45,37 @@ internal static class IdentityAuthEndpoints
             var result = await handler.HandleAsync(command, cancellationToken);
             return result.ToHttpResult(IdentityErrors.OtpVerifySuccess, localization);
         });
+
+        group.MapPost("/set-password", async (
+            SetPasswordCommand command,
+            SetPasswordHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(command, cancellationToken);
+            return result.ToHttpResult(IdentityErrors.AuthSetPasswordSuccess, localization);
+        });
+
+        group.MapPost("/login", async (
+            LoginCommand command,
+            LoginHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(command, cancellationToken);
+            return result.ToHttpResult(IdentityErrors.AuthLoginSuccess, localization);
+        });
+
+        group.MapGet("/me", async (
+            HttpContext httpContext,
+            GetCurrentUserHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var sub = httpContext.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+            _ = Guid.TryParse(sub, out var userId);
+            var result = await handler.HandleAsync(userId, cancellationToken);
+            return result.ToHttpResult(IdentityErrors.AuthMeSuccess, localization);
+        }).RequireAuthorization();
     }
 }

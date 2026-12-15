@@ -39,4 +39,29 @@ public static class IdentityErrors
     public const string OtpVerifyExpired = "Identity.Otp.Verify.Expired";
     public const string OtpVerifyMaxAttemptsExceeded = "Identity.Otp.Verify.MaxAttemptsExceeded";
     public const string OtpVerifyInvalidCode = "Identity.Otp.Verify.InvalidCode";
+
+    public const string AuthSetPasswordSuccess = "Identity.Auth.SetPassword.Success";
+    public const string AuthSetPasswordInvalidInput = "Identity.Auth.SetPassword.InvalidInput";
+    public const string AuthSetPasswordPasswordMismatch = "Identity.Auth.SetPassword.PasswordMismatch";
+    public const string AuthSetPasswordWeakPassword = "Identity.Auth.SetPassword.WeakPassword";
+    public const string AuthSetPasswordInvalidToken = "Identity.Auth.SetPassword.InvalidToken";
+    public const string AuthSetPasswordAlreadySet = "Identity.Auth.SetPassword.AlreadySet";
+    public const string AuthSetPasswordTokenAlreadyUsed = "Identity.Auth.SetPassword.TokenAlreadyUsed";
+
+    public const string AuthLoginSuccess = "Identity.Auth.Login.Success";
+    public const string AuthLoginInvalidInput = "Identity.Auth.Login.InvalidInput";
+    public const string AuthLoginInvalidPhone = "Identity.Auth.Login.InvalidPhone";
+    public const string AuthLoginInvalidPortal = "Identity.Auth.Login.InvalidPortal";
+    public const string AuthLoginInvalidCredentials = "Identity.Auth.Login.InvalidCredentials";
+    public const string AuthLoginRegistrationIncomplete = "Identity.Auth.Login.RegistrationIncomplete";
+    public const string AuthLoginWrongPortal = "Identity.Auth.Login.WrongPortal";
+    public const string AuthLoginAccountLocked = "Identity.Auth.Login.AccountLocked";
+    public const string AuthLoginAccountBanned = "Identity.Auth.Login.AccountBanned";
+    public const string AuthLoginAccountSuspended = "Identity.Auth.Login.AccountSuspended";
+
+    public const string AuthMeSuccess = "Identity.Auth.Me.Success";
+    public const string AuthMeUnauthorized = "Identity.Auth.Me.Unauthorized";
+    public const string AuthMeAccountBanned = "Identity.Auth.Me.AccountBanned";
+    public const string AuthMeAccountSuspended = "Identity.Auth.Me.AccountSuspended";
+    public const string AuthMeAccountNotFound = "Identity.Auth.Me.AccountNotFound";
 }

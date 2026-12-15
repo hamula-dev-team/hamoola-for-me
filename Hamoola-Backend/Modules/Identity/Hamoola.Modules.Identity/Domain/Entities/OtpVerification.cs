@@ -19,6 +19,7 @@ public sealed class OtpVerification
     public short AttemptCount { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? VerifiedAt { get; private set; }
+    public DateTimeOffset? ConsumedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     public User? User { get; private set; }
@@ -62,5 +63,11 @@ public sealed class OtpVerification
     public void MarkVerified(DateTimeOffset verifiedAt)
     {
         VerifiedAt = verifiedAt;
+    }
+
+    public void MarkConsumed(DateTimeOffset consumedAt)
+    {
+        var anchor = VerifiedAt ?? CreatedAt;
+        ConsumedAt = consumedAt < anchor ? anchor : consumedAt;
     }
 }

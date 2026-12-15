@@ -3,11 +3,14 @@ using System.Net;
 using System.Reflection;
 using System.Text;
 using Hamoola.BuildingBlocks.Localization;
+using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.APIs;
 using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Application.Features.Auth;
 using Hamoola.Modules.Identity.Application.Features.Portals;
 using Hamoola.Modules.Identity.Application.Features.Terms;
 using Hamoola.Modules.Identity.Domain;
+using Hamoola.Modules.Identity.Domain.Entities;
 using Hamoola.Modules.Identity.Domain.Enums;
 using Hamoola.Modules.Identity.Infrastructure.Options;
 using Hamoola.Modules.Identity.Infrastructure.Services;
@@ -128,9 +131,11 @@ public sealed class IdentityUnitTests
 
         var userId = Guid.CreateVersion7();
         var accountId = Guid.CreateVersion7();
+        var otpId = Guid.CreateVersion7();
         var result = issuer.IssuePasswordSetupToken(
             userId,
             accountId,
+            otpId,
             UserRole.Partner,
             "PARTNER_WEB",
             OtpPurpose.Registration,
@@ -139,9 +144,119 @@ public sealed class IdentityUnitTests
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(result.Token);
         Assert.Equal(userId.ToString("D"), jwt.Subject);
         Assert.Equal(accountId.ToString("D"), jwt.Claims.First(c => c.Type == "portal_account_id").Value);
+        Assert.Equal(otpId.ToString("D"), jwt.Claims.First(c => c.Type == "otp_id").Value);
         Assert.Equal("PARTNER", jwt.Claims.First(c => c.Type == "role").Value);
         Assert.Equal("PARTNER_WEB", jwt.Claims.First(c => c.Type == "portal").Value);
         Assert.Equal("setup_password", jwt.Claims.First(c => c.Type == "token_purpose").Value);
+        Assert.True(issuer.TryValidate(result.Token, out var parsed));
+        Assert.Equal(otpId, parsed!.OtpId);
+    }
+
+    [Fact]
+    public void JwtAccessTokenIssuer_IssuedToken_ContainsAccessClaimsAndIsRejectedBySetupValidator()
+    {
+        var opts = Options.Create(new JwtOptions
+        {
+            Issuer = "hamoola-api",
+            Audience = "hamoola-clients",
+            SigningKey = "unit-test-jwt-signing-key-at-least-32-bytes!"
+        });
+        var now = DateTimeOffset.UtcNow;
+        var user = User.CreateUnverified("+967", "770123456", UserRole.Shipper, "أحمد", "محمد", "علي", "الحمادي", "ar", now);
+        var account = UserPortalAccount.CreateInitial(user.Id, "SHIPPER_APP", PortalAccountType.ShipperIndividual, now);
+
+        var accessIssuer = new JwtAccessTokenIssuer(opts, TimeProvider.System);
+        var setupValidator = new JwtSetupTokenIssuer(opts, TimeProvider.System);
+
+        var token = accessIssuer.IssueAccessToken(user, account, 60);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token.Token);
+
+        Assert.Equal(user.Id.ToString("D"), jwt.Subject);
+        Assert.Equal(account.Id.ToString("D"), jwt.Claims.First(c => c.Type == "portal_account_id").Value);
+        Assert.Equal("SHIPPER_INDIVIDUAL", jwt.Claims.First(c => c.Type == "account_type").Value);
+        Assert.Equal("access", jwt.Claims.First(c => c.Type == "token_purpose").Value);
+        Assert.False(setupValidator.TryValidate(token.Token, out _));
+    }
+
+    [Theory]
+    [InlineData(UserRole.Shipper, "SHIPPER_APP", true)]
+    [InlineData(UserRole.Shipper, "SHIPPER_WEB", true)]
+    [InlineData(UserRole.Shipper, "PARTNER_WEB", false)]
+    [InlineData(UserRole.Partner, "PARTNER_WEB", true)]
+    [InlineData(UserRole.Partner, "SHIPPER_WEB", false)]
+    [InlineData(UserRole.Driver, "DRIVER_APP", true)]
+    [InlineData(UserRole.Driver, "PARTNER_WEB", false)]
+    public void User_CanAccessPortal_EnforcesCrossChannelShipperAndStrictRoleIsolation(
+        UserRole role,
+        string portalCode,
+        bool expected)
+    {
+        var user = User.CreateUnverified("+967", "770123456", role, "أحمد", "محمد", "علي", "الحمادي", "ar", DateTimeOffset.UtcNow);
+        Assert.Equal(expected, user.CanAccessPortal(portalCode));
+    }
+
+    [Theory]
+    [InlineData("Abc12345", 8, true)]
+    [InlineData("abc12345", 8, false)]
+    [InlineData("ABC12345", 8, false)]
+    [InlineData("Abcdefgh", 8, false)]
+    [InlineData("Abc1234", 8, false)]
+    [InlineData(" Abc12345", 8, false)]
+    public void User_IsStrongPassword_EnforcesPolicyRules(string password, int minLength, bool expected)
+    {
+        Assert.Equal(expected, User.IsStrongPassword(password, minLength));
+    }
+
+    [Fact]
+    public void User_RecordFailedLogin_LocksAtThresholdAndResetsOnSuccess()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var user = User.CreateUnverified("+967", "770123456", UserRole.Shipper, "أحمد", "محمد", "علي", "الحمادي", "ar", now);
+
+        Assert.False(user.RecordFailedLogin(3, TimeSpan.FromMinutes(15), now));
+        Assert.False(user.RecordFailedLogin(3, TimeSpan.FromMinutes(15), now.AddSeconds(5)));
+        Assert.True(user.RecordFailedLogin(3, TimeSpan.FromMinutes(15), now.AddSeconds(10)));
+        Assert.True(user.IsTemporarilyLocked(now.AddMinutes(5)));
+
+        user.RecordSuccessfulLogin(now.AddMinutes(16));
+        Assert.Equal((short)0, user.FailedLoginAttempts);
+        Assert.False(user.IsTemporarilyLocked(now.AddMinutes(16)));
+        Assert.NotNull(user.LastLoginAt);
+    }
+
+    [Fact]
+    public async Task SetPasswordHandler_PasswordResetSetupToken_IsRejected()
+    {
+        var opts = Options.Create(new JwtOptions
+        {
+            Issuer = "hamoola-api",
+            Audience = "hamoola-clients",
+            SigningKey = "unit-test-jwt-signing-key-at-least-32-bytes!"
+        });
+        var setupService = new JwtSetupTokenIssuer(opts, TimeProvider.System);
+        var resetToken = setupService.IssuePasswordSetupToken(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            UserRole.Shipper,
+            "SHIPPER_WEB",
+            OtpPurpose.PasswordReset,
+            15);
+
+        var handler = new SetPasswordHandler(
+            new FakeAuthRepository(),
+            new FakeAuthPolicyProvider(),
+            setupService,
+            new AspNetPasswordHashingService(),
+            new JwtAccessTokenIssuer(opts, TimeProvider.System),
+            TimeProvider.System);
+
+        var result = await handler.HandleAsync(
+            new SetPasswordCommand(resetToken.Token, "StrongPass1", "StrongPass1"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(IdentityErrors.AuthSetPasswordInvalidToken, result.Error.Code);
     }
 
     [Fact]
@@ -295,5 +410,35 @@ public sealed class IdentityUnitTests
         public string ApplicationName { get; set; } = "Hamoola.UnitTests";
         public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
+
+    private sealed class FakeAuthPolicyProvider : IAuthPolicyProvider
+    {
+        public Task<AuthPolicy> GetPolicyAsync(CancellationToken cancellationToken)
+            => Task.FromResult(new AuthPolicy(60, 5, 15, 8));
+    }
+
+    private sealed class FakeAuthRepository : IAuthRepository
+    {
+        public Task<SetPasswordPersistenceResult> CompleteRegistrationPasswordAsync(
+            Guid userId,
+            Guid portalAccountId,
+            Guid otpId,
+            Func<User, string> hashPassword,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Should not hit repository when token purpose is not REGISTRATION.");
+
+        public Task<Result<T>> ExecuteLoginTransactionAsync<T>(
+            string countryCode,
+            string phoneNumber,
+            Func<User?, UserPortalAccount?, LoginEvaluationOutcome<T>> evaluate,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<(User? User, UserPortalAccount? Account)> FindUserAndAccountReadOnlyAsync(
+            Guid userId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 }

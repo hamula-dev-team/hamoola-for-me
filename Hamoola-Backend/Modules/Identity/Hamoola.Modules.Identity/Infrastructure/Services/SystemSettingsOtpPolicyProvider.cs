@@ -19,12 +19,12 @@ internal sealed class SystemSettingsOtpPolicyProvider(ISystemSettingsReader sett
         var otpValues = await settingsReader.GetCategoryValuesAsync("IDENTITY_OTP", cancellationToken);
         var gwValues = await settingsReader.GetCategoryValuesAsync("SMS_GATEWAY", cancellationToken);
 
-        var codeLength = ParseInt(otpValues, "identity.otp.code_length", 6, 4, 8);
-        var expirySeconds = ParseInt(otpValues, "identity.otp.expiry_seconds", 300, 60, 1800);
-        var maxAttempts = ParseInt(otpValues, "identity.otp.max_attempts", 5, 3, 10);
-        var cooldownSeconds = ParseInt(otpValues, "identity.otp.resend_cooldown_seconds", 60, 30, 300);
-        var maxHourly = ParseInt(otpValues, "identity.otp.max_requests_per_hour", 5, 2, 20);
-        var setupMinutes = ParseInt(otpValues, "identity.otp.setup_token_minutes", 15, 5, 60);
+        var codeLength = SystemSettingsValueParser.ParseInt(otpValues, "identity.otp.code_length", 6, 4, 8);
+        var expirySeconds = SystemSettingsValueParser.ParseInt(otpValues, "identity.otp.expiry_seconds", 300, 60, 1800);
+        var maxAttempts = SystemSettingsValueParser.ParseInt(otpValues, "identity.otp.max_attempts", 5, 3, 10);
+        var cooldownSeconds = SystemSettingsValueParser.ParseInt(otpValues, "identity.otp.resend_cooldown_seconds", 60, 30, 300);
+        var maxHourly = SystemSettingsValueParser.ParseInt(otpValues, "identity.otp.max_requests_per_hour", 5, 2, 20);
+        var setupMinutes = SystemSettingsValueParser.ParseInt(otpValues, "identity.otp.setup_token_minutes", 15, 5, 60);
 
         var provider = otpValues.TryGetValue("identity.otp.delivery_provider", out var rawProvider)
             && string.Equals(rawProvider?.Trim(), OtpDeliveryProviderNames.AndroidSmsGateway, StringComparison.OrdinalIgnoreCase)
@@ -35,8 +35,8 @@ internal sealed class SystemSettingsOtpPolicyProvider(ISystemSettingsReader sett
             || !bool.TryParse(rawDev, out var parsedDev)
             || parsedDev;
 
-        var brandAr = ParseString(otpValues, "identity.otp.sms_brand_ar", DefaultBrandAr);
-        var brandEn = ParseString(otpValues, "identity.otp.sms_brand_en", DefaultBrandEn);
+        var brandAr = SystemSettingsValueParser.ParseString(otpValues, "identity.otp.sms_brand_ar", DefaultBrandAr);
+        var brandEn = SystemSettingsValueParser.ParseString(otpValues, "identity.otp.sms_brand_en", DefaultBrandEn);
         var templateAr = ParseTemplate(otpValues, "identity.otp.sms_template_ar", DefaultTemplateAr);
         var templateEn = ParseTemplate(otpValues, "identity.otp.sms_template_en", DefaultTemplateEn);
 
@@ -44,7 +44,7 @@ internal sealed class SystemSettingsOtpPolicyProvider(ISystemSettingsReader sett
             && !string.IsNullOrWhiteSpace(rawUrl)
             ? rawUrl.Trim().TrimEnd('/')
             : null;
-        var gatewayTimeout = ParseInt(gwValues, "identity.sms_gateway.timeout_seconds", 10, 2, 60);
+        var gatewayTimeout = SystemSettingsValueParser.ParseInt(gwValues, "identity.sms_gateway.timeout_seconds", 10, 2, 60);
 
         return new OtpPolicy(
             codeLength,
@@ -62,29 +62,6 @@ internal sealed class SystemSettingsOtpPolicyProvider(ISystemSettingsReader sett
             gatewayBaseUrl,
             gatewayTimeout);
     }
-
-    private static int ParseInt(
-        IReadOnlyDictionary<string, string> values,
-        string key,
-        int fallback,
-        int min,
-        int max)
-    {
-        if (values.TryGetValue(key, out var raw) &&
-            int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) &&
-            parsed >= min &&
-            parsed <= max)
-        {
-            return parsed;
-        }
-
-        return fallback;
-    }
-
-    private static string ParseString(IReadOnlyDictionary<string, string> values, string key, string fallback)
-        => values.TryGetValue(key, out var raw) && !string.IsNullOrWhiteSpace(raw)
-            ? raw.Trim()
-            : fallback;
 
     private static string ParseTemplate(IReadOnlyDictionary<string, string> values, string key, string fallback)
         => values.TryGetValue(key, out var raw) &&

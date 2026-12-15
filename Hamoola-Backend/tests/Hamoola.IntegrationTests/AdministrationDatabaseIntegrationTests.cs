@@ -84,6 +84,10 @@ public sealed class AdministrationDatabaseIntegrationTests
         Assert.Equal(15, await reader.GetInt32Async("identity.otp.setup_token_minutes", 0, ct));
         Assert.Equal(10, await reader.GetInt32Async("identity.sms_gateway.timeout_seconds", 0, ct));
         Assert.Equal("ANDROID_SMS_GATEWAY", await reader.GetRawValueAsync("identity.otp.delivery_provider", ct));
+        Assert.Equal(60, await reader.GetInt32Async("identity.auth.access_token_minutes", 0, ct));
+        Assert.Equal(5, await reader.GetInt32Async("identity.auth.max_failed_login_attempts", 0, ct));
+        Assert.Equal(15, await reader.GetInt32Async("identity.auth.lockout_minutes", 0, ct));
+        Assert.Equal(8, await reader.GetInt32Async("identity.auth.password_min_length", 0, ct));
     }
 
     [Fact]

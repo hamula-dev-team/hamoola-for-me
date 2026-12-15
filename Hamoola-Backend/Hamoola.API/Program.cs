@@ -24,6 +24,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRequestLocalization();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");

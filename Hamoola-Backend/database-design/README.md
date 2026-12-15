@@ -23,3 +23,10 @@ This directory records the database-layer structure and refactoring scripts appl
      - Driver/Partner/Vehicle status change to `SUSPENDED`/`REVOKED` -> end active `Fleet` assignments & suspend/terminate/cancel `Fleet` affiliations.
      - Verified `profiles.identities` name sync -> update `identity.users` full name via `IUserIdentityCoordinator` (using session GUC `hamoola.allow_verified_name_sync = 'on'` inside the `Identity` transaction).
    - Updated `fleet.validate_vehicle_driver_assignment`, `verification.validate_request`, and `verification.approve_request` (`02-update-catalog-function-refs.sql`) to reference `catalog.license_vehicle_compatibilities`.
+
+## 3. Incremental Policy & Auth Extensions (`03`–`06`)
+
+- `03-add-administration-system-settings.sql`: Added `administration.system_settings` and initial `IDENTITY_OTP` settings.
+- `04-add-otp-delivery-provider-setting.sql`: Added `identity.otp.delivery_provider` toggle (`DEV_PREVIEW` / `ANDROID_SMS_GATEWAY`).
+- `05-add-full-sms-and-preview-controls.sql`: Added bilingual SMS templates, brand names, `SMS_GATEWAY` URL/timeout controls, and `dev_preview_enabled` toggle.
+- `06-add-auth-settings-and-otp-consumed.sql`: Added `identity.otp_verifications.consumed_at` (`chk_otp_consumed_after_verified`) for single-use `setupToken` consumption and seeded `IDENTITY_AUTH` settings (`access_token_minutes`, `max_failed_login_attempts`, `lockout_minutes`, `password_min_length`).

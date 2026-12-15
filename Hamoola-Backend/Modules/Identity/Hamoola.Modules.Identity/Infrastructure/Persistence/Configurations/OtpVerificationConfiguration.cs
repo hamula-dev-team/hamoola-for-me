@@ -22,6 +22,7 @@ internal sealed class OtpVerificationConfiguration : IEntityTypeConfiguration<Ot
                 "(country_code NOT IN ('+967', '+968', '+966', '+971') AND phone_number ~ '^[0-9]{8,12}$')");
             t.HasCheckConstraint("chk_otp_purpose", "purpose IN ('REGISTRATION', 'PASSWORD_RESET', 'PHONE_CHANGE')");
             t.HasCheckConstraint("chk_otp_verified_after_created", "verified_at IS NULL OR verified_at >= created_at");
+            t.HasCheckConstraint("chk_otp_consumed_after_verified", "consumed_at IS NULL OR (verified_at IS NOT NULL AND consumed_at >= verified_at)");
         });
 
         builder.HasKey(x => x.Id).HasName("pk_otp_verifications");
@@ -36,6 +37,7 @@ internal sealed class OtpVerificationConfiguration : IEntityTypeConfiguration<Ot
         builder.Property(x => x.AttemptCount).HasColumnType("smallint").HasDefaultValue((short)0).IsRequired();
         builder.Property(x => x.ExpiresAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.VerifiedAt).HasColumnType("timestamp with time zone");
+        builder.Property(x => x.ConsumedAt).HasColumnType("timestamp with time zone");
         builder.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").IsRequired();
 
         builder.HasIndex(x => x.ExpiresAt).HasFilter("verified_at IS NULL").HasDatabaseName("idx_otp_verifications_expires_at");

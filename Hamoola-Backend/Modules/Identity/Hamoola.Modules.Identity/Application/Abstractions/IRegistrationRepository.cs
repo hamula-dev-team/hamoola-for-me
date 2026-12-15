@@ -16,6 +16,7 @@ public sealed record OtpVerificationOutcome(
     OtpVerificationStatusCode Status,
     Guid? UserId = null,
     Guid? PortalAccountId = null,
+    Guid? OtpId = null,
     UserRole? Role = null,
     string? PortalCode = null,
     int RemainingAttempts = 0);

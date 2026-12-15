@@ -47,6 +47,36 @@
         "MaxAttemptsExceeded": "Maximum incorrect verification attempts exceeded. Please request a new code.",
         "InvalidCode": "Incorrect verification code. Remaining attempts: {remaining}."
       }
+    },
+    "Auth": {
+      "SetPassword": {
+        "Success": "Password set and account activated successfully.",
+        "InvalidInput": "Please provide a valid setup token, password, and password confirmation.",
+        "PasswordMismatch": "Password and confirmation password do not match.",
+        "WeakPassword": "Password must be at least {minLength} characters long and include uppercase, lowercase, and numeric characters.",
+        "InvalidToken": "The password setup token is invalid or expired. Please verify your mobile number again.",
+        "AlreadySet": "A password has already been set for this account. Please sign in directly.",
+        "TokenAlreadyUsed": "This password setup token has already been used. Please sign in directly."
+      },
+      "Login": {
+        "Success": "Signed in successfully.",
+        "InvalidInput": "Please provide a valid portal code, mobile number, and password.",
+        "InvalidPhone": "The mobile phone number format is invalid for the selected country code.",
+        "InvalidPortal": "The specified portal is inactive or does not support sign-in.",
+        "InvalidCredentials": "Invalid mobile number or password.",
+        "RegistrationIncomplete": "Account activation or password setup is incomplete. Please complete registration first.",
+        "WrongPortal": "This account belongs to a different portal. Please sign in through the matching portal.",
+        "AccountLocked": "Sign-in is temporarily locked after repeated failed attempts. Please try again in {minutes} minutes.",
+        "AccountBanned": "This user account has been locked or banned. Please contact support.",
+        "AccountSuspended": "This portal account is currently suspended or revoked. Please contact support."
+      },
+      "Me": {
+        "Success": "Current account profile loaded successfully.",
+        "Unauthorized": "Access token is missing, invalid, or expired. Please sign in again.",
+        "AccountBanned": "This user account has been locked or banned.",
+        "AccountSuspended": "This portal account is currently suspended or revoked.",
+        "AccountNotFound": "The account linked to this access token could not be found."
+      }
     }
   }
 }

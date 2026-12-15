@@ -37,6 +37,10 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasDefaultValue((short)0)
                         .HasColumnName("attempt_count");
 
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
                     b.Property<string>("CountryCode")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -106,6 +110,8 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                     b.ToTable("otp_verifications", "identity", t =>
                         {
                             t.HasCheckConstraint("chk_otp_attempt_count_non_negative", "attempt_count >= 0");
+
+                            t.HasCheckConstraint("chk_otp_consumed_after_verified", "consumed_at IS NULL OR (verified_at IS NOT NULL AND consumed_at >= verified_at)");
 
                             t.HasCheckConstraint("chk_otp_country_code_format", "country_code ~ '^\\+[0-9]{1,4}$'");
 

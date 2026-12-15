@@ -248,6 +248,7 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
                 OtpVerificationStatusCode.Verified,
                 user.Id,
                 account.Id,
+                otp.Id,
                 user.PrimaryRole,
                 portalCode);
         }

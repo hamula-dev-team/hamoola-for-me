@@ -106,12 +106,14 @@ public sealed class VerifyOtpHandler(
     {
         var userId = outcome.UserId!.Value;
         var portalAccountId = outcome.PortalAccountId!.Value;
+        var otpId = outcome.OtpId!.Value;
         var role = outcome.Role!.Value;
         var portalCode = outcome.PortalCode!;
 
         var token = setupTokenIssuer.IssuePasswordSetupToken(
             userId,
             portalAccountId,
+            otpId,
             role,
             portalCode,
             purpose,

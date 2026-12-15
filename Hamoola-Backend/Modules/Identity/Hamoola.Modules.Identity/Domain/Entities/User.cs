@@ -30,6 +30,7 @@ public sealed class User
     public DateTimeOffset? LastLoginAt { get; private set; }
 
     public bool HasPassword => !string.IsNullOrWhiteSpace(PasswordHash);
+    public string FullName => $"{FirstName} {SecondName} {ThirdName} {LastName}";
 
     public static User CreateUnverified(
         string countryCode,
@@ -78,6 +79,87 @@ public sealed class User
     public void MarkPhoneVerified(DateTimeOffset now)
     {
         IsPhoneVerified = true;
+    }
+
+    public bool CanAccessPortal(string portalCode)
+    {
+        var normalized = portalCode.Trim().ToUpperInvariant();
+        return PrimaryRole switch
+        {
+            UserRole.Shipper => normalized is "SHIPPER_APP" or "SHIPPER_WEB",
+            UserRole.Partner => normalized == "PARTNER_WEB",
+            UserRole.Driver => normalized == "DRIVER_APP",
+            _ => false
+        };
+    }
+
+    public bool IsTemporarilyLocked(DateTimeOffset now)
+        => LockedUntil.HasValue && LockedUntil.Value > now;
+
+    public void SetPasswordHash(string passwordHash)
+    {
+        PasswordHash = passwordHash;
+        FailedLoginAttempts = 0;
+        LockedUntil = null;
+    }
+
+    public bool RecordFailedLogin(int maxFailedAttempts, TimeSpan lockoutDuration, DateTimeOffset now)
+    {
+        var effectiveNow = now < CreatedAt ? CreatedAt : now;
+
+        // Clear any expired lockout window before counting the new attempt.
+        if (LockedUntil.HasValue && LockedUntil.Value <= effectiveNow)
+        {
+            FailedLoginAttempts = 0;
+            LockedUntil = null;
+        }
+
+        if (FailedLoginAttempts < short.MaxValue)
+        {
+            FailedLoginAttempts += 1;
+        }
+
+        if (FailedLoginAttempts >= Math.Max(1, maxFailedAttempts))
+        {
+            LockedUntil = effectiveNow.Add(lockoutDuration);
+            return true;
+        }
+
+        return false;
+    }
+
+    public void RecordSuccessfulLogin(DateTimeOffset now)
+    {
+        var effectiveNow = now < CreatedAt ? CreatedAt : now;
+        FailedLoginAttempts = 0;
+        LockedUntil = null;
+        LastLoginAt = effectiveNow;
+    }
+
+    public static bool IsStrongPassword(string? password, int minLength)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return false;
+        }
+
+        var trimmed = password.Trim();
+        if (trimmed.Length != password.Length || password.Length < Math.Max(6, minLength) || password.Length > 128)
+        {
+            return false;
+        }
+
+        var hasUpper = false;
+        var hasLower = false;
+        var hasDigit = false;
+        foreach (var ch in password)
+        {
+            if (char.IsUpper(ch)) hasUpper = true;
+            else if (char.IsLower(ch)) hasLower = true;
+            else if (char.IsDigit(ch)) hasDigit = true;
+        }
+
+        return hasUpper && hasLower && hasDigit;
     }
 
     public static bool AreValidNames(params string?[] names)

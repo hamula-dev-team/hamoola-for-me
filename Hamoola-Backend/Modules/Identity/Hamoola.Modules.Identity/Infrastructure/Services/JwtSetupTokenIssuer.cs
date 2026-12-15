@@ -1,56 +1,93 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain.Enums;
 using Hamoola.Modules.Identity.Infrastructure.Options;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Services;
 
 /// <summary>
-/// Issues short-lived signed JWT tokens scoped strictly to post-OTP password setup/reset.
+/// Issues and validates short-lived signed JWT tokens scoped strictly to post-OTP password setup.
 /// </summary>
 internal sealed class JwtSetupTokenIssuer(
     IOptions<JwtOptions> jwtOptions,
-    TimeProvider timeProvider) : ISetupTokenIssuer
+    TimeProvider timeProvider) : ISetupTokenIssuer, ISetupTokenValidator
 {
     public SetupTokenResult IssuePasswordSetupToken(
         Guid userId,
         Guid portalAccountId,
+        Guid otpId,
         UserRole role,
         string portalCode,
         OtpPurpose sourcePurpose,
         int lifetimeMinutes)
     {
-        var opts = jwtOptions.Value;
-        var now = timeProvider.GetUtcNow();
-        var expires = now.AddMinutes(Math.Max(1, lifetimeMinutes));
-
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(opts.SigningKey));
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
         var claims = new Claim[]
         {
             new(JwtRegisteredClaimNames.Sub, userId.ToString("D")),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString("D")),
-            new("portal_account_id", portalAccountId.ToString("D")),
-            new("role", IdentityEnumCodec.ToDatabaseValue(role)),
-            new("portal", portalCode),
-            new("token_purpose", "setup_password"),
-            new("otp_purpose", IdentityEnumCodec.ToDatabaseValue(sourcePurpose))
+            new(JwtTokenHelper.PortalAccountIdClaim, portalAccountId.ToString("D")),
+            new(JwtTokenHelper.OtpIdClaim, otpId.ToString("D")),
+            new(JwtTokenHelper.RoleClaim, IdentityEnumCodec.ToDatabaseValue(role)),
+            new(JwtTokenHelper.PortalClaim, portalCode),
+            new(JwtTokenHelper.TokenPurposeClaim, JwtTokenHelper.SetupTokenPurpose),
+            new(JwtTokenHelper.OtpPurposeClaim, IdentityEnumCodec.ToDatabaseValue(sourcePurpose))
         };
 
-        var token = new JwtSecurityToken(
-            issuer: opts.Issuer,
-            audience: opts.Audience,
-            claims: claims,
-            notBefore: now.UtcDateTime,
-            expires: expires.UtcDateTime,
-            signingCredentials: credentials);
+        var (serialized, expires) = JwtTokenHelper.CreateSignedJwt(
+            jwtOptions.Value,
+            timeProvider.GetUtcNow(),
+            lifetimeMinutes,
+            claims);
 
-        var serialized = new JwtSecurityTokenHandler().WriteToken(token);
         return new SetupTokenResult(serialized, expires);
+    }
+
+    public bool TryValidate(string token, out ValidatedSetupToken? claims)
+    {
+        claims = null;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        try
+        {
+            var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
+            var parameters = JwtTokenHelper.BuildValidationParameters(jwtOptions.Value);
+            var principal = handler.ValidateToken(token.Trim(), parameters, out _);
+
+            var purpose = principal.FindFirst(JwtTokenHelper.TokenPurposeClaim)?.Value;
+            if (!string.Equals(purpose, JwtTokenHelper.SetupTokenPurpose, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (!Guid.TryParse(principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId) ||
+                !Guid.TryParse(principal.FindFirst(JwtTokenHelper.PortalAccountIdClaim)?.Value, out var portalAccountId) ||
+                !Guid.TryParse(principal.FindFirst(JwtTokenHelper.OtpIdClaim)?.Value, out var otpId))
+            {
+                return false;
+            }
+
+            var rawRole = principal.FindFirst(JwtTokenHelper.RoleClaim)?.Value;
+            var portalCode = principal.FindFirst(JwtTokenHelper.PortalClaim)?.Value;
+            var rawOtpPurpose = principal.FindFirst(JwtTokenHelper.OtpPurposeClaim)?.Value;
+
+            if (!IdentityEnumCodec.TryParse<UserRole>(rawRole, out var role) ||
+                string.IsNullOrWhiteSpace(portalCode) ||
+                !IdentityEnumCodec.TryParse<OtpPurpose>(rawOtpPurpose, out var otpPurpose))
+            {
+                return false;
+            }
+
+            claims = new ValidatedSetupToken(userId, portalAccountId, otpId, role, portalCode, otpPurpose);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
