@@ -1,13 +1,20 @@
 import {
   type ReactNode,
   useCallback,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
+  type ServerAdminStaffProfile,
+  fetchCurrentAdminStaffApi,
+  loginAdminStaffApi,
+} from '../api/adminAuthApi.ts';
+import {
+  type AdminLoginResult,
   AdminStoreContext,
   type AdminStoreValue,
-  computeEffectivePermissions,
   type CreateStaffInput,
 } from './adminStore.ts';
 import {
@@ -33,6 +40,7 @@ import type {
   AdminAuditLogItem,
   AdminStaffMember,
   DepartmentCode,
+  EffectivePermissionEntry,
   EmploymentStatus,
   FleetAffiliationItem,
   FleetAssignmentItem,
@@ -510,9 +518,68 @@ function processApprovalEntries(
   };
 }
 
+const ADMIN_TOKEN_STORAGE_KEY = 'hamoola.admin.access_token';
+
+const UNAUTHENTICATED_STAFF: AdminStaffMember = {
+  id: '',
+  employeeCode: '',
+  fullNameAr: '',
+  fullNameEn: '',
+  jobTitleAr: '',
+  jobTitleEn: '',
+  email: '',
+  departmentCode: 'VERIFICATION',
+  employmentStatus: 'SUSPENDED',
+  statusReason: null,
+  hiredAt: '',
+  isSystemProtected: false,
+  roles: [],
+  directPermissions: [],
+  lastLoginAt: null,
+  passwordUpdatedAt: null,
+  passwordUpdatedByStaffCode: null,
+};
+
+function mapServerProfileToStaff(profile: ServerAdminStaffProfile): AdminStaffMember {
+  return {
+    id: profile.staffId,
+    employeeCode: profile.employeeCode,
+    fullNameAr: profile.fullNameAr,
+    fullNameEn: profile.fullNameEn,
+    jobTitleAr: profile.jobTitleAr,
+    jobTitleEn: profile.jobTitleEn,
+    email: profile.email,
+    departmentCode: profile.departmentCode,
+    employmentStatus: profile.employmentStatus,
+    statusReason: null,
+    hiredAt: '',
+    isSystemProtected: profile.isSystemProtected,
+    roles: profile.roles,
+    directPermissions: [],
+    lastLoginAt: profile.lastLoginAt,
+    passwordUpdatedAt: null,
+    passwordUpdatedByStaffCode: null,
+  };
+}
+
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
+  const { i18n } = useTranslation();
   const [staffList, setStaffList] = useState<AdminStaffMember[]>(INITIAL_STAFF);
-  const [currentStaffId, setCurrentStaffId] = useState<string>(INITIAL_STAFF[0].id);
+  const [accessToken, setAccessToken] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [authProfile, setAuthProfile] = useState<ServerAdminStaffProfile | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY));
+    } catch {
+      return false;
+    }
+  });
   const [requests, setRequests] = useState<VerificationRequestItem[]>(
     INITIAL_VERIFICATION_REQUESTS,
   );
@@ -542,19 +609,22 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   );
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>(INITIAL_AUDIT_LOGS);
 
+  const isAuthenticated = Boolean(accessToken && authProfile);
+
   const currentStaff = useMemo(
-    () => staffList.find((s) => s.id === currentStaffId) ?? staffList[0],
-    [staffList, currentStaffId],
+    () => (authProfile ? mapServerProfileToStaff(authProfile) : UNAUTHENTICATED_STAFF),
+    [authProfile],
   );
 
-  const effectivePermissions = useMemo(
+  const effectivePermissions = useMemo<EffectivePermissionEntry[]>(
     () =>
-      computeEffectivePermissions(
-        currentStaff,
-        ADMIN_ROLES,
-        ADMIN_PERMISSION_DEPENDENCIES,
-      ),
-    [currentStaff],
+      authProfile
+        ? authProfile.permissions.map((code) => ({
+            code,
+            source: 'ROLE' as const,
+          }))
+        : [],
+    [authProfile],
   );
 
   const permissionSet = useMemo(
@@ -566,6 +636,33 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     (code: PermissionCode) => permissionSet.has(code),
     [permissionSet],
   );
+
+  useEffect(() => {
+    if (!accessToken || authProfile) {
+      return;
+    }
+
+    let cancelled = false;
+    void fetchCurrentAdminStaffApi(accessToken, i18n.language).then((res) => {
+      if (cancelled) return;
+      if (res.ok && res.data) {
+        setAuthProfile(res.data);
+      } else {
+        try {
+          localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+        } catch {
+          // ignore storage errors
+        }
+        setAccessToken(null);
+        setAuthProfile(null);
+      }
+      setIsAuthChecking(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, authProfile, i18n.language]);
 
   const pushAudit = useCallback(
     (
@@ -592,22 +689,44 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     [currentStaff],
   );
 
-  const switchPreviewStaff = useCallback((staffId: string) => {
-    setCurrentStaffId(staffId);
-  }, []);
-
-  const loginStaffByEmail = useCallback(
-    (email: string) => {
-      const clean = email.trim().toLowerCase();
-      const matched = staffList.find((s) => s.email.toLowerCase() === clean);
-      if (matched && matched.employmentStatus === 'ACTIVE') {
-        setCurrentStaffId(matched.id);
-        return;
+  const loginWithCredentials = useCallback(
+    async (
+      email: string,
+      password: string,
+      language: string,
+    ): Promise<AdminLoginResult> => {
+      const res = await loginAdminStaffApi(email, password, language);
+      if (res.ok && res.data) {
+        try {
+          localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, res.data.accessToken);
+        } catch {
+          // ignore storage errors
+        }
+        setAccessToken(res.data.accessToken);
+        setAuthProfile(res.data.staff);
+        setIsAuthChecking(false);
+        return { ok: true };
       }
-      setCurrentStaffId(staffList[0].id);
+
+      return {
+        ok: false,
+        message: res.message,
+        fallbackKey: res.fallbackKey,
+      };
     },
-    [staffList],
+    [],
   );
+
+  const signOut = useCallback(() => {
+    try {
+      localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setAccessToken(null);
+    setAuthProfile(null);
+    setIsAuthChecking(false);
+  }, []);
 
   const approveRequestBatch = useCallback(
     (
@@ -1147,6 +1266,9 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     dependencies: ADMIN_PERMISSION_DEPENDENCIES,
     staffList,
     currentStaff,
+    isAuthenticated,
+    isAuthChecking,
+    accessToken,
     effectivePermissions,
     hasPermission,
     requests,
@@ -1161,8 +1283,8 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     assignments,
     compatibilities,
     auditLogs,
-    switchPreviewStaff,
-    loginStaffByEmail,
+    loginWithCredentials,
+    signOut,
     approveRequest,
     approveRequestBatch,
     rejectRequest,

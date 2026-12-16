@@ -18,6 +18,8 @@ export type PermissionCode =
   | 'administration.staff.view'
   | 'administration.staff.manage'
   | 'administration.roles.manage'
+  | 'administration.settings.view'
+  | 'administration.settings.manage'
   | 'administration.audit_logs.view'
   | 'verification.requests.view'
   | 'verification.requests.review'

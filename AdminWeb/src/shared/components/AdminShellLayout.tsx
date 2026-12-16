@@ -35,10 +35,9 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
   const {
     currentStaff,
     departments,
-    staffList,
     effectivePermissions,
     hasPermission,
-    switchPreviewStaff,
+    signOut,
   } = useAdminStore();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -203,7 +202,10 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
 
       <button
         type="button"
-        onClick={() => navigate('/login', { replace: true })}
+        onClick={() => {
+          signOut();
+          navigate('/login', { replace: true });
+        }}
         className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[13.5px] font-bold text-[#DC2626] transition-colors hover:bg-[#FEE2E2]"
       >
         <LogOut className="h-4 w-4" />
@@ -250,33 +252,9 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Role Preview Switcher so user can test RBAC views live */}
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="preview-staff-select"
-                  className="hidden text-[12px] font-semibold text-[#64748B] sm:inline"
-                >
-                  {t('admin:nav.previewRole')}:
-                </label>
-                <select
-                  id="preview-staff-select"
-                  value={currentStaff.id}
-                  onChange={(e) => {
-                    switchPreviewStaff(e.target.value);
-                    navigate('/dashboard');
-                  }}
-                  className="rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#0F172A] outline-none focus:border-[#4338CA]"
-                >
-                  {staffList
-                    .filter((s) => s.employmentStatus === 'ACTIVE')
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.employeeCode} — {isAr ? s.fullNameAr : s.fullNameEn}{' '}
-                        ({s.roles.join('+')})
-                      </option>
-                    ))}
-                </select>
-              </div>
+              <span className="hidden rounded-full bg-[#EEF2FF] px-3 py-1 text-[12px] font-bold text-[#4338CA] sm:inline-block">
+                {currentStaff.roles.join(' · ')}
+              </span>
               <ThemeToggleIconButton />
               <LanguageSwitcherPill />
             </div>

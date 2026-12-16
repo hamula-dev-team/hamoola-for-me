@@ -83,6 +83,12 @@ export interface CreateStaffInput {
   directPermissions: PermissionCode[];
 }
 
+export interface AdminLoginResult {
+  ok: boolean;
+  message?: string;
+  fallbackKey?: string;
+}
+
 export interface AdminStoreValue {
   departments: AdminDepartment[];
   roles: AdminRole[];
@@ -90,6 +96,9 @@ export interface AdminStoreValue {
   dependencies: PermissionDependency[];
   staffList: AdminStaffMember[];
   currentStaff: AdminStaffMember;
+  isAuthenticated: boolean;
+  isAuthChecking: boolean;
+  accessToken: string | null;
   effectivePermissions: EffectivePermissionEntry[];
   hasPermission: (code: PermissionCode) => boolean;
   requests: VerificationRequestItem[];
@@ -104,8 +113,12 @@ export interface AdminStoreValue {
   assignments: FleetAssignmentItem[];
   compatibilities: LicenseCompatibilityItem[];
   auditLogs: AdminAuditLogItem[];
-  switchPreviewStaff: (staffId: string) => void;
-  loginStaffByEmail: (email: string) => void;
+  loginWithCredentials: (
+    email: string,
+    password: string,
+    language: string,
+  ) => Promise<AdminLoginResult>;
+  signOut: () => void;
   approveRequest: (
     requestId: string,
     verifiedData: Record<string, string>,

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuditLogsPage } from '../features/audit-logs/pages/AuditLogsPage.tsx';
 import { AdminLoginPage } from '../features/auth/index.ts';
@@ -22,20 +23,44 @@ function ProtectedModule({
   anyPermission?: PermissionCode[];
   children: ReactNode;
 }) {
-  const { hasPermission } = useAdminStore();
+  const { t } = useTranslation('auth');
+  const { isAuthenticated, isAuthChecking, hasPermission } = useAdminStore();
+
+  if (isAuthChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F1F5F9] px-4">
+        <div className="rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] px-6 py-4 text-[14px] font-semibold text-[#475569] shadow-sm">
+          {t('screens.AdminLoginScreen.sessionChecking')}
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
   if (anyPermission && !anyPermission.some((p) => hasPermission(p))) {
     return <Navigate to="/dashboard" replace />;
   }
   return <AdminShellLayout>{children}</AdminShellLayout>;
 }
 
-/** Root router defaulting to /login for unauthenticated AdminWeb entry. */
+function PublicLoginRoute() {
+  const { isAuthenticated, isAuthChecking } = useAdminStore();
+  if (!isAuthChecking && isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return <AdminLoginPage />;
+}
+
+/** Root router enforcing authenticated AdminWeb entry through /login. */
 export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="/login" element={<AdminLoginPage />} />
+        <Route path="/login" element={<PublicLoginRoute />} />
         <Route
           path="/dashboard"
           element={
