@@ -341,7 +341,6 @@ export function DepartmentsStaffPage() {
                   isAr ? selectedDeptObj.defaultRoleNameAr : selectedDeptObj.defaultRoleNameEn
                 }
                 includedPermissions={selectedDeptSummary.includedPermissions}
-                defaultExpanded
               />
 
               {selectedDeptSummary.availableExtraPermissions.length > 0 && (
