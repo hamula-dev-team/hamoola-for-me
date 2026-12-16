@@ -1,5 +1,10 @@
+import { AdminStoreProvider } from '../shared/admin/AdminStoreContext.tsx';
 import { AppRouter } from './router.tsx';
 
 export function App() {
-  return <AppRouter />;
+  return (
+    <AdminStoreProvider>
+      <AppRouter />
+    </AdminStoreProvider>
+  );
 }

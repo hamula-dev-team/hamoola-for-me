@@ -1,0 +1,307 @@
+{
+  "nav": {
+    "dashboard": "الرئيسية",
+    "verificationQueue": "مركز التوثيق",
+    "shippers": "الشاحنون",
+    "drivers": "السائقون",
+    "partners": "شركات النقل",
+    "vehicles": "المركبات",
+    "entities": "الكيانات والامتثال",
+    "fleet": "الأسطول والتوافق",
+    "staff": "الأقسام والموظفون",
+    "roles": "الأدوار والصلاحيات",
+    "auditLogs": "سجل التدقيق",
+    "signOut": "تسجيل الخروج",
+    "previewRole": "معاينة صلاحيات موظف",
+    "effectivePermsCount": "{{count}} صلاحية فعّالة"
+  },
+  "dashboard": {
+    "title": "الشاشة الرئيسية للإدارة",
+    "subtitle": "مرحبًا {{name}} — قسم: {{dept}}. تظهر المهام والبطاقات هنا تلقائياً حسب صلاحياتك الفعلية.",
+    "quickActions": "المهام السريعة المتاحة لصلاحياتك",
+    "stats": {
+      "pendingRequests": "طلبات توثيق بانتظار المراجعة",
+      "activeEntities": "كيانات معتمدة نشطة",
+      "suspendedEntities": "كيانات معلّقة / موقوفة",
+      "activeStaff": "موظفو الإدارة النشطون",
+      "activeAffiliations": "ارتباطات الأسطول النشطة",
+      "auditCount": "سجلات التدقيق المسجلة"
+    },
+    "departmentsTitle": "الأقسام الإدارية الـ 6 المعتمدة",
+    "departmentsSubtitle": "الهيكل التنظيمي المرجعي في قاعدة البيانات وتوزيع الموظفين النشطين",
+    "staffInDept": "{{count}} موظف",
+    "recentAuditTitle": "أحدث حركات التدقيق الإداري",
+    "noPending": "لا توجد طلبات معلقة حالياً."
+  },
+  "queue": {
+    "title": "مركز التوثيق",
+    "subtitle": "مراجعة واعتماد طلبات السائقين والشركات",
+    "allStatusesOption": "جميع الحالات ({{count}})",
+    "statusOptions": {
+      "SUBMITTED": "بانتظار المراجعة ({{count}})",
+      "APPROVED": "معتمد ({{count}})",
+      "REJECTED": "مرفوض / بانتظار تعديل العميل ({{count}})"
+    },
+    "rejectedBucketHint": "هذه الطلبات مرفوضة حالياً وبانتظار أن يعيد مقدّم الطلب تصحيح الوثيقة وإرسالها من التطبيق لتعود تلقائياً إلى طابور «بانتظار المراجعة».",
+    "statusLabels": {
+      "SUBMITTED": "بانتظار المراجعة",
+      "APPROVED": "معتمد",
+      "REJECTED": "مرفوض"
+    },
+    "kpi": {
+      "firstTimeTitle": "طلبات التوثيق لأول مرة",
+      "firstTimeSubtitle": "حسابات جديدة تنتظر التوثيق الأول",
+      "updatesTitle": "طلبات الترقية والتحديثات",
+      "updatesSubtitle": "ترقية شاحن إلى تجاري أو تحديث وإضافة وثائق لحساب قائم"
+    },
+    "sections": {
+      "firstTimeBanner": "طلبات التوثيق لأول مرة (حسابات جديدة - {{count}})",
+      "updatesBanner": "طلبات الترقية والتحديثات (حسابات قائمة - {{count}})",
+      "firstTimeEmpty": "لا توجد طلبات توثيق لأول مرة حالياً",
+      "updatesEmpty": "لا توجد طلبات ترقية أو تحديث حالياً"
+    },
+    "docSummaries": {
+      "driverIndependent": "سائق مستقل • بطاقة الهوية ورخصة القيادة",
+      "driverFleet": "سائق أسطول • بطاقة الهوية ورخصة القيادة",
+      "shipperId": "شاحن فردي • بطاقة الهوية الوطنية",
+      "partnerCompany": "شركة نقل • السجل التجاري والترخيص",
+      "businessShipper": "شاحن تجاري • السجل التجاري والضريبة",
+      "vehicleReg": "توثيق مركبة • استمارة المركبة"
+    },
+    "updatedBadges": {
+      "upgradeBusinessShipper": "ترقية: شاحن فردي ← شاحن تجاري",
+      "addVehicle": "إضافة: مركبة جديدة للأسطول",
+      "cr": "تحديث: السجل التجاري",
+      "vehicleReg": "تحديث: استمارة المركبة",
+      "license": "تحديث: رخصة القيادة",
+      "id": "تحديث: الهوية الوطنية"
+    },
+    "tabs": {
+      "ALL": "الكل",
+      "PERSONAL_ID": "الهوية",
+      "DRIVER": "السائقون",
+      "COMPANY": "الشركات",
+      "VEHICLE": "المركبات"
+    },
+    "applicantCol": "مقدّم الطلب",
+    "typeDocCol": "نوع الحساب والمستند",
+    "dateCol": "تاريخ الطلب",
+    "statusCol": "الحالة",
+    "actionCol": "الإجراء",
+    "openReviewBtn": "مراجعة",
+    "viewAuditBtn": "عرض",
+    "noApprovePerm": "للعرض فقط — ليس لديك صلاحية الاعتماد",
+    "personalIdGuardError": "يجب اعتماد الهوية الشخصية لهذا المستخدم أولاً قبل اعتماد السائق أو المنشأة.",
+    "rejectPlaceholder": "اكتب سبب الرفض بوضوح...",
+    "confirmReject": "تأكيد الرفض",
+    "cancel": "إلغاء"
+  },
+  "entities": {
+    "title": "دليل الكيانات المعتمدة والامتثال",
+    "subtitle": "إدارة الحالات التشغيلية (ACTIVE / SUSPENDED / REVOKED) للشاحنين والسائقين والشركات والمركبات",
+    "statusReasonPlaceholder": "سبب التعليق أو إلغاء الاعتماد (إلزامي)...",
+    "suspendBtn": "تعليق",
+    "activateBtn": "إعادة تفعيل",
+    "revokeBtn": "إلغاء اعتماد"
+  },
+  "profiles": {
+    "radar": {
+      "title": "رادار صلاحية الوثائق",
+      "all": "الكل",
+      "valid": "ساري",
+      "expiringSoon": "ينتهي خلال 30 يوماً",
+      "expired": "منتهي الصلاحية"
+    },
+    "openRequestBannerSubmitted": "يوجد طلب تحديث أو ترقية مفتوح لهذا الحساب بانتظار المراجعة",
+    "openRequestBannerRejected": "يوجد طلب تحديث مرفوض بانتظار إعادة رفع الوثيقة من العميل",
+    "statusModal": {
+      "suspendTitle": "تعليق الكيان مؤقتاً",
+      "revokeTitle": "إلغاء اعتماد الكيان نهائياً",
+      "activateTitle": "إعادة تفعيل الكيان تشغيلياً",
+      "cascadePreviewTitle": "معاينة الأثر المتسلسل على قاعدة البيانات",
+      "reasonLabel": "سبب الإجراء الإداري (يُسجّل في سجل التدقيق)",
+      "confirmAction": "تأكيد وتنفيذ"
+    },
+    "common": {
+      "notFound": "لم يتم العثور على الملف المطلوب.",
+      "approvedAt": "تاريخ الاعتماد",
+      "approvedBy": "الموظف المعتمد",
+      "statusReasonLabel": "سبب التعليق / الإلغاء",
+      "verifiedDocumentsTitle": "أرشيف الوثائق المعتمدة",
+      "expiryCol": "صلاحية الوثيقة",
+      "openProfileBtn": "عرض الملف",
+      "openVehicleBtn": "فتح ملف المركبة",
+      "emptyList": "لا توجد سجلات مطابقة لمعايير التصفية الحالية.",
+      "none": "لا يوجد"
+    },
+    "fields": {
+      "fullName": "الاسم الرباعي المعتمد",
+      "phone": "رقم الجوال",
+      "nationality": "الجنسية",
+      "idNumber": "رقم الهوية الوطنية",
+      "issuingAuthority": "جهة الإصدار",
+      "idIssueDate": "تاريخ الإصدار",
+      "idExpiryDate": "تاريخ انتهاء الهوية",
+      "birthInfo": "مكان وتاريخ الميلاد",
+      "enterpriseName": "الاسم التجاري للمنشأة",
+      "crNumber": "رقم السجل التجاري",
+      "crExpiry": "تاريخ انتهاء السجل التجاري",
+      "companyCode": "كود شركة النقل",
+      "transportLicenseNumber": "رقم ترخيص النقل البري",
+      "transportLicenseExpiry": "انتهاء ترخيص النقل البري",
+      "shipperAccountKind": "تصنيف حساب الشاحن",
+      "sourceRequestId": "مرجع طلب الاعتماد الأول",
+      "upgradeRecord": "مرجع الترقية إلى تجاري",
+      "licenseNumber": "رقم رخصة القيادة",
+      "licenseCategory": "فئة رخصة القيادة",
+      "licenseExpiryDate": "تاريخ انتهاء الرخصة",
+      "commercialGuarantee": "الضمان التجاري",
+      "transportUnitType": "نوع وحدة النقل",
+      "bodyType": "نوع الهيكل",
+      "maxLoadTons": "الحمولة القصوى",
+      "registrationExpiry": "انتهاء الاستمارة"
+    },
+    "shippers": {
+      "title": "الشاحنون المعتمدون",
+      "subtitle": "دليل 360° للشاحنين الأفراد والتجاريين مع مراقبة الهوية والسجل التجاري",
+      "backToList": "العودة لقائمة الشاحنين",
+      "searchPlaceholder": "ابحث باسم الشاحن أو الشركة أو رقم السجل أو الهوية...",
+      "colName": "الشاحن / المنشأة",
+      "colType": "تصنيف الشاحن",
+      "colIdentifier": "رقم الهوية / السجل",
+      "companyCardTitle": "بيانات المنشأة والسجل التجاري",
+      "repIdentityTitle": "الممثل المفوّض الموثّق",
+      "personalIdentityTitle": "بيانات الهوية الشخصية المعتمدة",
+      "pendingUpgradeLink": "طلب ترقية مفتوح في مركز التوثيق",
+      "tabs": {
+        "details": "بيانات الشاحن والهوية",
+        "documents": "الوثائق المعتمدة",
+        "history": "سجل الحالة والترقية"
+      }
+    },
+    "drivers": {
+      "title": "السائقون المعتمدون",
+      "subtitle": "إدارة الامتثال للسائقين المستقلين (مالك مركبة) وسائقي الأساطيل التابعة للشركات",
+      "backToList": "العودة لقائمة السائقين",
+      "searchPlaceholder": "ابحث باسم السائق أو رقم الجوال أو رقم الرخصة...",
+      "colDriver": "السائق",
+      "colCategory": "طبيعة العمل",
+      "colLicense": "الرخصة والفئة",
+      "colFleetScope": "المركبات / الشركة التابعة",
+      "licenseSectionTitle": "بيانات رخصة القيادة المعتمدة",
+      "guaranteeAttached": "موثّق ومعتمد",
+      "drivingNowBadge": "قيد القيادة الآن (ACTIVE)",
+      "standbyVehicleBadge": "احتياطية / متوقفة",
+      "affiliatedPartnerLabel": "شركة النقل التابع لها",
+      "noPartnerAffiliated": "غير مرتبط بشركة نقل حالياً",
+      "openPartnerBtn": "فتح ملف الشركة",
+      "assignedVehicleLabel": "المركبة المسندة حالياً",
+      "noVehicleAssigned": "غير مسند لمركبة حالياً",
+      "ownedVehiclesCount": "{{count}} مركبة مملوكة",
+      "multiVehicleRuleNote": "يمتلك السائق المستقل مركبات متعددة في ملفه لكنه يقود مركبة واحدة نشطة فقط في نفس الوقت.",
+      "noOwnedVehicles": "لا توجد مركبات موثقة لهذا السائق بعد.",
+      "tabs": {
+        "independentProfile": "الهوية والرخصة والضمان",
+        "fleetProfile": "الهوية ورخصة القيادة",
+        "ownedVehicles": "مركبات السائق",
+        "documents": "الوثائق المعتمدة",
+        "assignmentsHistory": "سجل العُهد والقيادة",
+        "affiliationsAndAssignments": "سجل الارتباط والعُهد"
+      }
+    },
+    "partners": {
+      "title": "شركات النقل المعتمدة",
+      "subtitle": "مراقبة السجلات التجارية وتراخيص النقل البري وامتثال السائقين والمركبات التابعة",
+      "backToList": "العودة لشركات النقل",
+      "searchPlaceholder": "ابحث باسم الشركة أو الكود HML-TP أو رقم السجل...",
+      "colPartner": "شركة النقل",
+      "colFleetSize": "حجم الأسطول المرتبط",
+      "colAffiliationStatus": "حالة الارتباط",
+      "driversCount": "{{count}} سائق",
+      "vehiclesCount": "{{count}} مركبة",
+      "companySpecsTitle": "بيانات شركة النقل والتراخيص",
+      "readOnlyOversightHint": "صلاحية الإدارة هنا للمراقبة والتدقيق والامتثال فقط؛ قبول السائقين أو إسناد المركبات يتم حصراً من بوابة شركة النقل (PartnerWeb).",
+      "driversOversightNote": "عرض للمراقبة — انقر على أي سائق لفتح ملفه الكامل",
+      "vehiclesOversightNote": "عرض للمراقبة — انقر على أي مركبة لفتح ملفها 360°",
+      "viewDriverProfileBtn": "عرض ملف السائق",
+      "noAffiliatedDrivers": "لا يوجد سائقون مرتبطون بهذه الشركة حالياً.",
+      "noVehicles": "لا توجد مركبات موثقة لهذه الشركة بعد.",
+      "tabs": {
+        "companyAndRep": "بيانات الشركة والممثل",
+        "affiliatedDrivers": "السائقون المرتبطون",
+        "companyVehicles": "مركبات الشركة",
+        "documents": "الوثائق المعتمدة"
+      }
+    },
+    "vehicles": {
+      "title": "المركبات المعتمدة",
+      "subtitle": "دليل المركبات 360° (لشركات النقل والسائقين المستقلين) مع العهدة الحالية وصلاحية الاستمارة",
+      "backToList": "العودة لقائمة المركبات",
+      "searchPlaceholder": "ابحث برقم اللوحة أو المالك أو السائق...",
+      "colPlate": "رقم اللوحة",
+      "colUnitBody": "الوحدة والهيكل والحمولة",
+      "colDrivingState": "حالة القيادة الحالية",
+      "colAssignedDriver": "السائق المسند حالياً",
+      "partnerFleetBadge": "تتبع شركة نقل",
+      "independentOwnerBadge": "تتبع سائق مستقل",
+      "ownerCardTitle": "المالك / الجهة التشغيلية",
+      "openOwnerBtn": "فتح ملف المالك",
+      "activeCustodyTitle": "العهدة الحالية النشطة",
+      "unassigned": "غير مسندة لسائق حالياً",
+      "specsCardTitle": "المواصفات الفنية والاستمارة",
+      "compatibleLicensesTitle": "فئات الرخص المتوافقة لقيادة هذه الوحدة",
+      "tabs": {
+        "specsAndCustody": "المواصفات والمالك والعهدة",
+        "assignmentHistory": "سجل العُهد السابقة والنشطة",
+        "documents": "صور المركبة والاستمارة"
+      }
+    }
+  },
+  "fleet": {
+    "title": "إدارة الأسطول ومصفوفة التوافق",
+    "subtitle": "متابعة عضويات السائقين وتخصيصات المركبات وقواعد توافق الرخص",
+    "affiliationsTitle": "عضويات السائقين لدى شركات النقل",
+    "assignmentsTitle": "تخصيصات المركبات للسائقين",
+    "compatTitle": "مصفوفة توافق فئات الرخص ووحدات النقل",
+    "toggleCompat": "تغيير الحالة"
+  },
+  "staff": {
+    "title": "الأقسام الـ 6 وإدارة موظفي الإدارة",
+    "subtitle": "توزيع الموظفين على الأقسام المعتمدة، تعيين الأدوار والصلاحيات الفردية، والتحكم بالحالة وكلمة المرور",
+    "addStaffBtn": "إضافة موظف جديد",
+    "allDepartments": "كل الأقسام الـ 6",
+    "protectedBadge": "حساب نظام محمي",
+    "editAccessBtn": "تعديل القسم والصلاحيات",
+    "resetPassBtn": "تعيين كلمة مرور",
+    "suspendBtn": "تعليق الموظف",
+    "activateBtn": "تفعيل الموظف",
+    "passwordResetDone": "تم تحديث كلمة المرور وتوثيق الإدارة العليا في سجل التدقيق.",
+    "createModalTitle": "إضافة موظف إداري جديد",
+    "fullNameLabel": "الاسم الكامل بالعربية",
+    "emailLabel": "البريد المؤسسي",
+    "jobTitleLabel": "المسمى الوظيفي",
+    "departmentLabel": "القسم الإداري",
+    "rolesLabel": "الأدوار المسندة",
+    "directPermsLabel": "صلاحيات فردية إضافية",
+    "autoImpliedNote": "تُمنح التبعيات التلقائية (AUTO_IMPLIED) تلقائياً عبر مشغّل قاعدة البيانات عند اختيار أي صلاحية مرتبطة.",
+    "saveBtn": "حفظ"
+  },
+  "roles": {
+    "title": "الأدوار النظامية ومصفوفة الصلاحيات",
+    "subtitle": "الأدوار الـ 6 المحمية (is_system) والـ 14 صلاحية ذرية وخريطة التبعيات التلقائية",
+    "systemBadge": "دور نظامي محمي",
+    "matrixTitle": "مصفوفة الأدوار والصلاحيات",
+    "depsTitle": "قواعد التبعية التلقائية عبر الأقسام (AUTO_IMPLIED)"
+  },
+  "audit": {
+    "title": "سجل التدقيق والرقابة غير القابل للتعديل",
+    "subtitle": "توثيق كامل لكل عمليات الاعتماد والرفض والامتثال وإدارة الموظفين في administration.admin_audit_logs",
+    "filterAll": "كل الإجراءات",
+    "actorCol": "الموظف المنفذ",
+    "actionCol": "الإجراء",
+    "permissionCol": "الصلاحية المستخدمة",
+    "targetCol": "المخطط / الجدول",
+    "reasonCol": "السبب / التفاصيل",
+    "timeCol": "التوقيت"
+  }
+}

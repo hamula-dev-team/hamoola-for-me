@@ -1,8 +1,10 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../../../shared/components/LanguageSwitcherPill.tsx';
+import { ThemeToggleIconButton } from '../../../shared/components/ThemeToggleIconButton.tsx';
 import {
   type AdminLoginField,
   type AdminLoginValidationError,
@@ -11,20 +13,24 @@ import {
 
 /** Employee Login screen for Hamoula AdminWeb (/login). */
 export function AdminLoginPage() {
-  const { t } = useTranslation(['auth', 'common']);
+  const { t, i18n } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
+  const { loginWithCredentials } = useAdminStore();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeError, setActiveError] =
     useState<AdminLoginValidationError | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const emailWrapperRef = useRef<HTMLDivElement>(null);
   const passwordWrapperRef = useRef<HTMLDivElement>(null);
 
   const clearFieldErrorOnFocus = (field: AdminLoginField) => {
     setActiveError((prev) => (prev?.field === field ? null : prev));
+    setServerError(null);
   };
 
   const scrollFieldIntoView = (field: AdminLoginField) => {
@@ -33,9 +39,11 @@ export function AdminLoginPage() {
     target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
 
+    setServerError(null);
     const validationError = validateAdminLoginSequential({ email, password });
     if (validationError) {
       setActiveError(validationError);
@@ -44,7 +52,23 @@ export function AdminLoginPage() {
     }
 
     setActiveError(null);
-    navigate('/verification-queue');
+    setIsSubmitting(true);
+    try {
+      const result = await loginWithCredentials(email, password, i18n.language);
+      if (result.ok) {
+        navigate('/dashboard', { replace: true });
+        return;
+      }
+
+      const resolvedMessage =
+        result.message ||
+        (result.fallbackKey
+          ? t(result.fallbackKey)
+          : t('auth:screens.AdminLoginScreen.errors.authFailed'));
+      setServerError(resolvedMessage);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const emailHasError = activeError?.field === 'email';
@@ -53,8 +77,9 @@ export function AdminLoginPage() {
   return (
     <div className="min-h-screen w-full bg-[#F1F5F9] px-4 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-5xl flex-col sm:min-h-[calc(100vh-4rem)]">
-        {/* Top Header Bar: end-aligned language switcher pill */}
-        <header className="flex w-full items-center justify-end">
+        {/* Top Header Bar: end-aligned theme toggle icon & language switcher pill */}
+        <header className="flex w-full items-center justify-end gap-2.5">
+          <ThemeToggleIconButton />
           <LanguageSwitcherPill />
         </header>
 
@@ -213,13 +238,26 @@ export function AdminLoginPage() {
                 )}
               </div>
 
+              {/* Server Authentication Error (max 1 active alert across screen) */}
+              {!activeError && serverError && (
+                <div
+                  role="alert"
+                  className="rounded-[10px] border border-[#DC2626]/30 bg-[#FEE2E2] px-3.5 py-2.5 text-start text-[12.5px] font-semibold text-[#DC2626]"
+                >
+                  {serverError}
+                </div>
+              )}
+
               {/* Primary CTA Button */}
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-[#4338CA] px-5 text-[15.5px] font-bold text-white transition-colors hover:bg-[#3730A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+                  disabled={isSubmitting}
+                  className="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-[#4338CA] px-5 text-[15.5px] font-bold text-white transition-colors hover:bg-[#3730A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {t('auth:screens.AdminLoginScreen.submitButton')}
+                  {isSubmitting
+                    ? t('auth:screens.AdminLoginScreen.submittingButton')
+                    : t('auth:screens.AdminLoginScreen.submitButton')}
                 </button>
               </div>
             </form>
