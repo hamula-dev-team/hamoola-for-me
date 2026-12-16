@@ -239,7 +239,11 @@ export function RolesMatrixPage() {
                     </div>
 
                     <div className="border-t border-[#F1F5F9] pt-2.5 text-[12px]">
-                      {summary.availableExtraPermissions.length > 0 ? (
+                      {summary.departmentPermissions.length === 0 ? (
+                        <p className="font-semibold text-[#64748B]">
+                          {t('admin:staff.createDrawer.noDirectPermissionsForDept')}
+                        </p>
+                      ) : summary.availableExtraPermissions.length > 0 ? (
                         <div>
                           <p className="mb-1 font-bold text-[#475569]">
                             {t('admin:roles.optionalExtrasInDeptLabel')}
