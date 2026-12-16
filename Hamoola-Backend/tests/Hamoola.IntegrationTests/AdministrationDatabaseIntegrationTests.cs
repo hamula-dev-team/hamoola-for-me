@@ -1,6 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Dapper;
 using Hamoola.BuildingBlocks;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Administration.APIs;
+using Hamoola.Modules.Administration.APIs.Security;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Contracts;
 using Hamoola.Modules.Administration.Application.Features.Auth;
@@ -9,6 +13,7 @@ using Hamoola.Modules.Administration.Application.Features.SystemSettings;
 using Hamoola.Modules.Administration.Domain;
 using Hamoola.Modules.Administration.Infrastructure.Health;
 using Hamoola.Modules.Administration.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
@@ -761,6 +766,30 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(reopenAttempt.IsFailure);
             Assert.Equal(AdministrationErrors.StaffChangeStatusAlreadyTerminated, reopenAttempt.Error.Code);
 
+            var editAccessAfterTerminate = await scope.ServiceProvider.GetRequiredService<UpdateAdminStaffAccessHandler>().HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    staffId, "VERIFICATION", ["OPERATIONS_DISPATCHER"], null, terminated.Value.UpdatedAt,
+                    SuperAdminStaffId, "محاولة تعديل صلاحيات منتهي خدمة"),
+                ct);
+            Assert.True(editAccessAfterTerminate.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUpdateAccessInactiveStaff, editAccessAfterTerminate.Error.Code);
+
+            var resetAfterTerminate = await resetHandler.HandleAsync(
+                new ResetAdminStaffPasswordCommand(
+                    staffId, "AnotherPass#2026", terminated.Value.UpdatedAt,
+                    SuperAdminStaffId, "محاولة تصفير كلمة مرور منتهي خدمة"),
+                ct);
+            Assert.True(resetAfterTerminate.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffResetPasswordTerminatedStaff, resetAfterTerminate.Error.Code);
+
+            var unlockAfterTerminate = await unlockHandler.HandleAsync(
+                new UnlockAdminStaffCommand(
+                    staffId, terminated.Value.UpdatedAt,
+                    SuperAdminStaffId, "محاولة فك قفل منتهي خدمة"),
+                ct);
+            Assert.True(unlockAfterTerminate.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUnlockTerminatedStaff, unlockAfterTerminate.Error.Code);
+
             var lifecycleAuditCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
                 """
                 SELECT count(*)::int
@@ -785,6 +814,234 @@ public sealed class AdministrationDatabaseIntegrationTests
                     false);
                 """,
                 ct);
+        }
+    }
+
+    [Fact]
+    public async Task StaffGovernanceEdgeCases_LiveDatabaseRolledBack_EnforcesLiveJwtSuspensionMultiSuperAdminOnLeaveSameDeptCascadeAndRootSelfReset()
+    {
+        await using var sp = BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var ct = TestContext.Current.CancellationToken;
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+        var createHandler = scope.ServiceProvider.GetRequiredService<CreateAdminStaffHandler>();
+        var updateAccessHandler = scope.ServiceProvider.GetRequiredService<UpdateAdminStaffAccessHandler>();
+        var statusHandler = scope.ServiceProvider.GetRequiredService<ChangeAdminStaffStatusHandler>();
+        var resetHandler = scope.ServiceProvider.GetRequiredService<ResetAdminStaffPasswordHandler>();
+        var detailHandler = scope.ServiceProvider.GetRequiredService<GetStaffDetailHandler>();
+        var dirHandler = scope.ServiceProvider.GetRequiredService<GetStaffDirectoryHandler>();
+        var loginHandler = scope.ServiceProvider.GetRequiredService<AdminLoginHandler>();
+        var handler = new AdminAuthorizationHandler(new NonDisposingScopeFactory(scope));
+
+        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var conn = dbContext.Database.GetDbConnection();
+            var dbTx = tx.GetDbTransaction();
+
+            // 1. Live JWT authorization policy check: staff.view granted vs staff.manage denied; instant block on SUSPENDED and restore on ACTIVE
+            var viewerCreated = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "سارة العولقي", "Sarah Al-Aulaqi", "مراقب إداري", "Admin Viewer",
+                    "sarah.viewer@hamoola.com", "EXECUTIVE", "StrongPass#2026",
+                    ["SUPPORT_AGENT"], ["administration.staff.view"],
+                    SuperAdminStaffId, "إنشاء حساب مراقبة بصلاحية العرض فقط"),
+                ct);
+            Assert.True(viewerCreated.IsSuccess);
+            var viewerId = viewerCreated.Value.Id;
+
+            var viewerPrincipal = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                [
+                    new Claim(JwtRegisteredClaimNames.Sub, viewerId.ToString("D")),
+                    new Claim(HamoolaAuthConstants.SubjectClaim, viewerId.ToString("D")),
+                    new Claim(HamoolaAuthConstants.TokenPurposeClaim, HamoolaAuthConstants.AdminAccessTokenPurpose)
+                ],
+                authenticationType: "TestJwt"));
+
+            Assert.True(await AuthorizeRequirementAsync(handler, viewerPrincipal, "administration.staff.view"));
+            Assert.False(await AuthorizeRequirementAsync(handler, viewerPrincipal, "administration.staff.manage"));
+
+            var suspendedViewer = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    viewerId, "SUSPENDED", "فحص التجميد اللحظي للـ JWT", viewerCreated.Value.UpdatedAt,
+                    SuperAdminStaffId, "تجميد لحظي للجلسة القائمة"),
+                ct);
+            Assert.True(suspendedViewer.IsSuccess);
+
+            Assert.False(await AuthorizeRequirementAsync(handler, viewerPrincipal, "administration.staff.view"));
+
+            var editWhileSuspended = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    viewerId, "EXECUTIVE", ["SUPPORT_AGENT"], null, suspendedViewer.Value.UpdatedAt,
+                    SuperAdminStaffId, "محاولة تعديل صلاحية موظف موقوف"),
+                ct);
+            Assert.True(editWhileSuspended.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUpdateAccessInactiveStaff, editWhileSuspended.Error.Code);
+
+            var reactivatedViewer = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    viewerId, "ACTIVE", null, suspendedViewer.Value.UpdatedAt,
+                    SuperAdminStaffId, "إعادة تفعيل بعد التحقق"),
+                ct);
+            Assert.True(reactivatedViewer.IsSuccess);
+
+            Assert.True(await AuthorizeRequirementAsync(handler, viewerPrincipal, "administration.staff.view"));
+
+            // 2. Same-department direct permission removal automatically cascades REVOKED to orphan DEPENDENCY row
+            var verifCreated = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "مروان المحمدي", "Marwan Al-Mohammadi", "مدقق رخص", "License Auditor",
+                    "marwan.verif@hamoola.com", "VERIFICATION", "StrongPass#2026",
+                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    SuperAdminStaffId, "إنشاء موظف لاختبار سحب التبعيات داخل نفس القسم"),
+                ct);
+            Assert.True(verifCreated.IsSuccess);
+            var verifId = verifCreated.Value.Id;
+
+            var sameDeptCleared = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    verifId, "VERIFICATION", ["OPERATIONS_DISPATCHER"], [],
+                    verifCreated.Value.UpdatedAt, SuperAdminStaffId, "إزالة الصلاحية المباشرة داخل نفس القسم"),
+                ct);
+            Assert.True(sameDeptCleared.IsSuccess);
+            Assert.DoesNotContain(sameDeptCleared.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve");
+            Assert.DoesNotContain(sameDeptCleared.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.requests.view");
+
+            var cascadedDepStatus = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+                """
+                SELECT assignment_status
+                FROM administration.admin_staff_permissions
+                WHERE staff_id = @StaffId
+                  AND permission_code = 'verification.requests.view'
+                  AND grant_source = 'DEPENDENCY'
+                ORDER BY granted_at DESC
+                LIMIT 1;
+                """,
+                new { StaffId = verifId },
+                transaction: dbTx,
+                cancellationToken: ct));
+            Assert.Equal("REVOKED", cascadedDepStatus);
+
+            // 3. ON_LEAVE freezes login/auth yet allows UpdateAccess maintenance, then restores updated login on ACTIVE
+            var onLeave = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    verifId, "ON_LEAVE", "إجازة سنوية", sameDeptCleared.Value.UpdatedAt,
+                    SuperAdminStaffId, "بدء إجازة سنوية"),
+                ct);
+            Assert.True(onLeave.IsSuccess);
+            Assert.Equal("ON_LEAVE", onLeave.Value.EmploymentStatus);
+
+            var loginOnLeave = await loginHandler.HandleAsync(new AdminLoginCommand("marwan.verif@hamoola.com", "StrongPass#2026"), ct);
+            Assert.True(loginOnLeave.IsFailure);
+            Assert.Equal(AdministrationErrors.AuthLoginAccountInactive, loginOnLeave.Error.Code);
+
+            var updatedOnLeave = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    verifId, "VERIFICATION", ["VERIFICATION_OFFICER"], null,
+                    onLeave.Value.UpdatedAt, SuperAdminStaffId, "ترقية الدور أثناء الإجازة"),
+                ct);
+            Assert.True(updatedOnLeave.IsSuccess);
+            Assert.Contains(updatedOnLeave.Value.ActiveRoles, r => r.RoleCode == "VERIFICATION_OFFICER");
+
+            var backFromLeave = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    verifId, "ACTIVE", null, updatedOnLeave.Value.UpdatedAt,
+                    SuperAdminStaffId, "عودة من الإجازة"),
+                ct);
+            Assert.True(backFromLeave.IsSuccess);
+
+            var loginBackFromLeave = await loginHandler.HandleAsync(new AdminLoginCommand("marwan.verif@hamoola.com", "StrongPass#2026"), ct);
+            Assert.True(loginBackFromLeave.IsSuccess);
+            Assert.Contains("VERIFICATION_OFFICER", loginBackFromLeave.Value.Staff.Roles);
+
+            // 4. Multi-SUPER_ADMIN rules: self-revoke forbidden, peer revoke allowed while HML-EMP-001 stays active
+            var secondAdmin = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "ياسر المقطري", "Yasser Al-Maqtari", "نائب المدير العام", "Deputy Director",
+                    "yasser.admin@hamoola.com", "EXECUTIVE", "StrongPass#2026",
+                    ["SUPER_ADMIN"], null, SuperAdminStaffId, "تعيين مدير أعلى ثانٍ للاختبار"),
+                ct);
+            Assert.True(secondAdmin.IsSuccess);
+
+            var selfRevokeSuperAdmin = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    secondAdmin.Value.Id, "EXECUTIVE", ["SUPPORT_AGENT"], null,
+                    secondAdmin.Value.UpdatedAt, secondAdmin.Value.Id, "محاولة سحب ذاتي لسوبر أدمن"),
+                ct);
+            Assert.True(selfRevokeSuperAdmin.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUpdateAccessCannotSelfRevokeSuperAdmin, selfRevokeSuperAdmin.Error.Code);
+
+            var rootRevokesSecondAdmin = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    secondAdmin.Value.Id, "EXECUTIVE", ["SUPPORT_AGENT"], null,
+                    secondAdmin.Value.UpdatedAt, SuperAdminStaffId, "تخفيض صلاحية المدير الثاني"),
+                ct);
+            Assert.True(rootRevokesSecondAdmin.IsSuccess);
+            Assert.DoesNotContain(rootRevokesSecondAdmin.Value.ActiveRoles, r => r.RoleCode == "SUPER_ADMIN");
+
+            // 5. Directory search by Arabic name, English name, employeeCode, email + NotFound detail check
+            var searchAr = await dirHandler.HandleAsync("EXECUTIVE", null, "سارة العولقي", ct);
+            Assert.True(searchAr.IsSuccess);
+            Assert.Contains(searchAr.Value, s => s.Id == viewerId);
+
+            var searchEmail = await dirHandler.HandleAsync(null, "ACTIVE", "marwan.verif@hamoola.com", ct);
+            Assert.True(searchEmail.IsSuccess);
+            Assert.Single(searchEmail.Value);
+
+            var missingDetail = await detailHandler.HandleAsync(Guid.NewGuid(), ct);
+            Assert.True(missingDetail.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffGetByIdNotFound, missingDetail.Error.Code);
+
+            // 6. Protected root HML-EMP-001 self password reset succeeds inside rolled-back tx
+            var rootDetail = await detailHandler.HandleAsync(SuperAdminStaffId, ct);
+            Assert.True(rootDetail.IsSuccess);
+
+            var rootSelfReset = await resetHandler.HandleAsync(
+                new ResetAdminStaffPasswordCommand(
+                    SuperAdminStaffId, "TempRootPass#2026", rootDetail.Value.UpdatedAt,
+                    SuperAdminStaffId, "تحديث ذاتي لكلمة مرور الحساب المحمي"),
+                ct);
+            Assert.True(rootSelfReset.IsSuccess);
+
+            var rootLoginNewPwd = await loginHandler.HandleAsync(new AdminLoginCommand("superadmin@hamoola.com", "TempRootPass#2026"), ct);
+            Assert.True(rootLoginNewPwd.IsSuccess);
+        }
+        finally
+        {
+            await tx.RollbackAsync(ct);
+
+            await dbContext.Database.ExecuteSqlRawAsync(
+                """
+                SELECT setval(
+                    'administration.seq_admin_staff_employee_code',
+                    GREATEST(2, COALESCE((SELECT MAX(substring(employee_code from 9)::bigint) + 1 FROM administration.admin_staff WHERE employee_code ~ '^HML-EMP-[0-9]+$'), 2)),
+                    false);
+                """,
+                ct);
+        }
+    }
+
+    private static async Task<bool> AuthorizeRequirementAsync(
+        IAuthorizationHandler handler,
+        ClaimsPrincipal user,
+        string permission)
+    {
+        var req = new AdminStaffRequirement(permission);
+        var authContext = new AuthorizationHandlerContext([req], user, resource: null);
+        await handler.HandleAsync(authContext);
+        return authContext.HasSucceeded;
+    }
+
+    private sealed class NonDisposingScopeFactory(IServiceScope innerScope) : IServiceScopeFactory
+    {
+        public IServiceScope CreateScope() => new NonDisposingScope(innerScope);
+
+        private sealed class NonDisposingScope(IServiceScope wrapped) : IServiceScope
+        {
+            public IServiceProvider ServiceProvider => wrapped.ServiceProvider;
+            public void Dispose() { }
         }
     }
 }

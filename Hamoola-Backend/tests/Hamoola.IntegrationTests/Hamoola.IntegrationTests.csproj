@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
     <ProjectReference Include="..\..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
     <ProjectReference Include="..\..\Modules\Catalog\Hamoola.Modules.Catalog\Hamoola.Modules.Catalog.csproj" />
