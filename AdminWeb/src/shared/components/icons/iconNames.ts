@@ -30,6 +30,7 @@ export type AppIconName =
   | 'search'
   | 'plus'
   | 'arrowLeft'
+  | 'chevronDown'
   | 'unlock';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';

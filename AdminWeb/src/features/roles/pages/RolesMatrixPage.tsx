@@ -19,8 +19,9 @@ import {
 } from '../../staff/domain/staffAccess.ts';
 
 /**
- * Authoritative live Roles, Department Defaults & Permissions Guide (/roles).
- * Backed 100% by PostgreSQL catalogs without raw technical identifiers or mock arrays.
+ * Compact collapsible Roles, Department Defaults & Permissions Guide (/roles).
+ * Uses staged disclosure: every department card, matrix, and dependency list
+ * starts collapsed as a scannable compact header and expands cleanly on click.
  */
 export function RolesMatrixPage() {
   const { t, i18n } = useTranslation(['admin', 'common']);
@@ -35,6 +36,10 @@ export function RolesMatrixPage() {
   const [dependencies, setDependencies] = useState<StaffPermissionDependencyDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [expandedDeptCodes, setExpandedDeptCodes] = useState<Record<string, boolean>>({});
+  const [isMatrixOpen, setIsMatrixOpen] = useState(false);
+  const [isDepsOpen, setIsDepsOpen] = useState(false);
 
   const fetchCatalogs = useCallback(async () => {
     if (!accessToken) return null;
@@ -111,18 +116,25 @@ export function RolesMatrixPage() {
 
   const activeRoles = useMemo(() => roles.filter((r) => r.isActive), [roles]);
 
+  const toggleDeptCard = (code: string) => {
+    setExpandedDeptCodes((prev) => ({
+      ...prev,
+      [code]: !prev[code],
+    }));
+  };
+
   return (
-    <div className="mx-auto max-w-[1160px] space-y-6">
-      {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-5">
+    <div className="mx-auto max-w-[1120px] space-y-5">
+      {/* Compact Header */}
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
         <div>
           <p className="text-[12px] font-semibold text-[#64748B]">
             {t('admin:roles.breadcrumb')}
           </p>
-          <h1 className="mt-1 text-[22px] font-bold text-[#0F172A] sm:text-[26px]">
+          <h1 className="mt-1 text-[22px] font-bold text-[#0F172A] sm:text-[24px]">
             {t('admin:roles.title')}
           </h1>
-          <p className="mt-1 text-[13.5px] text-[#64748B]">
+          <p className="mt-1 text-[13px] text-[#64748B]">
             {t('admin:roles.subtitle', {
               departmentsCount: departments.length,
               rolesCount: activeRoles.length,
@@ -173,19 +185,20 @@ export function RolesMatrixPage() {
         </div>
       ) : (
         <>
-          {/* Section 1: 6 Departments & Their Automatic Default Roles */}
+          {/* Section 1: 6 Compact Collapsible Department Role Cards */}
           <section className="space-y-3">
             <div>
-              <h2 className="text-[17px] font-bold text-[#0F172A]">
+              <h2 className="text-[16px] font-bold text-[#0F172A]">
                 {t('admin:roles.departmentsGuideTitle')}
               </h2>
-              <p className="mt-0.5 text-[13px] text-[#64748B]">
+              <p className="mt-0.5 text-[12.5px] text-[#64748B]">
                 {t('admin:roles.departmentsGuideSubtitle')}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
               {departments.map((dept) => {
+                const isOpen = Boolean(expandedDeptCodes[dept.code]);
                 const summary = summarizeDepartmentRoleAccess({
                   departmentCode: dept.code,
                   departments,
@@ -198,176 +211,245 @@ export function RolesMatrixPage() {
                 return (
                   <article
                     key={dept.code}
-                    className="flex flex-col justify-between gap-3 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+                    className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] transition-colors hover:border-[#CBD5E1]"
                   >
-                    <div>
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <AppIcon name="building" size="sm" className="text-[#4338CA]" />
-                          <h3 className="text-[15.5px] font-bold text-[#0F172A]">
+                    {/* Compact Always-Visible Header Button */}
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleDeptCard(dept.code)}
+                      className="flex min-h-[68px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <AppIcon name="building" size="sm" className="shrink-0 text-[#4338CA]" />
+                          <span className="text-[14.5px] font-bold text-[#0F172A]">
                             {isAr ? dept.nameAr : dept.nameEn}
-                          </h3>
+                          </span>
                         </div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4338CA] px-3 py-1 text-[12px] font-bold text-[#FFFFFF]">
-                          <AppIcon name="shield" size="xs" />
-                          <span>{isAr ? dept.defaultRoleNameAr : dept.defaultRoleNameEn}</span>
-                        </span>
-                      </div>
-
-                      <p className="mt-1.5 text-[12.5px] text-[#64748B]">
-                        {isAr ? dept.descriptionAr : dept.descriptionEn}
-                      </p>
-
-                      <div className="mt-3.5">
-                        <p className="mb-1.5 text-[12px] font-bold text-[#334155]">
-                          {t('admin:roles.includedAutomaticLabel', {
-                            count: summary.includedPermissions.length,
-                          })}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {summary.includedPermissions.map((perm) => (
-                            <span
-                              key={perm.code}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1 text-[11.5px] font-semibold text-[#312E81]"
-                            >
-                              <AppIcon name="checkCircle" size="xs" className="text-[#16A34A]" />
-                              <span>{isAr ? perm.nameAr : perm.nameEn}</span>
-                            </span>
-                          ))}
+                        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] px-2.5 py-0.5 font-bold text-[#4338CA]">
+                            <AppIcon name="shield" size="xs" />
+                            <span>{isAr ? dept.defaultRoleNameAr : dept.defaultRoleNameEn}</span>
+                          </span>
+                          <span className="font-semibold text-[#64748B]">
+                            {t('admin:roles.cardPermSummary', {
+                              autoCount: summary.includedPermissions.length,
+                              extraCount: summary.availableExtraPermissions.length,
+                            })}
+                          </span>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="border-t border-[#F1F5F9] pt-2.5 text-[12px]">
-                      {summary.departmentPermissions.length === 0 ? (
-                        <p className="font-semibold text-[#64748B]">
-                          {t('admin:staff.createDrawer.noDirectPermissionsForDept')}
-                        </p>
-                      ) : summary.availableExtraPermissions.length > 0 ? (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]">
+                        <AppIcon
+                          name="chevronDown"
+                          size="sm"
+                          className={`transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+                        />
+                      </span>
+                    </button>
+
+                    {/* Expandable Details Body */}
+                    {isOpen && (
+                      <div className="space-y-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5">
                         <div>
-                          <p className="mb-1 font-bold text-[#475569]">
-                            {t('admin:roles.optionalExtrasInDeptLabel')}
+                          <p className="mb-1.5 text-[12px] font-bold text-[#334155]">
+                            {t('admin:roles.includedAutomaticLabel', {
+                              count: summary.includedPermissions.length,
+                            })}
                           </p>
                           <div className="flex flex-wrap gap-1.5">
-                            {summary.availableExtraPermissions.map((perm) => (
+                            {summary.includedPermissions.map((perm) => (
                               <span
                                 key={perm.code}
-                                className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#0F172A]"
+                                className="inline-flex items-center gap-1 rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-2.5 py-1 text-[11.5px] font-semibold text-[#0F172A]"
                               >
-                                {isAr ? perm.nameAr : perm.nameEn}
+                                <AppIcon name="checkCircle" size="xs" className="text-[#16A34A]" />
+                                <span>{isAr ? perm.nameAr : perm.nameEn}</span>
                               </span>
                             ))}
                           </div>
                         </div>
-                      ) : (
-                        <p className="font-semibold text-[#15803D]">
-                          {t('admin:staff.createDrawer.allDeptPermsAlreadyIncluded')}
-                        </p>
-                      )}
-                    </div>
+
+                        <div className="border-t border-[#E2E8F0] pt-2.5 text-[12px]">
+                          {summary.departmentPermissions.length === 0 ? (
+                            <p className="font-semibold text-[#64748B]">
+                              {t('admin:staff.createDrawer.noDirectPermissionsForDept')}
+                            </p>
+                          ) : summary.availableExtraPermissions.length > 0 ? (
+                            <div>
+                              <p className="mb-1.5 font-bold text-[#475569]">
+                                {t('admin:roles.optionalExtrasInDeptLabel')}
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {summary.availableExtraPermissions.map((perm) => (
+                                  <span
+                                    key={perm.code}
+                                    className="rounded-full border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#0F172A]"
+                                  >
+                                    {isAr ? perm.nameAr : perm.nameEn}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="font-semibold text-[#15803D]">
+                              {t('admin:staff.createDrawer.allDeptPermsAlreadyIncluded')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </article>
                 );
               })}
             </div>
           </section>
 
-          {/* Section 2: Clean Role x Permission Matrix (Human Labels Only) */}
-          <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          {/* Section 2: Collapsible Role x Permission Matrix Card */}
+          <section className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF]">
+            <button
+              type="button"
+              aria-expanded={isMatrixOpen}
+              onClick={() => setIsMatrixOpen((prev) => !prev)}
+              className="flex min-h-[68px] w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-start hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+            >
               <div>
-                <h2 className="text-[17px] font-bold text-[#0F172A]">
-                  {t('admin:roles.matrixTitle')}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-[16px] font-bold text-[#0F172A]">
+                    {t('admin:roles.matrixTitle')}
+                  </h2>
+                  <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
+                    {t('admin:roles.matrixSummary', {
+                      rolesCount: activeRoles.length,
+                      permissionsCount: permissions.length,
+                    })}
+                  </span>
+                </div>
                 <p className="mt-0.5 text-[12.5px] text-[#64748B]">
                   {t('admin:roles.matrixSubtitle')}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F9] px-3 py-1 text-[12px] font-bold text-[#334155]">
-                <AppIcon name="lock" size="xs" />
-                <span>{t('admin:roles.systemBadge')}</span>
-              </span>
-            </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] border-collapse text-start text-[12.5px]">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] text-[#64748B]">
-                    <th className="py-3 pe-4 text-start font-bold">
-                      {t('admin:roles.permissionCol')}
-                    </th>
-                    {activeRoles.map((r) => (
-                      <th key={r.code} className="px-2 py-3 text-center font-bold text-[#0F172A]">
-                        <div className="mx-auto max-w-[110px] leading-snug">
-                          {isAr ? r.nameAr : r.nameEn}
-                        </div>
+              <span className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1 text-[12px] font-bold text-[#475569]">
+                <span>{isMatrixOpen ? t('admin:roles.collapseBtn') : t('admin:roles.expandBtn')}</span>
+                <AppIcon
+                  name="chevronDown"
+                  size="sm"
+                  className={`transition-transform duration-150 ${isMatrixOpen ? 'rotate-180' : ''}`}
+                />
+              </span>
+            </button>
+
+            {isMatrixOpen && (
+              <div className="overflow-x-auto border-t border-[#E2E8F0] p-5">
+                <table className="w-full min-w-[820px] border-collapse text-start text-[12.5px]">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] text-[#64748B]">
+                      <th className="py-3 pe-4 text-start font-bold">
+                        {t('admin:roles.permissionCol')}
                       </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {permissions.map((perm) => (
-                    <tr key={perm.code} className="hover:bg-[#F8FAFC]">
-                      <td className="py-3 pe-4">
-                        <div className="font-bold text-[#0F172A]">
-                          {isAr ? perm.nameAr : perm.nameEn}
-                        </div>
-                        <div className="mt-0.5 text-[11.5px] font-semibold text-[#64748B]">
-                          {departmentNameMap[perm.departmentCode] ?? perm.departmentCode}
-                        </div>
-                      </td>
-                      {activeRoles.map((role) => {
-                        const has = role.permissionCodes.includes(perm.code);
-                        return (
-                          <td key={role.code} className="px-2 py-3 text-center">
-                            {has ? (
-                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
-                                <AppIcon name="checkCircle" size="sm" />
-                              </span>
-                            ) : (
-                              <span className="text-[#CBD5E1]">—</span>
-                            )}
-                          </td>
-                        );
-                      })}
+                      {activeRoles.map((r) => (
+                        <th key={r.code} className="px-2 py-3 text-center font-bold text-[#0F172A]">
+                          <div className="mx-auto max-w-[110px] leading-snug">
+                            {isAr ? r.nameAr : r.nameEn}
+                          </div>
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {permissions.map((perm) => (
+                      <tr key={perm.code} className="hover:bg-[#F8FAFC]">
+                        <td className="py-3 pe-4">
+                          <div className="font-bold text-[#0F172A]">
+                            {isAr ? perm.nameAr : perm.nameEn}
+                          </div>
+                          <div className="mt-0.5 text-[11.5px] font-semibold text-[#64748B]">
+                            {departmentNameMap[perm.departmentCode] ?? perm.departmentCode}
+                          </div>
+                        </td>
+                        {activeRoles.map((role) => {
+                          const has = role.permissionCodes.includes(perm.code);
+                          return (
+                            <td key={role.code} className="px-2 py-3 text-center">
+                              {has ? (
+                                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
+                                  <AppIcon name="checkCircle" size="sm" />
+                                </span>
+                              ) : (
+                                <span className="text-[#CBD5E1]">—</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
-          {/* Section 3: Human-Readable Permission Dependencies */}
-          <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-            <h2 className="text-[17px] font-bold text-[#0F172A]">
-              {t('admin:roles.depsTitle')}
-            </h2>
-            <p className="mt-0.5 mb-3 text-[12.5px] text-[#64748B]">
-              {t('admin:roles.depsSubtitle')}
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {dependencies.map((dep) => {
-                const sourceName =
-                  permissionNameMap[dep.permissionCode] ?? dep.permissionCode;
-                const requiredName =
-                  permissionNameMap[dep.requiredPermissionCode] ?? dep.requiredPermissionCode;
+          {/* Section 3: Collapsible Permission Dependencies Card */}
+          <section className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF]">
+            <button
+              type="button"
+              aria-expanded={isDepsOpen}
+              onClick={() => setIsDepsOpen((prev) => !prev)}
+              className="flex min-h-[68px] w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-start hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-[16px] font-bold text-[#0F172A]">
+                    {t('admin:roles.depsTitle')}
+                  </h2>
+                  <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11.5px] font-bold text-[#334155]">
+                    {t('admin:roles.depsSummary', { count: dependencies.length })}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[12.5px] text-[#64748B]">
+                  {t('admin:roles.depsSubtitle')}
+                </p>
+              </div>
 
-                return (
-                  <div
-                    key={`${dep.permissionCode}-${dep.requiredPermissionCode}`}
-                    className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[12.5px]"
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5 font-bold text-[#0F172A]">
-                      <span>{sourceName}</span>
-                      <AppIcon name="arrowLeft" size="xs" flipInRtl className="text-[#4338CA]" />
-                      <span className="text-[#4338CA]">{requiredName}</span>
+              <span className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1 text-[12px] font-bold text-[#475569]">
+                <span>{isDepsOpen ? t('admin:roles.collapseBtn') : t('admin:roles.expandBtn')}</span>
+                <AppIcon
+                  name="chevronDown"
+                  size="sm"
+                  className={`transition-transform duration-150 ${isDepsOpen ? 'rotate-180' : ''}`}
+                />
+              </span>
+            </button>
+
+            {isDepsOpen && (
+              <div className="grid grid-cols-1 gap-2.5 border-t border-[#E2E8F0] p-5 md:grid-cols-2">
+                {dependencies.map((dep) => {
+                  const sourceName =
+                    permissionNameMap[dep.permissionCode] ?? dep.permissionCode;
+                  const requiredName =
+                    permissionNameMap[dep.requiredPermissionCode] ?? dep.requiredPermissionCode;
+
+                  return (
+                    <div
+                      key={`${dep.permissionCode}-${dep.requiredPermissionCode}`}
+                      className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-[12.5px]"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5 font-bold text-[#0F172A]">
+                        <span>{sourceName}</span>
+                        <AppIcon name="arrowLeft" size="xs" flipInRtl className="text-[#4338CA]" />
+                        <span className="text-[#4338CA]">{requiredName}</span>
+                      </div>
+                      <p className="mt-1 text-[12px] text-[#64748B]">
+                        {isAr ? dep.rationaleAr : dep.rationaleEn}
+                      </p>
                     </div>
-                    <p className="mt-1 text-[12px] text-[#64748B]">
-                      {isAr ? dep.rationaleAr : dep.rationaleEn}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </>
       )}
