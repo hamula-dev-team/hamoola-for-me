@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using Hamoola.BuildingBlocks.Localization;
 using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Configuration;
@@ -26,9 +27,15 @@ public static class BuildingBlocksExtensions
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILocalizationCatalog, JsonLocalizationCatalog>();
+        services.AddSingleton<IHamoolaJwtIssuer, HamoolaJwtIssuer>();
 
         services.AddOptions<DatabaseOptions>()
             .Bind(configuration.GetSection(DatabaseOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 

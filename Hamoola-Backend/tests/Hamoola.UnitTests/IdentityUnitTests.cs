@@ -3,6 +3,7 @@ using System.Net;
 using System.Reflection;
 using System.Text;
 using Hamoola.BuildingBlocks.Localization;
+using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.APIs;
 using Hamoola.Modules.Identity.Application.Abstractions;

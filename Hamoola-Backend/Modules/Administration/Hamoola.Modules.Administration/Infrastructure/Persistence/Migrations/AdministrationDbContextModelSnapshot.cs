@@ -23,6 +23,174 @@ namespace Hamoola.Modules.Administration.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Hamoola.Modules.Administration.Domain.Entities.AdminStaff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("CreatedByStaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_staff_id");
+
+                    b.Property<string>("DepartmentCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("department_code");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EmployeeCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("employee_code");
+
+                    b.Property<string>("EmploymentStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("ACTIVE")
+                        .HasColumnName("employment_status");
+
+                    b.Property<short>("FailedLoginAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("failed_login_attempts");
+
+                    b.Property<string>("FullNameAr")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("full_name_ar");
+
+                    b.Property<string>("FullNameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("full_name_en");
+
+                    b.Property<DateOnly>("HiredAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasColumnName("hired_at")
+                        .HasDefaultValueSql("(now() AT TIME ZONE 'UTC')::date");
+
+                    b.Property<bool>("IsSystemProtected")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_system_protected");
+
+                    b.Property<string>("JobTitleAr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("job_title_ar");
+
+                    b.Property<string>("JobTitleEn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("job_title_en");
+
+                    b.Property<DateTimeOffset?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
+                    b.Property<DateTimeOffset?>("PasswordUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("password_updated_at");
+
+                    b.Property<Guid?>("PasswordUpdatedByStaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("password_updated_by_staff_id");
+
+                    b.Property<string>("StatusReason")
+                        .HasColumnType("text")
+                        .HasColumnName("status_reason");
+
+                    b.Property<DateTimeOffset?>("TerminatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terminated_at");
+
+                    b.Property<Guid?>("TerminatedByStaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("terminated_by_staff_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_admin_staff");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("uq_admin_staff_email");
+
+                    b.HasIndex("EmployeeCode")
+                        .IsUnique()
+                        .HasDatabaseName("uq_admin_staff_employee_code");
+
+                    b.ToTable("admin_staff", "administration", t =>
+                        {
+                            t.HasCheckConstraint("chk_admin_staff_email_format", "email = btrim(lower(email)) AND length(email) >= 5 AND length(email) <= 254 AND email ~ '^[^@\\s]+@[^@\\s.]+\\.[^@\\s]+$'");
+
+                            t.HasCheckConstraint("chk_admin_staff_employee_code_format", "employee_code = btrim(upper(employee_code)) AND employee_code ~ '^[A-Z0-9-]{4,20}$'");
+
+                            t.HasCheckConstraint("chk_admin_staff_employment_status", "employment_status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'TERMINATED')");
+
+                            t.HasCheckConstraint("chk_admin_staff_failed_login_attempts_non_negative", "failed_login_attempts >= 0");
+
+                            t.HasCheckConstraint("chk_admin_staff_job_titles_non_empty", "length(btrim(job_title_ar)) > 0 AND length(btrim(job_title_en)) > 0");
+
+                            t.HasCheckConstraint("chk_admin_staff_last_login_after_created", "last_login_at IS NULL OR last_login_at >= created_at");
+
+                            t.HasCheckConstraint("chk_admin_staff_locked_until_after_created", "locked_until IS NULL OR locked_until >= created_at");
+
+                            t.HasCheckConstraint("chk_admin_staff_names_non_empty", "length(btrim(full_name_ar)) > 0 AND length(btrim(full_name_en)) > 0");
+
+                            t.HasCheckConstraint("chk_admin_staff_no_self_termination", "terminated_by_staff_id IS NULL OR terminated_by_staff_id <> id");
+
+                            t.HasCheckConstraint("chk_admin_staff_password_audit_consistency", "(password_updated_at IS NULL AND password_updated_by_staff_id IS NULL) OR (password_updated_at IS NOT NULL AND password_updated_by_staff_id IS NOT NULL AND password_updated_at >= created_at)");
+
+                            t.HasCheckConstraint("chk_admin_staff_password_hash_non_empty", "length(btrim(password_hash)) >= 20");
+
+                            t.HasCheckConstraint("chk_admin_staff_status_reason", "(employment_status IN ('SUSPENDED', 'TERMINATED') AND status_reason IS NOT NULL AND length(btrim(status_reason)) > 0) OR (employment_status = 'ACTIVE' AND status_reason IS NULL) OR (employment_status = 'ON_LEAVE' AND (status_reason IS NULL OR length(btrim(status_reason)) > 0))");
+
+                            t.HasCheckConstraint("chk_admin_staff_termination_lifecycle", "(employment_status = 'TERMINATED' AND terminated_by_staff_id IS NOT NULL AND terminated_at IS NOT NULL AND terminated_at >= created_at) OR (employment_status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED') AND terminated_by_staff_id IS NULL AND terminated_at IS NULL)");
+
+                            t.HasCheckConstraint("chk_admin_staff_updated_after_created", "updated_at >= created_at");
+                        });
+                });
+
             modelBuilder.Entity("Hamoola.Modules.Administration.Domain.Entities.SystemSetting", b =>
                 {
                     b.Property<string>("Key")

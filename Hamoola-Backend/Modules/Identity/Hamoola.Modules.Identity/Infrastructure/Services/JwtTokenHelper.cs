@@ -1,16 +1,17 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Hamoola.Modules.Identity.Infrastructure.Options;
+using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Security;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Services;
 
 internal static class JwtTokenHelper
 {
-    public const string TokenPurposeClaim = "token_purpose";
-    public const string SetupTokenPurpose = "setup_password";
-    public const string AccessTokenPurpose = "access";
+    public const string TokenPurposeClaim = HamoolaAuthConstants.TokenPurposeClaim;
+    public const string SetupTokenPurpose = HamoolaAuthConstants.SetupPasswordTokenPurpose;
+    public const string AccessTokenPurpose = HamoolaAuthConstants.AccessTokenPurpose;
     public const string PortalAccountIdClaim = "portal_account_id";
     public const string RoleClaim = "role";
     public const string PortalClaim = "portal";

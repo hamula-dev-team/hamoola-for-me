@@ -1,7 +1,9 @@
 using Dapper;
 using Hamoola.BuildingBlocks;
 using Hamoola.Modules.Administration.APIs;
+using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Contracts;
+using Hamoola.Modules.Administration.Application.Features.Auth;
 using Hamoola.Modules.Administration.Application.Features.SystemSettings;
 using Hamoola.Modules.Administration.Domain;
 using Hamoola.Modules.Administration.Infrastructure.Health;
@@ -22,6 +24,11 @@ public sealed class AdministrationDatabaseIntegrationTests
     private static ServiceProvider BuildServiceProvider()
     {
         var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Issuer"] = "hamoola-api",
+                ["Jwt:Audience"] = "hamoola-clients"
+            })
             .AddUserSecrets<AdministrationDatabaseIntegrationTests>()
             .AddEnvironmentVariables()
             .Build();
@@ -88,6 +95,10 @@ public sealed class AdministrationDatabaseIntegrationTests
         Assert.Equal(5, await reader.GetInt32Async("identity.auth.max_failed_login_attempts", 0, ct));
         Assert.Equal(15, await reader.GetInt32Async("identity.auth.lockout_minutes", 0, ct));
         Assert.Equal(8, await reader.GetInt32Async("identity.auth.password_min_length", 0, ct));
+        Assert.Equal(30, await reader.GetInt32Async("admin.auth.access_token_minutes", 0, ct));
+        Assert.Equal(5, await reader.GetInt32Async("admin.auth.max_failed_login_attempts", 0, ct));
+        Assert.Equal(15, await reader.GetInt32Async("admin.auth.lockout_minutes", 0, ct));
+        Assert.Equal(10, await reader.GetInt32Async("admin.auth.password_min_length", 0, ct));
     }
 
     [Fact]
@@ -157,5 +168,138 @@ public sealed class AdministrationDatabaseIntegrationTests
         var result = await check.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
 
         Assert.Equal(HealthStatus.Healthy, result.Status);
+    }
+
+    [Fact]
+    public async Task AdminAuthAndPermissions_LiveDatabaseRolledBack_EnforcesSuperAdminStaffAndLockout()
+    {
+        await using var sp = BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var ct = TestContext.Current.CancellationToken;
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+        var loginHandler = scope.ServiceProvider.GetRequiredService<AdminLoginHandler>();
+        var meHandler = scope.ServiceProvider.GetRequiredService<GetCurrentAdminStaffHandler>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IAdminPasswordHasher>();
+
+        // Root Super Admin seeded in hamoola exposes full permissions on /me
+        var rootMe = await meHandler.HandleAsync(SuperAdminStaffId, ct);
+        Assert.True(rootMe.IsSuccess);
+        Assert.Equal("HML-EMP-001", rootMe.Value.EmployeeCode);
+        Assert.True(rootMe.Value.IsSuperAdmin);
+        Assert.True(rootMe.Value.IsSystemProtected);
+        Assert.Contains("SUPER_ADMIN", rootMe.Value.Roles);
+        Assert.Contains("administration.settings.manage", rootMe.Value.Permissions);
+
+        // Unknown / customer email fails cleanly without DB lock
+        var unknownLogin = await loginHandler.HandleAsync(
+            new AdminLoginCommand("shipper@hamoola.com", "AnyPassword123!"),
+            ct);
+        Assert.True(unknownLogin.IsFailure);
+        Assert.Equal(AdministrationErrors.AuthLoginInvalidCredentials, unknownLogin.Error.Code);
+
+        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var conn = dbContext.Database.GetDbConnection();
+            var dbTx = tx.GetDbTransaction();
+
+            var officerId = Guid.CreateVersion7();
+            var officerHash = hasher.Hash("OfficerPass#2026");
+
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO administration.admin_staff (
+                    id, employee_code, full_name_ar, full_name_en,
+                    job_title_ar, job_title_en, department_code,
+                    employment_status, created_by_staff_id, email, password_hash
+                ) VALUES (
+                    @Id, 'HML-TST-01', 'موظف توثيق اختباري', 'Test Verification Officer',
+                    'مسؤول تدقيق', 'Verification Officer', 'VERIFICATION',
+                    'ACTIVE', @CreatorId, 'officer.test@hamoola.com', @Hash
+                );
+                INSERT INTO administration.admin_staff_roles (
+                    staff_id, role_code, assignment_status, assigned_by_staff_id
+                ) VALUES (
+                    @Id, 'VERIFICATION_OFFICER', 'ACTIVE', @CreatorId
+                );
+                """,
+                new { Id = officerId, CreatorId = SuperAdminStaffId, Hash = officerHash },
+                transaction: dbTx,
+                cancellationToken: ct));
+
+            // 1. Valid VERIFICATION_OFFICER login returns non-SuperAdmin staff profile + scoped permissions
+            var officerLogin = await loginHandler.HandleAsync(
+                new AdminLoginCommand("Officer.Test@hamoola.com", "OfficerPass#2026"),
+                ct);
+            Assert.True(officerLogin.IsSuccess);
+            Assert.False(officerLogin.Value.Staff.IsSuperAdmin);
+            Assert.False(officerLogin.Value.Staff.IsSystemProtected);
+            Assert.Contains("VERIFICATION_OFFICER", officerLogin.Value.Staff.Roles);
+            Assert.Contains("verification.requests.view", officerLogin.Value.Staff.Permissions);
+            Assert.DoesNotContain("administration.settings.manage", officerLogin.Value.Staff.Permissions);
+
+            // 2. Employee with 0 active roles/permissions is blocked (403)
+            var noRoleId = Guid.CreateVersion7();
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO administration.admin_staff (
+                    id, employee_code, full_name_ar, full_name_en,
+                    job_title_ar, job_title_en, department_code,
+                    employment_status, created_by_staff_id, email, password_hash
+                ) VALUES (
+                    @Id, 'HML-TST-02', 'موظف بلا صلاحية', 'No Role Staff',
+                    'متدرب', 'Trainee', 'VERIFICATION',
+                    'ACTIVE', @CreatorId, 'norole.test@hamoola.com', @Hash
+                );
+                """,
+                new { Id = noRoleId, CreatorId = SuperAdminStaffId, Hash = officerHash },
+                transaction: dbTx,
+                cancellationToken: ct));
+
+            var noRoleLogin = await loginHandler.HandleAsync(
+                new AdminLoginCommand("norole.test@hamoola.com", "OfficerPass#2026"),
+                ct);
+            Assert.True(noRoleLogin.IsFailure);
+            Assert.Equal(AdministrationErrors.AuthLoginNoActivePermissions, noRoleLogin.Error.Code);
+
+            // 3. 5 consecutive failed logins trigger lockout + write audit log entries
+            for (var i = 1; i <= 4; i++)
+            {
+                var wrong = await loginHandler.HandleAsync(
+                    new AdminLoginCommand("officer.test@hamoola.com", "BadPassword!"),
+                    ct);
+                Assert.True(wrong.IsFailure);
+                Assert.Equal(AdministrationErrors.AuthLoginInvalidCredentials, wrong.Error.Code);
+            }
+
+            var lockingAttempt = await loginHandler.HandleAsync(
+                new AdminLoginCommand("officer.test@hamoola.com", "BadPassword!"),
+                ct);
+            Assert.True(lockingAttempt.IsFailure);
+            Assert.Equal(AdministrationErrors.AuthLoginAccountLocked, lockingAttempt.Error.Code);
+
+            var lockedRightPassword = await loginHandler.HandleAsync(
+                new AdminLoginCommand("officer.test@hamoola.com", "OfficerPass#2026"),
+                ct);
+            Assert.True(lockedRightPassword.IsFailure);
+            Assert.Equal(AdministrationErrors.AuthLoginAccountLocked, lockedRightPassword.Error.Code);
+
+            var auditCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+                """
+                SELECT count(*)::int
+                FROM administration.admin_audit_logs
+                WHERE actor_staff_id = @Id
+                  AND action_code IN ('ADMIN_LOGIN_SUCCESS', 'ADMIN_LOGIN_FAILED', 'ADMIN_LOGIN_LOCKED');
+                """,
+                new { Id = officerId },
+                transaction: dbTx,
+                cancellationToken: ct));
+            Assert.Equal(6, auditCount);
+        }
+        finally
+        {
+            await tx.RollbackAsync(ct);
+        }
     }
 }

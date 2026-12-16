@@ -1,9 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using Hamoola.BuildingBlocks.Options;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain.Entities;
 using Hamoola.Modules.Identity.Domain.Enums;
-using Hamoola.Modules.Identity.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Services;

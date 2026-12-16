@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Localization;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Features.Auth;
 using Hamoola.Modules.Identity.Domain;
 using Microsoft.AspNetCore.Builder;
@@ -76,6 +77,6 @@ internal static class IdentityAuthEndpoints
             _ = Guid.TryParse(sub, out var userId);
             var result = await handler.HandleAsync(userId, cancellationToken);
             return result.ToHttpResult(IdentityErrors.AuthMeSuccess, localization);
-        }).RequireAuthorization();
+        }).RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser);
     }
 }

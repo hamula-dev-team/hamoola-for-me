@@ -1,20 +1,16 @@
 using Hamoola.BuildingBlocks;
-using Hamoola.BuildingBlocks.Contracts;
-using Hamoola.BuildingBlocks.Localization;
 using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.APIs.Endpoints;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Application.Contracts;
 using Hamoola.Modules.Identity.Application.Features.Auth;
 using Hamoola.Modules.Identity.Application.Features.Portals;
 using Hamoola.Modules.Identity.Application.Features.Terms;
-using Hamoola.Modules.Identity.Domain;
 using Hamoola.Modules.Identity.Infrastructure.Health;
 using Hamoola.Modules.Identity.Infrastructure.Options;
 using Hamoola.Modules.Identity.Infrastructure.Persistence;
 using Hamoola.Modules.Identity.Infrastructure.Services;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -36,11 +32,6 @@ public static class IdentityModuleExtensions
     {
         services.AddLocalizationResourceAssembly(typeof(IdentityModuleExtensions).Assembly);
         services.AddHttpClient(CompositeOtpDeliverySender.HttpClientName);
-
-        services.AddOptions<JwtOptions>()
-            .Bind(configuration.GetSection(JwtOptions.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
 
         services.AddOptions<OtpSecurityOptions>()
             .Bind(configuration.GetSection(OtpSecurityOptions.SectionName))
@@ -95,46 +86,12 @@ public static class IdentityModuleExtensions
         services.AddScoped<LoginHandler>();
         services.AddScoped<GetCurrentUserHandler>();
 
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer();
-
-        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<JwtOptions>>((jwtBearerOptions, jwtOptions) =>
-            {
-                jwtBearerOptions.MapInboundClaims = false;
-                jwtBearerOptions.TokenValidationParameters = JwtTokenHelper.BuildValidationParameters(jwtOptions.Value);
-                jwtBearerOptions.Events = new JwtBearerEvents
-                {
-                    OnTokenValidated = context =>
-                    {
-                        var purpose = context.Principal?.FindFirst(JwtTokenHelper.TokenPurposeClaim)?.Value;
-                        if (!string.Equals(purpose, JwtTokenHelper.AccessTokenPurpose, StringComparison.Ordinal))
-                        {
-                            context.Fail("Access token purpose is required.");
-                        }
-
-                        return Task.CompletedTask;
-                    },
-                    OnChallenge = async context =>
-                    {
-                        if (context.Response.HasStarted)
-                        {
-                            return;
-                        }
-
-                        context.HandleResponse();
-                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-
-                        var catalog = context.HttpContext.RequestServices.GetService<ILocalizationCatalog>();
-                        var message = catalog?.Resolve(IdentityErrors.AuthMeUnauthorized) ?? IdentityErrors.AuthMeUnauthorized;
-                        await context.Response.WriteAsJsonAsync(
-                            ApiResponse.Fail(IdentityErrors.AuthMeUnauthorized, message),
-                            cancellationToken: context.HttpContext.RequestAborted);
-                    }
-                };
-            });
-
-        services.AddAuthorization();
+        services.AddAuthorizationBuilder()
+            .AddPolicy(
+                HamoolaAuthConstants.PolicyExternalUser,
+                policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireClaim(HamoolaAuthConstants.TokenPurposeClaim, HamoolaAuthConstants.AccessTokenPurpose));
 
         services.AddHealthChecks()
             .AddCheck<IdentityDatabaseHealthCheck>("postgresql_identity");

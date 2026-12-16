@@ -17,6 +17,22 @@
         "OutOfBounds": "The provided value must be within the allowed range ({min} to {max}).",
         "Forbidden": "You do not have permission to manage system settings."
       }
+    },
+    "Auth": {
+      "Login": {
+        "Success": "Staff signed in to the administration portal successfully.",
+        "InvalidInput": "Please provide a valid corporate email and password.",
+        "InvalidCredentials": "Invalid email address or password.",
+        "AccountInactive": "This staff account is currently suspended, on leave, or terminated.",
+        "AccountLocked": "Sign-in is temporarily locked after repeated failed attempts. Try again in {minutes} minutes.",
+        "NoActivePermissions": "No active administrative role or permissions are assigned to this account."
+      },
+      "Me": {
+        "Success": "Current staff profile and effective permissions loaded successfully.",
+        "Unauthorized": "Your administration session is missing, invalid, or expired. Please sign in again.",
+        "AccountInactive": "This staff account is no longer active.",
+        "NoActivePermissions": "All administrative permissions for this account have been revoked."
+      }
     }
   }
 }

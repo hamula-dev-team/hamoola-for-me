@@ -1,11 +1,15 @@
 using Hamoola.BuildingBlocks;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.Modules.Administration.APIs.Endpoints;
+using Hamoola.Modules.Administration.APIs.Security;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Contracts;
+using Hamoola.Modules.Administration.Application.Features.Auth;
 using Hamoola.Modules.Administration.Application.Features.SystemSettings;
 using Hamoola.Modules.Administration.Infrastructure.Health;
 using Hamoola.Modules.Administration.Infrastructure.Persistence;
+using Hamoola.Modules.Administration.Infrastructure.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,9 +47,19 @@ public static class AdministrationModuleExtensions
         services.AddScoped<SystemSettingsStore>();
         services.AddScoped<ISystemSettingsRepository>(sp => sp.GetRequiredService<SystemSettingsStore>());
         services.AddScoped<ISystemSettingsReader>(sp => sp.GetRequiredService<SystemSettingsStore>());
+        services.AddScoped<IAdminAuthRepository, AdminAuthRepository>();
+        services.AddScoped<IAdminAuthPolicyProvider, SystemSettingsAdminAuthPolicyProvider>();
+        services.AddSingleton<IAdminPasswordHasher, BCryptAdminPasswordHasher>();
+        services.AddSingleton<IAdminAccessTokenIssuer, JwtAdminAccessTokenIssuer>();
 
         services.AddScoped<GetSystemSettingsHandler>();
         services.AddScoped<UpdateSystemSettingHandler>();
+        services.AddScoped<AdminLoginHandler>();
+        services.AddScoped<GetCurrentAdminStaffHandler>();
+
+        services.AddAuthorization();
+        services.AddSingleton<IAuthorizationHandler, AdminAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationPolicyProvider, AdminAuthorizationPolicyProvider>();
 
         services.AddHealthChecks()
             .AddCheck<AdministrationDatabaseHealthCheck>("postgresql_administration");
@@ -56,6 +70,7 @@ public static class AdministrationModuleExtensions
     public static IEndpointRouteBuilder MapAdministrationModuleEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapAdministrationRoutes();
+        endpoints.MapAdministrationAuthRoutes();
         return endpoints;
     }
 }

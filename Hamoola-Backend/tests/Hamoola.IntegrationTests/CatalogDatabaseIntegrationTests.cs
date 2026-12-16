@@ -20,6 +20,11 @@ public sealed class CatalogDatabaseIntegrationTests
     private static ServiceProvider BuildServiceProvider()
     {
         var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Issuer"] = "hamoola-api",
+                ["Jwt:Audience"] = "hamoola-clients"
+            })
             .AddUserSecrets<CatalogDatabaseIntegrationTests>()
             .AddEnvironmentVariables()
             .Build();
