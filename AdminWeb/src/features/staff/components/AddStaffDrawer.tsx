@@ -396,7 +396,7 @@ export function AddStaffDrawer({
           </div>
 
           {/* Automatic Department Role — Read-Only Display */}
-          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF]/60 p-4">
+          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[13px] font-bold text-[#0F172A]">
@@ -457,7 +457,7 @@ export function AddStaffDrawer({
             )}
 
             {autoImplied.length > 0 && (
-              <div className="mt-3 rounded-[10px] border border-[#C7D2FE] bg-[#EEF2FF]/70 px-3.5 py-2.5">
+              <div className="mt-3 rounded-[10px] border border-[#C7D2FE] bg-[#EEF2FF] px-3.5 py-2.5">
                 <p className="text-[12px] font-bold text-[#312E81]">
                   {t('admin:staff.createDrawer.autoImpliedNote')}
                 </p>
