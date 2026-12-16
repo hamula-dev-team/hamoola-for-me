@@ -1,8 +1,10 @@
-import type { EmploymentStatus, PermissionCode } from '../../../shared/admin/types.ts';
+import type { DepartmentCode, EmploymentStatus, PermissionCode } from '../../../shared/admin/types.ts';
 import type { AdminApiResult } from '../../../shared/api/httpClient.ts';
 import type {
+  StaffDepartmentCatalogDto,
   StaffPermissionCatalogDto,
   StaffPermissionDependencyDto,
+  StaffRoleCatalogDto,
 } from '../api/staffApi.ts';
 
 export function buildPermissionNameMap(
@@ -53,6 +55,107 @@ export function resolveAutoImpliedPermissions(
   }
 
   return implied;
+}
+
+export interface DepartmentPermissionStatusItem {
+  permission: StaffPermissionCatalogDto;
+  includedInRole: boolean;
+}
+
+export interface DepartmentAccessSummary {
+  automaticRole: StaffRoleCatalogDto | null;
+  includedPermissions: StaffPermissionCatalogDto[];
+  includedCodeSet: Set<PermissionCode>;
+  departmentPermissions: DepartmentPermissionStatusItem[];
+  availableExtraPermissions: StaffPermissionCatalogDto[];
+  autoImpliedExtras: StaffPermissionDependencyDto[];
+  totalEffectiveCount: number;
+}
+
+/**
+ * Resolves exact permissions inherited from a department's automatic role
+ * (or protected override roles) and separates them cleanly from optional
+ * department-scoped direct grants and transitive AUTO_IMPLIED extras.
+ */
+export function summarizeDepartmentRoleAccess(input: {
+  departmentCode: DepartmentCode;
+  departments: readonly StaffDepartmentCatalogDto[];
+  roles: readonly StaffRoleCatalogDto[];
+  permissions: readonly StaffPermissionCatalogDto[];
+  dependencies: readonly StaffPermissionDependencyDto[];
+  directPermissionCodes: readonly PermissionCode[];
+  overrideRoleCodes?: readonly string[];
+}): DepartmentAccessSummary {
+  const dept = input.departments.find((d) => d.code === input.departmentCode) ?? null;
+  const targetRoleCodes =
+    input.overrideRoleCodes && input.overrideRoleCodes.length > 0
+      ? input.overrideRoleCodes
+      : dept?.defaultRoleCode
+        ? [dept.defaultRoleCode]
+        : [];
+
+  const activeMatchingRoles = targetRoleCodes
+    .map((code) => input.roles.find((r) => r.code === code && r.isActive))
+    .filter((r): r is StaffRoleCatalogDto => Boolean(r));
+
+  const automaticRole = activeMatchingRoles[0] ?? null;
+
+  const includedCodeSet = new Set<PermissionCode>();
+  for (const role of activeMatchingRoles) {
+    for (const permCode of role.permissionCodes) {
+      includedCodeSet.add(permCode);
+    }
+  }
+
+  for (const dep of resolveAutoImpliedPermissions(
+    Array.from(includedCodeSet),
+    input.dependencies,
+  )) {
+    includedCodeSet.add(dep.requiredPermissionCode);
+  }
+
+  const activePermissions = input.permissions.filter((p) => p.isActive);
+  const includedPermissions = activePermissions
+    .filter((p) => includedCodeSet.has(p.code))
+    .sort((a, b) => {
+      const aSame = a.departmentCode === input.departmentCode ? 0 : 1;
+      const bSame = b.departmentCode === input.departmentCode ? 0 : 1;
+      return aSame - bSame;
+    });
+
+  const departmentPermissions = activePermissions
+    .filter((p) => p.departmentCode === input.departmentCode)
+    .map((permission) => ({
+      permission,
+      includedInRole: includedCodeSet.has(permission.code),
+    }));
+
+  const availableExtraPermissions = departmentPermissions
+    .filter((item) => !item.includedInRole)
+    .map((item) => item.permission);
+
+  const autoImpliedExtras = resolveAutoImpliedPermissions(
+    input.directPermissionCodes,
+    input.dependencies,
+  ).filter((dep) => !includedCodeSet.has(dep.requiredPermissionCode));
+
+  const effectiveSet = new Set<PermissionCode>(includedCodeSet);
+  for (const code of input.directPermissionCodes) {
+    effectiveSet.add(code);
+  }
+  for (const dep of autoImpliedExtras) {
+    effectiveSet.add(dep.requiredPermissionCode);
+  }
+
+  return {
+    automaticRole,
+    includedPermissions,
+    includedCodeSet,
+    departmentPermissions,
+    availableExtraPermissions,
+    autoImpliedExtras,
+    totalEffectiveCount: effectiveSet.size,
+  };
 }
 
 export function resolveApiErrorMessage<T>(

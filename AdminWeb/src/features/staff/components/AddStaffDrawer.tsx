@@ -7,13 +7,16 @@ import {
   type StaffDetailDto,
   type StaffPermissionCatalogDto,
   type StaffPermissionDependencyDto,
+  type StaffRoleCatalogDto,
   createAdminStaffApi,
 } from '../api/staffApi.ts';
 import {
   buildPermissionNameMap,
   resolveApiErrorMessage,
-  resolveAutoImpliedPermissions,
+  summarizeDepartmentRoleAccess,
 } from '../domain/staffAccess.ts';
+import { DepartmentAccessPreview } from './DepartmentAccessPreview.tsx';
+import { DepartmentExtraPermissionsSection } from './DepartmentExtraPermissionsSection.tsx';
 import {
   type StaffFormField,
   type StaffValidationError,
@@ -24,8 +27,10 @@ interface AddStaffDrawerProps {
   isOpen: boolean;
   accessToken: string;
   departments: StaffDepartmentCatalogDto[];
+  roles: StaffRoleCatalogDto[];
   permissions: StaffPermissionCatalogDto[];
   dependencies: StaffPermissionDependencyDto[];
+  initialDepartmentCode?: DepartmentCode;
   onClose: () => void;
   onUnauthorized: () => void;
   onCreated: (created: StaffDetailDto) => void;
@@ -35,8 +40,10 @@ export function AddStaffDrawer({
   isOpen,
   accessToken,
   departments,
+  roles,
   permissions,
   dependencies,
+  initialDepartmentCode,
   onClose,
   onUnauthorized,
   onCreated,
@@ -54,7 +61,7 @@ export function AddStaffDrawer({
   const [initialPassword, setInitialPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [departmentCode, setDepartmentCode] = useState<DepartmentCode>(
-    () => activeDepartments[0]?.code ?? 'VERIFICATION',
+    () => initialDepartmentCode ?? activeDepartments[0]?.code ?? 'VERIFICATION',
   );
   const [directPermissionCodes, setDirectPermissionCodes] = useState<PermissionCode[]>([]);
   const [auditReason, setAuditReason] = useState('');
@@ -73,14 +80,17 @@ export function AddStaffDrawer({
     [activeDepartments, departmentCode],
   );
 
-  const departmentScopedPermissions = useMemo(
-    () => permissions.filter((p) => p.isActive && p.departmentCode === departmentCode),
-    [departmentCode, permissions],
-  );
-
-  const autoImplied = useMemo(
-    () => resolveAutoImpliedPermissions(directPermissionCodes, dependencies),
-    [dependencies, directPermissionCodes],
+  const accessSummary = useMemo(
+    () =>
+      summarizeDepartmentRoleAccess({
+        departmentCode,
+        departments: activeDepartments,
+        roles,
+        permissions,
+        dependencies,
+        directPermissionCodes,
+      }),
+    [activeDepartments, departmentCode, dependencies, directPermissionCodes, permissions, roles],
   );
 
   const permissionNameMap = useMemo(
@@ -99,11 +109,19 @@ export function AddStaffDrawer({
 
   const handleDepartmentChange = (nextDept: DepartmentCode) => {
     setDepartmentCode(nextDept);
-    // Keep only direct permissions belonging strictly to the newly selected department.
-    const validForDept = new Set(
-      permissions.filter((p) => p.isActive && p.departmentCode === nextDept).map((p) => p.code),
+    // Keep only non-inherited extra permissions belonging strictly to the newly selected department.
+    const nextSummary = summarizeDepartmentRoleAccess({
+      departmentCode: nextDept,
+      departments: activeDepartments,
+      roles,
+      permissions,
+      dependencies,
+      directPermissionCodes: [],
+    });
+    const allowedExtraCodes = new Set(
+      nextSummary.availableExtraPermissions.map((p) => p.code),
     );
-    setDirectPermissionCodes((prev) => prev.filter((code) => validForDept.has(code)));
+    setDirectPermissionCodes((prev) => prev.filter((code) => allowedExtraCodes.has(code)));
     clearErrorIfMatching('departmentCode');
   };
 
@@ -395,85 +413,27 @@ export function AddStaffDrawer({
             {renderFieldError('initialPassword')}
           </div>
 
-          {/* Automatic Department Role — Read-Only Display */}
-          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[13px] font-bold text-[#0F172A]">
-                  {t('admin:staff.createDrawer.autoRoleLabel')}
-                </p>
-                <p className="mt-0.5 text-[12px] text-[#475569]">
-                  {t('admin:staff.createDrawer.autoRoleHint')}
-                </p>
-              </div>
-              <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#4338CA]/30 bg-[#4338CA] px-4 py-1.5 text-[13px] font-bold text-[#FFFFFF]">
-                <AppIcon name="shield" size="xs" />
-                <span>
-                  {selectedDepartment
-                    ? isAr
-                      ? selectedDepartment.defaultRoleNameAr
-                      : selectedDepartment.defaultRoleNameEn
-                    : '—'}
-                </span>
-              </span>
-            </div>
-          </div>
+          {/* Automatic Department Role + Included Permissions Preview */}
+          <DepartmentAccessPreview
+            departmentCode={departmentCode}
+            departments={activeDepartments}
+            roleName={
+              selectedDepartment
+                ? isAr
+                  ? selectedDepartment.defaultRoleNameAr
+                  : selectedDepartment.defaultRoleNameEn
+                : '—'
+            }
+            includedPermissions={accessSummary.includedPermissions}
+          />
 
-          {/* Optional Direct Permissions Scoped Strictly to Selected Department (Zero Raw Codes) */}
-          <div className="rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-4">
-            <p className="text-[13.5px] font-bold text-[#0F172A]">
-              {t('admin:staff.createDrawer.directPermissionsLabel')}
-            </p>
-            <p className="mt-0.5 text-[12px] text-[#64748B]">
-              {t('admin:staff.createDrawer.directPermissionsHint')}
-            </p>
-
-            {departmentScopedPermissions.length > 0 ? (
-              <div className="mt-3 grid grid-cols-1 gap-2">
-                {departmentScopedPermissions.map((perm) => {
-                  const checked = directPermissionCodes.includes(perm.code);
-                  return (
-                    <label
-                      key={perm.code}
-                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E2E8F0] px-3.5 py-2 hover:bg-[#F8FAFC]"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleDirectPermission(perm.code)}
-                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#4338CA]"
-                      />
-                      <span className="text-[13.5px] font-semibold text-[#0F172A]">
-                        {isAr ? perm.nameAr : perm.nameEn}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-2.5 text-[12.5px] text-[#64748B]">
-                {t('admin:staff.createDrawer.noDirectPermissionsForDept')}
-              </p>
-            )}
-
-            {autoImplied.length > 0 && (
-              <div className="mt-3 rounded-[10px] border border-[#C7D2FE] bg-[#EEF2FF] px-3.5 py-2.5">
-                <p className="text-[12px] font-bold text-[#312E81]">
-                  {t('admin:staff.createDrawer.autoImpliedNote')}
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {autoImplied.map((dep) => (
-                    <span
-                      key={`${dep.permissionCode}->${dep.requiredPermissionCode}`}
-                      className="rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-0.5 text-[12px] font-bold text-[#4338CA]"
-                    >
-                      {permissionNameMap[dep.requiredPermissionCode] ?? dep.requiredPermissionCode}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Optional Direct Permissions Scoped Strictly to Selected Department */}
+          <DepartmentExtraPermissionsSection
+            summary={accessSummary}
+            directPermissionCodes={directPermissionCodes}
+            permissionNameMap={permissionNameMap}
+            onTogglePermission={toggleDirectPermission}
+          />
 
           {/* Audit Reason */}
           <div>
