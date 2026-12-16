@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../../../shared/components/LanguageSwitcherPill.tsx';
+import { ThemeSwitcherPill } from '../../../shared/components/ThemeSwitcherPill.tsx';
 import {
   type AdminLoginField,
   type AdminLoginValidationError,
@@ -51,10 +52,47 @@ export function AdminLoginPage() {
   const passwordHasError = activeError?.field === 'password';
 
   return (
-    <div className="min-h-screen w-full bg-[#F1F5F9] px-4 py-5 sm:px-6 sm:py-8">
-      <div className="mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-5xl flex-col sm:min-h-[calc(100vh-4rem)]">
-        {/* Top Header Bar: end-aligned language switcher pill */}
-        <header className="flex w-full items-center justify-end">
+    <div className="relative min-h-screen w-full overflow-hidden bg-canvas px-4 py-5 sm:px-6 sm:py-8">
+      {/* Subtle geometric logistics grid + Sovereign Indigo & Copper radial glow (operational-safe, non-distracting) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div
+          className="absolute -top-32 start-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full opacity-[0.07] blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, var(--admin-primary) 0%, var(--admin-copper-accent) 55%, transparent 75%)',
+          }}
+        />
+        <svg
+          className="h-full w-full opacity-[0.035]"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <pattern
+              id="hamoola-corridor-grid"
+              width="48"
+              height="48"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d="M 48 0 L 0 0 0 48"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1"
+              />
+              <circle cx="0" cy="0" r="1.5" fill="currentColor" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#hamoola-corridor-grid)" />
+        </svg>
+      </div>
+
+      <div className="relative z-10 mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-5xl flex-col sm:min-h-[calc(100vh-4rem)]">
+        {/* Top Header Bar: end-aligned theme & language switcher pills */}
+        <header className="flex w-full items-center justify-end gap-2">
+          <ThemeSwitcherPill />
           <LanguageSwitcherPill />
         </header>
 
@@ -63,22 +101,26 @@ export function AdminLoginPage() {
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="flex items-center gap-3">
               <AppIcon name="hamoulaLogo" size="xl" />
-              <span className="text-[26px] font-bold leading-tight text-[#0F172A]">
+              <span className="text-[26px] font-bold leading-tight text-ink">
                 {t('common:brand.name')}
               </span>
             </div>
-            <span className="mt-1 text-[13px] font-medium text-[#64748B]">
+            <span className="mt-1 text-[13px] font-medium text-ink-muted">
               {t('common:brand.subtitle')}
             </span>
           </div>
 
           {/* Centered Login Card (max-width 440px) */}
-          <section className="w-full max-w-[440px] rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm sm:p-8">
+          <section className="admin-surface-card relative w-full max-w-[440px] overflow-hidden rounded-[18px] border border-line-subtle bg-surface p-6 shadow-md sm:p-8">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-l from-copper-accent via-primary to-primary-deep"
+            />
             <div className="mb-6 text-center">
-              <h1 className="text-[22px] font-bold leading-snug text-[#0F172A] sm:text-[24px]">
+              <h1 className="text-[22px] font-bold leading-snug text-ink sm:text-[24px]">
                 {t('auth:screens.AdminLoginScreen.title')}
               </h1>
-              <p className="mt-1.5 text-[14px] font-normal text-[#64748B]">
+              <p className="mt-1.5 text-[14px] font-normal text-ink-muted">
                 {t('auth:screens.AdminLoginScreen.subtitle')}
               </p>
             </div>
@@ -88,7 +130,7 @@ export function AdminLoginPage() {
               <div ref={emailWrapperRef} className="text-start">
                 <label
                   htmlFor="admin-login-email"
-                  className="mb-1.5 block text-[13px] font-semibold text-[#0F172A]"
+                  className="mb-1.5 block text-[13px] font-semibold text-ink"
                 >
                   {t('auth:screens.AdminLoginScreen.emailLabel')}
                 </label>
@@ -97,8 +139,8 @@ export function AdminLoginPage() {
                     className={[
                       'pointer-events-none absolute inset-y-0 start-3.5 flex items-center transition-colors',
                       emailHasError
-                        ? 'text-[#DC2626] group-focus-within:text-[#4338CA]'
-                        : 'text-[#64748B] group-focus-within:text-[#4338CA]',
+                        ? 'text-danger group-focus-within:text-primary-text'
+                        : 'text-ink-muted group-focus-within:text-primary-text',
                     ].join(' ')}
                   >
                     <AppIcon name="mail" size="md" />
@@ -120,7 +162,7 @@ export function AdminLoginPage() {
                       'auth:screens.AdminLoginScreen.emailPlaceholder',
                     )}
                     className={[
-                      'admin-input ps-11 pe-4 text-[14.5px] font-medium rtl:text-end',
+                      'admin-input ltr:ps-11 ltr:pe-4 rtl:pe-11 rtl:ps-4 text-[14.5px] font-medium rtl:text-end',
                       emailHasError ? 'admin-input--error' : '',
                     ]
                       .filter(Boolean)
@@ -131,7 +173,7 @@ export function AdminLoginPage() {
                   <p
                     id="admin-login-email-error"
                     role="alert"
-                    className="mt-1.5 text-[12px] font-medium text-[#DC2626]"
+                    className="mt-1.5 text-[12px] font-medium text-danger"
                   >
                     {t(activeError.messageKey)}
                   </p>
@@ -142,7 +184,7 @@ export function AdminLoginPage() {
               <div ref={passwordWrapperRef} className="text-start">
                 <label
                   htmlFor="admin-login-password"
-                  className="mb-1.5 block text-[13px] font-semibold text-[#0F172A]"
+                  className="mb-1.5 block text-[13px] font-semibold text-ink"
                 >
                   {t('auth:screens.AdminLoginScreen.passwordLabel')}
                 </label>
@@ -151,8 +193,8 @@ export function AdminLoginPage() {
                     className={[
                       'pointer-events-none absolute inset-y-0 start-3.5 flex items-center transition-colors',
                       passwordHasError
-                        ? 'text-[#DC2626] group-focus-within:text-[#4338CA]'
-                        : 'text-[#64748B] group-focus-within:text-[#4338CA]',
+                        ? 'text-danger group-focus-within:text-primary-text'
+                        : 'text-ink-muted group-focus-within:text-primary-text',
                     ].join(' ')}
                   >
                     <AppIcon name="lock" size="md" />
@@ -194,7 +236,7 @@ export function AdminLoginPage() {
                             'auth:screens.AdminLoginScreen.showPasswordAriaLabel',
                           )
                     }
-                    className="absolute inset-y-0 end-2 flex cursor-pointer items-center justify-center rounded-lg px-2 text-[#64748B] transition-colors hover:text-[#4338CA] focus-visible:outline-2 focus-visible:outline-[#4338CA]"
+                    className="absolute inset-y-0 end-2 flex cursor-pointer items-center justify-center rounded-lg px-2 text-ink-muted transition-colors hover:text-primary-text focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     <AppIcon
                       name={showPassword ? 'eyeOff' : 'eye'}
@@ -206,7 +248,7 @@ export function AdminLoginPage() {
                   <p
                     id="admin-login-password-error"
                     role="alert"
-                    className="mt-1.5 text-[12px] font-medium text-[#DC2626]"
+                    className="mt-1.5 text-[12px] font-medium text-danger"
                   >
                     {t(activeError.messageKey)}
                   </p>
@@ -217,19 +259,17 @@ export function AdminLoginPage() {
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-[#4338CA] px-5 text-[15.5px] font-bold text-white transition-colors hover:bg-[#3730A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+                  className="admin-btn-press flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-primary px-5 text-[15.5px] font-bold text-on-accent shadow-xs hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {t('auth:screens.AdminLoginScreen.submitButton')}
                 </button>
               </div>
             </form>
 
-            {/* Bottom Security Audit Notice */}
-            <div className="mt-5 flex items-start gap-2.5 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-start">
-              <span className="mt-0.5 shrink-0 text-[#B45309]">
-                <AppIcon name="shieldWarning" size="sm" />
-              </span>
-              <p className="text-[12px] font-medium leading-relaxed text-[#78350F]">
+            {/* Quiet Security Footer Note */}
+            <div className="mt-5 flex items-center justify-center gap-2 border-t border-line-subtle pt-4 text-center text-ink-muted">
+              <AppIcon name="shieldCheck" size="xs" />
+              <p className="text-[12px] font-medium">
                 {t('auth:screens.AdminLoginScreen.auditNotice')}
               </p>
             </div>

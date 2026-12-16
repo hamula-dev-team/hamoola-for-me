@@ -1,25 +1,158 @@
 @import "tailwindcss";
 
 :root {
-  --admin-primary: #4338CA;
-  --admin-navy: #0F172A;
-  --admin-canvas: #F1F5F9;
+  --admin-primary: #3B2878;
+  --admin-primary-hover: #2A1B59;
+  --admin-primary-deep: #21144A;
+  --admin-primary-soft: #F2EFFB;
+  --admin-primary-border: #D5C9F6;
+  --admin-primary-text: #3B2878;
+  --admin-copper: #C2610C;
+  --admin-copper-accent: #EF7800;
+  --admin-copper-soft: #FFF7ED;
+  --admin-copper-border: #FED7AA;
+  --admin-canvas: #F4F4F7;
   --admin-surface: #FFFFFF;
+  --admin-surface-subtle: #F8F8FA;
+  --admin-surface-muted: #EFEFF4;
+  --admin-surface-hover: #F1F1F5;
   --admin-border-default: #CBD5E1;
-  --admin-border-subtle: #E2E8F0;
-  --admin-border-focused: #4338CA;
-  --admin-error: #DC2626;
-  --admin-error-bg: #FEE2E2;
-  --admin-approved: #16A34A;
-  --admin-approved-bg: #DCFCE7;
-  --admin-review: #D97706;
-  --admin-review-bg: #FEF3C7;
-  --admin-text-primary: #0F172A;
-  --admin-text-secondary: #64748B;
+  --admin-border-subtle: #E2E2E8;
+  --admin-border-focused: #3B2878;
+  --admin-text-primary: #11131C;
+  --admin-text-body: #334155;
+  --admin-text-secondary: #475569;
+  --admin-text-muted: #64748B;
+  --admin-text-faint: #94A3B8;
   --admin-placeholder: #94A3B8;
+  --admin-success: #16A34A;
+  --admin-success-strong: #15803D;
+  --admin-success-bg: #DCFCE7;
+  --admin-success-border: #BBF7D0;
+  --admin-warning: #D97706;
+  --admin-warning-hover: #B45309;
+  --admin-warning-strong: #92400E;
+  --admin-warning-bg: #FEF3C7;
+  --admin-warning-border: #FDE68A;
+  --admin-danger: #DC2626;
+  --admin-danger-hover: #B91C1C;
+  --admin-danger-strong: #B91C1C;
+  --admin-danger-bg: #FEE2E2;
+  --admin-danger-subtle: #FEF2F2;
+  --admin-danger-border: #FECACA;
+  --admin-info-bg: #EFF6FF;
+  --admin-info-border: #BFDBFE;
+  --admin-info-text: #1E40AF;
   --admin-notice-bg: #FFFBEB;
   --admin-notice-border: #FDE68A;
   --admin-notice-text: #78350F;
+  --admin-on-accent: #FFFFFF;
+  --admin-scrim: rgba(17, 19, 28, 0.45);
+  --admin-focus-ring: rgba(59, 40, 120, 0.16);
+  --motion-fast: 150ms;
+  --motion-standard: 220ms;
+  --motion-emphasis: 280ms;
+  --ease-snappy: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme="dark"] {
+  --admin-primary: #8B7CF6;
+  --admin-primary-hover: #7C6BF2;
+  --admin-primary-deep: #A78BFA;
+  --admin-primary-soft: rgba(139, 124, 246, 0.16);
+  --admin-primary-border: rgba(167, 139, 250, 0.34);
+  --admin-primary-text: #C4B5FD;
+  --admin-copper: #FB923C;
+  --admin-copper-accent: #EF7800;
+  --admin-copper-soft: rgba(239, 120, 0, 0.16);
+  --admin-copper-border: rgba(251, 146, 60, 0.34);
+  --admin-canvas: #090B12;
+  --admin-surface: #131722;
+  --admin-surface-subtle: #0E121B;
+  --admin-surface-muted: #1B2130;
+  --admin-surface-hover: #1B2130;
+  --admin-border-default: #2D364C;
+  --admin-border-subtle: rgba(255, 255, 255, 0.09);
+  --admin-border-focused: #8B7CF6;
+  --admin-text-primary: #F8FAFC;
+  --admin-text-body: #E2E8F0;
+  --admin-text-secondary: #CBD5E1;
+  --admin-text-muted: #94A3B8;
+  --admin-text-faint: #64748B;
+  --admin-placeholder: #64748B;
+  --admin-success: #22C55E;
+  --admin-success-strong: #4ADE80;
+  --admin-success-bg: rgba(22, 163, 74, 0.18);
+  --admin-success-border: rgba(74, 222, 128, 0.32);
+  --admin-warning: #F59E0B;
+  --admin-warning-hover: #D97706;
+  --admin-warning-strong: #FCD34D;
+  --admin-warning-bg: rgba(217, 119, 6, 0.18);
+  --admin-warning-border: rgba(251, 191, 36, 0.32);
+  --admin-danger: #EF4444;
+  --admin-danger-hover: #DC2626;
+  --admin-danger-strong: #FCA5A5;
+  --admin-danger-bg: rgba(220, 38, 38, 0.2);
+  --admin-danger-subtle: rgba(220, 38, 38, 0.12);
+  --admin-danger-border: rgba(248, 113, 113, 0.34);
+  --admin-info-bg: rgba(59, 130, 246, 0.16);
+  --admin-info-border: rgba(96, 165, 250, 0.32);
+  --admin-info-text: #93C5FD;
+  --admin-notice-bg: rgba(217, 119, 6, 0.14);
+  --admin-notice-border: rgba(251, 191, 36, 0.3);
+  --admin-notice-text: #FDE68A;
+  --admin-on-accent: #FFFFFF;
+  --admin-scrim: rgba(2, 4, 10, 0.74);
+  --admin-focus-ring: rgba(139, 124, 246, 0.26);
+}
+
+@theme inline {
+  --color-primary: var(--admin-primary);
+  --color-primary-hover: var(--admin-primary-hover);
+  --color-primary-deep: var(--admin-primary-deep);
+  --color-primary-soft: var(--admin-primary-soft);
+  --color-primary-border: var(--admin-primary-border);
+  --color-primary-text: var(--admin-primary-text);
+  --color-copper: var(--admin-copper);
+  --color-copper-accent: var(--admin-copper-accent);
+  --color-copper-soft: var(--admin-copper-soft);
+  --color-copper-border: var(--admin-copper-border);
+  --color-canvas: var(--admin-canvas);
+  --color-surface: var(--admin-surface);
+  --color-surface-subtle: var(--admin-surface-subtle);
+  --color-surface-muted: var(--admin-surface-muted);
+  --color-surface-hover: var(--admin-surface-hover);
+  --color-line: var(--admin-border-default);
+  --color-line-subtle: var(--admin-border-subtle);
+  --color-ink: var(--admin-text-primary);
+  --color-ink-body: var(--admin-text-body);
+  --color-ink-secondary: var(--admin-text-secondary);
+  --color-ink-muted: var(--admin-text-muted);
+  --color-ink-faint: var(--admin-text-faint);
+  --color-success: var(--admin-success);
+  --color-success-strong: var(--admin-success-strong);
+  --color-success-soft: var(--admin-success-bg);
+  --color-success-border: var(--admin-success-border);
+  --color-warning: var(--admin-warning);
+  --color-warning-hover: var(--admin-warning-hover);
+  --color-warning-strong: var(--admin-warning-strong);
+  --color-warning-soft: var(--admin-warning-bg);
+  --color-warning-border: var(--admin-warning-border);
+  --color-danger: var(--admin-danger);
+  --color-danger-hover: var(--admin-danger-hover);
+  --color-danger-strong: var(--admin-danger-strong);
+  --color-danger-soft: var(--admin-danger-bg);
+  --color-danger-subtle: var(--admin-danger-subtle);
+  --color-danger-border: var(--admin-danger-border);
+  --color-info-soft: var(--admin-info-bg);
+  --color-info-border: var(--admin-info-border);
+  --color-info-strong: var(--admin-info-text);
+  --color-notice-soft: var(--admin-notice-bg);
+  --color-notice-border: var(--admin-notice-border);
+  --color-notice-strong: var(--admin-notice-text);
+  --color-on-accent: var(--admin-on-accent);
+  --color-scrim: var(--admin-scrim);
 }
 
 @layer base {
@@ -32,6 +165,8 @@
       sans-serif;
     background-color: var(--admin-canvas);
     color: var(--admin-text-primary);
+    transition: background-color var(--motion-fast) var(--ease-snappy),
+      color var(--motion-fast) var(--ease-snappy);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -52,23 +187,123 @@
   color: var(--admin-text-primary);
   border: 1.2px solid var(--admin-border-default);
   outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color var(--motion-fast) var(--ease-snappy),
+    box-shadow var(--motion-fast) var(--ease-snappy),
+    background-color var(--motion-fast) var(--ease-snappy),
+    color var(--motion-fast) var(--ease-snappy);
 }
 
 .admin-input::placeholder {
   color: var(--admin-placeholder);
 }
 
+.admin-input:disabled {
+  background-color: var(--admin-surface-subtle);
+  color: var(--admin-text-muted);
+  opacity: 0.8;
+}
+
 .admin-input:focus {
   border: 1.8px solid var(--admin-border-focused);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.12);
+  box-shadow: 0 0 0 3px var(--admin-focus-ring);
 }
 
 .admin-input--error {
-  border: 1.5px solid var(--admin-error);
+  border: 1.5px solid var(--admin-danger);
 }
 
 .admin-input--error:focus {
   border: 1.8px solid var(--admin-border-focused);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.12);
+  box-shadow: 0 0 0 3px var(--admin-focus-ring);
+}
+
+.admin-btn-press {
+  transition: transform var(--motion-fast) var(--ease-snappy),
+    background-color var(--motion-fast) var(--ease-snappy),
+    border-color var(--motion-fast) var(--ease-snappy),
+    box-shadow var(--motion-fast) var(--ease-snappy);
+}
+
+.admin-btn-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.admin-surface-card {
+  box-shadow: 0 1px 2px rgba(17, 19, 28, 0.04);
+  transition: border-color var(--motion-standard) var(--ease-snappy),
+    box-shadow var(--motion-standard) var(--ease-snappy),
+    background-color var(--motion-fast) var(--ease-snappy);
+}
+
+:root[data-theme="dark"] .admin-surface-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes adminFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes adminModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes adminDrawerSlideEnd {
+  from {
+    opacity: 0.7;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+[dir="ltr"] .admin-drawer-panel {
+  animation: adminDrawerSlideStart var(--motion-emphasis) var(--ease-smooth) both;
+}
+
+[dir="rtl"] .admin-drawer-panel {
+  animation: adminDrawerSlideEnd var(--motion-emphasis) var(--ease-smooth) both;
+}
+
+@keyframes adminDrawerSlideStart {
+  from {
+    opacity: 0.7;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.admin-backdrop-in {
+  animation: adminFadeIn var(--motion-fast) var(--ease-snappy) both;
+}
+
+.admin-modal-panel {
+  animation: adminModalIn var(--motion-standard) var(--ease-smooth) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

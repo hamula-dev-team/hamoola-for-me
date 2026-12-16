@@ -9,12 +9,12 @@ export function VerificationQueuePage() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen w-full bg-[#F1F5F9] px-4 py-5 sm:px-6 sm:py-8">
+    <div className="min-h-screen w-full bg-canvas px-4 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto flex max-w-5xl flex-col">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <AppIcon name="hamoulaLogo" size="lg" />
-            <span className="text-[18px] font-bold text-[#0F172A]">
+            <span className="text-[18px] font-bold text-ink">
               {t('brand.name')}
             </span>
           </div>
@@ -22,22 +22,22 @@ export function VerificationQueuePage() {
         </header>
 
         <main className="mt-12 flex justify-center">
-          <section className="w-full max-w-lg rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 text-center shadow-sm sm:p-8">
-            <span className="inline-flex items-center rounded-full bg-[#FEF3C7] px-3.5 py-1 text-[12px] font-semibold text-[#D97706]">
+          <section className="w-full max-w-lg rounded-[16px] border border-line-subtle bg-surface p-6 text-center shadow-sm sm:p-8">
+            <span className="inline-flex items-center rounded-full bg-warning-soft px-3.5 py-1 text-[12px] font-semibold text-warning">
               {t('screens.VerificationQueueScreen.statusBadge')}
             </span>
 
-            <h1 className="mt-4 text-[22px] font-bold text-[#0F172A]">
+            <h1 className="mt-4 text-[22px] font-bold text-ink">
               {t('screens.VerificationQueueScreen.title')}
             </h1>
-            <p className="mt-2 text-[14px] text-[#64748B]">
+            <p className="mt-2 text-[14px] text-ink-muted">
               {t('screens.VerificationQueueScreen.subtitle')}
             </p>
 
             <button
               type="button"
               onClick={() => navigate('/login', { replace: true })}
-              className="mt-6 inline-flex h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-5 text-[14.5px] font-bold text-[#0F172A] transition-colors hover:border-[#4338CA] hover:text-[#4338CA]"
+              className="mt-6 inline-flex h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface px-5 text-[14.5px] font-bold text-ink transition-colors hover:border-primary hover:text-primary-text"
             >
               {t('screens.VerificationQueueScreen.signOutButton')}
             </button>

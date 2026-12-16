@@ -1,0 +1,166 @@
+{
+  "pageTitle": "Regions & Cities",
+  "breadcrumbSection": "Operations & Data",
+  "rootBreadcrumb": "Countries",
+  "syncLabel": "Synced",
+  "tabs": {
+    "hierarchy": "Coverage Hierarchy",
+    "promotions": "Custom Location Suggestions (OTHER)"
+  },
+  "levels": {
+    "countries": "Approved Countries",
+    "regions": "Regions / Governorates",
+    "cities": "Cities & Logistics Hubs",
+    "districts": "Districts & Sub-Areas"
+  },
+  "kpi": {
+    "activeCountries": "Active Countries",
+    "activeCountriesSub": "Enabled on platform",
+    "regionsCount": "Regions",
+    "regionsCountSub": "In active scope",
+    "citiesCount": "Covered Cities",
+    "citiesCountSub": "Geofenced on map",
+    "pendingPromotions": "Custom Areas (OTHER)",
+    "pendingPromotionsSub": "Awaiting promotion review",
+    "promotionsTopRepeated": "Most Repeated",
+    "promotionsPromoted": "Promoted",
+    "promotionsArchived": "Archived / Ignored"
+  },
+  "filters": {
+    "ariaLabel": "Filter geography catalog entries",
+    "searchPlaceholder": "Search by Arabic/English name or ISO code...",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive",
+    "noActiveCities": "0 Active Cities",
+    "cityLevel": "Suggested Cities",
+    "districtLevel": "Districts / Areas",
+    "pending": "Pending Review"
+  },
+  "addButtons": {
+    "countries": "Add Country",
+    "regions": "Add Region",
+    "cities": "Add City",
+    "districts": "Add District"
+  },
+  "columns": {
+    "order": "Order",
+    "country": "Country",
+    "region": "Region",
+    "city": "City",
+    "district": "District / Area",
+    "iso": "ISO Code",
+    "dialCode": "Dial Code",
+    "coverage": "Coverage",
+    "coordinates": "Coordinates",
+    "radiusKm": "Radius",
+    "status": "Status",
+    "actions": "Actions",
+    "customName": "Manually Entered Name",
+    "suggestedLevel": "Suggested Level",
+    "parentScope": "Parent Scope",
+    "occurrences": "Occurrences",
+    "lastSeen": "Last Seen",
+    "dragAria": "Drag to reorder"
+  },
+  "badges": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "protected": "Active (Protected)",
+    "zeroCitiesWarning": "0 active cities — hidden from market",
+    "noCoords": "No Coordinates",
+    "coverageRegionsCities": "{{regions}} regions • {{cities}} cities",
+    "coverageCitiesCount": "{{cities}} cities",
+    "coverageDistrictsCount": "{{districts}} districts",
+    "radiusValue": "{{km}} km",
+    "occurrencesValue": "{{count}} loads",
+    "cityBadge": "City",
+    "districtBadge": "District / Area"
+  },
+  "actions": {
+    "openRegions": "Open Regions",
+    "openCities": "Open Cities",
+    "openDistricts": "Districts",
+    "promote": "Promote to Official",
+    "archive": "Ignore",
+    "setCenterPoint": "Set District Center Point",
+    "resetMap": "Center"
+  },
+  "inspector": {
+    "title": "Center & Geofence Inspector",
+    "selectHint": "Select a city or district row to inspect or adjust its center pin and radius.",
+    "parentFallbackNotice": "This district has no custom coordinates yet; preview centers temporarily on its parent city.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "radius": "Radius",
+    "kmUnit": "km",
+    "clickMapHint": "Click inside the map grid to reposition the center pin.",
+    "saveCoords": "Save Coordinates & Radius"
+  },
+  "drawer": {
+    "closeAria": "Close geography editor drawer",
+    "createCountry": "Add New Country",
+    "editCountry": "Edit Country: {{name}}",
+    "createRegion": "Add New Region",
+    "editRegion": "Edit Region: {{name}}",
+    "createCity": "Add New City",
+    "editCity": "Edit City: {{name}}",
+    "createDistrict": "Add New District",
+    "editDistrict": "Edit District: {{name}}",
+    "isoImmutableNote": "ISO2 and ISO3 codes are locked after creation because payment providers link to them.",
+    "protectedOtherNote": "Protected system row (is_other_option): deactivation is disabled to preserve mobile OTHER selection.",
+    "autoOtherHint": "Creating a new region or city automatically seeds its protected OTHER row in the backend."
+  },
+  "fields": {
+    "isoAlpha2": "ISO Alpha-2 (2 letters)",
+    "isoAlpha3": "ISO Alpha-3 (3 letters)",
+    "dialCode": "International Dial Code",
+    "nameAr": "Arabic Name",
+    "nameEn": "English Name",
+    "centerLatitude": "Center Latitude",
+    "centerLongitude": "Center Longitude",
+    "geofenceRadiusKm": "Geofence Radius (km)",
+    "sortOrder": "Sort Order"
+  },
+  "confirm": {
+    "deactivateTitle": "Confirm Geography Deactivation",
+    "deactivateGeneric": "\"{{name}}\" will be hidden from new loads only; existing drafts and shipments remain unaffected.",
+    "deactivateCascade": "Deactivating \"{{name}}\" will hide it and ({{count}}) active child entries from new loads only; existing drafts and shipments remain unaffected.",
+    "unsavedTitle": "Unsaved Changes",
+    "unsavedDescription": "You have unsaved edits in the geography editor. Discard them or continue editing?"
+  },
+  "empty": {
+    "noBackendTitle": "Unable to Load Data",
+    "noBackendDescription": "Check your connection and retry, or add a location manually.",
+    "noChildrenTitle": "No Entries in This Level Yet",
+    "noChildrenDescription": "This scope stays hidden from the public market until at least one active entry is added.",
+    "noPromotionsTitle": "No Custom Location Suggestions Pending",
+    "noPromotionsDescription": "Manually entered OTHER city/district names from shippers will appear here ranked by frequency.",
+    "noFilterMatchesTitle": "No Matching Results",
+    "noFilterMatchesDescription": "Try adjusting your search query or resetting filter chips."
+  },
+  "validation": {
+    "isoAlpha2Invalid": "ISO Alpha-2 must be exactly 2 uppercase letters (e.g. YE).",
+    "isoAlpha3Invalid": "ISO Alpha-3 must be exactly 3 uppercase letters (e.g. YEM).",
+    "dialCodeInvalid": "Dial code must start with (+) followed by digits (e.g. +967).",
+    "nameArRequired": "Please enter the Arabic name.",
+    "nameEnRequired": "Please enter the English name.",
+    "coordsPairRequired": "Both latitude and longitude must be provided together, or both left empty for a district.",
+    "latitudeRange": "Latitude must be between -90 and 90.",
+    "longitudeRange": "Longitude must be between -180 and 180.",
+    "radiusPositive": "Geofence radius must be a number greater than zero.",
+    "sortOrderInvalid": "Sort order must be a non-negative integer.",
+    "lastCountryProtected": "Cannot deactivate the last active country on the platform.",
+    "protectedOtherLocked": "Protected OTHER rows cannot be deactivated."
+  },
+  "toasts": {
+    "created": "Added \"{{name}}\" and incremented geography sync version.",
+    "updated": "Saved changes to \"{{name}}\".",
+    "coordsSaved": "Saved center coordinates and geofence radius.",
+    "toggledActive": "Activated \"{{name}}\".",
+    "toggledInactive": "Deactivated \"{{name}}\" for new loads.",
+    "reordered": "Updated display order and sync version.",
+    "promoted": "Promoted \"{{name}}\" to an official catalog entry.",
+    "archived": "Archived custom suggestion from review queue."
+  }
+}

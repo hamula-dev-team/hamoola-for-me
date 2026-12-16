@@ -17,7 +17,7 @@ export function LanguageSwitcherPill() {
       type="button"
       onClick={handleToggle}
       aria-label={t('language.toggleAriaLabel')}
-      className="inline-flex cursor-pointer items-center justify-center rounded-full border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-semibold text-[#0F172A] shadow-xs transition-colors hover:border-[#4338CA] hover:text-[#4338CA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+      className="admin-btn-press inline-flex cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-xs hover:border-primary/60 hover:text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {t('language.toggleLabel')}
     </button>

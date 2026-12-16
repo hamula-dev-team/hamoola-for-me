@@ -1,0 +1,118 @@
+{
+  "pageTitle": "Currencies & Limits",
+  "syncLabel": "Synced",
+  "actions": {
+    "addCurrency": "Add Currency",
+    "saving": "Saving..."
+  },
+  "kpi": {
+    "activeCurrencies": "Active Currencies",
+    "activeCurrenciesSub": "{{codes}}",
+    "noActiveCodes": "No active currencies yet",
+    "freightAllowed": "Freight Allowed",
+    "freightAllowedSub": "Active for load pricing & bidding",
+    "cargoValueAllowed": "Cargo Value Allowed",
+    "cargoValueAllowedSub": "Declared cargo valuation",
+    "zeroDecimal": "Zero-Decimal Currencies",
+    "zeroDecimalSub": "{{inactive}} inactive currencies"
+  },
+  "filters": {
+    "ariaLabel": "Filter currencies and pricing limits",
+    "searchPlaceholder": "Search by currency code or name (SAR, YER)...",
+    "all": "All",
+    "freightAllowed": "Freight Allowed",
+    "cargoValueAllowed": "Cargo Value",
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "columns": {
+    "order": "Order",
+    "currency": "Currency",
+    "symbol": "Symbol",
+    "decimals": "Decimals",
+    "minFreight": "Min Freight",
+    "minTopup": "Min Top-Up",
+    "usage": "Allowed Scope",
+    "status": "Status",
+    "actions": "Actions",
+    "dragAria": "Drag to reorder"
+  },
+  "badges": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "lastFreightLocked": "Active (Last Freight Currency)",
+    "freight": "Freight",
+    "cargoValue": "Cargo Value",
+    "decimalsCount": "{{count}} decimals",
+    "decimalsZero": "Zero decimals (0)"
+  },
+  "drawer": {
+    "closeAria": "Close currency editor",
+    "createTitle": "Add New Currency",
+    "editTitle": "Edit Currency: {{code}}",
+    "immutableCodeNote": "ISO currency code is locked after creation to protect wallets and loads.",
+    "immutableDecimalsNote": "Decimal precision is locked after creation (Immutable) to protect ledger balances.",
+    "previewTitle": "In-App Formatting Preview",
+    "auditBoxTitle": "Financial Audit Reason Required",
+    "auditBoxSubtitle": "Sensitive financial limits or currency status changed; provide an audit reason to record in the audit log."
+  },
+  "fields": {
+    "currencyCode": "ISO 4217 Currency Code",
+    "currencyCodeHint": "3 uppercase Latin letters only (e.g. YER, SAR, USD)",
+    "nameAr": "Name (Arabic)",
+    "nameEn": "Name (English)",
+    "symbolAr": "Symbol (Arabic)",
+    "symbolEn": "Symbol (English)",
+    "decimalPlaces": "Decimal Places",
+    "decimalPlacesHint": "Example: 0 for YER, 2 for SAR/USD — locked after initial save.",
+    "minFreightAmount": "Minimum Freight Amount",
+    "minTopupAmount": "Minimum Wallet Top-Up",
+    "isAllowedForFreight": "Allowed for Freight Pricing",
+    "isAllowedForFreightHint": "Visible to shippers when setting freight price or bidding.",
+    "isAllowedForCargoValue": "Allowed for Cargo Valuation",
+    "isAllowedForCargoValueHint": "Visible when declaring estimated cargo value.",
+    "auditReason": "Financial Audit Reason",
+    "auditReasonPlaceholder": "e.g. Adjusted minimum freight threshold to match market rates",
+    "sortOrder": "Sort Order",
+    "isActive": "Currency Active",
+    "isActiveHint": "Deactivating hides it from new requests without affecting existing wallets."
+  },
+  "confirm": {
+    "deactivateTitle": "Confirm Currency Deactivation ({{code}})",
+    "deactivateDescription": "\"{{name}}\" will be hidden from new loads and top-ups without affecting existing wallets or shipments.",
+    "deactivateAuditLabel": "Deactivation Audit Reason",
+    "deactivateAuditPlaceholder": "Enter financial reason for audit trail (at least 5 characters)...",
+    "unsavedTitle": "Unsaved Changes",
+    "unsavedDescription": "You have unsaved changes in the currency editor. Discard changes or continue editing?"
+  },
+  "empty": {
+    "noBackendTitle": "Unable to Load Data",
+    "noBackendDescription": "Check your connection and retry, or add a currency manually.",
+    "noItemsTitle": "No currencies configured yet",
+    "noItemsDescription": "Start by adding supported currencies and minimum freight/top-up limits.",
+    "noFilterMatchesTitle": "No currencies match your search or filter",
+    "noFilterMatchesDescription": "Try adjusting your search query or resetting filter chips."
+  },
+  "validation": {
+    "codeRequired": "Please enter the ISO currency code.",
+    "codeFormat": "Currency code must be exactly 3 uppercase Latin letters (e.g. SAR).",
+    "nameArRequired": "Please enter the Arabic currency name.",
+    "nameEnRequired": "Please enter the English currency name.",
+    "symbolArRequired": "Please enter the Arabic currency symbol.",
+    "symbolEnRequired": "Please enter the English currency symbol.",
+    "decimalsRange": "Decimal places must be an integer between 0 and 4.",
+    "minFreightPositive": "Minimum freight amount must be greater than zero.",
+    "minTopupPositive": "Minimum wallet top-up amount must be greater than zero.",
+    "lastFreightProtected": "Cannot deactivate or disable the last active freight-allowed currency.",
+    "auditReasonRequired": "Please provide a financial audit reason for this sensitive change.",
+    "auditReasonMinLength": "Financial audit reason must be at least 5 clear characters.",
+    "sortOrderInvalid": "Sort order must be a non-negative integer."
+  },
+  "toasts": {
+    "created": "Currency \"{{name}}\" added and sync version updated.",
+    "updated": "Saved updates for currency \"{{name}}\".",
+    "toggledActive": "Currency \"{{name}}\" activated.",
+    "toggledInactive": "Currency \"{{name}}\" deactivated and recorded in audit trail.",
+    "reordered": "Currency sort order updated."
+  }
+}
