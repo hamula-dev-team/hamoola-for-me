@@ -17,9 +17,22 @@ public sealed record CreateAdminStaffPersistenceRequest(
     string AuditReason,
     DateTimeOffset Now);
 
+public sealed record UpdateAdminStaffAccessPersistenceRequest(
+    Guid StaffId,
+    string DepartmentCode,
+    IReadOnlyList<string> RoleCodes,
+    IReadOnlyList<string> DirectPermissionCodes,
+    DateTimeOffset ExpectedUpdatedAt,
+    Guid ActorStaffId,
+    string AuditReason);
+
 public interface IAdminStaffWriteRepository
 {
     Task<Result<AdminStaffDetailDto>> CreateStaffAsync(
         CreateAdminStaffPersistenceRequest request,
+        CancellationToken cancellationToken);
+
+    Task<Result<AdminStaffDetailDto>> UpdateStaffAccessAsync(
+        UpdateAdminStaffAccessPersistenceRequest request,
         CancellationToken cancellationToken);
 }

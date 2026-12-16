@@ -447,4 +447,160 @@ public sealed class AdministrationDatabaseIntegrationTests
                 ct);
         }
     }
+
+    [Fact]
+    public async Task UpdateAdminStaffAccess_LiveDatabaseRolledBack_EnforcesConcurrencyGuardsTransfersDepartmentTriggersDependenciesAndLogsAudit()
+    {
+        await using var sp = BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var ct = TestContext.Current.CancellationToken;
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+        var createHandler = scope.ServiceProvider.GetRequiredService<CreateAdminStaffHandler>();
+        var updateAccessHandler = scope.ServiceProvider.GetRequiredService<UpdateAdminStaffAccessHandler>();
+        var detailHandler = scope.ServiceProvider.GetRequiredService<GetStaffDetailHandler>();
+
+        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var conn = dbContext.Database.GetDbConnection();
+            var dbTx = tx.GetDbTransaction();
+
+            // 1. Protected root HML-EMP-001 cannot be moved out of EXECUTIVE or lose SUPER_ADMIN
+            var rootDetail = await detailHandler.HandleAsync(SuperAdminStaffId, ct);
+            Assert.True(rootDetail.IsSuccess);
+
+            var moveProtectedDept = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    SuperAdminStaffId,
+                    "COMPLIANCE",
+                    ["SUPER_ADMIN"],
+                    null,
+                    rootDetail.Value.UpdatedAt,
+                    Guid.CreateVersion7(),
+                    "محاولة نقل الحساب المحمي"),
+                ct);
+            Assert.True(moveProtectedDept.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUpdateAccessProtectedDepartmentLocked, moveProtectedDept.Error.Code);
+
+            var stripProtectedRole = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    SuperAdminStaffId,
+                    "EXECUTIVE",
+                    ["COMPLIANCE_SUPERVISOR"],
+                    null,
+                    rootDetail.Value.UpdatedAt,
+                    Guid.CreateVersion7(),
+                    "محاولة سحب دور السوبر أدمن من الحساب المحمي"),
+                ct);
+            Assert.True(stripProtectedRole.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUpdateAccessProtectedSuperAdminRequired, stripProtectedRole.Error.Code);
+
+            // 2. Create a staff member in VERIFICATION with OPERATIONS_DISPATCHER + direct permission verification.drivers.approve
+            var created = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "نبيل الحداد", "Nabil Al-Haddad", "أخصائي توثيق", "Verification Specialist",
+                    "nabil.access@hamoola.com", "VERIFICATION", "StrongPass#2026",
+                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    SuperAdminStaffId, "إنشاء موظف لاختبار تحديث الصلاحيات"),
+                ct);
+            Assert.True(created.IsSuccess);
+            var staffId = created.Value.Id;
+
+            // 3. Stale ExpectedUpdatedAt returns 409 ConcurrencyConflict
+            var staleUpdate = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    staffId,
+                    "COMPLIANCE",
+                    ["COMPLIANCE_SUPERVISOR"],
+                    ["fleet.compatibilities.manage"],
+                    created.Value.UpdatedAt.AddSeconds(-5),
+                    SuperAdminStaffId,
+                    "تحديث بنسخة قديمة"),
+                ct);
+            Assert.True(staleUpdate.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUpdateAccessConcurrencyConflict, staleUpdate.Error.Code);
+
+            // 4. Actor cannot self-grant a new role or direct permission
+            var selfGrant = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    staffId,
+                    "VERIFICATION",
+                    ["OPERATIONS_DISPATCHER", "VERIFICATION_OFFICER"],
+                    ["verification.drivers.approve"],
+                    created.Value.UpdatedAt,
+                    staffId,
+                    "محاولة ترقية ذاتية"),
+                ct);
+            Assert.True(selfGrant.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUpdateAccessCannotSelfGrantAccess, selfGrant.Error.Code);
+
+            // 5. Transfer VERIFICATION -> COMPLIANCE, replace role with COMPLIANCE_SUPERVISOR, set direct permission fleet.compatibilities.manage
+            var transferred = await updateAccessHandler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    staffId,
+                    "COMPLIANCE",
+                    ["COMPLIANCE_SUPERVISOR"],
+                    ["fleet.compatibilities.manage"],
+                    created.Value.UpdatedAt,
+                    SuperAdminStaffId,
+                    "ترقية ونقل الموظف إلى قسم الرقابة والامتثال"),
+                ct);
+
+            Assert.True(transferred.IsSuccess);
+            Assert.Equal("COMPLIANCE", transferred.Value.DepartmentCode);
+            Assert.Contains(transferred.Value.ActiveRoles, r => r.RoleCode == "COMPLIANCE_SUPERVISOR");
+            Assert.DoesNotContain(transferred.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+
+            // Old department DIRECT + DEPENDENCY grants revoked automatically by DB trigger
+            Assert.DoesNotContain(transferred.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve");
+            Assert.DoesNotContain(transferred.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.requests.view");
+
+            // New department DIRECT + AUTO_IMPLIED DEPENDENCY active
+            Assert.Contains(transferred.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "fleet.compatibilities.manage" && p.GrantSource == "DIRECT");
+            Assert.Contains(transferred.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "fleet.assignments.view" && p.GrantSource == "DEPENDENCY");
+            Assert.Contains(transferred.Value.EffectivePermissions, p => p.PermissionCode == "fleet.compatibilities.manage");
+            Assert.Contains(transferred.Value.EffectivePermissions, p => p.PermissionCode == "fleet.assignments.view");
+            Assert.DoesNotContain(transferred.Value.EffectivePermissions, p => p.PermissionCode == "verification.drivers.approve");
+
+            var oldPermStatus = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+                """
+                SELECT assignment_status
+                FROM administration.admin_staff_permissions
+                WHERE staff_id = @StaffId AND permission_code = 'verification.drivers.approve'
+                ORDER BY granted_at DESC
+                LIMIT 1;
+                """,
+                new { StaffId = staffId },
+                transaction: dbTx,
+                cancellationToken: ct));
+            Assert.Equal("REVOKED", oldPermStatus);
+
+            var auditCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+                """
+                SELECT count(*)::int
+                FROM administration.admin_audit_logs
+                WHERE target_id = @TargetId
+                  AND action_code = 'STAFF_ACCESS_UPDATED'
+                  AND permission_used = 'administration.staff.manage';
+                """,
+                new { TargetId = staffId },
+                transaction: dbTx,
+                cancellationToken: ct));
+            Assert.Equal(1, auditCount);
+        }
+        finally
+        {
+            await tx.RollbackAsync(ct);
+
+            await dbContext.Database.ExecuteSqlRawAsync(
+                """
+                SELECT setval(
+                    'administration.seq_admin_staff_employee_code',
+                    GREATEST(2, COALESCE((SELECT MAX(substring(employee_code from 9)::bigint) + 1 FROM administration.admin_staff WHERE employee_code ~ '^HML-EMP-[0-9]+$'), 2)),
+                    false);
+                """,
+                ct);
+        }
+    }
 }

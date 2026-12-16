@@ -49,4 +49,21 @@ public static class AdministrationErrors
     public const string StaffCreateDirectPermissionDepartmentMismatch = "Administration.Staff.Create.DirectPermissionDepartmentMismatch";
     public const string StaffCreateAuditReasonRequired = "Administration.Staff.Create.AuditReasonRequired";
     public const string StaffCreateForbidden = "Administration.Staff.Create.Forbidden";
+    public const string StaffUpdateAccessSuccess = "Administration.Staff.UpdateAccess.Success";
+    public const string StaffUpdateAccessInvalidInput = "Administration.Staff.UpdateAccess.InvalidInput";
+    public const string StaffUpdateAccessNotFound = "Administration.Staff.UpdateAccess.NotFound";
+    public const string StaffUpdateAccessConcurrencyConflict = "Administration.Staff.UpdateAccess.ConcurrencyConflict";
+    public const string StaffUpdateAccessDepartmentNotFoundOrInactive = "Administration.Staff.UpdateAccess.DepartmentNotFoundOrInactive";
+    public const string StaffUpdateAccessAtLeastOneRoleRequired = "Administration.Staff.UpdateAccess.AtLeastOneRoleRequired";
+    public const string StaffUpdateAccessInvalidOrInactiveRole = "Administration.Staff.UpdateAccess.InvalidOrInactiveRole";
+    public const string StaffUpdateAccessInvalidOrInactivePermission = "Administration.Staff.UpdateAccess.InvalidOrInactivePermission";
+    public const string StaffUpdateAccessDirectPermissionDepartmentMismatch = "Administration.Staff.UpdateAccess.DirectPermissionDepartmentMismatch";
+    public const string StaffUpdateAccessInactiveStaff = "Administration.Staff.UpdateAccess.InactiveStaff";
+    public const string StaffUpdateAccessProtectedDepartmentLocked = "Administration.Staff.UpdateAccess.ProtectedDepartmentLocked";
+    public const string StaffUpdateAccessProtectedSuperAdminRequired = "Administration.Staff.UpdateAccess.ProtectedSuperAdminRequired";
+    public const string StaffUpdateAccessCannotSelfRevokeSuperAdmin = "Administration.Staff.UpdateAccess.CannotSelfRevokeSuperAdmin";
+    public const string StaffUpdateAccessCannotRevokeLastSuperAdmin = "Administration.Staff.UpdateAccess.CannotRevokeLastSuperAdmin";
+    public const string StaffUpdateAccessCannotSelfGrantAccess = "Administration.Staff.UpdateAccess.CannotSelfGrantAccess";
+    public const string StaffUpdateAccessAuditReasonRequired = "Administration.Staff.UpdateAccess.AuditReasonRequired";
+    public const string StaffUpdateAccessForbidden = "Administration.Staff.UpdateAccess.Forbidden";
 }

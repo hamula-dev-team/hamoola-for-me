@@ -187,10 +187,55 @@ public sealed class AdministrationUnitTests
         Assert.Equal(AdministrationErrors.StaffCreateWeakPassword, weakPassword.Error.Code);
     }
 
+    [Fact]
+    public async Task UpdateAdminStaffAccessHandler_EnforcesValidInputsRolesAndAuditReason()
+    {
+        var handler = new UpdateAdminStaffAccessHandler(new UnusedStaffWriteRepository());
+        var actorId = Guid.CreateVersion7();
+        var staffId = Guid.CreateVersion7();
+        var expectedUpdatedAt = DateTimeOffset.UtcNow;
+        var ct = TestContext.Current.CancellationToken;
+
+        var forbiddenActor = await handler.HandleAsync(
+            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, expectedUpdatedAt, Guid.Empty, "تحديث الصلاحيات"),
+            ct);
+        Assert.True(forbiddenActor.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffUpdateAccessForbidden, forbiddenActor.Error.Code);
+
+        var emptyStaff = await handler.HandleAsync(
+            new UpdateAdminStaffAccessCommand(Guid.Empty, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, expectedUpdatedAt, actorId, "تحديث الصلاحيات"),
+            ct);
+        Assert.True(emptyStaff.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffUpdateAccessInvalidInput, emptyStaff.Error.Code);
+
+        var missingTimestamp = await handler.HandleAsync(
+            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, default, actorId, "تحديث الصلاحيات"),
+            ct);
+        Assert.True(missingTimestamp.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffUpdateAccessInvalidInput, missingTimestamp.Error.Code);
+
+        var shortReason = await handler.HandleAsync(
+            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, expectedUpdatedAt, actorId, "ab"),
+            ct);
+        Assert.True(shortReason.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffUpdateAccessAuditReasonRequired, shortReason.Error.Code);
+
+        var noRole = await handler.HandleAsync(
+            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", [], null, expectedUpdatedAt, actorId, "تحديث صلاحيات الموظف"),
+            ct);
+        Assert.True(noRole.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffUpdateAccessAtLeastOneRoleRequired, noRole.Error.Code);
+    }
+
     private sealed class UnusedStaffWriteRepository : IAdminStaffWriteRepository
     {
         public Task<Result<AdminStaffDetailDto>> CreateStaffAsync(
             CreateAdminStaffPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Repository should not be called on failed handler validation.");
+
+        public Task<Result<AdminStaffDetailDto>> UpdateStaffAccessAsync(
+            UpdateAdminStaffAccessPersistenceRequest request,
             CancellationToken cancellationToken)
             => throw new InvalidOperationException("Repository should not be called on failed handler validation.");
     }

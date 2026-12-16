@@ -24,6 +24,13 @@ internal static class StaffEndpoints
         IReadOnlyList<string>? DirectPermissionCodes,
         string AuditReason);
 
+    public sealed record UpdateAdminStaffAccessRequest(
+        string DepartmentCode,
+        IReadOnlyList<string> RoleCodes,
+        IReadOnlyList<string>? DirectPermissionCodes,
+        DateTimeOffset ExpectedUpdatedAt,
+        string AuditReason);
+
     public static void MapAdministrationStaffRoutes(this IEndpointRouteBuilder endpoints)
     {
         var staffViewPolicy = $"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}administration.staff.view";
@@ -121,6 +128,31 @@ internal static class StaffEndpoints
             }
 
             return result.Error.ToErrorHttpResult(localization);
+        }).RequireAuthorization(staffManagePolicy);
+
+        staffGroup.MapPut("/{staffId:guid}/access", async (
+            Guid staffId,
+            UpdateAdminStaffAccessRequest request,
+            HttpContext httpContext,
+            UpdateAdminStaffAccessHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var sub = httpContext.User.FindFirst(HamoolaAuthConstants.SubjectClaim)?.Value;
+            _ = Guid.TryParse(sub, out var actorStaffId);
+
+            var result = await handler.HandleAsync(
+                new UpdateAdminStaffAccessCommand(
+                    staffId,
+                    request.DepartmentCode,
+                    request.RoleCodes,
+                    request.DirectPermissionCodes,
+                    request.ExpectedUpdatedAt,
+                    actorStaffId,
+                    request.AuditReason),
+                cancellationToken);
+
+            return result.ToHttpResult(AdministrationErrors.StaffUpdateAccessSuccess, localization);
         }).RequireAuthorization(staffManagePolicy);
     }
 }
