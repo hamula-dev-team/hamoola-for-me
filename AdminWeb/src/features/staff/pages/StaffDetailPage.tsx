@@ -563,7 +563,7 @@ export function StaffDetailPage() {
           </div>
 
           {/* Automatic Department Role (Read-Only) */}
-          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF]/60 p-4">
+          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[13px] font-bold text-[#0F172A]">
