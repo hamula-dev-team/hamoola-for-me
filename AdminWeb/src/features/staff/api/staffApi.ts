@@ -8,6 +8,9 @@ export interface StaffDepartmentCatalogDto {
   descriptionAr: string | null;
   descriptionEn: string | null;
   isActive: boolean;
+  defaultRoleCode: string;
+  defaultRoleNameAr: string;
+  defaultRoleNameEn: string;
   staffCount: number;
   activeStaffCount: number;
 }
@@ -137,14 +140,12 @@ export interface CreateAdminStaffRequestBody {
   email: string;
   departmentCode: DepartmentCode;
   initialPassword: string;
-  roleCodes: string[];
   directPermissionCodes: PermissionCode[];
   auditReason: string;
 }
 
 export interface UpdateAdminStaffAccessRequestBody {
   departmentCode: DepartmentCode;
-  roleCodes: string[];
   directPermissionCodes: PermissionCode[];
   expectedUpdatedAt: string;
   auditReason: string;

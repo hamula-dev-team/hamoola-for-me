@@ -306,7 +306,7 @@
     },
     "createDrawer": {
       "title": "Add New Administrative Staff",
-      "subtitle": "Assign employee identity, department, roles, and access.",
+      "subtitle": "Auto-generate code and apply department role automatically.",
       "fullNameArLabel": "Full Name (Arabic)",
       "fullNameArPlaceholder": "سالم محمد باوزير",
       "fullNameEnLabel": "Full Name (English)",
@@ -323,7 +323,9 @@
       "hidePassword": "Hide password",
       "departmentLabel": "Administrative Department",
       "departmentPlaceholder": "Select department...",
-      "rolesLabel": "Assigned Roles",
+      "rolesLabel": "Department Role",
+      "autoRoleLabel": "Automatic Department Role",
+      "autoRoleHint": "Assigned automatically based on the chosen department.",
       "directPermissionsLabel": "Extra Department Permissions (Optional)",
       "directPermissionsHint": "Only permissions within the selected department are shown.",
       "noDirectPermissionsForDept": "No extra permissions under this department.",
@@ -338,6 +340,7 @@
       "notFound": "Staff record not found.",
       "departmentTransferNotice": "Transferring departments automatically revokes previous-department grants.",
       "protectedNotice": "Protected system account: department, top role, and active status are locked.",
+      "protectedRoleHint": "Protected root system role locked against automatic switching.",
       "terminatedNotice": "Terminated staff record; all access is permanently revoked.",
       "suspendedFreezeNotice": "Account is suspended: sign-in is frozen while roles remain saved for reactivation.",
       "lockedBanner": "Temporarily locked ({{count}} failed attempts) until {{until}}.",
@@ -353,8 +356,8 @@
         "locked": "Temporarily Locked",
         "statusReason": "Status Reason"
       },
-      "accessSectionTitle": "Department, Roles & Direct Permissions",
-      "accessSectionSubtitle": "Manage department, active roles, and extra permissions.",
+      "accessSectionTitle": "Department, Role & Direct Permissions",
+      "accessSectionSubtitle": "Role follows the selected department; extra grants stay within it.",
       "effectiveSectionTitle": "Effective Permissions & Source",
       "effectiveCountBadge": "{{count}} active permissions",
       "table": {

@@ -7,7 +7,6 @@ import {
   type StaffDetailDto,
   type StaffPermissionCatalogDto,
   type StaffPermissionDependencyDto,
-  type StaffRoleCatalogDto,
   createAdminStaffApi,
 } from '../api/staffApi.ts';
 import {
@@ -25,7 +24,6 @@ interface AddStaffDrawerProps {
   isOpen: boolean;
   accessToken: string;
   departments: StaffDepartmentCatalogDto[];
-  roles: StaffRoleCatalogDto[];
   permissions: StaffPermissionCatalogDto[];
   dependencies: StaffPermissionDependencyDto[];
   onClose: () => void;
@@ -37,7 +35,6 @@ export function AddStaffDrawer({
   isOpen,
   accessToken,
   departments,
-  roles,
   permissions,
   dependencies,
   onClose,
@@ -48,7 +45,6 @@ export function AddStaffDrawer({
   const isAr = !i18n.language.startsWith('en');
 
   const activeDepartments = useMemo(() => departments.filter((d) => d.isActive), [departments]);
-  const activeRoles = useMemo(() => roles.filter((r) => r.isActive), [roles]);
 
   const [fullNameAr, setFullNameAr] = useState('');
   const [fullNameEn, setFullNameEn] = useState('');
@@ -60,7 +56,6 @@ export function AddStaffDrawer({
   const [departmentCode, setDepartmentCode] = useState<DepartmentCode>(
     () => activeDepartments[0]?.code ?? 'VERIFICATION',
   );
-  const [roleCodes, setRoleCodes] = useState<string[]>([]);
   const [directPermissionCodes, setDirectPermissionCodes] = useState<PermissionCode[]>([]);
   const [auditReason, setAuditReason] = useState('');
 
@@ -72,6 +67,11 @@ export function AddStaffDrawer({
   const registerRef = (field: StaffFormField) => (el: HTMLElement | null) => {
     fieldRefs.current[field] = el;
   };
+
+  const selectedDepartment = useMemo(
+    () => activeDepartments.find((d) => d.code === departmentCode) ?? null,
+    [activeDepartments, departmentCode],
+  );
 
   const departmentScopedPermissions = useMemo(
     () => permissions.filter((p) => p.isActive && p.departmentCode === departmentCode),
@@ -107,13 +107,6 @@ export function AddStaffDrawer({
     clearErrorIfMatching('departmentCode');
   };
 
-  const toggleRole = (code: string) => {
-    setRoleCodes((prev) =>
-      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
-    );
-    clearErrorIfMatching('roleCodes');
-  };
-
   const toggleDirectPermission = (code: PermissionCode) => {
     setDirectPermissionCodes((prev) =>
       prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
@@ -140,7 +133,6 @@ export function AddStaffDrawer({
       email,
       departmentCode,
       initialPassword,
-      roleCodes,
       auditReason,
     });
 
@@ -161,7 +153,6 @@ export function AddStaffDrawer({
       email: email.trim(),
       departmentCode,
       initialPassword,
-      roleCodes,
       directPermissionCodes,
       auditReason: auditReason.trim(),
     });
@@ -404,34 +395,28 @@ export function AddStaffDrawer({
             {renderFieldError('initialPassword')}
           </div>
 
-          {/* Roles Picker — Compact Clean Pills */}
-          <div ref={registerRef('roleCodes')} tabIndex={-1} className="rounded-[14px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-            <p className="text-[13.5px] font-bold text-[#0F172A]">
-              {t('admin:staff.createDrawer.rolesLabel')}
-            </p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {activeRoles.map((role) => {
-                const selected = roleCodes.includes(role.code);
-                return (
-                  <button
-                    key={role.code}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => toggleRole(role.code)}
-                    className={[
-                      'inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] font-bold transition-colors',
-                      selected
-                        ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                        : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#4338CA]/50',
-                    ].join(' ')}
-                  >
-                    {selected && <AppIcon name="checkCircle" size="xs" />}
-                    <span>{isAr ? role.nameAr : role.nameEn}</span>
-                  </button>
-                );
-              })}
+          {/* Automatic Department Role — Read-Only Display */}
+          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF]/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[13px] font-bold text-[#0F172A]">
+                  {t('admin:staff.createDrawer.autoRoleLabel')}
+                </p>
+                <p className="mt-0.5 text-[12px] text-[#475569]">
+                  {t('admin:staff.createDrawer.autoRoleHint')}
+                </p>
+              </div>
+              <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#4338CA]/30 bg-[#4338CA] px-4 py-1.5 text-[13px] font-bold text-[#FFFFFF]">
+                <AppIcon name="shield" size="xs" />
+                <span>
+                  {selectedDepartment
+                    ? isAr
+                      ? selectedDepartment.defaultRoleNameAr
+                      : selectedDepartment.defaultRoleNameEn
+                    : '—'}
+                </span>
+              </span>
             </div>
-            {renderFieldError('roleCodes')}
           </div>
 
           {/* Optional Direct Permissions Scoped Strictly to Selected Department (Zero Raw Codes) */}
