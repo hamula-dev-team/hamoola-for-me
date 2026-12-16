@@ -23,6 +23,15 @@ internal sealed class AdminAuthRepository(AdministrationDbContext dbContext) : I
 
         try
         {
+            var staleTracked = dbContext.ChangeTracker
+                .Entries<AdminStaff>()
+                .Where(e => string.Equals(e.Entity.Email, normalizedEmail, StringComparison.Ordinal))
+                .ToList();
+            foreach (var entry in staleTracked)
+            {
+                entry.State = EntityState.Detached;
+            }
+
             var staff = await dbContext.Set<AdminStaff>()
                 .FromSqlInterpolated(
                     $"""

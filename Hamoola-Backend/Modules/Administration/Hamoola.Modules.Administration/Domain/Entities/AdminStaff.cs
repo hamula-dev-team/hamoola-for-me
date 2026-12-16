@@ -33,6 +33,48 @@ public sealed class AdminStaff
     public DateTimeOffset? PasswordUpdatedAt { get; private set; }
     public Guid? PasswordUpdatedByStaffId { get; private set; }
 
+    public static string FormatEmployeeCode(long sequenceNumber)
+        => $"HML-EMP-{sequenceNumber:D3}";
+
+    public static AdminStaff Create(
+        Guid id,
+        string employeeCode,
+        string fullNameAr,
+        string fullNameEn,
+        string jobTitleAr,
+        string jobTitleEn,
+        string email,
+        string departmentCode,
+        string passwordHash,
+        Guid createdByStaffId,
+        DateTimeOffset now)
+    {
+        return new AdminStaff
+        {
+            Id = id,
+            EmployeeCode = employeeCode.Trim().ToUpperInvariant(),
+            FullNameAr = fullNameAr.Trim(),
+            FullNameEn = fullNameEn.Trim(),
+            JobTitleAr = jobTitleAr.Trim(),
+            JobTitleEn = jobTitleEn.Trim(),
+            Email = email.Trim().ToLowerInvariant(),
+            DepartmentCode = departmentCode.Trim().ToUpperInvariant(),
+            EmploymentStatus = AdminEmploymentStatus.Active,
+            HiredAt = DateOnly.FromDateTime(now.UtcDateTime),
+            CreatedByStaffId = createdByStaffId,
+            StatusReason = null,
+            TerminatedByStaffId = null,
+            TerminatedAt = null,
+            CreatedAt = now,
+            UpdatedAt = now,
+            PasswordHash = passwordHash,
+            IsSystemProtected = false,
+            FailedLoginAttempts = 0,
+            PasswordUpdatedAt = now,
+            PasswordUpdatedByStaffId = createdByStaffId
+        };
+    }
+
     public bool CanSignIn() => EmploymentStatus == AdminEmploymentStatus.Active;
 
     public bool IsTemporarilyLocked(DateTimeOffset now)

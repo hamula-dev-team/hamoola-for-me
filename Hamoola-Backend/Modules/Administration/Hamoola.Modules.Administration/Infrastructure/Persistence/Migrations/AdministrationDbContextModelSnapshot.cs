@@ -23,6 +23,9 @@ namespace Hamoola.Modules.Administration.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("seq_admin_staff_employee_code", "administration")
+                .StartsAt(2L);
+
             modelBuilder.Entity("Hamoola.Modules.Administration.Domain.Entities.AdminStaff", b =>
                 {
                     b.Property<Guid>("Id")

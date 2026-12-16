@@ -33,6 +33,97 @@
         "AccountInactive": "This staff account is no longer active.",
         "NoActivePermissions": "All administrative permissions for this account have been revoked."
       }
+    },
+    "Departments": {
+      "List": {
+        "Success": "Administrative departments loaded successfully."
+      }
+    },
+    "Roles": {
+      "List": {
+        "Success": "Administrative roles loaded successfully."
+      }
+    },
+    "Permissions": {
+      "List": {
+        "Success": "Permissions and dependency catalog loaded successfully."
+      }
+    },
+    "Staff": {
+      "List": {
+        "Success": "Administrative staff directory loaded successfully."
+      },
+      "GetById": {
+        "Success": "Administrative staff profile loaded successfully.",
+        "NotFound": "The requested administrative staff member was not found."
+      },
+      "Create": {
+        "Success": "Administrative staff member created and provisioned successfully.",
+        "InvalidInput": "Please provide valid Arabic and English names, job titles, email, and department.",
+        "WeakPassword": "Initial password must be at least {minLength} characters long.",
+        "EmailAlreadyExists": "A staff member with this corporate email already exists.",
+        "DepartmentNotFoundOrInactive": "The selected administrative department was not found or is inactive.",
+        "AtLeastOneRoleRequired": "At least one active administrative role must be assigned.",
+        "InvalidOrInactiveRole": "One or more selected administrative roles are invalid or inactive.",
+        "InvalidOrInactivePermission": "One or more selected direct permissions are invalid or inactive.",
+        "DirectPermissionDepartmentMismatch": "Direct permissions must belong to the staff member's assigned department.",
+        "AuditReasonRequired": "Please provide a clear audit reason of at least 3 characters.",
+        "Forbidden": "You do not have permission to create administrative staff."
+      },
+      "UpdateAccess": {
+        "Success": "Administrative staff department, roles, and direct permissions updated successfully.",
+        "InvalidInput": "Please provide a valid staff ID, target department, and expected update timestamp.",
+        "NotFound": "The requested administrative staff member was not found.",
+        "ConcurrencyConflict": "This staff member's access was modified in another session; please refresh and retry.",
+        "DepartmentNotFoundOrInactive": "The selected administrative department was not found or is inactive.",
+        "AtLeastOneRoleRequired": "At least one active administrative role must be assigned.",
+        "InvalidOrInactiveRole": "One or more selected administrative roles are invalid or inactive.",
+        "InvalidOrInactivePermission": "One or more selected direct permissions are invalid or inactive.",
+        "DirectPermissionDepartmentMismatch": "Direct permissions must belong to the staff member's target department.",
+        "InactiveStaff": "Roles and direct permissions cannot be modified for a suspended or terminated staff member.",
+        "ProtectedDepartmentLocked": "The protected system account must remain in the EXECUTIVE department.",
+        "ProtectedSuperAdminRequired": "The SUPER_ADMIN role cannot be revoked from the protected system account.",
+        "CannotSelfRevokeSuperAdmin": "You cannot revoke the SUPER_ADMIN role from your own account.",
+        "CannotRevokeLastSuperAdmin": "The SUPER_ADMIN role cannot be revoked from the last active SUPER_ADMIN.",
+        "CannotSelfGrantAccess": "You cannot grant new roles or direct permissions to your own account.",
+        "AuditReasonRequired": "Please provide a clear audit reason of at least 3 characters.",
+        "Forbidden": "You do not have permission to modify administrative staff access."
+      },
+      "ChangeStatus": {
+        "Success": "Administrative staff employment status updated successfully.",
+        "InvalidInput": "Please provide a valid staff ID, target employment status, and expected update timestamp.",
+        "NotFound": "The requested administrative staff member was not found.",
+        "ConcurrencyConflict": "This staff member was modified in another session; please refresh and retry.",
+        "StatusUnchanged": "The staff member is already in the selected employment status.",
+        "StatusReasonRequired": "A clear status reason is required when suspending or terminating an employee.",
+        "ProtectedAccountLocked": "The protected system account must always remain ACTIVE.",
+        "AlreadyTerminated": "Cannot reopen or modify a terminated staff record; create a new staff record instead.",
+        "CannotSelfDeactivate": "You cannot suspend, deactivate, or terminate your own account.",
+        "CannotDeactivateLastSuperAdmin": "Cannot deactivate or pause the last active SUPER_ADMIN account.",
+        "AuditReasonRequired": "Please provide a clear audit reason of at least 3 characters.",
+        "Forbidden": "You do not have permission to change administrative staff employment status."
+      },
+      "ResetPassword": {
+        "Success": "Staff password reset and any login lock cleared successfully.",
+        "InvalidInput": "Please provide a valid staff ID and expected update timestamp.",
+        "WeakPassword": "The new password must be at least {minLength} characters long.",
+        "NotFound": "The requested administrative staff member was not found.",
+        "ConcurrencyConflict": "This staff member was modified in another session; please refresh and retry.",
+        "ProtectedAccountSelfOnly": "Only the protected system account holder can reset its own password.",
+        "TerminatedStaff": "Cannot reset the password of a terminated staff member.",
+        "AuditReasonRequired": "Please provide a clear audit reason of at least 3 characters.",
+        "Forbidden": "You do not have permission to reset administrative staff passwords."
+      },
+      "Unlock": {
+        "Success": "Staff account unlocked and failed login attempts cleared successfully.",
+        "InvalidInput": "Please provide a valid staff ID and expected update timestamp.",
+        "NotFound": "The requested administrative staff member was not found.",
+        "ConcurrencyConflict": "This staff member was modified in another session; please refresh and retry.",
+        "TerminatedStaff": "Cannot unlock a terminated staff member account.",
+        "AccountNotLocked": "This staff account is neither locked nor holding failed login attempts.",
+        "AuditReasonRequired": "Please provide a clear audit reason of at least 3 characters.",
+        "Forbidden": "You do not have permission to unlock administrative staff accounts."
+      }
     }
   }
 }
