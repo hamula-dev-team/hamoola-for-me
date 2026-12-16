@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <UserSecretsId>6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
+    <ProjectReference Include="..\..\Modules\Catalog\Hamoola.Modules.Catalog\Hamoola.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\Hamoola.Modules.Identity\Hamoola.Modules.Identity.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+</Project>

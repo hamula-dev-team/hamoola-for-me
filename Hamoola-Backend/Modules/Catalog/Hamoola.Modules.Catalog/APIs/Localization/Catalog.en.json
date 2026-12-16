@@ -1,0 +1,33 @@
+{
+  "Catalog": {
+    "Nationalities": {
+      "List": {
+        "Success": "Approved nationalities loaded successfully."
+      },
+      "GetByCode": {
+        "Success": "Nationality details loaded successfully.",
+        "NotFound": "The requested nationality code was not found."
+      }
+    },
+    "VehicleUnitTypes": {
+      "List": {
+        "Success": "Vehicle unit types loaded successfully."
+      }
+    },
+    "VehicleBodyTypes": {
+      "List": {
+        "Success": "Vehicle body types loaded successfully."
+      }
+    },
+    "LicenseCompatibilities": {
+      "List": {
+        "Success": "License and vehicle compatibility rules loaded successfully.",
+        "InvalidLicenseCategory": "The provided driving license category is invalid."
+      },
+      "Check": {
+        "Success": "License and vehicle unit compatibility checked successfully.",
+        "InvalidInput": "Both a valid license category and transport unit type are required."
+      }
+    }
+  }
+}
