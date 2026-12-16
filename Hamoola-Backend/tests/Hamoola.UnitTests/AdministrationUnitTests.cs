@@ -227,6 +227,44 @@ public sealed class AdministrationUnitTests
         Assert.Equal(AdministrationErrors.StaffUpdateAccessAtLeastOneRoleRequired, noRole.Error.Code);
     }
 
+    [Fact]
+    public async Task StaffLifecycleHandlers_EnforceValidationStatusReasonsPasswordPolicyAndAuditReason()
+    {
+        var repo = new UnusedStaffWriteRepository();
+        var statusHandler = new ChangeAdminStaffStatusHandler(repo);
+        var resetHandler = new ResetAdminStaffPasswordHandler(repo, new StaticAdminAuthPolicyProvider(), new BCryptAdminPasswordHasher());
+        var unlockHandler = new UnlockAdminStaffHandler(repo);
+
+        var actorId = Guid.CreateVersion7();
+        var staffId = Guid.CreateVersion7();
+        var expectedUpdatedAt = DateTimeOffset.UtcNow;
+        var ct = TestContext.Current.CancellationToken;
+
+        var badStatus = await statusHandler.HandleAsync(
+            new ChangeAdminStaffStatusCommand(staffId, "UNKNOWN", "سبب", expectedUpdatedAt, actorId, "تحديث الحالة"),
+            ct);
+        Assert.True(badStatus.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffChangeStatusInvalidInput, badStatus.Error.Code);
+
+        var suspendNoReason = await statusHandler.HandleAsync(
+            new ChangeAdminStaffStatusCommand(staffId, "SUSPENDED", "   ", expectedUpdatedAt, actorId, "تحديث الحالة"),
+            ct);
+        Assert.True(suspendNoReason.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffChangeStatusStatusReasonRequired, suspendNoReason.Error.Code);
+
+        var weakReset = await resetHandler.HandleAsync(
+            new ResetAdminStaffPasswordCommand(staffId, "short", expectedUpdatedAt, actorId, "إعادة تعيين كلمة المرور"),
+            ct);
+        Assert.True(weakReset.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffResetPasswordWeakPassword, weakReset.Error.Code);
+
+        var unlockShortAudit = await unlockHandler.HandleAsync(
+            new UnlockAdminStaffCommand(staffId, expectedUpdatedAt, actorId, "ok"),
+            ct);
+        Assert.True(unlockShortAudit.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffUnlockAuditReasonRequired, unlockShortAudit.Error.Code);
+    }
+
     private sealed class UnusedStaffWriteRepository : IAdminStaffWriteRepository
     {
         public Task<Result<AdminStaffDetailDto>> CreateStaffAsync(
@@ -236,6 +274,21 @@ public sealed class AdministrationUnitTests
 
         public Task<Result<AdminStaffDetailDto>> UpdateStaffAccessAsync(
             UpdateAdminStaffAccessPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Repository should not be called on failed handler validation.");
+
+        public Task<Result<AdminStaffDetailDto>> ChangeStaffStatusAsync(
+            ChangeAdminStaffStatusPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Repository should not be called on failed handler validation.");
+
+        public Task<Result<AdminStaffDetailDto>> ResetStaffPasswordAsync(
+            ResetAdminStaffPasswordPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Repository should not be called on failed handler validation.");
+
+        public Task<Result<AdminStaffDetailDto>> UnlockStaffAsync(
+            UnlockAdminStaffPersistenceRequest request,
             CancellationToken cancellationToken)
             => throw new InvalidOperationException("Repository should not be called on failed handler validation.");
     }

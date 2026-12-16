@@ -66,6 +66,9 @@ public static class AdministrationModuleExtensions
         services.AddScoped<GetStaffDetailHandler>();
         services.AddScoped<CreateAdminStaffHandler>();
         services.AddScoped<UpdateAdminStaffAccessHandler>();
+        services.AddScoped<ChangeAdminStaffStatusHandler>();
+        services.AddScoped<ResetAdminStaffPasswordHandler>();
+        services.AddScoped<UnlockAdminStaffHandler>();
 
         services.AddAuthorization();
         services.AddSingleton<IAuthorizationHandler, AdminAuthorizationHandler>();

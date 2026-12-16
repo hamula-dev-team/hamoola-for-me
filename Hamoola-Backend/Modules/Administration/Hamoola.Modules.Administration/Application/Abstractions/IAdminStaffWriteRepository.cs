@@ -26,6 +26,27 @@ public sealed record UpdateAdminStaffAccessPersistenceRequest(
     Guid ActorStaffId,
     string AuditReason);
 
+public sealed record ChangeAdminStaffStatusPersistenceRequest(
+    Guid StaffId,
+    string TargetStatus,
+    string? NormalizedStatusReason,
+    DateTimeOffset ExpectedUpdatedAt,
+    Guid ActorStaffId,
+    string AuditReason);
+
+public sealed record ResetAdminStaffPasswordPersistenceRequest(
+    Guid StaffId,
+    string NewPasswordHash,
+    DateTimeOffset ExpectedUpdatedAt,
+    Guid ActorStaffId,
+    string AuditReason);
+
+public sealed record UnlockAdminStaffPersistenceRequest(
+    Guid StaffId,
+    DateTimeOffset ExpectedUpdatedAt,
+    Guid ActorStaffId,
+    string AuditReason);
+
 public interface IAdminStaffWriteRepository
 {
     Task<Result<AdminStaffDetailDto>> CreateStaffAsync(
@@ -34,5 +55,17 @@ public interface IAdminStaffWriteRepository
 
     Task<Result<AdminStaffDetailDto>> UpdateStaffAccessAsync(
         UpdateAdminStaffAccessPersistenceRequest request,
+        CancellationToken cancellationToken);
+
+    Task<Result<AdminStaffDetailDto>> ChangeStaffStatusAsync(
+        ChangeAdminStaffStatusPersistenceRequest request,
+        CancellationToken cancellationToken);
+
+    Task<Result<AdminStaffDetailDto>> ResetStaffPasswordAsync(
+        ResetAdminStaffPasswordPersistenceRequest request,
+        CancellationToken cancellationToken);
+
+    Task<Result<AdminStaffDetailDto>> UnlockStaffAsync(
+        UnlockAdminStaffPersistenceRequest request,
         CancellationToken cancellationToken);
 }

@@ -31,6 +31,21 @@ internal static class StaffEndpoints
         DateTimeOffset ExpectedUpdatedAt,
         string AuditReason);
 
+    public sealed record ChangeAdminStaffStatusRequest(
+        string EmploymentStatus,
+        string? StatusReason,
+        DateTimeOffset ExpectedUpdatedAt,
+        string AuditReason);
+
+    public sealed record ResetAdminStaffPasswordRequest(
+        string NewPassword,
+        DateTimeOffset ExpectedUpdatedAt,
+        string AuditReason);
+
+    public sealed record UnlockAdminStaffRequest(
+        DateTimeOffset ExpectedUpdatedAt,
+        string AuditReason);
+
     public static void MapAdministrationStaffRoutes(this IEndpointRouteBuilder endpoints)
     {
         var staffViewPolicy = $"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}administration.staff.view";
@@ -153,6 +168,75 @@ internal static class StaffEndpoints
                 cancellationToken);
 
             return result.ToHttpResult(AdministrationErrors.StaffUpdateAccessSuccess, localization);
+        }).RequireAuthorization(staffManagePolicy);
+
+        staffGroup.MapPatch("/{staffId:guid}/status", async (
+            Guid staffId,
+            ChangeAdminStaffStatusRequest request,
+            HttpContext httpContext,
+            ChangeAdminStaffStatusHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var sub = httpContext.User.FindFirst(HamoolaAuthConstants.SubjectClaim)?.Value;
+            _ = Guid.TryParse(sub, out var actorStaffId);
+
+            var result = await handler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    staffId,
+                    request.EmploymentStatus,
+                    request.StatusReason,
+                    request.ExpectedUpdatedAt,
+                    actorStaffId,
+                    request.AuditReason),
+                cancellationToken);
+
+            return result.ToHttpResult(AdministrationErrors.StaffChangeStatusSuccess, localization);
+        }).RequireAuthorization(staffManagePolicy);
+
+        staffGroup.MapPost("/{staffId:guid}/reset-password", async (
+            Guid staffId,
+            ResetAdminStaffPasswordRequest request,
+            HttpContext httpContext,
+            ResetAdminStaffPasswordHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var sub = httpContext.User.FindFirst(HamoolaAuthConstants.SubjectClaim)?.Value;
+            _ = Guid.TryParse(sub, out var actorStaffId);
+
+            var result = await handler.HandleAsync(
+                new ResetAdminStaffPasswordCommand(
+                    staffId,
+                    request.NewPassword,
+                    request.ExpectedUpdatedAt,
+                    actorStaffId,
+                    request.AuditReason),
+                cancellationToken);
+
+            return result.ToHttpResult(AdministrationErrors.StaffResetPasswordSuccess, localization);
+        }).RequireAuthorization(staffManagePolicy);
+
+        staffGroup.MapPost("/{staffId:guid}/unlock", async (
+            Guid staffId,
+            UnlockAdminStaffRequest request,
+            HttpContext httpContext,
+            UnlockAdminStaffHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var sub = httpContext.User.FindFirst(HamoolaAuthConstants.SubjectClaim)?.Value;
+            _ = Guid.TryParse(sub, out var actorStaffId);
+
+            var result = await handler.HandleAsync(
+                new UnlockAdminStaffCommand(
+                    staffId,
+                    request.ExpectedUpdatedAt,
+                    actorStaffId,
+                    request.AuditReason),
+                cancellationToken);
+
+            return result.ToHttpResult(AdministrationErrors.StaffUnlockSuccess, localization);
         }).RequireAuthorization(staffManagePolicy);
     }
 }

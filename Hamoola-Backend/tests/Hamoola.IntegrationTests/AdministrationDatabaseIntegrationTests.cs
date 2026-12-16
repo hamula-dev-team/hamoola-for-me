@@ -603,4 +603,188 @@ public sealed class AdministrationDatabaseIntegrationTests
                 ct);
         }
     }
+
+    [Fact]
+    public async Task StaffLifecycleOperations_LiveDatabaseRolledBack_FreezeSuspendReactivateResetUnlockAndTerminateSafely()
+    {
+        await using var sp = BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var ct = TestContext.Current.CancellationToken;
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+        var createHandler = scope.ServiceProvider.GetRequiredService<CreateAdminStaffHandler>();
+        var statusHandler = scope.ServiceProvider.GetRequiredService<ChangeAdminStaffStatusHandler>();
+        var resetHandler = scope.ServiceProvider.GetRequiredService<ResetAdminStaffPasswordHandler>();
+        var unlockHandler = scope.ServiceProvider.GetRequiredService<UnlockAdminStaffHandler>();
+        var detailHandler = scope.ServiceProvider.GetRequiredService<GetStaffDetailHandler>();
+        var loginHandler = scope.ServiceProvider.GetRequiredService<AdminLoginHandler>();
+
+        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var conn = dbContext.Database.GetDbConnection();
+            var dbTx = tx.GetDbTransaction();
+
+            // 1. Protected root HML-EMP-001 status is locked and password cannot be reset by another staff member
+            var rootDetail = await detailHandler.HandleAsync(SuperAdminStaffId, ct);
+            Assert.True(rootDetail.IsSuccess);
+
+            var suspendRoot = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    SuperAdminStaffId, "SUSPENDED", "محاولة إيقاف", rootDetail.Value.UpdatedAt,
+                    Guid.CreateVersion7(), "اختبار حماية الحساب الجذري"),
+                ct);
+            Assert.True(suspendRoot.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffChangeStatusProtectedAccountLocked, suspendRoot.Error.Code);
+
+            var externalResetRoot = await resetHandler.HandleAsync(
+                new ResetAdminStaffPasswordCommand(
+                    SuperAdminStaffId, "AnotherPass#2026", rootDetail.Value.UpdatedAt,
+                    Guid.CreateVersion7(), "محاولة تصفير كلمة مرور الحساب الجذري"),
+                ct);
+            Assert.True(externalResetRoot.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffResetPasswordProtectedAccountSelfOnly, externalResetRoot.Error.Code);
+
+            // 2. Create employee to test full lifecycle
+            var created = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "طارق السقاف", "Tarek Al-Saqqaf", "مراجع التوثيق", "Verification Reviewer",
+                    "tarek.life@hamoola.com", "VERIFICATION", "InitialPass#2026",
+                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    SuperAdminStaffId, "إنشاء موظف لاختبار دورة الحالة والأمان"),
+                ct);
+            Assert.True(created.IsSuccess);
+            var staffId = created.Value.Id;
+
+            // Self-deactivation blocked
+            var selfSuspend = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(staffId, "SUSPENDED", "سبب", created.Value.UpdatedAt, staffId, "محاولة إيقاف ذاتي"),
+                ct);
+            Assert.True(selfSuspend.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffChangeStatusCannotSelfDeactivate, selfSuspend.Error.Code);
+
+            // 3. Suspend freezes login immediately while preserving roles/permissions for instant reactivation
+            var suspended = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    staffId, "SUSPENDED", "إيقاف إداري مؤقت", created.Value.UpdatedAt,
+                    SuperAdminStaffId, "مراجعة إدارية مؤقتة"),
+                ct);
+            Assert.True(suspended.IsSuccess);
+            Assert.Equal("SUSPENDED", suspended.Value.EmploymentStatus);
+            Assert.Equal("إيقاف إداري مؤقت", suspended.Value.StatusReason);
+            Assert.Contains(suspended.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+            Assert.Contains(suspended.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve");
+
+            var loginWhileSuspended = await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "InitialPass#2026"), ct);
+            Assert.True(loginWhileSuspended.IsFailure);
+            Assert.Equal(AdministrationErrors.AuthLoginAccountInactive, loginWhileSuspended.Error.Code);
+
+            // 4. Reactivate restores login and keeps all original roles/permissions intact
+            var reactivated = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    staffId, "ACTIVE", null, suspended.Value.UpdatedAt,
+                    SuperAdminStaffId, "انتهاء المراجعة وإعادة التفعيل"),
+                ct);
+            Assert.True(reactivated.IsSuccess);
+            Assert.Equal("ACTIVE", reactivated.Value.EmploymentStatus);
+            Assert.Null(reactivated.Value.StatusReason);
+            Assert.Contains(reactivated.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+            Assert.Contains(reactivated.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.requests.view" && p.GrantSource == "DEPENDENCY");
+
+            var loginReactivated = await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "InitialPass#2026"), ct);
+            Assert.True(loginReactivated.IsSuccess);
+
+            // 5. Unlock fails when not locked, then succeeds after 5 failed attempts
+            var unlockUnneeded = await unlockHandler.HandleAsync(
+                new UnlockAdminStaffCommand(staffId, reactivated.Value.UpdatedAt, SuperAdminStaffId, "محاولة فك غير مقفل"),
+                ct);
+            Assert.True(unlockUnneeded.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffUnlockAccountNotLocked, unlockUnneeded.Error.Code);
+
+            for (var i = 0; i < 5; i++)
+            {
+                await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "WrongPass#999"), ct);
+            }
+
+            var lockedDetail = await detailHandler.HandleAsync(staffId, ct);
+            Assert.True(lockedDetail.IsSuccess);
+            Assert.NotNull(lockedDetail.Value.LockedUntil);
+
+            var unlocked = await unlockHandler.HandleAsync(
+                new UnlockAdminStaffCommand(staffId, lockedDetail.Value.UpdatedAt, SuperAdminStaffId, "فك القفل بطلب الموظف"),
+                ct);
+            Assert.True(unlocked.IsSuccess);
+            Assert.Equal((short)0, unlocked.Value.FailedLoginAttempts);
+            Assert.Null(unlocked.Value.LockedUntil);
+
+            var loginAfterUnlock = await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "InitialPass#2026"), ct);
+            Assert.True(loginAfterUnlock.IsSuccess);
+
+            // 6. Lock again, then ResetPassword updates hash AND automatically clears lock
+            for (var i = 0; i < 5; i++)
+            {
+                await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "WrongPass#999"), ct);
+            }
+
+            var beforeReset = await detailHandler.HandleAsync(staffId, ct);
+            Assert.True(beforeReset.IsSuccess);
+            Assert.NotNull(beforeReset.Value.LockedUntil);
+
+            var reset = await resetHandler.HandleAsync(
+                new ResetAdminStaffPasswordCommand(
+                    staffId, "ResetPass#2026", beforeReset.Value.UpdatedAt,
+                    SuperAdminStaffId, "نسيان كلمة المرور وفك القفل تلقائياً"),
+                ct);
+            Assert.True(reset.IsSuccess);
+            Assert.Equal((short)0, reset.Value.FailedLoginAttempts);
+            Assert.Null(reset.Value.LockedUntil);
+
+            var loginNewPassword = await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "ResetPass#2026"), ct);
+            Assert.True(loginNewPassword.IsSuccess);
+
+            // 7. Terminate permanently revokes all active roles and direct/dependency permissions and seals future edits
+            var terminated = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    staffId, "TERMINATED", "استقالة رسمية", reset.Value.UpdatedAt,
+                    SuperAdminStaffId, "إنهاء خدمة رسمي"),
+                ct);
+            Assert.True(terminated.IsSuccess);
+            Assert.Equal("TERMINATED", terminated.Value.EmploymentStatus);
+            Assert.Empty(terminated.Value.ActiveRoles);
+            Assert.Empty(terminated.Value.ActiveDirectAndDependencyGrants);
+
+            var reopenAttempt = await statusHandler.HandleAsync(
+                new ChangeAdminStaffStatusCommand(
+                    staffId, "ACTIVE", null, terminated.Value.UpdatedAt,
+                    SuperAdminStaffId, "محاولة إعادة فتح سجل منتهٍ"),
+                ct);
+            Assert.True(reopenAttempt.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffChangeStatusAlreadyTerminated, reopenAttempt.Error.Code);
+
+            var lifecycleAuditCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+                """
+                SELECT count(*)::int
+                FROM administration.admin_audit_logs
+                WHERE target_id = @TargetId
+                  AND action_code IN ('STAFF_STATUS_UPDATED', 'STAFF_ACCOUNT_UNLOCKED', 'STAFF_PASSWORD_RESET');
+                """,
+                new { TargetId = staffId },
+                transaction: dbTx,
+                cancellationToken: ct));
+            Assert.Equal(5, lifecycleAuditCount);
+        }
+        finally
+        {
+            await tx.RollbackAsync(ct);
+
+            await dbContext.Database.ExecuteSqlRawAsync(
+                """
+                SELECT setval(
+                    'administration.seq_admin_staff_employee_code',
+                    GREATEST(2, COALESCE((SELECT MAX(substring(employee_code from 9)::bigint) + 1 FROM administration.admin_staff WHERE employee_code ~ '^HML-EMP-[0-9]+$'), 2)),
+                    false);
+                """,
+                ct);
+        }
+    }
 }

@@ -83,6 +83,7 @@ internal sealed class AdminStaffWriteRepository(
 
             dbContext.Set<AdminStaff>().Add(staff);
             await dbContext.SaveChangesAsync(cancellationToken);
+            dbContext.Entry(staff).State = EntityState.Detached;
 
             await InsertRolesAsync(connection, dbTx, staffId, request.RoleCodes, request.ActorStaffId, dbNow, cancellationToken);
             await InsertDirectPermissionsAsync(connection, dbTx, staffId, request.DirectPermissionCodes, request.ActorStaffId, dbNow, cancellationToken);
@@ -116,32 +117,21 @@ internal sealed class AdminStaffWriteRepository(
     {
         return ExecuteInTransactionAsync(async (connection, dbTx) =>
         {
-            var staffRow = await connection.QuerySingleOrDefaultAsync<LockedStaffAccessRow>(new CommandDefinition(
-                """
-                SELECT id AS Id,
-                       employee_code AS EmployeeCode,
-                       department_code AS DepartmentCode,
-                       employment_status AS EmploymentStatus,
-                       is_system_protected AS IsSystemProtected,
-                       updated_at AS UpdatedAt
-                FROM administration.admin_staff
-                WHERE id = @StaffId
-                FOR UPDATE;
-                """,
-                new { request.StaffId },
-                transaction: dbTx,
-                cancellationToken: cancellationToken));
+            var lockOutcome = await LockStaffForUpdateAsync(
+                connection,
+                dbTx,
+                request.StaffId,
+                request.ExpectedUpdatedAt,
+                AdministrationErrors.StaffUpdateAccessNotFound,
+                AdministrationErrors.StaffUpdateAccessConcurrencyConflict,
+                cancellationToken);
 
-            if (staffRow is null)
+            if (lockOutcome.IsFailure)
             {
-                return Result.Failure<Guid>(Error.NotFound(AdministrationErrors.StaffUpdateAccessNotFound));
+                return Result.Failure<Guid>(lockOutcome.Error);
             }
 
-            var currentUpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(staffRow.UpdatedAt, DateTimeKind.Utc));
-            if (Math.Abs((currentUpdatedAt - request.ExpectedUpdatedAt).TotalMilliseconds) >= 1)
-            {
-                return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffUpdateAccessConcurrencyConflict));
-            }
+            var staffRow = lockOutcome.Value;
 
             if (staffRow.EmploymentStatus is not ("ACTIVE" or "ON_LEAVE"))
             {
@@ -197,19 +187,11 @@ internal sealed class AdminStaffWriteRepository(
                     return Result.Failure<Guid>(Error.Forbidden(AdministrationErrors.StaffUpdateAccessCannotSelfRevokeSuperAdmin));
                 }
 
-                var remainingActiveSuperAdmins = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-                    """
-                    SELECT COUNT(*)::int
-                    FROM administration.admin_staff_roles r
-                    JOIN administration.admin_staff s ON s.id = r.staff_id
-                    WHERE r.role_code = 'SUPER_ADMIN'
-                      AND r.assignment_status = 'ACTIVE'
-                      AND s.employment_status = 'ACTIVE'
-                      AND s.id <> @StaffId;
-                    """,
-                    new { request.StaffId },
-                    transaction: dbTx,
-                    cancellationToken: cancellationToken));
+                var remainingActiveSuperAdmins = await CountOtherActiveSuperAdminsAsync(
+                    connection,
+                    dbTx,
+                    request.StaffId,
+                    cancellationToken);
 
                 if (remainingActiveSuperAdmins == 0)
                 {
@@ -344,6 +326,251 @@ internal sealed class AdminStaffWriteRepository(
                 dbTx,
                 request.ActorStaffId,
                 "STAFF_ACCESS_UPDATED",
+                request.StaffId,
+                request.AuditReason,
+                metadataJson,
+                cancellationToken);
+
+            return Result.Success(request.StaffId);
+        }, cancellationToken);
+    }
+
+    public Task<Result<AdminStaffDetailDto>> ChangeStaffStatusAsync(
+        ChangeAdminStaffStatusPersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            var lockOutcome = await LockStaffForUpdateAsync(
+                connection,
+                dbTx,
+                request.StaffId,
+                request.ExpectedUpdatedAt,
+                AdministrationErrors.StaffChangeStatusNotFound,
+                AdministrationErrors.StaffChangeStatusConcurrencyConflict,
+                cancellationToken);
+
+            if (lockOutcome.IsFailure)
+            {
+                return Result.Failure<Guid>(lockOutcome.Error);
+            }
+
+            var staffRow = lockOutcome.Value;
+
+            if (string.Equals(staffRow.EmploymentStatus, request.TargetStatus, StringComparison.Ordinal))
+            {
+                return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffChangeStatusStatusUnchanged));
+            }
+
+            if (string.Equals(staffRow.EmploymentStatus, "TERMINATED", StringComparison.Ordinal))
+            {
+                return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffChangeStatusAlreadyTerminated));
+            }
+
+            if (staffRow.IsSystemProtected && !string.Equals(request.TargetStatus, "ACTIVE", StringComparison.Ordinal))
+            {
+                return Result.Failure<Guid>(Error.Forbidden(AdministrationErrors.StaffChangeStatusProtectedAccountLocked));
+            }
+
+            if (!string.Equals(request.TargetStatus, "ACTIVE", StringComparison.Ordinal))
+            {
+                if (request.ActorStaffId == request.StaffId)
+                {
+                    return Result.Failure<Guid>(Error.Forbidden(AdministrationErrors.StaffChangeStatusCannotSelfDeactivate));
+                }
+
+                if (string.Equals(staffRow.EmploymentStatus, "ACTIVE", StringComparison.Ordinal) &&
+                    await HasActiveSuperAdminRoleAsync(connection, dbTx, request.StaffId, cancellationToken) &&
+                    await CountOtherActiveSuperAdminsAsync(connection, dbTx, request.StaffId, cancellationToken) == 0)
+                {
+                    return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffChangeStatusCannotDeactivateLastSuperAdmin));
+                }
+            }
+
+            var dbNow = await GetDatabaseNowAsync(connection, dbTx, cancellationToken);
+            var isTerminating = string.Equals(request.TargetStatus, "TERMINATED", StringComparison.Ordinal);
+            var createdAt = new DateTimeOffset(DateTime.SpecifyKind(staffRow.CreatedAt, DateTimeKind.Utc));
+            var terminatedAt = isTerminating ? (dbNow < createdAt ? createdAt : dbNow) : (DateTimeOffset?)null;
+
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE administration.admin_staff
+                SET employment_status = @TargetStatus,
+                    status_reason = @StatusReason,
+                    terminated_by_staff_id = @TerminatedByStaffId,
+                    terminated_at = @TerminatedAt
+                WHERE id = @StaffId;
+                """,
+                new
+                {
+                    request.StaffId,
+                    request.TargetStatus,
+                    StatusReason = request.NormalizedStatusReason,
+                    TerminatedByStaffId = isTerminating ? request.ActorStaffId : (Guid?)null,
+                    TerminatedAt = terminatedAt
+                },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            var metadataJson = JsonSerializer.Serialize(new
+            {
+                employee_code = staffRow.EmployeeCode,
+                previous_status = staffRow.EmploymentStatus,
+                new_status = request.TargetStatus,
+                status_reason = request.NormalizedStatusReason
+            });
+
+            await InsertAuditLogAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "STAFF_STATUS_UPDATED",
+                request.StaffId,
+                request.AuditReason,
+                metadataJson,
+                cancellationToken);
+
+            return Result.Success(request.StaffId);
+        }, cancellationToken);
+    }
+
+    public Task<Result<AdminStaffDetailDto>> ResetStaffPasswordAsync(
+        ResetAdminStaffPasswordPersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            var lockOutcome = await LockStaffForUpdateAsync(
+                connection,
+                dbTx,
+                request.StaffId,
+                request.ExpectedUpdatedAt,
+                AdministrationErrors.StaffResetPasswordNotFound,
+                AdministrationErrors.StaffResetPasswordConcurrencyConflict,
+                cancellationToken);
+
+            if (lockOutcome.IsFailure)
+            {
+                return Result.Failure<Guid>(lockOutcome.Error);
+            }
+
+            var staffRow = lockOutcome.Value;
+
+            if (staffRow.IsSystemProtected && request.ActorStaffId != request.StaffId)
+            {
+                return Result.Failure<Guid>(Error.Forbidden(AdministrationErrors.StaffResetPasswordProtectedAccountSelfOnly));
+            }
+
+            if (string.Equals(staffRow.EmploymentStatus, "TERMINATED", StringComparison.Ordinal))
+            {
+                return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffResetPasswordTerminatedStaff));
+            }
+
+            var dbNow = await GetDatabaseNowAsync(connection, dbTx, cancellationToken);
+            var createdAt = new DateTimeOffset(DateTime.SpecifyKind(staffRow.CreatedAt, DateTimeKind.Utc));
+            var passwordUpdatedAt = dbNow < createdAt ? createdAt : dbNow;
+
+            // Automatically clear failed login lock state so staff can authenticate immediately with the new password.
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE administration.admin_staff
+                SET password_hash = @PasswordHash,
+                    password_updated_at = @PasswordUpdatedAt,
+                    password_updated_by_staff_id = @ActorStaffId,
+                    failed_login_attempts = 0,
+                    locked_until = NULL
+                WHERE id = @StaffId;
+                """,
+                new
+                {
+                    request.StaffId,
+                    PasswordHash = request.NewPasswordHash,
+                    PasswordUpdatedAt = passwordUpdatedAt,
+                    request.ActorStaffId
+                },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            var metadataJson = JsonSerializer.Serialize(new
+            {
+                employee_code = staffRow.EmployeeCode,
+                cleared_lock = staffRow.FailedLoginAttempts > 0 || staffRow.LockedUntil.HasValue,
+                self_reset = request.ActorStaffId == request.StaffId
+            });
+
+            await InsertAuditLogAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "STAFF_PASSWORD_RESET",
+                request.StaffId,
+                request.AuditReason,
+                metadataJson,
+                cancellationToken);
+
+            return Result.Success(request.StaffId);
+        }, cancellationToken);
+    }
+
+    public Task<Result<AdminStaffDetailDto>> UnlockStaffAsync(
+        UnlockAdminStaffPersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            var lockOutcome = await LockStaffForUpdateAsync(
+                connection,
+                dbTx,
+                request.StaffId,
+                request.ExpectedUpdatedAt,
+                AdministrationErrors.StaffUnlockNotFound,
+                AdministrationErrors.StaffUnlockConcurrencyConflict,
+                cancellationToken);
+
+            if (lockOutcome.IsFailure)
+            {
+                return Result.Failure<Guid>(lockOutcome.Error);
+            }
+
+            var staffRow = lockOutcome.Value;
+
+            if (string.Equals(staffRow.EmploymentStatus, "TERMINATED", StringComparison.Ordinal))
+            {
+                return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffUnlockTerminatedStaff));
+            }
+
+            var dbNow = await GetDatabaseNowAsync(connection, dbTx, cancellationToken);
+            var hasActiveLock = staffRow.LockedUntil.HasValue &&
+                new DateTimeOffset(DateTime.SpecifyKind(staffRow.LockedUntil.Value, DateTimeKind.Utc)) > dbNow;
+
+            if (staffRow.FailedLoginAttempts == 0 && !hasActiveLock)
+            {
+                return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffUnlockAccountNotLocked));
+            }
+
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE administration.admin_staff
+                SET failed_login_attempts = 0,
+                    locked_until = NULL
+                WHERE id = @StaffId;
+                """,
+                new { request.StaffId },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            var metadataJson = JsonSerializer.Serialize(new
+            {
+                employee_code = staffRow.EmployeeCode,
+                previous_failed_login_attempts = staffRow.FailedLoginAttempts,
+                previous_locked_until = staffRow.LockedUntil
+            });
+
+            await InsertAuditLogAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "STAFF_ACCOUNT_UNLOCKED",
                 request.StaffId,
                 request.AuditReason,
                 metadataJson,
@@ -578,6 +805,90 @@ internal sealed class AdminStaffWriteRepository(
             cancellationToken: cancellationToken));
     }
 
+    private static async Task<Result<LockedStaffAccessRow>> LockStaffForUpdateAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        Guid staffId,
+        DateTimeOffset expectedUpdatedAt,
+        string notFoundErrorCode,
+        string conflictErrorCode,
+        CancellationToken cancellationToken)
+    {
+        var staffRow = await connection.QuerySingleOrDefaultAsync<LockedStaffAccessRow>(new CommandDefinition(
+            """
+            SELECT id AS Id,
+                   employee_code AS EmployeeCode,
+                   department_code AS DepartmentCode,
+                   employment_status AS EmploymentStatus,
+                   is_system_protected AS IsSystemProtected,
+                   failed_login_attempts AS FailedLoginAttempts,
+                   locked_until AS LockedUntil,
+                   created_at AS CreatedAt,
+                   updated_at AS UpdatedAt
+            FROM administration.admin_staff
+            WHERE id = @StaffId
+            FOR UPDATE;
+            """,
+            new { StaffId = staffId },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
+
+        if (staffRow is null)
+        {
+            return Result.Failure<LockedStaffAccessRow>(Error.NotFound(notFoundErrorCode));
+        }
+
+        var currentUpdatedAt = new DateTimeOffset(DateTime.SpecifyKind(staffRow.UpdatedAt, DateTimeKind.Utc));
+        if (Math.Abs((currentUpdatedAt - expectedUpdatedAt).TotalMilliseconds) >= 1)
+        {
+            return Result.Failure<LockedStaffAccessRow>(Error.Conflict(conflictErrorCode));
+        }
+
+        return Result.Success(staffRow);
+    }
+
+    private static async Task<bool> HasActiveSuperAdminRoleAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        Guid staffId,
+        CancellationToken cancellationToken)
+    {
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            """
+            SELECT EXISTS(
+                SELECT 1
+                FROM administration.admin_staff_roles
+                WHERE staff_id = @StaffId
+                  AND role_code = 'SUPER_ADMIN'
+                  AND assignment_status = 'ACTIVE'
+            );
+            """,
+            new { StaffId = staffId },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
+    }
+
+    private static async Task<int> CountOtherActiveSuperAdminsAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        Guid excludeStaffId,
+        CancellationToken cancellationToken)
+    {
+        return await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            """
+            SELECT COUNT(*)::int
+            FROM administration.admin_staff_roles r
+            JOIN administration.admin_staff s ON s.id = r.staff_id
+            WHERE r.role_code = 'SUPER_ADMIN'
+              AND r.assignment_status = 'ACTIVE'
+              AND s.employment_status = 'ACTIVE'
+              AND s.id <> @ExcludeStaffId;
+            """,
+            new { ExcludeStaffId = excludeStaffId },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
+    }
+
     private sealed record AccessTargetErrorCodes(
         string DepartmentNotFoundOrInactive,
         string InvalidOrInactiveRole,
@@ -592,5 +903,8 @@ internal sealed class AdminStaffWriteRepository(
         string DepartmentCode,
         string EmploymentStatus,
         bool IsSystemProtected,
+        short FailedLoginAttempts,
+        DateTime? LockedUntil,
+        DateTime CreatedAt,
         DateTime UpdatedAt);
 }
