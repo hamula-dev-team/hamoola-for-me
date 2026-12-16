@@ -5,6 +5,7 @@ using Hamoola.Modules.Administration.APIs.Security;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Contracts;
 using Hamoola.Modules.Administration.Application.Features.Auth;
+using Hamoola.Modules.Administration.Application.Features.Staff;
 using Hamoola.Modules.Administration.Application.Features.SystemSettings;
 using Hamoola.Modules.Administration.Infrastructure.Health;
 using Hamoola.Modules.Administration.Infrastructure.Persistence;
@@ -48,6 +49,7 @@ public static class AdministrationModuleExtensions
         services.AddScoped<ISystemSettingsRepository>(sp => sp.GetRequiredService<SystemSettingsStore>());
         services.AddScoped<ISystemSettingsReader>(sp => sp.GetRequiredService<SystemSettingsStore>());
         services.AddScoped<IAdminAuthRepository, AdminAuthRepository>();
+        services.AddScoped<IAdminStaffReadRepository, AdminStaffReadRepository>();
         services.AddScoped<IAdminAuthPolicyProvider, SystemSettingsAdminAuthPolicyProvider>();
         services.AddSingleton<IAdminPasswordHasher, BCryptAdminPasswordHasher>();
         services.AddSingleton<IAdminAccessTokenIssuer, JwtAdminAccessTokenIssuer>();
@@ -56,6 +58,11 @@ public static class AdministrationModuleExtensions
         services.AddScoped<UpdateSystemSettingHandler>();
         services.AddScoped<AdminLoginHandler>();
         services.AddScoped<GetCurrentAdminStaffHandler>();
+        services.AddScoped<GetDepartmentsHandler>();
+        services.AddScoped<GetRolesCatalogHandler>();
+        services.AddScoped<GetPermissionsCatalogHandler>();
+        services.AddScoped<GetStaffDirectoryHandler>();
+        services.AddScoped<GetStaffDetailHandler>();
 
         services.AddAuthorization();
         services.AddSingleton<IAuthorizationHandler, AdminAuthorizationHandler>();
@@ -71,6 +78,7 @@ public static class AdministrationModuleExtensions
     {
         endpoints.MapAdministrationRoutes();
         endpoints.MapAdministrationAuthRoutes();
+        endpoints.MapAdministrationStaffRoutes();
         return endpoints;
     }
 }

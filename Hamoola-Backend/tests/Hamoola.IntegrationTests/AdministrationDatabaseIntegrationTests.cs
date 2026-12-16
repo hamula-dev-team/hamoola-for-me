@@ -4,6 +4,7 @@ using Hamoola.Modules.Administration.APIs;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Contracts;
 using Hamoola.Modules.Administration.Application.Features.Auth;
+using Hamoola.Modules.Administration.Application.Features.Staff;
 using Hamoola.Modules.Administration.Application.Features.SystemSettings;
 using Hamoola.Modules.Administration.Domain;
 using Hamoola.Modules.Administration.Infrastructure.Health;
@@ -128,6 +129,12 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(tooHigh.IsFailure);
             Assert.Equal(AdministrationErrors.SystemSettingsUpdateOutOfBounds, tooHigh.Error.Code);
 
+            var beforeAuditCount = await dbContext.Database.GetDbConnection().ExecuteScalarAsync<int>(
+                new CommandDefinition(
+                    "SELECT count(*)::int FROM administration.admin_audit_logs WHERE action_code = 'SYSTEM_SETTING_UPDATED';",
+                    transaction: tx.GetDbTransaction(),
+                    cancellationToken: ct));
+
             // Valid update succeeds, writes audit log, bumps version, and invalidates cache
             var updated = await updateHandler.HandleAsync(
                 new UpdateSystemSettingCommand("identity.otp.code_length", "8", current.Value.Version, SuperAdminStaffId, "Integration verification"),
@@ -142,7 +149,7 @@ public sealed class AdministrationDatabaseIntegrationTests
                     "SELECT count(*)::int FROM administration.admin_audit_logs WHERE action_code = 'SYSTEM_SETTING_UPDATED';",
                     transaction: tx.GetDbTransaction(),
                     cancellationToken: ct));
-            Assert.Equal(1, auditCount);
+            Assert.Equal(beforeAuditCount + 1, auditCount);
 
             // Stale version triggers optimistic concurrency conflict
             var staleUpdate = await updateHandler.HandleAsync(
@@ -301,5 +308,47 @@ public sealed class AdministrationDatabaseIntegrationTests
         {
             await tx.RollbackAsync(ct);
         }
+    }
+
+    [Fact]
+    public async Task StaffReadCatalogsAndDirectory_LiveDatabase_ReturnRealDepartmentsRolesPermissionsAndSuperAdmin()
+    {
+        await using var sp = BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var ct = TestContext.Current.CancellationToken;
+
+        var deptHandler = scope.ServiceProvider.GetRequiredService<GetDepartmentsHandler>();
+        var rolesHandler = scope.ServiceProvider.GetRequiredService<GetRolesCatalogHandler>();
+        var permsHandler = scope.ServiceProvider.GetRequiredService<GetPermissionsCatalogHandler>();
+        var dirHandler = scope.ServiceProvider.GetRequiredService<GetStaffDirectoryHandler>();
+        var detailHandler = scope.ServiceProvider.GetRequiredService<GetStaffDetailHandler>();
+
+        var depts = await deptHandler.HandleAsync(ct);
+        Assert.True(depts.IsSuccess);
+        Assert.Equal(6, depts.Value.Count);
+        Assert.Contains(depts.Value, d => d.Code == "EXECUTIVE" && d.ActiveStaffCount >= 1);
+
+        var roles = await rolesHandler.HandleAsync(ct);
+        Assert.True(roles.IsSuccess);
+        Assert.Equal(6, roles.Value.Count);
+        Assert.Contains(roles.Value, r => r.Code == "SUPER_ADMIN" && r.PermissionCodes.Count == 16);
+
+        var perms = await permsHandler.HandleAsync(ct);
+        Assert.True(perms.IsSuccess);
+        Assert.Equal(16, perms.Value.Permissions.Count);
+        Assert.Equal(11, perms.Value.Dependencies.Count);
+
+        var dir = await dirHandler.HandleAsync("EXECUTIVE", "ACTIVE", "HML-EMP-001", ct);
+        Assert.True(dir.IsSuccess);
+        var root = Assert.Single(dir.Value);
+        Assert.Equal("superadmin@hamoola.com", root.Email);
+        Assert.True(root.IsSystemProtected);
+        Assert.Contains("SUPER_ADMIN", root.ActiveRoleCodes);
+
+        var detail = await detailHandler.HandleAsync(SuperAdminStaffId, ct);
+        Assert.True(detail.IsSuccess);
+        Assert.Equal("HML-EMP-001", detail.Value.EmployeeCode);
+        Assert.Equal(16, detail.Value.EffectivePermissions.Count);
+        Assert.Contains(detail.Value.ActiveRoles, r => r.RoleCode == "SUPER_ADMIN");
     }
 }

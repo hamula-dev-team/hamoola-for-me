@@ -8,6 +8,7 @@ using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Administration.APIs;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Features.Auth;
+using Hamoola.Modules.Administration.Application.Features.Staff;
 using Hamoola.Modules.Administration.Domain;
 using Hamoola.Modules.Administration.Domain.Entities;
 using Hamoola.Modules.Administration.Domain.Enums;
@@ -116,6 +117,66 @@ public sealed class AdministrationUnitTests
 
         Assert.True(result.IsFailure);
         Assert.Equal(AdministrationErrors.AuthLoginInvalidInput, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task GetStaffDirectoryHandler_NormalizesFilterArguments_BeforeCallingRepository()
+    {
+        var spyRepo = new SpyStaffReadRepository();
+        var handler = new GetStaffDirectoryHandler(spyRepo);
+
+        var result = await handler.HandleAsync("  executive ", " active ", "  superadmin  ", TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("EXECUTIVE", spyRepo.CapturedDepartmentCode);
+        Assert.Equal("ACTIVE", spyRepo.CapturedEmploymentStatus);
+        Assert.Equal("superadmin", spyRepo.CapturedSearch);
+    }
+
+    [Fact]
+    public async Task GetStaffDetailHandler_EmptyOrMissingStaffId_ReturnsNotFoundError()
+    {
+        var spyRepo = new SpyStaffReadRepository();
+        var handler = new GetStaffDetailHandler(spyRepo);
+
+        var emptyResult = await handler.HandleAsync(Guid.Empty, TestContext.Current.CancellationToken);
+        var missingResult = await handler.HandleAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        Assert.True(emptyResult.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffGetByIdNotFound, emptyResult.Error.Code);
+        Assert.True(missingResult.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffGetByIdNotFound, missingResult.Error.Code);
+    }
+
+    private sealed class SpyStaffReadRepository : IAdminStaffReadRepository
+    {
+        public string? CapturedDepartmentCode { get; private set; }
+        public string? CapturedEmploymentStatus { get; private set; }
+        public string? CapturedSearch { get; private set; }
+
+        public Task<IReadOnlyList<AdminDepartmentSummaryDto>> GetDepartmentsAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<AdminDepartmentSummaryDto>>([]);
+
+        public Task<IReadOnlyList<AdminRoleCatalogDto>> GetRolesAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<AdminRoleCatalogDto>>([]);
+
+        public Task<AdminPermissionsCatalogResponse> GetPermissionsCatalogAsync(CancellationToken cancellationToken)
+            => Task.FromResult(new AdminPermissionsCatalogResponse([], []));
+
+        public Task<IReadOnlyList<AdminStaffDirectoryItemDto>> GetStaffDirectoryAsync(
+            string? departmentCode,
+            string? employmentStatus,
+            string? search,
+            CancellationToken cancellationToken)
+        {
+            CapturedDepartmentCode = departmentCode;
+            CapturedEmploymentStatus = employmentStatus;
+            CapturedSearch = search;
+            return Task.FromResult<IReadOnlyList<AdminStaffDirectoryItemDto>>([]);
+        }
+
+        public Task<AdminStaffDetailDto?> GetStaffDetailByIdAsync(Guid staffId, CancellationToken cancellationToken)
+            => Task.FromResult<AdminStaffDetailDto?>(null);
     }
 
     private sealed class StaticAdminAuthPolicyProvider : IAdminAuthPolicyProvider

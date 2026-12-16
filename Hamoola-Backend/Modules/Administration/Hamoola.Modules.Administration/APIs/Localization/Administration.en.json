@@ -33,6 +33,30 @@
         "AccountInactive": "This staff account is no longer active.",
         "NoActivePermissions": "All administrative permissions for this account have been revoked."
       }
+    },
+    "Departments": {
+      "List": {
+        "Success": "Administrative departments loaded successfully."
+      }
+    },
+    "Roles": {
+      "List": {
+        "Success": "Administrative roles loaded successfully."
+      }
+    },
+    "Permissions": {
+      "List": {
+        "Success": "Permissions and dependency catalog loaded successfully."
+      }
+    },
+    "Staff": {
+      "List": {
+        "Success": "Administrative staff directory loaded successfully."
+      },
+      "GetById": {
+        "Success": "Administrative staff profile loaded successfully.",
+        "NotFound": "The requested administrative staff member was not found."
+      }
     }
   }
 }

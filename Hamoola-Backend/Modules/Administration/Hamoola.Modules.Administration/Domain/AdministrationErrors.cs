@@ -29,4 +29,12 @@ public static class AdministrationErrors
     public const string AuthMeUnauthorized = "Administration.Auth.Me.Unauthorized";
     public const string AuthMeAccountInactive = "Administration.Auth.Me.AccountInactive";
     public const string AuthMeNoActivePermissions = "Administration.Auth.Me.NoActivePermissions";
+
+    public const string DepartmentsListSuccess = "Administration.Departments.List.Success";
+    public const string RolesListSuccess = "Administration.Roles.List.Success";
+    public const string PermissionsListSuccess = "Administration.Permissions.List.Success";
+
+    public const string StaffListSuccess = "Administration.Staff.List.Success";
+    public const string StaffGetByIdSuccess = "Administration.Staff.GetById.Success";
+    public const string StaffGetByIdNotFound = "Administration.Staff.GetById.NotFound";
 }
