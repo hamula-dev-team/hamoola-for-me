@@ -1,15 +1,28 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ActiveTermsPayload } from '../../../shared/api/identityAuthApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 
 interface TermsModalProps {
   open: boolean;
+  terms: ActiveTermsPayload | null;
+  loading: boolean;
+  errorText: string | null;
+  onRetry: () => void;
   onClose: () => void;
   onAccept: () => void;
 }
 
-export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
-  const { t } = useTranslation(['auth', 'common']);
+export function TermsModal({
+  open,
+  terms,
+  loading,
+  errorText,
+  onRetry,
+  onClose,
+  onAccept,
+}: TermsModalProps) {
+  const { t, i18n } = useTranslation(['auth', 'common']);
 
   useEffect(() => {
     if (!open) return;
@@ -21,6 +34,18 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const isEn = i18n.language.toLowerCase().startsWith('en');
+  const titleText = terms
+    ? isEn
+      ? terms.titleEn
+      : terms.titleAr
+    : t('screens.TermsModal.title');
+  const bodyText = terms
+    ? isEn
+      ? terms.contentEn
+      : terms.contentAr
+    : null;
 
   return (
     <div
@@ -36,11 +61,13 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-[#293548]">
           <div>
             <h2 className="text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-              {t('screens.TermsModal.title')}
+              {titleText}
             </h2>
-            <p className="mt-0.5 text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-              {t('screens.TermsModal.version')}
-            </p>
+            {terms && (
+              <p className="mt-0.5 text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                {t('screens.TermsModal.version', { version: terms.versionCode })}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -52,9 +79,28 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
           </button>
         </div>
 
-        <p className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[14px] leading-relaxed text-[#0F172A] dark:border-[#293548] dark:bg-[#1E293B] dark:text-[#E2E8F0]">
-          {t('screens.TermsModal.body')}
-        </p>
+        <div className="mt-4 max-h-72 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[14px] leading-relaxed whitespace-pre-line text-[#0F172A] dark:border-[#293548] dark:bg-[#1E293B] dark:text-[#E2E8F0]">
+          {loading ? (
+            <p className="text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+              {t('screens.TermsModal.loading')}
+            </p>
+          ) : bodyText ? (
+            <p>{bodyText}</p>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-[13px] font-semibold text-[#DC2626] dark:text-[#F87171]">
+                {errorText || t('screens.TermsModal.loadError')}
+              </p>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="cursor-pointer rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[12px] font-bold text-[#0F4C81] hover:bg-slate-50 dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#60A5FA]"
+              >
+                {t('actions.retry', { ns: 'common' })}
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="mt-5 flex items-center justify-end gap-2">
           <button
@@ -66,11 +112,13 @@ export function TermsModal({ open, onClose, onAccept }: TermsModalProps) {
           </button>
           <button
             type="button"
+            disabled={loading || !terms}
             onClick={() => {
+              if (!terms) return;
               onAccept();
               onClose();
             }}
-            className="cursor-pointer rounded-xl bg-[#0F4C81] px-5 py-2 text-[13px] font-bold text-white hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
+            className="cursor-pointer rounded-xl bg-[#0F4C81] px-5 py-2 text-[13px] font-bold text-white hover:bg-[#0B3B64] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
           >
             {t('screens.TermsModal.acceptButton')}
           </button>

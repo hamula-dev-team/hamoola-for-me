@@ -26,14 +26,28 @@ export function LoginPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { activeError, showError, clearError } =
+  const { activeError, showError, showApiError, clearError } =
     useSequentialFormError<LoginField>();
 
   const resetSuccess = searchParams.get('reset') === 'success';
 
-  const handleSubmit = (event: FormEvent) => {
+  const resolveErrorText = (field: LoginField): string | null => {
+    if (activeError?.field !== field) return null;
+    if (activeError.directMessage) return activeError.directMessage;
+    if (activeError.messageKey) {
+      return t(activeError.messageKey, { ns: 'common' });
+    }
+    return null;
+  };
+
+  const phoneErrorText = resolveErrorText('phone');
+  const passwordErrorText = resolveErrorText('password');
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (isSubmitting) return;
 
     const phoneErrorKey = validatePhoneNumber(
       phoneNumber,
@@ -49,17 +63,23 @@ export function LoginPage() {
       return;
     }
 
-    const result = loginWithPhone(
-      selectedCountry.dialCode,
-      phoneNumber,
-      password,
-    );
-    if (!result.ok && result.errorKey) {
-      showError('password', result.errorKey);
-      return;
-    }
+    clearError();
+    setIsSubmitting(true);
+    try {
+      const result = await loginWithPhone(
+        selectedCountry.dialCode,
+        phoneNumber,
+        password,
+      );
+      if (!result.ok) {
+        showApiError('password', result.errorMessage, result.errorKey);
+        return;
+      }
 
-    navigate('/dashboard', { replace: true });
+      navigate('/dashboard', { replace: true });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -88,11 +108,7 @@ export function LoginPage() {
               label={t('screens.LoginScreen.phoneLabel')}
               selectedCountry={selectedCountry}
               phoneValue={phoneNumber}
-              errorText={
-                activeError?.field === 'phone'
-                  ? t(activeError.messageKey, { ns: 'common' })
-                  : null
-              }
+              errorText={phoneErrorText}
               onSelectCountry={(country) => {
                 clearError();
                 setSelectedCountry(country);
@@ -115,7 +131,7 @@ export function LoginPage() {
             <div
               className={[
                 'flex items-center rounded-xl border bg-white px-3 transition-colors dark:bg-[#1E293B]',
-                activeError?.field === 'password'
+                passwordErrorText
                   ? 'border-[#DC2626] ring-2 ring-[#DC2626]/15 dark:border-[#F87171]'
                   : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
               ].join(' ')}
@@ -151,12 +167,12 @@ export function LoginPage() {
               </button>
             </div>
 
-            {activeError?.field === 'password' && (
+            {passwordErrorText && (
               <p
                 role="alert"
                 className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
               >
-                {t(activeError.messageKey, { ns: 'common' })}
+                {passwordErrorText}
               </p>
             )}
 
@@ -172,7 +188,8 @@ export function LoginPage() {
 
           <button
             type="submit"
-            className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
+            disabled={isSubmitting}
+            className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F4C81] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
           >
             <span>{t('screens.LoginScreen.submitButton')}</span>
             <AppIcon

@@ -1,10 +1,17 @@
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  type AuthSessionPayload,
+  fetchCurrentShipperApi,
+  loginShipperApi,
+  type ServerAuthenticatedShipperDto,
+} from '../api/identityAuthApi.ts';
 import {
   normalizePhoneDigits,
   type CountryOption,
 } from '../validation/validators.ts';
 import {
-  type CompleteRegistrationInput,
+  type LoginActionResult,
   ShipperSessionContext,
   type ShipperSessionContextValue,
   type ShipperSessionUser,
@@ -12,100 +19,93 @@ import {
   type SubmitIdentityInput,
 } from './shipperSession.ts';
 
-const ACTIVE_USER_KEY = 'hamoola_shipperweb_active_user';
-const REGISTERED_ACCOUNTS_KEY = 'hamoola_shipperweb_accounts';
+const ACCESS_TOKEN_KEY = 'hamoola_shipperweb_access_token';
+const LEGACY_ACTIVE_USER_KEY = 'hamoola_shipperweb_active_user';
+const LEGACY_ACCOUNTS_KEY = 'hamoola_shipperweb_accounts';
 
-interface StoredAccountEntry {
-  password: string;
-  profile: ShipperSessionUser;
-}
-
-function buildEmptyIdentity(
-  firstName: string,
-  secondName: string,
-  thirdName: string,
-  lastName: string,
-) {
-  return {
-    status: 'NOT_SUBMITTED' as const,
-    rejectionReason: null,
-    verifiedAt: null,
-    firstName,
-    secondName,
-    thirdName,
-    lastName,
-    nationalityCode: 'YE',
-    idNumber: '',
-    idIssuingAuthority: '',
-    idIssueDate: '',
-    idExpiryDate: '',
-    placeOfBirth: '',
-    dateOfBirth: '',
-    documents: [],
-  };
-}
-
-function buildEmptyCompany() {
-  return {
-    status: 'NOT_SUBMITTED' as const,
-    rejectionReason: null,
-    verifiedAt: null,
-    enterpriseName: '',
-    commercialRegistrationNumber: '',
-    crExpiryDate: '',
-    documents: [],
-  };
-}
-
-function readStoredAccounts(): Record<string, StoredAccountEntry> {
+function readStoredToken(): string | null {
   try {
-    const raw = window.localStorage.getItem(REGISTERED_ACCOUNTS_KEY);
-    if (raw) {
-      return JSON.parse(raw) as Record<string, StoredAccountEntry>;
-    }
+    const raw = window.localStorage.getItem(ACCESS_TOKEN_KEY);
+    return raw && raw.trim() ? raw.trim() : null;
   } catch {
-    // Ignore parse errors.
-  }
-  return {};
-}
-
-function writeStoredAccounts(accounts: Record<string, StoredAccountEntry>) {
-  try {
-    window.localStorage.setItem(
-      REGISTERED_ACCOUNTS_KEY,
-      JSON.stringify(accounts),
-    );
-  } catch {
-    // Ignore storage write errors.
+    return null;
   }
 }
 
-function phoneKey(dialCode: string, phoneNumber: string): string {
-  return `${dialCode}:${normalizePhoneDigits(phoneNumber)}`;
-}
-
-function readActiveUser(): ShipperSessionUser | null {
+function writeStoredToken(token: string | null) {
   try {
-    const raw = window.localStorage.getItem(ACTIVE_USER_KEY);
-    if (raw) {
-      return JSON.parse(raw) as ShipperSessionUser;
-    }
-  } catch {
-    // Ignore storage errors.
-  }
-  return null;
-}
-
-function writeActiveUser(user: ShipperSessionUser | null) {
-  try {
-    if (!user) {
-      window.localStorage.removeItem(ACTIVE_USER_KEY);
+    if (!token) {
+      window.localStorage.removeItem(ACCESS_TOKEN_KEY);
     } else {
-      window.localStorage.setItem(ACTIVE_USER_KEY, JSON.stringify(user));
+      window.localStorage.setItem(ACCESS_TOKEN_KEY, token);
     }
+    // Remove any legacy localStorage mock session/accounts data.
+    window.localStorage.removeItem(LEGACY_ACTIVE_USER_KEY);
+    window.localStorage.removeItem(LEGACY_ACCOUNTS_KEY);
   } catch {
     // Ignore storage errors.
   }
+}
+
+function mapVerificationToIdentityStatus(
+  verificationStatus: ServerAuthenticatedShipperDto['verificationStatus'],
+) {
+  switch (verificationStatus) {
+    case 'VERIFIED':
+      return 'APPROVED' as const;
+    case 'UNDER_REVIEW':
+      return 'UNDER_REVIEW' as const;
+    case 'REJECTED':
+      return 'REJECTED' as const;
+    default:
+      return 'NOT_SUBMITTED' as const;
+  }
+}
+
+function mapServerUserToSessionUser(
+  dto: ServerAuthenticatedShipperDto,
+): ShipperSessionUser {
+  const isBusiness = dto.accountType === 'SHIPPER_BUSINESS';
+  return {
+    id: dto.userId,
+    portalAccountId: dto.portalAccountId,
+    portalCode: dto.portalCode,
+    firstName: dto.firstName,
+    secondName: dto.secondName,
+    thirdName: dto.thirdName,
+    lastName: dto.lastName,
+    countryCode: dto.countryCode,
+    phoneNumber: dto.phoneNumber,
+    accountType: isBusiness ? 'SHIPPER_BUSINESS' : 'SHIPPER_INDIVIDUAL',
+    verificationStatus: dto.verificationStatus,
+    rejectionReason: null,
+    identity: {
+      status: mapVerificationToIdentityStatus(dto.verificationStatus),
+      rejectionReason: null,
+      verifiedAt: null,
+      firstName: dto.firstName,
+      secondName: dto.secondName,
+      thirdName: dto.thirdName,
+      lastName: dto.lastName,
+      nationalityCode: 'YE',
+      idNumber: '',
+      idIssuingAuthority: '',
+      idIssueDate: '',
+      idExpiryDate: '',
+      placeOfBirth: '',
+      dateOfBirth: '',
+      documents: [],
+    },
+    company: {
+      status: isBusiness ? 'APPROVED' : 'NOT_SUBMITTED',
+      rejectionReason: null,
+      verifiedAt: null,
+      enterpriseName: '',
+      commercialRegistrationNumber: '',
+      crExpiryDate: '',
+      documents: [],
+    },
+  };
 }
 
 export function ShipperSessionProvider({
@@ -113,183 +113,176 @@ export function ShipperSessionProvider({
 }: {
   children: ReactNode;
 }) {
-  const [user, setUser] = useState<ShipperSessionUser | null>(() =>
-    readActiveUser(),
+  const { i18n } = useTranslation();
+  const [accessToken, setAccessToken] = useState<string | null>(() =>
+    readStoredToken(),
+  );
+  const [user, setUser] = useState<ShipperSessionUser | null>(null);
+  const [isBootstrapping, setIsBootstrapping] = useState<boolean>(() =>
+    Boolean(readStoredToken()),
   );
 
-  const persistUserUpdate = useCallback((nextUser: ShipperSessionUser) => {
-    setUser(nextUser);
-    writeActiveUser(nextUser);
-    const key = phoneKey(nextUser.countryCode, nextUser.phoneNumber);
-    const accounts = readStoredAccounts();
-    if (accounts[key]) {
-      accounts[key] = { ...accounts[key], profile: nextUser };
-      writeStoredAccounts(accounts);
-    }
+  const applyServerSession = useCallback((token: string, dto: ServerAuthenticatedShipperDto) => {
+    writeStoredToken(token);
+    setAccessToken(token);
+    setUser(mapServerUserToSessionUser(dto));
   }, []);
 
+  const clearSession = useCallback(() => {
+    writeStoredToken(null);
+    setAccessToken(null);
+    setUser(null);
+  }, []);
+
+  const refreshSession = useCallback(async (): Promise<boolean> => {
+    const token = readStoredToken();
+    if (!token) {
+      clearSession();
+      return false;
+    }
+
+    const res = await fetchCurrentShipperApi(token, i18n.language);
+    if (res.ok && res.data) {
+      setAccessToken(token);
+      setUser(mapServerUserToSessionUser(res.data));
+      return true;
+    }
+
+    clearSession();
+    return false;
+  }, [clearSession, i18n.language]);
+
+  useEffect(() => {
+    let active = true;
+    const initialToken = readStoredToken();
+    if (!initialToken) {
+      return;
+    }
+
+    void fetchCurrentShipperApi(initialToken, i18n.language).then((res) => {
+      if (!active) return;
+      if (res.ok && res.data) {
+        setAccessToken(initialToken);
+        setUser(mapServerUserToSessionUser(res.data));
+      } else {
+        clearSession();
+      }
+      setIsBootstrapping(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [clearSession, i18n.language]);
+
+  const establishSessionFromAuth = useCallback(
+    (payload: AuthSessionPayload) => {
+      applyServerSession(payload.accessToken, payload.user);
+      setIsBootstrapping(false);
+    },
+    [applyServerSession],
+  );
+
   const loginWithPhone = useCallback(
-    (
+    async (
       countryCode: CountryOption['dialCode'],
       phoneNumber: string,
       password: string,
-    ): { ok: boolean; errorKey?: string } => {
+    ): Promise<LoginActionResult> => {
       const normalizedDigits = normalizePhoneDigits(phoneNumber);
-      const key = phoneKey(countryCode, normalizedDigits);
-      const accounts = readStoredAccounts();
-      const existing = accounts[key];
+      const result = await loginShipperApi(
+        countryCode,
+        normalizedDigits,
+        password,
+        i18n.language,
+      );
 
-      if (existing) {
-        if (existing.password !== password) {
-          return { ok: false, errorKey: 'errors.http.unauthorized' };
-        }
-        setUser(existing.profile);
-        writeActiveUser(existing.profile);
+      if (result.ok && result.data) {
+        applyServerSession(result.data.accessToken, result.data.user);
+        setIsBootstrapping(false);
         return { ok: true };
       }
 
-      // Local interactive fallback when signing in before backend wiring
-      const fallbackUser: ShipperSessionUser = {
-        id: `shp-${Date.now()}`,
-        firstName: '',
-        secondName: '',
-        thirdName: '',
-        lastName: '',
-        countryCode,
-        phoneNumber: normalizedDigits,
-        accountType: 'SHIPPER_INDIVIDUAL',
-        verificationStatus: 'UNVERIFIED',
-        rejectionReason: null,
-        identity: buildEmptyIdentity('', '', '', ''),
-        company: buildEmptyCompany(),
+      return {
+        ok: false,
+        errorMessage: result.message,
+        errorKey: result.fallbackKey ?? 'errors.http.unauthorized',
       };
-      accounts[key] = { password, profile: fallbackUser };
-      writeStoredAccounts(accounts);
-      setUser(fallbackUser);
-      writeActiveUser(fallbackUser);
-      return { ok: true };
     },
-    [],
+    [applyServerSession, i18n.language],
   );
 
-  const completeRegistration = useCallback(
-    (input: CompleteRegistrationInput) => {
-      const normalizedDigits = normalizePhoneDigits(input.phoneNumber);
-      const newUser: ShipperSessionUser = {
-        id: `shp-${Date.now()}`,
-        firstName: input.firstName.trim(),
-        secondName: input.secondName.trim(),
-        thirdName: input.thirdName.trim(),
-        lastName: input.lastName.trim(),
-        countryCode: input.countryCode,
-        phoneNumber: normalizedDigits,
-        accountType: 'SHIPPER_INDIVIDUAL',
-        verificationStatus: 'UNVERIFIED',
-        rejectionReason: null,
-        identity: buildEmptyIdentity(
-          input.firstName.trim(),
-          input.secondName.trim(),
-          input.thirdName.trim(),
-          input.lastName.trim(),
-        ),
-        company: buildEmptyCompany(),
-      };
-      const accounts = readStoredAccounts();
-      accounts[phoneKey(input.countryCode, normalizedDigits)] = {
-        password: input.password,
-        profile: newUser,
-      };
-      writeStoredAccounts(accounts);
-      setUser(newUser);
-      writeActiveUser(newUser);
-    },
-    [],
-  );
-
-  const resetPasswordByPhone = useCallback(
-    (
-      countryCode: CountryOption['dialCode'],
-      phoneNumber: string,
-      newPassword: string,
-    ): { ok: boolean; errorKey?: string } => {
-      const normalizedDigits = normalizePhoneDigits(phoneNumber);
-      const key = phoneKey(countryCode, normalizedDigits);
-      const accounts = readStoredAccounts();
-      if (accounts[key]) {
-        accounts[key] = { ...accounts[key], password: newPassword };
-        writeStoredAccounts(accounts);
-      }
-      return { ok: true };
-    },
-    [],
-  );
-
+  // Kept for temporary local UI state compatibility until backend KYC endpoints are implemented.
   const submitIdentityVerification = useCallback(
     (input: SubmitIdentityInput) => {
-      if (!user) return;
-      const nextUser: ShipperSessionUser = {
-        ...user,
-        firstName: input.firstName.trim(),
-        secondName: input.secondName.trim(),
-        thirdName: input.thirdName.trim(),
-        lastName: input.lastName.trim(),
-        verificationStatus:
-          user.verificationStatus === 'VERIFIED' ? 'VERIFIED' : 'UNDER_REVIEW',
-        rejectionReason: null,
-        identity: {
-          status: 'UNDER_REVIEW',
-          rejectionReason: null,
-          verifiedAt: user.identity.verifiedAt,
+      setUser((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
           firstName: input.firstName.trim(),
           secondName: input.secondName.trim(),
           thirdName: input.thirdName.trim(),
           lastName: input.lastName.trim(),
-          nationalityCode: input.nationalityCode,
-          idNumber: input.idNumber.trim(),
-          idIssuingAuthority: input.idIssuingAuthority.trim(),
-          idIssueDate: input.idIssueDate,
-          idExpiryDate: input.idExpiryDate,
-          placeOfBirth: input.placeOfBirth.trim(),
-          dateOfBirth: input.dateOfBirth,
-          documents: input.documents,
-        },
-      };
-      persistUserUpdate(nextUser);
+          verificationStatus:
+            prev.verificationStatus === 'VERIFIED' ? 'VERIFIED' : 'UNDER_REVIEW',
+          rejectionReason: null,
+          identity: {
+            status: 'UNDER_REVIEW',
+            rejectionReason: null,
+            verifiedAt: prev.identity.verifiedAt,
+            firstName: input.firstName.trim(),
+            secondName: input.secondName.trim(),
+            thirdName: input.thirdName.trim(),
+            lastName: input.lastName.trim(),
+            nationalityCode: input.nationalityCode,
+            idNumber: input.idNumber.trim(),
+            idIssuingAuthority: input.idIssuingAuthority.trim(),
+            idIssueDate: input.idIssueDate,
+            idExpiryDate: input.idExpiryDate,
+            placeOfBirth: input.placeOfBirth.trim(),
+            dateOfBirth: input.dateOfBirth,
+            documents: input.documents,
+          },
+        };
+      });
     },
-    [user, persistUserUpdate],
+    [],
   );
 
   const submitCompanyUpgrade = useCallback(
     (input: SubmitCompanyInput) => {
-      if (!user) return;
-      const nextUser: ShipperSessionUser = {
-        ...user,
-        company: {
-          status: 'UNDER_REVIEW',
-          rejectionReason: null,
-          verifiedAt: user.company.verifiedAt,
-          enterpriseName: input.enterpriseName.trim(),
-          commercialRegistrationNumber: input.commercialRegistrationNumber.trim(),
-          crExpiryDate: input.crExpiryDate,
-          documents: input.documents,
-        },
-      };
-      persistUserUpdate(nextUser);
+      setUser((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          company: {
+            status: 'UNDER_REVIEW',
+            rejectionReason: null,
+            verifiedAt: prev.company.verifiedAt,
+            enterpriseName: input.enterpriseName.trim(),
+            commercialRegistrationNumber:
+              input.commercialRegistrationNumber.trim(),
+            crExpiryDate: input.crExpiryDate,
+            documents: input.documents,
+          },
+        };
+      });
     },
-    [user, persistUserUpdate],
+    [],
   );
 
   const signOut = useCallback(() => {
-    setUser(null);
-    writeActiveUser(null);
-  }, []);
+    clearSession();
+  }, [clearSession]);
 
   const value: ShipperSessionContextValue = {
     user,
-    isAuthenticated: Boolean(user),
+    accessToken,
+    isBootstrapping,
+    isAuthenticated: Boolean(user && accessToken),
     loginWithPhone,
-    completeRegistration,
-    resetPasswordByPhone,
+    establishSessionFromAuth,
+    refreshSession,
     submitIdentityVerification,
     submitCompanyUpgrade,
     signOut,

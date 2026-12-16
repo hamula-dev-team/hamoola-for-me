@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { AuthSessionPayload } from '../api/identityAuthApi.ts';
 import type { CountryOption } from '../validation/validators.ts';
 
 export type DocumentLifecycleStatus =
@@ -52,27 +53,19 @@ export interface CompanyRecordState {
 
 export interface ShipperSessionUser {
   id: string;
+  portalAccountId: string;
+  portalCode: string;
   firstName: string;
   secondName: string;
   thirdName: string;
   lastName: string;
-  countryCode: CountryOption['dialCode'];
+  countryCode: CountryOption['dialCode'] | string;
   phoneNumber: string;
   accountType: 'SHIPPER_INDIVIDUAL' | 'SHIPPER_BUSINESS';
   verificationStatus: AccountVerificationStatus;
   rejectionReason: string | null;
   identity: IdentityRecordState;
   company: CompanyRecordState;
-}
-
-export interface CompleteRegistrationInput {
-  firstName: string;
-  secondName: string;
-  thirdName: string;
-  lastName: string;
-  countryCode: CountryOption['dialCode'];
-  phoneNumber: string;
-  password: string;
 }
 
 export interface SubmitIdentityInput {
@@ -97,20 +90,24 @@ export interface SubmitCompanyInput {
   documents: UploadedDocMeta[];
 }
 
+export interface LoginActionResult {
+  ok: boolean;
+  errorMessage?: string;
+  errorKey?: string;
+}
+
 export interface ShipperSessionContextValue {
   user: ShipperSessionUser | null;
+  accessToken: string | null;
+  isBootstrapping: boolean;
   isAuthenticated: boolean;
   loginWithPhone: (
     countryCode: CountryOption['dialCode'],
     phoneNumber: string,
     password: string,
-  ) => { ok: boolean; errorKey?: string };
-  completeRegistration: (input: CompleteRegistrationInput) => void;
-  resetPasswordByPhone: (
-    countryCode: CountryOption['dialCode'],
-    phoneNumber: string,
-    newPassword: string,
-  ) => { ok: boolean; errorKey?: string };
+  ) => Promise<LoginActionResult>;
+  establishSessionFromAuth: (payload: AuthSessionPayload) => void;
+  refreshSession: () => Promise<boolean>;
   submitIdentityVerification: (input: SubmitIdentityInput) => void;
   submitCompanyUpgrade: (input: SubmitCompanyInput) => void;
   signOut: () => void;

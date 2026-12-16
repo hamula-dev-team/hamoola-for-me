@@ -56,7 +56,11 @@
     "cancel": "Cancel",
     "save": "Save",
     "replace": "Replace",
-    "remove": "Delete"
+    "remove": "Delete",
+    "retry": "Retry"
+  },
+  "session": {
+    "loading": "Verifying your session..."
   },
   "supportModal": {
     "title": "Shipper Support & Assistance",
@@ -84,8 +88,8 @@
     },
     "password": {
       "required": "Please enter a password",
-      "tooShort": "Password must be at least 8 characters",
-      "lettersAndNumbers": "Password must contain both letters and numbers",
+      "tooShort": "Password must be 8–128 characters with no leading or trailing spaces",
+      "lettersAndNumbers": "Password must contain uppercase, lowercase letters, and a digit",
       "confirmRequired": "Please confirm your password",
       "mismatch": "Passwords do not match"
     },

@@ -2,6 +2,7 @@ import { useRef } from 'react';
 
 interface OtpBoxesInputProps {
   digits: string[];
+  length?: number;
   hasError: boolean;
   onChangeDigits: (next: string[]) => void;
   onInteract: () => void;
@@ -9,11 +10,13 @@ interface OtpBoxesInputProps {
 
 export function OtpBoxesInput({
   digits,
+  length = 6,
   hasError,
   onChangeDigits,
   onInteract,
 }: OtpBoxesInputProps) {
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const lastIndex = Math.max(0, length - 1);
 
   const handleChange = (index: number, raw: string) => {
     onInteract();
@@ -26,10 +29,10 @@ export function OtpBoxesInput({
     }
 
     if (cleaned.length > 1) {
-      const pasted = cleaned.slice(0, 6).split('');
-      const next = Array.from({ length: 6 }, (_, i) => pasted[i] ?? '');
+      const pasted = cleaned.slice(0, length).split('');
+      const next = Array.from({ length }, (_, i) => pasted[i] ?? '');
       onChangeDigits(next);
-      const focusIdx = Math.min(pasted.length, 5);
+      const focusIdx = Math.min(pasted.length, lastIndex);
       inputRefs.current[focusIdx]?.focus();
       return;
     }
@@ -37,7 +40,7 @@ export function OtpBoxesInput({
     const next = [...digits];
     next[index] = cleaned;
     onChangeDigits(next);
-    if (index < 5) {
+    if (index < lastIndex) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -54,7 +57,7 @@ export function OtpBoxesInput({
       inputRefs.current[index - 1]?.focus();
     } else if (event.key === 'ArrowLeft' && index > 0) {
       inputRefs.current[index - 1]?.focus();
-    } else if (event.key === 'ArrowRight' && index < 5) {
+    } else if (event.key === 'ArrowRight' && index < lastIndex) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -64,10 +67,10 @@ export function OtpBoxesInput({
     if (!text) return;
     event.preventDefault();
     onInteract();
-    const chars = text.slice(0, 6).split('');
-    const next = Array.from({ length: 6 }, (_, i) => chars[i] ?? '');
+    const chars = text.slice(0, length).split('');
+    const next = Array.from({ length }, (_, i) => chars[i] ?? '');
     onChangeDigits(next);
-    inputRefs.current[Math.min(chars.length, 5)]?.focus();
+    inputRefs.current[Math.min(chars.length, lastIndex)]?.focus();
   };
 
   return (
@@ -80,7 +83,7 @@ export function OtpBoxesInput({
           }}
           type="text"
           inputMode="numeric"
-          maxLength={6}
+          maxLength={length}
           value={digit}
           onFocus={onInteract}
           onChange={(e) => handleChange(index, e.target.value)}
