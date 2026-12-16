@@ -9,12 +9,19 @@ import {
   type StaffDirectoryItemDto,
   type StaffPermissionCatalogDto,
   type StaffPermissionDependencyDto,
+  type StaffRoleCatalogDto,
   fetchDepartmentsCatalogApi,
   fetchPermissionsCatalogApi,
+  fetchRolesCatalogApi,
   fetchStaffDirectoryApi,
 } from '../api/staffApi.ts';
 import { AddStaffDrawer } from '../components/AddStaffDrawer.tsx';
-import { STAFF_STATUS_BADGE_STYLES, resolveApiErrorMessage } from '../domain/staffAccess.ts';
+import { DepartmentAccessPreview } from '../components/DepartmentAccessPreview.tsx';
+import {
+  STAFF_STATUS_BADGE_STYLES,
+  resolveApiErrorMessage,
+  summarizeDepartmentRoleAccess,
+} from '../domain/staffAccess.ts';
 
 type StatusFilter = 'ALL' | EmploymentStatus;
 
@@ -32,8 +39,10 @@ export function DepartmentsStaffPage() {
   const { accessToken, hasPermission, signOut } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
   const canManage = hasPermission('administration.staff.manage');
+  const canViewRolesMatrix = hasPermission('administration.roles.manage');
 
   const [departments, setDepartments] = useState<StaffDepartmentCatalogDto[]>([]);
+  const [roles, setRoles] = useState<StaffRoleCatalogDto[]>([]);
   const [permissions, setPermissions] = useState<StaffPermissionCatalogDto[]>([]);
   const [dependencies, setDependencies] = useState<StaffPermissionDependencyDto[]>([]);
   const [staffList, setStaffList] = useState<StaffDirectoryItemDto[]>([]);
@@ -48,20 +57,22 @@ export function DepartmentsStaffPage() {
 
   const fetchAllData = useCallback(async () => {
     if (!accessToken) return null;
-    const [deptsRes, permsRes, staffRes] = await Promise.all([
+    const [deptsRes, rolesRes, permsRes, staffRes] = await Promise.all([
       fetchDepartmentsCatalogApi(accessToken, i18n.language),
+      fetchRolesCatalogApi(accessToken, i18n.language),
       fetchPermissionsCatalogApi(accessToken, i18n.language),
       fetchStaffDirectoryApi(accessToken, i18n.language),
     ]);
-    return { deptsRes, permsRes, staffRes };
+    return { deptsRes, rolesRes, permsRes, staffRes };
   }, [accessToken, i18n.language]);
 
   const applyFetchResults = useCallback(
     (bundle: Awaited<ReturnType<typeof fetchAllData>>) => {
       if (!bundle) return;
-      const { deptsRes, permsRes, staffRes } = bundle;
+      const { deptsRes, rolesRes, permsRes, staffRes } = bundle;
       if (
         deptsRes.status === 401 ||
+        rolesRes.status === 401 ||
         permsRes.status === 401 ||
         staffRes.status === 401
       ) {
@@ -70,6 +81,7 @@ export function DepartmentsStaffPage() {
       }
 
       if (deptsRes.ok && deptsRes.data) setDepartments(deptsRes.data);
+      if (rolesRes.ok && rolesRes.data) setRoles(rolesRes.data);
       if (permsRes.ok && permsRes.data) {
         setPermissions(permsRes.data.permissions);
         setDependencies(permsRes.data.dependencies);
@@ -131,6 +143,26 @@ export function DepartmentsStaffPage() {
   const hasActiveFilter =
     deptFilter !== 'ALL' || statusFilter !== 'ALL' || searchQuery.trim().length > 0;
 
+  const selectedDeptObj = useMemo(
+    () => (deptFilter === 'ALL' ? null : departments.find((d) => d.code === deptFilter) ?? null),
+    [departments, deptFilter],
+  );
+
+  const selectedDeptSummary = useMemo(
+    () =>
+      selectedDeptObj
+        ? summarizeDepartmentRoleAccess({
+            departmentCode: selectedDeptObj.code,
+            departments,
+            roles,
+            permissions,
+            dependencies,
+            directPermissionCodes: [],
+          })
+        : null,
+    [dependencies, departments, permissions, roles, selectedDeptObj],
+  );
+
   const resetFilters = () => {
     setDeptFilter('ALL');
     setStatusFilter('ALL');
@@ -173,6 +205,17 @@ export function DepartmentsStaffPage() {
             </button>
           )}
 
+          {canViewRolesMatrix && (
+            <button
+              type="button"
+              onClick={() => navigate('/roles')}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+            >
+              <AppIcon name="shield" size="sm" />
+              <span>{t('admin:staff.actions.openRolesGuide')}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => void loadDirectoryAndCatalogs()}
@@ -195,12 +238,20 @@ export function DepartmentsStaffPage() {
         </div>
       </header>
 
-      {/* Live 6 Approved Departments Grid */}
+      {/* Live 6 Approved Departments Grid with Automatic Role & Capability Inspector */}
       {departments.length > 0 && (
-        <section aria-label={t('admin:staff.allDepartments')}>
+        <section aria-label={t('admin:staff.allDepartments')} className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {departments.map((dept) => {
               const isSelected = deptFilter === dept.code;
+              const deptSummary = summarizeDepartmentRoleAccess({
+                departmentCode: dept.code,
+                departments,
+                roles,
+                permissions,
+                dependencies,
+                directPermissionCodes: [],
+              });
 
               return (
                 <button
@@ -211,33 +262,107 @@ export function DepartmentsStaffPage() {
                     setDeptFilter((prev) => (prev === dept.code ? 'ALL' : dept.code))
                   }
                   className={[
-                    'flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-[16px] border px-4 py-3.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
+                    'flex min-h-[82px] cursor-pointer flex-col justify-between gap-2 rounded-[16px] border px-4 py-3.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
                     isSelected
-                      ? 'border-[#4338CA] bg-[#EEF2FF]/60 text-[#4338CA]'
+                      ? 'border-[#4338CA] bg-[#EEF2FF] text-[#4338CA]'
                       : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#CBD5E1]',
                   ].join(' ')}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <AppIcon name="building" size="sm" />
-                    <span className="truncate text-[14.5px] font-bold">
-                      {isAr ? dept.nameAr : dept.nameEn}
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <AppIcon name="building" size="sm" className="shrink-0" />
+                      <span className="truncate text-[14.5px] font-bold">
+                        {isAr ? dept.nameAr : dept.nameEn}
+                      </span>
+                    </div>
+                    <span
+                      dir="ltr"
+                      className={[
+                        'shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[12px] font-bold tabular-nums',
+                        dept.activeStaffCount > 0
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : 'bg-[#F1F5F9] text-[#64748B]',
+                      ].join(' ')}
+                    >
+                      {dept.staffCount}
                     </span>
                   </div>
-                  <span
-                    dir="ltr"
-                    className={[
-                      'shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[12px] font-bold tabular-nums',
-                      dept.activeStaffCount > 0
-                        ? 'bg-[#DCFCE7] text-[#15803D]'
-                        : 'bg-[#F1F5F9] text-[#64748B]',
-                    ].join(' ')}
-                  >
-                    {dept.staffCount}
-                  </span>
+
+                  <div className="flex w-full items-center justify-between gap-2 text-[12px]">
+                    <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-[#475569]">
+                      <AppIcon name="shield" size="xs" className="shrink-0 text-[#4338CA]" />
+                      <span className="truncate">
+                        {isAr ? dept.defaultRoleNameAr : dept.defaultRoleNameEn}
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-bold text-[#334155]">
+                      <span dir="ltr" className="tabular-nums">
+                        {deptSummary.includedPermissions.length}
+                      </span>{' '}
+                      {t('admin:staff.deptCardPermsUnit')}
+                    </span>
+                  </div>
                 </button>
               );
             })}
           </div>
+
+          {/* Inline Selected Department Capabilities Inspector */}
+          {selectedDeptObj && selectedDeptSummary && (
+            <div className="space-y-3 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[15.5px] font-bold text-[#0F172A]">
+                    {t('admin:staff.deptInspectorTitle', {
+                      department: isAr ? selectedDeptObj.nameAr : selectedDeptObj.nameEn,
+                    })}
+                  </h2>
+                  <p className="mt-0.5 text-[12.5px] text-[#64748B]">
+                    {isAr
+                      ? selectedDeptObj.descriptionAr ?? t('admin:staff.deptInspectorFallbackHint')
+                      : selectedDeptObj.descriptionEn ?? t('admin:staff.deptInspectorFallbackHint')}
+                  </p>
+                </div>
+
+                {selectedDeptSummary.availableExtraPermissions.length > 0 && (
+                  <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[11.5px] font-bold text-[#334155]">
+                    {t('admin:staff.deptExtraAvailableBadge', {
+                      count: selectedDeptSummary.availableExtraPermissions.length,
+                    })}
+                  </span>
+                )}
+              </div>
+
+              <DepartmentAccessPreview
+                key={selectedDeptObj.code}
+                departmentCode={selectedDeptObj.code}
+                departments={departments}
+                roleName={
+                  isAr ? selectedDeptObj.defaultRoleNameAr : selectedDeptObj.defaultRoleNameEn
+                }
+                includedPermissions={selectedDeptSummary.includedPermissions}
+                defaultExpanded
+              />
+
+              {selectedDeptSummary.availableExtraPermissions.length > 0 && (
+                <div className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                  <p className="mb-2 text-[12px] font-bold text-[#334155]">
+                    {t('admin:staff.deptExtraPermissionsAvailableTitle')}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedDeptSummary.availableExtraPermissions.map((perm) => (
+                      <span
+                        key={perm.code}
+                        className="rounded-full border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1 text-[12px] font-semibold text-[#0F172A]"
+                      >
+                        {isAr ? perm.nameAr : perm.nameEn}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -391,8 +516,10 @@ export function DepartmentsStaffPage() {
           isOpen={isDrawerOpen}
           accessToken={accessToken}
           departments={departments}
+          roles={roles}
           permissions={permissions}
           dependencies={dependencies}
+          initialDepartmentCode={deptFilter !== 'ALL' ? deptFilter : undefined}
           onClose={() => setIsDrawerOpen(false)}
           onUnauthorized={signOut}
           onCreated={(created) => {

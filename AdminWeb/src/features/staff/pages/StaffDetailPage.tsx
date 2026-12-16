@@ -9,11 +9,15 @@ import {
   type StaffDetailDto,
   type StaffPermissionCatalogDto,
   type StaffPermissionDependencyDto,
+  type StaffRoleCatalogDto,
   fetchDepartmentsCatalogApi,
   fetchPermissionsCatalogApi,
+  fetchRolesCatalogApi,
   fetchStaffDetailApi,
   updateAdminStaffAccessApi,
 } from '../api/staffApi.ts';
+import { DepartmentAccessPreview } from '../components/DepartmentAccessPreview.tsx';
+import { DepartmentExtraPermissionsSection } from '../components/DepartmentExtraPermissionsSection.tsx';
 import {
   type LifecycleModalKind,
   StaffLifecycleModals,
@@ -23,7 +27,7 @@ import {
   buildPermissionNameMap,
   formatAdminTimestamp,
   resolveApiErrorMessage,
-  resolveAutoImpliedPermissions,
+  summarizeDepartmentRoleAccess,
 } from '../domain/staffAccess.ts';
 import {
   type StaffFormField,
@@ -47,6 +51,7 @@ export function StaffDetailPage() {
 
   const [detail, setDetail] = useState<StaffDetailDto | null>(null);
   const [departments, setDepartments] = useState<StaffDepartmentCatalogDto[]>([]);
+  const [roles, setRoles] = useState<StaffRoleCatalogDto[]>([]);
   const [permissions, setPermissions] = useState<StaffPermissionCatalogDto[]>([]);
   const [dependencies, setDependencies] = useState<StaffPermissionDependencyDto[]>([]);
 
@@ -85,21 +90,23 @@ export function StaffDetailPage() {
 
   const fetchAllData = useCallback(async () => {
     if (!accessToken || !staffId) return null;
-    const [detailRes, deptsRes, permsRes] = await Promise.all([
+    const [detailRes, deptsRes, rolesRes, permsRes] = await Promise.all([
       fetchStaffDetailApi(accessToken, i18n.language, staffId),
       fetchDepartmentsCatalogApi(accessToken, i18n.language),
+      fetchRolesCatalogApi(accessToken, i18n.language),
       fetchPermissionsCatalogApi(accessToken, i18n.language),
     ]);
-    return { detailRes, deptsRes, permsRes };
+    return { detailRes, deptsRes, rolesRes, permsRes };
   }, [accessToken, i18n.language, staffId]);
 
   const applyFetchResults = useCallback(
     (bundle: Awaited<ReturnType<typeof fetchAllData>>) => {
       if (!bundle) return;
-      const { detailRes, deptsRes, permsRes } = bundle;
+      const { detailRes, deptsRes, rolesRes, permsRes } = bundle;
       if (
         detailRes.status === 401 ||
         deptsRes.status === 401 ||
+        rolesRes.status === 401 ||
         permsRes.status === 401
       ) {
         signOut();
@@ -107,6 +114,7 @@ export function StaffDetailPage() {
       }
 
       if (deptsRes.ok && deptsRes.data) setDepartments(deptsRes.data);
+      if (rolesRes.ok && rolesRes.data) setRoles(rolesRes.data);
       if (permsRes.ok && permsRes.data) {
         setPermissions(permsRes.data.permissions);
         setDependencies(permsRes.data.dependencies);
@@ -151,14 +159,20 @@ export function StaffDetailPage() {
     [activeDepartments, draftDepartment],
   );
 
-  const departmentScopedPermissions = useMemo(
-    () => permissions.filter((p) => p.isActive && p.departmentCode === draftDepartment),
-    [draftDepartment, permissions],
-  );
-
-  const autoImpliedPreview = useMemo(
-    () => resolveAutoImpliedPermissions(draftDirectPerms, dependencies),
-    [dependencies, draftDirectPerms],
+  const accessSummary = useMemo(
+    () =>
+      summarizeDepartmentRoleAccess({
+        departmentCode: draftDepartment,
+        departments: activeDepartments,
+        roles,
+        permissions,
+        dependencies,
+        directPermissionCodes: draftDirectPerms,
+        overrideRoleCodes: detail?.isSystemProtected
+          ? detail.activeRoles.map((r) => r.roleCode)
+          : undefined,
+      }),
+    [activeDepartments, dependencies, detail, draftDepartment, draftDirectPerms, permissions, roles],
   );
 
   const permissionNameMap = useMemo(
@@ -225,10 +239,18 @@ export function StaffDetailPage() {
       return;
     }
     setDraftDepartment(nextDept);
-    const validForDept = new Set(
-      permissions.filter((p) => p.isActive && p.departmentCode === nextDept).map((p) => p.code),
+    const nextSummary = summarizeDepartmentRoleAccess({
+      departmentCode: nextDept,
+      departments: activeDepartments,
+      roles,
+      permissions,
+      dependencies,
+      directPermissionCodes: [],
+    });
+    const allowedExtraCodes = new Set(
+      nextSummary.availableExtraPermissions.map((p) => p.code),
     );
-    setDraftDirectPerms((prev) => prev.filter((code) => validForDept.has(code)));
+    setDraftDirectPerms((prev) => prev.filter((code) => allowedExtraCodes.has(code)));
     clearErrorIfMatching('departmentCode');
   };
 
@@ -562,97 +584,40 @@ export function StaffDetailPage() {
             )}
           </div>
 
-          {/* Automatic Department Role (Read-Only) */}
-          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[13px] font-bold text-[#0F172A]">
-                  {t('admin:staff.createDrawer.autoRoleLabel')}
-                </p>
-                <p className="mt-0.5 text-[12px] text-[#475569]">
-                  {detail.isSystemProtected
-                    ? t('admin:staff.detail.protectedRoleHint')
-                    : t('admin:staff.createDrawer.autoRoleHint')}
-                </p>
-              </div>
-              <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#4338CA]/30 bg-[#4338CA] px-4 py-1.5 text-[13px] font-bold text-[#FFFFFF]">
-                <AppIcon name={detail.isSystemProtected ? 'lock' : 'shield'} size="xs" />
-                <span>
-                  {detail.isSystemProtected
-                    ? detail.activeRoles[0]
-                      ? isAr
-                        ? detail.activeRoles[0].roleNameAr
-                        : detail.activeRoles[0].roleNameEn
-                      : '—'
-                    : selectedDraftDepartment
-                      ? isAr
-                        ? selectedDraftDepartment.defaultRoleNameAr
-                        : selectedDraftDepartment.defaultRoleNameEn
-                      : detail.activeRoles[0]
-                        ? isAr
-                          ? detail.activeRoles[0].roleNameAr
-                          : detail.activeRoles[0].roleNameEn
-                        : '—'}
-                </span>
-              </span>
-            </div>
-          </div>
+          {/* Automatic Department Role + Included Permissions Preview */}
+          <DepartmentAccessPreview
+            departmentCode={draftDepartment}
+            departments={activeDepartments}
+            isProtectedRole={detail.isSystemProtected}
+            roleName={
+              detail.isSystemProtected
+                ? detail.activeRoles[0]
+                  ? isAr
+                    ? detail.activeRoles[0].roleNameAr
+                    : detail.activeRoles[0].roleNameEn
+                  : '—'
+                : selectedDraftDepartment
+                  ? isAr
+                    ? selectedDraftDepartment.defaultRoleNameAr
+                    : selectedDraftDepartment.defaultRoleNameEn
+                  : detail.activeRoles[0]
+                    ? isAr
+                      ? detail.activeRoles[0].roleNameAr
+                      : detail.activeRoles[0].roleNameEn
+                    : '—'
+            }
+            includedPermissions={accessSummary.includedPermissions}
+          />
 
-          {/* Department-Scoped Direct Permissions (Zero Programming Codes) */}
-          <div>
-            <p className="text-[13px] font-bold text-[#0F172A]">
-              {t('admin:staff.createDrawer.directPermissionsLabel')}
-            </p>
-            <p className="mt-0.5 text-[12px] text-[#64748B]">
-              {t('admin:staff.createDrawer.directPermissionsHint')}
-            </p>
-            {departmentScopedPermissions.length > 0 ? (
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {departmentScopedPermissions.map((perm) => {
-                  const checked = draftDirectPerms.includes(perm.code);
-                  return (
-                    <label
-                      key={perm.code}
-                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E2E8F0] px-3.5 py-2 hover:bg-[#F8FAFC]"
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!canEditAccess}
-                        checked={checked}
-                        onChange={() => toggleDirectPermission(perm.code)}
-                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#4338CA]"
-                      />
-                      <span className="text-[13px] font-semibold text-[#0F172A]">
-                        {isAr ? perm.nameAr : perm.nameEn}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-2 text-[12.5px] text-[#64748B]">
-                {t('admin:staff.createDrawer.noDirectPermissionsForDept')}
-              </p>
-            )}
-
-            {autoImpliedPreview.length > 0 && (
-              <div className="mt-3 rounded-[10px] border border-[#C7D2FE] bg-[#EEF2FF]/70 px-3.5 py-2.5">
-                <p className="text-[12px] font-bold text-[#312E81]">
-                  {t('admin:staff.createDrawer.autoImpliedNote')}
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {autoImpliedPreview.map((dep) => (
-                    <span
-                      key={`${dep.permissionCode}->${dep.requiredPermissionCode}`}
-                      className="rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-0.5 text-[12px] font-bold text-[#4338CA]"
-                    >
-                      {permissionNameMap[dep.requiredPermissionCode] ?? dep.requiredPermissionCode}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Department-Scoped Direct Permissions */}
+          <DepartmentExtraPermissionsSection
+            summary={accessSummary}
+            directPermissionCodes={draftDirectPerms}
+            permissionNameMap={permissionNameMap}
+            onTogglePermission={toggleDirectPermission}
+            disabled={!canEditAccess}
+            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+          />
 
           {canEditAccess && (
             <>
