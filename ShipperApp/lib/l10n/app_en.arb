@@ -546,5 +546,1314 @@
   "errorUnknown": "An unexpected error occurred. Please try again.",
   "@errorUnknown": {
     "description": "Centralized fallback unknown error message."
+  },
+  "screenShipmentsTitle": "My Shipments",
+  "@screenShipmentsTitle": {
+    "description": "Header title on MyShipmentsScreen."
+  },
+  "screenShipmentsSubtitle": "Manage and track all your shipments",
+  "@screenShipmentsSubtitle": {
+    "description": "Header subtitle on MyShipmentsScreen."
+  },
+  "screenShipmentsRequestBtn": "+ Request Shipment",
+  "@screenShipmentsRequestBtn": {
+    "description": "Primary CTA button to create a new shipment."
+  },
+  "screenShipmentsSearchSemantics": "Search shipments",
+  "@screenShipmentsSearchSemantics": {
+    "description": "Accessibility label for search button on MyShipmentsScreen."
+  },
+  "screenShipmentsDraftsPortalTitle": "Shipment Drafts",
+  "@screenShipmentsDraftsPortalTitle": {
+    "description": "Title on the amber Drafts Portal card."
+  },
+  "screenShipmentsDraftsPortalCount": "{count} unpublished drafts",
+  "@screenShipmentsDraftsPortalCount": {
+    "description": "Subtitle showing unpublished drafts count on Drafts Portal card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsFilterAll": "All ({count})",
+  "@screenShipmentsFilterAll": {
+    "description": "All status filter chip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsFilterInMarket": "In Market ({count})",
+  "@screenShipmentsFilterInMarket": {
+    "description": "In market status filter chip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsFilterAwaitingEscrow": "Awaiting Escrow ({count})",
+  "@screenShipmentsFilterAwaitingEscrow": {
+    "description": "Awaiting escrow status filter chip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsFilterPreparing": "Preparing ({count})",
+  "@screenShipmentsFilterPreparing": {
+    "description": "Preparing status filter chip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsFilterInTransit": "In Transit ({count})",
+  "@screenShipmentsFilterInTransit": {
+    "description": "In transit status filter chip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsFilterCompleted": "Completed ({count})",
+  "@screenShipmentsFilterCompleted": {
+    "description": "Completed status filter chip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsSearchHint": "Search by cargo or shipment number...",
+  "@screenShipmentsSearchHint": {
+    "description": "Search placeholder on MyShipmentsScreen."
+  },
+  "screenShipmentsCardTitle": "Shipment #{number}",
+  "@screenShipmentsCardTitle": {
+    "description": "Shipment card header title.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "screenShipmentsDistanceLabel": "{km} km",
+  "@screenShipmentsDistanceLabel": {
+    "description": "Distance pill label.",
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsWeightTonsLabel": "{weight} Ton",
+  "@screenShipmentsWeightTonsLabel": {
+    "description": "Weight summary in tons.",
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "screenShipmentsStatusInMarket": "In Market",
+  "@screenShipmentsStatusInMarket": {
+    "description": "Status pill for in market shipments."
+  },
+  "screenShipmentsStatusAwaitingEscrow": "Awaiting Escrow",
+  "@screenShipmentsStatusAwaitingEscrow": {
+    "description": "Status pill for awaiting escrow."
+  },
+  "screenShipmentsStatusPreparing": "Preparing",
+  "@screenShipmentsStatusPreparing": {
+    "description": "Status pill for preparing shipments."
+  },
+  "screenShipmentsStatusInTransit": "In Transit",
+  "@screenShipmentsStatusInTransit": {
+    "description": "Status pill for in transit."
+  },
+  "screenShipmentsStatusCompleted": "Completed",
+  "@screenShipmentsStatusCompleted": {
+    "description": "Status pill for completed."
+  },
+  "screenShipmentsBannerNewOffers": "● {count} new price offers",
+  "@screenShipmentsBannerNewOffers": {
+    "description": "Contextual banner for offers count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsBannerEscrowTimer": "⏱ Remaining to confirm escrow: {time}h",
+  "@screenShipmentsBannerEscrowTimer": {
+    "description": "Contextual banner for escrow timer.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenShipmentsBannerPreparing": "Driver assigned · Heading to load",
+  "@screenShipmentsBannerPreparing": {
+    "description": "Contextual banner for preparing state."
+  },
+  "screenShipmentsBannerTransitRemaining": "Truck en route - remaining: {km} km",
+  "@screenShipmentsBannerTransitRemaining": {
+    "description": "Contextual banner for transit progress.",
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "screenShipmentsActionReviewOffers": "Review Offers",
+  "@screenShipmentsActionReviewOffers": {
+    "description": "Action button on awaiting offers card."
+  },
+  "screenShipmentsActionConfirmEscrow": "Confirm Escrow",
+  "@screenShipmentsActionConfirmEscrow": {
+    "description": "Action button on awaiting escrow card."
+  },
+  "screenShipmentsActionTrackTrip": "Track Trip",
+  "@screenShipmentsActionTrackTrip": {
+    "description": "Action button on in-transit card."
+  },
+  "screenShipmentsActionViewDetails": "View Details",
+  "@screenShipmentsActionViewDetails": {
+    "description": "Action button on completed card."
+  },
+  "screenShipmentsActionPreviewMessage": "Opened preview for shipment #{number}",
+  "@screenShipmentsActionPreviewMessage": {
+    "description": "Feedback when tapping a shipment card action.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "screenShipmentsEmptyFilteredTitle": "No matching shipments",
+  "@screenShipmentsEmptyFilteredTitle": {
+    "description": "Empty state title when filter or search yields no results."
+  },
+  "screenShipmentsEmptyFilteredSubtitle": "Try changing the status filter or search query",
+  "@screenShipmentsEmptyFilteredSubtitle": {
+    "description": "Empty state subtitle when filter or search yields no results."
+  },
+  "screenShipmentsResetFilterBtn": "Reset Filter",
+  "@screenShipmentsResetFilterBtn": {
+    "description": "Button to reset active shipment filters and search."
+  },
+  "screenShipmentsEmptyAllTitle": "No shipments yet",
+  "@screenShipmentsEmptyAllTitle": {
+    "description": "Empty state title when user has zero shipments."
+  },
+  "screenShipmentsEmptyAllSubtitle": "Start by requesting your first shipment to receive carrier offers",
+  "@screenShipmentsEmptyAllSubtitle": {
+    "description": "Empty state subtitle when user has zero shipments."
+  },
+  "screenShipmentsErrorTitle": "Unable to load shipments",
+  "@screenShipmentsErrorTitle": {
+    "description": "Error state title on MyShipmentsScreen."
+  },
+  "screenShipmentsErrorSubtitle": "A connection error occurred. Please try again.",
+  "@screenShipmentsErrorSubtitle": {
+    "description": "Error state subtitle on MyShipmentsScreen."
+  },
+  "screenShipmentsRetryBtn": "Retry",
+  "@screenShipmentsRetryBtn": {
+    "description": "Retry action button on error state."
+  },
+  "screenShipmentsOfflineBanner": "You are offline · You can continue working on local drafts",
+  "@screenShipmentsOfflineBanner": {
+    "description": "Offline banner shown when connectivity is unavailable."
+  },
+  "screenDraftsTitle": "Shipment Drafts",
+  "@screenDraftsTitle": {
+    "description": "AppBar title on ShipmentDraftsScreen."
+  },
+  "screenDraftsSubtitle": "Manage and edit unpublished drafts",
+  "@screenDraftsSubtitle": {
+    "description": "Subtitle under Shipment Drafts AppBar title."
+  },
+  "screenDraftsSearchHint": "Search by cargo name or shipment number...",
+  "@screenDraftsSearchHint": {
+    "description": "Search hint on ShipmentDraftsScreen."
+  },
+  "screenDraftsFilterSemantics": "Filter drafts",
+  "@screenDraftsFilterSemantics": {
+    "description": "Accessibility label for filter icon button on drafts screen."
+  },
+  "screenDraftsFilterAll": "All",
+  "@screenDraftsFilterAll": {
+    "description": "Draft filter chip All."
+  },
+  "screenDraftsFilterSavedLocally": "Saved Locally",
+  "@screenDraftsFilterSavedLocally": {
+    "description": "Draft filter chip Saved Locally."
+  },
+  "screenDraftsFilterOfficialDrafts": "Official Drafts",
+  "@screenDraftsFilterOfficialDrafts": {
+    "description": "Draft filter chip Official Drafts."
+  },
+  "screenDraftsFilterPendingEdits": "Pending Edits",
+  "@screenDraftsFilterPendingEdits": {
+    "description": "Draft filter chip Pending Edits."
+  },
+  "screenDraftsResetFilterBtn": "Reset",
+  "@screenDraftsResetFilterBtn": {
+    "description": "Button to reset draft filter and search."
+  },
+  "screenDraftsNoMatchTitle": "No matching drafts",
+  "@screenDraftsNoMatchTitle": {
+    "description": "Title when no drafts match active filter or search."
+  },
+  "screenDraftsNoMatchSubtitle": "Try changing the filter or search query",
+  "@screenDraftsNoMatchSubtitle": {
+    "description": "Subtitle when no drafts match active filter or search."
+  },
+  "screenDraftsOfflineBanner": "Offline · Local drafts available",
+  "@screenDraftsOfflineBanner": {
+    "description": "Soft error banner when offline on drafts screen."
+  },
+  "screenDraftsServerErrorTitle": "Unable to connect to server",
+  "@screenDraftsServerErrorTitle": {
+    "description": "Error card title when official drafts fail to load."
+  },
+  "screenDraftsLocalSectionTitle": "Saved Locally ({count})",
+  "@screenDraftsLocalSectionTitle": {
+    "description": "Section title for local unsent drafts.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsOfficialSectionTitle": "Official Drafts",
+  "@screenDraftsOfficialSectionTitle": {
+    "description": "Section title for official drafts."
+  },
+  "screenDraftsLocalBadge": "Saved Locally",
+  "@screenDraftsLocalBadge": {
+    "description": "Badge on local-only draft card."
+  },
+  "screenDraftsOfficialBadge": "Official Draft",
+  "@screenDraftsOfficialBadge": {
+    "description": "Badge on official draft card."
+  },
+  "screenDraftsUnsentEditsBadge": "Pending Edits",
+  "@screenDraftsUnsentEditsBadge": {
+    "description": "Badge on official draft with local edits."
+  },
+  "screenDraftsCategoryDisabledBadge": "Category Disabled",
+  "@screenDraftsCategoryDisabledBadge": {
+    "description": "Alert badge when official draft cargo category was disabled."
+  },
+  "screenDraftsEmptyDraftTitle": "Empty Draft",
+  "@screenDraftsEmptyDraftTitle": {
+    "description": "Title for a local draft without cargo details."
+  },
+  "screenDraftsCityUnspecified": "Unspecified",
+  "@screenDraftsCityUnspecified": {
+    "description": "Fallback city label when destination or origin is unset."
+  },
+  "screenDraftsRouteSummary": "{origin} → {destination}",
+  "@screenDraftsRouteSummary": {
+    "description": "Route summary line on draft cards.",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      },
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftsLastLocalEdit": "Last edited: {time}",
+  "@screenDraftsLastLocalEdit": {
+    "description": "Timestamp label for local draft edits.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftsLastOfficialSave": "Last saved: {time} · Version {version}",
+  "@screenDraftsLastOfficialSave": {
+    "description": "Timestamp and version label for official draft saves.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsTimeJustNow": "Just now",
+  "@screenDraftsTimeJustNow": {
+    "description": "Relative time label for edits under 1 minute."
+  },
+  "screenDraftsTimeMinutesAgo": "{minutes}m ago",
+  "@screenDraftsTimeMinutesAgo": {
+    "description": "Relative time label in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsTimeHoursAgo": "{hours}h ago",
+  "@screenDraftsTimeHoursAgo": {
+    "description": "Relative time label in hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsTimeYesterday": "Yesterday",
+  "@screenDraftsTimeYesterday": {
+    "description": "Relative time label for edits from yesterday or earlier."
+  },
+  "screenDraftsVersionLabel": "Version {version}",
+  "@screenDraftsVersionLabel": {
+    "description": "Version label on official draft card.",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftPendingSheetTitle": "Pending Local Edits",
+  "@screenDraftPendingSheetTitle": {
+    "description": "Title on bottom sheet when tapping an official draft with pending local edits."
+  },
+  "screenDraftPendingContinueEditBtn": "Continue Editing",
+  "@screenDraftPendingContinueEditBtn": {
+    "description": "Concise button to resume editing local changes."
+  },
+  "screenDraftPendingSystemCopyBtn": "System Copy",
+  "@screenDraftPendingSystemCopyBtn": {
+    "description": "Concise button to view/adopt system copy."
+  },
+  "screenDraftPendingDiscardBtn": "Discard Edits",
+  "@screenDraftPendingDiscardBtn": {
+    "description": "Concise button to discard local edits."
+  },
+  "screenDraftsResumeBtn": "Open Draft",
+  "@screenDraftsResumeBtn": {
+    "description": "Button to resume local draft."
+  },
+  "screenDraftsOpenBtn": "View Draft",
+  "@screenDraftsOpenBtn": {
+    "description": "Button to open official draft."
+  },
+  "screenDraftsDeleteBtn": "Delete",
+  "@screenDraftsDeleteBtn": {
+    "description": "Button to delete a draft."
+  },
+  "screenDraftsDeleteConfirmTitle": "Delete draft?",
+  "@screenDraftsDeleteConfirmTitle": {
+    "description": "Delete confirmation dialog title."
+  },
+  "screenDraftsDeleteConfirmBody": "This draft will be permanently removed and cannot be recovered.",
+  "@screenDraftsDeleteConfirmBody": {
+    "description": "Delete confirmation dialog body."
+  },
+  "screenDraftsDeleteOfficialConfirmBody": "This draft will be permanently deleted from the system and cannot be recovered.",
+  "@screenDraftsDeleteOfficialConfirmBody": {
+    "description": "Delete confirmation body for official system drafts."
+  },
+  "screenDraftsDeleteSuccessToast": "Draft deleted successfully",
+  "@screenDraftsDeleteSuccessToast": {
+    "description": "Confirmation message after deleting a draft."
+  },
+  "screenDraftsDeleteConfirmBtn": "Delete",
+  "@screenDraftsDeleteConfirmBtn": {
+    "description": "Confirm delete button."
+  },
+  "screenDraftsCancelBtn": "Cancel",
+  "@screenDraftsCancelBtn": {
+    "description": "Cancel delete button."
+  },
+  "screenDraftsLocalActionTitle": "Resume Local Draft",
+  "@screenDraftsLocalActionTitle": {
+    "description": "Title on confirmation sheet when tapping a local draft."
+  },
+  "screenDraftsLocalActionBody": "This draft is stored only on your device and has not been submitted yet.",
+  "@screenDraftsLocalActionBody": {
+    "description": "Body on confirmation sheet when tapping a local draft."
+  },
+  "screenDraftsRestoreBtn": "Restore Draft",
+  "@screenDraftsRestoreBtn": {
+    "description": "Action button to restore a local draft into editor."
+  },
+  "screenDraftsDiscardDeleteBtn": "Discard & Delete",
+  "@screenDraftsDiscardDeleteBtn": {
+    "description": "Action button to discard and delete a local draft."
+  },
+  "screenDraftsConflictTitle": "Pending Local Edits Found",
+  "@screenDraftsConflictTitle": {
+    "description": "Title on conflict sheet when opening an official draft with unsent local changes."
+  },
+  "screenDraftsConflictBody": "This official draft has unsent changes stored on your device. How would you like to proceed?",
+  "@screenDraftsConflictBody": {
+    "description": "Body explaining pending local edits conflict resolution."
+  },
+  "screenDraftsRestoreLocalEditsBtn": "Restore Local Edits",
+  "@screenDraftsRestoreLocalEditsBtn": {
+    "description": "Keep local changes and open editor."
+  },
+  "screenDraftsAdoptServerBtn": "Adopt Server Version",
+  "@screenDraftsAdoptServerBtn": {
+    "description": "Discard local changes and open clean official version."
+  },
+  "screenDraftsDiscardLocalBtn": "Discard Local Edits",
+  "@screenDraftsDiscardLocalBtn": {
+    "description": "Discard local edits and remain on drafts screen."
+  },
+  "screenDraftsDiscardLocalToast": "Pending local edits discarded",
+  "@screenDraftsDiscardLocalToast": {
+    "description": "Feedback after discarding pending local edits."
+  },
+  "screenDraftsPrevPageBtn": "Previous",
+  "@screenDraftsPrevPageBtn": {
+    "description": "Pagination Previous button."
+  },
+  "screenDraftsNextPageBtn": "Next",
+  "@screenDraftsNextPageBtn": {
+    "description": "Pagination Next button."
+  },
+  "screenDraftsPageIndicator": "Page {current} of {total}",
+  "@screenDraftsPageIndicator": {
+    "description": "Pagination indicator label.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftsEmptyTitle": "No drafts yet",
+  "@screenDraftsEmptyTitle": {
+    "description": "Empty drafts screen title."
+  },
+  "screenDraftsEmptySubtitle": "You can save any shipment request as a draft to complete and publish later",
+  "@screenDraftsEmptySubtitle": {
+    "description": "Empty drafts screen subtitle."
+  },
+  "screenDraftsCreateNewBtn": "+ Create New Draft",
+  "@screenDraftsCreateNewBtn": {
+    "description": "Primary CTA in empty drafts state."
+  },
+  "screenDraftsUntitledCargo": "Shipment in progress",
+  "@screenDraftsUntitledCargo": {
+    "description": "Fallback title for empty draft card."
+  },
+  "screenDraftDetailsTitle": "Draft Details",
+  "@screenDraftDetailsTitle": {
+    "description": "AppBar title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsNumberTitle": "Draft #{number}",
+  "@screenDraftDetailsNumberTitle": {
+    "description": "AppBar title on DraftDetailsScreen when shipment number exists.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "screenEditDraftTitle": "Edit Draft",
+  "@screenEditDraftTitle": {
+    "description": "AppBar title on EditDraftScreen."
+  },
+  "screenDraftActionSave": "Save",
+  "@screenDraftActionSave": {
+    "description": "Concise Save action button label."
+  },
+  "screenDraftActionEdit": "Edit",
+  "@screenDraftActionEdit": {
+    "description": "Concise Edit action button label."
+  },
+  "screenDraftActionDelete": "Delete",
+  "@screenDraftActionDelete": {
+    "description": "Concise Delete action button label."
+  },
+  "screenDraftActionPublish": "Publish",
+  "@screenDraftActionPublish": {
+    "description": "Concise Publish action button label."
+  },
+  "screenDraftActionCancel": "Cancel",
+  "@screenDraftActionCancel": {
+    "description": "Concise Cancel action button label."
+  },
+  "screenDraftActionNext": "Next",
+  "@screenDraftActionNext": {
+    "description": "Concise Next action button label."
+  },
+  "screenDraftActionPrevious": "Previous",
+  "@screenDraftActionPrevious": {
+    "description": "Concise Previous action button label."
+  },
+  "screenDraftDetailsLocalStatus": "● Saved Locally · Version {version}",
+  "@screenDraftDetailsLocalStatus": {
+    "description": "Status card heading for local draft.",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsLocalSubtitle": "Last saved: {time} · Not published to market yet",
+  "@screenDraftDetailsLocalSubtitle": {
+    "description": "Status card subtitle for local draft.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsOfficialStatus": "Official Draft · Version {version}",
+  "@screenDraftDetailsOfficialStatus": {
+    "description": "Status card heading for official draft.",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsOfficialSubtitle": "Last saved: {time}",
+  "@screenDraftDetailsOfficialSubtitle": {
+    "description": "Status card subtitle for official draft.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsPendingBanner": "There are unsaved local edits not synced to the server",
+  "@screenDraftDetailsPendingBanner": {
+    "description": "Amber banner when official draft has unsent local changes."
+  },
+  "screenDraftDetailsDisabledCategoryBanner": "This category has been disabled by administration; please select an alternative category before publishing",
+  "@screenDraftDetailsDisabledCategoryBanner": {
+    "description": "Amber warning when draft cargo category is disabled."
+  },
+  "screenEditDraftSavedLocallyStatus": "● Saved Locally",
+  "@screenEditDraftSavedLocallyStatus": {
+    "description": "Auto-save indicator when changes are saved locally."
+  },
+  "screenEditDraftUnsavedChangesStatus": "Unsaved changes",
+  "@screenEditDraftUnsavedChangesStatus": {
+    "description": "Auto-save indicator when there are unsaved changes."
+  },
+  "screenDraftDetailsCargoTitle": "Cargo Details",
+  "@screenDraftDetailsCargoTitle": {
+    "description": "Summary card 1 title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsCargoEmpty": "Cargo details have not been entered yet",
+  "@screenDraftDetailsCargoEmpty": {
+    "description": "Placeholder when cargo details are empty in draft details."
+  },
+  "screenDraftDetailsCategoryLine": "Category: {category}",
+  "@screenDraftDetailsCategoryLine": {
+    "description": "Category line on DraftDetailsScreen.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsItemsSummaryLine": "Quantity: {items}",
+  "@screenDraftDetailsItemsSummaryLine": {
+    "description": "Items summary line on DraftDetailsScreen.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsTotalWeightLine": "Total Weight: {weight}",
+  "@screenDraftDetailsTotalWeightLine": {
+    "description": "Weight line on DraftDetailsScreen.",
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsDeclaredValueLine": "Declared Value: {value}",
+  "@screenDraftDetailsDeclaredValueLine": {
+    "description": "Declared cargo value line on DraftDetailsScreen.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsRouteTitle": "Route & Contacts",
+  "@screenDraftDetailsRouteTitle": {
+    "description": "Summary card 2 title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsOriginLabel": "Loading Location: {location}",
+  "@screenDraftDetailsOriginLabel": {
+    "description": "Origin address line on DraftDetailsScreen.",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsDestLabel": "Unloading Location: {location}",
+  "@screenDraftDetailsDestLabel": {
+    "description": "Destination address line on DraftDetailsScreen.",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsApproxDistance": "Estimated Distance: {km} km",
+  "@screenDraftDetailsApproxDistance": {
+    "description": "Distance summary line on DraftDetailsScreen.",
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsOpsTitle": "Operations & Pricing",
+  "@screenDraftDetailsOpsTitle": {
+    "description": "Summary card 3 title on DraftDetailsScreen."
+  },
+  "screenDraftDetailsLoadingScheduleLine": "Loading Date: {date}",
+  "@screenDraftDetailsLoadingScheduleLine": {
+    "description": "Loading schedule line on DraftDetailsScreen.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsPricingSummaryLine": "Pricing: {mode} · {currency}",
+  "@screenDraftDetailsPricingSummaryLine": {
+    "description": "Pricing and currency line on DraftDetailsScreen.",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "screenDraftDetailsAttachmentsTitle": "Attachments ({count})",
+  "@screenDraftDetailsAttachmentsTitle": {
+    "description": "Summary card 4 title on DraftDetailsScreen.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenDraftDetailsAttachmentsEmpty": "No attachments",
+  "@screenDraftDetailsAttachmentsEmpty": {
+    "description": "Placeholder when draft has zero attachments."
+  },
+  "screenDraftDetailsPublishReadyToast": "Draft is ready for publishing",
+  "@screenDraftDetailsPublishReadyToast": {
+    "description": "Feedback when draft passes publish readiness validation."
+  },
+  "screenDraftDetailsPublishIncompleteError": "Please complete required fields via Edit before publishing",
+  "@screenDraftDetailsPublishIncompleteError": {
+    "description": "Feedback when trying to publish an incomplete draft."
+  },
+  "screenDraftDetailsNotFoundTitle": "Draft not found",
+  "@screenDraftDetailsNotFoundTitle": {
+    "description": "Title when requested draft could not be located."
+  },
+  "screenDraftDeleteSheetTitle": "Delete Draft",
+  "@screenDraftDeleteSheetTitle": {
+    "description": "Title of delete confirmation bottom sheet."
+  },
+  "screenDraftDeleteSheetBody": "Are you sure you want to permanently delete this draft? This action cannot be undone.",
+  "@screenDraftDeleteSheetBody": {
+    "description": "Body warning of delete confirmation bottom sheet."
+  },
+  "screenDraftConflictSheetTitle": "Draft Revision Conflict",
+  "@screenDraftConflictSheetTitle": {
+    "description": "Title of version conflict bottom sheet."
+  },
+  "screenDraftConflictSheetBody": "This draft was updated on the server from another session. Choose whether to update your copy or keep your edits.",
+  "@screenDraftConflictSheetBody": {
+    "description": "Body of version conflict bottom sheet."
+  },
+  "screenDraftConflictRefreshBtn": "Update Copy",
+  "@screenDraftConflictRefreshBtn": {
+    "description": "Button to update draft with latest server version."
+  },
+  "screenDraftConflictKeepMineBtn": "Keep My Edits",
+  "@screenDraftConflictKeepMineBtn": {
+    "description": "Button to keep local edits and force save."
+  },
+  "screenDraftConflictUpdatedToast": "Draft updated to latest server copy",
+  "@screenDraftConflictUpdatedToast": {
+    "description": "Toast after refreshing draft from server copy."
+  },
+  "screenCreateShipmentTitle": "New Shipment Request",
+  "@screenCreateShipmentTitle": {
+    "description": "AppBar title on CreateShipmentScreen."
+  },
+  "screenCreateShipmentPreviewTitle": "Draft Preview",
+  "@screenCreateShipmentPreviewTitle": {
+    "description": "AppBar title when viewing official draft in read-only mode."
+  },
+  "screenCreateShipmentEditDraftBtn": "Edit Draft",
+  "@screenCreateShipmentEditDraftBtn": {
+    "description": "Action button to switch from read-only preview to edit mode."
+  },
+  "screenCreateShipmentReadOnlyBanner": "Read-only preview mode",
+  "@screenCreateShipmentReadOnlyBanner": {
+    "description": "Status strip label when draft is opened in read-only preview mode."
+  },
+  "screenCreateShipmentSaveDraftBtn": "Save as Draft",
+  "@screenCreateShipmentSaveDraftBtn": {
+    "description": "Top AppBar Save as Draft action button."
+  },
+  "screenCreateShipmentSavedLocally": "Saved locally",
+  "@screenCreateShipmentSavedLocally": {
+    "description": "Auto-save status strip text when saved locally."
+  },
+  "screenCreateShipmentSavingLocally": "Saving locally...",
+  "@screenCreateShipmentSavingLocally": {
+    "description": "Auto-save status strip text while saving."
+  },
+  "screenCreateShipmentDraftSavedToast": "Draft saved successfully",
+  "@screenCreateShipmentDraftSavedToast": {
+    "description": "Feedback after saving draft."
+  },
+  "screenCreateShipmentStepCargo": "1. Cargo",
+  "@screenCreateShipmentStepCargo": {
+    "description": "Step 1 tab label."
+  },
+  "screenCreateShipmentStepLocations": "2. Locations",
+  "@screenCreateShipmentStepLocations": {
+    "description": "Step 2 tab label."
+  },
+  "screenCreateShipmentStepOperations": "3. Operations",
+  "@screenCreateShipmentStepOperations": {
+    "description": "Step 3 tab label."
+  },
+  "screenCreateShipmentStepAttachments": "4. Attachments",
+  "@screenCreateShipmentStepAttachments": {
+    "description": "Step 4 tab label."
+  },
+  "screenCreateShipmentPrevBtn": "Previous",
+  "@screenCreateShipmentPrevBtn": {
+    "description": "Bottom bar Previous button."
+  },
+  "screenCreateShipmentCancelBtn": "Cancel",
+  "@screenCreateShipmentCancelBtn": {
+    "description": "Bottom bar Cancel button on Step 1."
+  },
+  "screenCreateShipmentNextLocationsBtn": "Next: Locations",
+  "@screenCreateShipmentNextLocationsBtn": {
+    "description": "Bottom bar Next button on Step 1."
+  },
+  "screenCreateShipmentNextOperationsBtn": "Continue to Operations",
+  "@screenCreateShipmentNextOperationsBtn": {
+    "description": "Bottom bar Next button on Step 2."
+  },
+  "screenCreateShipmentNextAttachmentsBtn": "Next: Attachments",
+  "@screenCreateShipmentNextAttachmentsBtn": {
+    "description": "Bottom bar Next button on Step 3."
+  },
+  "screenCreateShipmentSaveReviewBtn": "Save & Review Shipment",
+  "@screenCreateShipmentSaveReviewBtn": {
+    "description": "Bottom bar final Save & Review button on Step 4."
+  },
+  "screenCreateShipmentReadySuccess": "Shipment saved and ready for review",
+  "@screenCreateShipmentReadySuccess": {
+    "description": "Confirmation snackbar when all steps validate."
+  },
+  "screenCreateShipmentCargoCategoryTitle": "Cargo Category",
+  "@screenCreateShipmentCargoCategoryTitle": {
+    "description": "Step 1 category card title."
+  },
+  "screenCreateShipmentCategoryFood": "Food & Beverages",
+  "@screenCreateShipmentCategoryFood": {
+    "description": "Cargo category option."
+  },
+  "screenCreateShipmentCategoryConstruction": "Construction Materials",
+  "@screenCreateShipmentCategoryConstruction": {
+    "description": "Cargo category option."
+  },
+  "screenCreateShipmentCategoryCommercial": "General Commercial Goods",
+  "@screenCreateShipmentCategoryCommercial": {
+    "description": "Cargo category option."
+  },
+  "screenCreateShipmentCategoryEquipment": "Equipment & Machinery",
+  "@screenCreateShipmentCategoryEquipment": {
+    "description": "Cargo category option."
+  },
+  "screenCreateShipmentCategoryOther": "Other",
+  "@screenCreateShipmentCategoryOther": {
+    "description": "Cargo category option."
+  },
+  "screenCreateShipmentCargoDetailsTitle": "Cargo Details & Items",
+  "@screenCreateShipmentCargoDetailsTitle": {
+    "description": "Step 1 cargo details card title."
+  },
+  "screenCreateShipmentDescriptionLabel": "Description",
+  "@screenCreateShipmentDescriptionLabel": {
+    "description": "Cargo description input label."
+  },
+  "screenCreateShipmentDescriptionHint": "e.g., Bottled water and packaged juices on pallets",
+  "@screenCreateShipmentDescriptionHint": {
+    "description": "Cargo description input hint."
+  },
+  "screenCreateShipmentAddItemBtn": "+ Add Another Item",
+  "@screenCreateShipmentAddItemBtn": {
+    "description": "Button to add a cargo item."
+  },
+  "screenCreateShipmentItemSheetTitle": "Add Cargo Item",
+  "@screenCreateShipmentItemSheetTitle": {
+    "description": "Modal title to add item."
+  },
+  "screenCreateShipmentItemEditSheetTitle": "Edit Cargo Item",
+  "@screenCreateShipmentItemEditSheetTitle": {
+    "description": "Modal title to edit item."
+  },
+  "screenCreateShipmentItemNameLabel": "Item Name",
+  "@screenCreateShipmentItemNameLabel": {
+    "description": "Item name field label."
+  },
+  "screenCreateShipmentItemNameHint": "e.g., Bottled water (cases)",
+  "@screenCreateShipmentItemNameHint": {
+    "description": "Item name field hint."
+  },
+  "screenCreateShipmentItemQtyLabel": "Quantity",
+  "@screenCreateShipmentItemQtyLabel": {
+    "description": "Item quantity field label."
+  },
+  "screenCreateShipmentItemUnitLabel": "Quantity Unit",
+  "@screenCreateShipmentItemUnitLabel": {
+    "description": "Item unit selector label."
+  },
+  "screenCreateShipmentItemSaveBtn": "Save Item",
+  "@screenCreateShipmentItemSaveBtn": {
+    "description": "Save cargo item button."
+  },
+  "screenCreateShipmentUnitCarton": "Carton",
+  "@screenCreateShipmentUnitCarton": {
+    "description": "Carton quantity unit."
+  },
+  "screenCreateShipmentUnitPallet": "Pallet",
+  "@screenCreateShipmentUnitPallet": {
+    "description": "Pallet quantity unit."
+  },
+  "screenCreateShipmentUnitBag": "Bag",
+  "@screenCreateShipmentUnitBag": {
+    "description": "Bag quantity unit."
+  },
+  "screenCreateShipmentUnitBarrel": "Barrel",
+  "@screenCreateShipmentUnitBarrel": {
+    "description": "Barrel quantity unit."
+  },
+  "screenCreateShipmentUnitPiece": "Piece",
+  "@screenCreateShipmentUnitPiece": {
+    "description": "Piece quantity unit."
+  },
+  "screenCreateShipmentUnitOther": "Other",
+  "@screenCreateShipmentUnitOther": {
+    "description": "Other quantity unit."
+  },
+  "screenCreateShipmentTotalWeightTitle": "Total Weight & Mode",
+  "@screenCreateShipmentTotalWeightTitle": {
+    "description": "Step 1 weight card title."
+  },
+  "screenCreateShipmentWeightLabel": "Weight",
+  "@screenCreateShipmentWeightLabel": {
+    "description": "Total weight field label."
+  },
+  "screenCreateShipmentWeightHint": "18.5",
+  "@screenCreateShipmentWeightHint": {
+    "description": "Total weight field hint."
+  },
+  "screenCreateShipmentWeightUnitTon": "Ton",
+  "@screenCreateShipmentWeightUnitTon": {
+    "description": "Weight unit Ton."
+  },
+  "screenCreateShipmentWeightUnitKg": "Kg",
+  "@screenCreateShipmentWeightUnitKg": {
+    "description": "Weight unit Kg."
+  },
+  "screenCreateShipmentWeightEstimated": "Estimated Weight",
+  "@screenCreateShipmentWeightEstimated": {
+    "description": "Estimated weight toggle pill."
+  },
+  "screenCreateShipmentWeightExact": "Exact Weight (Scale)",
+  "@screenCreateShipmentWeightExact": {
+    "description": "Exact weight toggle pill."
+  },
+  "screenCreateShipmentLocationSearchHint": "Search city, governorate, or area...",
+  "@screenCreateShipmentLocationSearchHint": {
+    "description": "Location search bar placeholder."
+  },
+  "screenCreateShipmentAssignOriginChip": "Set as Loading Point",
+  "@screenCreateShipmentAssignOriginChip": {
+    "description": "Toggle chip to assign quick city to origin."
+  },
+  "screenCreateShipmentAssignDestChip": "Set as Unloading Point",
+  "@screenCreateShipmentAssignDestChip": {
+    "description": "Toggle chip to assign quick city to destination."
+  },
+  "screenCreateShipmentMapDistance": "Distance: ~{km} km",
+  "@screenCreateShipmentMapDistance": {
+    "description": "Distance badge on interactive map.",
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "screenCreateShipmentLocateMeBtn": "Use Current Location",
+  "@screenCreateShipmentLocateMeBtn": {
+    "description": "Floating map button to use current location."
+  },
+  "screenCreateShipmentLocateMeToast": "Loading point updated to your current location",
+  "@screenCreateShipmentLocateMeToast": {
+    "description": "Toast when tapping locate me."
+  },
+  "screenCreateShipmentOriginTitle": "Loading Location (Origin)",
+  "@screenCreateShipmentOriginTitle": {
+    "description": "Origin location card title."
+  },
+  "screenCreateShipmentDestTitle": "Unloading Location (Destination)",
+  "@screenCreateShipmentDestTitle": {
+    "description": "Destination location card title."
+  },
+  "screenCreateShipmentAddressPlaceholder": "Tap to set detailed address and contact",
+  "@screenCreateShipmentAddressPlaceholder": {
+    "description": "Placeholder on empty location card."
+  },
+  "screenCreateShipmentContactLabel": "Contact: {name} · {phone}",
+  "@screenCreateShipmentContactLabel": {
+    "description": "Contact summary line inside location card.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "screenCreateShipmentAddStopBtn": "+ Add Extra Stop",
+  "@screenCreateShipmentAddStopBtn": {
+    "description": "Button to add intermediate stop."
+  },
+  "screenCreateShipmentExtraStopTitle": "Extra Stop #{index}",
+  "@screenCreateShipmentExtraStopTitle": {
+    "description": "Title of extra stop card.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "screenCreateShipmentEditLocationTitle": "Edit Location Details",
+  "@screenCreateShipmentEditLocationTitle": {
+    "description": "Bottom sheet title for editing a stop."
+  },
+  "screenCreateShipmentCityLabel": "City",
+  "@screenCreateShipmentCityLabel": {
+    "description": "City selector label in location sheet."
+  },
+  "screenCreateShipmentAddressLabel": "Detailed Address & Landmark",
+  "@screenCreateShipmentAddressLabel": {
+    "description": "Address field label in location sheet."
+  },
+  "screenCreateShipmentContactNameLabel": "Contact Person Name",
+  "@screenCreateShipmentContactNameLabel": {
+    "description": "Contact name field label."
+  },
+  "screenCreateShipmentContactPhoneLabel": "Mobile Number",
+  "@screenCreateShipmentContactPhoneLabel": {
+    "description": "Contact phone field label."
+  },
+  "screenCreateShipmentSaveLocationBtn": "Save Location",
+  "@screenCreateShipmentSaveLocationBtn": {
+    "description": "Save button inside location sheet."
+  },
+  "screenCreateShipmentTruckSpecsTitle": "Required Truck Specifications",
+  "@screenCreateShipmentTruckSpecsTitle": {
+    "description": "Step 3 truck specs card title."
+  },
+  "screenCreateShipmentTruckTypeLabel": "Truck Type",
+  "@screenCreateShipmentTruckTypeLabel": {
+    "description": "Truck type dropdown label."
+  },
+  "screenCreateShipmentTruckPickup": "Utility Truck (Light)",
+  "@screenCreateShipmentTruckPickup": {
+    "description": "Light utility truck option."
+  },
+  "screenCreateShipmentTruckDyna": "Light Truck (Dyna)",
+  "@screenCreateShipmentTruckDyna": {
+    "description": "Dyna truck option."
+  },
+  "screenCreateShipmentTruckMedium": "Medium Truck (Lorry)",
+  "@screenCreateShipmentTruckMedium": {
+    "description": "Medium lorry truck option."
+  },
+  "screenCreateShipmentTruckHeavy": "Heavy Truck",
+  "@screenCreateShipmentTruckHeavy": {
+    "description": "Heavy six-wheel truck option."
+  },
+  "screenCreateShipmentTruckTrailer": "Tractor Trailer",
+  "@screenCreateShipmentTruckTrailer": {
+    "description": "Tractor trailer option."
+  },
+  "screenCreateShipmentTruckOther": "Other",
+  "@screenCreateShipmentTruckOther": {
+    "description": "Other truck option."
+  },
+  "screenCreateShipmentTrailerTypeLabel": "Trailer / Body Type",
+  "@screenCreateShipmentTrailerTypeLabel": {
+    "description": "Conditional trailer dropdown label."
+  },
+  "screenCreateShipmentBodyTypeLabel": "Matching Body Type",
+  "@screenCreateShipmentBodyTypeLabel": {
+    "description": "Conditional body dropdown label."
+  },
+  "screenCreateShipmentCustomVehicleLabel": "Custom Vehicle Description",
+  "@screenCreateShipmentCustomVehicleLabel": {
+    "description": "Custom vehicle text input label."
+  },
+  "screenCreateShipmentCustomVehicleHint": "Describe the required vehicle...",
+  "@screenCreateShipmentCustomVehicleHint": {
+    "description": "Custom vehicle text input hint."
+  },
+  "screenCreateShipmentBodyFlatbed": "13.6m Open Flatbed",
+  "@screenCreateShipmentBodyFlatbed": {
+    "description": "Trailer body option."
+  },
+  "screenCreateShipmentBodyReefer": "Refrigerated (Reefer)",
+  "@screenCreateShipmentBodyReefer": {
+    "description": "Trailer body option."
+  },
+  "screenCreateShipmentBodyCurtain": "Curtain Sider",
+  "@screenCreateShipmentBodyCurtain": {
+    "description": "Trailer body option."
+  },
+  "screenCreateShipmentBodyTipper": "Tipper / Dump",
+  "@screenCreateShipmentBodyTipper": {
+    "description": "Trailer body option."
+  },
+  "screenCreateShipmentBodyTanker": "Tanker",
+  "@screenCreateShipmentBodyTanker": {
+    "description": "Trailer body option."
+  },
+  "screenCreateShipmentBodyLowbed": "Lowbed",
+  "@screenCreateShipmentBodyLowbed": {
+    "description": "Trailer body option."
+  },
+  "screenCreateShipmentBodyClosedBox": "Closed Box",
+  "@screenCreateShipmentBodyClosedBox": {
+    "description": "Body option."
+  },
+  "screenCreateShipmentBodyOpenBox": "Open Box",
+  "@screenCreateShipmentBodyOpenBox": {
+    "description": "Body option."
+  },
+  "screenCreateShipmentBodyRefrigerated": "Refrigerated",
+  "@screenCreateShipmentBodyRefrigerated": {
+    "description": "Body option."
+  },
+  "screenCreateShipmentAllowAltVehicle": "Allow carriers to propose an alternative vehicle",
+  "@screenCreateShipmentAllowAltVehicle": {
+    "description": "Alternative vehicle checkbox label."
+  },
+  "screenCreateShipmentScheduleTitle": "Schedule & Delivery",
+  "@screenCreateShipmentScheduleTitle": {
+    "description": "Step 3 schedule card title."
+  },
+  "screenCreateShipmentLoadingDateLabel": "Loading Date & Time",
+  "@screenCreateShipmentLoadingDateLabel": {
+    "description": "Loading date/time field label."
+  },
+  "screenCreateShipmentDeliveryDateLabel": "Delivery Deadline",
+  "@screenCreateShipmentDeliveryDateLabel": {
+    "description": "Delivery deadline field label."
+  },
+  "screenCreateShipmentPricingTitle": "Pricing Mode & Currency",
+  "@screenCreateShipmentPricingTitle": {
+    "description": "Step 3 pricing card title."
+  },
+  "screenCreateShipmentCurrencyLabel": "Currency",
+  "@screenCreateShipmentCurrencyLabel": {
+    "description": "Currency dropdown label."
+  },
+  "screenCreateShipmentCurrencyYer": "Yemeni Rial (YER)",
+  "@screenCreateShipmentCurrencyYer": {
+    "description": "YER currency option."
+  },
+  "screenCreateShipmentCurrencySar": "Saudi Riyal (SAR)",
+  "@screenCreateShipmentCurrencySar": {
+    "description": "SAR currency option."
+  },
+  "screenCreateShipmentCurrencyUsd": "US Dollar (USD)",
+  "@screenCreateShipmentCurrencyUsd": {
+    "description": "USD currency option."
+  },
+  "screenCreateShipmentPricingModeLabel": "Pricing Mode",
+  "@screenCreateShipmentPricingModeLabel": {
+    "description": "Pricing mode dropdown label."
+  },
+  "screenCreateShipmentPricingOpenBidding": "Open Bidding Marketplace",
+  "@screenCreateShipmentPricingOpenBidding": {
+    "description": "Open bidding option."
+  },
+  "screenCreateShipmentPricingFixedPrice": "Fixed Price",
+  "@screenCreateShipmentPricingFixedPrice": {
+    "description": "Fixed price option."
+  },
+  "screenCreateShipmentDeclaredValueLabel": "Declared Cargo Value (Optional)",
+  "@screenCreateShipmentDeclaredValueLabel": {
+    "description": "Declared cargo value input label."
+  },
+  "screenCreateShipmentDeclaredValueHint": "Enter estimated value",
+  "@screenCreateShipmentDeclaredValueHint": {
+    "description": "Declared cargo value input hint."
+  },
+  "screenCreateShipmentVerifyBannerText": "Publishing to the marketplace requires completing account verification",
+  "@screenCreateShipmentVerifyBannerText": {
+    "description": "Non-blocking verification banner message in Step 4."
+  },
+  "screenCreateShipmentVerifyNowBtn": "Verify Now",
+  "@screenCreateShipmentVerifyNowBtn": {
+    "description": "Verify Now action button in Step 4 banner."
+  },
+  "screenCreateShipmentPhotosTitle": "Cargo Photos - Required",
+  "@screenCreateShipmentPhotosTitle": {
+    "description": "Step 4 cargo photos card title."
+  },
+  "screenCreateShipmentPhotosHint": "Up to 4 photos · JPG, PNG formats up to 5 MB",
+  "@screenCreateShipmentPhotosHint": {
+    "description": "Step 4 photo constraints helper."
+  },
+  "screenCreateShipmentAddPhotoBtn": "Add Photo",
+  "@screenCreateShipmentAddPhotoBtn": {
+    "description": "Dashed tile button to add photo."
+  },
+  "screenCreateShipmentPhotoSampleName": "Cargo Photo #{index}",
+  "@screenCreateShipmentPhotoSampleName": {
+    "description": "Photo thumbnail label.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "screenCreateShipmentDocsTitle": "Supporting Documents - Optional",
+  "@screenCreateShipmentDocsTitle": {
+    "description": "Step 4 documents card title."
+  },
+  "screenCreateShipmentDocsDropzoneTitle": "Attach document (manifest, invoice, loading permit...)",
+  "@screenCreateShipmentDocsDropzoneTitle": {
+    "description": "Dropzone title."
+  },
+  "screenCreateShipmentDocsHint": "PDF, JPG formats up to 10 MB",
+  "@screenCreateShipmentDocsHint": {
+    "description": "Supporting documents constraints helper."
+  },
+  "screenCreateShipmentDocSampleName": "Shipment_Manifest_{index}.pdf",
+  "@screenCreateShipmentDocSampleName": {
+    "description": "Attached document sample filename.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "screenCreateShipmentReadinessTitle": "Readiness Summary",
+  "@screenCreateShipmentReadinessTitle": {
+    "description": "Readiness checklist card title."
+  },
+  "screenCreateShipmentReadinessCargoOk": "Cargo details completed",
+  "@screenCreateShipmentReadinessCargoOk": {
+    "description": "Checklist row when cargo step is complete."
+  },
+  "screenCreateShipmentReadinessCargoPending": "Cargo details not completed yet",
+  "@screenCreateShipmentReadinessCargoPending": {
+    "description": "Checklist row when cargo step is incomplete."
+  },
+  "screenCreateShipmentReadinessRouteOk": "Loading & unloading route selected",
+  "@screenCreateShipmentReadinessRouteOk": {
+    "description": "Checklist row when route step is complete."
+  },
+  "screenCreateShipmentReadinessRoutePending": "Route stops not completed yet",
+  "@screenCreateShipmentReadinessRoutePending": {
+    "description": "Checklist row when route step is incomplete."
+  },
+  "screenCreateShipmentReadinessTruckOk": "Truck specifications completed",
+  "@screenCreateShipmentReadinessTruckOk": {
+    "description": "Checklist row when operations step is complete."
+  },
+  "screenCreateShipmentReadinessTruckPending": "Truck specifications not completed yet",
+  "@screenCreateShipmentReadinessTruckPending": {
+    "description": "Checklist row when operations step is incomplete."
+  },
+  "errorCreateShipmentSelectCategory": "Please select a cargo category",
+  "@errorCreateShipmentSelectCategory": {
+    "description": "Sequential validation error for cargo category."
+  },
+  "errorCreateShipmentCargoDetails": "Please enter a cargo description or add at least one item",
+  "@errorCreateShipmentCargoDetails": {
+    "description": "Sequential validation error for cargo description/items."
+  },
+  "errorCreateShipmentWeight": "Please enter a valid total weight greater than zero",
+  "@errorCreateShipmentWeight": {
+    "description": "Sequential validation error for total weight."
+  },
+  "errorCreateShipmentOriginStop": "Please select the loading location",
+  "@errorCreateShipmentOriginStop": {
+    "description": "Sequential validation error for origin stop."
+  },
+  "errorCreateShipmentDestStop": "Please select the unloading location",
+  "@errorCreateShipmentDestStop": {
+    "description": "Sequential validation error for destination stop."
+  },
+  "errorCreateShipmentTruckType": "Please select the required truck type",
+  "@errorCreateShipmentTruckType": {
+    "description": "Sequential validation error for truck type."
+  },
+  "errorCreateShipmentTrailerOrBody": "Please select the matching trailer or body type",
+  "@errorCreateShipmentTrailerOrBody": {
+    "description": "Sequential validation error for trailer/body type."
+  },
+  "errorCreateShipmentCustomVehicle": "Please describe the custom vehicle",
+  "@errorCreateShipmentCustomVehicle": {
+    "description": "Sequential validation error for custom vehicle description."
+  },
+  "errorCreateShipmentLoadingDate": "Please choose the loading date and time",
+  "@errorCreateShipmentLoadingDate": {
+    "description": "Sequential validation error for loading date."
+  },
+  "errorCreateShipmentDeliveryDate": "Please choose the delivery deadline",
+  "@errorCreateShipmentDeliveryDate": {
+    "description": "Sequential validation error for delivery deadline."
+  },
+  "errorCreateShipmentPhotos": "Please attach at least one cargo photo",
+  "@errorCreateShipmentPhotos": {
+    "description": "Sequential validation error for cargo photos."
   }
 }

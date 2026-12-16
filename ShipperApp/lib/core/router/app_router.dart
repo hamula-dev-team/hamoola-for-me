@@ -12,6 +12,10 @@ import 'package:shipper_app/features/auth/presentation/screens/register_screen.d
 import 'package:shipper_app/features/auth/presentation/screens/set_password_screen.dart';
 import 'package:shipper_app/features/home/presentation/screens/home_shell_screen.dart';
 import 'package:shipper_app/features/home/presentation/screens/verify_identity_placeholder_screen.dart';
+import 'package:shipper_app/features/shipments/presentation/screens/create_shipment_screen.dart';
+import 'package:shipper_app/features/shipments/presentation/screens/draft_details_screen.dart';
+import 'package:shipper_app/features/shipments/presentation/screens/edit_draft_screen.dart';
+import 'package:shipper_app/features/shipments/presentation/screens/shipment_drafts_screen.dart';
 
 /// Creates the application GoRouter instance.
 GoRouter createAppRouter(
@@ -90,6 +94,31 @@ GoRouter createAppRouter(
       GoRoute(
         path: '/verify-identity',
         builder: (context, state) => const VerifyIdentityPlaceholderScreen(),
+      ),
+      GoRoute(
+        path: '/shipments/drafts',
+        builder: (context, state) => const ShipmentDraftsScreen(),
+      ),
+      GoRoute(
+        path: '/shipments/draft-details',
+        builder: (context, state) => DraftDetailsScreen(
+          draftId: state.uri.queryParameters['draftId'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/shipments/edit',
+        builder: (context, state) => EditDraftScreen(
+          sessionController: sessionController,
+          draftId: state.uri.queryParameters['draftId'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/shipments/create',
+        builder: (context, state) => CreateShipmentScreen(
+          sessionController: sessionController,
+          draftId: state.uri.queryParameters['draftId'],
+          initialReadOnly: state.uri.queryParameters['readOnly'] == 'true',
+        ),
       ),
       GoRoute(
         path: '/password-reset',
