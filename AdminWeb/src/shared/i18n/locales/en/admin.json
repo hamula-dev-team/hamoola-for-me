@@ -11,7 +11,10 @@
     "staff": "Departments & Staff",
     "roles": "Roles & Permissions",
     "auditLogs": "Audit Logs",
+    "systemSettings": "System Settings",
     "signOut": "Sign Out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "previewRole": "Preview Staff Role",
     "effectivePermsCount": "{{count}} active permissions"
   },
@@ -266,25 +269,25 @@
     "toggleCompat": "Toggle Active"
   },
   "staff": {
-    "title": "The 6 Departments & Admin Staff",
-    "subtitle": "Assign staff across the 6 departments, configure roles and direct permissions, and control status & passwords",
-    "addStaffBtn": "Add New Staff",
-    "allDepartments": "All 6 Departments",
-    "protectedBadge": "Protected Root Account",
-    "editAccessBtn": "Edit Dept & Permissions",
-    "resetPassBtn": "Reset Password",
-    "suspendBtn": "Suspend Staff",
-    "activateBtn": "Activate Staff",
-    "passwordResetDone": "Password updated by Executive Management and recorded in audit logs.",
-    "createModalTitle": "Create Administrative Staff",
-    "fullNameLabel": "Full Name (Arabic)",
-    "emailLabel": "Corporate Email",
-    "jobTitleLabel": "Job Title",
-    "departmentLabel": "Department",
-    "rolesLabel": "Assigned Roles",
-    "directPermsLabel": "Additional Direct Permissions",
-    "autoImpliedNote": "Cross-department AUTO_IMPLIED dependencies are granted automatically by the database trigger.",
-    "saveBtn": "Save"
+    "breadcrumb": "Administration / Departments & Staff",
+    "title": "Departments & Staff",
+    "subtitle": "Six approved organizational departments and verified administrative staff directory.",
+    "registeredCount": "{{count}} registered staff",
+    "allDepartments": "All Departments",
+    "searchPlaceholder": "Search by name, employee code, or email...",
+    "searchLabel": "Search staff directory",
+    "protectedBadge": "Protected",
+    "statuses": {
+      "ALL": "All",
+      "ACTIVE": "Active",
+      "ON_LEAVE": "On Leave",
+      "SUSPENDED": "Suspended",
+      "TERMINATED": "Terminated"
+    },
+    "emptyDepartment": "No staff members are currently registered in this department.",
+    "emptySearch": "No staff records match your current search or status filter.",
+    "showAllDepartments": "Show All Departments",
+    "backendPendingNotice": "Currently showing the active verified session staff member; staff creation, role assignment, and status lifecycle actions activate once Staff API endpoints are connected."
   },
   "roles": {
     "title": "System Roles & Permission Matrix",
@@ -303,5 +306,79 @@
     "targetCol": "Schema / Table",
     "reasonCol": "Reason / Metadata",
     "timeCol": "Timestamp"
+  },
+  "systemSettings": {
+    "breadcrumb": "Administration / System Settings",
+    "title": "System Settings & Operational Policies",
+    "subtitle": "Manage verification, messaging, and security policies with audit tracking.",
+    "categoriesNavLabel": "System Settings Categories",
+    "emptyTitle": "No settings available",
+    "emptySubtitle": "No system settings were found in the database.",
+    "saveSuccessBanner": "Saved and audited {{count}} setting change(s) successfully.",
+    "badges": {
+      "manageEnabled": "Edit Permission Active",
+      "viewOnly": "Read-Only View",
+      "modified": "Modified",
+      "protected": "Protected"
+    },
+    "categories": {
+      "IDENTITY_OTP": "OTP & SMS Templates",
+      "SMS_GATEWAY": "SMS Gateway Server",
+      "IDENTITY_AUTH": "Customer Auth Security",
+      "ADMIN_AUTH": "Admin Staff Security"
+    },
+    "providers": {
+      "androidSmsGateway": "Android SMS Gateway",
+      "devPreview": "Local Development Preview"
+    },
+    "boolean": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "hints": {
+      "allowedRange": "Range",
+      "requiredPlaceholder": "Required token",
+      "defaultValue": "Default"
+    },
+    "templateTokens": {
+      "title": "Available variables",
+      "code": "Verification Code (required)",
+      "brand": "Brand Name",
+      "minutes": "Minutes",
+      "seconds": "Seconds",
+      "previewLabel": "Message preview"
+    },
+    "actions": {
+      "refresh": "Refresh Live Data",
+      "retry": "Retry",
+      "restoreDefault": "Restore Default",
+      "discardAll": "Discard Changes",
+      "reviewAndSave": "Review & Save Changes",
+      "dismiss": "Dismiss"
+    },
+    "stickyBar": {
+      "unsavedChanges": "{{count}} unsaved modification(s)",
+      "auditHint": "An administrative reason will be required to record the change in audit logs."
+    },
+    "modal": {
+      "title": "Confirm & Audit System Changes",
+      "subtitle": "Review modified values before applying them to PostgreSQL and invalidating active runtime caches.",
+      "reasonLabel": "Administrative Audit Reason",
+      "reasonPlaceholder": "Write a clear reason for this change (saved in audit logs)...",
+      "cancel": "Cancel",
+      "confirm": "Confirm & Save Changes",
+      "saving": "Saving..."
+    },
+    "validation": {
+      "valueRequired": "This setting value cannot be empty.",
+      "invalidInteger": "Please enter a valid whole integer without decimals.",
+      "invalidDecimal": "Please enter a valid numeric value.",
+      "outOfRange": "Entered value must stay within the allowed range ({{min}} to {{max}}).",
+      "invalidBoolean": "Invalid boolean toggle state.",
+      "invalidProvider": "The selected delivery provider is unsupported.",
+      "templateMissingCode": "SMS template must include the [Verification Code] placeholder.",
+      "invalidUrl": "Please enter a valid HTTP or HTTPS URL for the SMS gateway.",
+      "reasonRequired": "Please enter an audit reason of at least 3 characters."
+    }
   }
 }

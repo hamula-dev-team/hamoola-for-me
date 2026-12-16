@@ -1,40 +1,27 @@
-import {
-  Building2,
-  CarFront,
-  ClipboardCheck,
-  FileSearch,
-  KeyRound,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Package,
-  Truck,
-  UserCheck,
-  Users,
-  X,
-} from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAdminStore } from '../admin/adminStore.ts';
 import type { PermissionCode } from '../admin/types.ts';
 import { AppIcon } from './icons/AppIcon.tsx';
+import type { AppIconName } from './icons/iconNames.ts';
 import { LanguageSwitcherPill } from './LanguageSwitcherPill.tsx';
 import { ThemeToggleIconButton } from './ThemeToggleIconButton.tsx';
 
 interface NavItemConfig {
   to: string;
   labelKey: string;
-  icon: ReactNode;
+  icon: AppIconName;
   anyPermission?: PermissionCode[];
 }
 
-export function AdminShellLayout({ children }: { children: ReactNode }) {
+export function AdminShellLayout({ children }: { children: React.ReactNode }) {
   const { t, i18n } = useTranslation(['admin', 'common']);
   const navigate = useNavigate();
   const {
     currentStaff,
     departments,
+    roles,
     effectivePermissions,
     hasPermission,
     signOut,
@@ -46,23 +33,27 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
   const currentDept = departments.find(
     (d) => d.code === currentStaff.departmentCode,
   );
+  const roleLabels = currentStaff.roles.map((code) => {
+    const matched = roles.find((r) => r.code === code);
+    return matched ? (isAr ? matched.nameAr : matched.nameEn) : code;
+  });
 
   const navItems: NavItemConfig[] = [
     {
       to: '/dashboard',
       labelKey: 'admin:nav.dashboard',
-      icon: <LayoutDashboard className="h-[18px] w-[18px]" />,
+      icon: 'dashboard',
     },
     {
       to: '/verification-queue',
       labelKey: 'admin:nav.verificationQueue',
-      icon: <ClipboardCheck className="h-[18px] w-[18px]" />,
+      icon: 'clipboardCheck',
       anyPermission: ['verification.requests.view'],
     },
     {
       to: '/shippers',
       labelKey: 'admin:nav.shippers',
-      icon: <Package className="h-[18px] w-[18px]" />,
+      icon: 'package',
       anyPermission: [
         'verification.entities.status_manage',
         'verification.requests.view',
@@ -71,7 +62,7 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
     {
       to: '/drivers',
       labelKey: 'admin:nav.drivers',
-      icon: <UserCheck className="h-[18px] w-[18px]" />,
+      icon: 'userCheck',
       anyPermission: [
         'verification.entities.status_manage',
         'verification.requests.view',
@@ -82,7 +73,7 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
     {
       to: '/partners',
       labelKey: 'admin:nav.partners',
-      icon: <Building2 className="h-[18px] w-[18px]" />,
+      icon: 'building',
       anyPermission: [
         'verification.entities.status_manage',
         'verification.requests.view',
@@ -92,7 +83,7 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
     {
       to: '/vehicles',
       labelKey: 'admin:nav.vehicles',
-      icon: <CarFront className="h-[18px] w-[18px]" />,
+      icon: 'car',
       anyPermission: [
         'verification.entities.status_manage',
         'verification.requests.view',
@@ -102,7 +93,7 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
     {
       to: '/fleet',
       labelKey: 'admin:nav.fleet',
-      icon: <Truck className="h-[18px] w-[18px]" />,
+      icon: 'truck',
       anyPermission: [
         'fleet.affiliations.view',
         'fleet.assignments.view',
@@ -112,20 +103,26 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
     {
       to: '/staff',
       labelKey: 'admin:nav.staff',
-      icon: <Users className="h-[18px] w-[18px]" />,
+      icon: 'users',
       anyPermission: ['administration.staff.view'],
     },
     {
       to: '/roles',
       labelKey: 'admin:nav.roles',
-      icon: <KeyRound className="h-[18px] w-[18px]" />,
+      icon: 'key',
       anyPermission: ['administration.roles.manage'],
     },
     {
       to: '/audit-logs',
       labelKey: 'admin:nav.auditLogs',
-      icon: <FileSearch className="h-[18px] w-[18px]" />,
+      icon: 'fileSearch',
       anyPermission: ['administration.audit_logs.view'],
+    },
+    {
+      to: '/system-settings',
+      labelKey: 'admin:nav.systemSettings',
+      icon: 'settings',
+      anyPermission: ['administration.settings.view'],
     },
   ];
 
@@ -135,40 +132,41 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
   );
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-5">
+    <div className="flex h-full flex-col p-4">
+      <div className="shrink-0 space-y-4">
         <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <AppIcon name="hamoulaLogo" size="lg" />
-            <div>
-              <div className="text-[16px] font-bold leading-tight text-[#0F172A]">
+            <div className="min-w-0">
+              <div className="truncate text-[16px] font-bold leading-tight text-[#0F172A]">
                 {t('common:brand.name')}
               </div>
-              <div className="text-[12px] font-medium text-[#64748B]">
+              <div className="truncate text-[12px] font-medium text-[#64748B]">
                 {t('common:brand.subtitle')}
               </div>
             </div>
           </div>
           <button
             type="button"
+            aria-label={t('admin:nav.closeMenu')}
             onClick={() => setMobileNavOpen(false)}
-            className="rounded-lg p-1.5 text-[#64748B] hover:bg-[#F1F5F9] lg:hidden"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] lg:hidden"
           >
-            <X className="h-5 w-5" />
+            <AppIcon name="x" size="md" />
           </button>
         </div>
 
         {/* Active Staff Summary Card */}
         <div className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-          <div className="text-[13px] font-bold text-[#0F172A]">
+          <div className="truncate text-[13px] font-bold text-[#0F172A]">
             {isAr ? currentStaff.fullNameAr : currentStaff.fullNameEn}
           </div>
-          <div className="mt-0.5 text-[12px] font-medium text-[#64748B]">
+          <div className="mt-0.5 truncate text-[12px] font-medium text-[#64748B]">
             {isAr ? currentDept?.nameAr : currentDept?.nameEn}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
-              {currentStaff.roles.join(', ')}
+              {roleLabels.join(' · ')}
             </span>
             <span className="text-[11.5px] font-semibold text-[#64748B]">
               {t('admin:nav.effectivePermsCount', {
@@ -177,48 +175,53 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
             </span>
           </div>
         </div>
-
-        <nav className="space-y-1">
-          {visibleNavItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={() => setMobileNavOpen(false)}
-              className={({ isActive }) =>
-                [
-                  'flex items-center gap-2.5 rounded-[12px] px-3 py-2.5 text-[13.5px] font-semibold transition-colors',
-                  isActive
-                    ? 'bg-[#4338CA] text-[#FFFFFF] shadow-sm'
-                    : 'text-[#0F172A] hover:bg-[#F1F5F9]',
-                ].join(' ')
-              }
-            >
-              {item.icon}
-              <span>{t(item.labelKey)}</span>
-            </NavLink>
-          ))}
-        </nav>
       </div>
 
-      <button
-        type="button"
-        onClick={() => {
-          signOut();
-          navigate('/login', { replace: true });
-        }}
-        className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[13.5px] font-bold text-[#DC2626] transition-colors hover:bg-[#FEE2E2]"
+      <nav
+        aria-label={t('common:brand.subtitle')}
+        className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pe-1"
       >
-        <LogOut className="h-4 w-4" />
-        <span>{t('admin:nav.signOut')}</span>
-      </button>
+        {visibleNavItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            onClick={() => setMobileNavOpen(false)}
+            className={({ isActive }) =>
+              [
+                'flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[12px] px-3 py-2 text-[13.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
+                isActive
+                  ? 'bg-[#4338CA] text-[#FFFFFF]'
+                  : 'text-[#0F172A] hover:bg-[#F1F5F9]',
+              ].join(' ')
+            }
+          >
+            <AppIcon name={item.icon} size="sm" />
+            <span className="truncate">{t(item.labelKey)}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="mt-3 shrink-0 border-t border-[#E2E8F0] pt-3">
+        <button
+          type="button"
+          onClick={() => {
+            signOut();
+            navigate('/login', { replace: true });
+          }}
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[13.5px] font-bold text-[#DC2626] transition-colors hover:bg-[#FEE2E2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DC2626]"
+        >
+          <AppIcon name="logOut" size="sm" />
+          <span>{t('admin:nav.signOut')}</span>
+        </button>
+      </div>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
       <div className="mx-auto flex min-h-screen max-w-[1440px]">
-        {/* Desktop Sidebar */}
-        <aside className="hidden w-72 shrink-0 border-e border-[#E2E8F0] bg-[#FFFFFF] lg:block">
+        {/* Desktop Sidebar (viewport-sticky so primary nav never scrolls away) */}
+        <aside className="hidden w-72 shrink-0 border-e border-[#E2E8F0] bg-[#FFFFFF] lg:sticky lg:top-0 lg:block lg:h-screen">
           {sidebarContent}
         </aside>
 
@@ -237,30 +240,34 @@ export function AdminShellLayout({ children }: { children: ReactNode }) {
 
         {/* Main Content Area */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 sm:px-6">
+          <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 type="button"
+                aria-label={t('admin:nav.openMenu')}
                 onClick={() => setMobileNavOpen(true)}
-                className="rounded-lg border border-[#E2E8F0] p-2 text-[#0F172A] hover:bg-[#F1F5F9] lg:hidden"
+                className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border border-[#E2E8F0] text-[#0F172A] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] lg:hidden"
               >
-                <Menu className="h-5 w-5" />
+                <AppIcon name="menu" size="md" />
               </button>
-              <span className="font-mono text-[12.5px] font-bold text-[#64748B]">
+              <span
+                dir="ltr"
+                className="font-mono text-[12.5px] font-bold tabular-nums text-[#64748B]"
+              >
                 {currentStaff.employeeCode}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="hidden rounded-full bg-[#EEF2FF] px-3 py-1 text-[12px] font-bold text-[#4338CA] sm:inline-block">
-                {currentStaff.roles.join(' · ')}
+                {roleLabels.join(' · ')}
               </span>
               <ThemeToggleIconButton />
               <LanguageSwitcherPill />
             </div>
           </header>
 
-          <main className="flex-1 p-4 sm:p-6">{children}</main>
+          <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
         </div>
       </div>
     </div>

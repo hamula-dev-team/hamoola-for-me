@@ -5,9 +5,7 @@ import type {
   AdminPermission,
   AdminRole,
   AdminStaffMember,
-  DepartmentCode,
   EffectivePermissionEntry,
-  EmploymentStatus,
   FleetAffiliationItem,
   FleetAssignmentItem,
   LicenseCompatibilityItem,
@@ -15,7 +13,6 @@ import type {
   PermissionCode,
   PermissionDependency,
   ProfileEntityKind,
-  RoleCode,
   StatusCascadePreview,
   VerificationRequestItem,
   VerifiedCompanyRecord,
@@ -70,17 +67,6 @@ export function computeEffectivePermissions(
   }
 
   return Array.from(map.values());
-}
-
-export interface CreateStaffInput {
-  fullNameAr: string;
-  fullNameEn: string;
-  jobTitleAr: string;
-  jobTitleEn: string;
-  email: string;
-  departmentCode: DepartmentCode;
-  roles: RoleCode[];
-  directPermissions: PermissionCode[];
 }
 
 export interface AdminLoginResult {
@@ -150,19 +136,6 @@ export interface AdminStoreValue {
     licenseCategory: LicenseCompatibilityItem['licenseCategory'],
     unitType: string,
   ) => void;
-  createStaff: (input: CreateStaffInput) => void;
-  updateStaffStatus: (
-    staffId: string,
-    status: EmploymentStatus,
-    reason: string,
-  ) => void;
-  updateStaffDepartmentAndAccess: (
-    staffId: string,
-    departmentCode: DepartmentCode,
-    roles: RoleCode[],
-    directPermissions: PermissionCode[],
-  ) => void;
-  resetStaffPassword: (staffId: string) => void;
 }
 
 export const AdminStoreContext = createContext<AdminStoreValue | null>(null);

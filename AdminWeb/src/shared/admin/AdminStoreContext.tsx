@@ -15,7 +15,6 @@ import {
   type AdminLoginResult,
   AdminStoreContext,
   type AdminStoreValue,
-  type CreateStaffInput,
 } from './adminStore.ts';
 import {
   ADMIN_DEPARTMENTS,
@@ -31,7 +30,6 @@ import {
   INITIAL_IDENTITIES,
   INITIAL_PARTNERS,
   INITIAL_SHIPPERS,
-  INITIAL_STAFF,
   INITIAL_VEHICLES,
   INITIAL_VERIFICATION_REQUESTS,
   INITIAL_VERIFIED_ENTITIES,
@@ -39,9 +37,7 @@ import {
 import type {
   AdminAuditLogItem,
   AdminStaffMember,
-  DepartmentCode,
   EffectivePermissionEntry,
-  EmploymentStatus,
   FleetAffiliationItem,
   FleetAssignmentItem,
   LicenseCategoryCode,
@@ -49,7 +45,6 @@ import type {
   OperationalStatus,
   PermissionCode,
   ProfileEntityKind,
-  RoleCode,
   StatusCascadePreview,
   VerificationRequestItem,
   VerifiedCompanyRecord,
@@ -564,7 +559,6 @@ function mapServerProfileToStaff(profile: ServerAdminStaffProfile): AdminStaffMe
 
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation();
-  const [staffList, setStaffList] = useState<AdminStaffMember[]>(INITIAL_STAFF);
   const [accessToken, setAccessToken] = useState<string | null>(() => {
     try {
       return localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
@@ -614,6 +608,11 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const currentStaff = useMemo(
     () => (authProfile ? mapServerProfileToStaff(authProfile) : UNAUTHENTICATED_STAFF),
     [authProfile],
+  );
+
+  const staffList = useMemo<AdminStaffMember[]>(
+    () => (authProfile ? [currentStaff] : []),
+    [authProfile, currentStaff],
   );
 
   const effectivePermissions = useMemo<EffectivePermissionEntry[]>(
@@ -1138,127 +1137,6 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     [pushAudit],
   );
 
-  const createStaff = useCallback(
-    (input: CreateStaffInput) => {
-      const nextNum = String(staffList.length + 1).padStart(3, '0');
-      const newMember: AdminStaffMember = {
-        id: `stf-${Date.now()}`,
-        employeeCode: `HML-EMP-${nextNum}`,
-        fullNameAr: input.fullNameAr.trim(),
-        fullNameEn: input.fullNameEn.trim() || input.fullNameAr.trim(),
-        jobTitleAr: input.jobTitleAr.trim(),
-        jobTitleEn: input.jobTitleEn.trim() || input.jobTitleAr.trim(),
-        email: input.email.trim().toLowerCase(),
-        departmentCode: input.departmentCode,
-        employmentStatus: 'ACTIVE',
-        statusReason: null,
-        hiredAt: nowFormatted().slice(0, 10),
-        isSystemProtected: false,
-        roles: input.roles,
-        directPermissions: input.directPermissions,
-        lastLoginAt: null,
-        passwordUpdatedAt: nowFormatted().slice(0, 10),
-        passwordUpdatedByStaffCode: currentStaff.employeeCode,
-      };
-      setStaffList((prev) => [...prev, newMember]);
-      pushAudit(
-        'administration.staff.manage',
-        'STAFF_CREATED',
-        'administration',
-        'admin_staff',
-        `${newMember.employeeCode} (${newMember.departmentCode})`,
-      );
-    },
-    [staffList.length, currentStaff.employeeCode, pushAudit],
-  );
-
-  const updateStaffStatus = useCallback(
-    (staffId: string, status: EmploymentStatus, reason: string) => {
-      const target = staffList.find((s) => s.id === staffId);
-      if (!target || target.isSystemProtected) return;
-      const clean = status === 'ACTIVE' ? null : reason.trim();
-      setStaffList((prev) =>
-        prev.map((s) =>
-          s.id === staffId
-            ? { ...s, employmentStatus: status, statusReason: clean }
-            : s,
-        ),
-      );
-      pushAudit(
-        'administration.staff.manage',
-        `STAFF_${status}`,
-        'administration',
-        'admin_staff',
-        clean,
-      );
-    },
-    [staffList, pushAudit],
-  );
-
-  const updateStaffDepartmentAndAccess = useCallback(
-    (
-      staffId: string,
-      departmentCode: DepartmentCode,
-      roles: RoleCode[],
-      directPermissions: PermissionCode[],
-    ) => {
-      const target = staffList.find((s) => s.id === staffId);
-      if (!target) return;
-      const resolvedRoles =
-        target.isSystemProtected && !roles.includes('SUPER_ADMIN')
-          ? (['SUPER_ADMIN', ...roles] as RoleCode[])
-          : roles;
-      setStaffList((prev) =>
-        prev.map((s) =>
-          s.id === staffId
-            ? {
-                ...s,
-                departmentCode: target.isSystemProtected
-                  ? 'EXECUTIVE'
-                  : departmentCode,
-                roles: resolvedRoles,
-                directPermissions,
-              }
-            : s,
-        ),
-      );
-      pushAudit(
-        'administration.staff.manage',
-        'STAFF_ACCESS_UPDATED',
-        'administration',
-        'admin_staff_roles',
-        `${target.employeeCode} -> ${resolvedRoles.join(', ')}`,
-      );
-    },
-    [staffList, pushAudit],
-  );
-
-  const resetStaffPassword = useCallback(
-    (staffId: string) => {
-      const target = staffList.find((s) => s.id === staffId);
-      if (!target) return;
-      setStaffList((prev) =>
-        prev.map((s) =>
-          s.id === staffId
-            ? {
-                ...s,
-                passwordUpdatedAt: nowFormatted(),
-                passwordUpdatedByStaffCode: currentStaff.employeeCode,
-              }
-            : s,
-        ),
-      );
-      pushAudit(
-        'administration.staff.manage',
-        'STAFF_PASSWORD_RESET',
-        'administration',
-        'admin_staff',
-        `${target.employeeCode} (${currentStaff.employeeCode})`,
-      );
-    },
-    [staffList, currentStaff.employeeCode, pushAudit],
-  );
-
   const value: AdminStoreValue = {
     departments: ADMIN_DEPARTMENTS,
     roles: ADMIN_ROLES,
@@ -1292,10 +1170,6 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     previewStatusCascade,
     updateProfileStatus,
     toggleCompatibility,
-    createStaff,
-    updateStaffStatus,
-    updateStaffDepartmentAndAccess,
-    resetStaffPassword,
   };
 
   return (

@@ -6,7 +6,28 @@ export type AppIconName =
   | 'eyeOff'
   | 'shieldWarning'
   | 'sun'
-  | 'moon';
+  | 'moon'
+  | 'settings'
+  | 'save'
+  | 'rotateCcw'
+  | 'checkCircle'
+  | 'refreshCw'
+  | 'dashboard'
+  | 'clipboardCheck'
+  | 'package'
+  | 'userCheck'
+  | 'building'
+  | 'car'
+  | 'truck'
+  | 'users'
+  | 'key'
+  | 'fileSearch'
+  | 'logOut'
+  | 'menu'
+  | 'x'
+  | 'messageSquare'
+  | 'shield'
+  | 'search';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

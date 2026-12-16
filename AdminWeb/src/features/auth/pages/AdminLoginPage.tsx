@@ -98,7 +98,7 @@ export function AdminLoginPage() {
           </div>
 
           {/* Centered Login Card (max-width 440px) */}
-          <section className="w-full max-w-[440px] rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm sm:p-8">
+          <section className="w-full max-w-[440px] rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-8">
             <div className="mb-6 text-center">
               <h1 className="text-[22px] font-bold leading-snug text-[#0F172A] sm:text-[24px]">
                 {t('auth:screens.AdminLoginScreen.title')}

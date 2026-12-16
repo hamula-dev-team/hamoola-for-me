@@ -32,7 +32,7 @@ export type PermissionCode =
   | 'fleet.assignments.view'
   | 'fleet.compatibilities.manage';
 
-export type EmploymentStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED';
+export type EmploymentStatus = 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED';
 
 export interface AdminDepartment {
   code: DepartmentCode;
