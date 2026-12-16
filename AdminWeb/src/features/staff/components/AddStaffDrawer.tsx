@@ -425,6 +425,7 @@ export function AddStaffDrawer({
                 : '—'
             }
             includedPermissions={accessSummary.includedPermissions}
+            singleColumn
           />
 
           {/* Optional Direct Permissions Scoped Strictly to Selected Department */}

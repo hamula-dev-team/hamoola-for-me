@@ -14,6 +14,7 @@ interface DepartmentAccessPreviewProps {
   includedPermissions: readonly StaffPermissionCatalogDto[];
   isProtectedRole?: boolean;
   defaultExpanded?: boolean;
+  singleColumn?: boolean;
   subtitleOverride?: string;
 }
 
@@ -28,6 +29,7 @@ export function DepartmentAccessPreview({
   includedPermissions,
   isProtectedRole = false,
   defaultExpanded = false,
+  singleColumn = false,
   subtitleOverride,
 }: DepartmentAccessPreviewProps) {
   const { t, i18n } = useTranslation('admin');
@@ -87,17 +89,17 @@ export function DepartmentAccessPreview({
               count: includedPermissions.length,
             })}
           </p>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div className={singleColumn ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-1 gap-1.5 sm:grid-cols-2'}>
             {includedPermissions.map((perm) => {
               const isSupportingCrossDept = perm.departmentCode !== departmentCode;
               return (
                 <div
                   key={perm.code}
-                  className="flex items-center justify-between gap-2 rounded-[10px] border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-2 text-[12.5px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-2 text-[12.5px]"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <AppIcon name="checkCircle" size="xs" className="shrink-0 text-[#16A34A]" />
-                    <span className="truncate font-semibold text-[#0F172A]">
+                    <span className="font-semibold text-[#0F172A]">
                       {isAr ? perm.nameAr : perm.nameEn}
                     </span>
                   </div>
