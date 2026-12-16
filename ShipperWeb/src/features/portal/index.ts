@@ -1,0 +1,5 @@
+export { DashboardPage } from './pages/DashboardPage.tsx';
+export { ProfileDocumentsPage } from './pages/ProfileDocumentsPage.tsx';
+export { ShipmentsPage } from './pages/ShipmentsPage.tsx';
+export { UpgradeBusinessPage } from './pages/UpgradeBusinessPage.tsx';
+export { VerifyIdentityPage } from './pages/VerifyIdentityPage.tsx';
