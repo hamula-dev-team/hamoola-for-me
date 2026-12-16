@@ -11,6 +11,8 @@ import { ShippersDirectoryPage } from '../features/profiles/pages/ShippersDirect
 import { VehiclesDirectoryPage } from '../features/profiles/pages/VehiclesDirectoryPage.tsx';
 import { RolesMatrixPage } from '../features/roles/pages/RolesMatrixPage.tsx';
 import { DepartmentsStaffPage } from '../features/staff/pages/DepartmentsStaffPage.tsx';
+import { StaffDetailPage } from '../features/staff/pages/StaffDetailPage.tsx';
+import { SystemSettingsPage } from '../features/system-settings/pages/SystemSettingsPage.tsx';
 import { VerificationQueuePage } from '../features/verification-queue/index.ts';
 import { useAdminStore } from '../shared/admin/adminStore.ts';
 import type { PermissionCode } from '../shared/admin/types.ts';
@@ -224,6 +226,14 @@ export function AppRouter() {
           }
         />
         <Route
+          path="/staff/:staffId"
+          element={
+            <ProtectedModule anyPermission={['administration.staff.view']}>
+              <StaffDetailPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
           path="/roles"
           element={
             <ProtectedModule anyPermission={['administration.roles.manage']}>
@@ -238,6 +248,16 @@ export function AppRouter() {
               anyPermission={['administration.audit_logs.view']}
             >
               <AuditLogsPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/system-settings"
+          element={
+            <ProtectedModule
+              anyPermission={['administration.settings.view']}
+            >
+              <SystemSettingsPage />
             </ProtectedModule>
           }
         />

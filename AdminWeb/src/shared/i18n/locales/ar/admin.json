@@ -11,7 +11,10 @@
     "staff": "الأقسام والموظفون",
     "roles": "الأدوار والصلاحيات",
     "auditLogs": "سجل التدقيق",
+    "systemSettings": "إعدادات النظام",
     "signOut": "تسجيل الخروج",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة",
     "previewRole": "معاينة صلاحيات موظف",
     "effectivePermsCount": "{{count}} صلاحية فعّالة"
   },
@@ -266,25 +269,135 @@
     "toggleCompat": "تغيير الحالة"
   },
   "staff": {
-    "title": "الأقسام الـ 6 وإدارة موظفي الإدارة",
-    "subtitle": "توزيع الموظفين على الأقسام المعتمدة، تعيين الأدوار والصلاحيات الفردية، والتحكم بالحالة وكلمة المرور",
-    "addStaffBtn": "إضافة موظف جديد",
-    "allDepartments": "كل الأقسام الـ 6",
-    "protectedBadge": "حساب نظام محمي",
-    "editAccessBtn": "تعديل القسم والصلاحيات",
-    "resetPassBtn": "تعيين كلمة مرور",
-    "suspendBtn": "تعليق الموظف",
-    "activateBtn": "تفعيل الموظف",
-    "passwordResetDone": "تم تحديث كلمة المرور وتوثيق الإدارة العليا في سجل التدقيق.",
-    "createModalTitle": "إضافة موظف إداري جديد",
-    "fullNameLabel": "الاسم الكامل بالعربية",
-    "emailLabel": "البريد المؤسسي",
-    "jobTitleLabel": "المسمى الوظيفي",
-    "departmentLabel": "القسم الإداري",
-    "rolesLabel": "الأدوار المسندة",
-    "directPermsLabel": "صلاحيات فردية إضافية",
-    "autoImpliedNote": "تُمنح التبعيات التلقائية (AUTO_IMPLIED) تلقائياً عبر مشغّل قاعدة البيانات عند اختيار أي صلاحية مرتبطة.",
-    "saveBtn": "حفظ"
+    "breadcrumb": "الإدارة والتشغيل / الأقسام والموظفون",
+    "title": "الأقسام والموظفون",
+    "subtitle": "الهيكل التنظيمي للأقسام الستة ودليل الموظفين المعتمدين.",
+    "registeredCount": "{{count}} موظف مسجل",
+    "activeCountLabel": "{{count}} نشط",
+    "allDepartments": "كل الأقسام",
+    "searchPlaceholder": "ابحث بالاسم أو الرقم الوظيفي أو البريد...",
+    "searchLabel": "البحث في دليل الموظفين",
+    "protectedBadge": "محمي",
+    "rolesCount": "{{count}} أدوار",
+    "viewProfile": "إدارة الملف والصلاحيات",
+    "loadingDirectory": "جارٍ تحميل الأقسام ودليل الموظفين من الخادم...",
+    "refreshBtn": "تحديث القائمة",
+    "retryBtn": "إعادة المحاولة",
+    "statuses": {
+      "ALL": "الكل",
+      "ACTIVE": "نشط",
+      "ON_LEAVE": "في إجازة",
+      "SUSPENDED": "معلّق",
+      "TERMINATED": "منتهي الخدمة"
+    },
+    "emptyDepartment": "لا يوجد موظفون مسجلون في هذا القسم حالياً.",
+    "emptySearch": "لا توجد نتائج مطابقة لخيارات البحث أو التصفية.",
+    "showAllDepartments": "عرض كل الأقسام",
+    "actions": {
+      "addStaff": "إضافة موظف جديد",
+      "backToDirectory": "العودة لدليل الموظفين",
+      "saveAccess": "حفظ وتوثيق الصلاحيات",
+      "changeStatus": "تغيير الحالة الوظيفية",
+      "resetPassword": "إعادة تعيين كلمة المرور",
+      "unlockAccount": "فك قفل الحساب",
+      "refreshProfile": "تحديث أحدث بيانات الموظف",
+      "cancel": "إلغاء",
+      "saving": "جارٍ التنفيذ..."
+    },
+    "createDrawer": {
+      "title": "إضافة موظف إداري جديد",
+      "subtitle": "يتم توليد الرقم الوظيفي تلقائياً من قاعدة البيانات وإسناد الدور والصلاحيات في عملية ذرية موثقة.",
+      "fullNameArLabel": "الاسم الكامل (عربي)",
+      "fullNameArPlaceholder": "مثال: سالم محمد باوزير",
+      "fullNameEnLabel": "الاسم الكامل (إنجليزي)",
+      "fullNameEnPlaceholder": "e.g. Salem Mohammed Bawazir",
+      "jobTitleArLabel": "المسمى الوظيفي (عربي)",
+      "jobTitleArPlaceholder": "مثال: مسؤول تدقيق التوثيق",
+      "jobTitleEnLabel": "المسمى الوظيفي (إنجليزي)",
+      "jobTitleEnPlaceholder": "e.g. Verification Officer",
+      "emailLabel": "البريد الإلكتروني المؤسسي",
+      "emailPlaceholder": "name@hamoola.com",
+      "passwordLabel": "كلمة المرور الأولية",
+      "passwordPlaceholder": "10 أحرف على الأقل",
+      "showPassword": "إظهار كلمة المرور",
+      "hidePassword": "إخفاء كلمة المرور",
+      "departmentLabel": "القسم الإداري",
+      "departmentPlaceholder": "اختر القسم الإداري...",
+      "rolesLabel": "الأدوار الوظيفية (دور واحد نشط على الأقل)",
+      "rolePermsCount": "{{count}} صلاحية مضمنة",
+      "directPermissionsLabel": "صلاحيات مباشرة إضافية ضمن القسم (اختياري)",
+      "directPermissionsHint": "لا يُسمح بمنح صلاحية مباشرة من خارج القسم الإداري المختار.",
+      "noDirectPermissionsForDept": "لا توجد صلاحيات ذرية مسجلة لهذا القسم.",
+      "autoImpliedNote": "الصلاحيات التابعة (AUTO_IMPLIED) التي ستُمنح تلقائياً:",
+      "auditReasonLabel": "سبب التعيين (لسجل التدقيق)",
+      "auditReasonPlaceholder": "اكتب سبباً إدارياً واضحاً لتعيين الموظف...",
+      "submitBtn": "إنشاء الموظف وتفعيل الحساب"
+    },
+    "detail": {
+      "breadcrumb": "الإدارة والتشغيل / الأقسام والموظفون / ملف الموظف",
+      "loading": "جارٍ تحميل الملف الوظيفي والصلاحيات...",
+      "notFound": "تعذر العثور على ملف الموظف المطلوب.",
+      "departmentTransferNotice": "تنبيه نقل القسم: عند الحفظ بعد تغيير القسم، سيقوم مشغّل قاعدة البيانات تلقائياً بسحب الصلاحيات المباشرة والتابعة المرتبطة بالقسم السابق.",
+      "protectedNotice": "حساب نظام محمي (HML-EMP-001): لا يمكن نقله عن قسم الإدارة العليا أو سحب دور مدير النظام الأعلى أو تعديل حالته عن نشط، وتقتصر إعادة تعيين كلمة المرور على صاحب الحساب نفسه.",
+      "terminatedNotice": "تم إنهاء خدمة هذا الموظف نهائياً؛ جميع الأدوار والصلاحيات مسحوبة ولا يمكن إعادة فتح السجل.",
+      "suspendedFreezeNotice": "الحساب معلّق إدارياً حالياً: تم تجميد الدخول وأي جلسات قائمة مع الاحتفاظ بتعريف الأدوار والصلاحيات لتعود فوراً عند إعادة التفعيل.",
+      "lockedBanner": "الحساب مقفل مؤقتاً بسبب محاولات دخول فاشلة ({{count}} محاولات) حتى {{until}}.",
+      "failedAttemptsBanner": "توجد {{count}} محاولة دخول فاشلة مسجلة على هذا الحساب.",
+      "meta": {
+        "department": "القسم الإداري",
+        "hiredAt": "تاريخ التعيين",
+        "lastLogin": "آخر تسجيل دخول",
+        "neverLoggedIn": "لم يسجل دخولاً بعد",
+        "passwordUpdatedAt": "آخر تحديث لكلمة المرور",
+        "statusReason": "سبب الحالة الحالية",
+        "updatedAt": "نسخة التزامن"
+      },
+      "accessSectionTitle": "القسم والأدوار والصلاحيات المباشرة",
+      "accessSectionSubtitle": "إدارة القسم والأدوار الوظيفية والصلاحيات المباشرة الخاصة بالقسم في حفظ ذري واحد.",
+      "effectiveSectionTitle": "مصفوفة الصلاحيات الفعّالة والتبعيات التلقائية",
+      "effectiveSectionSubtitle": "كافة الصلاحيات التي يمتلكها الموظف فعلياً من الأدوار والإسناد المباشر والتبعيات التلقائية.",
+      "sources": {
+        "ROLE": "من الدور",
+        "DIRECT": "مباشر",
+        "DEPENDENCY": "تبعية تلقائية"
+      },
+      "dependencyFrom": "تابعة لـ: {{source}}",
+      "saveSuccessBanner": "تم حفظ التحديثات وتوثيقها في سجل التدقيق بنجاح."
+    },
+    "modals": {
+      "statusTitle": "تحديث الحالة الوظيفية للموظف",
+      "statusSubtitle": "تعديل الحالة الوظيفية مع تطبيق قيود الحماية وحفظ سجل التدقيق.",
+      "targetStatusLabel": "الحالة الوظيفية المستهدفة",
+      "statusReasonLabel": "سبب الحالة الوظيفية",
+      "statusReasonPlaceholder": "اكتب سبب الإيقاف أو الإجازة أو إنهاء الخدمة...",
+      "suspendedHint": "الإيقاف المؤقت يجمد دخول الموظف فوراً مع إبقاء أدواره محفوظة للعودة التلقائية عند التفعيل.",
+      "terminatedWarning": "تحذير حاسم: إنهاء الخدمة إجراء نهائي لا رجعة فيه ويسحب جميع الأدوار والصلاحيات فوراً.",
+      "confirmStatusBtn": "تأكيد تحديث الحالة",
+      "resetPasswordTitle": "إعادة تعيين كلمة مرور الموظف",
+      "resetPasswordSubtitle": "تعيين كلمة مرور جديدة وتصفير عداد المحاولات الفاشلة وأي قفل مؤقت تلقائياً.",
+      "newPasswordLabel": "كلمة المرور الجديدة",
+      "confirmPasswordLabel": "تأكيد كلمة المرور الجديدة",
+      "confirmResetBtn": "اعتماد كلمة المرور الجديدة",
+      "unlockTitle": "فك قفل حساب الموظف",
+      "unlockSubtitle": "تصفير عداد محاولات الدخول الفاشلة وإزالة القفل المؤقت فوراً.",
+      "confirmUnlockBtn": "تأكيد فك القفل",
+      "auditReasonLabel": "سبب الإجراء (لسجل التدقيق)",
+      "auditReasonPlaceholder": "اكتب سبباً واضحاً لا يقل عن 3 أحرف..."
+    },
+    "validation": {
+      "fullNameArRequired": "يرجى إدخال الاسم الكامل باللغة العربية.",
+      "fullNameEnRequired": "يرجى إدخال الاسم الكامل باللغة الإنجليزية.",
+      "jobTitleArRequired": "يرجى إدخال المسمى الوظيفي باللغة العربية.",
+      "jobTitleEnRequired": "يرجى إدخال المسمى الوظيفي باللغة الإنجليزية.",
+      "emailRequired": "يرجى إدخال البريد الإلكتروني المؤسسي.",
+      "emailInvalid": "يرجى إدخال بريد إلكتروني مؤسسي بصيغة صحيحة.",
+      "departmentRequired": "يرجى اختيار القسم الإداري.",
+      "passwordMinLength": "يجب ألا تقل كلمة المرور عن {{minLength}} أحرف.",
+      "passwordMismatch": "كلمة المرور وتأكيدها غير متطابقتين.",
+      "atLeastOneRoleRequired": "يجب اختيار دور وظيفي واحد نشط على الأقل.",
+      "statusReasonRequired": "يجب كتابة سبب واضح للحالة عند الإيقاف أو إنهاء الخدمة.",
+      "auditReasonRequired": "يرجى كتابة سبب واضح لسجل التدقيق لا يقل عن 3 أحرف."
+    }
   },
   "roles": {
     "title": "الأدوار النظامية ومصفوفة الصلاحيات",
@@ -303,5 +416,79 @@
     "targetCol": "المخطط / الجدول",
     "reasonCol": "السبب / التفاصيل",
     "timeCol": "التوقيت"
+  },
+  "systemSettings": {
+    "breadcrumb": "الإدارة والتشغيل / إعدادات النظام",
+    "title": "إعدادات النظام والسياسات التشغيلية",
+    "subtitle": "إدارة سياسات التحقق والأمان وتوثيق التعديلات إدارياً.",
+    "categoriesNavLabel": "تصنيفات إعدادات النظام",
+    "emptyTitle": "لا توجد إعدادات متاحة",
+    "emptySubtitle": "لم يتم العثور على إعدادات نظام مسجلة في قاعدة البيانات.",
+    "saveSuccessBanner": "تم حفظ وتوثيق {{count}} تعديل في قاعدة البيانات وسجل التدقيق بنجاح.",
+    "badges": {
+      "manageEnabled": "صلاحية التعديل مفعّلة",
+      "viewOnly": "وضع العرض فقط",
+      "modified": "معدّل",
+      "protected": "للقراءة فقط"
+    },
+    "categories": {
+      "IDENTITY_OTP": "رموز التحقق والرسائل",
+      "SMS_GATEWAY": "بوابة إرسال الرسائل",
+      "IDENTITY_AUTH": "أمان حسابات العملاء",
+      "ADMIN_AUTH": "أمان موظفي الإدارة"
+    },
+    "providers": {
+      "androidSmsGateway": "بوابة رسائل الأندرويد",
+      "devPreview": "معاينة التطوير المحلية"
+    },
+    "boolean": {
+      "enabled": "مفعّل",
+      "disabled": "معطّل"
+    },
+    "hints": {
+      "allowedRange": "النطاق",
+      "requiredPlaceholder": "متغير إلزامي",
+      "defaultValue": "الافتراضي"
+    },
+    "templateTokens": {
+      "title": "المتغيرات المتاحة",
+      "code": "رمز التحقق (إلزامي)",
+      "brand": "اسم المنصة",
+      "minutes": "الدقائق",
+      "seconds": "الثواني",
+      "previewLabel": "معاينة الرسالة"
+    },
+    "actions": {
+      "refresh": "تحديث البيانات",
+      "retry": "إعادة المحاولة",
+      "restoreDefault": "استعادة الافتراضي",
+      "discardAll": "تجاهل التعديلات",
+      "reviewAndSave": "حفظ وتوثيق التعديل",
+      "dismiss": "إخفاء"
+    },
+    "stickyBar": {
+      "unsavedChanges": "يوجد {{count}} تعديل غير محفوظ",
+      "auditHint": "سيُطلب توثيق سبب التعديل لتسجيله في سجل التدقيق الإداري."
+    },
+    "modal": {
+      "title": "تأكيد وتوثيق تعديلات النظام",
+      "subtitle": "مراجعة القيم المعدّلة قبل اعتمادها وتحديث ذاكرة النظام وتوثيقها إدارياً.",
+      "reasonLabel": "سبب التعديل الإداري",
+      "reasonPlaceholder": "اكتب سبباً واضحاً لهذا التعديل (يُحفظ في سجل التدقيق)...",
+      "cancel": "إلغاء",
+      "confirm": "اعتماد وحفظ التعديلات",
+      "saving": "جارٍ الحفظ..."
+    },
+    "validation": {
+      "valueRequired": "لا يمكن ترك قيمة هذا الإعداد فارغة.",
+      "invalidInteger": "يجب إدخال رقم صحيح بدون كسور أو أحرف.",
+      "invalidDecimal": "يجب إدخال قيمة رقمية صالحة.",
+      "outOfRange": "القيمة المدخلة خارج النطاق المسموح به ({{min}} إلى {{max}}).",
+      "invalidBoolean": "القيمة غير صالحة (يجب أن تكون تفعيل أو تعطيل).",
+      "invalidProvider": "مزوّد الإرسال المحدد غير مدعوم.",
+      "templateMissingCode": "يجب أن يتضمن قالب الرسالة وسم [رمز التحقق] قبل الحفظ.",
+      "invalidUrl": "يرجى إدخال رابط HTTP أو HTTPS صحيح لبوابة الرسائل.",
+      "reasonRequired": "يرجى كتابة سبب واضح للتعديل لا يقل عن 3 أحرف."
+    }
   }
 }

@@ -1,496 +1,412 @@
-import { KeyRound, Lock, Plus, ShieldCheck } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
-import type {
-  AdminStaffMember,
-  DepartmentCode,
-  PermissionCode,
-  RoleCode,
-} from '../../../shared/admin/types.ts';
+import type { DepartmentCode, EmploymentStatus } from '../../../shared/admin/types.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import {
+  type StaffDepartmentCatalogDto,
+  type StaffDirectoryItemDto,
+  type StaffPermissionCatalogDto,
+  type StaffPermissionDependencyDto,
+  type StaffRoleCatalogDto,
+  fetchDepartmentsCatalogApi,
+  fetchPermissionsCatalogApi,
+  fetchRolesCatalogApi,
+  fetchStaffDirectoryApi,
+} from '../api/staffApi.ts';
+import { AddStaffDrawer } from '../components/AddStaffDrawer.tsx';
+import { STAFF_STATUS_BADGE_STYLES, resolveApiErrorMessage } from '../domain/staffAccess.ts';
+
+type StatusFilter = 'ALL' | EmploymentStatus;
+
+const STATUS_FILTER_OPTIONS: readonly StatusFilter[] = [
+  'ALL',
+  'ACTIVE',
+  'ON_LEAVE',
+  'SUSPENDED',
+  'TERMINATED',
+];
 
 export function DepartmentsStaffPage() {
-  const { t, i18n } = useTranslation('admin');
-  const {
-    departments,
-    roles,
-    permissions,
-    staffList,
-    hasPermission,
-    createStaff,
-    updateStaffStatus,
-    updateStaffDepartmentAndAccess,
-    resetStaffPassword,
-  } = useAdminStore();
-
+  const { t, i18n } = useTranslation(['admin', 'common']);
+  const navigate = useNavigate();
+  const { accessToken, hasPermission, signOut } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
   const canManage = hasPermission('administration.staff.manage');
 
+  const [departments, setDepartments] = useState<StaffDepartmentCatalogDto[]>([]);
+  const [roles, setRoles] = useState<StaffRoleCatalogDto[]>([]);
+  const [permissions, setPermissions] = useState<StaffPermissionCatalogDto[]>([]);
+  const [dependencies, setDependencies] = useState<StaffPermissionDependencyDto[]>([]);
+  const [staffList, setStaffList] = useState<StaffDirectoryItemDto[]>([]);
+
   const [deptFilter, setDeptFilter] = useState<'ALL' | DepartmentCode>('ALL');
-  const [notice, setNotice] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Create Staff Modal State
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newNameAr, setNewNameAr] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newJobAr, setNewJobAr] = useState('');
-  const [newDept, setNewDept] = useState<DepartmentCode>('VERIFICATION');
-  const [newRoles, setNewRoles] = useState<RoleCode[]>(['VERIFICATION_OFFICER']);
-  const [newDirectPerms, setNewDirectPerms] = useState<PermissionCode[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  // Edit Access Modal State
-  const [editTarget, setEditTarget] = useState<AdminStaffMember | null>(null);
-  const [editDept, setEditDept] = useState<DepartmentCode>('VERIFICATION');
-  const [editRoles, setEditRoles] = useState<RoleCode[]>([]);
-  const [editDirectPerms, setEditDirectPerms] = useState<PermissionCode[]>([]);
+  const fetchAllData = useCallback(async () => {
+    if (!accessToken) return null;
+    const [deptsRes, rolesRes, permsRes, staffRes] = await Promise.all([
+      fetchDepartmentsCatalogApi(accessToken, i18n.language),
+      fetchRolesCatalogApi(accessToken, i18n.language),
+      fetchPermissionsCatalogApi(accessToken, i18n.language),
+      fetchStaffDirectoryApi(accessToken, i18n.language),
+    ]);
+    return { deptsRes, rolesRes, permsRes, staffRes };
+  }, [accessToken, i18n.language]);
 
-  const filteredStaff = staffList.filter(
-    (s) => deptFilter === 'ALL' || s.departmentCode === deptFilter,
+  const applyFetchResults = useCallback(
+    (bundle: Awaited<ReturnType<typeof fetchAllData>>) => {
+      if (!bundle) return;
+      const { deptsRes, rolesRes, permsRes, staffRes } = bundle;
+      if (
+        deptsRes.status === 401 ||
+        rolesRes.status === 401 ||
+        permsRes.status === 401 ||
+        staffRes.status === 401
+      ) {
+        signOut();
+        return;
+      }
+
+      if (deptsRes.ok && deptsRes.data) setDepartments(deptsRes.data);
+      if (rolesRes.ok && rolesRes.data) setRoles(rolesRes.data);
+      if (permsRes.ok && permsRes.data) {
+        setPermissions(permsRes.data.permissions);
+        setDependencies(permsRes.data.dependencies);
+      }
+
+      if (staffRes.ok && staffRes.data) {
+        setStaffList(staffRes.data);
+        setLoadError(null);
+      } else {
+        setLoadError(resolveApiErrorMessage(staffRes, (k) => t(k)));
+      }
+
+      setIsLoading(false);
+    },
+    [signOut, t],
   );
 
-  const handleOpenEdit = (staff: AdminStaffMember) => {
-    setEditTarget(staff);
-    setEditDept(staff.departmentCode);
-    setEditRoles(staff.roles);
-    setEditDirectPerms(staff.directPermissions);
-  };
+  const loadDirectoryAndCatalogs = useCallback(async () => {
+    if (!accessToken) return;
+    setIsLoading(true);
+    setLoadError(null);
+    const bundle = await fetchAllData();
+    applyFetchResults(bundle);
+  }, [accessToken, applyFetchResults, fetchAllData]);
 
-  const handleCreateSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newNameAr.trim() || !newEmail.trim()) return;
-    createStaff({
-      fullNameAr: newNameAr,
-      fullNameEn: newNameAr,
-      jobTitleAr: newJobAr || 'موظف إدارة',
-      jobTitleEn: newJobAr || 'Admin Staff',
-      email: newEmail,
-      departmentCode: newDept,
-      roles: newRoles,
-      directPermissions: newDirectPerms,
+  useEffect(() => {
+    let active = true;
+    void fetchAllData().then((bundle) => {
+      if (active) {
+        applyFetchResults(bundle);
+      }
     });
-    setShowCreateModal(false);
-    setNewNameAr('');
-    setNewEmail('');
-    setNewJobAr('');
-    setNewDirectPerms([]);
-  };
+    return () => {
+      active = false;
+    };
+  }, [applyFetchResults, fetchAllData]);
 
-  const handleSaveEdit = () => {
-    if (!editTarget) return;
-    updateStaffDepartmentAndAccess(
-      editTarget.id,
-      editDept,
-      editRoles,
-      editDirectPerms,
-    );
-    setEditTarget(null);
-  };
+  const filteredStaff = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    return staffList.filter((member) => {
+      if (deptFilter !== 'ALL' && member.departmentCode !== deptFilter) {
+        return false;
+      }
+      if (statusFilter !== 'ALL' && member.employmentStatus !== statusFilter) {
+        return false;
+      }
+      if (!normalizedQuery) {
+        return true;
+      }
+      return (
+        member.fullNameAr.toLowerCase().includes(normalizedQuery) ||
+        member.fullNameEn.toLowerCase().includes(normalizedQuery) ||
+        member.employeeCode.toLowerCase().includes(normalizedQuery) ||
+        member.email.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [deptFilter, searchQuery, staffList, statusFilter]);
 
-  const toggleInList = <T extends string>(
-    list: T[],
-    item: T,
-    setter: (next: T[]) => void,
-  ) => {
-    setter(
-      list.includes(item) ? list.filter((x) => x !== item) : [...list, item],
-    );
+  const hasActiveFilter =
+    deptFilter !== 'ALL' || statusFilter !== 'ALL' || searchQuery.trim().length > 0;
+
+  const resetFilters = () => {
+    setDeptFilter('ALL');
+    setStatusFilter('ALL');
+    setSearchQuery('');
   };
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-[20px] font-bold text-[#0F172A]">
-              {t('staff.title')}
+    <div className="mx-auto max-w-[1120px] space-y-5">
+      {/* Page Header */}
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-5">
+        <div>
+          <p className="text-[12px] font-semibold text-[#64748B]">
+            {t('admin:staff.breadcrumb')}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[22px] font-bold leading-snug text-[#0F172A] sm:text-[26px]">
+              {t('admin:staff.title')}
             </h1>
-            <p className="mt-1 text-[13.5px] text-[#64748B]">
-              {t('staff.subtitle')}
-            </p>
+            <span
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="rounded-full bg-[#EEF2FF] px-3 py-1 text-[12px] font-bold tabular-nums text-[#4338CA]"
+            >
+              {t('admin:staff.registeredCount', { count: staffList.length })}
+            </span>
           </div>
+          <p className="mt-1 text-[13.5px] text-[#64748B]">
+            {t('admin:staff.subtitle')}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+            >
+              <AppIcon name="rotateCcw" size="sm" />
+              <span>{t('admin:staff.showAllDepartments')}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void loadDirectoryAndCatalogs()}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+          >
+            <AppIcon name="refreshCw" size="sm" />
+            <span>{t('admin:staff.refreshBtn')}</span>
+          </button>
+
           {canManage && (
             <button
               type="button"
-              onClick={() => setShowCreateModal(true)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-4 py-2.5 text-[13.5px] font-bold text-[#FFFFFF] hover:opacity-95"
+              onClick={() => setIsDrawerOpen(true)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-4 py-2 text-[13.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3]"
             >
-              <Plus className="h-4 w-4" />
-              <span>{t('staff.addStaffBtn')}</span>
+              <AppIcon name="plus" size="sm" />
+              <span>{t('admin:staff.actions.addStaff')}</span>
             </button>
           )}
         </div>
+      </header>
 
-        {/* Filter Bar by the 6 Approved Departments */}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setDeptFilter('ALL')}
-            className={[
-              'cursor-pointer rounded-[10px] border px-3 py-1.5 text-[12.5px] font-bold',
-              deptFilter === 'ALL'
-                ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]',
-            ].join(' ')}
-          >
-            {t('staff.allDepartments')} ({staffList.length})
-          </button>
-          {departments.map((dept) => {
-            const count = staffList.filter(
-              (s) => s.departmentCode === dept.code,
-            ).length;
-            const active = deptFilter === dept.code;
+      {/* Live 6 Approved Departments Grid */}
+      {departments.length > 0 && (
+        <section aria-label={t('admin:staff.allDepartments')}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {departments.map((dept) => {
+              const isSelected = deptFilter === dept.code;
+
+              return (
+                <button
+                  key={dept.code}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setDeptFilter((prev) => (prev === dept.code ? 'ALL' : dept.code))
+                  }
+                  className={[
+                    'flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-[16px] border px-4 py-3.5 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
+                    isSelected
+                      ? 'border-[#4338CA] bg-[#EEF2FF]/60 text-[#4338CA]'
+                      : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#CBD5E1]',
+                  ].join(' ')}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AppIcon name="building" size="sm" />
+                    <span className="truncate text-[14.5px] font-bold">
+                      {isAr ? dept.nameAr : dept.nameEn}
+                    </span>
+                  </div>
+                  <span
+                    dir="ltr"
+                    className={[
+                      'shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[12px] font-bold tabular-nums',
+                      dept.activeStaffCount > 0
+                        ? 'bg-[#DCFCE7] text-[#15803D]'
+                        : 'bg-[#F1F5F9] text-[#64748B]',
+                    ].join(' ')}
+                  >
+                    {dept.staffCount}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Search & Real Status Filter Toolbar */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+        <div className="relative min-w-[240px] flex-1">
+          <label htmlFor="staff-directory-search" className="sr-only">
+            {t('admin:staff.searchLabel')}
+          </label>
+          <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-[#64748B]">
+            <AppIcon name="search" size="sm" />
+          </span>
+          <input
+            id="staff-directory-search"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t('admin:staff.searchPlaceholder')}
+            className="admin-input min-h-[44px] ps-10 pe-3.5 text-[13.5px] font-medium"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {STATUS_FILTER_OPTIONS.map((status) => {
+            const isSelected = statusFilter === status;
             return (
               <button
-                key={dept.code}
+                key={status}
                 type="button"
-                onClick={() => setDeptFilter(dept.code)}
+                aria-pressed={isSelected}
+                onClick={() => setStatusFilter(status)}
                 className={[
-                  'cursor-pointer rounded-[10px] border px-3 py-1.5 text-[12.5px] font-bold',
-                  active
+                  'min-h-[44px] cursor-pointer rounded-[10px] border px-3.5 py-2 text-[12.5px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
+                  isSelected
                     ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]',
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1] hover:text-[#0F172A]',
                 ].join(' ')}
               >
-                {isAr ? dept.nameAr : dept.nameEn} ({count})
+                {t(`admin:staff.statuses.${status}`)}
               </button>
             );
           })}
         </div>
       </section>
 
-      {notice && (
-        <div className="rounded-[12px] border border-[#BBF7D0] bg-[#DCFCE7] px-4 py-3 text-[13px] font-semibold text-[#16A34A]">
-          {notice}
+      {/* Loading / Error / Real Staff Directory Cards */}
+      {isLoading ? (
+        <div className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] font-semibold text-[#64748B]">
+          {t('admin:staff.loadingDirectory')}
         </div>
-      )}
+      ) : loadError ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] p-5">
+          <div className="flex items-center gap-2.5 text-[13.5px] font-bold text-[#B91C1C]">
+            <AppIcon name="shieldWarning" size="sm" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadDirectoryAndCatalogs()}
+            className="min-h-[44px] cursor-pointer rounded-[12px] bg-[#B91C1C] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
+          >
+            {t('admin:staff.retryBtn')}
+          </button>
+        </div>
+      ) : filteredStaff.length > 0 ? (
+        <section className="space-y-3">
+          {filteredStaff.map((staff) => {
+            const displayName = isAr ? staff.fullNameAr : staff.fullNameEn;
+            const deptName = isAr ? staff.departmentNameAr : staff.departmentNameEn;
+            const initial = displayName.trim().slice(0, 1);
 
-      {/* Staff List */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {filteredStaff.map((staff) => {
-          const dept = departments.find((d) => d.code === staff.departmentCode);
-          const statusStyle =
-            staff.employmentStatus === 'ACTIVE'
-              ? 'bg-[#DCFCE7] text-[#16A34A]'
-              : 'bg-[#FEE2E2] text-[#DC2626]';
-
-          return (
-            <article
-              key={staff.id}
-              className="flex flex-col justify-between rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs"
-            >
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[12px] font-bold text-[#4338CA]">
-                        {staff.employeeCode}
-                      </span>
-                      {staff.isSystemProtected && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#D97706]">
-                          <Lock className="h-3 w-3" />
-                          {t('staff.protectedBadge')}
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="mt-1 text-[16px] font-bold text-[#0F172A]">
-                      {isAr ? staff.fullNameAr : staff.fullNameEn}
+            return (
+              <article
+                key={staff.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] px-5 py-4 transition-colors hover:border-[#CBD5E1]"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div
+                    aria-hidden="true"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[15px] font-bold text-[#4338CA]"
+                  >
+                    {initial}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-[15.5px] font-bold text-[#0F172A]">
+                      {displayName}
                     </h2>
-                    <div className="text-[12.5px] text-[#64748B]">
-                      {isAr ? staff.jobTitleAr : staff.jobTitleEn} •{' '}
-                      {isAr ? dept?.nameAr : dept?.nameEn}
-                    </div>
-                    <div
-                      dir="ltr"
-                      className="mt-0.5 text-start font-mono text-[12px] text-[#64748B]"
-                    >
-                      {staff.email}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-[#64748B]">
+                      <span>{deptName}</span>
+                      <span aria-hidden="true">•</span>
+                      <span dir="ltr" className="font-mono">
+                        {staff.email}
+                      </span>
                     </div>
                   </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${statusStyle}`}
+                    dir="ltr"
+                    className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 font-mono text-[12px] font-bold tabular-nums text-[#0F172A]"
                   >
-                    {staff.employmentStatus}
+                    {staff.employeeCode}
                   </span>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {staff.roles.map((r) => (
-                    <span
-                      key={r}
-                      className="rounded-md bg-[#EEF2FF] px-2 py-0.5 font-mono text-[11.5px] font-bold text-[#4338CA]"
-                    >
-                      {r}
-                    </span>
-                  ))}
-                  {staff.directPermissions.map((p) => (
-                    <span
-                      key={p}
-                      className="rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0F172A]"
-                    >
-                      +{p}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {canManage && (
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E2E8F0] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEdit(staff)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#0F172A] hover:border-[#4338CA]"
+                  <span
+                    className={`rounded-full px-3 py-1 text-[12px] font-bold ${STAFF_STATUS_BADGE_STYLES[staff.employmentStatus]}`}
                   >
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#4338CA]" />
-                    <span>{t('staff.editAccessBtn')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetStaffPassword(staff.id);
-                      setNotice(t('staff.passwordResetDone'));
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#0F172A] hover:border-[#4338CA]"
-                  >
-                    <KeyRound className="h-3.5 w-3.5 text-[#D97706]" />
-                    <span>{t('staff.resetPassBtn')}</span>
-                  </button>
-
-                  {!staff.isSystemProtected && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateStaffStatus(
-                          staff.id,
-                          staff.employmentStatus === 'ACTIVE'
-                            ? 'SUSPENDED'
-                            : 'ACTIVE',
-                          'تحديث الحالة الوظيفية من الإدارة العليا',
-                        )
-                      }
-                      className="cursor-pointer rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-[12px] font-bold text-[#DC2626]"
-                    >
-                      {staff.employmentStatus === 'ACTIVE'
-                        ? t('staff.suspendBtn')
-                        : t('staff.activateBtn')}
-                    </button>
+                    {t(`admin:staff.statuses.${staff.employmentStatus}`)}
+                  </span>
+                  {staff.isSystemProtected && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-3 py-1 text-[12px] font-bold text-[#92400E]">
+                      <AppIcon name="lock" size="xs" />
+                      <span>{t('admin:staff.protectedBadge')}</span>
+                    </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/staff/${staff.id}`)}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[12.5px] font-bold text-[#4338CA] transition-colors hover:bg-[#EEF2FF]"
+                  >
+                    <span>{t('admin:staff.viewProfile')}</span>
+                    <AppIcon name="arrowLeft" size="xs" flipInRtl />
+                  </button>
                 </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-      {/* Create Staff Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form
-            onSubmit={handleCreateSubmit}
-            className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-[16px] bg-[#FFFFFF] p-5 shadow-xl"
-          >
-            <h3 className="text-[17px] font-bold text-[#0F172A]">
-              {t('staff.createModalTitle')}
-            </h3>
-            <input
-              required
-              type="text"
-              value={newNameAr}
-              onChange={(e) => setNewNameAr(e.target.value)}
-              placeholder={t('staff.fullNameLabel')}
-              className="w-full rounded-[10px] border border-[#CBD5E1] px-3 py-2.5 text-[13.5px] outline-none focus:border-[#4338CA]"
-            />
-            <input
-              required
-              type="email"
-              dir="ltr"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              placeholder={t('staff.emailLabel')}
-              className="w-full rounded-[10px] border border-[#CBD5E1] px-3 py-2.5 text-[13.5px] outline-none focus:border-[#4338CA]"
-            />
-            <input
-              type="text"
-              value={newJobAr}
-              onChange={(e) => setNewJobAr(e.target.value)}
-              placeholder={t('staff.jobTitleLabel')}
-              className="w-full rounded-[10px] border border-[#CBD5E1] px-3 py-2.5 text-[13.5px] outline-none focus:border-[#4338CA]"
-            />
-            <div>
-              <label className="mb-1 block text-[12px] font-bold text-[#64748B]">
-                {t('staff.departmentLabel')}
-              </label>
-              <select
-                value={newDept}
-                onChange={(e) => setNewDept(e.target.value as DepartmentCode)}
-                className="w-full rounded-[10px] border border-[#CBD5E1] px-3 py-2 text-[13.5px]"
-              >
-                {departments.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {isAr ? d.nameAr : d.nameEn}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-[12px] font-bold text-[#64748B]">
-                {t('staff.rolesLabel')}
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {roles.map((r) => (
-                  <button
-                    key={r.code}
-                    type="button"
-                    onClick={() => toggleInList(newRoles, r.code, setNewRoles)}
-                    className={[
-                      'cursor-pointer rounded-lg border px-2.5 py-1 text-[11.5px] font-bold',
-                      newRoles.includes(r.code)
-                        ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                        : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]',
-                    ].join(' ')}
-                  >
-                    {isAr ? r.nameAr : r.nameEn}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-[12px] font-bold text-[#64748B]">
-                {t('staff.directPermsLabel')}
-              </label>
-              <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-[#E2E8F0] p-2">
-                {permissions.map((p) => (
-                  <button
-                    key={p.code}
-                    type="button"
-                    onClick={() =>
-                      toggleInList(newDirectPerms, p.code, setNewDirectPerms)
-                    }
-                    className={[
-                      'cursor-pointer rounded-md border px-2 py-1 font-mono text-[11px] font-semibold',
-                      newDirectPerms.includes(p.code)
-                        ? 'border-[#4338CA] bg-[#EEF2FF] text-[#4338CA]'
-                        : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B]',
-                    ].join(' ')}
-                  >
-                    {p.code}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="text-[11.5px] text-[#64748B]">
-              {t('staff.autoImpliedNote')}
-            </p>
-            <div className="flex gap-2 pt-2">
-              <button
-                type="submit"
-                className="flex-1 cursor-pointer rounded-[10px] bg-[#4338CA] py-2.5 text-[13.5px] font-bold text-[#FFFFFF]"
-              >
-                {t('staff.saveBtn')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="cursor-pointer rounded-[10px] border border-[#CBD5E1] px-4 py-2.5 text-[13.5px] font-bold text-[#0F172A]"
-              >
-                {t('queue.cancel')}
-              </button>
-            </div>
-          </form>
+              </article>
+            );
+          })}
+        </section>
+      ) : (
+        <div className="rounded-[16px] border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-8 text-center">
+          <AppIcon name="users" size="xl" className="mx-auto text-[#94A3B8]" />
+          <p className="mt-3 text-[14.5px] font-bold text-[#0F172A]">
+            {deptFilter !== 'ALL'
+              ? t('admin:staff.emptyDepartment')
+              : t('admin:staff.emptySearch')}
+          </p>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+            >
+              <span>{t('admin:staff.showAllDepartments')}</span>
+            </button>
+          )}
         </div>
       )}
 
-      {/* Edit Department & Access Modal */}
-      {editTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-[16px] bg-[#FFFFFF] p-5 shadow-xl">
-            <h3 className="text-[17px] font-bold text-[#0F172A]">
-              {t('staff.editAccessBtn')} — {editTarget.employeeCode}
-            </h3>
-            <div>
-              <label className="mb-1 block text-[12px] font-bold text-[#64748B]">
-                {t('staff.departmentLabel')}
-              </label>
-              <select
-                disabled={editTarget.isSystemProtected}
-                value={editDept}
-                onChange={(e) => setEditDept(e.target.value as DepartmentCode)}
-                className="w-full rounded-[10px] border border-[#CBD5E1] px-3 py-2 text-[13.5px]"
-              >
-                {departments.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {isAr ? d.nameAr : d.nameEn}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-[12px] font-bold text-[#64748B]">
-                {t('staff.rolesLabel')}
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {roles.map((r) => (
-                  <button
-                    key={r.code}
-                    type="button"
-                    onClick={() => toggleInList(editRoles, r.code, setEditRoles)}
-                    className={[
-                      'cursor-pointer rounded-lg border px-2.5 py-1 text-[11.5px] font-bold',
-                      editRoles.includes(r.code)
-                        ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                        : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]',
-                    ].join(' ')}
-                  >
-                    {isAr ? r.nameAr : r.nameEn}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-[12px] font-bold text-[#64748B]">
-                {t('staff.directPermsLabel')}
-              </label>
-              <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-[#E2E8F0] p-2">
-                {permissions.map((p) => (
-                  <button
-                    key={p.code}
-                    type="button"
-                    onClick={() =>
-                      toggleInList(editDirectPerms, p.code, setEditDirectPerms)
-                    }
-                    className={[
-                      'cursor-pointer rounded-md border px-2 py-1 font-mono text-[11px] font-semibold',
-                      editDirectPerms.includes(p.code)
-                        ? 'border-[#4338CA] bg-[#EEF2FF] text-[#4338CA]'
-                        : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B]',
-                    ].join(' ')}
-                  >
-                    {p.code}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="text-[11.5px] text-[#64748B]">
-              {t('staff.autoImpliedNote')}
-            </p>
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleSaveEdit}
-                className="flex-1 cursor-pointer rounded-[10px] bg-[#4338CA] py-2.5 text-[13.5px] font-bold text-[#FFFFFF]"
-              >
-                {t('staff.saveBtn')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditTarget(null)}
-                className="cursor-pointer rounded-[10px] border border-[#CBD5E1] px-4 py-2.5 text-[13.5px] font-bold text-[#0F172A]"
-              >
-                {t('queue.cancel')}
-              </button>
-            </div>
-          </div>
-        </div>
+      {accessToken && isDrawerOpen && (
+        <AddStaffDrawer
+          isOpen={isDrawerOpen}
+          accessToken={accessToken}
+          departments={departments}
+          roles={roles}
+          permissions={permissions}
+          dependencies={dependencies}
+          onClose={() => setIsDrawerOpen(false)}
+          onUnauthorized={signOut}
+          onCreated={(created) => {
+            setIsDrawerOpen(false);
+            navigate(`/staff/${created.id}`);
+          }}
+        />
       )}
     </div>
   );

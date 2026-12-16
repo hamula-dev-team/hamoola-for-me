@@ -11,7 +11,10 @@
     "staff": "Departments & Staff",
     "roles": "Roles & Permissions",
     "auditLogs": "Audit Logs",
+    "systemSettings": "System Settings",
     "signOut": "Sign Out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "previewRole": "Preview Staff Role",
     "effectivePermsCount": "{{count}} active permissions"
   },
@@ -266,25 +269,135 @@
     "toggleCompat": "Toggle Active"
   },
   "staff": {
-    "title": "The 6 Departments & Admin Staff",
-    "subtitle": "Assign staff across the 6 departments, configure roles and direct permissions, and control status & passwords",
-    "addStaffBtn": "Add New Staff",
-    "allDepartments": "All 6 Departments",
-    "protectedBadge": "Protected Root Account",
-    "editAccessBtn": "Edit Dept & Permissions",
-    "resetPassBtn": "Reset Password",
-    "suspendBtn": "Suspend Staff",
-    "activateBtn": "Activate Staff",
-    "passwordResetDone": "Password updated by Executive Management and recorded in audit logs.",
-    "createModalTitle": "Create Administrative Staff",
-    "fullNameLabel": "Full Name (Arabic)",
-    "emailLabel": "Corporate Email",
-    "jobTitleLabel": "Job Title",
-    "departmentLabel": "Department",
-    "rolesLabel": "Assigned Roles",
-    "directPermsLabel": "Additional Direct Permissions",
-    "autoImpliedNote": "Cross-department AUTO_IMPLIED dependencies are granted automatically by the database trigger.",
-    "saveBtn": "Save"
+    "breadcrumb": "Administration / Departments & Staff",
+    "title": "Departments & Staff",
+    "subtitle": "Six approved organizational departments and live administrative staff directory.",
+    "registeredCount": "{{count}} registered staff",
+    "activeCountLabel": "{{count}} active",
+    "allDepartments": "All Departments",
+    "searchPlaceholder": "Search by name, employee code, or email...",
+    "searchLabel": "Search staff directory",
+    "protectedBadge": "Protected",
+    "rolesCount": "{{count}} roles",
+    "viewProfile": "Manage Profile & Access",
+    "loadingDirectory": "Loading departments and staff directory from server...",
+    "refreshBtn": "Refresh List",
+    "retryBtn": "Retry",
+    "statuses": {
+      "ALL": "All",
+      "ACTIVE": "Active",
+      "ON_LEAVE": "On Leave",
+      "SUSPENDED": "Suspended",
+      "TERMINATED": "Terminated"
+    },
+    "emptyDepartment": "No staff members are currently registered in this department.",
+    "emptySearch": "No staff records match your current search or status filter.",
+    "showAllDepartments": "Show All Departments",
+    "actions": {
+      "addStaff": "Add New Staff",
+      "backToDirectory": "Back to Staff Directory",
+      "saveAccess": "Save & Audit Access",
+      "changeStatus": "Change Status",
+      "resetPassword": "Reset Password",
+      "unlockAccount": "Unlock Account",
+      "refreshProfile": "Refresh Latest Record",
+      "cancel": "Cancel",
+      "saving": "Processing..."
+    },
+    "createDrawer": {
+      "title": "Add New Administrative Staff",
+      "subtitle": "Employee code is assigned atomically by PostgreSQL sequence while provisioning roles and permissions.",
+      "fullNameArLabel": "Full Name (Arabic)",
+      "fullNameArPlaceholder": "e.g. سالم محمد باوزير",
+      "fullNameEnLabel": "Full Name (English)",
+      "fullNameEnPlaceholder": "e.g. Salem Mohammed Bawazir",
+      "jobTitleArLabel": "Job Title (Arabic)",
+      "jobTitleArPlaceholder": "e.g. مسؤول تدقيق التوثيق",
+      "jobTitleEnLabel": "Job Title (English)",
+      "jobTitleEnPlaceholder": "e.g. Verification Officer",
+      "emailLabel": "Corporate Email",
+      "emailPlaceholder": "name@hamoola.com",
+      "passwordLabel": "Initial Password",
+      "passwordPlaceholder": "At least 10 characters",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "departmentLabel": "Administrative Department",
+      "departmentPlaceholder": "Select department...",
+      "rolesLabel": "Assigned Roles (at least 1 active role)",
+      "rolePermsCount": "{{count}} included permissions",
+      "directPermissionsLabel": "Department-Scoped Direct Permissions (Optional)",
+      "directPermissionsHint": "Direct permissions must belong strictly to the selected department.",
+      "noDirectPermissionsForDept": "No atomic permissions are scoped under this department.",
+      "autoImpliedNote": "Implied dependencies (AUTO_IMPLIED) granted automatically:",
+      "auditReasonLabel": "Audit Reason",
+      "auditReasonPlaceholder": "Provide a clear reason for adding this staff member...",
+      "submitBtn": "Create & Activate Staff"
+    },
+    "detail": {
+      "breadcrumb": "Administration / Departments & Staff / Staff Profile",
+      "loading": "Loading staff operational profile and permissions...",
+      "notFound": "The requested staff record was not found.",
+      "departmentTransferNotice": "Department Transfer Notice: Saving a department change automatically triggers database revocation of previous-department direct and dependency permissions.",
+      "protectedNotice": "Protected Root System Account (HML-EMP-001): EXECUTIVE department, SUPER_ADMIN role, and ACTIVE status are locked; password reset is restricted to the account holder.",
+      "terminatedNotice": "This staff member has been permanently terminated; all roles and permissions are revoked and the record cannot be reopened.",
+      "suspendedFreezeNotice": "Account is currently suspended: login and active sessions are frozen while role and permission definitions remain preserved for reactivation.",
+      "lockedBanner": "Account is temporarily locked after {{count}} failed login attempts until {{until}}.",
+      "failedAttemptsBanner": "There are {{count}} failed login attempts recorded on this account.",
+      "meta": {
+        "department": "Department",
+        "hiredAt": "Hired Date",
+        "lastLogin": "Last Login",
+        "neverLoggedIn": "Never signed in",
+        "passwordUpdatedAt": "Password Updated",
+        "statusReason": "Status Reason",
+        "updatedAt": "Concurrency Stamp"
+      },
+      "accessSectionTitle": "Department, Roles & Direct Permissions",
+      "accessSectionSubtitle": "Manage department transfer, active roles, and department-scoped direct permissions atomically.",
+      "effectiveSectionTitle": "Effective Permissions & AUTO_IMPLIED Dependencies",
+      "effectiveSectionSubtitle": "Complete live access matrix derived from roles, direct grants, and automatic dependencies.",
+      "sources": {
+        "ROLE": "Role",
+        "DIRECT": "Direct",
+        "DEPENDENCY": "Auto Dependency"
+      },
+      "dependencyFrom": "Implied by: {{source}}",
+      "saveSuccessBanner": "Changes saved and recorded in administrative audit logs successfully."
+    },
+    "modals": {
+      "statusTitle": "Change Staff Employment Status",
+      "statusSubtitle": "Update employment status with system guardrails and mandatory audit logging.",
+      "targetStatusLabel": "Target Employment Status",
+      "statusReasonLabel": "Status Reason",
+      "statusReasonPlaceholder": "Enter reason for suspension, leave, or termination...",
+      "suspendedHint": "Suspending freezes authentication immediately while preserving assigned roles and permissions for clean reactivation.",
+      "terminatedWarning": "Critical Warning: Termination is irreversible and permanently revokes all roles and permissions.",
+      "confirmStatusBtn": "Confirm Status Update",
+      "resetPasswordTitle": "Reset Staff Password",
+      "resetPasswordSubtitle": "Set a new password and automatically clear any failed login lock.",
+      "newPasswordLabel": "New Password",
+      "confirmPasswordLabel": "Confirm New Password",
+      "confirmResetBtn": "Save New Password",
+      "unlockTitle": "Unlock Staff Account",
+      "unlockSubtitle": "Reset failed login counter and remove temporary login lock immediately.",
+      "confirmUnlockBtn": "Confirm Unlock",
+      "auditReasonLabel": "Audit Reason",
+      "auditReasonPlaceholder": "Provide a clear audit reason (min 3 characters)..."
+    },
+    "validation": {
+      "fullNameArRequired": "Please enter the full name in Arabic.",
+      "fullNameEnRequired": "Please enter the full name in English.",
+      "jobTitleArRequired": "Please enter the job title in Arabic.",
+      "jobTitleEnRequired": "Please enter the job title in English.",
+      "emailRequired": "Please enter the corporate email address.",
+      "emailInvalid": "Please enter a valid corporate email address.",
+      "departmentRequired": "Please select an administrative department.",
+      "passwordMinLength": "Password must be at least {{minLength}} characters long.",
+      "passwordMismatch": "Password and confirmation password do not match.",
+      "atLeastOneRoleRequired": "At least one active role must be selected.",
+      "statusReasonRequired": "A clear status reason is required for Suspended or Terminated status.",
+      "auditReasonRequired": "Please enter a clear audit reason of at least 3 characters."
+    }
   },
   "roles": {
     "title": "System Roles & Permission Matrix",
@@ -303,5 +416,79 @@
     "targetCol": "Schema / Table",
     "reasonCol": "Reason / Metadata",
     "timeCol": "Timestamp"
+  },
+  "systemSettings": {
+    "breadcrumb": "Administration / System Settings",
+    "title": "System Settings & Operational Policies",
+    "subtitle": "Manage verification, messaging, and security policies with audit tracking.",
+    "categoriesNavLabel": "System Settings Categories",
+    "emptyTitle": "No settings available",
+    "emptySubtitle": "No system settings were found in the database.",
+    "saveSuccessBanner": "Saved and audited {{count}} setting change(s) successfully.",
+    "badges": {
+      "manageEnabled": "Edit Permission Active",
+      "viewOnly": "Read-Only View",
+      "modified": "Modified",
+      "protected": "Protected"
+    },
+    "categories": {
+      "IDENTITY_OTP": "OTP & SMS Templates",
+      "SMS_GATEWAY": "SMS Gateway Server",
+      "IDENTITY_AUTH": "Customer Auth Security",
+      "ADMIN_AUTH": "Admin Staff Security"
+    },
+    "providers": {
+      "androidSmsGateway": "Android SMS Gateway",
+      "devPreview": "Local Development Preview"
+    },
+    "boolean": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "hints": {
+      "allowedRange": "Range",
+      "requiredPlaceholder": "Required token",
+      "defaultValue": "Default"
+    },
+    "templateTokens": {
+      "title": "Available variables",
+      "code": "Verification Code (required)",
+      "brand": "Brand Name",
+      "minutes": "Minutes",
+      "seconds": "Seconds",
+      "previewLabel": "Message preview"
+    },
+    "actions": {
+      "refresh": "Refresh Live Data",
+      "retry": "Retry",
+      "restoreDefault": "Restore Default",
+      "discardAll": "Discard Changes",
+      "reviewAndSave": "Review & Save Changes",
+      "dismiss": "Dismiss"
+    },
+    "stickyBar": {
+      "unsavedChanges": "{{count}} unsaved modification(s)",
+      "auditHint": "An administrative reason will be required to record the change in audit logs."
+    },
+    "modal": {
+      "title": "Confirm & Audit System Changes",
+      "subtitle": "Review modified values before applying them to PostgreSQL and invalidating active runtime caches.",
+      "reasonLabel": "Administrative Audit Reason",
+      "reasonPlaceholder": "Write a clear reason for this change (saved in audit logs)...",
+      "cancel": "Cancel",
+      "confirm": "Confirm & Save Changes",
+      "saving": "Saving..."
+    },
+    "validation": {
+      "valueRequired": "This setting value cannot be empty.",
+      "invalidInteger": "Please enter a valid whole integer without decimals.",
+      "invalidDecimal": "Please enter a valid numeric value.",
+      "outOfRange": "Entered value must stay within the allowed range ({{min}} to {{max}}).",
+      "invalidBoolean": "Invalid boolean toggle state.",
+      "invalidProvider": "The selected delivery provider is unsupported.",
+      "templateMissingCode": "SMS template must include the [Verification Code] placeholder.",
+      "invalidUrl": "Please enter a valid HTTP or HTTPS URL for the SMS gateway.",
+      "reasonRequired": "Please enter an audit reason of at least 3 characters."
+    }
   }
 }
