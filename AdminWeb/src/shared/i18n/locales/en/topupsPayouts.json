@@ -1,0 +1,156 @@
+{
+  "pageTitle": "Top-Ups & Payouts",
+  "syncLabel": "Synced",
+  "tabs": {
+    "topups": "Top-Up Requests",
+    "payouts": "Payout Requests"
+  },
+  "kpi": {
+    "pendingTopUps": "Pending Top-Ups",
+    "pendingTopUpsSub": "Review SLA: {{minutes}} min",
+    "pendingPayouts": "Pending Payouts",
+    "pendingPayoutsSub": "{{processing}} in processing",
+    "slaBreached": "SLA Breached",
+    "slaBreachedSub": "{{near}} nearing deadline",
+    "completedTotal": "Approved & Disbursed",
+    "completedTotalSub": "{{topups}} top-ups • {{payouts}} payouts"
+  },
+  "filters": {
+    "ariaLabel": "Filter top-up and payout requests",
+    "searchPlaceholder": "Search by reference, name, or phone...",
+    "all": "All",
+    "pending": "Pending Review",
+    "processing": "Processing",
+    "completed": "Completed",
+    "rejectedOrFailed": "Rejected / Failed",
+    "slaBreached": "SLA Breached"
+  },
+  "columns": {
+    "requestCode": "Request",
+    "owner": "Wallet Owner",
+    "channelProvider": "Channel & Provider",
+    "amount": "Amount",
+    "netAmount": "Net Payout",
+    "referenceSla": "Reference & SLA",
+    "status": "Status",
+    "actions": "Action"
+  },
+  "methods": {
+    "BankTransfer": "Bank Transfer",
+    "WalletTransfer": "E-Wallet Transfer",
+    "MerchantPosPayment": "Merchant POS / Hasib",
+    "RemittanceTransfer": "Remittance Network",
+    "AutomatedGateway": "Automated Gateway"
+  },
+  "identifierTypes": {
+    "BankAccountNumber": "Bank Account",
+    "WalletMobileNumber": "Wallet Mobile",
+    "AlternativeAlias": "Alternative Alias ID",
+    "MerchantPosCode": "Merchant POS / Hasib",
+    "CustomerHasibId": "Hasib Customer ID",
+    "RemittanceRecipient": "Remittance Receiver",
+    "IBAN": "IBAN"
+  },
+  "topupStatuses": {
+    "PendingPayment": "Pending Payment",
+    "PendingFinanceReview": "Pending Review",
+    "ApprovedCredited": "Approved & Credited",
+    "Rejected": "Rejected",
+    "Failed": "Failed",
+    "Expired": "Expired"
+  },
+  "payoutStatuses": {
+    "PendingFinanceReview": "Pending Review",
+    "ApprovedProcessing": "Processing",
+    "Disbursed": "Disbursed",
+    "Rejected": "Rejected",
+    "Failed": "Failed"
+  },
+  "sla": {
+    "onTrack": "{{minutes}}m ago",
+    "nearBreach": "Due soon ({{minutes}}m)",
+    "breached": "Breached ({{minutes}}m)",
+    "closed": "—"
+  },
+  "actions": {
+    "review": "Review",
+    "view": "View",
+    "copy": "Copy",
+    "copied": "Copied",
+    "approveTopUp": "Approve & Credit Wallet",
+    "confirmReject": "Confirm Rejection",
+    "rejectRequest": "Reject Request",
+    "disburseNow": "Confirm Disbursed",
+    "holdForProcessing": "Hold for Processing",
+    "markFailed": "Mark Payout Failed",
+    "backToReview": "Back",
+    "openReceipt": "Open Full Image",
+    "processing": "Processing..."
+  },
+  "drawer": {
+    "closeAria": "Close review drawer",
+    "topupTitle": "Review Top-Up {{code}}",
+    "payoutTitle": "Review Payout {{code}}",
+    "receiptTitle": "Transfer Receipt",
+    "noReceiptPreview": "Attachment Reference Key: {{key}}",
+    "noReceiptKey": "No receipt image attached",
+    "externalRef": "External Reference",
+    "channel": "Channel & Provider",
+    "amountLabel": "Amount",
+    "receivingAccount": "Hamoula Receiving Account",
+    "senderAccount": "Sender Account",
+    "senderHint": "Sender Hint / Agent",
+    "userNotes": "Depositor Note",
+    "createdAt": "Submitted At",
+    "requester": "Account Owner",
+    "beneficiarySection": "Beneficiary Payout Target",
+    "beneficiaryFullName": "Beneficiary Full Name",
+    "beneficiaryIdentifier": "Account / Phone / Alias",
+    "financialBreakdown": "Payout Breakdown",
+    "requestedAmount": "Requested Amount",
+    "providerFee": "Provider Fee",
+    "netDisbursement": "Net Disbursement",
+    "selectPlatformAccount": "Hamoula Source Account ({{currency}})",
+    "selectPlaceholder": "Select Hamoula paying account...",
+    "noPayoutAccounts": "No active payout source account for {{currency}}. Enable one in Banks & Wallets first.",
+    "externalPayoutRefLabel": "Outgoing Transfer Reference (Required)",
+    "externalPayoutRefPlaceholder": "Enter bank or remittance reference number...",
+    "payoutReceiptLabel": "Transfer Slip URL or Key (Optional)",
+    "payoutReceiptPlaceholder": "Leave blank if no transfer screenshot is available...",
+    "optionalReviewNote": "Internal Finance Note (Optional)",
+    "rejectReasonLabel": "Rejection / Failure Reason (Visible to User)",
+    "rejectReasonPlaceholder": "e.g. Receipt image is unreadable or reference mismatch...",
+    "voucherTitle": "Hamoula Digital Payout Voucher",
+    "ledgerCommit": "Ledger Commit",
+    "disbursedAt": "Disbursed At",
+    "decisionNotes": "Decision Notes",
+    "selfApprovalBlocked": "You cannot approve or disburse a request belonging to your own account."
+  },
+  "empty": {
+    "noBackendTitle": "Unable to Load Requests",
+    "noBackendDescription": "Check your connection and retry.",
+    "noTopUpsTitle": "No Top-Up Requests Yet",
+    "noTopUpsDescription": "Incoming wallet top-up submissions from shippers and carriers will appear here.",
+    "noPayoutsTitle": "No Payout Requests Yet",
+    "noPayoutsDescription": "Incoming withdrawal requests to verified user accounts and remittance networks will appear here.",
+    "noFilterMatchesTitle": "No Matching Requests",
+    "noFilterMatchesDescription": "Try adjusting your search keywords or resetting filter chips."
+  },
+  "validation": {
+    "rejectReasonRequired": "Please enter a rejection or failure reason.",
+    "reasonMinLength": "Reason must be at least 5 clear characters.",
+    "platformAccountRequired": "Please select the Hamoula paying account first.",
+    "externalReferenceRequired": "Please enter the outgoing transfer reference.",
+    "externalReferenceMinLength": "Reference must be at least 3 characters.",
+    "receiptAttachmentInvalid": "Enter a valid image URL or file key without spaces."
+  },
+  "toasts": {
+    "topupApproved": "Top-up approved and credited to wallet.",
+    "topupRejected": "Top-up rejected and user notified.",
+    "payoutHeld": "Payout held under processing.",
+    "payoutDisbursed": "Payout marked as disbursed and voucher recorded.",
+    "payoutRejected": "Payout rejected and held funds released back to wallet.",
+    "payoutFailed": "Payout marked failed and held funds released back to wallet.",
+    "conflictReloaded": "This request was already processed by another admin — list refreshed."
+  }
+}

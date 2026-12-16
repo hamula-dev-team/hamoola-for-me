@@ -1,0 +1,860 @@
+import { useDeferredValue, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
+import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
+import {
+  FilterChips,
+  type FilterChipOption,
+} from '../../../shared/components/ui/FilterChips.tsx';
+import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
+import {
+  ToastBanner,
+  type ToastItem,
+} from '../../../shared/components/ui/ToastBanner.tsx';
+import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
+import { currenciesApi } from '../../currencies-pricing/api/currenciesApi.ts';
+import { geographyApi } from '../../geography-catalog/api/geographyApi.ts';
+import { providersApi } from '../api/providersApi.ts';
+import {
+  ProviderDeactivateModal,
+  type ProviderDeactivateTarget,
+} from '../components/ProviderDeactivateModal.tsx';
+import {
+  ProviderEntityDrawer,
+  type ProviderDrawerPayload,
+} from '../components/ProviderEntityDrawer.tsx';
+import { ProvidersCatalogTable } from '../components/ProvidersCatalogTable.tsx';
+import {
+  FALLBACK_COUNTRY_OPTIONS,
+  FALLBACK_CURRENCY_OPTIONS,
+  type CountryOption,
+  type CurrencyOption,
+  type FinancialProviderConfigDto,
+  type FinancialProviderDto,
+  type PlatformFinancialAccountDto,
+  type ProviderDrawerMode,
+  type ProvidersTabKey,
+} from '../types/providers.types.ts';
+
+const PROVIDER_TABS: readonly ProvidersTabKey[] = [
+  'providers',
+  'configs',
+  'accounts',
+] as const;
+
+/** Screen: Yemeni & Regional Financial Providers, Versioned Settings & Hamoula Platform Accounts. */
+export function FinanceProvidersPage() {
+  const { t, i18n } = useTranslation(['providers', 'common']);
+  const isArabic = i18n.language === 'ar';
+
+  const [activeTab, setActiveTab] = useState<ProvidersTabKey>('providers');
+  const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
+  const [activeChip, setActiveChip] = useState<string>('all');
+
+  const [providers, setProviders] = useState<FinancialProviderDto[]>([]);
+  const [configs, setConfigs] = useState<FinancialProviderConfigDto[]>([]);
+  const [accounts, setAccounts] = useState<PlatformFinancialAccountDto[]>([]);
+  const [version, setVersion] = useState<number | undefined>(undefined);
+  const [currencyOptions, setCurrencyOptions] = useState<
+    readonly CurrencyOption[]
+  >(FALLBACK_CURRENCY_OPTIONS);
+  const [countryOptions, setCountryOptions] = useState<
+    readonly CountryOption[]
+  >(FALLBACK_COUNTRY_OPTIONS);
+
+  const [loading, setLoading] = useState(true);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
+
+  const [drawerMode, setDrawerMode] = useState<ProviderDrawerMode | null>(null);
+  const [drawerDirty, setDrawerDirty] = useState(false);
+  const [drawerSaving, setDrawerSaving] = useState(false);
+  const [drawerError, setDrawerError] = useState<string | null>(null);
+  const [unsavedPromptOpen, setUnsavedPromptOpen] = useState(false);
+
+  const [deactivateTarget, setDeactivateTarget] =
+    useState<ProviderDeactivateTarget | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const pushToast = (tone: ToastItem['tone'], message: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, tone, message }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 4500);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadInitial() {
+      const [verRes, pRes, cRes, aRes, curRes, cntRes] =
+        await Promise.allSettled([
+          providersApi.getVersion(),
+          providersApi.listProviders(),
+          providersApi.listConfigs(),
+          providersApi.listPlatformAccounts(),
+          currenciesApi.listCurrencies(),
+          geographyApi.listCountries(),
+        ]);
+      if (cancelled) return;
+
+      const coreUnavailable = [verRes, pRes, cRes, aRes].some(
+        (r) =>
+          r.status === 'rejected' &&
+          r.reason instanceof CatalogApiError &&
+          r.reason.kind === 'apiUnavailable',
+      );
+      setApiUnavailable(coreUnavailable);
+
+      if (verRes.status === 'fulfilled') setVersion(verRes.value.version);
+      if (pRes.status === 'fulfilled') setProviders(pRes.value);
+      if (cRes.status === 'fulfilled') setConfigs(cRes.value);
+      if (aRes.status === 'fulfilled') setAccounts(aRes.value);
+
+      if (curRes.status === 'fulfilled' && curRes.value.length > 0) {
+        setCurrencyOptions(
+          curRes.value
+            .filter((c) => c.isActive)
+            .map((c) => ({
+              code: c.currencyCode,
+              labelAr: c.nameAr,
+              labelEn: c.nameEn,
+            })),
+        );
+      }
+
+      if (cntRes.status === 'fulfilled' && cntRes.value.length > 0) {
+        setCountryOptions(
+          cntRes.value
+            .filter((c) => c.isActive)
+            .map((c) => ({
+              iso2: c.isoAlpha2,
+              labelAr: c.nameAr,
+              labelEn: c.nameEn,
+            })),
+        );
+      }
+
+      setLoading(false);
+    }
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const refreshAll = async () => {
+    setLoading(true);
+    const [verRes, pRes, cRes, aRes, curRes, cntRes] = await Promise.allSettled(
+      [
+        providersApi.getVersion(),
+        providersApi.listProviders(),
+        providersApi.listConfigs(),
+        providersApi.listPlatformAccounts(),
+        currenciesApi.listCurrencies(),
+        geographyApi.listCountries(),
+      ],
+    );
+
+    const coreUnavailable = [verRes, pRes, cRes, aRes].some(
+      (r) =>
+        r.status === 'rejected' &&
+        r.reason instanceof CatalogApiError &&
+        r.reason.kind === 'apiUnavailable',
+    );
+    setApiUnavailable(coreUnavailable);
+
+    if (verRes.status === 'fulfilled') setVersion(verRes.value.version);
+    if (pRes.status === 'fulfilled') setProviders(pRes.value);
+    if (cRes.status === 'fulfilled') setConfigs(cRes.value);
+    if (aRes.status === 'fulfilled') setAccounts(aRes.value);
+
+    if (curRes.status === 'fulfilled' && curRes.value.length > 0) {
+      setCurrencyOptions(
+        curRes.value
+          .filter((c) => c.isActive)
+          .map((c) => ({
+            code: c.currencyCode,
+            labelAr: c.nameAr,
+            labelEn: c.nameEn,
+          })),
+      );
+    }
+
+    if (cntRes.status === 'fulfilled' && cntRes.value.length > 0) {
+      setCountryOptions(
+        cntRes.value
+          .filter((c) => c.isActive)
+          .map((c) => ({
+            iso2: c.isoAlpha2,
+            labelAr: c.nameAr,
+            labelEn: c.nameEn,
+          })),
+      );
+    }
+    setLoading(false);
+  };
+
+  // Operational KPIs
+  const activeProviders = providers.filter((p) => p.isActive);
+  const banksCount = activeProviders.filter(
+    (p) => p.providerCategory === 'Bank',
+  ).length;
+  const walletsCount = activeProviders.filter(
+    (p) => p.providerCategory === 'MobileEWallet',
+  ).length;
+
+  const currentConfigs = configs.filter((c) => c.isCurrent);
+  const apiConfigCount = currentConfigs.filter(
+    (c) => c.integrationMode !== 'ManualReceiptOnly',
+  ).length;
+  const manualConfigCount = currentConfigs.filter(
+    (c) => c.integrationMode === 'ManualReceiptOnly',
+  ).length;
+
+  const activeAccounts = accounts.filter((a) => a.isActive);
+  const activeTopupAccounts = activeAccounts.filter((a) => a.isAllowedForTopup);
+  const activeCurrenciesSet = Array.from(
+    new Set(activeAccounts.map((a) => a.currencyCode)),
+  );
+  const activeCurrenciesSummary =
+    activeCurrenciesSet.length > 0
+      ? activeCurrenciesSet.join(' • ')
+      : t('providers:kpi.noActiveAccounts');
+
+  const inactiveProvidersCount = providers.filter((p) => !p.isActive).length;
+  const inactiveAccountsCount = accounts.filter((a) => !a.isActive).length;
+
+  const providerMap = new Map(providers.map((p) => [p.providerId, p]));
+  const query = deferredSearch.trim().toLowerCase();
+
+  const filteredProviders = providers.filter((p) => {
+    if (query) {
+      if (
+        !p.nameAr.toLowerCase().includes(query) &&
+        !p.nameEn.toLowerCase().includes(query) &&
+        !p.providerCode.toLowerCase().includes(query)
+      ) {
+        return false;
+      }
+    }
+    if (activeChip === 'banks' && p.providerCategory !== 'Bank') return false;
+    if (activeChip === 'wallets' && p.providerCategory !== 'MobileEWallet') {
+      return false;
+    }
+    if (
+      activeChip === 'gateways' &&
+      p.providerCategory !== 'PaymentGateway' &&
+      p.providerCategory !== 'RemittanceNetwork'
+    ) {
+      return false;
+    }
+    if (activeChip === 'active' && !p.isActive) return false;
+    if (activeChip === 'inactive' && p.isActive) return false;
+    return true;
+  });
+
+  const filteredConfigs = configs.filter((cfg) => {
+    const prov = providerMap.get(cfg.financialProviderId);
+    if (query) {
+      const pNameAr = prov?.nameAr.toLowerCase() ?? '';
+      const pNameEn = prov?.nameEn.toLowerCase() ?? '';
+      const pCode = prov?.providerCode.toLowerCase() ?? '';
+      if (
+        !pNameAr.includes(query) &&
+        !pNameEn.includes(query) &&
+        !pCode.includes(query) &&
+        !(cfg.vaultSecretRef ?? '').toLowerCase().includes(query)
+      ) {
+        return false;
+      }
+    }
+    if (activeChip === 'all' && !cfg.isCurrent) return false;
+    if (
+      activeChip === 'apiOnly' &&
+      (!cfg.isCurrent || cfg.integrationMode === 'ManualReceiptOnly')
+    ) {
+      return false;
+    }
+    if (
+      activeChip === 'manualOnly' &&
+      (!cfg.isCurrent || cfg.integrationMode !== 'ManualReceiptOnly')
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const filteredAccounts = accounts.filter((acc) => {
+    const prov = providerMap.get(acc.financialProviderId);
+    if (query) {
+      if (
+        !acc.accountDisplayNameAr.toLowerCase().includes(query) &&
+        !acc.accountDisplayNameEn.toLowerCase().includes(query) &&
+        !acc.accountNumberOrIdentifier.toLowerCase().includes(query) &&
+        !acc.accountHolderName.toLowerCase().includes(query) &&
+        !(prov?.nameAr.toLowerCase().includes(query) ?? false) &&
+        !(prov?.nameEn.toLowerCase().includes(query) ?? false)
+      ) {
+        return false;
+      }
+    }
+    if (activeChip === 'topupAllowed' && !acc.isAllowedForTopup) return false;
+    if (activeChip === 'payoutAllowed' && !acc.isAllowedForPayoutSource) {
+      return false;
+    }
+    if (activeChip === 'active' && !acc.isActive) return false;
+    if (activeChip === 'inactive' && acc.isActive) return false;
+    return true;
+  });
+
+  const filterChipOptions: FilterChipOption<string>[] = (() => {
+    if (activeTab === 'providers') {
+      return [
+        { value: 'all', label: t('providers:filters.all') },
+        { value: 'banks', label: t('providers:filters.banks') },
+        { value: 'wallets', label: t('providers:filters.wallets') },
+        { value: 'gateways', label: t('providers:filters.gateways') },
+        { value: 'active', label: t('providers:filters.active') },
+        { value: 'inactive', label: t('providers:filters.inactive') },
+      ];
+    }
+    if (activeTab === 'configs') {
+      return [
+        { value: 'all', label: t('providers:filters.currentVersions') },
+        { value: 'history', label: t('providers:filters.versionHistory') },
+        { value: 'apiOnly', label: t('providers:filters.apiOnly') },
+        { value: 'manualOnly', label: t('providers:filters.manualOnly') },
+      ];
+    }
+    return [
+      { value: 'all', label: t('providers:filters.all') },
+      { value: 'topupAllowed', label: t('providers:filters.topupAllowed') },
+      { value: 'payoutAllowed', label: t('providers:filters.payoutAllowed') },
+      { value: 'active', label: t('providers:filters.active') },
+      { value: 'inactive', label: t('providers:filters.inactive') },
+    ];
+  })();
+
+  const hasActiveFilters = Boolean(search.trim()) || activeChip !== 'all';
+
+  const nextSortOrder =
+    activeTab === 'providers'
+      ? providers.reduce((max, p) => Math.max(max, p.sortOrder), 0) + 1
+      : accounts.reduce((max, a) => Math.max(max, a.sortOrder), 0) + 1;
+
+  const openCreateDrawer = (tab: ProvidersTabKey = activeTab) => {
+    setDrawerError(null);
+    setDrawerDirty(false);
+    if (tab === 'providers') setDrawerMode({ kind: 'provider' });
+    else if (tab === 'configs') setDrawerMode({ kind: 'config' });
+    else setDrawerMode({ kind: 'account' });
+  };
+
+  const requestCloseDrawer = () => {
+    if (drawerDirty) {
+      setUnsavedPromptOpen(true);
+      return;
+    }
+    setDrawerMode(null);
+    setDrawerError(null);
+  };
+
+  const handleSaveDrawer = async (payload: ProviderDrawerPayload) => {
+    setDrawerSaving(true);
+    setDrawerError(null);
+    try {
+      if (payload.kind === 'provider') {
+        const saved = payload.id
+          ? await providersApi.updateProvider(payload.id, payload.input)
+          : await providersApi.createProvider(payload.input);
+        const label = isArabic ? saved.nameAr : saved.nameEn;
+        pushToast(
+          'success',
+          t(
+            payload.id
+              ? 'providers:toasts.providerUpdated'
+              : 'providers:toasts.providerCreated',
+            { name: label },
+          ),
+        );
+      } else if (payload.kind === 'config') {
+        const saved = await providersApi.publishConfigVersion(payload.input);
+        const prov = providerMap.get(saved.financialProviderId);
+        const provName = prov
+          ? isArabic
+            ? prov.nameAr
+            : prov.nameEn
+          : saved.financialProviderId;
+        pushToast(
+          'success',
+          t('providers:toasts.configPublished', {
+            name: provName,
+            version: saved.configVersion,
+          }),
+        );
+      } else {
+        const saved = payload.id
+          ? await providersApi.updatePlatformAccount(
+              payload.id,
+              payload.input,
+              payload.auditReason,
+            )
+          : await providersApi.createPlatformAccount(payload.input);
+        const label = isArabic
+          ? saved.accountDisplayNameAr
+          : saved.accountDisplayNameEn;
+        pushToast(
+          'success',
+          t(
+            payload.id
+              ? 'providers:toasts.accountUpdated'
+              : 'providers:toasts.accountCreated',
+            { name: label },
+          ),
+        );
+      }
+
+      setDrawerDirty(false);
+      setDrawerMode(null);
+      await refreshAll();
+    } catch (err) {
+      if (err instanceof CatalogApiError) {
+        if (err.kind === 'apiUnavailable') {
+          setDrawerError(t('common:errors.network.apiUnavailable'));
+        } else if (err.kind === 'conflict') {
+          setDrawerError(t('common:errors.http.conflict'));
+        } else if (err.kind === 'forbidden') {
+          setDrawerError(t('common:errors.http.forbidden'));
+        } else {
+          setDrawerError(err.message || t('common:errors.unknown'));
+        }
+      } else {
+        setDrawerError(t('common:errors.unknown'));
+      }
+    } finally {
+      setDrawerSaving(false);
+    }
+  };
+
+  const executeDeactivationOrActivate = async (
+    kind: 'provider' | 'account',
+    id: string,
+    name: string,
+    currentlyActive: boolean,
+    auditReason?: string,
+  ) => {
+    setTogglingId(id);
+    try {
+      if (kind === 'provider') {
+        await providersApi.toggleProviderActive(id, auditReason);
+      } else {
+        await providersApi.toggleAccountActive(id, auditReason);
+      }
+      pushToast(
+        'success',
+        t(
+          currentlyActive
+            ? 'providers:toasts.toggledInactive'
+            : 'providers:toasts.toggledActive',
+          { name },
+        ),
+      );
+      await refreshAll();
+    } catch (err) {
+      if (
+        err instanceof CatalogApiError &&
+        err.kind === 'apiUnavailable'
+      ) {
+        pushToast('error', t('common:errors.network.apiUnavailable'));
+      } else {
+        pushToast('error', t('common:errors.unknown'));
+      }
+    } finally {
+      setTogglingId(null);
+      setDeactivateTarget(null);
+    }
+  };
+
+  const handleToggleProvider = (prov: FinancialProviderDto) => {
+    const name = isArabic ? prov.nameAr : prov.nameEn;
+    if (!prov.isActive) {
+      void executeDeactivationOrActivate('provider', prov.providerId, name, false);
+      return;
+    }
+
+    const hostedTopups = activeTopupAccounts.filter(
+      (a) => a.financialProviderId === prov.providerId,
+    );
+    if (
+      hostedTopups.length > 0 &&
+      hostedTopups.length === activeTopupAccounts.length
+    ) {
+      pushToast('info', t('providers:validation.lastPlatformTopupLocked'));
+      return;
+    }
+
+    // Check if any currency relies solely on accounts under this provider
+    const soleCurrencies = Array.from(
+      new Set(hostedTopups.map((a) => a.currencyCode)),
+    ).filter(
+      (curr) =>
+        activeTopupAccounts.filter((a) => a.currencyCode === curr).length ===
+        hostedTopups.filter((a) => a.currencyCode === curr).length,
+    );
+
+    setDeactivateTarget({
+      kind: 'provider',
+      id: prov.providerId,
+      name,
+      lastCurrencyTopupWarning: soleCurrencies[0] ?? null,
+    });
+  };
+
+  const handleToggleAccount = (acc: PlatformFinancialAccountDto) => {
+    const name = isArabic
+      ? acc.accountDisplayNameAr
+      : acc.accountDisplayNameEn;
+    if (!acc.isActive) {
+      void executeDeactivationOrActivate(
+        'account',
+        acc.platformAccountId,
+        name,
+        false,
+      );
+      return;
+    }
+
+    if (acc.isAllowedForTopup && activeTopupAccounts.length <= 1) {
+      pushToast('info', t('providers:validation.lastPlatformTopupLocked'));
+      return;
+    }
+
+    const currencyRemaining = activeTopupAccounts.filter(
+      (a) => a.currencyCode === acc.currencyCode,
+    ).length;
+
+    setDeactivateTarget({
+      kind: 'account',
+      id: acc.platformAccountId,
+      name,
+      lastCurrencyTopupWarning:
+        acc.isAllowedForTopup && currencyRemaining <= 1
+          ? acc.currencyCode
+          : null,
+    });
+  };
+
+  const handleReorder = async (
+    kind: 'providers' | 'accounts',
+    orderedIds: string[],
+  ) => {
+    try {
+      if (kind === 'providers') {
+        await providersApi.reorderProviders(orderedIds);
+      } else {
+        await providersApi.reorderAccounts(orderedIds);
+      }
+      pushToast('success', t('providers:toasts.reordered'));
+      await refreshAll();
+    } catch {
+      pushToast('error', t('common:errors.network.apiUnavailable'));
+    }
+  };
+
+  const syncLabelText = version
+    ? `${t('providers:syncLabel')} v${version}`
+    : t('providers:syncLabel');
+
+  const tabCounts: Record<ProvidersTabKey, number> = {
+    providers: providers.length,
+    configs: currentConfigs.length,
+    accounts: accounts.length,
+  };
+
+  return (
+    <AdminShell
+      breadcrumb={[
+        t('common:nav.groups.finance'),
+        t('providers:pageTitle'),
+      ]}
+      allowedRoles={['SuperAdmin', 'FinanceAdmin']}
+      syncVersionLabel={syncLabelText}
+    >
+      <div className="space-y-6">
+        {/* Page Header + Primary Action CTA */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-[24px] font-bold tracking-tight text-ink">
+              {t('providers:pageTitle')}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void refreshAll()}
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-ink-body transition hover:bg-surface-subtle cursor-pointer"
+            >
+              <AppIcon name="refresh" size="xs" />
+              <span>{t('common:actions.refresh')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openCreateDrawer(activeTab)}
+              className="admin-btn-press inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary px-4 text-[13.5px] font-bold text-on-accent shadow-xs hover:bg-primary-hover cursor-pointer"
+            >
+              <AppIcon name="plus" size="xs" />
+              <span>{t(`providers:addButtons.${activeTab}`)}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4 Interactive KPI Summary Cards */}
+        <section
+          aria-label="Finance Providers Summary KPIs"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <KpiCard
+            label={t('providers:kpi.activeProviders')}
+            value={activeProviders.length}
+            subtitle={t('providers:kpi.activeProvidersSub', {
+              banks: banksCount,
+              wallets: walletsCount,
+            })}
+            icon="wallet"
+            tone="indigo"
+            loading={loading}
+            active={activeTab === 'providers' && activeChip !== 'inactive'}
+            onClick={() => {
+              setActiveTab('providers');
+              setActiveChip('all');
+            }}
+          />
+
+          <KpiCard
+            label={t('providers:kpi.apiConnected')}
+            value={apiConfigCount}
+            subtitle={t('providers:kpi.apiConnectedSub', {
+              manual: manualConfigCount,
+            })}
+            icon="sliders"
+            tone="default"
+            loading={loading}
+            active={activeTab === 'configs'}
+            onClick={() => {
+              setActiveTab('configs');
+              setActiveChip(apiConfigCount > 0 ? 'apiOnly' : 'all');
+            }}
+          />
+
+          <KpiCard
+            label={t('providers:kpi.activeAccounts')}
+            value={activeAccounts.length}
+            subtitle={t('providers:kpi.activeAccountsSub', {
+              currencies: activeCurrenciesSummary,
+            })}
+            icon="coins"
+            tone="emerald"
+            loading={loading}
+            active={activeTab === 'accounts'}
+            onClick={() => {
+              setActiveTab('accounts');
+              setActiveChip('all');
+            }}
+          />
+
+          <KpiCard
+            label={t('providers:kpi.inactiveItems')}
+            value={inactiveProvidersCount + inactiveAccountsCount}
+            subtitle={t('providers:kpi.inactiveItemsSub', {
+              providers: inactiveProvidersCount,
+              accounts: inactiveAccountsCount,
+            })}
+            icon="shieldWarning"
+            tone={
+              inactiveProvidersCount + inactiveAccountsCount > 0
+                ? 'amber'
+                : 'default'
+            }
+            loading={loading}
+            active={activeChip === 'inactive'}
+            onClick={() => {
+              if (activeTab === 'configs') setActiveTab('providers');
+              setActiveChip((prev) =>
+                prev === 'inactive' ? 'all' : 'inactive',
+              );
+            }}
+          />
+        </section>
+
+        {/* 3 Underline Navigation Tabs */}
+        <div className="border-b border-line">
+          <nav
+            aria-label={t('providers:pageTitle')}
+            className="flex flex-wrap gap-1 sm:gap-2"
+          >
+            {PROVIDER_TABS.map((tabKey) => {
+              const selected = activeTab === tabKey;
+              return (
+                <button
+                  key={tabKey}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tabKey);
+                    setActiveChip('all');
+                  }}
+                  className={`inline-flex min-h-[44px] items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13.5px] font-bold transition cursor-pointer ${
+                    selected
+                      ? 'border-primary text-primary-text'
+                      : 'border-transparent text-ink-muted hover:border-line hover:text-ink'
+                  }`}
+                >
+                  <span>{t(`providers:tabs.${tabKey}`)}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                      selected
+                        ? 'bg-primary-soft text-primary-text'
+                        : 'bg-canvas text-ink-secondary'
+                    }`}
+                  >
+                    {tabCounts[tabKey]}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Filter Chips & Search */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <FilterChips
+            options={filterChipOptions}
+            value={activeChip}
+            onChange={setActiveChip}
+            ariaLabel={t('providers:filters.ariaLabel')}
+          />
+
+          <div className="relative min-w-[260px]">
+            <label htmlFor="prv-search" className="sr-only">
+              {t('providers:filters.searchPlaceholder')}
+            </label>
+            <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-faint">
+              <AppIcon name="search" size="xs" />
+            </span>
+            <input
+              id="prv-search"
+              name="providersSearch"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('providers:filters.searchPlaceholder')}
+              className="admin-input h-10 ps-9 text-[13.5px]"
+            />
+          </div>
+        </div>
+
+        {/* Full-Width 100% Catalog Table */}
+        <ProvidersCatalogTable
+          tab={activeTab}
+          providers={filteredProviders}
+          allProviders={providers}
+          configs={filteredConfigs}
+          accounts={filteredAccounts}
+          allAccounts={accounts}
+          loading={loading}
+          apiUnavailable={apiUnavailable}
+          hasActiveFilters={hasActiveFilters}
+          togglingId={togglingId}
+          onEditProvider={(item) => {
+            setDrawerError(null);
+            setDrawerDirty(false);
+            setDrawerMode({ kind: 'provider', item });
+          }}
+          onToggleProvider={handleToggleProvider}
+          onReorderProviders={(ids) => void handleReorder('providers', ids)}
+          onPublishConfig={(baseConfig) => {
+            setDrawerError(null);
+            setDrawerDirty(false);
+            setDrawerMode({ kind: 'config', baseConfig });
+          }}
+          onEditAccount={(item) => {
+            setDrawerError(null);
+            setDrawerDirty(false);
+            setDrawerMode({ kind: 'account', item });
+          }}
+          onToggleAccount={handleToggleAccount}
+          onReorderAccounts={(ids) => void handleReorder('accounts', ids)}
+          onAddNew={() => openCreateDrawer(activeTab)}
+          onClearFilters={() => {
+            setSearch('');
+            setActiveChip('all');
+          }}
+          onRetry={() => void refreshAll()}
+        />
+      </div>
+
+      {/* Create / Edit / Publish Version Slide-Over Drawer */}
+      <ProviderEntityDrawer
+        mode={drawerMode}
+        providers={providers}
+        configs={configs}
+        currencyOptions={currencyOptions}
+        countryOptions={countryOptions}
+        nextSortOrder={nextSortOrder}
+        activePlatformTopupCount={activeTopupAccounts.length}
+        saving={drawerSaving}
+        serverError={drawerError}
+        onDirtyChange={setDrawerDirty}
+        onSubmit={(payload) => void handleSaveDrawer(payload)}
+        onRequestClose={requestCloseDrawer}
+      />
+
+      {/* Smart Guard Audited Deactivation Modal */}
+      <ProviderDeactivateModal
+        target={deactivateTarget}
+        busy={togglingId !== null}
+        onConfirm={(auditReason) => {
+          if (deactivateTarget) {
+            void executeDeactivationOrActivate(
+              deactivateTarget.kind,
+              deactivateTarget.id,
+              deactivateTarget.name,
+              true,
+              auditReason,
+            );
+          }
+        }}
+        onCancel={() => setDeactivateTarget(null)}
+      />
+
+      {/* Unsaved Drawer Edits Guard */}
+      <ConfirmDialog
+        open={unsavedPromptOpen}
+        tone="warning"
+        title={t('providers:confirm.unsavedTitle')}
+        description={t('providers:confirm.unsavedDescription')}
+        confirmLabel={t('common:actions.discard')}
+        cancelLabel={t('common:actions.keepEditing')}
+        onConfirm={() => {
+          setUnsavedPromptOpen(false);
+          setDrawerDirty(false);
+          setDrawerMode(null);
+          setDrawerError(null);
+        }}
+        onCancel={() => setUnsavedPromptOpen(false)}
+      />
+
+      <ToastBanner
+        toasts={toasts}
+        dismissAriaLabel={t('common:actions.close')}
+        onDismiss={(id) =>
+          setToasts((prev) => prev.filter((item) => item.id !== id))
+        }
+      />
+    </AdminShell>
+  );
+}

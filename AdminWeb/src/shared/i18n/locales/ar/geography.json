@@ -1,0 +1,166 @@
+{
+  "pageTitle": "الدول والمناطق",
+  "breadcrumbSection": "التشغيل والبيانات",
+  "rootBreadcrumb": "الدول",
+  "syncLabel": "محدّث",
+  "tabs": {
+    "hierarchy": "شجرة التغطية الجغرافية",
+    "promotions": "مقترحات المناطق المخصصة (أخرى)"
+  },
+  "levels": {
+    "countries": "الدول المعتمدة",
+    "regions": "المحافظات / المناطق الإدارية",
+    "cities": "المدن والمراكز اللوجستية",
+    "districts": "المديريات / الأحياء الفرعية"
+  },
+  "kpi": {
+    "activeCountries": "الدول النشطة",
+    "activeCountriesSub": "النطاق المعتمد على المنصة",
+    "regionsCount": "المحافظات",
+    "regionsCountSub": "ضمن الدولة المختارة / الكل",
+    "citiesCount": "المدن المغطاة",
+    "citiesCountSub": "مرتبطة بالخريطة والنطاق",
+    "pendingPromotions": "مناطق مخصصة (أخرى)",
+    "pendingPromotionsSub": "بانتظار المراجعة والترقية",
+    "promotionsTopRepeated": "الأعلى تكراراً",
+    "promotionsPromoted": "تمت ترقيتها",
+    "promotionsArchived": "مؤرشفة / متجاهلة"
+  },
+  "filters": {
+    "ariaLabel": "تصفية الدول والمناطق",
+    "searchPlaceholder": "ابحث بالاسم العربي/الإنجليزي أو الرمز...",
+    "all": "الكل",
+    "active": "مفعّل",
+    "inactive": "معطّل",
+    "noActiveCities": "بدون مدن نشطة",
+    "cityLevel": "مدن مقترحة",
+    "districtLevel": "مديريات / أحياء",
+    "pending": "بانتظار المراجعة"
+  },
+  "addButtons": {
+    "countries": "إضافة دولة",
+    "regions": "إضافة محافظة",
+    "cities": "إضافة مدينة",
+    "districts": "إضافة مديرية"
+  },
+  "columns": {
+    "order": "الترتيب",
+    "country": "الدولة",
+    "region": "المحافظة",
+    "city": "المدينة",
+    "district": "المديرية / الحي",
+    "iso": "رمز ISO",
+    "dialCode": "رمز الاتصال",
+    "coverage": "التغطية",
+    "coordinates": "الإحداثيات",
+    "radiusKm": "نصف القطر",
+    "status": "الحالة",
+    "actions": "الإجراءات",
+    "customName": "الاسم المدخل يدوياً",
+    "suggestedLevel": "المستوى المقترح",
+    "parentScope": "النطاق الأب",
+    "occurrences": "عدد التكرارات",
+    "lastSeen": "آخر ظهور",
+    "dragAria": "اسحب لإعادة الترتيب"
+  },
+  "badges": {
+    "active": "مفعل",
+    "inactive": "معطل",
+    "protected": "مفعل (محمي)",
+    "zeroCitiesWarning": "0 مدن نشطة — مخفية عن السوق",
+    "noCoords": "بدون إحداثيات",
+    "coverageRegionsCities": "{{regions}} محافظة • {{cities}} مدينة",
+    "coverageCitiesCount": "{{cities}} مدينة",
+    "coverageDistrictsCount": "{{districts}} مديرية",
+    "radiusValue": "{{km}} كم",
+    "occurrencesValue": "{{count}} شحنة",
+    "cityBadge": "مدينة",
+    "districtBadge": "مديرية / حي"
+  },
+  "actions": {
+    "openRegions": "فتح المحافظات",
+    "openCities": "فتح المدن",
+    "openDistricts": "المديريات",
+    "promote": "ترقية لعنصر رسمي",
+    "archive": "تجاهل",
+    "setCenterPoint": "تعيين نقطة مركز للمديرية",
+    "resetMap": "توسيط"
+  },
+  "inspector": {
+    "title": "معاينة المركز والنطاق الجغرافي",
+    "selectHint": "اختر مدينة أو مديرية من الجدول لمعاينة أو تعديل إحداثياتها ونصف القطر.",
+    "parentFallbackNotice": "لا توجد إحداثيات مخصصة لهذه المديرية بعد؛ تعرض الخريطة مركز المدينة الأب مؤقتاً.",
+    "latitude": "خط العرض",
+    "longitude": "خط الطول",
+    "radius": "نصف القطر",
+    "kmUnit": "كم",
+    "clickMapHint": "انقر داخل شبكة الخريطة لتحريك الدبوس وتحديث الإحداثيات.",
+    "saveCoords": "حفظ الإحداثيات والنطاق"
+  },
+  "drawer": {
+    "closeAria": "إغلاق لوحة التحرير الجغرافي",
+    "createCountry": "إضافة دولة جديدة",
+    "editCountry": "تعديل الدولة: {{name}}",
+    "createRegion": "إضافة محافظة جديدة",
+    "editRegion": "تعديل المحافظة: {{name}}",
+    "createCity": "إضافة مدينة جديدة",
+    "editCity": "تعديل المدينة: {{name}}",
+    "createDistrict": "إضافة مديرية جديدة",
+    "editDistrict": "تعديل المديرية: {{name}}",
+    "isoImmutableNote": "رمزا ISO2 و ISO3 مقفلان بعد الإنشاء لأن قنوات الدفع والدول ترتبط بهما.",
+    "protectedOtherNote": "صف نظامي محمي (is_other_option): يُمنع تعطيله لضمان استمرار خيار «أخرى» في الموبايل.",
+    "autoOtherHint": "عند إنشاء محافظة أو مدينة جديدة، يُنشأ معها صف «أخرى» المحمي تلقائياً في الخلفية."
+  },
+  "fields": {
+    "isoAlpha2": "رمز ISO من حرفين (Alpha-2)",
+    "isoAlpha3": "رمز ISO من 3 أحرف (Alpha-3)",
+    "dialCode": "رمز الاتصال الدولي",
+    "nameAr": "الاسم بالعربية",
+    "nameEn": "الاسم بالإنجليزية",
+    "centerLatitude": "خط العرض (Latitude)",
+    "centerLongitude": "خط الطول (Longitude)",
+    "geofenceRadiusKm": "نصف قطر التغطية (كم)",
+    "sortOrder": "ترتيب العرض"
+  },
+  "confirm": {
+    "deactivateTitle": "تأكيد التعطيل الجغرافي",
+    "deactivateGeneric": "سيُخفى «{{name}}» عن الطلبات الجديدة فقط دون المساس بالمسودات والشحنات القائمة.",
+    "deactivateCascade": "تعطيل «{{name}}» سيُخفيه وما يتبعه من ({{count}}) عنصر نشط عن الطلبات الجديدة فقط دون المساس بالمسودات والشحنات القائمة.",
+    "unsavedTitle": "تغييرات غير محفوظة",
+    "unsavedDescription": "لديك تعديلات غير محفوظة. هل تريد تجاهلها أم متابعة التعديل؟"
+  },
+  "empty": {
+    "noBackendTitle": "تعذّر تحميل البيانات",
+    "noBackendDescription": "تأكد من الاتصال ثم أعد المحاولة، أو أضف موقعاً يدوياً.",
+    "noChildrenTitle": "لا توجد عناصر مضافة في هذا المستوى بعد",
+    "noChildrenDescription": "لن يظهر هذا النطاق للجمهور حتى تتم إضافة عنصر نشط واحد على الأقل.",
+    "noPromotionsTitle": "لا توجد مناطق مخصصة بانتظار الترقية",
+    "noPromotionsDescription": "ستظهر هنا تلقائياً الأسماء اليدوية التي يكتبها الشاحنون تحت خيار «أخرى» مرتبةً بالأكثر تكراراً.",
+    "noFilterMatchesTitle": "لا توجد نتائج مطابقة للبحث أو الفلتر",
+    "noFilterMatchesDescription": "جرّب تغيير كلمة البحث أو إعادة ضبط شرائح التصفية."
+  },
+  "validation": {
+    "isoAlpha2Invalid": "رمز ISO Alpha-2 يجب أن يكون حرفين إنجليزيين كبيرين فقط مثل YE.",
+    "isoAlpha3Invalid": "رمز ISO Alpha-3 يجب أن يكون 3 أحرف إنجليزية كبيرة فقط مثل YEM.",
+    "dialCodeInvalid": "رمز الاتصال الدولي يجب أن يبدأ بعلامة (+) متبوعة بأرقام مثل +967.",
+    "nameArRequired": "يرجى إدخال الاسم بالعربية.",
+    "nameEnRequired": "يرجى إدخال الاسم بالإنجليزية.",
+    "coordsPairRequired": "يجب إدخال خط العرض وخط الطول معاً أو تركهما فارغين في المديرية.",
+    "latitudeRange": "خط العرض يجب أن يكون رقماً بين -90 و 90.",
+    "longitudeRange": "خط الطول يجب أن يكون رقماً بين -180 و 180.",
+    "radiusPositive": "نصف قطر التغطية يجب أن يكون رقماً أكبر من صفر.",
+    "sortOrderInvalid": "ترتيب العرض يجب أن يكون رقماً صحيحاً غير سالب.",
+    "lastCountryProtected": "لا يمكن تعطيل آخر دولة نشطة في المنصة.",
+    "protectedOtherLocked": "صف «أخرى» محمي ولا يمكن تعطيله."
+  },
+  "toasts": {
+    "created": "تمت إضافة «{{name}}» وتحديث إصدار المزامنة.",
+    "updated": "تم حفظ تعديلات «{{name}}» بنجاح.",
+    "coordsSaved": "تم حفظ المركز ونطاق التغطية الجغرافي.",
+    "toggledActive": "تم تفعيل «{{name}}» بنجاح.",
+    "toggledInactive": "تم تعطيل «{{name}}» للطلبات الجديدة.",
+    "reordered": "تم تحديث الترتيب وإصدار المزامنة.",
+    "promoted": "تمت ترقية «{{name}}» إلى عنصر جغرافي رسمي.",
+    "archived": "تمت أرشفة المقترح وإخفاؤه من قائمة المراجعة."
+  }
+}

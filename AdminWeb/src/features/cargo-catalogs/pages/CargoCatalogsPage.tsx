@@ -1,0 +1,893 @@
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
+import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
+import {
+  FilterChips,
+  type FilterChipOption,
+} from '../../../shared/components/ui/FilterChips.tsx';
+import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
+import {
+  ToastBanner,
+  type ToastItem,
+} from '../../../shared/components/ui/ToastBanner.tsx';
+import {
+  CatalogApiError,
+  cargoCatalogsApi,
+} from '../api/cargoCatalogsApi.ts';
+import { CargoCategoryDrawer } from '../components/CargoCategoryDrawer.tsx';
+import { CargoCatalogsTable } from '../components/CargoCatalogsTable.tsx';
+import { MeasurementUnitDrawer } from '../components/MeasurementUnitDrawer.tsx';
+import { PackagingDocumentDrawer } from '../components/PackagingDocumentDrawer.tsx';
+import {
+  type AnyCatalogRow,
+  type CargoCategoryDto,
+  type CargoCategoryFormInput,
+  type CargoTabKey,
+  type CatalogVersionsMap,
+  type DocumentTypeDto,
+  type MeasurementUnitDto,
+  type MeasurementUnitFormInput,
+  type PackagingOrDocumentFormInput,
+  type PackagingUnitDto,
+  getCatalogRowId,
+  isRowProtected,
+} from '../types/cargoCatalogs.types.ts';
+
+type FilterKind =
+  | 'all'
+  | 'individual'
+  | 'commercialOnly'
+  | 'active'
+  | 'inactive'
+  | 'weight'
+  | 'volume'
+  | 'photoRequired'
+  | 'hazardous';
+
+const TAB_ORDER: CargoTabKey[] = ['cargo', 'units', 'packaging', 'documents'];
+
+const VERSION_KEY_FOR_TAB: Record<CargoTabKey, keyof CatalogVersionsMap> = {
+  cargo: 'CARGO_CATEGORIES',
+  units: 'MEASUREMENT_UNITS',
+  packaging: 'PACKAGING_UNITS',
+  documents: 'DOCUMENT_TYPES',
+};
+
+/**
+ * Screen 1.2: Cargo, Units & Documents Catalog Management.
+ * Implements all 5 required screen states (Default, Create, Edit/Toggle/Protected,
+ * Filtering/Tabs/Drag-Drop, Edge/Feedback) with zero hardcoded fake data.
+ */
+export function CargoCatalogsPage() {
+  const { t, i18n } = useTranslation(['catalogs', 'common']);
+  const isEn = i18n.language.startsWith('en');
+
+  const [activeTab, setActiveTab] = useState<CargoTabKey>('cargo');
+  const [filter, setFilter] = useState<FilterKind>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
+
+  const [versions, setVersions] = useState<CatalogVersionsMap>({});
+  const [cargoItems, setCargoItems] = useState<CargoCategoryDto[]>([]);
+  const [unitItems, setUnitItems] = useState<MeasurementUnitDto[]>([]);
+  const [packagingItems, setPackagingItems] = useState<PackagingUnitDto[]>([]);
+  const [documentItems, setDocumentItems] = useState<DocumentTypeDto[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<AnyCatalogRow | null>(null);
+  const [drawerDirty, setDrawerDirty] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [drawerServerError, setDrawerServerError] = useState<string | null>(
+    null,
+  );
+
+  const [pendingTabSwitch, setPendingTabSwitch] = useState<CargoTabKey | null>(
+    null,
+  );
+  const [pendingCloseDrawer, setPendingCloseDrawer] = useState(false);
+  const [confirmToggleRow, setConfirmToggleRow] =
+    useState<AnyCatalogRow | null>(null);
+
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const pushToast = useCallback(
+    (tone: ToastItem['tone'], message: string) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev, { id, tone, message }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 4500);
+    },
+    [],
+  );
+
+  const mapApiErrorMessage = useCallback(
+    (err: unknown): string => {
+      if (err instanceof CatalogApiError) {
+        if (err.kind === 'apiUnavailable') {
+          return t('common:errors.network.apiUnavailable');
+        }
+        if (err.kind === 'conflict') {
+          return t('common:errors.http.conflict');
+        }
+        if (err.kind === 'forbidden') {
+          return t('common:errors.http.forbidden');
+        }
+        if (err.kind === 'unauthorized') {
+          return t('common:errors.http.unauthorized');
+        }
+        if (err.kind === 'validation' && err.message) {
+          return err.message;
+        }
+        return t('common:errors.http.serverError');
+      }
+      return t('common:errors.unknown');
+    },
+    [t],
+  );
+
+  const fetchAllCatalogs = useCallback(async () => {
+    try {
+      const [ver, cargo, units, packaging, docs] = await Promise.all([
+        cargoCatalogsApi.getVersions(),
+        cargoCatalogsApi.listCargoCategories(),
+        cargoCatalogsApi.listMeasurementUnits(),
+        cargoCatalogsApi.listPackagingUnits(),
+        cargoCatalogsApi.listDocumentTypes(),
+      ]);
+      setVersions(ver);
+      setCargoItems(cargo);
+      setUnitItems(units);
+      setPackagingItems(packaging);
+      setDocumentItems(docs);
+      setApiUnavailable(false);
+    } catch (err) {
+      if (err instanceof CatalogApiError && err.kind === 'apiUnavailable') {
+        setApiUnavailable(true);
+      } else {
+        pushToast('error', mapApiErrorMessage(err));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [mapApiErrorMessage, pushToast]);
+
+  const loadAllCatalogs = useCallback(async () => {
+    setLoading(true);
+    await fetchAllCatalogs();
+  }, [fetchAllCatalogs]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const [ver, cargo, units, packaging, docs] = await Promise.all([
+          cargoCatalogsApi.getVersions(),
+          cargoCatalogsApi.listCargoCategories(),
+          cargoCatalogsApi.listMeasurementUnits(),
+          cargoCatalogsApi.listPackagingUnits(),
+          cargoCatalogsApi.listDocumentTypes(),
+        ]);
+        if (!active) return;
+        setVersions(ver);
+        setCargoItems(cargo);
+        setUnitItems(units);
+        setPackagingItems(packaging);
+        setDocumentItems(docs);
+        setApiUnavailable(false);
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof CatalogApiError && err.kind === 'apiUnavailable') {
+          setApiUnavailable(true);
+        } else {
+          pushToast('error', mapApiErrorMessage(err));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [mapApiErrorMessage, pushToast]);
+
+  const activeRows: AnyCatalogRow[] = useMemo(() => {
+    switch (activeTab) {
+      case 'cargo':
+        return cargoItems;
+      case 'units':
+        return unitItems;
+      case 'packaging':
+        return packagingItems;
+      case 'documents':
+        return documentItems;
+    }
+  }, [activeTab, cargoItems, unitItems, packagingItems, documentItems]);
+
+  const filteredRows = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
+    return activeRows.filter((row) => {
+      if (q) {
+        const hay = `${row.nameAr} ${row.nameEn} ${row.code}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      if (filter === 'individual') return row.visibleToIndividualShipper;
+      if (filter === 'commercialOnly') return !row.visibleToIndividualShipper;
+      if (filter === 'active') return row.isActive;
+      if (filter === 'inactive') return !row.isActive;
+      if (filter === 'weight' && activeTab === 'units') {
+        return (row as MeasurementUnitDto).unitCategory === 'Weight';
+      }
+      if (filter === 'volume' && activeTab === 'units') {
+        return (row as MeasurementUnitDto).unitCategory === 'Volume';
+      }
+      if (filter === 'photoRequired' && activeTab === 'cargo') {
+        return (row as CargoCategoryDto).isPhotoRequired;
+      }
+      if (filter === 'hazardous' && activeTab === 'cargo') {
+        return (row as CargoCategoryDto).isRestrictedOrHazardous;
+      }
+      return true;
+    });
+  }, [activeRows, activeTab, deferredSearch, filter]);
+
+  const filterOptions: Array<FilterChipOption<FilterKind>> = useMemo(() => {
+    const common: Array<FilterChipOption<FilterKind>> = [
+      { value: 'all', label: t('catalogs:filters.all'), count: activeRows.length },
+      {
+        value: 'individual',
+        label: t('catalogs:filters.individual'),
+        count: activeRows.filter((r) => r.visibleToIndividualShipper).length,
+      },
+      {
+        value: 'commercialOnly',
+        label: t('catalogs:filters.commercialOnly'),
+        count: activeRows.filter((r) => !r.visibleToIndividualShipper).length,
+      },
+      {
+        value: 'active',
+        label: t('catalogs:filters.active'),
+        count: activeRows.filter((r) => r.isActive).length,
+      },
+      {
+        value: 'inactive',
+        label: t('catalogs:filters.inactive'),
+        count: activeRows.filter((r) => !r.isActive).length,
+      },
+    ];
+
+    if (activeTab === 'units') {
+      return [
+        common[0],
+        {
+          value: 'weight',
+          label: t('catalogs:filters.weight'),
+          count: unitItems.filter((u) => u.unitCategory === 'Weight').length,
+        },
+        {
+          value: 'volume',
+          label: t('catalogs:filters.volume'),
+          count: unitItems.filter((u) => u.unitCategory === 'Volume').length,
+        },
+        common[1],
+        common[3],
+      ];
+    }
+
+    if (activeTab === 'cargo') {
+      return [
+        ...common,
+        {
+          value: 'photoRequired',
+          label: t('catalogs:filters.photoRequired'),
+          count: cargoItems.filter((c) => c.isPhotoRequired).length,
+        },
+        {
+          value: 'hazardous',
+          label: t('catalogs:filters.hazardous'),
+          count: cargoItems.filter((c) => c.isRestrictedOrHazardous).length,
+        },
+      ];
+    }
+
+    return common;
+  }, [activeRows, activeTab, cargoItems, t, unitItems]);
+
+  const nextSortOrder = useMemo(() => {
+    if (activeRows.length === 0) return 1;
+    return Math.max(...activeRows.map((r) => r.sortOrder)) + 1;
+  }, [activeRows]);
+
+  const syncVersionForTab = versions[VERSION_KEY_FOR_TAB[activeTab]];
+  const syncVersionLabel =
+    typeof syncVersionForTab === 'number'
+      ? `${t('catalogs:syncLabel')}: v${syncVersionForTab}`
+      : undefined;
+
+  const toggleKpiFilter = (target: FilterKind) => {
+    setFilter((prev) => (prev === target ? 'all' : target));
+  };
+
+  const applyTabChange = (nextTab: CargoTabKey) => {
+    setDrawerOpen(false);
+    setEditingItem(null);
+    setDrawerDirty(false);
+    setDrawerServerError(null);
+    setFilter('all');
+    setSearchQuery('');
+    setActiveTab(nextTab);
+  };
+
+  const handleTabClick = (nextTab: CargoTabKey) => {
+    if (nextTab === activeTab) return;
+    if (drawerOpen && drawerDirty) {
+      setPendingTabSwitch(nextTab);
+      return;
+    }
+    applyTabChange(nextTab);
+  };
+
+  const handleRequestCloseDrawer = () => {
+    if (drawerDirty) {
+      setPendingCloseDrawer(true);
+      return;
+    }
+    setDrawerOpen(false);
+    setEditingItem(null);
+    setDrawerServerError(null);
+  };
+
+  const handleOpenCreate = () => {
+    setEditingItem(null);
+    setDrawerServerError(null);
+    setDrawerOpen(true);
+  };
+
+  const handleOpenEdit = (row: AnyCatalogRow) => {
+    setEditingItem(row);
+    setDrawerServerError(null);
+    setDrawerOpen(true);
+  };
+
+  const getRowDisplayName = (row: AnyCatalogRow) =>
+    isEn ? row.nameEn : row.nameAr;
+
+  const canDeactivateRow = (row: AnyCatalogRow): string | null => {
+    if (isRowProtected(activeTab, row)) {
+      return t('catalogs:validation.protectedRowLocked');
+    }
+    if (row.visibleToIndividualShipper && row.isActive) {
+      const remainingIndividual = activeRows.filter(
+        (r) =>
+          getCatalogRowId(activeTab, r) !== getCatalogRowId(activeTab, row) &&
+          r.isActive &&
+          r.visibleToIndividualShipper,
+      );
+      if (remainingIndividual.length === 0) {
+        return t('catalogs:validation.lastIndividualProtected');
+      }
+    }
+    return null;
+  };
+
+  const executeToggleActive = async (row: AnyCatalogRow) => {
+    const id = getCatalogRowId(activeTab, row);
+    const nextActive = !row.isActive;
+    try {
+      await cargoCatalogsApi.toggleActive(activeTab, id, nextActive, row.xmin);
+      pushToast(
+        'success',
+        t(
+          nextActive
+            ? 'catalogs:toasts.toggledActive'
+            : 'catalogs:toasts.toggledInactive',
+          { name: getRowDisplayName(row) },
+        ),
+      );
+      setConfirmToggleRow(null);
+      await loadAllCatalogs();
+    } catch (err) {
+      setConfirmToggleRow(null);
+      pushToast('error', mapApiErrorMessage(err));
+    }
+  };
+
+  const handleRequestToggle = (row: AnyCatalogRow) => {
+    if (row.isActive) {
+      const blockMessage = canDeactivateRow(row);
+      if (blockMessage) {
+        pushToast('error', blockMessage);
+        return;
+      }
+      setConfirmToggleRow(row);
+      return;
+    }
+    void executeToggleActive(row);
+  };
+
+  const handleReorderIds = async (orderedIds: string[]) => {
+    try {
+      await cargoCatalogsApi.reorder(activeTab, orderedIds);
+      pushToast('success', t('catalogs:toasts.reordered'));
+      await loadAllCatalogs();
+    } catch (err) {
+      pushToast('error', mapApiErrorMessage(err));
+    }
+  };
+
+  const handleCargoSubmit = async (payload: CargoCategoryFormInput) => {
+    setSubmitting(true);
+    setDrawerServerError(null);
+    try {
+      const label = isEn ? payload.nameEn : payload.nameAr;
+      if (editingItem) {
+        await cargoCatalogsApi.updateCargoCategory(
+          (editingItem as CargoCategoryDto).cargoCategoryId,
+          payload,
+          editingItem.xmin,
+        );
+        pushToast('success', t('catalogs:toasts.updated', { name: label }));
+      } else {
+        await cargoCatalogsApi.createCargoCategory(payload);
+        pushToast('success', t('catalogs:toasts.created', { name: label }));
+      }
+      setDrawerDirty(false);
+      setDrawerOpen(false);
+      setEditingItem(null);
+      await loadAllCatalogs();
+    } catch (err) {
+      setDrawerServerError(mapApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUnitSubmit = async (payload: MeasurementUnitFormInput) => {
+    setSubmitting(true);
+    setDrawerServerError(null);
+    try {
+      const label = isEn ? payload.nameEn : payload.nameAr;
+      if (editingItem) {
+        await cargoCatalogsApi.updateMeasurementUnit(
+          (editingItem as MeasurementUnitDto).unitId,
+          payload,
+          editingItem.xmin,
+        );
+        pushToast('success', t('catalogs:toasts.updated', { name: label }));
+      } else {
+        await cargoCatalogsApi.createMeasurementUnit(payload);
+        pushToast('success', t('catalogs:toasts.created', { name: label }));
+      }
+      setDrawerDirty(false);
+      setDrawerOpen(false);
+      setEditingItem(null);
+      await loadAllCatalogs();
+    } catch (err) {
+      setDrawerServerError(mapApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePackagingOrDocSubmit = async (
+    payload: PackagingOrDocumentFormInput,
+  ) => {
+    setSubmitting(true);
+    setDrawerServerError(null);
+    try {
+      const label = isEn ? payload.nameEn : payload.nameAr;
+      if (activeTab === 'packaging') {
+        if (editingItem) {
+          await cargoCatalogsApi.updatePackagingUnit(
+            (editingItem as PackagingUnitDto).packagingUnitId,
+            payload,
+            editingItem.xmin,
+          );
+          pushToast('success', t('catalogs:toasts.updated', { name: label }));
+        } else {
+          await cargoCatalogsApi.createPackagingUnit(payload);
+          pushToast('success', t('catalogs:toasts.created', { name: label }));
+        }
+      } else {
+        if (editingItem) {
+          await cargoCatalogsApi.updateDocumentType(
+            (editingItem as DocumentTypeDto).documentTypeId,
+            payload,
+            editingItem.xmin,
+          );
+          pushToast('success', t('catalogs:toasts.updated', { name: label }));
+        } else {
+          await cargoCatalogsApi.createDocumentType(payload);
+          pushToast('success', t('catalogs:toasts.created', { name: label }));
+        }
+      }
+      setDrawerDirty(false);
+      setDrawerOpen(false);
+      setEditingItem(null);
+      await loadAllCatalogs();
+    } catch (err) {
+      setDrawerServerError(mapApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // KPI computations from real arrays
+  const activeCargoCount = cargoItems.filter((c) => c.isActive).length;
+  const photoRequiredCount = cargoItems.filter((c) => c.isPhotoRequired).length;
+  const hazardousCount = cargoItems.filter(
+    (c) => c.isRestrictedOrHazardous,
+  ).length;
+  const activeUnitsCount = unitItems.filter((u) => u.isActive).length;
+  const weightCount = unitItems.filter((u) => u.unitCategory === 'Weight').length;
+  const volumeCount = unitItems.filter((u) => u.unitCategory === 'Volume').length;
+  const activePackagingCount = packagingItems.filter((p) => p.isActive).length;
+  const activeDocsCount = documentItems.filter((d) => d.isActive).length;
+
+  const hasActiveFilters = filter !== 'all' || searchQuery.trim() !== '';
+
+  return (
+    <AdminShell
+      breadcrumb={[
+        t('catalogs:breadcrumbSection'),
+        t('catalogs:pageTitle'),
+      ]}
+      allowedRoles={['SuperAdmin', 'Admin']}
+      syncVersionLabel={syncVersionLabel}
+    >
+      <div className="space-y-5">
+        {/* Page Header & Primary CTA */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-[24px] font-bold tracking-tight text-ink sm:text-[26px]">
+              {t('catalogs:pageTitle')}
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <AppIcon name="plus" size="sm" />
+            <span>{t(`catalogs:addButtons.${activeTab}`)}</span>
+          </button>
+        </div>
+
+        {/* Underline Tabs (Flush Start-Aligned) */}
+        <div className="border-b border-line-subtle">
+          <nav
+            role="tablist"
+            aria-label={t('catalogs:pageTitle')}
+            className="-mb-px flex flex-wrap gap-6"
+          >
+            {TAB_ORDER.map((tabKey) => {
+              const isSelected = activeTab === tabKey;
+              return (
+                <button
+                  key={tabKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => handleTabClick(tabKey)}
+                  className={`min-h-[44px] cursor-pointer border-b-2 px-1 py-2.5 text-[14.5px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    isSelected
+                      ? 'border-primary text-primary-text'
+                      : 'border-transparent text-ink-muted hover:border-line hover:text-ink'
+                  }`}
+                >
+                  {t(`catalogs:tabs.${tabKey}`)}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* 4 Interactive KPI Summary Cards */}
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {activeTab === 'cargo' ? (
+            <>
+              <KpiCard
+                label={t('catalogs:kpi.cargoActive')}
+                value={activeCargoCount}
+                subtitle={t('catalogs:kpi.cargoActiveSub', {
+                  count: photoRequiredCount,
+                })}
+                icon="packageBox"
+                tone="indigo"
+                loading={loading}
+                active={filter === 'photoRequired'}
+                onClick={() => toggleKpiFilter('photoRequired')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.cargoHazardous')}
+                value={hazardousCount}
+                subtitle={t('catalogs:kpi.cargoHazardousSub')}
+                icon="alertTriangle"
+                tone="amber"
+                loading={loading}
+                active={filter === 'hazardous'}
+                onClick={() => toggleKpiFilter('hazardous')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.individualVisible')}
+                value={
+                  activeRows.filter((r) => r.visibleToIndividualShipper).length
+                }
+                subtitle={t('catalogs:kpi.individualVisibleSub')}
+                icon="check"
+                tone="emerald"
+                loading={loading}
+                active={filter === 'individual'}
+                onClick={() => toggleKpiFilter('individual')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.commercialOnly')}
+                value={
+                  activeRows.filter((r) => !r.visibleToIndividualShipper).length
+                }
+                subtitle={t('catalogs:kpi.commercialOnlySub')}
+                icon="lock"
+                loading={loading}
+                active={filter === 'commercialOnly'}
+                onClick={() => toggleKpiFilter('commercialOnly')}
+              />
+            </>
+          ) : activeTab === 'units' ? (
+            <>
+              <KpiCard
+                label={t('catalogs:kpi.unitsTotal')}
+                value={activeUnitsCount}
+                subtitle={t('catalogs:kpi.unitsTotalSub', {
+                  weight: weightCount,
+                  volume: volumeCount,
+                })}
+                icon="scale"
+                tone="indigo"
+                loading={loading}
+                active={filter === 'weight'}
+                onClick={() => toggleKpiFilter('weight')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.protectedBaseUnits')}
+                value={
+                  unitItems.filter((u) => u.code === 'KG' || u.code === 'CBM')
+                    .length
+                }
+                subtitle={t('catalogs:kpi.protectedBaseUnitsSub')}
+                icon="lock"
+                tone="amber"
+                loading={loading}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.individualVisible')}
+                value={
+                  unitItems.filter((u) => u.visibleToIndividualShipper).length
+                }
+                subtitle={t('catalogs:kpi.individualVisibleSub')}
+                icon="check"
+                tone="emerald"
+                loading={loading}
+                active={filter === 'individual'}
+                onClick={() => toggleKpiFilter('individual')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.packagingAndDocs')}
+                value={activePackagingCount + activeDocsCount}
+                subtitle={t('catalogs:kpi.packagingAndDocsSub', {
+                  packaging: activePackagingCount,
+                  docs: activeDocsCount,
+                })}
+                icon="layers"
+                loading={loading}
+              />
+            </>
+          ) : (
+            <>
+              <KpiCard
+                label={t('catalogs:kpi.packagingAndDocs')}
+                value={activeRows.filter((r) => r.isActive).length}
+                subtitle={t('catalogs:kpi.packagingAndDocsSub', {
+                  packaging: activePackagingCount,
+                  docs: activeDocsCount,
+                })}
+                icon={activeTab === 'packaging' ? 'crate' : 'fileText'}
+                tone="indigo"
+                loading={loading}
+                active={filter === 'active'}
+                onClick={() => toggleKpiFilter('active')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.individualVisible')}
+                value={
+                  activeRows.filter((r) => r.visibleToIndividualShipper).length
+                }
+                subtitle={t('catalogs:kpi.individualVisibleSub')}
+                icon="check"
+                tone="emerald"
+                loading={loading}
+                active={filter === 'individual'}
+                onClick={() => toggleKpiFilter('individual')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.commercialOnly')}
+                value={
+                  activeRows.filter((r) => !r.visibleToIndividualShipper).length
+                }
+                subtitle={t('catalogs:kpi.commercialOnlySub')}
+                icon="lock"
+                tone="amber"
+                loading={loading}
+                active={filter === 'commercialOnly'}
+                onClick={() => toggleKpiFilter('commercialOnly')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.unitsTotal')}
+                value={activeUnitsCount}
+                subtitle={t('catalogs:kpi.unitsTotalSub', {
+                  weight: weightCount,
+                  volume: volumeCount,
+                })}
+                icon="scale"
+                loading={loading}
+              />
+            </>
+          )}
+        </section>
+
+        {/* Toolbar: Filter Chips + Search */}
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <FilterChips
+            options={filterOptions}
+            value={filter}
+            onChange={setFilter}
+            ariaLabel={t('catalogs:filters.ariaLabel')}
+          />
+
+          <div className="relative w-full sm:w-72">
+            <AppIcon
+              name="search"
+              size="sm"
+              className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-ink-faint"
+            />
+            <input
+              id="catalog-search-input"
+              name="catalogSearch"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('catalogs:filters.searchPlaceholder')}
+              className="min-h-[42px] w-full rounded-[12px] border border-line bg-surface ps-10 pe-3.5 text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-faint focus:border-primary focus:ring-2 focus:ring-primary/15"
+            />
+          </div>
+        </div>
+
+        {/* Full-Width Data Table (100%) */}
+        <CargoCatalogsTable
+          tab={activeTab}
+          rows={filteredRows}
+          totalCount={activeRows.length}
+          loading={loading}
+          apiUnavailable={apiUnavailable}
+          hasActiveFilters={hasActiveFilters}
+          canDragReorder={!hasActiveFilters}
+          onEdit={handleOpenEdit}
+          onRequestToggle={handleRequestToggle}
+          onReorderIds={(ids) => void handleReorderIds(ids)}
+          onAddNew={handleOpenCreate}
+          onResetFilters={() => {
+            setFilter('all');
+            setSearchQuery('');
+          }}
+          onRetryFetch={() => void loadAllCatalogs()}
+        />
+      </div>
+
+      {/* Tab-Specific On-Demand Slide-over Drawers */}
+      {activeTab === 'cargo' && (
+        <CargoCategoryDrawer
+          open={drawerOpen}
+          editingItem={editingItem as CargoCategoryDto | null}
+          nextSortOrder={nextSortOrder}
+          submitting={submitting}
+          serverError={drawerServerError}
+          onDirtyChange={setDrawerDirty}
+          onClose={handleRequestCloseDrawer}
+          onSubmit={handleCargoSubmit}
+        />
+      )}
+
+      {activeTab === 'units' && (
+        <MeasurementUnitDrawer
+          open={drawerOpen}
+          editingItem={editingItem as MeasurementUnitDto | null}
+          nextSortOrder={nextSortOrder}
+          submitting={submitting}
+          serverError={drawerServerError}
+          onDirtyChange={setDrawerDirty}
+          onClose={handleRequestCloseDrawer}
+          onSubmit={handleUnitSubmit}
+        />
+      )}
+
+      {(activeTab === 'packaging' || activeTab === 'documents') && (
+        <PackagingDocumentDrawer
+          mode={activeTab}
+          open={drawerOpen}
+          editingItem={
+            editingItem as PackagingUnitDto | DocumentTypeDto | null
+          }
+          nextSortOrder={nextSortOrder}
+          submitting={submitting}
+          serverError={drawerServerError}
+          onDirtyChange={setDrawerDirty}
+          onClose={handleRequestCloseDrawer}
+          onSubmit={handlePackagingOrDocSubmit}
+        />
+      )}
+
+      {/* Deactivation Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmToggleRow !== null}
+        tone="warning"
+        title={t('catalogs:confirm.deactivateTitle')}
+        description={t('catalogs:confirm.deactivateDescription', {
+          name: confirmToggleRow ? getRowDisplayName(confirmToggleRow) : '',
+        })}
+        confirmLabel={t('common:actions.deactivate')}
+        cancelLabel={t('common:actions.cancel')}
+        onCancel={() => setConfirmToggleRow(null)}
+        onConfirm={() => {
+          if (confirmToggleRow) void executeToggleActive(confirmToggleRow);
+        }}
+      />
+
+      {/* Unsaved Changes Confirmation Dialog (Tab Switch or Close Drawer) */}
+      <ConfirmDialog
+        open={pendingTabSwitch !== null || pendingCloseDrawer}
+        tone="warning"
+        title={t('catalogs:confirm.unsavedTitle')}
+        description={t('catalogs:confirm.unsavedDescription')}
+        confirmLabel={t('common:actions.discard')}
+        cancelLabel={t('common:actions.keepEditing')}
+        onCancel={() => {
+          setPendingTabSwitch(null);
+          setPendingCloseDrawer(false);
+        }}
+        onConfirm={() => {
+          if (pendingTabSwitch) {
+            const target = pendingTabSwitch;
+            setPendingTabSwitch(null);
+            applyTabChange(target);
+            return;
+          }
+          setPendingCloseDrawer(false);
+          setDrawerDirty(false);
+          setDrawerOpen(false);
+          setEditingItem(null);
+          setDrawerServerError(null);
+        }}
+      />
+
+      <ToastBanner
+        toasts={toasts}
+        dismissAriaLabel={t('common:actions.close')}
+        onDismiss={(id) =>
+          setToasts((prev) => prev.filter((item) => item.id !== id))
+        }
+      />
+    </AdminShell>
+  );
+}

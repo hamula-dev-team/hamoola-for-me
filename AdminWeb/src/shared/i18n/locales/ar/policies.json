@@ -1,0 +1,132 @@
+{
+  "pageTitle": "سياسات السوق",
+  "fixedBadge": "12 قاعدة ثابتة (تعديل وتفعيل فقط)",
+  "syncLabel": "محدّث",
+  "tabs": {
+    "audience": "جمهور النشر",
+    "distribution": "نطاق التوزيع",
+    "pricing": "أنماط التسعير",
+    "actors": "سياسات الأدوار والعمولات"
+  },
+  "kpi": {
+    "audienceActive": "جمهور النشر الفعال",
+    "audienceActiveSub": "{{total}} قواعد: {{names}}",
+    "distributionActive": "نطاقات التوزيع",
+    "distributionActiveSub": "الشبكة الخاصة للشريك فقط",
+    "pricingActive": "أنماط التسعير",
+    "pricingActiveSub": "مزايدة مفتوحة • حجز فوري",
+    "actorsActive": "الأدوار والعمولات",
+    "actorsActiveSub": "عمولة الإطلاق الحالية: {{rate}}%"
+  },
+  "filters": {
+    "ariaLabel": "تصفية سياسات السوق والأدوار",
+    "searchPlaceholder": "ابحث بالاسم أو الكود...",
+    "all": "الكل",
+    "active": "مفعّل",
+    "inactive": "معطّل"
+  },
+  "columns": {
+    "order": "الترتيب",
+    "policyAudience": "خيار الجمهور",
+    "policyDistribution": "نطاق التوزيع",
+    "policyPricing": "نمط التسعير",
+    "individualShipper": "شاحن عادي",
+    "commercialShipper": "شاحن تجاري",
+    "outboundPartner": "شريك نقل (Outbound)",
+    "actorRole": "الدور الفاعل",
+    "ownerCommission": "عمولة طالب النقل",
+    "providerCommission": "عمولة الناقل",
+    "capabilities": "الصلاحيات الأساسية",
+    "overrides": "تجاوزات الأسقف",
+    "status": "الحالة",
+    "actions": "الإجراءات",
+    "dragAria": "اسحب لإعادة الترتيب"
+  },
+  "badges": {
+    "active": "مفعّل",
+    "inactive": "معطّل",
+    "allowedDefault": "مسموح • افتراضي",
+    "allowedOnly": "مسموح",
+    "notAllowed": "غير متاح",
+    "systemLocked": "مقفل بالنظام",
+    "lastActorOption": "آخر خيار نشط لفئة",
+    "globalDefault": "السقف العام",
+    "loadsCap": "{{count}} حمولة",
+    "bidsCap": "{{count}} عرض"
+  },
+  "capabilities": {
+    "canCreateAndPublishLoads": "إنشاء ونشر الحمولات",
+    "canUsePrivateNetwork": "استخدام الشبكة الخاصة",
+    "canPlaceBids": "تقديم عروض الأسعار",
+    "canInstantBook": "تنفيذ الحجز الفوري",
+    "canRequestReversal": "طلب تراجع عن الترسية",
+    "canTopupWallet": "شحن المحفظة",
+    "canWithdrawPayout": "السحب لحساب خارجي"
+  },
+  "drawer": {
+    "closeAria": "إغلاق لوحة تحرير السياسة",
+    "editPolicyTitle": "تعديل السياسة: {{name}}",
+    "editActorTitle": "تعديل سياسة الدور: {{name}}",
+    "immutablePolicyCodeNote": "كود القاعدة ثابت ومربوط بمنطق السوق في الخادم.",
+    "systemLockedHint": "مقفل بقاعدة العمل الثابتة في قاعدة البيانات ولا يمكن تفعيله لهذا الدور.",
+    "defaultAutoAllowedHint": "تفعيل الخيار كافتراضي يسمح بظهوره لهذه الفئة تلقائياً.",
+    "commissionSectionTitle": "نسب العمولة التشغيلية",
+    "commissionUnitHint": "أدخل النسبة المئوية (من 0% إلى 100%) — 0% للإطلاق الأول.",
+    "capabilitiesSectionTitle": "صلاحيات العمليات حسب الدور",
+    "overridesSectionTitle": "تجاوزات الأسقف الاختيارية (تركها فارغاً = استخدام السقف العام)",
+    "auditBoxTitle": "توثيق سبب التعديل الرقابي",
+    "auditBoxSubtitle": "تم تعديل عمولة أو تقييد صلاحية/خيار سوق؛ يرجى توضيح السبب للتدقيق."
+  },
+  "fields": {
+    "code": "الكود الثابت",
+    "nameAr": "الاسم الظاهر بالعربية",
+    "nameEn": "الاسم الظاهر بالإنجليزية",
+    "descriptionAr": "وصف مختصر بالعربية (اختياري)",
+    "descriptionEn": "وصف مختصر بالإنجليزية (اختياري)",
+    "allowedFor": "مسموح بالظهور",
+    "isDefaultFor": "الخيار الافتراضي",
+    "individualGroup": "الشاحن العادي (أفراد)",
+    "commercialGroup": "الشاحن التجاري (شركات)",
+    "outboundGroup": "شريك النقل (Outbound)",
+    "ownerCommissionPercent": "عمولة طالب النقل (%)",
+    "providerCommissionPercent": "عمولة الناقل المنفذ (%)",
+    "maxPublishedLoadsOverride": "سقف الحمولات المنشورة لهذا الدور",
+    "maxPendingBidsOverride": "سقف العروض المعلقة لهذا الدور",
+    "sortOrder": "ترتيب العرض",
+    "isActive": "القاعدة مفعّلة",
+    "auditReason": "سبب التعديل",
+    "auditReasonPlaceholder": "مثال: تفعيل عمولة الناقل بنسبة 2% أو تقييد خيار المزايدة للشاحن العادي"
+  },
+  "confirm": {
+    "deactivateTitle": "تأكيد تعطيل السياسة «{{name}}»",
+    "deactivateDescription": "سيُخفى هذا الخيار من الطلبات وعمليات النشر الجديدة دون التأثير على الحمولات القائمة.",
+    "auditLabel": "سبب التعطيل (5 أحرف واضحة على الأقل)",
+    "auditPlaceholder": "اكتب سبب تعطيل هذه السياسة أو الدور...",
+    "unsavedTitle": "تغييرات غير محفوظة",
+    "unsavedDescription": "لديك تعديلات غير محفوظة في محرر السياسات. هل تريد تجاهلها أم متابعة التعديل؟"
+  },
+  "empty": {
+    "noBackendTitle": "تعذّر تحميل البيانات",
+    "noBackendDescription": "تأكد من الاتصال ثم أعد المحاولة.",
+    "noFilterMatchesTitle": "لا توجد سياسات مطابقة للبحث أو الفلتر",
+    "noFilterMatchesDescription": "جرّب تغيير كلمة البحث أو إعادة ضبط شرائح التصفية."
+  },
+  "validation": {
+    "nameArRequired": "يرجى إدخال الاسم بالعربية.",
+    "nameEnRequired": "يرجى إدخال الاسم بالإنجليزية.",
+    "commissionRange": "نسبة العمولة يجب أن تكون رقماً بين 0 و100.",
+    "overridePositive": "تجاوز السقف يجب أن يكون عدداً صحيحاً موجباً (1 فأكثر) أو يُترك فارغاً.",
+    "lastActiveForIndividualLocked": "لا يمكن تعطيل أو سحب آخر خيار نشط متاح للشاحن العادي في هذا الجدول.",
+    "lastActiveForCommercialLocked": "لا يمكن تعطيل أو سحب آخر خيار نشط متاح للشاحن التجاري في هذا الجدول.",
+    "lastActiveForOutboundLocked": "لا يمكن تعطيل أو سحب آخر خيار نشط متاح لشريك النقل في هذا الجدول.",
+    "auditReasonRequired": "يرجى كتابة سبب التعديل لتوثيقه.",
+    "auditReasonMinLength": "يرجى كتابة سبب واضح لا يقل عن 5 أحرف.",
+    "sortOrderInvalid": "ترتيب العرض يجب أن يكون عدداً صحيحاً غير سالب."
+  },
+  "toasts": {
+    "updated": "تم حفظ تحديثات «{{name}}» وتحديث مزامنة السياسات.",
+    "toggledActive": "تم تفعيل «{{name}}» بنجاح.",
+    "toggledInactive": "تم تعطيل «{{name}}» وتوثيق السبب.",
+    "reordered": "تم تحديث ترتيب العرض وإصدار المزامنة."
+  }
+}
