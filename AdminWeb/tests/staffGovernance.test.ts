@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildPermissionNameMap,
   formatAdminTimestamp,
   resolveApiErrorMessage,
   resolveAutoImpliedPermissions,
@@ -219,4 +220,20 @@ test('resolveApiErrorMessage prefers backend localized message before HTTP fallb
     'translated:common:errors.http.conflict',
   );
   assert.ok(formatAdminTimestamp('2026-12-16T03:00:00Z', 'ar'));
+
+  const nameMap = buildPermissionNameMap(
+    [
+      {
+        code: 'verification.requests.view',
+        departmentCode: 'VERIFICATION',
+        nameAr: 'عرض طلبات التوثيق',
+        nameEn: 'View verification requests',
+        descriptionAr: null,
+        descriptionEn: null,
+        isActive: true,
+      },
+    ],
+    true,
+  );
+  assert.equal(nameMap['verification.requests.view'], 'عرض طلبات التوثيق');
 });

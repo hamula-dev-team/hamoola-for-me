@@ -10,7 +10,11 @@ import {
   type StaffRoleCatalogDto,
   createAdminStaffApi,
 } from '../api/staffApi.ts';
-import { resolveApiErrorMessage, resolveAutoImpliedPermissions } from '../domain/staffAccess.ts';
+import {
+  buildPermissionNameMap,
+  resolveApiErrorMessage,
+  resolveAutoImpliedPermissions,
+} from '../domain/staffAccess.ts';
 import {
   type StaffFormField,
   type StaffValidationError,
@@ -77,6 +81,11 @@ export function AddStaffDrawer({
   const autoImplied = useMemo(
     () => resolveAutoImpliedPermissions(directPermissionCodes, dependencies),
     [dependencies, directPermissionCodes],
+  );
+
+  const permissionNameMap = useMemo(
+    () => buildPermissionNameMap(permissions, isAr),
+    [isAr, permissions],
   );
 
   if (!isOpen) {
@@ -395,12 +404,12 @@ export function AddStaffDrawer({
             {renderFieldError('initialPassword')}
           </div>
 
-          {/* Roles Picker */}
+          {/* Roles Picker — Compact Clean Pills */}
           <div ref={registerRef('roleCodes')} tabIndex={-1} className="rounded-[14px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <p className="text-[13.5px] font-bold text-[#0F172A]">
               {t('admin:staff.createDrawer.rolesLabel')}
             </p>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-2.5 flex flex-wrap gap-2">
               {activeRoles.map((role) => {
                 const selected = roleCodes.includes(role.code);
                 return (
@@ -410,20 +419,14 @@ export function AddStaffDrawer({
                     aria-pressed={selected}
                     onClick={() => toggleRole(role.code)}
                     className={[
-                      'flex min-h-[48px] cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-3.5 py-2.5 text-start transition-colors',
+                      'inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] font-bold transition-colors',
                       selected
-                        ? 'border-[#4338CA] bg-[#EEF2FF] text-[#312E81]'
-                        : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#CBD5E1]',
+                        ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
+                        : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#4338CA]/50',
                     ].join(' ')}
                   >
-                    <span className="text-[13px] font-bold">
-                      {isAr ? role.nameAr : role.nameEn}
-                    </span>
-                    <span className="shrink-0 rounded-full bg-[#FFFFFF]/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#475569]">
-                      {t('admin:staff.createDrawer.rolePermsCount', {
-                        count: role.permissionCodes.length,
-                      })}
-                    </span>
+                    {selected && <AppIcon name="checkCircle" size="xs" />}
+                    <span>{isAr ? role.nameAr : role.nameEn}</span>
                   </button>
                 );
               })}
@@ -431,7 +434,7 @@ export function AddStaffDrawer({
             {renderFieldError('roleCodes')}
           </div>
 
-          {/* Optional Direct Permissions Scoped Strictly to Selected Department */}
+          {/* Optional Direct Permissions Scoped Strictly to Selected Department (Zero Raw Codes) */}
           <div className="rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-4">
             <p className="text-[13.5px] font-bold text-[#0F172A]">
               {t('admin:staff.createDrawer.directPermissionsLabel')}
@@ -441,27 +444,22 @@ export function AddStaffDrawer({
             </p>
 
             {departmentScopedPermissions.length > 0 ? (
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 grid grid-cols-1 gap-2">
                 {departmentScopedPermissions.map((perm) => {
                   const checked = directPermissionCodes.includes(perm.code);
                   return (
                     <label
                       key={perm.code}
-                      className="flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-[#E2E8F0] px-3 py-2.5 hover:bg-[#F8FAFC]"
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E2E8F0] px-3.5 py-2 hover:bg-[#F8FAFC]"
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleDirectPermission(perm.code)}
-                        className="mt-1 h-4 w-4 rounded border-[#CBD5E1] accent-[#4338CA]"
+                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#4338CA]"
                       />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-bold text-[#0F172A]">
-                          {isAr ? perm.nameAr : perm.nameEn}
-                        </span>
-                        <span dir="ltr" className="block font-mono text-[11.5px] text-[#64748B]">
-                          {perm.code}
-                        </span>
+                      <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                        {isAr ? perm.nameAr : perm.nameEn}
                       </span>
                     </label>
                   );
@@ -482,10 +480,9 @@ export function AddStaffDrawer({
                   {autoImplied.map((dep) => (
                     <span
                       key={`${dep.permissionCode}->${dep.requiredPermissionCode}`}
-                      dir="ltr"
-                      className="rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-[11.5px] font-bold text-[#4338CA]"
+                      className="rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-0.5 text-[12px] font-bold text-[#4338CA]"
                     >
-                      {dep.requiredPermissionCode}
+                      {permissionNameMap[dep.requiredPermissionCode] ?? dep.requiredPermissionCode}
                     </span>
                   ))}
                 </div>

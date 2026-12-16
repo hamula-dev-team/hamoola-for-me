@@ -22,6 +22,7 @@ import {
 } from '../components/StaffLifecycleModals.tsx';
 import {
   STAFF_STATUS_BADGE_STYLES,
+  buildPermissionNameMap,
   formatAdminTimestamp,
   resolveApiErrorMessage,
   resolveAutoImpliedPermissions,
@@ -163,6 +164,11 @@ export function StaffDetailPage() {
   const autoImpliedPreview = useMemo(
     () => resolveAutoImpliedPermissions(draftDirectPerms, dependencies),
     [dependencies, draftDirectPerms],
+  );
+
+  const permissionNameMap = useMemo(
+    () => buildPermissionNameMap(permissions, isAr),
+    [isAr, permissions],
   );
 
   if (isLoading) {
@@ -441,10 +447,12 @@ export function StaffDetailPage() {
           </div>
           <div className="rounded-[12px] bg-[#F8FAFC] px-3.5 py-2.5">
             <dt className="text-[11.5px] font-semibold text-[#64748B]">
-              {t('admin:staff.detail.meta.passwordUpdatedAt')}
+              {t('admin:staff.detail.meta.lockState')}
             </dt>
-            <dd dir={detail.passwordUpdatedAt ? 'ltr' : undefined} className="mt-0.5 text-start font-mono text-[12.5px] font-bold tabular-nums text-[#0F172A]">
-              {formatAdminTimestamp(detail.passwordUpdatedAt, i18n.language) ?? '—'}
+            <dd className="mt-0.5 text-[13.5px] font-bold text-[#0F172A]">
+              {isLocked
+                ? t('admin:staff.detail.meta.locked')
+                : t('admin:staff.detail.meta.unlocked')}
             </dd>
           </div>
         </dl>
@@ -506,13 +514,13 @@ export function StaffDetailPage() {
         </div>
       )}
 
-      {/* Main 2-Column Governance Workspace */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Start Column: Department, Roles & Direct Permissions Editor */}
+      {/* Main Clean Governance Workspace */}
+      <div className="space-y-5">
+        {/* Card 1: Department, Roles & Department-Scoped Direct Permissions (Zero Raw Codes) */}
         <form
           onSubmit={handleSaveAccess}
           noValidate
-          className="space-y-5 rounded-[18px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 lg:col-span-7"
+          className="space-y-5 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6"
         >
           <div>
             <h2 className="text-[17px] font-bold text-[#0F172A]">
@@ -543,7 +551,7 @@ export function StaffDetailPage() {
           )}
 
           {/* Department Selector */}
-          <div>
+          <div className="max-w-[420px]">
             <label htmlFor="staff-detail-dept" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
               {t('admin:staff.createDrawer.departmentLabel')}
             </label>
@@ -571,12 +579,12 @@ export function StaffDetailPage() {
             )}
           </div>
 
-          {/* Roles Matrix */}
+          {/* Roles Matrix — Clean Pill Chips */}
           <div ref={registerRef('roleCodes')} tabIndex={-1}>
             <p className="mb-2 text-[13px] font-bold text-[#0F172A]">
               {t('admin:staff.createDrawer.rolesLabel')}
             </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex flex-wrap gap-2">
               {activeRoles.map((role) => {
                 const selected = draftRoles.includes(role.code);
                 const roleLocked = detail.isSystemProtected && role.code === 'SUPER_ADMIN';
@@ -588,20 +596,14 @@ export function StaffDetailPage() {
                     aria-pressed={selected}
                     onClick={() => toggleRole(role.code)}
                     className={[
-                      'flex min-h-[48px] cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-3.5 py-2.5 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                      'inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                       selected
-                        ? 'border-[#4338CA] bg-[#EEF2FF] text-[#312E81]'
-                        : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1]',
+                        ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
+                        : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#4338CA]/50',
                     ].join(' ')}
                   >
-                    <span className="text-[13px] font-bold">
-                      {isAr ? role.nameAr : role.nameEn}
-                    </span>
-                    <span className="shrink-0 rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#475569]">
-                      {t('admin:staff.createDrawer.rolePermsCount', {
-                        count: role.permissionCodes.length,
-                      })}
-                    </span>
+                    {selected && <AppIcon name="checkCircle" size="xs" />}
+                    <span>{isAr ? role.nameAr : role.nameEn}</span>
                   </button>
                 );
               })}
@@ -609,7 +611,7 @@ export function StaffDetailPage() {
             {renderFieldError('roleCodes')}
           </div>
 
-          {/* Department-Scoped Direct Permissions */}
+          {/* Department-Scoped Direct Permissions (Zero Programming Codes) */}
           <div>
             <p className="text-[13px] font-bold text-[#0F172A]">
               {t('admin:staff.createDrawer.directPermissionsLabel')}
@@ -618,28 +620,23 @@ export function StaffDetailPage() {
               {t('admin:staff.createDrawer.directPermissionsHint')}
             </p>
             {departmentScopedPermissions.length > 0 ? (
-              <div className="mt-2.5 space-y-2">
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {departmentScopedPermissions.map((perm) => {
                   const checked = draftDirectPerms.includes(perm.code);
                   return (
                     <label
                       key={perm.code}
-                      className="flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-[#E2E8F0] px-3 py-2.5 hover:bg-[#F8FAFC]"
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#E2E8F0] px-3.5 py-2 hover:bg-[#F8FAFC]"
                     >
                       <input
                         type="checkbox"
                         disabled={!canEditAccess}
                         checked={checked}
                         onChange={() => toggleDirectPermission(perm.code)}
-                        className="mt-1 h-4 w-4 rounded border-[#CBD5E1] accent-[#4338CA]"
+                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#4338CA]"
                       />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-bold text-[#0F172A]">
-                          {isAr ? perm.nameAr : perm.nameEn}
-                        </span>
-                        <span dir="ltr" className="block font-mono text-[11.5px] text-[#64748B]">
-                          {perm.code}
-                        </span>
+                      <span className="text-[13px] font-semibold text-[#0F172A]">
+                        {isAr ? perm.nameAr : perm.nameEn}
                       </span>
                     </label>
                   );
@@ -660,10 +657,9 @@ export function StaffDetailPage() {
                   {autoImpliedPreview.map((dep) => (
                     <span
                       key={`${dep.permissionCode}->${dep.requiredPermissionCode}`}
-                      dir="ltr"
-                      className="rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-[11.5px] font-bold text-[#4338CA]"
+                      className="rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-0.5 text-[12px] font-bold text-[#4338CA]"
                     >
-                      {dep.requiredPermissionCode}
+                      {permissionNameMap[dep.requiredPermissionCode] ?? dep.requiredPermissionCode}
                     </span>
                   ))}
                 </div>
@@ -688,7 +684,7 @@ export function StaffDetailPage() {
                     clearErrorIfMatching('auditReason');
                   }}
                   placeholder={t('admin:staff.modals.auditReasonPlaceholder')}
-                  className="admin-input min-h-[74px] py-2.5"
+                  className="admin-input min-h-[70px] py-2.5"
                 />
                 {renderFieldError('auditReason')}
               </div>
@@ -711,53 +707,77 @@ export function StaffDetailPage() {
           )}
         </form>
 
-        {/* End Column: Effective Permissions Matrix */}
-        <aside className="space-y-4 rounded-[18px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 lg:col-span-5">
-          <div>
+        {/* Card 2: Clean 3-Column Effective Permissions Table (Zero Raw Programming Codes) */}
+        <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
             <h2 className="text-[17px] font-bold text-[#0F172A]">
               {t('admin:staff.detail.effectiveSectionTitle')}
             </h2>
-            <p className="mt-0.5 text-[13px] text-[#64748B]">
-              {t('admin:staff.detail.effectiveSectionSubtitle')}
+            <span className="rounded-full bg-[#EEF2FF] px-3 py-0.5 text-[12px] font-bold tabular-nums text-[#4338CA]">
+              {t('admin:staff.detail.effectiveCountBadge', {
+                count: detail.effectivePermissions.length,
+              })}
+            </span>
+          </div>
+
+          {detail.effectivePermissions.length > 0 ? (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full border-collapse text-start text-[13.5px]">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] text-[#64748B]">
+                    <th className="py-2.5 pe-4 text-start text-[12px] font-medium">
+                      {t('admin:staff.detail.table.permission')}
+                    </th>
+                    <th className="py-2.5 px-4 text-start text-[12px] font-medium">
+                      {t('admin:staff.detail.table.source')}
+                    </th>
+                    <th className="py-2.5 ps-4 text-start text-[12px] font-medium">
+                      {t('admin:staff.detail.table.relatedTo')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {detail.effectivePermissions.map((perm) => {
+                    const grantMeta = detail.activeDirectAndDependencyGrants.find(
+                      (g) =>
+                        g.permissionCode === perm.permissionCode &&
+                        g.grantSource === 'DEPENDENCY',
+                    );
+                    const badgeStyle = GRANT_SOURCE_STYLES[perm.grantSource] ?? GRANT_SOURCE_STYLES.ROLE;
+                    const parentHumanName = grantMeta?.sourcePermissionCode
+                      ? (permissionNameMap[grantMeta.sourcePermissionCode] ??
+                        grantMeta.sourcePermissionCode)
+                      : null;
+
+                    return (
+                      <tr key={`${perm.permissionCode}-${perm.grantSource}`}>
+                        <td className="py-2.5 pe-4 font-bold text-[#0F172A]">
+                          {isAr ? perm.permissionNameAr : perm.permissionNameEn}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${badgeStyle}`}
+                          >
+                            {t(`admin:staff.detail.sources.${perm.grantSource}`)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 ps-4 text-[12.5px] text-[#64748B]">
+                          {parentHumanName
+                            ? t('admin:staff.detail.dependencyFrom', { source: parentHumanName })
+                            : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="py-6 text-center text-[13px] font-medium text-[#64748B]">
+              —
             </p>
-          </div>
-
-          <div className="space-y-2">
-            {detail.effectivePermissions.map((perm) => {
-              const grantMeta = detail.activeDirectAndDependencyGrants.find(
-                (g) =>
-                  g.permissionCode === perm.permissionCode && g.grantSource === 'DEPENDENCY',
-              );
-              const badgeStyle = GRANT_SOURCE_STYLES[perm.grantSource] ?? GRANT_SOURCE_STYLES.ROLE;
-
-              return (
-                <div
-                  key={`${perm.permissionCode}-${perm.grantSource}`}
-                  className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[13px] font-bold text-[#0F172A]">
-                      {isAr ? perm.permissionNameAr : perm.permissionNameEn}
-                    </span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeStyle}`}>
-                      {t(`admin:staff.detail.sources.${perm.grantSource}`)}
-                    </span>
-                  </div>
-                  <p dir="ltr" className="mt-0.5 text-start font-mono text-[11.5px] text-[#64748B]">
-                    {perm.permissionCode}
-                  </p>
-                  {grantMeta?.sourcePermissionCode && (
-                    <p className="mt-1 text-[11.5px] font-semibold text-[#92400E]">
-                      {t('admin:staff.detail.dependencyFrom', {
-                        source: grantMeta.sourcePermissionCode,
-                      })}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </aside>
+          )}
+        </section>
       </div>
 
       {accessToken && modalKind && (

@@ -1,6 +1,20 @@
 import type { EmploymentStatus, PermissionCode } from '../../../shared/admin/types.ts';
 import type { AdminApiResult } from '../../../shared/api/httpClient.ts';
-import type { StaffPermissionDependencyDto } from '../api/staffApi.ts';
+import type {
+  StaffPermissionCatalogDto,
+  StaffPermissionDependencyDto,
+} from '../api/staffApi.ts';
+
+export function buildPermissionNameMap(
+  permissions: readonly StaffPermissionCatalogDto[],
+  isAr: boolean,
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const perm of permissions) {
+    map[perm.code] = isAr ? perm.nameAr : perm.nameEn;
+  }
+  return map;
+}
 
 export const STAFF_STATUS_BADGE_STYLES: Record<EmploymentStatus, string> = {
   ACTIVE: 'bg-[#DCFCE7] text-[#15803D]',
