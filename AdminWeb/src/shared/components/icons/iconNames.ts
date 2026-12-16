@@ -27,7 +27,10 @@ export type AppIconName =
   | 'x'
   | 'messageSquare'
   | 'shield'
-  | 'search';
+  | 'search'
+  | 'plus'
+  | 'arrowLeft'
+  | 'unlock';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

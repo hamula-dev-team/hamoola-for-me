@@ -593,5 +593,51 @@ function renderIconPaths(name: AppIconName) {
           />
         </>
       );
+
+    case 'plus':
+      return (
+        <path
+          d="M12 5v14M5 12h14"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+        />
+      );
+
+    case 'arrowLeft':
+      return (
+        <path
+          d="M19 12H5M11 6l-6 6 6 6"
+          stroke="currentColor"
+          strokeWidth="1.85"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      );
+
+    case 'unlock':
+      return (
+        <>
+          <rect
+            x="4.5"
+            y="10.5"
+            width="15"
+            height="10"
+            rx="2.6"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M8 10.5V7.6C8 4.4 15.2 4.2 15.8 6.8"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="15.4" r="1.2" fill="currentColor" />
+        </>
+      );
   }
 }

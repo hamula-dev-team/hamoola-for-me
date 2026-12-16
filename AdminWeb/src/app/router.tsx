@@ -11,6 +11,7 @@ import { ShippersDirectoryPage } from '../features/profiles/pages/ShippersDirect
 import { VehiclesDirectoryPage } from '../features/profiles/pages/VehiclesDirectoryPage.tsx';
 import { RolesMatrixPage } from '../features/roles/pages/RolesMatrixPage.tsx';
 import { DepartmentsStaffPage } from '../features/staff/pages/DepartmentsStaffPage.tsx';
+import { StaffDetailPage } from '../features/staff/pages/StaffDetailPage.tsx';
 import { SystemSettingsPage } from '../features/system-settings/pages/SystemSettingsPage.tsx';
 import { VerificationQueuePage } from '../features/verification-queue/index.ts';
 import { useAdminStore } from '../shared/admin/adminStore.ts';
@@ -221,6 +222,14 @@ export function AppRouter() {
           element={
             <ProtectedModule anyPermission={['administration.staff.view']}>
               <DepartmentsStaffPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/staff/:staffId"
+          element={
+            <ProtectedModule anyPermission={['administration.staff.view']}>
+              <StaffDetailPage />
             </ProtectedModule>
           }
         />

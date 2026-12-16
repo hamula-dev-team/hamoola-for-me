@@ -15,12 +15,12 @@ export interface AdminApiResult<T> {
 }
 
 const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? '';
+  (import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? '';
 
 export async function requestAdminApi<T>(
   path: string,
   options: {
-    method: 'GET' | 'POST' | 'PUT';
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH';
     language: string;
     token?: string | null;
     body?: unknown;
