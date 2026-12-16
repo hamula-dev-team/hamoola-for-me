@@ -45,19 +45,22 @@ internal sealed class AdminStaffWriteRepository(
                 return Result.Failure<Guid>(Error.Conflict(AdministrationErrors.StaffCreateEmailAlreadyExists));
             }
 
-            var targetError = await ValidateDepartmentRolesAndPermissionsAsync(
+            var resolvedRolesOutcome = await ResolveDepartmentAndValidatePermissionsAsync(
                 connection,
                 dbTx,
                 request.DepartmentCode,
-                request.RoleCodes,
+                isSystemProtected: false,
+                requestedRoleCodes: null,
                 request.DirectPermissionCodes,
                 CreateTargetErrors,
                 cancellationToken);
 
-            if (targetError is not null)
+            if (resolvedRolesOutcome.IsFailure)
             {
-                return Result.Failure<Guid>(targetError);
+                return Result.Failure<Guid>(resolvedRolesOutcome.Error);
             }
+
+            var resolvedRoles = resolvedRolesOutcome.Value;
 
             var dbNow = await GetDatabaseNowAsync(connection, dbTx, cancellationToken);
             var nextSeq = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
@@ -85,7 +88,7 @@ internal sealed class AdminStaffWriteRepository(
             await dbContext.SaveChangesAsync(cancellationToken);
             dbContext.Entry(staff).State = EntityState.Detached;
 
-            await InsertRolesAsync(connection, dbTx, staffId, request.RoleCodes, request.ActorStaffId, dbNow, cancellationToken);
+            await InsertRolesAsync(connection, dbTx, staffId, resolvedRoles, request.ActorStaffId, dbNow, cancellationToken);
             await InsertDirectPermissionsAsync(connection, dbTx, staffId, request.DirectPermissionCodes, request.ActorStaffId, dbNow, cancellationToken);
 
             var metadataJson = JsonSerializer.Serialize(new
@@ -93,7 +96,7 @@ internal sealed class AdminStaffWriteRepository(
                 employee_code = employeeCode,
                 email = request.NormalizedEmail,
                 department_code = request.DepartmentCode,
-                role_codes = request.RoleCodes,
+                role_codes = resolvedRoles,
                 direct_permission_codes = request.DirectPermissionCodes
             });
 
@@ -145,25 +148,29 @@ internal sealed class AdminStaffWriteRepository(
                     return Result.Failure<Guid>(Error.Forbidden(AdministrationErrors.StaffUpdateAccessProtectedDepartmentLocked));
                 }
 
-                if (!request.RoleCodes.Contains("SUPER_ADMIN", StringComparer.Ordinal))
+                if (request.RequestedRoleCodes is { Count: > 0 } &&
+                    !request.RequestedRoleCodes.Contains("SUPER_ADMIN", StringComparer.Ordinal))
                 {
                     return Result.Failure<Guid>(Error.Forbidden(AdministrationErrors.StaffUpdateAccessProtectedSuperAdminRequired));
                 }
             }
 
-            var targetError = await ValidateDepartmentRolesAndPermissionsAsync(
+            var resolvedRolesOutcome = await ResolveDepartmentAndValidatePermissionsAsync(
                 connection,
                 dbTx,
                 request.DepartmentCode,
-                request.RoleCodes,
+                staffRow.IsSystemProtected,
+                request.RequestedRoleCodes,
                 request.DirectPermissionCodes,
                 UpdateAccessTargetErrors,
                 cancellationToken);
 
-            if (targetError is not null)
+            if (resolvedRolesOutcome.IsFailure)
             {
-                return Result.Failure<Guid>(targetError);
+                return Result.Failure<Guid>(resolvedRolesOutcome.Error);
             }
+
+            var resolvedRoles = resolvedRolesOutcome.Value;
 
             var currentActiveRoles = (await connection.QueryAsync<string>(new CommandDefinition(
                 """
@@ -177,8 +184,8 @@ internal sealed class AdminStaffWriteRepository(
                 transaction: dbTx,
                 cancellationToken: cancellationToken))).ToHashSet(StringComparer.Ordinal);
 
-            var rolesToAdd = request.RoleCodes.Where(r => !currentActiveRoles.Contains(r)).ToArray();
-            var rolesToRevoke = currentActiveRoles.Where(r => !request.RoleCodes.Contains(r, StringComparer.Ordinal)).ToArray();
+            var rolesToAdd = resolvedRoles.Where(r => !currentActiveRoles.Contains(r)).ToArray();
+            var rolesToRevoke = currentActiveRoles.Where(r => !resolvedRoles.Contains(r, StringComparer.Ordinal)).ToArray();
 
             if (rolesToRevoke.Contains("SUPER_ADMIN", StringComparer.Ordinal))
             {
@@ -637,35 +644,50 @@ internal sealed class AdminStaffWriteRepository(
         }
     }
 
-    private static async Task<Error?> ValidateDepartmentRolesAndPermissionsAsync(
+    private static async Task<Result<string[]>> ResolveDepartmentAndValidatePermissionsAsync(
         DbConnection connection,
         DbTransaction dbTx,
         string departmentCode,
-        IReadOnlyList<string> roleCodes,
+        bool isSystemProtected,
+        IReadOnlyList<string>? requestedRoleCodes,
         IReadOnlyList<string> directPermissionCodes,
         AccessTargetErrorCodes errorCodes,
         CancellationToken cancellationToken)
     {
-        var deptIsActive = await connection.ExecuteScalarAsync<bool?>(new CommandDefinition(
-            "SELECT is_active FROM administration.admin_departments WHERE code = @Code;",
+        var deptRow = await connection.QuerySingleOrDefaultAsync<DepartmentRoleRow>(new CommandDefinition(
+            """
+            SELECT d.is_active AS IsActive,
+                   d.default_role_code AS DefaultRoleCode,
+                   COALESCE(dr.is_active, FALSE) AS DefaultRoleIsActive
+            FROM administration.admin_departments d
+            LEFT JOIN administration.admin_roles dr ON dr.code = d.default_role_code
+            WHERE d.code = @Code;
+            """,
             new { Code = departmentCode },
             transaction: dbTx,
             cancellationToken: cancellationToken));
 
-        if (deptIsActive is not true)
+        if (deptRow is null || !deptRow.IsActive)
         {
-            return Error.Validation(errorCodes.DepartmentNotFoundOrInactive);
+            return Result.Failure<string[]>(Error.Validation(errorCodes.DepartmentNotFoundOrInactive));
         }
 
-        var activeRoleCodes = (await connection.QueryAsync<string>(new CommandDefinition(
-            "SELECT code FROM administration.admin_roles WHERE code = ANY(@Codes) AND is_active = TRUE;",
-            new { Codes = roleCodes.ToArray() },
-            transaction: dbTx,
-            cancellationToken: cancellationToken))).ToHashSet(StringComparer.Ordinal);
-
-        if (roleCodes.Any(code => !activeRoleCodes.Contains(code)))
+        // Protected root retains SUPER_ADMIN; all regular staff receive exactly one automatic role derived from their department.
+        string[] resolvedRoles;
+        if (isSystemProtected)
         {
-            return Error.Validation(errorCodes.InvalidOrInactiveRole);
+            resolvedRoles = ["SUPER_ADMIN"];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(deptRow.DefaultRoleCode) ||
+                !deptRow.DefaultRoleIsActive ||
+                string.Equals(deptRow.DefaultRoleCode, "SUPER_ADMIN", StringComparison.Ordinal))
+            {
+                return Result.Failure<string[]>(Error.Validation(errorCodes.InvalidOrInactiveRole));
+            }
+
+            resolvedRoles = [deptRow.DefaultRoleCode];
         }
 
         if (directPermissionCodes.Count > 0)
@@ -680,17 +702,17 @@ internal sealed class AdminStaffWriteRepository(
             {
                 if (!foundPermissions.TryGetValue(permCode, out var permDept))
                 {
-                    return Error.Validation(errorCodes.InvalidOrInactivePermission);
+                    return Result.Failure<string[]>(Error.Validation(errorCodes.InvalidOrInactivePermission));
                 }
 
                 if (!string.Equals(permDept, departmentCode, StringComparison.Ordinal))
                 {
-                    return Error.Validation(errorCodes.DirectPermissionDepartmentMismatch);
+                    return Result.Failure<string[]>(Error.Validation(errorCodes.DirectPermissionDepartmentMismatch));
                 }
             }
         }
 
-        return null;
+        return Result.Success(resolvedRoles);
     }
 
     private static async Task<DateTimeOffset> GetDatabaseNowAsync(
@@ -894,6 +916,8 @@ internal sealed class AdminStaffWriteRepository(
         string InvalidOrInactiveRole,
         string InvalidOrInactivePermission,
         string DirectPermissionDepartmentMismatch);
+
+    private sealed record DepartmentRoleRow(bool IsActive, string DefaultRoleCode, bool DefaultRoleIsActive);
 
     private sealed record PermissionDepartmentRow(string Code, string DepartmentCode);
 

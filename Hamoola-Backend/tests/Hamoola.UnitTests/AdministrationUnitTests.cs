@@ -149,7 +149,7 @@ public sealed class AdministrationUnitTests
     }
 
     [Fact]
-    public async Task CreateAdminStaffHandler_EnforcesRequiredFieldsRolesPasswordPolicyAndAuditReason()
+    public async Task CreateAdminStaffHandler_EnforcesRequiredFieldsPasswordPolicyAndAuditReason()
     {
         var handler = new CreateAdminStaffHandler(
             new UnusedStaffWriteRepository(),
@@ -163,32 +163,32 @@ public sealed class AdministrationUnitTests
         Assert.Equal("HML-EMP-1000", AdminStaff.FormatEmployeeCode(1000));
 
         var badEmail = await handler.HandleAsync(
-            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "bad-email", "VERIFICATION", "StrongPass#123", ["VERIFICATION_OFFICER"], null, actorId, "تعيين جديد"),
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "bad-email", "VERIFICATION", "StrongPass#123", null, actorId, "تعيين جديد"),
             ct);
         Assert.True(badEmail.IsFailure);
         Assert.Equal(AdministrationErrors.StaffCreateInvalidInput, badEmail.Error.Code);
 
         var badReason = await handler.HandleAsync(
-            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "StrongPass#123", ["VERIFICATION_OFFICER"], null, actorId, "ab"),
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "StrongPass#123", null, actorId, "ab"),
             ct);
         Assert.True(badReason.IsFailure);
         Assert.Equal(AdministrationErrors.StaffCreateAuditReasonRequired, badReason.Error.Code);
 
-        var noRole = await handler.HandleAsync(
-            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "StrongPass#123", [], null, actorId, "تعيين موظف جديد"),
+        var badDept = await handler.HandleAsync(
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "EX", "StrongPass#123", null, actorId, "تعيين موظف جديد"),
             ct);
-        Assert.True(noRole.IsFailure);
-        Assert.Equal(AdministrationErrors.StaffCreateAtLeastOneRoleRequired, noRole.Error.Code);
+        Assert.True(badDept.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffCreateInvalidInput, badDept.Error.Code);
 
         var weakPassword = await handler.HandleAsync(
-            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "short9", ["VERIFICATION_OFFICER"], null, actorId, "تعيين موظف جديد"),
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "short9", null, actorId, "تعيين موظف جديد"),
             ct);
         Assert.True(weakPassword.IsFailure);
         Assert.Equal(AdministrationErrors.StaffCreateWeakPassword, weakPassword.Error.Code);
     }
 
     [Fact]
-    public async Task UpdateAdminStaffAccessHandler_EnforcesValidInputsRolesAndAuditReason()
+    public async Task UpdateAdminStaffAccessHandler_EnforcesValidInputsAndAuditReason()
     {
         var handler = new UpdateAdminStaffAccessHandler(new UnusedStaffWriteRepository());
         var actorId = Guid.CreateVersion7();
@@ -197,34 +197,34 @@ public sealed class AdministrationUnitTests
         var ct = TestContext.Current.CancellationToken;
 
         var forbiddenActor = await handler.HandleAsync(
-            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, expectedUpdatedAt, Guid.Empty, "تحديث الصلاحيات"),
+            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", null, null, expectedUpdatedAt, Guid.Empty, "تحديث الصلاحيات"),
             ct);
         Assert.True(forbiddenActor.IsFailure);
         Assert.Equal(AdministrationErrors.StaffUpdateAccessForbidden, forbiddenActor.Error.Code);
 
         var emptyStaff = await handler.HandleAsync(
-            new UpdateAdminStaffAccessCommand(Guid.Empty, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, expectedUpdatedAt, actorId, "تحديث الصلاحيات"),
+            new UpdateAdminStaffAccessCommand(Guid.Empty, "COMPLIANCE", null, null, expectedUpdatedAt, actorId, "تحديث الصلاحيات"),
             ct);
         Assert.True(emptyStaff.IsFailure);
         Assert.Equal(AdministrationErrors.StaffUpdateAccessInvalidInput, emptyStaff.Error.Code);
 
         var missingTimestamp = await handler.HandleAsync(
-            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, default, actorId, "تحديث الصلاحيات"),
+            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", null, null, default, actorId, "تحديث الصلاحيات"),
             ct);
         Assert.True(missingTimestamp.IsFailure);
         Assert.Equal(AdministrationErrors.StaffUpdateAccessInvalidInput, missingTimestamp.Error.Code);
 
         var shortReason = await handler.HandleAsync(
-            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", ["OPERATIONS_DISPATCHER"], null, expectedUpdatedAt, actorId, "ab"),
+            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", null, null, expectedUpdatedAt, actorId, "ab"),
             ct);
         Assert.True(shortReason.IsFailure);
         Assert.Equal(AdministrationErrors.StaffUpdateAccessAuditReasonRequired, shortReason.Error.Code);
 
-        var noRole = await handler.HandleAsync(
-            new UpdateAdminStaffAccessCommand(staffId, "COMPLIANCE", [], null, expectedUpdatedAt, actorId, "تحديث صلاحيات الموظف"),
+        var badDept = await handler.HandleAsync(
+            new UpdateAdminStaffAccessCommand(staffId, "X", null, null, expectedUpdatedAt, actorId, "تحديث صلاحيات الموظف"),
             ct);
-        Assert.True(noRole.IsFailure);
-        Assert.Equal(AdministrationErrors.StaffUpdateAccessAtLeastOneRoleRequired, noRole.Error.Code);
+        Assert.True(badDept.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffUpdateAccessInvalidInput, badDept.Error.Code);
     }
 
     [Fact]

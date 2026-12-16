@@ -31,11 +31,15 @@ internal sealed class AdminStaffReadRepository(AdministrationDbContext dbContext
                            d.description_ar AS DescriptionAr,
                            d.description_en AS DescriptionEn,
                            d.is_active AS IsActive,
+                           d.default_role_code AS DefaultRoleCode,
+                           dr.name_ar AS DefaultRoleNameAr,
+                           dr.name_en AS DefaultRoleNameEn,
                            COALESCE(COUNT(s.id), 0)::int AS StaffCount,
                            COALESCE(COUNT(s.id) FILTER (WHERE s.employment_status = 'ACTIVE'), 0)::int AS ActiveStaffCount
                     FROM administration.admin_departments d
+                    JOIN administration.admin_roles dr ON dr.code = d.default_role_code
                     LEFT JOIN administration.admin_staff s ON s.department_code = d.code
-                    GROUP BY d.code, d.name_ar, d.name_en, d.description_ar, d.description_en, d.is_active
+                    GROUP BY d.code, d.name_ar, d.name_en, d.description_ar, d.description_en, d.is_active, d.default_role_code, dr.name_ar, dr.name_en
                     ORDER BY d.code;
                     """,
                     cancellationToken: cancellationToken));
