@@ -56,6 +56,19 @@
       "GetById": {
         "Success": "Administrative staff profile loaded successfully.",
         "NotFound": "The requested administrative staff member was not found."
+      },
+      "Create": {
+        "Success": "Administrative staff member created and provisioned successfully.",
+        "InvalidInput": "Please provide valid Arabic and English names, job titles, email, and department.",
+        "WeakPassword": "Initial password must be at least {minLength} characters long.",
+        "EmailAlreadyExists": "A staff member with this corporate email already exists.",
+        "DepartmentNotFoundOrInactive": "The selected administrative department was not found or is inactive.",
+        "AtLeastOneRoleRequired": "At least one active administrative role must be assigned.",
+        "InvalidOrInactiveRole": "One or more selected administrative roles are invalid or inactive.",
+        "InvalidOrInactivePermission": "One or more selected direct permissions are invalid or inactive.",
+        "DirectPermissionDepartmentMismatch": "Direct permissions must belong to the staff member's assigned department.",
+        "AuditReasonRequired": "Please provide a clear audit reason of at least 3 characters.",
+        "Forbidden": "You do not have permission to create administrative staff."
       }
     }
   }

@@ -148,6 +148,53 @@ public sealed class AdministrationUnitTests
         Assert.Equal(AdministrationErrors.StaffGetByIdNotFound, missingResult.Error.Code);
     }
 
+    [Fact]
+    public async Task CreateAdminStaffHandler_EnforcesRequiredFieldsRolesPasswordPolicyAndAuditReason()
+    {
+        var handler = new CreateAdminStaffHandler(
+            new UnusedStaffWriteRepository(),
+            new StaticAdminAuthPolicyProvider(),
+            new BCryptAdminPasswordHasher(),
+            TimeProvider.System);
+        var actorId = Guid.CreateVersion7();
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Equal("HML-EMP-002", AdminStaff.FormatEmployeeCode(2));
+        Assert.Equal("HML-EMP-1000", AdminStaff.FormatEmployeeCode(1000));
+
+        var badEmail = await handler.HandleAsync(
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "bad-email", "VERIFICATION", "StrongPass#123", ["VERIFICATION_OFFICER"], null, actorId, "تعيين جديد"),
+            ct);
+        Assert.True(badEmail.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffCreateInvalidInput, badEmail.Error.Code);
+
+        var badReason = await handler.HandleAsync(
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "StrongPass#123", ["VERIFICATION_OFFICER"], null, actorId, "ab"),
+            ct);
+        Assert.True(badReason.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffCreateAuditReasonRequired, badReason.Error.Code);
+
+        var noRole = await handler.HandleAsync(
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "StrongPass#123", [], null, actorId, "تعيين موظف جديد"),
+            ct);
+        Assert.True(noRole.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffCreateAtLeastOneRoleRequired, noRole.Error.Code);
+
+        var weakPassword = await handler.HandleAsync(
+            new CreateAdminStaffCommand("أحمد", "Ahmed", "مسؤول", "Officer", "ahmed@hamoola.com", "VERIFICATION", "short9", ["VERIFICATION_OFFICER"], null, actorId, "تعيين موظف جديد"),
+            ct);
+        Assert.True(weakPassword.IsFailure);
+        Assert.Equal(AdministrationErrors.StaffCreateWeakPassword, weakPassword.Error.Code);
+    }
+
+    private sealed class UnusedStaffWriteRepository : IAdminStaffWriteRepository
+    {
+        public Task<Result<AdminStaffDetailDto>> CreateStaffAsync(
+            CreateAdminStaffPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Repository should not be called on failed handler validation.");
+    }
+
     private sealed class SpyStaffReadRepository : IAdminStaffReadRepository
     {
         public string? CapturedDepartmentCode { get; private set; }

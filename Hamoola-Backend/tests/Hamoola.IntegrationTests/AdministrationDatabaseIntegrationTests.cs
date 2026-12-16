@@ -351,4 +351,100 @@ public sealed class AdministrationDatabaseIntegrationTests
         Assert.Equal(16, detail.Value.EffectivePermissions.Count);
         Assert.Contains(detail.Value.ActiveRoles, r => r.RoleCode == "SUPER_ADMIN");
     }
+
+    [Fact]
+    public async Task CreateAdminStaff_LiveDatabaseRolledBack_AssignsSequenceCodeHashesPasswordTriggersDependenciesAndLogsAudit()
+    {
+        await using var sp = BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var ct = TestContext.Current.CancellationToken;
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<AdministrationDbContext>();
+        var createHandler = scope.ServiceProvider.GetRequiredService<CreateAdminStaffHandler>();
+        var loginHandler = scope.ServiceProvider.GetRequiredService<AdminLoginHandler>();
+
+        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var conn = dbContext.Database.GetDbConnection();
+            var dbTx = tx.GetDbTransaction();
+
+            // 1. Duplicate corporate email returns 409 conflict without touching sequence
+            var duplicateEmail = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "مكرر", "Duplicate", "موظف", "Staff",
+                    "SuperAdmin@Hamoola.com", "VERIFICATION", "StrongPass#2026",
+                    ["VERIFICATION_OFFICER"], null, SuperAdminStaffId, "اختبار البريد المكرر"),
+                ct);
+            Assert.True(duplicateEmail.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffCreateEmailAlreadyExists, duplicateEmail.Error.Code);
+
+            // 2. Direct permission outside assigned department is rejected cleanly before insert
+            var crossDeptDirect = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "خالد اليافعي", "Khaled Al-Yafai", "موظف تدقيق", "Verification Staff",
+                    "khaled.verif@hamoola.com", "VERIFICATION", "StrongPass#2026",
+                    ["OPERATIONS_DISPATCHER"], ["administration.settings.view"],
+                    SuperAdminStaffId, "اختبار قيد صلاحيات القسم"),
+                ct);
+            Assert.True(crossDeptDirect.IsFailure);
+            Assert.Equal(AdministrationErrors.StaffCreateDirectPermissionDepartmentMismatch, crossDeptDirect.Error.Code);
+
+            // 3. Valid creation provisions sequential code, BCrypt hash, AUTO_IMPLIED trigger permissions, audit log, and instant login capability
+            var created = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "سالم باوزير", "Salem Bawazir", "مسؤول اعتماد السائقين", "Driver Approval Officer",
+                    "salem.verif@hamoola.com", "VERIFICATION", "StrongPass#2026",
+                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    SuperAdminStaffId, "تعيين مسؤول اعتماد جديد لقسم التوثيق"),
+                ct);
+
+            Assert.True(created.IsSuccess);
+            Assert.Equal("HML-EMP-002", created.Value.EmployeeCode);
+            Assert.Equal("salem.verif@hamoola.com", created.Value.Email);
+            Assert.Equal("VERIFICATION", created.Value.DepartmentCode);
+            Assert.Equal("ACTIVE", created.Value.EmploymentStatus);
+            Assert.False(created.Value.IsSystemProtected);
+            Assert.NotNull(created.Value.PasswordUpdatedAt);
+            Assert.Equal(SuperAdminStaffId, created.Value.PasswordUpdatedByStaffId);
+            Assert.Contains(created.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+            Assert.Contains(created.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve" && p.GrantSource == "DIRECT");
+            Assert.Contains(created.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.requests.view" && p.GrantSource == "DEPENDENCY");
+
+            var auditCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+                """
+                SELECT count(*)::int
+                FROM administration.admin_audit_logs
+                WHERE target_id = @TargetId
+                  AND action_code = 'STAFF_CREATED'
+                  AND permission_used = 'administration.staff.manage';
+                """,
+                new { TargetId = created.Value.Id },
+                transaction: dbTx,
+                cancellationToken: ct));
+            Assert.Equal(1, auditCount);
+
+            var loginResult = await loginHandler.HandleAsync(
+                new AdminLoginCommand("salem.verif@hamoola.com", "StrongPass#2026"),
+                ct);
+            Assert.True(loginResult.IsSuccess);
+            Assert.Equal("HML-EMP-002", loginResult.Value.Staff.EmployeeCode);
+            Assert.Contains("verification.drivers.approve", loginResult.Value.Staff.Permissions);
+            Assert.Contains("verification.requests.view", loginResult.Value.Staff.Permissions);
+        }
+        finally
+        {
+            await tx.RollbackAsync(ct);
+
+            // Reset non-transactional sequence cleanly after rolled-back test transaction
+            await dbContext.Database.ExecuteSqlRawAsync(
+                """
+                SELECT setval(
+                    'administration.seq_admin_staff_employee_code',
+                    GREATEST(2, COALESCE((SELECT MAX(substring(employee_code from 9)::bigint) + 1 FROM administration.admin_staff WHERE employee_code ~ '^HML-EMP-[0-9]+$'), 2)),
+                    false);
+                """,
+                ct);
+        }
+    }
 }

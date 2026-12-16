@@ -37,4 +37,16 @@ public static class AdministrationErrors
     public const string StaffListSuccess = "Administration.Staff.List.Success";
     public const string StaffGetByIdSuccess = "Administration.Staff.GetById.Success";
     public const string StaffGetByIdNotFound = "Administration.Staff.GetById.NotFound";
+
+    public const string StaffCreateSuccess = "Administration.Staff.Create.Success";
+    public const string StaffCreateInvalidInput = "Administration.Staff.Create.InvalidInput";
+    public const string StaffCreateWeakPassword = "Administration.Staff.Create.WeakPassword";
+    public const string StaffCreateEmailAlreadyExists = "Administration.Staff.Create.EmailAlreadyExists";
+    public const string StaffCreateDepartmentNotFoundOrInactive = "Administration.Staff.Create.DepartmentNotFoundOrInactive";
+    public const string StaffCreateAtLeastOneRoleRequired = "Administration.Staff.Create.AtLeastOneRoleRequired";
+    public const string StaffCreateInvalidOrInactiveRole = "Administration.Staff.Create.InvalidOrInactiveRole";
+    public const string StaffCreateInvalidOrInactivePermission = "Administration.Staff.Create.InvalidOrInactivePermission";
+    public const string StaffCreateDirectPermissionDepartmentMismatch = "Administration.Staff.Create.DirectPermissionDepartmentMismatch";
+    public const string StaffCreateAuditReasonRequired = "Administration.Staff.Create.AuditReasonRequired";
+    public const string StaffCreateForbidden = "Administration.Staff.Create.Forbidden";
 }

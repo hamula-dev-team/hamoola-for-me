@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Localization;
 using Hamoola.BuildingBlocks.Security;
@@ -11,9 +12,22 @@ namespace Hamoola.Modules.Administration.APIs.Endpoints;
 
 internal static class StaffEndpoints
 {
+    public sealed record CreateAdminStaffRequest(
+        string FullNameAr,
+        string FullNameEn,
+        string JobTitleAr,
+        string JobTitleEn,
+        string Email,
+        string DepartmentCode,
+        string InitialPassword,
+        IReadOnlyList<string> RoleCodes,
+        IReadOnlyList<string>? DirectPermissionCodes,
+        string AuditReason);
+
     public static void MapAdministrationStaffRoutes(this IEndpointRouteBuilder endpoints)
     {
         var staffViewPolicy = $"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}administration.staff.view";
+        var staffManagePolicy = $"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}administration.staff.manage";
 
         endpoints.MapGet("/api/v1/administration/departments", async (
             GetDepartmentsHandler handler,
@@ -72,5 +86,41 @@ internal static class StaffEndpoints
             var result = await handler.HandleAsync(staffId, cancellationToken);
             return result.ToHttpResult(AdministrationErrors.StaffGetByIdSuccess, localization);
         }).RequireAuthorization(staffViewPolicy);
+
+        staffGroup.MapPost("/", async (
+            CreateAdminStaffRequest request,
+            HttpContext httpContext,
+            CreateAdminStaffHandler handler,
+            ILocalizationCatalog localization,
+            CancellationToken cancellationToken) =>
+        {
+            var sub = httpContext.User.FindFirst(HamoolaAuthConstants.SubjectClaim)?.Value;
+            _ = Guid.TryParse(sub, out var actorStaffId);
+
+            var result = await handler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    request.FullNameAr,
+                    request.FullNameEn,
+                    request.JobTitleAr,
+                    request.JobTitleEn,
+                    request.Email,
+                    request.DepartmentCode,
+                    request.InitialPassword,
+                    request.RoleCodes,
+                    request.DirectPermissionCodes,
+                    actorStaffId,
+                    request.AuditReason),
+                cancellationToken);
+
+            if (result.IsSuccess)
+            {
+                var message = localization.Resolve(AdministrationErrors.StaffCreateSuccess, fallbackCode: "Common.Success");
+                return Results.Created(
+                    $"/api/v1/administration/staff/{result.Value.Id}",
+                    ApiResponse.Ok(AdministrationErrors.StaffCreateSuccess, message, result.Value));
+            }
+
+            return result.Error.ToErrorHttpResult(localization);
+        }).RequireAuthorization(staffManagePolicy);
     }
 }

@@ -4,6 +4,7 @@ using Dapper;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Features.Staff;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hamoola.Modules.Administration.Infrastructure.Persistence;
 
@@ -334,12 +335,15 @@ internal sealed class AdminStaffReadRepository(AdministrationDbContext dbContext
                     WHERE s.id = @StaffId;
                     """,
                     new { StaffId = staffId },
+                    transaction: dbContext.Database.CurrentTransaction?.GetDbTransaction(),
                     cancellationToken: cancellationToken));
 
             if (staffRow is null)
             {
                 return null;
             }
+
+            var dbTx = dbContext.Database.CurrentTransaction?.GetDbTransaction();
 
             var activeRoles = (await connection.QueryAsync<StaffRoleAssignmentRow>(
                 new CommandDefinition(
@@ -361,6 +365,7 @@ internal sealed class AdminStaffReadRepository(AdministrationDbContext dbContext
                     ORDER BY asr.assigned_at DESC, asr.role_code;
                     """,
                     new { StaffId = staffId },
+                    transaction: dbTx,
                     cancellationToken: cancellationToken)))
                 .Select(r => new AdminStaffRoleAssignmentDto(
                     r.RoleCode,
@@ -397,6 +402,7 @@ internal sealed class AdminStaffReadRepository(AdministrationDbContext dbContext
                     ORDER BY asp.grant_source, asp.permission_code;
                     """,
                     new { StaffId = staffId },
+                    transaction: dbTx,
                     cancellationToken: cancellationToken)))
                 .Select(p => new AdminStaffPermissionAssignmentDto(
                     p.PermissionCode,
@@ -426,6 +432,7 @@ internal sealed class AdminStaffReadRepository(AdministrationDbContext dbContext
                     ORDER BY ap.department_code, ep.permission_code;
                     """,
                     new { StaffId = staffId },
+                    transaction: dbTx,
                     cancellationToken: cancellationToken))).AsList();
 
             return new AdminStaffDetailDto(

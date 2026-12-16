@@ -50,6 +50,7 @@ public static class AdministrationModuleExtensions
         services.AddScoped<ISystemSettingsReader>(sp => sp.GetRequiredService<SystemSettingsStore>());
         services.AddScoped<IAdminAuthRepository, AdminAuthRepository>();
         services.AddScoped<IAdminStaffReadRepository, AdminStaffReadRepository>();
+        services.AddScoped<IAdminStaffWriteRepository, AdminStaffWriteRepository>();
         services.AddScoped<IAdminAuthPolicyProvider, SystemSettingsAdminAuthPolicyProvider>();
         services.AddSingleton<IAdminPasswordHasher, BCryptAdminPasswordHasher>();
         services.AddSingleton<IAdminAccessTokenIssuer, JwtAdminAccessTokenIssuer>();
@@ -63,6 +64,7 @@ public static class AdministrationModuleExtensions
         services.AddScoped<GetPermissionsCatalogHandler>();
         services.AddScoped<GetStaffDirectoryHandler>();
         services.AddScoped<GetStaffDetailHandler>();
+        services.AddScoped<CreateAdminStaffHandler>();
 
         services.AddAuthorization();
         services.AddSingleton<IAuthorizationHandler, AdminAuthorizationHandler>();
