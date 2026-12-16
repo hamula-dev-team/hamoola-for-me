@@ -23,7 +23,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
     email: '',
     departmentCode: '',
     initialPassword: '',
-    roleCodes: [] as string[],
     auditReason: '',
   };
 
@@ -81,7 +80,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
 
   assert.equal(
     validateCreateStaffSequential({
-      ...base,
       fullNameAr: 'سالم باوزير',
       fullNameEn: 'Salem Bawazir',
       jobTitleAr: 'مسؤول توثيق',
@@ -89,21 +87,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
       email: 'salem@hamoola.com',
       departmentCode: 'VERIFICATION',
       initialPassword: 'StrongPass#2026',
-      roleCodes: [],
-    })?.field,
-    'roleCodes',
-  );
-
-  assert.equal(
-    validateCreateStaffSequential({
-      fullNameAr: 'سالم باوزير',
-      fullNameEn: 'Salem Bawazir',
-      jobTitleAr: 'مسؤول توثيق',
-      jobTitleEn: 'Verification Officer',
-      email: 'salem@hamoola.com',
-      departmentCode: 'VERIFICATION',
-      initialPassword: 'StrongPass#2026',
-      roleCodes: ['OPERATIONS_DISPATCHER'],
       auditReason: 'ab',
     })?.field,
     'auditReason',
@@ -118,7 +101,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
       email: 'salem@hamoola.com',
       departmentCode: 'VERIFICATION',
       initialPassword: 'StrongPass#2026',
-      roleCodes: ['OPERATIONS_DISPATCHER'],
       auditReason: 'تعيين مسؤول تدقيق جديد',
     }),
     null,
@@ -128,11 +110,18 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
 test('validateUpdateAccess, ChangeStatus, ResetPassword, Unlock enforce business guardrails', () => {
   assert.equal(
     validateUpdateAccessSequential({
-      departmentCode: 'COMPLIANCE',
-      roleCodes: [],
+      departmentCode: '',
       auditReason: 'valid reason',
     })?.field,
-    'roleCodes',
+    'departmentCode',
+  );
+
+  assert.equal(
+    validateUpdateAccessSequential({
+      departmentCode: 'COMPLIANCE',
+      auditReason: 'ab',
+    })?.field,
+    'auditReason',
   );
 
   // SUSPENDED & TERMINATED require statusReason; ACTIVE & ON_LEAVE do not

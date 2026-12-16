@@ -9,10 +9,8 @@ import {
   type StaffDetailDto,
   type StaffPermissionCatalogDto,
   type StaffPermissionDependencyDto,
-  type StaffRoleCatalogDto,
   fetchDepartmentsCatalogApi,
   fetchPermissionsCatalogApi,
-  fetchRolesCatalogApi,
   fetchStaffDetailApi,
   updateAdminStaffAccessApi,
 } from '../api/staffApi.ts';
@@ -49,7 +47,6 @@ export function StaffDetailPage() {
 
   const [detail, setDetail] = useState<StaffDetailDto | null>(null);
   const [departments, setDepartments] = useState<StaffDepartmentCatalogDto[]>([]);
-  const [roles, setRoles] = useState<StaffRoleCatalogDto[]>([]);
   const [permissions, setPermissions] = useState<StaffPermissionCatalogDto[]>([]);
   const [dependencies, setDependencies] = useState<StaffPermissionDependencyDto[]>([]);
 
@@ -58,7 +55,6 @@ export function StaffDetailPage() {
   const [isLocked, setIsLocked] = useState(false);
 
   const [draftDepartment, setDraftDepartment] = useState<DepartmentCode>('EXECUTIVE');
-  const [draftRoles, setDraftRoles] = useState<string[]>([]);
   const [draftDirectPerms, setDraftDirectPerms] = useState<PermissionCode[]>([]);
   const [auditReason, setAuditReason] = useState('');
 
@@ -77,7 +73,6 @@ export function StaffDetailPage() {
     setDetail(next);
     setIsLocked(Boolean(next.lockedUntil && new Date(next.lockedUntil).getTime() > Date.now()));
     setDraftDepartment(next.departmentCode);
-    setDraftRoles(next.activeRoles.map((r) => r.roleCode));
     setDraftDirectPerms(
       next.activeDirectAndDependencyGrants
         .filter((g) => g.grantSource === 'DIRECT')
@@ -90,23 +85,21 @@ export function StaffDetailPage() {
 
   const fetchAllData = useCallback(async () => {
     if (!accessToken || !staffId) return null;
-    const [detailRes, deptsRes, rolesRes, permsRes] = await Promise.all([
+    const [detailRes, deptsRes, permsRes] = await Promise.all([
       fetchStaffDetailApi(accessToken, i18n.language, staffId),
       fetchDepartmentsCatalogApi(accessToken, i18n.language),
-      fetchRolesCatalogApi(accessToken, i18n.language),
       fetchPermissionsCatalogApi(accessToken, i18n.language),
     ]);
-    return { detailRes, deptsRes, rolesRes, permsRes };
+    return { detailRes, deptsRes, permsRes };
   }, [accessToken, i18n.language, staffId]);
 
   const applyFetchResults = useCallback(
     (bundle: Awaited<ReturnType<typeof fetchAllData>>) => {
       if (!bundle) return;
-      const { detailRes, deptsRes, rolesRes, permsRes } = bundle;
+      const { detailRes, deptsRes, permsRes } = bundle;
       if (
         detailRes.status === 401 ||
         deptsRes.status === 401 ||
-        rolesRes.status === 401 ||
         permsRes.status === 401
       ) {
         signOut();
@@ -114,7 +107,6 @@ export function StaffDetailPage() {
       }
 
       if (deptsRes.ok && deptsRes.data) setDepartments(deptsRes.data);
-      if (rolesRes.ok && rolesRes.data) setRoles(rolesRes.data);
       if (permsRes.ok && permsRes.data) {
         setPermissions(permsRes.data.permissions);
         setDependencies(permsRes.data.dependencies);
@@ -154,7 +146,10 @@ export function StaffDetailPage() {
   }, [applyFetchResults, fetchAllData]);
 
   const activeDepartments = useMemo(() => departments.filter((d) => d.isActive), [departments]);
-  const activeRoles = useMemo(() => roles.filter((r) => r.isActive), [roles]);
+  const selectedDraftDepartment = useMemo(
+    () => activeDepartments.find((d) => d.code === draftDepartment) ?? null,
+    [activeDepartments, draftDepartment],
+  );
 
   const departmentScopedPermissions = useMemo(
     () => permissions.filter((p) => p.isActive && p.departmentCode === draftDepartment),
@@ -237,16 +232,6 @@ export function StaffDetailPage() {
     clearErrorIfMatching('departmentCode');
   };
 
-  const toggleRole = (code: string) => {
-    if (detail.isSystemProtected && code === 'SUPER_ADMIN') {
-      return;
-    }
-    setDraftRoles((prev) =>
-      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
-    );
-    clearErrorIfMatching('roleCodes');
-  };
-
   const toggleDirectPermission = (code: PermissionCode) => {
     setDraftDirectPerms((prev) =>
       prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
@@ -271,7 +256,6 @@ export function StaffDetailPage() {
 
     const validation = validateUpdateAccessSequential({
       departmentCode: draftDepartment,
-      roleCodes: draftRoles,
       auditReason,
     });
 
@@ -286,7 +270,6 @@ export function StaffDetailPage() {
 
     const res = await updateAdminStaffAccessApi(accessToken, i18n.language, detail.id, {
       departmentCode: draftDepartment,
-      roleCodes: draftRoles,
       directPermissionCodes: draftDirectPerms,
       expectedUpdatedAt: detail.updatedAt,
       auditReason: auditReason.trim(),
@@ -516,7 +499,7 @@ export function StaffDetailPage() {
 
       {/* Main Clean Governance Workspace */}
       <div className="space-y-5">
-        {/* Card 1: Department, Roles & Department-Scoped Direct Permissions (Zero Raw Codes) */}
+        {/* Card 1: Department, Automatic Role & Department-Scoped Direct Permissions */}
         <form
           onSubmit={handleSaveAccess}
           noValidate
@@ -579,36 +562,40 @@ export function StaffDetailPage() {
             )}
           </div>
 
-          {/* Roles Matrix — Clean Pill Chips */}
-          <div ref={registerRef('roleCodes')} tabIndex={-1}>
-            <p className="mb-2 text-[13px] font-bold text-[#0F172A]">
-              {t('admin:staff.createDrawer.rolesLabel')}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {activeRoles.map((role) => {
-                const selected = draftRoles.includes(role.code);
-                const roleLocked = detail.isSystemProtected && role.code === 'SUPER_ADMIN';
-                return (
-                  <button
-                    key={role.code}
-                    type="button"
-                    disabled={!canEditAccess || roleLocked}
-                    aria-pressed={selected}
-                    onClick={() => toggleRole(role.code)}
-                    className={[
-                      'inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-                      selected
-                        ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                        : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#4338CA]/50',
-                    ].join(' ')}
-                  >
-                    {selected && <AppIcon name="checkCircle" size="xs" />}
-                    <span>{isAr ? role.nameAr : role.nameEn}</span>
-                  </button>
-                );
-              })}
+          {/* Automatic Department Role (Read-Only) */}
+          <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF]/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[13px] font-bold text-[#0F172A]">
+                  {t('admin:staff.createDrawer.autoRoleLabel')}
+                </p>
+                <p className="mt-0.5 text-[12px] text-[#475569]">
+                  {detail.isSystemProtected
+                    ? t('admin:staff.detail.protectedRoleHint')
+                    : t('admin:staff.createDrawer.autoRoleHint')}
+                </p>
+              </div>
+              <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#4338CA]/30 bg-[#4338CA] px-4 py-1.5 text-[13px] font-bold text-[#FFFFFF]">
+                <AppIcon name={detail.isSystemProtected ? 'lock' : 'shield'} size="xs" />
+                <span>
+                  {detail.isSystemProtected
+                    ? detail.activeRoles[0]
+                      ? isAr
+                        ? detail.activeRoles[0].roleNameAr
+                        : detail.activeRoles[0].roleNameEn
+                      : '—'
+                    : selectedDraftDepartment
+                      ? isAr
+                        ? selectedDraftDepartment.defaultRoleNameAr
+                        : selectedDraftDepartment.defaultRoleNameEn
+                      : detail.activeRoles[0]
+                        ? isAr
+                          ? detail.activeRoles[0].roleNameAr
+                          : detail.activeRoles[0].roleNameEn
+                        : '—'}
+                </span>
+              </span>
             </div>
-            {renderFieldError('roleCodes')}
           </div>
 
           {/* Department-Scoped Direct Permissions (Zero Programming Codes) */}

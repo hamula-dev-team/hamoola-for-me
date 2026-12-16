@@ -8,7 +8,6 @@ export type StaffFormField =
   | 'email'
   | 'departmentCode'
   | 'initialPassword'
-  | 'roleCodes'
   | 'statusReason'
   | 'newPassword'
   | 'confirmPassword'
@@ -31,7 +30,6 @@ export function validateCreateStaffSequential(input: {
   email: string;
   departmentCode: string;
   initialPassword: string;
-  roleCodes: string[];
   auditReason: string;
 }): StaffValidationError | null {
   if (!input.fullNameAr.trim()) {
@@ -63,9 +61,6 @@ export function validateCreateStaffSequential(input: {
       messageParams: { minLength: ADMIN_STAFF_PASSWORD_MIN_LENGTH },
     };
   }
-  if (input.roleCodes.length === 0) {
-    return { field: 'roleCodes', messageKey: 'admin:staff.validation.atLeastOneRoleRequired' };
-  }
   if (input.auditReason.trim().length < 3) {
     return { field: 'auditReason', messageKey: 'admin:staff.validation.auditReasonRequired' };
   }
@@ -74,14 +69,10 @@ export function validateCreateStaffSequential(input: {
 
 export function validateUpdateAccessSequential(input: {
   departmentCode: string;
-  roleCodes: string[];
   auditReason: string;
 }): StaffValidationError | null {
   if (!input.departmentCode.trim()) {
     return { field: 'departmentCode', messageKey: 'admin:staff.validation.departmentRequired' };
-  }
-  if (input.roleCodes.length === 0) {
-    return { field: 'roleCodes', messageKey: 'admin:staff.validation.atLeastOneRoleRequired' };
   }
   if (input.auditReason.trim().length < 3) {
     return { field: 'auditReason', messageKey: 'admin:staff.validation.auditReasonRequired' };

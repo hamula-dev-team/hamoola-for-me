@@ -9,10 +9,8 @@ import {
   type StaffDirectoryItemDto,
   type StaffPermissionCatalogDto,
   type StaffPermissionDependencyDto,
-  type StaffRoleCatalogDto,
   fetchDepartmentsCatalogApi,
   fetchPermissionsCatalogApi,
-  fetchRolesCatalogApi,
   fetchStaffDirectoryApi,
 } from '../api/staffApi.ts';
 import { AddStaffDrawer } from '../components/AddStaffDrawer.tsx';
@@ -36,7 +34,6 @@ export function DepartmentsStaffPage() {
   const canManage = hasPermission('administration.staff.manage');
 
   const [departments, setDepartments] = useState<StaffDepartmentCatalogDto[]>([]);
-  const [roles, setRoles] = useState<StaffRoleCatalogDto[]>([]);
   const [permissions, setPermissions] = useState<StaffPermissionCatalogDto[]>([]);
   const [dependencies, setDependencies] = useState<StaffPermissionDependencyDto[]>([]);
   const [staffList, setStaffList] = useState<StaffDirectoryItemDto[]>([]);
@@ -51,22 +48,20 @@ export function DepartmentsStaffPage() {
 
   const fetchAllData = useCallback(async () => {
     if (!accessToken) return null;
-    const [deptsRes, rolesRes, permsRes, staffRes] = await Promise.all([
+    const [deptsRes, permsRes, staffRes] = await Promise.all([
       fetchDepartmentsCatalogApi(accessToken, i18n.language),
-      fetchRolesCatalogApi(accessToken, i18n.language),
       fetchPermissionsCatalogApi(accessToken, i18n.language),
       fetchStaffDirectoryApi(accessToken, i18n.language),
     ]);
-    return { deptsRes, rolesRes, permsRes, staffRes };
+    return { deptsRes, permsRes, staffRes };
   }, [accessToken, i18n.language]);
 
   const applyFetchResults = useCallback(
     (bundle: Awaited<ReturnType<typeof fetchAllData>>) => {
       if (!bundle) return;
-      const { deptsRes, rolesRes, permsRes, staffRes } = bundle;
+      const { deptsRes, permsRes, staffRes } = bundle;
       if (
         deptsRes.status === 401 ||
-        rolesRes.status === 401 ||
         permsRes.status === 401 ||
         staffRes.status === 401
       ) {
@@ -75,7 +70,6 @@ export function DepartmentsStaffPage() {
       }
 
       if (deptsRes.ok && deptsRes.data) setDepartments(deptsRes.data);
-      if (rolesRes.ok && rolesRes.data) setRoles(rolesRes.data);
       if (permsRes.ok && permsRes.data) {
         setPermissions(permsRes.data.permissions);
         setDependencies(permsRes.data.dependencies);
@@ -397,7 +391,6 @@ export function DepartmentsStaffPage() {
           isOpen={isDrawerOpen}
           accessToken={accessToken}
           departments={departments}
-          roles={roles}
           permissions={permissions}
           dependencies={dependencies}
           onClose={() => setIsDrawerOpen(false)}

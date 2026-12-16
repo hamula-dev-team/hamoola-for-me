@@ -306,7 +306,7 @@
     },
     "createDrawer": {
       "title": "إضافة موظف إداري جديد",
-      "subtitle": "توليد الرقم الوظيفي وإسناد الدور والصلاحيات مباشرة.",
+      "subtitle": "توليد الرقم الوظيفي وتفعيل دور القسم تلقائياً.",
       "fullNameArLabel": "الاسم الكامل (عربي)",
       "fullNameArPlaceholder": "مثال: سالم محمد باوزير",
       "fullNameEnLabel": "الاسم الكامل (إنجليزي)",
@@ -323,7 +323,9 @@
       "hidePassword": "إخفاء كلمة المرور",
       "departmentLabel": "القسم الإداري",
       "departmentPlaceholder": "اختر القسم...",
-      "rolesLabel": "الأدوار المعتمدة",
+      "rolesLabel": "الدور الوظيفي المعتمد",
+      "autoRoleLabel": "الدور التلقائي للقسم",
+      "autoRoleHint": "يُمنح تلقائياً بموجب القسم المختار.",
       "directPermissionsLabel": "صلاحيات إضافية ضمن القسم (اختياري)",
       "directPermissionsHint": "تُعرض صلاحيات القسم المختار فقط.",
       "noDirectPermissionsForDept": "لا توجد صلاحيات إضافية لهذا القسم.",
@@ -338,6 +340,7 @@
       "notFound": "ملف الموظف غير موجود.",
       "departmentTransferNotice": "النقل لقسم جديد يسحب تلقائياً الصلاحيات المرتبطة بالقسم السابق.",
       "protectedNotice": "حساب النظام المحمي: لا يمكن نقله أو إيقافه أو سحب دوره الأعلى.",
+      "protectedRoleHint": "دور محمي لحساب النظام الأعلى ولا يتبدل تلقائياً.",
       "terminatedNotice": "حساب منتهي الخدمة؛ كافة الأدوار والصلاحيات مسحوبة نهائياً.",
       "suspendedFreezeNotice": "الحساب معلّق حالياً: الدخول مجمّد مع حفظ الأدوار لحين إعادة التفعيل.",
       "lockedBanner": "الحساب مقفل مؤقتاً ({{count}} محاولات فاشلة) حتى {{until}}.",
@@ -353,8 +356,8 @@
         "locked": "مقفل مؤقتاً",
         "statusReason": "سبب الحالة"
       },
-      "accessSectionTitle": "إدارة القسم والأدوار والصلاحيات",
-      "accessSectionSubtitle": "تحديد القسم والأدوار والصلاحيات الإضافية للموظف.",
+      "accessSectionTitle": "إدارة القسم والدور والصلاحيات",
+      "accessSectionSubtitle": "يتحدد الدور تلقائياً حسب القسم، وتُضاف الصلاحيات ضمن نفس القسم.",
       "effectiveSectionTitle": "سجل الصلاحيات الفعّالة والمصدر",
       "effectiveCountBadge": "{{count}} صلاحية نشطة",
       "table": {
