@@ -11,7 +11,6 @@ public sealed record CreateAdminStaffPersistenceRequest(
     string NormalizedEmail,
     string DepartmentCode,
     string PasswordHash,
-    IReadOnlyList<string> RoleCodes,
     IReadOnlyList<string> DirectPermissionCodes,
     Guid ActorStaffId,
     string AuditReason,
@@ -20,7 +19,7 @@ public sealed record CreateAdminStaffPersistenceRequest(
 public sealed record UpdateAdminStaffAccessPersistenceRequest(
     Guid StaffId,
     string DepartmentCode,
-    IReadOnlyList<string> RoleCodes,
+    IReadOnlyList<string>? RequestedRoleCodes,
     IReadOnlyList<string> DirectPermissionCodes,
     DateTimeOffset ExpectedUpdatedAt,
     Guid ActorStaffId,

@@ -331,12 +331,14 @@ public sealed class AdministrationDatabaseIntegrationTests
         var depts = await deptHandler.HandleAsync(ct);
         Assert.True(depts.IsSuccess);
         Assert.Equal(6, depts.Value.Count);
-        Assert.Contains(depts.Value, d => d.Code == "EXECUTIVE" && d.ActiveStaffCount >= 1);
+        Assert.Contains(depts.Value, d => d.Code == "EXECUTIVE" && d.DefaultRoleCode == "EXECUTIVE_SUPERVISOR" && d.ActiveStaffCount >= 1);
+        Assert.Contains(depts.Value, d => d.Code == "VERIFICATION" && d.DefaultRoleCode == "VERIFICATION_OFFICER");
 
         var roles = await rolesHandler.HandleAsync(ct);
         Assert.True(roles.IsSuccess);
-        Assert.Equal(6, roles.Value.Count);
+        Assert.Equal(7, roles.Value.Count);
         Assert.Contains(roles.Value, r => r.Code == "SUPER_ADMIN" && r.PermissionCodes.Count == 16);
+        Assert.Contains(roles.Value, r => r.Code == "EXECUTIVE_SUPERVISOR" && r.PermissionCodes.Count == 4);
 
         var perms = await permsHandler.HandleAsync(ct);
         Assert.True(perms.IsSuccess);
@@ -379,7 +381,7 @@ public sealed class AdministrationDatabaseIntegrationTests
                 new CreateAdminStaffCommand(
                     "مكرر", "Duplicate", "موظف", "Staff",
                     "SuperAdmin@Hamoola.com", "VERIFICATION", "StrongPass#2026",
-                    ["VERIFICATION_OFFICER"], null, SuperAdminStaffId, "اختبار البريد المكرر"),
+                    null, SuperAdminStaffId, "اختبار البريد المكرر"),
                 ct);
             Assert.True(duplicateEmail.IsFailure);
             Assert.Equal(AdministrationErrors.StaffCreateEmailAlreadyExists, duplicateEmail.Error.Code);
@@ -389,30 +391,44 @@ public sealed class AdministrationDatabaseIntegrationTests
                 new CreateAdminStaffCommand(
                     "خالد اليافعي", "Khaled Al-Yafai", "موظف تدقيق", "Verification Staff",
                     "khaled.verif@hamoola.com", "VERIFICATION", "StrongPass#2026",
-                    ["OPERATIONS_DISPATCHER"], ["administration.settings.view"],
+                    ["administration.settings.view"],
                     SuperAdminStaffId, "اختبار قيد صلاحيات القسم"),
                 ct);
             Assert.True(crossDeptDirect.IsFailure);
             Assert.Equal(AdministrationErrors.StaffCreateDirectPermissionDepartmentMismatch, crossDeptDirect.Error.Code);
 
-            // 3. Valid creation provisions sequential code, BCrypt hash, AUTO_IMPLIED trigger permissions, audit log, and instant login capability
+            // 2b. Creating normal staff in EXECUTIVE assigns EXECUTIVE_SUPERVISOR automatically (never SUPER_ADMIN)
+            var execStaff = await createHandler.HandleAsync(
+                new CreateAdminStaffCommand(
+                    "ماجد باحشوان", "Majed Bahashwan", "مشرف متابعة تنفيذية", "Executive Coordinator",
+                    "majed.exec@hamoola.com", "EXECUTIVE", "StrongPass#2026",
+                    null, SuperAdminStaffId, "تعيين موظف متابعة في الإدارة العليا"),
+                ct);
+            Assert.True(execStaff.IsSuccess);
+            var execRole = Assert.Single(execStaff.Value.ActiveRoles);
+            Assert.Equal("EXECUTIVE_SUPERVISOR", execRole.RoleCode);
+            Assert.DoesNotContain(execStaff.Value.ActiveRoles, r => r.RoleCode == "SUPER_ADMIN");
+            Assert.DoesNotContain(execStaff.Value.EffectivePermissions, p => p.PermissionCode == "administration.roles.manage");
+
+            // 3. Valid creation provisions sequential code, automatic department role, BCrypt hash, AUTO_IMPLIED trigger permissions, audit log, and instant login capability
             var created = await createHandler.HandleAsync(
                 new CreateAdminStaffCommand(
                     "سالم باوزير", "Salem Bawazir", "مسؤول اعتماد السائقين", "Driver Approval Officer",
                     "salem.verif@hamoola.com", "VERIFICATION", "StrongPass#2026",
-                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    ["verification.drivers.approve"],
                     SuperAdminStaffId, "تعيين مسؤول اعتماد جديد لقسم التوثيق"),
                 ct);
 
             Assert.True(created.IsSuccess);
-            Assert.Equal("HML-EMP-002", created.Value.EmployeeCode);
+            Assert.Matches(@"^HML-EMP-[0-9]{3,}$", created.Value.EmployeeCode);
             Assert.Equal("salem.verif@hamoola.com", created.Value.Email);
             Assert.Equal("VERIFICATION", created.Value.DepartmentCode);
             Assert.Equal("ACTIVE", created.Value.EmploymentStatus);
             Assert.False(created.Value.IsSystemProtected);
             Assert.NotNull(created.Value.PasswordUpdatedAt);
             Assert.Equal(SuperAdminStaffId, created.Value.PasswordUpdatedByStaffId);
-            Assert.Contains(created.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+            var assignedRole = Assert.Single(created.Value.ActiveRoles);
+            Assert.Equal("VERIFICATION_OFFICER", assignedRole.RoleCode);
             Assert.Contains(created.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve" && p.GrantSource == "DIRECT");
             Assert.Contains(created.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.requests.view" && p.GrantSource == "DEPENDENCY");
 
@@ -433,7 +449,7 @@ public sealed class AdministrationDatabaseIntegrationTests
                 new AdminLoginCommand("salem.verif@hamoola.com", "StrongPass#2026"),
                 ct);
             Assert.True(loginResult.IsSuccess);
-            Assert.Equal("HML-EMP-002", loginResult.Value.Staff.EmployeeCode);
+            Assert.Equal(created.Value.EmployeeCode, loginResult.Value.Staff.EmployeeCode);
             Assert.Contains("verification.drivers.approve", loginResult.Value.Staff.Permissions);
             Assert.Contains("verification.requests.view", loginResult.Value.Staff.Permissions);
         }
@@ -501,23 +517,24 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(stripProtectedRole.IsFailure);
             Assert.Equal(AdministrationErrors.StaffUpdateAccessProtectedSuperAdminRequired, stripProtectedRole.Error.Code);
 
-            // 2. Create a staff member in VERIFICATION with OPERATIONS_DISPATCHER + direct permission verification.drivers.approve
+            // 2. Create a staff member in VERIFICATION (gets VERIFICATION_OFFICER automatically) + direct permission verification.drivers.approve
             var created = await createHandler.HandleAsync(
                 new CreateAdminStaffCommand(
                     "نبيل الحداد", "Nabil Al-Haddad", "أخصائي توثيق", "Verification Specialist",
                     "nabil.access@hamoola.com", "VERIFICATION", "StrongPass#2026",
-                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    ["verification.drivers.approve"],
                     SuperAdminStaffId, "إنشاء موظف لاختبار تحديث الصلاحيات"),
                 ct);
             Assert.True(created.IsSuccess);
             var staffId = created.Value.Id;
+            Assert.Equal("VERIFICATION_OFFICER", Assert.Single(created.Value.ActiveRoles).RoleCode);
 
             // 3. Stale ExpectedUpdatedAt returns 409 ConcurrencyConflict
             var staleUpdate = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
                     staffId,
                     "COMPLIANCE",
-                    ["COMPLIANCE_SUPERVISOR"],
+                    null,
                     ["fleet.compatibilities.manage"],
                     created.Value.UpdatedAt.AddSeconds(-5),
                     SuperAdminStaffId,
@@ -526,13 +543,13 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(staleUpdate.IsFailure);
             Assert.Equal(AdministrationErrors.StaffUpdateAccessConcurrencyConflict, staleUpdate.Error.Code);
 
-            // 4. Actor cannot self-grant a new role or direct permission
+            // 4. Actor cannot self-transfer department / self-grant new role or direct permission
             var selfGrant = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
                     staffId,
-                    "VERIFICATION",
-                    ["OPERATIONS_DISPATCHER", "VERIFICATION_OFFICER"],
-                    ["verification.drivers.approve"],
+                    "COMPLIANCE",
+                    null,
+                    ["fleet.compatibilities.manage"],
                     created.Value.UpdatedAt,
                     staffId,
                     "محاولة ترقية ذاتية"),
@@ -540,12 +557,12 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(selfGrant.IsFailure);
             Assert.Equal(AdministrationErrors.StaffUpdateAccessCannotSelfGrantAccess, selfGrant.Error.Code);
 
-            // 5. Transfer VERIFICATION -> COMPLIANCE, replace role with COMPLIANCE_SUPERVISOR, set direct permission fleet.compatibilities.manage
+            // 5. Transfer VERIFICATION -> COMPLIANCE automatically replaces VERIFICATION_OFFICER with COMPLIANCE_SUPERVISOR
             var transferred = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
                     staffId,
                     "COMPLIANCE",
-                    ["COMPLIANCE_SUPERVISOR"],
+                    ["SUPER_ADMIN"], // Adversarial input ignored: department COMPLIANCE forces COMPLIANCE_SUPERVISOR
                     ["fleet.compatibilities.manage"],
                     created.Value.UpdatedAt,
                     SuperAdminStaffId,
@@ -554,8 +571,9 @@ public sealed class AdministrationDatabaseIntegrationTests
 
             Assert.True(transferred.IsSuccess);
             Assert.Equal("COMPLIANCE", transferred.Value.DepartmentCode);
-            Assert.Contains(transferred.Value.ActiveRoles, r => r.RoleCode == "COMPLIANCE_SUPERVISOR");
-            Assert.DoesNotContain(transferred.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+            Assert.Equal("COMPLIANCE_SUPERVISOR", Assert.Single(transferred.Value.ActiveRoles).RoleCode);
+            Assert.DoesNotContain(transferred.Value.ActiveRoles, r => r.RoleCode == "VERIFICATION_OFFICER");
+            Assert.DoesNotContain(transferred.Value.ActiveRoles, r => r.RoleCode == "SUPER_ADMIN");
 
             // Old department DIRECT + DEPENDENCY grants revoked automatically by DB trigger
             Assert.DoesNotContain(transferred.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve");
@@ -655,7 +673,7 @@ public sealed class AdministrationDatabaseIntegrationTests
                 new CreateAdminStaffCommand(
                     "طارق السقاف", "Tarek Al-Saqqaf", "مراجع التوثيق", "Verification Reviewer",
                     "tarek.life@hamoola.com", "VERIFICATION", "InitialPass#2026",
-                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    ["verification.drivers.approve"],
                     SuperAdminStaffId, "إنشاء موظف لاختبار دورة الحالة والأمان"),
                 ct);
             Assert.True(created.IsSuccess);
@@ -677,7 +695,7 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(suspended.IsSuccess);
             Assert.Equal("SUSPENDED", suspended.Value.EmploymentStatus);
             Assert.Equal("إيقاف إداري مؤقت", suspended.Value.StatusReason);
-            Assert.Contains(suspended.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+            Assert.Contains(suspended.Value.ActiveRoles, r => r.RoleCode == "VERIFICATION_OFFICER");
             Assert.Contains(suspended.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve");
 
             var loginWhileSuspended = await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "InitialPass#2026"), ct);
@@ -693,7 +711,7 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(reactivated.IsSuccess);
             Assert.Equal("ACTIVE", reactivated.Value.EmploymentStatus);
             Assert.Null(reactivated.Value.StatusReason);
-            Assert.Contains(reactivated.Value.ActiveRoles, r => r.RoleCode == "OPERATIONS_DISPATCHER");
+            Assert.Contains(reactivated.Value.ActiveRoles, r => r.RoleCode == "VERIFICATION_OFFICER");
             Assert.Contains(reactivated.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.requests.view" && p.GrantSource == "DEPENDENCY");
 
             var loginReactivated = await loginHandler.HandleAsync(new AdminLoginCommand("tarek.life@hamoola.com", "InitialPass#2026"), ct);
@@ -768,7 +786,7 @@ public sealed class AdministrationDatabaseIntegrationTests
 
             var editAccessAfterTerminate = await scope.ServiceProvider.GetRequiredService<UpdateAdminStaffAccessHandler>().HandleAsync(
                 new UpdateAdminStaffAccessCommand(
-                    staffId, "VERIFICATION", ["OPERATIONS_DISPATCHER"], null, terminated.Value.UpdatedAt,
+                    staffId, "VERIFICATION", null, null, terminated.Value.UpdatedAt,
                     SuperAdminStaffId, "محاولة تعديل صلاحيات منتهي خدمة"),
                 ct);
             Assert.True(editAccessAfterTerminate.IsFailure);
@@ -840,15 +858,16 @@ public sealed class AdministrationDatabaseIntegrationTests
             var conn = dbContext.Database.GetDbConnection();
             var dbTx = tx.GetDbTransaction();
 
-            // 1. Live JWT authorization policy check: staff.view granted vs staff.manage denied; instant block on SUSPENDED and restore on ACTIVE
+            // 1. Live JWT authorization policy check: staff.view granted (EXECUTIVE_SUPERVISOR) vs staff.manage denied; instant block on SUSPENDED and restore on ACTIVE
             var viewerCreated = await createHandler.HandleAsync(
                 new CreateAdminStaffCommand(
                     "سارة العولقي", "Sarah Al-Aulaqi", "مراقب إداري", "Admin Viewer",
                     "sarah.viewer@hamoola.com", "EXECUTIVE", "StrongPass#2026",
-                    ["SUPPORT_AGENT"], ["administration.staff.view"],
+                    null,
                     SuperAdminStaffId, "إنشاء حساب مراقبة بصلاحية العرض فقط"),
                 ct);
             Assert.True(viewerCreated.IsSuccess);
+            Assert.Equal("EXECUTIVE_SUPERVISOR", Assert.Single(viewerCreated.Value.ActiveRoles).RoleCode);
             var viewerId = viewerCreated.Value.Id;
 
             var viewerPrincipal = new ClaimsPrincipal(
@@ -874,7 +893,7 @@ public sealed class AdministrationDatabaseIntegrationTests
 
             var editWhileSuspended = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
-                    viewerId, "EXECUTIVE", ["SUPPORT_AGENT"], null, suspendedViewer.Value.UpdatedAt,
+                    viewerId, "EXECUTIVE", null, null, suspendedViewer.Value.UpdatedAt,
                     SuperAdminStaffId, "محاولة تعديل صلاحية موظف موقوف"),
                 ct);
             Assert.True(editWhileSuspended.IsFailure);
@@ -893,8 +912,8 @@ public sealed class AdministrationDatabaseIntegrationTests
             var verifCreated = await createHandler.HandleAsync(
                 new CreateAdminStaffCommand(
                     "مروان المحمدي", "Marwan Al-Mohammadi", "مدقق رخص", "License Auditor",
-                    "marwan.verif@hamoola.com", "VERIFICATION", "StrongPass#2026",
-                    ["OPERATIONS_DISPATCHER"], ["verification.drivers.approve"],
+                    "marwan.verif@hamoola.com", "COMPLIANCE", "StrongPass#2026",
+                    ["fleet.compatibilities.manage"],
                     SuperAdminStaffId, "إنشاء موظف لاختبار سحب التبعيات داخل نفس القسم"),
                 ct);
             Assert.True(verifCreated.IsSuccess);
@@ -902,19 +921,19 @@ public sealed class AdministrationDatabaseIntegrationTests
 
             var sameDeptCleared = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
-                    verifId, "VERIFICATION", ["OPERATIONS_DISPATCHER"], [],
+                    verifId, "COMPLIANCE", null, [],
                     verifCreated.Value.UpdatedAt, SuperAdminStaffId, "إزالة الصلاحية المباشرة داخل نفس القسم"),
                 ct);
             Assert.True(sameDeptCleared.IsSuccess);
-            Assert.DoesNotContain(sameDeptCleared.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.drivers.approve");
-            Assert.DoesNotContain(sameDeptCleared.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "verification.requests.view");
+            Assert.DoesNotContain(sameDeptCleared.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "fleet.compatibilities.manage");
+            Assert.DoesNotContain(sameDeptCleared.Value.ActiveDirectAndDependencyGrants, p => p.PermissionCode == "fleet.assignments.view");
 
             var cascadedDepStatus = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
                 """
                 SELECT assignment_status
                 FROM administration.admin_staff_permissions
                 WHERE staff_id = @StaffId
-                  AND permission_code = 'verification.requests.view'
+                  AND permission_code = 'fleet.assignments.view'
                   AND grant_source = 'DEPENDENCY'
                 ORDER BY granted_at DESC
                 LIMIT 1;
@@ -924,7 +943,7 @@ public sealed class AdministrationDatabaseIntegrationTests
                 cancellationToken: ct));
             Assert.Equal("REVOKED", cascadedDepStatus);
 
-            // 3. ON_LEAVE freezes login/auth yet allows UpdateAccess maintenance, then restores updated login on ACTIVE
+            // 3. ON_LEAVE freezes login/auth yet allows UpdateAccess maintenance (transferring COMPLIANCE -> VERIFICATION auto-assigns VERIFICATION_OFFICER), then restores updated login on ACTIVE
             var onLeave = await statusHandler.HandleAsync(
                 new ChangeAdminStaffStatusCommand(
                     verifId, "ON_LEAVE", "إجازة سنوية", sameDeptCleared.Value.UpdatedAt,
@@ -939,11 +958,11 @@ public sealed class AdministrationDatabaseIntegrationTests
 
             var updatedOnLeave = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
-                    verifId, "VERIFICATION", ["VERIFICATION_OFFICER"], null,
-                    onLeave.Value.UpdatedAt, SuperAdminStaffId, "ترقية الدور أثناء الإجازة"),
+                    verifId, "VERIFICATION", null, null,
+                    onLeave.Value.UpdatedAt, SuperAdminStaffId, "ترقية الدور تلقائياً بالنقل أثناء الإجازة"),
                 ct);
             Assert.True(updatedOnLeave.IsSuccess);
-            Assert.Contains(updatedOnLeave.Value.ActiveRoles, r => r.RoleCode == "VERIFICATION_OFFICER");
+            Assert.Equal("VERIFICATION_OFFICER", Assert.Single(updatedOnLeave.Value.ActiveRoles).RoleCode);
 
             var backFromLeave = await statusHandler.HandleAsync(
                 new ChangeAdminStaffStatusCommand(
@@ -956,29 +975,48 @@ public sealed class AdministrationDatabaseIntegrationTests
             Assert.True(loginBackFromLeave.IsSuccess);
             Assert.Contains("VERIFICATION_OFFICER", loginBackFromLeave.Value.Staff.Roles);
 
-            // 4. Multi-SUPER_ADMIN rules: self-revoke forbidden, peer revoke allowed while HML-EMP-001 stays active
-            var secondAdmin = await createHandler.HandleAsync(
-                new CreateAdminStaffCommand(
-                    "ياسر المقطري", "Yasser Al-Maqtari", "نائب المدير العام", "Deputy Director",
-                    "yasser.admin@hamoola.com", "EXECUTIVE", "StrongPass#2026",
-                    ["SUPER_ADMIN"], null, SuperAdminStaffId, "تعيين مدير أعلى ثانٍ للاختبار"),
-                ct);
-            Assert.True(secondAdmin.IsSuccess);
+            // 4. Multi-SUPER_ADMIN rules (seeded via DB bootstrap): self-revoke forbidden on protected/department transfer, peer revoke via department reset allowed
+            var secondAdminId = Guid.CreateVersion7();
+            var secondHash = scope.ServiceProvider.GetRequiredService<IAdminPasswordHasher>().Hash("StrongPass#2026");
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO administration.admin_staff (
+                    id, employee_code, full_name_ar, full_name_en,
+                    job_title_ar, job_title_en, department_code,
+                    employment_status, created_by_staff_id, email, password_hash
+                ) VALUES (
+                    @Id, 'HML-TST-99', 'ياسر المقطري', 'Yasser Al-Maqtari',
+                    'نائب المدير العام', 'Deputy Director', 'EXECUTIVE',
+                    'ACTIVE', @CreatorId, 'yasser.admin@hamoola.com', @Hash
+                );
+                INSERT INTO administration.admin_staff_roles (
+                    staff_id, role_code, assignment_status, assigned_by_staff_id
+                ) VALUES (
+                    @Id, 'SUPER_ADMIN', 'ACTIVE', @CreatorId
+                );
+                """,
+                new { Id = secondAdminId, CreatorId = SuperAdminStaffId, Hash = secondHash },
+                transaction: dbTx,
+                cancellationToken: ct));
+
+            var secondDetail = await detailHandler.HandleAsync(secondAdminId, ct);
+            Assert.True(secondDetail.IsSuccess);
 
             var selfRevokeSuperAdmin = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
-                    secondAdmin.Value.Id, "EXECUTIVE", ["SUPPORT_AGENT"], null,
-                    secondAdmin.Value.UpdatedAt, secondAdmin.Value.Id, "محاولة سحب ذاتي لسوبر أدمن"),
+                    secondAdminId, "EXECUTIVE", null, null,
+                    secondDetail.Value.UpdatedAt, secondAdminId, "محاولة سحب ذاتي لسوبر أدمن"),
                 ct);
             Assert.True(selfRevokeSuperAdmin.IsFailure);
             Assert.Equal(AdministrationErrors.StaffUpdateAccessCannotSelfRevokeSuperAdmin, selfRevokeSuperAdmin.Error.Code);
 
             var rootRevokesSecondAdmin = await updateAccessHandler.HandleAsync(
                 new UpdateAdminStaffAccessCommand(
-                    secondAdmin.Value.Id, "EXECUTIVE", ["SUPPORT_AGENT"], null,
-                    secondAdmin.Value.UpdatedAt, SuperAdminStaffId, "تخفيض صلاحية المدير الثاني"),
+                    secondAdminId, "EXECUTIVE", null, null,
+                    secondDetail.Value.UpdatedAt, SuperAdminStaffId, "تحويل المدير الثاني للدور التنفيذي الافتراضي"),
                 ct);
             Assert.True(rootRevokesSecondAdmin.IsSuccess);
+            Assert.Equal("EXECUTIVE_SUPERVISOR", Assert.Single(rootRevokesSecondAdmin.Value.ActiveRoles).RoleCode);
             Assert.DoesNotContain(rootRevokesSecondAdmin.Value.ActiveRoles, r => r.RoleCode == "SUPER_ADMIN");
 
             // 5. Directory search by Arabic name, English name, employeeCode, email + NotFound detail check

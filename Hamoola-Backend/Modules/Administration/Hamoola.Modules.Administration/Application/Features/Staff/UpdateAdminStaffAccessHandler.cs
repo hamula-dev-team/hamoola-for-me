@@ -7,7 +7,7 @@ namespace Hamoola.Modules.Administration.Application.Features.Staff;
 public sealed record UpdateAdminStaffAccessCommand(
     Guid StaffId,
     string DepartmentCode,
-    IReadOnlyList<string> RoleCodes,
+    IReadOnlyList<string>? RoleCodes,
     IReadOnlyList<string>? DirectPermissionCodes,
     DateTimeOffset ExpectedUpdatedAt,
     Guid ActorStaffId,
@@ -38,16 +38,11 @@ public sealed class UpdateAdminStaffAccessHandler(IAdminStaffWriteRepository wri
             return Result.Failure<AdminStaffDetailDto>(Error.Validation(AdministrationErrors.StaffUpdateAccessAuditReasonRequired));
         }
 
-        var roles = (command.RoleCodes ?? [])
+        var requestedRoles = command.RoleCodes?
             .Where(r => !string.IsNullOrWhiteSpace(r))
             .Select(r => r.Trim().ToUpperInvariant())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-
-        if (roles.Length == 0)
-        {
-            return Result.Failure<AdminStaffDetailDto>(Error.Validation(AdministrationErrors.StaffUpdateAccessAtLeastOneRoleRequired));
-        }
 
         var directPermissions = (command.DirectPermissionCodes ?? [])
             .Where(p => !string.IsNullOrWhiteSpace(p))
@@ -58,7 +53,7 @@ public sealed class UpdateAdminStaffAccessHandler(IAdminStaffWriteRepository wri
         var request = new UpdateAdminStaffAccessPersistenceRequest(
             command.StaffId,
             departmentCode,
-            roles,
+            requestedRoles,
             directPermissions,
             command.ExpectedUpdatedAt,
             command.ActorStaffId,

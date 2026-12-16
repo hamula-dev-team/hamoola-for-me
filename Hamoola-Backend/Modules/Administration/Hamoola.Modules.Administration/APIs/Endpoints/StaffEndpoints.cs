@@ -20,13 +20,13 @@ internal static class StaffEndpoints
         string Email,
         string DepartmentCode,
         string InitialPassword,
-        IReadOnlyList<string> RoleCodes,
+        IReadOnlyList<string>? RoleCodes,
         IReadOnlyList<string>? DirectPermissionCodes,
         string AuditReason);
 
     public sealed record UpdateAdminStaffAccessRequest(
         string DepartmentCode,
-        IReadOnlyList<string> RoleCodes,
+        IReadOnlyList<string>? RoleCodes,
         IReadOnlyList<string>? DirectPermissionCodes,
         DateTimeOffset ExpectedUpdatedAt,
         string AuditReason);
@@ -128,7 +128,6 @@ internal static class StaffEndpoints
                     request.Email,
                     request.DepartmentCode,
                     request.InitialPassword,
-                    request.RoleCodes,
                     request.DirectPermissionCodes,
                     actorStaffId,
                     request.AuditReason),

@@ -7,6 +7,9 @@ public sealed record AdminDepartmentSummaryDto(
     string? DescriptionAr,
     string? DescriptionEn,
     bool IsActive,
+    string DefaultRoleCode,
+    string DefaultRoleNameAr,
+    string DefaultRoleNameEn,
     int StaffCount,
     int ActiveStaffCount);
 

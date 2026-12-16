@@ -13,7 +13,6 @@ public sealed record CreateAdminStaffCommand(
     string Email,
     string DepartmentCode,
     string InitialPassword,
-    IReadOnlyList<string> RoleCodes,
     IReadOnlyList<string>? DirectPermissionCodes,
     Guid ActorStaffId,
     string AuditReason);
@@ -60,17 +59,6 @@ public sealed partial class CreateAdminStaffHandler(
             return Result.Failure<AdminStaffDetailDto>(Error.Validation(AdministrationErrors.StaffCreateAuditReasonRequired));
         }
 
-        var roles = (command.RoleCodes ?? [])
-            .Where(r => !string.IsNullOrWhiteSpace(r))
-            .Select(r => r.Trim().ToUpperInvariant())
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
-        if (roles.Length == 0)
-        {
-            return Result.Failure<AdminStaffDetailDto>(Error.Validation(AdministrationErrors.StaffCreateAtLeastOneRoleRequired));
-        }
-
         var directPermissions = (command.DirectPermissionCodes ?? [])
             .Where(p => !string.IsNullOrWhiteSpace(p))
             .Select(p => p.Trim().ToLowerInvariant())
@@ -96,7 +84,6 @@ public sealed partial class CreateAdminStaffHandler(
             email,
             dept,
             passwordHash,
-            roles,
             directPermissions,
             command.ActorStaffId,
             auditReason,
