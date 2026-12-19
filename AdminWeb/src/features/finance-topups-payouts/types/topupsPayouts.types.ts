@@ -1,7 +1,7 @@
 import type {
   PlatformIdentifierType,
   ProviderCategory,
-} from '../../finance-providers/types/providers.types.ts';
+} from '../../finance-providers/index.ts';
 
 export type TopUpsPayoutsTabKey = 'topups' | 'payouts';
 

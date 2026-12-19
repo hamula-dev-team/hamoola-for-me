@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { FormFieldShell } from '../../cargo-catalogs/components/FormFieldShell.tsx';
+import { FormFieldShell } from '../../../shared/components/form/FormFieldShell.tsx';
 import type { CurrencyDto } from '../types/currencies.types.ts';
 
 export interface CurrencyDeactivateModalProps {

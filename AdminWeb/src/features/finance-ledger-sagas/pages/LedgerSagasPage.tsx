@@ -12,8 +12,8 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
-import { currenciesApi } from '../../currencies-pricing/api/currenciesApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
+import { currenciesApi } from '../../currencies-pricing/index.ts';
 import { ledgerSagasApi } from '../api/ledgerSagasApi.ts';
 import { LedgerDetailDrawer } from '../components/LedgerDetailDrawer.tsx';
 import { LedgerSagasTable } from '../components/LedgerSagasTable.tsx';
@@ -888,6 +888,7 @@ export function LedgerSagasPage() {
               id="ledger-sagas-search"
               name="ledgerSagasSearch"
               type="search"
+              data-shortcut-search="true"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('ledgerSagas:filters.searchPlaceholder')}

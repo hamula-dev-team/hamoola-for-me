@@ -55,6 +55,330 @@ export function AppIcon({
 
 function renderIconPaths(name: AppIconName) {
   switch (name) {
+    case 'truckDyna':
+      return (
+        <>
+          <path
+            d="M2.5 14.5H15.5V17H2.5V14.5ZM15.5 9H19.2L21.5 12V17H15.5V9Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M17.5 11.2H20.3"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="6.5" cy="17.8" r="1.9" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="18.2" cy="17.8" r="1.9" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'truckLorry':
+      return (
+        <>
+          <rect
+            x="2.5"
+            y="7.5"
+            width="12.5"
+            height="9"
+            rx="1.3"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M15 9.8H19.2L21.5 12.6V16.5H15V9.8Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <circle cx="6.4" cy="18.2" r="1.8" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="18.2" cy="18.2" r="1.8" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'truckSixWheeler':
+      return (
+        <>
+          <path
+            d="M2.2 8.2H15.6V16H2.2V8.2ZM15.6 9.5H19.4L21.8 12.3V16H15.6V9.5Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <circle cx="5.2" cy="17.9" r="1.75" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="9.6" cy="17.9" r="1.75" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="18.4" cy="17.9" r="1.75" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'truckTractorHead':
+      return (
+        <>
+          <path
+            d="M3.5 15.2H10.5M10.5 7.5H17.2L21 11.4V16.5H10.5V7.5Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M13 10.2H18.4M5 13.4H8.5"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+          />
+          <circle cx="6.2" cy="17.8" r="1.9" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17.6" cy="17.8" r="1.9" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'bodyFlatbed':
+      return (
+        <>
+          <path
+            d="M2.5 14H21.5M3.5 14V10.5M20.5 14V16.5H3.5V14"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="7" cy="18.2" r="1.75" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17" cy="18.2" r="1.75" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'bodyDryBox':
+      return (
+        <>
+          <rect
+            x="3"
+            y="6.2"
+            width="18"
+            height="10.2"
+            rx="1.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M7.5 6.2V16.4M12 6.2V16.4M16.5 6.2V16.4"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+          <circle cx="7" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'bodyReefer':
+      return (
+        <>
+          <rect
+            x="3"
+            y="6.2"
+            width="18"
+            height="10.2"
+            rx="1.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M12 8.6V14M9.5 10L14.5 12.6M14.5 10L9.5 12.6"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="7" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'bodyDropside':
+      return (
+        <>
+          <path
+            d="M3 9.5H21V16H3V9.5ZM7.5 9.5V16M12 9.5V16M16.5 9.5V16"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <circle cx="7" cy="18.1" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17" cy="18.1" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'bodyTipper':
+      return (
+        <>
+          <path
+            d="M3.5 10.5L16.5 6.8L18.2 13.8L5.2 15.8L3.5 10.5Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M4 16.5H20.5M12.5 14.8L11.2 16.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+          <circle cx="7" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'bodyTanker':
+      return (
+        <>
+          <rect
+            x="3.2"
+            y="7.2"
+            width="17.6"
+            height="7.6"
+            rx="3.8"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M8.5 7.2V14.8M15.5 7.2V14.8M3.5 16.3H20.5"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+          />
+          <circle cx="7" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17" cy="18.3" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'trailerLowbed':
+      return (
+        <>
+          <path
+            d="M2.5 11.2H6.8L8.4 15.2H18.5L21.5 13.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="6.2" cy="17.9" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="10.4" cy="17.9" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="16.8" cy="17.9" r="1.7" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'trailerContainer':
+      return (
+        <>
+          <rect
+            x="2.8"
+            y="6.4"
+            width="18.4"
+            height="9.2"
+            rx="1.2"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M6.5 8.2V13.8M10.2 8.2V13.8M13.8 8.2V13.8M17.5 8.2V13.8M2.8 16.6H21.2"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          <circle cx="6.5" cy="18.4" r="1.6" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="17.5" cy="18.4" r="1.6" stroke="currentColor" strokeWidth="1.75" />
+        </>
+      );
+
+    case 'handlingTarp':
+      return (
+        <>
+          <path
+            d="M4 10.5C4 8.5 7 6.5 12 6.5C17 6.5 20 8.5 20 10.5V16.5H4V10.5Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M4 13.2H20M8 16.5V18.5M16 16.5V18.5"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
+    case 'handlingChains':
+      return (
+        <>
+          <rect
+            x="3.5"
+            y="9"
+            width="7.5"
+            height="6"
+            rx="3"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <rect
+            x="13"
+            y="9"
+            width="7.5"
+            height="6"
+            rx="3"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M8.8 12H15.2"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
+    case 'handlingLiftgate':
+      return (
+        <>
+          <path
+            d="M3.5 6.5H13.5V16H3.5V6.5ZM13.5 16L20.5 19"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M16.5 10.5V15M14.5 13L16.5 15L18.5 13"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+
+    case 'handlingCrane':
+      return (
+        <>
+          <path
+            d="M4.5 18.5H11.5M7 18.5V9.5L16.5 5.2L19.5 10.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M19.5 10.5V13.8C19.5 14.9 18.5 15.6 17.5 15.2"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
     case 'hamoulaLogo':
       return (
         <>
@@ -620,6 +944,127 @@ function renderIconPaths(name: AppIconName) {
           <circle cx="12" cy="12" r="8.8" stroke="currentColor" strokeWidth="1.75" />
           <path
             d="M12 7.5V12.2L15.1 14"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+
+    case 'globe':
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.75" />
+          <ellipse cx="12" cy="12" rx="4.2" ry="9" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M3.5 9.5H20.5M3.5 14.5H20.5" stroke="currentColor" strokeWidth="1.6" />
+        </>
+      );
+
+    case 'maximize':
+      return (
+        <>
+          <path
+            d="M15 3H21V9M9 21H3V15M21 3L14 10M3 21L10 14"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+
+    case 'crosshair':
+      return (
+        <>
+          <circle cx="12" cy="12" r="5.5" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+          <path
+            d="M12 2.5V5.5M12 18.5V21.5M2.5 12H5.5M18.5 12H21.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
+    case 'ruler':
+      return (
+        <>
+          <path
+            d="M3.5 16.5L16.5 3.5L20.5 7.5L7.5 20.5L3.5 16.5Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M7.5 12.5L9.5 14.5M10.5 9.5L12.5 11.5M13.5 6.5L15.5 8.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
+    case 'play':
+      return (
+        <>
+          <path
+            d="M7.5 5.5L18.5 12L7.5 18.5V5.5Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+
+    case 'pause':
+      return (
+        <>
+          <path
+            d="M8.5 5.5V18.5M15.5 5.5V18.5"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
+    case 'pinLocked':
+      return (
+        <>
+          <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.75" />
+          <circle cx="12" cy="12" r="3.4" fill="currentColor" />
+        </>
+      );
+
+    case 'pinUnlocked':
+      return <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.75" />;
+
+    case 'user':
+      return (
+        <>
+          <circle cx="12" cy="8.2" r="3.6" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M5 19.5C5.7 15.9 8.5 14 12 14C15.5 14 18.3 15.9 19 19.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </>
+      );
+
+    case 'logOut':
+      return (
+        <>
+          <path
+            d="M15 4.5H18.2C19.5 4.5 20.5 5.5 20.5 6.8V17.2C20.5 18.5 19.5 19.5 18.2 19.5H15"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+          <path
+            d="M10.5 8L14.5 12L10.5 16M14.5 12H3.5"
             stroke="currentColor"
             strokeWidth="1.75"
             strokeLinecap="round"

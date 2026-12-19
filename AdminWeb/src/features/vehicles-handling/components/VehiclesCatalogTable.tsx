@@ -29,10 +29,10 @@ export interface VehiclesCatalogTableProps {
   hasActiveFilters: boolean;
   activeTruckCount: number;
   activeBodyCount: number;
-  togglingId: number | null;
+  togglingId: string | null;
   onEdit: (row: AnyVehicleRow) => void;
   onToggleActive: (row: AnyVehicleRow) => void;
-  onReorder: (orderedIds: number[]) => void;
+  onReorder: (orderedIds: string[]) => void;
   onAddNew: () => void;
   onClearFilters: () => void;
   onRetry: () => void;
@@ -86,8 +86,8 @@ export function VehiclesCatalogTable({
 }: VehiclesCatalogTableProps) {
   const { t, i18n } = useTranslation(['vehicles', 'common']);
   const isArabic = i18n.language === 'ar';
-  const [draggingId, setDraggingId] = useState<number | null>(null);
-  const [dragOverId, setDragOverId] = useState<number | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const truckMap = new Map(trucks.map((item) => [item.truckTypeId, item]));
   const bodyMap = new Map(bodies.map((item) => [item.bodyTypeId, item]));
@@ -95,10 +95,10 @@ export function VehiclesCatalogTable({
     trailers.map((item) => [item.trailerTypeId, item]),
   );
 
-  const countPresetsForTruck = (truckTypeId: number) =>
+  const countPresetsForTruck = (truckTypeId: string) =>
     presets.filter((p) => p.truckTypeId === truckTypeId && p.isActive).length;
 
-  const countLinksForBody = (bodyTypeId: number) => {
+  const countLinksForBody = (bodyTypeId: string) => {
     const linkedPresets = presets.filter(
       (p) => p.bodyTypeId === bodyTypeId && p.isActive,
     ).length;
@@ -114,11 +114,10 @@ export function VehiclesCatalogTable({
     return linkedPresets + linkedTrailers + linkedHandling;
   };
 
-  const countPresetsForTrailer = (trailerTypeId: number) =>
+  const countPresetsForTrailer = (trailerTypeId: string) =>
     presets.filter((p) => p.trailerTypeId === trailerTypeId && p.isActive)
       .length;
 
-  // Keep protected OTHER row pinned cleanly at the bottom for trucks & handling
   const sortedRows = [...rows].sort((a, b) => {
     const aProt = isVehicleRowProtected(tab, a);
     const bProt = isVehicleRowProtected(tab, b);
@@ -189,13 +188,15 @@ export function VehiclesCatalogTable({
     );
   }
 
-  const handleDropOn = (targetId: number) => {
+  const handleDropOn = (targetId: string) => {
     if (draggingId === null || draggingId === targetId) {
       setDraggingId(null);
       setDragOverId(null);
       return;
     }
-    const targetRow = sortedRows.find((r) => getVehicleRowId(tab, r) === targetId);
+    const targetRow = sortedRows.find(
+      (r) => getVehicleRowId(tab, r) === targetId,
+    );
     if (targetRow && isVehicleRowProtected(tab, targetRow)) {
       setDraggingId(null);
       setDragOverId(null);
@@ -234,7 +235,7 @@ export function VehiclesCatalogTable({
         ? isArabic
           ? truck.nameAr
           : truck.nameEn
-        : `#${preset.truckTypeId}`;
+        : t('vehicles:badges.noValue');
       const attachName = body
         ? isArabic
           ? body.nameAr
@@ -290,12 +291,11 @@ export function VehiclesCatalogTable({
 
       const payloadLabel =
         isProtected ||
-        (truck.defaultMinPayloadTons === null &&
-          truck.defaultMaxPayloadTons === null)
+        (truck.defaultMinPayloadTons === 0 && truck.defaultMaxPayloadTons === 0)
           ? t('vehicles:badges.noValue')
           : t('vehicles:badges.tonsRange', {
-              min: truck.defaultMinPayloadTons ?? 0,
-              max: truck.defaultMaxPayloadTons ?? truck.defaultMinPayloadTons ?? 0,
+              min: truck.defaultMinPayloadTons,
+              max: truck.defaultMaxPayloadTons,
             });
 
       const axlesLabel =
@@ -396,7 +396,6 @@ export function VehiclesCatalogTable({
       );
     }
 
-    // handling
     const req = row as HandlingRequirementDto;
     const linkedBodies = req.compatibleBodyTypeIds
       .map((id) => bodyMap.get(id))
@@ -540,7 +539,10 @@ export function VehiclesCatalogTable({
               const isDragging = draggingId === id;
               const isDragOver = dragOverId === id;
               const isLastProtectedTruck =
-                tab === 'trucks' && row.isActive && activeTruckCount <= 1;
+                tab === 'trucks' &&
+                !isProtected &&
+                row.isActive &&
+                activeTruckCount <= 1;
               const isLastProtectedBody =
                 tab === 'bodies' && row.isActive && activeBodyCount <= 1;
               const toggleDisabled =
@@ -548,6 +550,7 @@ export function VehiclesCatalogTable({
                 isProtected ||
                 isLastProtectedTruck ||
                 isLastProtectedBody;
+              const rowImageUrl = 'imageUrl' in row ? row.imageUrl : null;
 
               return (
                 <tr
@@ -611,25 +614,13 @@ export function VehiclesCatalogTable({
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-3">
                       <VehicleAssetThumbnail
-                        imageUrl={row.imageUrl}
+                        imageUrl={rowImageUrl}
                         iconKey={row.iconKey}
                         alt={names.primary}
                       />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-[14px] font-bold text-ink">
-                            {names.primary}
-                          </span>
-                          {names.code && (
-                            <span className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-secondary">
-                              {names.code}
-                            </span>
-                          )}
-                        </div>
-                        <p className="truncate text-[12px] text-ink-muted">
-                          {names.secondary}
-                        </p>
-                      </div>
+                      <span className="truncate text-[14px] font-bold text-ink">
+                        {names.primary}
+                      </span>
                     </div>
                   </td>
 

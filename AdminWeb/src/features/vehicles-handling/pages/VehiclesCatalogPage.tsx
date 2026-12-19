@@ -12,7 +12,7 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { vehiclesApi } from '../api/vehiclesApi.ts';
 import {
   VehicleEntityDrawer,
@@ -73,7 +73,7 @@ export function VehiclesCatalogPage() {
     row: AnyVehicleRow;
     linkedCount: number;
   } | null>(null);
-  const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const pushToast = (tone: ToastItem['tone'], message: string) => {
@@ -154,7 +154,9 @@ export function VehiclesCatalogPage() {
     (p) => p.visibleToIndividualShipper,
   ).length;
 
-  const activeTrucks = trucks.filter((tr) => tr.isActive);
+  const activeTrucks = trucks.filter(
+    (tr) => tr.isActive && tr.code.toUpperCase() !== 'OTHER',
+  );
   const rigidTrucksCount = activeTrucks.filter(
     (tr) => tr.structuralCategory === 'Rigid',
   ).length;
@@ -277,8 +279,10 @@ export function VehiclesCatalogPage() {
         return false;
       }
       if (previewBodyId) {
-        const bId = Number(previewBodyId);
-        if (!h.appliesToAllVehicles && !h.compatibleBodyTypeIds.includes(bId)) {
+        if (
+          !h.appliesToAllVehicles &&
+          !h.compatibleBodyTypeIds.includes(previewBodyId)
+        ) {
           return false;
         }
       }
@@ -342,7 +346,9 @@ export function VehiclesCatalogPage() {
     Boolean(search.trim()) || activeChip !== 'all' || Boolean(previewBodyId);
 
   const nextSortOrder =
-    currentTabRows.reduce((max, row) => Math.max(max, row.sortOrder), 0) + 1;
+    currentTabRows
+      .filter((row) => !isVehicleRowProtected(activeTab, row))
+      .reduce((max, row) => Math.max(max, row.sortOrder), 0) + 1;
 
   const openCreateDrawer = (tab: VehiclesTabKey = activeTab) => {
     setDrawerError(null);
@@ -391,6 +397,7 @@ export function VehiclesCatalogPage() {
               payload.input,
               payload.bodyIdOrNull,
               payload.trailerIdOrNull,
+              payload.rowVersion,
             )
           : await vehiclesApi.createPreset(
               payload.input,
@@ -404,17 +411,26 @@ export function VehiclesCatalogPage() {
               payload.id,
               payload.input,
               payload.isProtected,
+              payload.rowVersion,
             )
           : await vehiclesApi.createTruckType(payload.input);
         itemLabel = isArabic ? saved.nameAr : saved.nameEn;
       } else if (payload.kind === 'body') {
         const saved = payload.id
-          ? await vehiclesApi.updateBodyType(payload.id, payload.input)
+          ? await vehiclesApi.updateBodyType(
+              payload.id,
+              payload.input,
+              payload.rowVersion,
+            )
           : await vehiclesApi.createBodyType(payload.input);
         itemLabel = isArabic ? saved.nameAr : saved.nameEn;
       } else if (payload.kind === 'trailer') {
         const saved = payload.id
-          ? await vehiclesApi.updateTrailerType(payload.id, payload.input)
+          ? await vehiclesApi.updateTrailerType(
+              payload.id,
+              payload.input,
+              payload.rowVersion,
+            )
           : await vehiclesApi.createTrailerType(payload.input);
         itemLabel = isArabic ? saved.nameAr : saved.nameEn;
       } else {
@@ -423,6 +439,7 @@ export function VehiclesCatalogPage() {
               payload.id,
               payload.input,
               payload.isProtected,
+              payload.rowVersion,
             )
           : await vehiclesApi.createHandlingRequirement(payload.input);
         itemLabel = isArabic ? saved.nameAr : saved.nameEn;
@@ -442,7 +459,7 @@ export function VehiclesCatalogPage() {
         if (err.kind === 'apiUnavailable') {
           setDrawerError(t('common:errors.apiUnavailable'));
         } else if (err.kind === 'conflict') {
-          setDrawerError(t('common:errors.conflict'));
+          setDrawerError(err.message || t('common:errors.conflict'));
         } else if (err.kind === 'forbidden') {
           setDrawerError(t('common:errors.forbidden'));
         } else {
@@ -509,25 +526,27 @@ export function VehiclesCatalogPage() {
   ) => {
     const id = getVehicleRowId(tab, row);
     const label = getRowLabel(tab, row);
+    const nextIsActive = !row.isActive;
     setTogglingId(id);
     try {
-      await vehiclesApi.toggleActive(tab, id);
+      await vehiclesApi.toggleActive(tab, id, nextIsActive, row.rowVersion);
       pushToast(
         'success',
         t(
-          row.isActive
-            ? 'vehicles:toasts.toggledInactive'
-            : 'vehicles:toasts.toggledActive',
+          nextIsActive
+            ? 'vehicles:toasts.toggledActive'
+            : 'vehicles:toasts.toggledInactive',
           { name: label },
         ),
       );
       await refreshAll();
     } catch (err) {
-      if (
-        err instanceof CatalogApiError &&
-        err.kind === 'apiUnavailable'
-      ) {
-        pushToast('error', t('common:errors.apiUnavailable'));
+      if (err instanceof CatalogApiError) {
+        if (err.kind === 'apiUnavailable') {
+          pushToast('error', t('common:errors.apiUnavailable'));
+        } else {
+          pushToast('error', err.message || t('common:errors.unexpected'));
+        }
       } else {
         pushToast('error', t('common:errors.unexpected'));
       }
@@ -569,13 +588,17 @@ export function VehiclesCatalogPage() {
     void executeToggleActive(activeTab, row);
   };
 
-  const handleReorder = async (orderedIds: number[]) => {
+  const handleReorder = async (orderedIds: string[]) => {
     try {
       await vehiclesApi.reorder(activeTab, orderedIds);
       pushToast('success', t('vehicles:toasts.reordered'));
       await refreshAll();
-    } catch {
-      pushToast('error', t('common:errors.apiUnavailable'));
+    } catch (err) {
+      if (err instanceof CatalogApiError && err.kind !== 'apiUnavailable') {
+        pushToast('error', err.message || t('common:errors.unexpected'));
+      } else {
+        pushToast('error', t('common:errors.apiUnavailable'));
+      }
     }
   };
 
@@ -652,7 +675,7 @@ export function VehiclesCatalogPage() {
 
           <KpiCard
             label={t('vehicles:kpi.trucksTotal')}
-            value={activeTrucks.length}
+            value={trucks.filter((tr) => tr.isActive).length}
             subtitle={t('vehicles:kpi.trucksTotalSub', {
               rigid: rigidTrucksCount,
               articulated: articulatedTrucksCount,
@@ -672,7 +695,7 @@ export function VehiclesCatalogPage() {
             label={t('vehicles:kpi.cooledBodies')}
             value={totalCooledCount}
             subtitle={t('vehicles:kpi.cooledBodiesSub')}
-            icon="sliders"
+            icon="bodyReefer"
             tone="emerald"
             loading={loading}
             active={activeTab === 'bodies' && activeChip === 'temp'}
@@ -787,6 +810,7 @@ export function VehiclesCatalogPage() {
                 id="vh-search"
                 name="vehiclesSearch"
                 type="search"
+                data-shortcut-search="true"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('vehicles:filters.searchPlaceholder')}

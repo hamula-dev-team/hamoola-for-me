@@ -9,7 +9,7 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { settingsApi } from '../api/settingsApi.ts';
 import { SettingsAuditLogView } from '../components/SettingsAuditLogView.tsx';
 import { SettingsDiffDrawer } from '../components/SettingsDiffDrawer.tsx';

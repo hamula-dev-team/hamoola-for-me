@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
-import { ProviderBrandBadge } from '../../finance-providers/components/ProviderBrandBadge.tsx';
+import { ProviderBrandBadge } from '../../finance-providers/index.ts';
 import { validateTopUpRejectForm } from '../schemas/topupsPayoutsValidation.ts';
 import {
   formatMoneyAmount,

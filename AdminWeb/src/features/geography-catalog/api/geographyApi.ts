@@ -1,83 +1,48 @@
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
+import { createApiClient } from '../../../shared/api/httpClient.ts';
 import type {
+  ArchiveCustomSuggestionRequest,
+  BoundaryDraftBatchSummaryDto,
+  BoundaryDraftDetailDto,
+  BoundaryPreviewGeoJsonDto,
+  BoundaryRevisionHistoryDto,
   CityDto,
   CityFormInput,
   CountryDto,
   CountryFormInput,
   CustomLocationSuggestionDto,
+  CustomSuggestionStatus,
   DistrictDto,
   DistrictFormInput,
+  FetchBoundaryDraftRequest,
+  FetchBoundaryDraftResponse,
+  GeographyCoverageSummaryDto,
   GeographyLevel,
   GeographyVersionsMap,
+  GeoSourceCoverageRuleDto,
+  GeoSourcesOverviewDto,
+  LogisticsHubDto,
+  LogisticsHubFormInput,
+  LogisticsHubKind,
+  MergeCustomSuggestionRequest,
+  PromoteCustomSuggestionRequest,
   RegionDto,
   RegionFormInput,
+  RevisionCompareGeoJsonDto,
+  SpatialValidatePreviewRequest,
+  SpatialValidatePreviewResponse,
+  UpdateCoverageRuleRequest,
 } from '../types/geography.types.ts';
 
-interface ApiEnvelope<T> {
-  success?: boolean;
-  data?: T;
-  message?: string;
-}
+const requestGeoJson = createApiClient('/api/v1/admin/catalogs/geography');
 
-const API_BASE = '/api/v1/admin/catalogs/geography';
-
-async function requestGeoJson<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init.headers ?? {}),
-      },
-    });
-  } catch {
-    throw new CatalogApiError('apiUnavailable');
-  }
-
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.includes('application/json')) {
-    throw new CatalogApiError('apiUnavailable');
-  }
-
-  let body: ApiEnvelope<T> | T;
-  try {
-    body = (await response.json()) as ApiEnvelope<T> | T;
-  } catch {
-    throw new CatalogApiError('apiUnavailable');
-  }
-
-  if (!response.ok) {
-    if (response.status === 401) throw new CatalogApiError('unauthorized');
-    if (response.status === 403) throw new CatalogApiError('forbidden');
-    if (response.status === 409) throw new CatalogApiError('conflict');
-    if (response.status === 400 || response.status === 422) {
-      const msg =
-        typeof body === 'object' && body && 'message' in body
-          ? body.message
-          : undefined;
-      throw new CatalogApiError('validation', msg);
-    }
-    throw new CatalogApiError('serverError');
-  }
-
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'data' in body &&
-    body.data !== undefined
-  ) {
-    return body.data;
-  }
-  return body as T;
-}
-
+/** HTTP client wrapper for Administration Geography v1 catalog endpoints. */
 export const geographyApi = {
   getVersions(): Promise<GeographyVersionsMap> {
     return requestGeoJson<GeographyVersionsMap>('/versions');
+  },
+
+  getCoverageSummary(): Promise<GeographyCoverageSummaryDto> {
+    return requestGeoJson<GeographyCoverageSummaryDto>('/coverage-summary');
   },
 
   listCountries(): Promise<CountryDto[]> {
@@ -92,16 +57,25 @@ export const geographyApi = {
   updateCountry(
     id: string,
     payload: CountryFormInput,
-    xmin?: string,
+    rowVersion?: string,
   ): Promise<CountryDto> {
     return requestGeoJson<CountryDto>(`/countries/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ ...payload, xmin }),
+      body: JSON.stringify({ ...payload, rowVersion }),
     });
   },
 
-  listRegions(countryId: string): Promise<RegionDto[]> {
-    return requestGeoJson<RegionDto[]>(`/countries/${countryId}/regions`);
+  listRegions(
+    countryId: string,
+    options?: { adminLevel?: 1 | 2; parentRegionId?: string },
+  ): Promise<RegionDto[]> {
+    const query = new URLSearchParams();
+    if (options?.adminLevel) query.set('adminLevel', String(options.adminLevel));
+    if (options?.parentRegionId) query.set('parentRegionId', options.parentRegionId);
+    const qs = query.toString();
+    return requestGeoJson<RegionDto[]>(
+      `/countries/${countryId}/regions${qs ? `?${qs}` : ''}`,
+    );
   },
   createRegion(payload: RegionFormInput): Promise<RegionDto> {
     return requestGeoJson<RegionDto>('/regions', {
@@ -112,16 +86,26 @@ export const geographyApi = {
   updateRegion(
     id: string,
     payload: RegionFormInput,
-    xmin?: string,
+    rowVersion?: string,
   ): Promise<RegionDto> {
     return requestGeoJson<RegionDto>(`/regions/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ ...payload, xmin }),
+      body: JSON.stringify({ ...payload, rowVersion }),
     });
   },
 
   listCities(regionId: string): Promise<CityDto[]> {
     return requestGeoJson<CityDto[]>(`/regions/${regionId}/cities`);
+  },
+  listCitiesByCountry(
+    countryId: string,
+    params?: { regionId?: string; excludeOtherOption?: boolean },
+  ): Promise<CityDto[]> {
+    const q = new URLSearchParams();
+    if (params?.regionId) q.set('regionId', params.regionId);
+    if (params?.excludeOtherOption) q.set('excludeOtherOption', 'true');
+    const qs = q.toString();
+    return requestGeoJson<CityDto[]>(`/countries/${countryId}/cities${qs ? `?${qs}` : ''}`);
   },
   createCity(payload: CityFormInput): Promise<CityDto> {
     return requestGeoJson<CityDto>('/cities', {
@@ -137,7 +121,7 @@ export const geographyApi = {
   updateCity(
     id: string,
     payload: CityFormInput,
-    xmin?: string,
+    rowVersion?: string,
   ): Promise<CityDto> {
     return requestGeoJson<CityDto>(`/cities/${id}`, {
       method: 'PUT',
@@ -146,7 +130,7 @@ export const geographyApi = {
         centerLatitude: Number(payload.centerLatitude),
         centerLongitude: Number(payload.centerLongitude),
         geofenceRadiusKm: Number(payload.geofenceRadiusKm),
-        xmin,
+        rowVersion,
       }),
     });
   },
@@ -174,7 +158,7 @@ export const geographyApi = {
   updateDistrict(
     id: string,
     payload: DistrictFormInput,
-    xmin?: string,
+    rowVersion?: string,
   ): Promise<DistrictDto> {
     return requestGeoJson<DistrictDto>(`/districts/${id}`, {
       method: 'PUT',
@@ -189,20 +173,96 @@ export const geographyApi = {
         geofenceRadiusKm: payload.geofenceRadiusKm.trim()
           ? Number(payload.geofenceRadiusKm)
           : null,
-        xmin,
+        rowVersion,
       }),
     });
+  },
+
+  listLogisticsHubs(
+    regionId: string,
+    hubKind?: LogisticsHubKind,
+  ): Promise<LogisticsHubDto[]> {
+    const qs = hubKind ? `?hubKind=${encodeURIComponent(hubKind)}` : '';
+    return requestGeoJson<LogisticsHubDto[]>(
+      `/regions/${regionId}/logistics-hubs${qs}`,
+    );
+  },
+  listLogisticsHubsByCountry(
+    countryId: string,
+    params?: { regionId?: string; hubKind?: LogisticsHubKind },
+  ): Promise<LogisticsHubDto[]> {
+    const q = new URLSearchParams();
+    if (params?.regionId) q.set('regionId', params.regionId);
+    if (params?.hubKind) q.set('hubKind', params.hubKind);
+    const qs = q.toString();
+    return requestGeoJson<LogisticsHubDto[]>(
+      `/countries/${countryId}/logistics-hubs${qs ? `?${qs}` : ''}`,
+    );
+  },
+  createLogisticsHub(payload: LogisticsHubFormInput): Promise<LogisticsHubDto> {
+    return requestGeoJson<LogisticsHubDto>('/logistics-hubs', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        cityId: payload.cityId || null,
+        centerLatitude: Number(payload.centerLatitude),
+        centerLongitude: Number(payload.centerLongitude),
+        geofenceRadiusKm: Number(payload.geofenceRadiusKm),
+      }),
+    });
+  },
+  updateLogisticsHub(
+    id: string,
+    payload: LogisticsHubFormInput,
+    rowVersion?: string,
+  ): Promise<LogisticsHubDto> {
+    return requestGeoJson<LogisticsHubDto>(`/logistics-hubs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...payload,
+        cityId: payload.cityId || null,
+        centerLatitude: Number(payload.centerLatitude),
+        centerLongitude: Number(payload.centerLongitude),
+        geofenceRadiusKm: Number(payload.geofenceRadiusKm),
+        rowVersion,
+      }),
+    });
+  },
+
+  previewSpatialValidation(
+    payload: SpatialValidatePreviewRequest,
+    signal?: AbortSignal,
+  ): Promise<SpatialValidatePreviewResponse> {
+    return requestGeoJson<SpatialValidatePreviewResponse>(
+      '/spatial/validate-preview',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
+    );
+  },
+
+  getBoundaryGeoJson(
+    targetLevel: 'country' | 'region',
+    targetId: string,
+    signal?: AbortSignal,
+  ): Promise<BoundaryPreviewGeoJsonDto> {
+    return requestGeoJson<BoundaryPreviewGeoJsonDto>(
+      `/boundaries/${targetLevel}/${targetId}/geojson`,
+      { signal },
+    );
   },
 
   toggleActive(
     level: GeographyLevel,
     id: string,
     isActive: boolean,
-    xmin?: string,
+    rowVersion?: string,
   ): Promise<void> {
     return requestGeoJson<void>(`/${level}/${id}/active`, {
       method: 'PATCH',
-      body: JSON.stringify({ isActive, xmin }),
+      body: JSON.stringify({ isActive, rowVersion }),
     });
   },
 
@@ -213,16 +273,155 @@ export const geographyApi = {
     });
   },
 
-  listCustomSuggestions(): Promise<CustomLocationSuggestionDto[]> {
+  listCustomSuggestions(params?: {
+    status?: CustomSuggestionStatus;
+    countryId?: string;
+  }): Promise<CustomLocationSuggestionDto[]> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.countryId) query.set('countryId', params.countryId);
+    const qs = query.toString();
     return requestGeoJson<CustomLocationSuggestionDto[]>(
-      '/custom-suggestions',
+      `/custom-suggestions${qs ? `?${qs}` : ''}`,
     );
   },
 
-  archiveSuggestion(suggestionId: string): Promise<void> {
-    return requestGeoJson<void>(
-      `/custom-suggestions/${suggestionId}/archive`,
-      { method: 'PATCH' },
+  promoteSuggestion(
+    id: string,
+    payload: PromoteCustomSuggestionRequest,
+  ): Promise<CustomLocationSuggestionDto> {
+    return requestGeoJson<CustomLocationSuggestionDto>(
+      `/custom-suggestions/${id}/promote`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  mergeSuggestion(
+    id: string,
+    payload: MergeCustomSuggestionRequest,
+  ): Promise<CustomLocationSuggestionDto> {
+    return requestGeoJson<CustomLocationSuggestionDto>(
+      `/custom-suggestions/${id}/merge`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  archiveSuggestion(
+    id: string,
+    payload: ArchiveCustomSuggestionRequest,
+  ): Promise<CustomLocationSuggestionDto> {
+    return requestGeoJson<CustomLocationSuggestionDto>(
+      `/custom-suggestions/${id}/archive`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  getSourcesOverview(): Promise<GeoSourcesOverviewDto> {
+    return requestGeoJson<GeoSourcesOverviewDto>('/sources');
+  },
+
+  updateCoverageRule(
+    sourceId: string,
+    ruleId: string,
+    payload: UpdateCoverageRuleRequest,
+  ): Promise<GeoSourceCoverageRuleDto> {
+    return requestGeoJson<GeoSourceCoverageRuleDto>(
+      `/sources/${sourceId}/rules/${ruleId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  fetchBoundaryDraft(
+    payload: FetchBoundaryDraftRequest,
+  ): Promise<FetchBoundaryDraftResponse> {
+    return requestGeoJson<FetchBoundaryDraftResponse>('/boundaries/fetch-draft', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listBoundaryDrafts(params?: {
+    countryId?: string;
+    status?: string;
+  }): Promise<BoundaryDraftBatchSummaryDto[]> {
+    const query = new URLSearchParams();
+    if (params?.countryId) query.set('countryId', params.countryId);
+    if (params?.status) query.set('status', params.status);
+    const qs = query.toString();
+    return requestGeoJson<BoundaryDraftBatchSummaryDto[]>(
+      `/boundaries/drafts${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  getBoundaryDraftDetail(batchId: string): Promise<BoundaryDraftDetailDto> {
+    return requestGeoJson<BoundaryDraftDetailDto>(`/boundaries/drafts/${batchId}`);
+  },
+
+  getRevisionCompareGeoJson(
+    revisionId: string,
+    signal?: AbortSignal,
+  ): Promise<RevisionCompareGeoJsonDto> {
+    return requestGeoJson<RevisionCompareGeoJsonDto>(
+      `/boundaries/revisions/${revisionId}/compare-geojson`,
+      { signal },
+    );
+  },
+
+  approveBoundaryDraft(
+    batchId: string,
+    payload: {
+      revisionIds?: string[];
+      expectedTargetRowVersion?: string;
+      confirmLegalException: boolean;
+      reason: string;
+    },
+  ): Promise<number> {
+    return requestGeoJson<number>(`/boundaries/drafts/${batchId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  rejectBoundaryDraft(batchId: string, reason: string): Promise<number> {
+    return requestGeoJson<number>(`/boundaries/drafts/${batchId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  listEntityBoundaryRevisions(
+    targetLevel: 'Country' | 'Region',
+    targetId: string,
+  ): Promise<BoundaryRevisionHistoryDto[]> {
+    return requestGeoJson<BoundaryRevisionHistoryDto[]>(
+      `/boundaries/${targetLevel}/${targetId}/revisions`,
+    );
+  },
+
+  restoreBoundaryRevision(
+    targetLevel: 'Country' | 'Region',
+    targetId: string,
+    revisionId: string,
+    payload: { expectedTargetRowVersion?: string; reason: string },
+  ): Promise<string> {
+    return requestGeoJson<string>(
+      `/boundaries/${targetLevel}/${targetId}/revisions/${revisionId}/restore`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
     );
   },
 };

@@ -5,7 +5,7 @@ import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.t
 import {
   FormFieldShell,
   ToggleFieldRow,
-} from '../../cargo-catalogs/components/FormFieldShell.tsx';
+} from '../../../shared/components/form/FormFieldShell.tsx';
 import { validateCurrencyForm } from '../schemas/currenciesValidation.ts';
 import {
   formatCurrencyValue,
@@ -76,6 +76,7 @@ function CurrencyDrawerBody({
         auditReason: '',
         sortOrder: editingCurrency.sortOrder,
         isActive: editingCurrency.isActive,
+        rowVersion: editingCurrency.rowVersion ?? '',
       };
     }
     return {
@@ -150,9 +151,7 @@ function CurrencyDrawerBody({
       title={
         isCreate
           ? t('currencies:drawer.createTitle')
-          : t('currencies:drawer.editTitle', {
-              code: editingCurrency.currencyCode,
-            })
+          : `${t('currencies:drawer.editTitle')} (${editingCurrency.currencyCode})`
       }
       closeAriaLabel={t('currencies:drawer.closeAria')}
       onClose={onRequestClose}
@@ -329,13 +328,13 @@ function CurrencyDrawerBody({
               markDirty();
               setForm((p) => ({ ...p, decimalPlaces: e.target.value }));
             }}
-            className={`admin-input font-mono ${errFor('decimalPlaces') ? 'admin-input--error' : ''}`}
+            className={`admin-input ${errFor('decimalPlaces') ? 'admin-input--error' : ''}`}
           >
-            <option value="0">0 (YER)</option>
-            <option value="1">1</option>
-            <option value="2">2 (SAR / USD / AED)</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
+            <option value="0">{t('currencies:fields.decimalOption0')}</option>
+            <option value="1">{t('currencies:fields.decimalOption1')}</option>
+            <option value="2">{t('currencies:fields.decimalOption2')}</option>
+            <option value="3">{t('currencies:fields.decimalOption3')}</option>
+            <option value="4">{t('currencies:fields.decimalOption4')}</option>
           </select>
         </FormFieldShell>
 

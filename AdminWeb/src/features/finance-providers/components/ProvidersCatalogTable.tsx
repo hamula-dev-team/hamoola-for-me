@@ -203,7 +203,6 @@ export function ProvidersCatalogTable({
             <tbody className="divide-y divide-line-subtle">
               {sorted.map((item) => {
                 const primaryName = isArabic ? item.nameAr : item.nameEn;
-                const secondaryName = isArabic ? item.nameEn : item.nameAr;
                 const lockedSole =
                   item.isActive && isSoleTopupProvider(item.providerId);
                 const toggleDisabled =
@@ -274,9 +273,6 @@ export function ProvidersCatalogTable({
                               {item.providerCode}
                             </span>
                           </div>
-                          <p className="truncate text-[12px] text-ink-muted">
-                            {secondaryName}
-                          </p>
                         </div>
                       </div>
                     </td>

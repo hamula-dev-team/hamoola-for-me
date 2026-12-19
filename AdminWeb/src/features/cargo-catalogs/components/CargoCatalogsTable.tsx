@@ -207,12 +207,6 @@ export function CargoCatalogsTable({
               const isDraggable = canDragReorder && !isPinnedOther;
 
               const primaryName = isEn ? row.nameEn : row.nameAr;
-              const secondaryName = isEn ? row.nameAr : row.nameEn;
-
-              const mediaUrl =
-                tab === 'cargo' || tab === 'packaging'
-                  ? (row as CargoCategoryDto | PackagingUnitDto).mediaUrl
-                  : null;
 
               const fallbackIcon =
                 tab === 'units'
@@ -258,25 +252,14 @@ export function CargoCatalogsTable({
                     </div>
                   </td>
 
-                  {/* Name + Icon / Tier 3 Thumbnail */}
+                  {/* Name + Monoline Icon */}
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-3">
                       <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-surface-subtle text-primary-text">
-                        {mediaUrl ? (
-                          <img
-                            src={mediaUrl}
-                            alt=""
-                            className="h-7 w-7 object-contain"
-                          />
-                        ) : (
-                          <AppIcon name={fallbackIcon} size="sm" />
-                        )}
+                        <AppIcon name={fallbackIcon} size="sm" />
                       </span>
                       <div className="min-w-0">
                         <p className="font-bold text-ink">{primaryName}</p>
-                        <p className="text-[12px] text-ink-muted">
-                          {secondaryName}
-                        </p>
                       </div>
                     </div>
                   </td>

@@ -22,6 +22,8 @@
   "shell": {
     "openMenu": "Open navigation sidebar",
     "closeMenu": "Close navigation sidebar",
+    "pinSidebar": "Pin sidebar",
+    "unpinSidebar": "Unpin sidebar",
     "quickSearchPlaceholder": "Quick jump...",
     "quickSearchTitle": "Quick Jump",
     "quickSearchInputPlaceholder": "Search screens...",
@@ -29,6 +31,7 @@
     "shortcutHint": "Ctrl+K",
     "plannedBadge": "Soon",
     "teammateScopeBadge": "Accounts Team",
+    "advancedBadge": "Advanced",
     "navAriaLabel": "Main navigation",
     "breadcrumbAriaLabel": "Breadcrumb",
     "noAccessTitle": "Restricted Access",
@@ -48,7 +51,11 @@
     },
     "items": {
       "dashboard": "Dashboard",
-      "geography": "Regions & Cities",
+      "geography": "Geography & Locations",
+      "geographyDirectory": "Geographic Directory",
+      "geographySuggestions": "Location Suggestions",
+      "geographyReadiness": "Coverage & Readiness",
+      "geographyTools": "Geographic Tools",
       "cargoSpecs": "Cargo & Documents",
       "vehiclesHandling": "Trucks & Handling",
       "policiesRoles": "Market Policies",
@@ -74,6 +81,21 @@
     "refresh": "Refresh Data",
     "discard": "Discard Changes",
     "keepEditing": "Keep Editing"
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "groupGeneral": "Global Navigation",
+    "groupPageContext": "Current Page Actions",
+    "quickJump": "Open Quick Jump",
+    "focusSearch": "Focus primary search input",
+    "closeTopLayer": "Close active overlay or dropdown",
+    "openHelp": "Show keyboard shortcuts",
+    "saveForm": "Save open form",
+    "mapFullscreen": "Toggle active map fullscreen",
+    "mapMode": "Cycle active map style",
+    "hintNavigate": "navigate",
+    "hintSelect": "open",
+    "hintHelp": "shortcuts"
   },
   "validation": {
     "common": {

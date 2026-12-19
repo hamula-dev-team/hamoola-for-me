@@ -5,7 +5,7 @@ import {
   StatusBadge,
   type StatusBadgeTone,
 } from '../../../shared/components/ui/StatusBadge.tsx';
-import { ProviderBrandBadge } from '../../finance-providers/components/ProviderBrandBadge.tsx';
+import { ProviderBrandBadge } from '../../finance-providers/index.ts';
 import {
   computeQueueSla,
   formatMoneyAmount,

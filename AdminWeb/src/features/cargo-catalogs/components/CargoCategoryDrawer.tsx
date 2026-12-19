@@ -13,7 +13,7 @@ import {
   type CargoCategoryFormInput,
 } from '../types/cargoCatalogs.types.ts';
 import { CatalogIconPicker } from './CatalogIconPicker.tsx';
-import { FormFieldShell, ToggleFieldRow } from './FormFieldShell.tsx';
+import { FormFieldShell, ToggleFieldRow } from '../../../shared/components/form/FormFieldShell.tsx';
 
 export interface CargoCategoryDrawerProps {
   open: boolean;
@@ -35,8 +35,7 @@ function toInitialForm(
       code: '',
       nameAr: '',
       nameEn: '',
-      iconKey: 'GENERAL_CARGO',
-      mediaUrl: '',
+      iconKey: 'cargo_general',
       visibleToIndividualShipper: true,
       isPhotoRequired: false,
       isRestrictedOrHazardous: false,
@@ -48,7 +47,6 @@ function toInitialForm(
     nameAr: item.nameAr,
     nameEn: item.nameEn,
     iconKey: item.iconKey,
-    mediaUrl: item.mediaUrl ?? '',
     visibleToIndividualShipper: item.visibleToIndividualShipper,
     isPhotoRequired: item.isPhotoRequired,
     isRestrictedOrHazardous: item.isRestrictedOrHazardous,
@@ -260,12 +258,9 @@ function CargoCategoryFormBody({
       <CatalogIconPicker
         options={CARGO_ICON_OPTIONS}
         selectedKey={form.iconKey}
-        mediaUrl={form.mediaUrl}
         iconError={errorFor('iconKey')}
-        mediaUrlError={errorFor('mediaUrl')}
         onFocusField={clearErrorFor}
         onSelectKey={(key) => updateForm('iconKey', key)}
-        onChangeMediaUrl={(url) => updateForm('mediaUrl', url)}
       />
 
       <div className="space-y-2.5 pt-1">
@@ -273,6 +268,7 @@ function CargoCategoryFormBody({
           id="cargo-visible-individual"
           label={t('catalogs:fields.visibleToIndividual')}
           hint={t('catalogs:fields.visibleToIndividualHint')}
+          disabled={isProtectedOther}
           checked={form.visibleToIndividualShipper}
           onChange={(val) => updateForm('visibleToIndividualShipper', val)}
         />

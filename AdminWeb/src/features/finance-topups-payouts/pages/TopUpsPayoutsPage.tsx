@@ -11,11 +11,13 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
-import { currenciesApi } from '../../currencies-pricing/api/currenciesApi.ts';
-import { providersApi } from '../../finance-providers/api/providersApi.ts';
-import type { PlatformFinancialAccountDto } from '../../finance-providers/types/providers.types.ts';
-import { settingsApi } from '../../governance-settings/api/settingsApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
+import { currenciesApi } from '../../currencies-pricing/index.ts';
+import {
+  type PlatformFinancialAccountDto,
+  providersApi,
+} from '../../finance-providers/index.ts';
+import { settingsApi } from '../../governance-settings/index.ts';
 import { topupsPayoutsApi } from '../api/topupsPayoutsApi.ts';
 import { PayoutReviewDrawer } from '../components/PayoutReviewDrawer.tsx';
 import { TopUpReviewDrawer } from '../components/TopUpReviewDrawer.tsx';
@@ -684,6 +686,7 @@ export function TopUpsPayoutsPage() {
               id="topups-payouts-search"
               name="queueSearch"
               type="search"
+              data-shortcut-search="true"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('topupsPayouts:filters.searchPlaceholder')}

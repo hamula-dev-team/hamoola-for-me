@@ -9,6 +9,7 @@ import {
   type CountryDto,
   type DistrictDto,
   type GeographyLevel,
+  type LogisticsHubDto,
   type RegionDto,
   getGeographyRowId,
   isGeographyRowProtected,
@@ -19,13 +20,19 @@ export interface GeographyHierarchyTableProps {
   level: GeographyLevel;
   rows: AnyGeographyRow[];
   totalCount: number;
-  selectedId: string | null;
+  selectedCountry?: CountryDto | null;
+  selectedParentL1Region?: RegionDto | null;
+  regionsById?: ReadonlyMap<string, RegionDto>;
+  citiesById?: ReadonlyMap<string, CityDto>;
+  showParentRegionColumn?: boolean;
   loading: boolean;
   apiUnavailable: boolean;
   hasActiveFilters: boolean;
   canDragReorder: boolean;
-  onSelectRow: (row: AnyGeographyRow) => void;
+  onOpenMapOverview?: () => void;
+  onViewOnMap?: (row: AnyGeographyRow) => void;
   onDrillDown: (row: AnyGeographyRow) => void;
+  onOpenSubRegions?: (region: RegionDto) => void;
   onEdit: (row: AnyGeographyRow) => void;
   onRequestToggle: (row: AnyGeographyRow) => void;
   onReorderIds: (orderedIds: string[]) => void;
@@ -35,20 +42,26 @@ export interface GeographyHierarchyTableProps {
 }
 
 /**
- * Hierarchical data table across Countries, Regions, Cities, and Districts.
- * Enforces pinned protected OTHER rows and zero-city coverage warnings.
+ * Full-width hierarchical data table across Countries, Level-1/Level-2 Regions, Cities, Districts, and Logistics Hubs.
+ * Renders single-language clean copy with zero permanent split-pane squeezing and opens Edit/Map modals on demand.
  */
 export function GeographyHierarchyTable({
   level,
   rows,
   totalCount,
-  selectedId,
+  selectedCountry,
+  selectedParentL1Region,
+  regionsById,
+  citiesById,
+  showParentRegionColumn = false,
   loading,
   apiUnavailable,
   hasActiveFilters,
   canDragReorder,
-  onSelectRow,
+  onOpenMapOverview,
+  onViewOnMap,
   onDrillDown,
+  onOpenSubRegions,
   onEdit,
   onRequestToggle,
   onReorderIds,
@@ -114,23 +127,17 @@ export function GeographyHierarchyTable({
     );
   }
 
-  const handleDropOnRow = (targetId: string, targetProtected: boolean) => {
-    if (!draggedId || draggedId === targetId || targetProtected) {
-      setDraggedId(null);
-      return;
-    }
-
+  const commitRowSwap = (fromIndex: number, toIndex: number) => {
     const ids = rows.map((r) => getGeographyRowId(level, r));
-    const fromIdx = ids.indexOf(draggedId);
-    const toIdx = ids.indexOf(targetId);
-    if (fromIdx === -1 || toIdx === -1) {
-      setDraggedId(null);
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= ids.length || toIndex >= ids.length || fromIndex === toIndex) {
       return;
     }
+    const targetRow = rows[toIndex];
+    if (isGeographyRowProtected(level, targetRow)) return;
 
     const reordered = [...ids];
-    const [moved] = reordered.splice(fromIdx, 1);
-    reordered.splice(toIdx, 0, moved);
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
 
     if (level === 'cities' || level === 'districts') {
       const pinnedIds = rows
@@ -141,6 +148,18 @@ export function GeographyHierarchyTable({
     } else {
       onReorderIds(reordered);
     }
+  };
+
+  const handleDropOnRow = (targetId: string, targetProtected: boolean) => {
+    if (!draggedId || draggedId === targetId || targetProtected) {
+      setDraggedId(null);
+      return;
+    }
+
+    const ids = rows.map((r) => getGeographyRowId(level, r));
+    const fromIdx = ids.indexOf(draggedId);
+    const toIdx = ids.indexOf(targetId);
+    commitRowSwap(fromIdx, toIdx);
     setDraggedId(null);
   };
 
@@ -151,7 +170,9 @@ export function GeographyHierarchyTable({
         ? t('geography:columns.region')
         : level === 'cities'
           ? t('geography:columns.city')
-          : t('geography:columns.district');
+          : level === 'logistics-hubs'
+            ? t('geography:columns.hub')
+            : t('geography:columns.district');
 
   const drillActionLabel =
     level === 'countries'
@@ -160,12 +181,45 @@ export function GeographyHierarchyTable({
         ? t('geography:actions.openCities')
         : t('geography:actions.openDistricts');
 
+  const hasSecondaryRegionLevel = Boolean(
+    selectedCountry?.secondaryRegionLabelAr?.trim(),
+  );
+  const secondaryLabel = isEn
+    ? selectedCountry?.secondaryRegionLabelEn
+    : selectedCountry?.secondaryRegionLabelAr;
+
+  const hasL1RowsInView =
+    level === 'regions' &&
+    hasSecondaryRegionLevel &&
+    rows.some((r) => (r as RegionDto).adminLevel === 1);
+
+  const tableHeading =
+    level === 'regions' && selectedParentL1Region && secondaryLabel
+      ? secondaryLabel
+      : t(`geography:levels.${level}`);
+
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="border-b border-line-subtle px-5 py-3.5">
-        <h2 className="text-[16px] font-bold text-ink">
-          {t(`geography:levels.${level}`)}
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-[16px] font-bold text-ink">{tableHeading}</h2>
+          {hasL1RowsInView && (
+            <p className="text-[12px] font-medium text-ink-muted">
+              {t('geography:drawer.regionScopeGuide')}
+            </p>
+          )}
+        </div>
+
+        {onOpenMapOverview && (
+          <button
+            type="button"
+            onClick={onOpenMapOverview}
+            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-bold text-ink transition-colors hover:border-primary hover:text-primary-text"
+          >
+            <AppIcon name="mapPin" size="xs" className="text-primary-text" />
+            <span>{t('geography:actions.viewOnMap')}</span>
+          </button>
+        )}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] border-collapse text-start">
@@ -187,13 +241,28 @@ export function GeographyHierarchyTable({
                 </>
               )}
 
+              {showParentRegionColumn &&
+                (level === 'cities' || level === 'logistics-hubs') && (
+                  <th className="px-4 py-3 text-start">
+                    {t('geography:columns.region')}
+                  </th>
+                )}
+
               {(level === 'countries' || level === 'regions' || level === 'cities') && (
                 <th className="px-4 py-3 text-start">
                   {t('geography:columns.coverage')}
                 </th>
               )}
 
-              {(level === 'cities' || level === 'districts') && (
+              {level === 'logistics-hubs' && (
+                <th className="px-4 py-3 text-start">
+                  {t('geography:columns.cityLink')}
+                </th>
+              )}
+
+              {(level === 'cities' ||
+                level === 'districts' ||
+                level === 'logistics-hubs') && (
                 <>
                   <th className="px-4 py-3 text-start">
                     {t('geography:columns.coordinates')}
@@ -214,14 +283,17 @@ export function GeographyHierarchyTable({
           </thead>
 
           <tbody className="divide-y divide-line-subtle text-[14px]">
-            {rows.map((row) => {
+            {rows.map((row, rowIndex) => {
               const id = getGeographyRowId(level, row);
               const isProtectedOther = isGeographyRowProtected(level, row);
               const isDraggable = canDragReorder && !isProtectedOther;
-              const isSelected = selectedId === id;
+              const canMoveUp = isDraggable && rowIndex > 0;
+              const canMoveDown =
+                isDraggable &&
+                rowIndex < rows.length - 1 &&
+                !isGeographyRowProtected(level, rows[rowIndex + 1]);
 
               const primaryName = isEn ? row.nameEn : row.nameAr;
-              const secondaryName = isEn ? row.nameAr : row.nameEn;
 
               const countryRow =
                 level === 'countries' ? (row as CountryDto) : null;
@@ -230,16 +302,47 @@ export function GeographyHierarchyTable({
               const cityRow = level === 'cities' ? (row as CityDto) : null;
               const districtRow =
                 level === 'districts' ? (row as DistrictDto) : null;
+              const hubRow =
+                level === 'logistics-hubs' ? (row as LogisticsHubDto) : null;
 
+              const isRowNavigable =
+                (level === 'countries' || level === 'regions') && !isProtectedOther;
               const isSelectableForMap =
-                level === 'cities' || level === 'districts';
+                level === 'cities' ||
+                level === 'districts' ||
+                level === 'logistics-hubs';
+
+              const linkedHubCity =
+                hubRow?.cityId && citiesById ? citiesById.get(hubRow.cityId) : null;
+              const rowRegion =
+                (cityRow || hubRow) && regionsById
+                  ? regionsById.get((cityRow ?? hubRow)!.regionId)
+                  : null;
+              const rowParentRegion =
+                rowRegion?.parentRegionId && regionsById
+                  ? regionsById.get(rowRegion.parentRegionId)
+                  : null;
 
               return (
                 <tr
                   key={id}
                   draggable={isDraggable}
                   onClick={() => {
-                    if (isSelectableForMap) onSelectRow(row);
+                    if (isRowNavigable) {
+                      if (
+                        regionRow &&
+                        regionRow.adminLevel === 1 &&
+                        hasSecondaryRegionLevel &&
+                        regionRow.subRegionsCount > 0 &&
+                        onOpenSubRegions
+                      ) {
+                        onOpenSubRegions(regionRow);
+                      } else {
+                        onDrillDown(row);
+                      }
+                    } else if (isSelectableForMap && !isProtectedOther) {
+                      onEdit(row);
+                    }
                   }}
                   onDragStart={() => {
                     if (isDraggable) setDraggedId(id);
@@ -248,43 +351,86 @@ export function GeographyHierarchyTable({
                     if (isDraggable && !isProtectedOther) e.preventDefault();
                   }}
                   onDrop={() => handleDropOnRow(id, isProtectedOther)}
-                  className={`transition-colors ${
-                    isSelectableForMap ? 'cursor-pointer' : ''
-                  } ${
-                    isSelected
-                      ? 'bg-primary-soft/70'
-                      : 'hover:bg-surface-subtle'
+                  className={`transition-colors hover:bg-surface-subtle ${
+                    (isRowNavigable || (isSelectableForMap && !isProtectedOther)) ? 'cursor-pointer' : ''
                   } ${draggedId === id ? 'opacity-50' : ''}`}
                 >
-                  <td className="px-3 py-3.5 text-center">
+                  <td
+                    className="px-3 py-3.5 text-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <div className="inline-flex items-center justify-center gap-1 text-ink-faint">
                       {isDraggable ? (
-                        <span
-                          title={t('geography:columns.dragAria')}
-                          className="cursor-grab active:cursor-grabbing"
-                        >
-                          <AppIcon name="gripVertical" size="sm" />
-                        </span>
+                        <div className="inline-flex items-center gap-0.5">
+                          <span
+                            title={t('geography:columns.dragAria')}
+                            className="cursor-grab active:cursor-grabbing"
+                          >
+                            <AppIcon name="gripVertical" size="sm" />
+                          </span>
+                          <div className="flex flex-col">
+                            <button
+                              type="button"
+                              disabled={!canMoveUp}
+                              aria-label={t('geography:columns.moveUpAria')}
+                              onClick={() => commitRowSwap(rowIndex, rowIndex - 1)}
+                              className="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded text-ink-muted hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <AppIcon name="chevronDown" size="xs" className="rotate-180" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!canMoveDown}
+                              aria-label={t('geography:columns.moveDownAria')}
+                              onClick={() => commitRowSwap(rowIndex, rowIndex + 1)}
+                              className="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded text-ink-muted hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <AppIcon name="chevronDown" size="xs" />
+                            </button>
+                          </div>
+                        </div>
                       ) : (
                         <AppIcon name="lock" size="xs" />
                       )}
                       <span dir="ltr" className="text-[12px] font-semibold tabular-nums">
-                        {row.sortOrder}
+                        {isProtectedOther ? '—' : rowIndex + 1}
                       </span>
                     </div>
                   </td>
 
                   <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {countryRow && (
                         <NationalFlagBadge isoAlpha2={countryRow.isoAlpha2} />
                       )}
-                      <div className="min-w-0">
-                        <p className="font-bold text-ink">{primaryName}</p>
-                        <p className="text-[12px] text-ink-muted">
-                          {secondaryName}
-                        </p>
-                      </div>
+                      <span
+                        className={`font-bold text-ink ${
+                          isRowNavigable ? 'underline-offset-4 group-hover:underline hover:text-primary-text' : ''
+                        }`}
+                      >
+                        {primaryName}
+                      </span>
+
+                      {cityRow && !cityRow.isOtherOption && cityRow.settlementKind === 'TownOrVillage' && (
+                        <StatusBadge
+                          label={t('geography:kinds.settlementTownOrVillage')}
+                          tone="neutral"
+                        />
+                      )}
+
+                      {districtRow && !districtRow.isOtherOption && districtRow.localUnitKind === 'UzlahOrSector' && (
+                        <StatusBadge
+                          label={t('geography:kinds.localUzlahOrSector')}
+                          tone="neutral"
+                        />
+                      )}
+
+                      {hubRow && (
+                        <StatusBadge
+                          label={t(`geography:kinds.hub${hubRow.hubKind}`)}
+                          tone="info"
+                        />
+                      )}
                     </div>
                   </td>
 
@@ -307,8 +453,9 @@ export function GeographyHierarchyTable({
                       <td className="px-4 py-3.5">
                         {countryRow.activeCitiesCount === 0 ? (
                           <StatusBadge
-                            label={t('geography:badges.zeroCitiesWarning')}
+                            label={t('geography:badges.marketHiddenHint')}
                             tone="warning"
+                            title={t('geography:badges.marketHiddenTitle')}
                           />
                         ) : (
                           <span className="text-[13px] font-medium text-ink-body">
@@ -324,20 +471,44 @@ export function GeographyHierarchyTable({
 
                   {regionRow && (
                     <td className="px-4 py-3.5">
-                      {regionRow.activeCitiesCount === 0 ? (
-                        <StatusBadge
-                          label={t('geography:badges.zeroCitiesWarning')}
-                          tone="warning"
-                        />
-                      ) : (
-                        <span className="text-[13px] font-medium text-ink-body">
-                          {t('geography:badges.coverageCitiesCount', {
-                            cities: regionRow.activeCitiesCount,
-                          })}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {regionRow.activeCitiesCount === 0 ? (
+                          <StatusBadge
+                            label={t('geography:badges.marketHiddenHint')}
+                            tone="warning"
+                            title={t('geography:badges.marketHiddenTitle')}
+                          />
+                        ) : (
+                          <span className="text-[13px] font-medium text-ink-body">
+                            {t('geography:badges.coverageCitiesCount', {
+                              cities: regionRow.activeCitiesCount,
+                            })}
+                          </span>
+                        )}
+                        {regionRow.activeHubsCount > 0 && (
+                          <StatusBadge
+                            label={t('geography:badges.coverageHubsCount', {
+                              hubs: regionRow.activeHubsCount,
+                            })}
+                            tone="info"
+                          />
+                        )}
+                      </div>
                     </td>
                   )}
+
+                  {showParentRegionColumn &&
+                    (cityRow || hubRow) && (
+                      <td className="px-4 py-3.5 text-[13px] font-medium text-ink-body">
+                        {rowRegion
+                          ? rowParentRegion
+                            ? `${isEn ? rowParentRegion.nameEn : rowParentRegion.nameAr} • ${isEn ? rowRegion.nameEn : rowRegion.nameAr}`
+                            : isEn
+                              ? rowRegion.nameEn
+                              : rowRegion.nameAr
+                          : '—'}
+                      </td>
+                    )}
 
                   {cityRow && (
                     <>
@@ -392,55 +563,120 @@ export function GeographyHierarchyTable({
                     </>
                   )}
 
+                  {hubRow && (
+                    <>
+                      <td className="px-4 py-3.5 text-[13px] font-medium text-ink-body">
+                        {linkedHubCity
+                          ? isEn
+                            ? linkedHubCity.nameEn
+                            : linkedHubCity.nameAr
+                          : t('geography:fields.directRegionAssociation')}
+                      </td>
+                      <td
+                        dir="ltr"
+                        className="px-4 py-3.5 font-mono text-[12.5px] text-ink-body tabular-nums"
+                      >
+                        {`${hubRow.centerLatitude.toFixed(4)}, ${hubRow.centerLongitude.toFixed(4)}`}
+                      </td>
+                      <td className="px-4 py-3.5 text-[13px] font-semibold text-ink tabular-nums">
+                        {t('geography:badges.radiusValue', {
+                          km: hubRow.geofenceRadiusKm,
+                        })}
+                      </td>
+                    </>
+                  )}
+
                   <td className="px-4 py-3.5">
-                    {isProtectedOther ? (
-                      <StatusBadge
-                        label={t('geography:badges.protected')}
-                        tone="success"
-                        locked
-                      />
-                    ) : (
-                      <StatusBadge
-                        label={
-                          row.isActive
-                            ? t('geography:badges.active')
-                            : t('geography:badges.inactive')
-                        }
-                        tone={row.isActive ? 'success' : 'neutral'}
-                        showDot
-                      />
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isProtectedOther ? (
+                        <StatusBadge
+                          label={t('geography:badges.protected')}
+                          tone="success"
+                          locked
+                        />
+                      ) : (
+                        <StatusBadge
+                          label={
+                            row.isActive
+                              ? t('geography:badges.active')
+                              : t('geography:badges.inactive')
+                          }
+                          tone={row.isActive ? 'success' : 'neutral'}
+                          showDot
+                        />
+                      )}
+
+                      {!isProtectedOther &&
+                        row.verificationStatus === 'NeedsReview' && (
+                          <StatusBadge
+                            label={t('geography:badges.needsReview')}
+                            tone="warning"
+                          />
+                        )}
+                    </div>
                   </td>
 
                   <td
                     className="px-4 py-3.5 text-end"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                      {level !== 'districts' && !isProtectedOther && (
+                    <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      {regionRow &&
+                        regionRow.adminLevel === 1 &&
+                        hasSecondaryRegionLevel &&
+                        onOpenSubRegions && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSubRegions(regionRow)}
+                            className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[10px] border border-line bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:border-primary hover:text-primary-text"
+                          >
+                            {t('geography:actions.openSubRegionsCount', {
+                              label: secondaryLabel ?? t('geography:levels.subRegionsFallback'),
+                              count: regionRow.subRegionsCount,
+                            })}
+                          </button>
+                        )}
+
+                      {level !== 'districts' &&
+                        level !== 'logistics-hubs' &&
+                        !isProtectedOther && (
+                          <button
+                            type="button"
+                            onClick={() => onDrillDown(row)}
+                            className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[10px] border border-primary-border bg-primary-soft/60 px-2.5 text-[12px] font-bold text-primary-text transition-colors hover:bg-primary-soft"
+                          >
+                            {drillActionLabel}
+                          </button>
+                        )}
+
+                      {!isProtectedOther && onViewOnMap && (
                         <button
                           type="button"
-                          onClick={() => onDrillDown(row)}
-                          className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] border border-primary-border bg-primary-soft/60 px-3 text-[12.5px] font-bold text-primary-text transition-colors hover:bg-primary-soft"
+                          onClick={() => onViewOnMap(row)}
+                          aria-label={`${t('geography:actions.view')} ${primaryName}`}
+                          className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1 rounded-[10px] border border-line bg-surface px-2.5 text-[12px] font-bold text-ink transition-colors hover:border-primary hover:text-primary-text"
                         >
-                          {drillActionLabel}
+                          <AppIcon name="eye" size="xs" />
+                          <span>{t('geography:actions.view')}</span>
                         </button>
                       )}
+
                       {!isProtectedOther && (
                         <button
                           type="button"
                           onClick={() => onRequestToggle(row)}
-                          className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-secondary hover:border-line hover:text-ink"
+                          className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface px-2.5 text-[12px] font-semibold text-ink-secondary hover:border-line hover:text-ink"
                         >
                           {row.isActive
                             ? t('common:actions.deactivate')
                             : t('common:actions.activate')}
                         </button>
                       )}
+
                       <button
                         type="button"
                         onClick={() => onEdit(row)}
-                        className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold text-ink hover:border-primary hover:text-primary-text"
+                        className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1 rounded-[10px] border border-line bg-surface px-2.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary-text"
                       >
                         <AppIcon name="edit" size="xs" />
                         <span>{t('common:actions.edit')}</span>

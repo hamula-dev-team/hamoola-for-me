@@ -12,9 +12,9 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
-import { currenciesApi } from '../../currencies-pricing/api/currenciesApi.ts';
-import { geographyApi } from '../../geography-catalog/api/geographyApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
+import { currenciesApi } from '../../currencies-pricing/index.ts';
+import { geographyApi } from '../../geography-catalog/index.ts';
 import { providersApi } from '../api/providersApi.ts';
 import {
   ProviderDeactivateModal,
@@ -749,6 +749,7 @@ export function FinanceProvidersPage() {
               id="prv-search"
               name="providersSearch"
               type="search"
+              data-shortcut-search="true"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('providers:filters.searchPlaceholder')}

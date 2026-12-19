@@ -11,11 +11,17 @@ export interface CurrencyDto {
   isAllowedForCargoValue: boolean;
   sortOrder: number;
   isActive: boolean;
-  updatedAtUtc?: string | null;
+  rowVersion?: string | null;
 }
 
 export interface CurrencyVersionPayload {
-  version?: number;
+  version: number;
+}
+
+export interface PublicCurrenciesSyncResponse {
+  version: number;
+  fullSyncRequired: boolean;
+  currencies?: CurrencyDto[] | null;
 }
 
 export interface CurrencyFormInput {
@@ -32,6 +38,7 @@ export interface CurrencyFormInput {
   auditReason: string;
   sortOrder: number;
   isActive: boolean;
+  rowVersion?: string;
 }
 
 export interface CurrencyFieldError {

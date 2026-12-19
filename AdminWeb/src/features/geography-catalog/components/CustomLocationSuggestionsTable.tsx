@@ -2,28 +2,48 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
-import type { CustomLocationSuggestionDto } from '../types/geography.types.ts';
+import type {
+  CityDto,
+  CountryDto,
+  CustomLocationSuggestionDto,
+  RegionDto,
+} from '../types/geography.types.ts';
 
 export interface CustomLocationSuggestionsTableProps {
   rows: CustomLocationSuggestionDto[];
+  countriesById: ReadonlyMap<string, CountryDto>;
+  regionsById: ReadonlyMap<string, RegionDto>;
+  citiesById: ReadonlyMap<string, CityDto>;
   loading: boolean;
   hasActiveFilters: boolean;
   onPromote: (item: CustomLocationSuggestionDto) => void;
+  onMerge: (item: CustomLocationSuggestionDto) => void;
   onArchive: (item: CustomLocationSuggestionDto) => void;
   onResetFilters: () => void;
 }
 
-/** Tab 2 promotion queue ranking shipper manual OTHER location entries by frequency. */
+/** Promotion queue ranking shipper custom location suggestions by frequency with Promote, Merge & Archive actions. */
 export function CustomLocationSuggestionsTable({
   rows,
+  countriesById,
+  regionsById,
+  citiesById,
   loading,
   hasActiveFilters,
   onPromote,
+  onMerge,
   onArchive,
   onResetFilters,
 }: CustomLocationSuggestionsTableProps) {
   const { t, i18n } = useTranslation(['geography', 'common']);
   const isEn = i18n.language.startsWith('en');
+
+  const formatSuggestionDate = (iso: string) =>
+    new Intl.DateTimeFormat(isEn ? 'en-GB' : 'ar-EG-u-nu-latn', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }).format(new Date(iso));
 
   if (loading) {
     return (
@@ -61,10 +81,15 @@ export function CustomLocationSuggestionsTable({
     );
   }
 
+  const pickName = (
+    item: { nameAr: string; nameEn: string } | undefined,
+    fallback: string,
+  ) => (item ? (isEn ? item.nameEn : item.nameAr) : fallback);
+
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[740px] border-collapse text-start">
+        <table className="w-full min-w-[820px] border-collapse text-start">
           <thead>
             <tr className="border-b border-line-subtle bg-surface-subtle text-[12.5px] font-semibold text-ink-muted">
               <th className="px-4 py-3 text-start">
@@ -75,6 +100,9 @@ export function CustomLocationSuggestionsTable({
               </th>
               <th className="px-4 py-3 text-start">
                 {t('geography:columns.parentScope')}
+              </th>
+              <th className="px-4 py-3 text-start">
+                {t('geography:columns.coordinates')}
               </th>
               <th className="px-4 py-3 text-start">
                 {t('geography:columns.occurrences')}
@@ -90,36 +118,94 @@ export function CustomLocationSuggestionsTable({
 
           <tbody className="divide-y divide-line-subtle text-[14px]">
             {rows.map((item) => {
-              const countryName = isEn
-                ? item.countryNameEn
-                : item.countryNameAr;
-              const regionName = isEn ? item.regionNameEn : item.regionNameAr;
-              const cityName = isEn ? item.cityNameEn : item.cityNameAr;
+              const countryName = pickName(
+                countriesById.get(item.countryId),
+                '—',
+              );
+              const regionName = pickName(
+                regionsById.get(item.parentRegionId),
+                '—',
+              );
+              const cityName = item.parentCityId
+                ? pickName(citiesById.get(item.parentCityId), '—')
+                : null;
+
               const parentPath = cityName
                 ? `${countryName} / ${regionName} / ${cityName}`
                 : `${countryName} / ${regionName}`;
+
+              const levelLabel =
+                item.targetLevel === 'City'
+                  ? t('geography:badges.cityBadge')
+                  : item.targetLevel === 'LogisticsHub'
+                    ? t('geography:badges.hubBadge')
+                    : t('geography:badges.districtBadge');
+
+              const statusTone =
+                item.status === 'Promoted'
+                  ? 'success'
+                  : item.status === 'Merged'
+                    ? 'info'
+                    : item.status === 'Archived'
+                      ? 'neutral'
+                      : 'warning';
 
               return (
                 <tr
                   key={item.suggestionId}
                   className="transition-colors hover:bg-surface-subtle"
                 >
-                  <td className="px-4 py-3.5 font-bold text-ink">
-                    {item.enteredName}
+                  <td className="px-4 py-3.5">
+                    <div className="space-y-1">
+                      <p className="font-bold text-ink">{item.enteredName}</p>
+                      {item.status !== 'Pending' && item.resolutionReason && (
+                        <p className="text-[12px] text-ink-muted">
+                          {item.resolutionReason}
+                        </p>
+                      )}
+                    </div>
                   </td>
+
                   <td className="px-4 py-3.5">
                     <StatusBadge
-                      label={
-                        item.targetLevel === 'City'
-                          ? t('geography:badges.cityBadge')
-                          : t('geography:badges.districtBadge')
-                      }
+                      label={levelLabel}
                       tone={item.targetLevel === 'City' ? 'info' : 'neutral'}
                     />
                   </td>
+
                   <td className="px-4 py-3.5 text-[13.5px] text-ink-secondary">
                     {parentPath}
                   </td>
+
+                  <td className="px-4 py-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {item.coordBucket === 'GEO' &&
+                      item.sampleLatitude !== null &&
+                      item.sampleLatitude !== undefined &&
+                      item.sampleLongitude !== null &&
+                      item.sampleLongitude !== undefined ? (
+                        <span
+                          dir="ltr"
+                          className="font-mono text-[12px] text-ink-body tabular-nums"
+                        >
+                          {`${item.sampleLatitude.toFixed(4)}, ${item.sampleLongitude.toFixed(4)}`}
+                        </span>
+                      ) : (
+                        <StatusBadge
+                          label={t('geography:badges.noCoords')}
+                          tone="neutral"
+                        />
+                      )}
+
+                      {item.hasMixedCoordAvailability && (
+                        <StatusBadge
+                          label={t('geography:badges.mixedCoords')}
+                          tone="warning"
+                        />
+                      )}
+                    </div>
+                  </td>
+
                   <td className="px-4 py-3.5">
                     <StatusBadge
                       label={t('geography:badges.occurrencesValue', {
@@ -128,30 +214,43 @@ export function CustomLocationSuggestionsTable({
                       tone="warning"
                     />
                   </td>
-                  <td
-                    dir="ltr"
-                    className="px-4 py-3.5 text-[13px] text-ink-muted tabular-nums"
-                  >
-                    {new Date(item.lastSeenAtUtc).toLocaleDateString()}
+
+                  <td className="px-4 py-3.5 text-[13px] text-ink-muted tabular-nums">
+                    {formatSuggestionDate(item.lastSeenAtUtc)}
                   </td>
+
                   <td className="px-4 py-3.5 text-end">
-                    <div className="inline-flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onPromote(item)}
-                        className="admin-btn-press inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
-                      >
-                        <AppIcon name="plus" size="xs" />
-                        <span>{t('geography:actions.promote')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onArchive(item)}
-                        className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-muted hover:border-line hover:text-ink"
-                      >
-                        {t('geography:actions.archive')}
-                      </button>
-                    </div>
+                    {item.status === 'Pending' ? (
+                      <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onPromote(item)}
+                          className="admin-btn-press inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-primary px-3 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
+                        >
+                          <AppIcon name="plus" size="xs" />
+                          <span>{t('geography:actions.promote')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onMerge(item)}
+                          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[10px] border border-primary-border bg-primary-soft/60 px-3 text-[12.5px] font-bold text-primary-text hover:bg-primary-soft"
+                        >
+                          {t('geography:actions.merge')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onArchive(item)}
+                          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-muted hover:border-line hover:text-ink"
+                        >
+                          {t('geography:actions.archive')}
+                        </button>
+                      </div>
+                    ) : (
+                      <StatusBadge
+                        label={t(`geography:badges.suggestion${item.status}`)}
+                        tone={statusTone}
+                      />
+                    )}
                   </td>
                 </tr>
               );

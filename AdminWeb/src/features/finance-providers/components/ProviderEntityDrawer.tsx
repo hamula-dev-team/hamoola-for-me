@@ -5,7 +5,7 @@ import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.t
 import {
   FormFieldShell,
   ToggleFieldRow,
-} from '../../cargo-catalogs/components/FormFieldShell.tsx';
+} from '../../../shared/components/form/FormFieldShell.tsx';
 import {
   validatePlatformAccountForm,
   validateProviderConfigForm,

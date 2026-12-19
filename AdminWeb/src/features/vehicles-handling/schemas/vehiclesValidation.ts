@@ -56,8 +56,6 @@ export function validatePresetForm(
       messageKey: 'validation.trailerRequiredForArticulated',
     };
   }
-  const urlErr = validateOptionalImageUrl(input.imageUrl);
-  if (urlErr) return urlErr;
   if (!Number.isInteger(input.sortOrder) || input.sortOrder < 0) {
     return { field: 'sortOrder', messageKey: 'validation.sortOrderInvalid' };
   }
@@ -92,15 +90,17 @@ export function validateTruckForm(
     const minVal = minStr === '' ? null : Number(minStr);
     const maxVal = maxStr === '' ? null : Number(maxStr);
 
-    if (minVal !== null && (!Number.isFinite(minVal) || minVal < 0)) {
+    if (minVal === null || !Number.isFinite(minVal) || minVal < 0) {
       return {
         field: 'defaultMinPayloadTons',
         messageKey: 'validation.minPayloadInvalid',
       };
     }
     if (
-      maxVal !== null &&
-      (!Number.isFinite(maxVal) || maxVal < 0 || (minVal !== null && maxVal < minVal))
+      maxVal === null ||
+      !Number.isFinite(maxVal) ||
+      maxVal <= 0 ||
+      maxVal < minVal
     ) {
       return {
         field: 'defaultMaxPayloadTons',
@@ -115,10 +115,11 @@ export function validateTruckForm(
         return { field: 'axleCount', messageKey: 'validation.axlesPositive' };
       }
     }
+
+    const urlErr = validateOptionalImageUrl(input.imageUrl);
+    if (urlErr) return urlErr;
   }
 
-  const urlErr = validateOptionalImageUrl(input.imageUrl);
-  if (urlErr) return urlErr;
   if (!input.iconKey) {
     return { field: 'iconKey', messageKey: 'validation.iconRequired' };
   }
@@ -247,8 +248,6 @@ export function validateHandlingForm(
       messageKey: 'validation.handlingBodiesRequired',
     };
   }
-  const urlErr = validateOptionalImageUrl(input.imageUrl);
-  if (urlErr) return urlErr;
   if (!input.iconKey) {
     return { field: 'iconKey', messageKey: 'validation.iconRequired' };
   }

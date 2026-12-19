@@ -22,6 +22,8 @@
   "shell": {
     "openMenu": "فتح القائمة الجانبية",
     "closeMenu": "إغلاق القائمة الجانبية",
+    "pinSidebar": "تثبيت القائمة الجانبية",
+    "unpinSidebar": "إلغاء تثبيت القائمة الجانبية",
     "quickSearchPlaceholder": "بحث سريع...",
     "quickSearchTitle": "الانتقال السريع",
     "quickSearchInputPlaceholder": "ابحث عن شاشة...",
@@ -29,6 +31,7 @@
     "shortcutHint": "Ctrl+K",
     "plannedBadge": "قريباً",
     "teammateScopeBadge": "فريق الحسابات",
+    "advancedBadge": "متقدم",
     "navAriaLabel": "القائمة الرئيسية",
     "breadcrumbAriaLabel": "مسار الصفحة",
     "noAccessTitle": "خارج نطاق الصلاحيات",
@@ -48,7 +51,11 @@
     },
     "items": {
       "dashboard": "لوحة التحكم",
-      "geography": "الدول والمناطق",
+      "geography": "إدارة الجغرافيا والمواقع",
+      "geographyDirectory": "الدليل الجغرافي",
+      "geographySuggestions": "مقترحات المواقع",
+      "geographyReadiness": "التغطية والجاهزية",
+      "geographyTools": "الأدوات الجغرافية",
       "cargoSpecs": "البضائع والوثائق",
       "vehiclesHandling": "الشاحنات والمناولة",
       "policiesRoles": "سياسات السوق",
@@ -74,6 +81,21 @@
     "refresh": "تحديث البيانات",
     "discard": "تجاهل التعديلات",
     "keepEditing": "متابعة التعديل"
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "groupGeneral": "التنقل العام",
+    "groupPageContext": "إجراءات الصفحة الحالية",
+    "quickJump": "الانتقال السريع بين الشاشات",
+    "focusSearch": "التركيز على حقل البحث",
+    "closeTopLayer": "إغلاق النافذة أو القائمة النشطة",
+    "openHelp": "عرض دليل الاختصارات",
+    "saveForm": "حفظ النموذج المفتوح",
+    "mapFullscreen": "تكبير أو تصغير الخريطة النشطة",
+    "mapMode": "تبديل نمط الخريطة",
+    "hintNavigate": "للتنقل",
+    "hintSelect": "للفتح",
+    "hintHelp": "للاختصارات"
   },
   "validation": {
     "common": {

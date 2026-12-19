@@ -12,7 +12,7 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { currenciesApi } from '../api/currenciesApi.ts';
 import { CurrenciesTable } from '../components/CurrenciesTable.tsx';
 import { CurrencyDeactivateModal } from '../components/CurrencyDeactivateModal.tsx';
@@ -117,7 +117,9 @@ export function CurrenciesPricingPage() {
   const activeCurrencies = currencies.filter((c) => c.isActive);
   const activeCodesSummary =
     activeCurrencies.length > 0
-      ? activeCurrencies.map((c) => c.currencyCode).join(' • ')
+      ? activeCurrencies
+          .map((c) => (isArabic ? c.nameAr : c.nameEn))
+          .join(' • ')
       : t('currencies:kpi.noActiveCodes');
   const activeFreightList = activeCurrencies.filter(
     (c) => c.isAllowedForFreight,
@@ -208,6 +210,7 @@ export function CurrenciesPricingPage() {
             editingCurrency!.currencyCode,
             input,
             auditReason,
+            editingCurrency!.rowVersion,
           );
       const label = isArabic ? saved.nameAr : saved.nameEn;
       setDrawerDirty(false);
@@ -244,9 +247,15 @@ export function CurrenciesPricingPage() {
     auditReason?: string,
   ) => {
     const label = isArabic ? currency.nameAr : currency.nameEn;
+    const nextIsActive = !currency.isActive;
     setTogglingCode(currency.currencyCode);
     try {
-      await currenciesApi.toggleActive(currency.currencyCode, auditReason);
+      await currenciesApi.toggleActive(
+        currency.currencyCode,
+        nextIsActive,
+        auditReason,
+        currency.rowVersion,
+      );
       pushToast(
         'success',
         t(
@@ -258,11 +267,16 @@ export function CurrenciesPricingPage() {
       );
       await refreshCurrencies();
     } catch (err) {
-      if (
-        err instanceof CatalogApiError &&
-        err.kind === 'apiUnavailable'
-      ) {
-        pushToast('error', t('common:errors.network.apiUnavailable'));
+      if (err instanceof CatalogApiError) {
+        if (err.kind === 'apiUnavailable') {
+          pushToast('error', t('common:errors.network.apiUnavailable'));
+        } else if (err.kind === 'conflict') {
+          pushToast('error', t('common:errors.http.conflict'));
+        } else if (err.kind === 'forbidden') {
+          pushToast('error', t('common:errors.http.forbidden'));
+        } else {
+          pushToast('error', err.message || t('common:errors.unknown'));
+        }
       } else {
         pushToast('error', t('common:errors.unknown'));
       }
@@ -293,8 +307,12 @@ export function CurrenciesPricingPage() {
       await currenciesApi.reorder(orderedCodes);
       pushToast('success', t('currencies:toasts.reordered'));
       await refreshCurrencies();
-    } catch {
-      pushToast('error', t('common:errors.network.apiUnavailable'));
+    } catch (err) {
+      if (err instanceof CatalogApiError && err.kind === 'forbidden') {
+        pushToast('error', t('common:errors.http.forbidden'));
+      } else {
+        pushToast('error', t('common:errors.network.apiUnavailable'));
+      }
     }
   };
 
@@ -429,6 +447,7 @@ export function CurrenciesPricingPage() {
               id="cur-search"
               name="currenciesSearch"
               type="search"
+              data-shortcut-search="true"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('currencies:filters.searchPlaceholder')}

@@ -12,8 +12,8 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
-import { currenciesApi } from '../../currencies-pricing/api/currenciesApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
+import { currenciesApi } from '../../currencies-pricing/index.ts';
 import { loadsMarketplaceApi } from '../api/loadsMarketplaceApi.ts';
 import { DisputeInspectDrawer } from '../components/DisputeInspectDrawer.tsx';
 import { LoadInspectDrawer } from '../components/LoadInspectDrawer.tsx';
@@ -97,7 +97,7 @@ export function LoadsMarketplacePage() {
         loadsMarketplaceApi.listLoads(),
         loadsMarketplaceApi.listReversalRequests(),
         loadsMarketplaceApi.listDisputes(),
-        currenciesApi.listCurrencies(),
+        currenciesApi.listPublicActiveCurrencies(),
       ]);
       if (cancelled) return;
 
@@ -138,7 +138,7 @@ export function LoadsMarketplacePage() {
       loadsMarketplaceApi.listLoads(),
       loadsMarketplaceApi.listReversalRequests(),
       loadsMarketplaceApi.listDisputes(),
-      currenciesApi.listCurrencies(),
+      currenciesApi.listPublicActiveCurrencies(),
     ]);
 
     const failedCore =
@@ -954,6 +954,7 @@ export function LoadsMarketplacePage() {
               id="loads-marketplace-search"
               name="loadsMarketplaceSearch"
               type="search"
+              data-shortcut-search="true"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('loadsMarketplace:filters.searchPlaceholder')}

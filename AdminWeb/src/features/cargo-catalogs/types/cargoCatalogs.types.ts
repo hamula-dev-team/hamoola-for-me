@@ -5,10 +5,10 @@ export type CargoTabKey = 'cargo' | 'units' | 'packaging' | 'documents';
 export type MeasurementUnitCategory = 'Weight' | 'Volume';
 
 export interface CatalogVersionsMap {
-  CARGO_CATEGORIES?: number;
-  MEASUREMENT_UNITS?: number;
-  PACKAGING_UNITS?: number;
-  DOCUMENT_TYPES?: number;
+  cargoCategories?: number;
+  measurementUnits?: number;
+  packagingUnits?: number;
+  documentTypes?: number;
 }
 
 export interface CargoCategoryDto {
@@ -21,10 +21,9 @@ export interface CargoCategoryDto {
   isRestrictedOrHazardous: boolean;
   isPhotoRequired: boolean;
   iconKey: string;
-  mediaUrl?: string | null;
   sortOrder: number;
   isActive: boolean;
-  xmin?: string;
+  rowVersion?: string;
 }
 
 export interface MeasurementUnitDto {
@@ -39,7 +38,7 @@ export interface MeasurementUnitDto {
   visibleToIndividualShipper: boolean;
   sortOrder: number;
   isActive: boolean;
-  xmin?: string;
+  rowVersion?: string;
 }
 
 export interface PackagingUnitDto {
@@ -50,10 +49,9 @@ export interface PackagingUnitDto {
   requiresCustomDescription: boolean;
   visibleToIndividualShipper: boolean;
   iconKey: string;
-  mediaUrl?: string | null;
   sortOrder: number;
   isActive: boolean;
-  xmin?: string;
+  rowVersion?: string;
 }
 
 export interface DocumentTypeDto {
@@ -65,7 +63,7 @@ export interface DocumentTypeDto {
   visibleToIndividualShipper: boolean;
   sortOrder: number;
   isActive: boolean;
-  xmin?: string;
+  rowVersion?: string;
 }
 
 export interface CargoCategoryFormInput {
@@ -73,7 +71,6 @@ export interface CargoCategoryFormInput {
   nameAr: string;
   nameEn: string;
   iconKey: string;
-  mediaUrl: string;
   visibleToIndividualShipper: boolean;
   isPhotoRequired: boolean;
   isRestrictedOrHazardous: boolean;
@@ -97,41 +94,59 @@ export interface PackagingOrDocumentFormInput {
   nameAr: string;
   nameEn: string;
   iconKey: string;
-  mediaUrl: string;
   visibleToIndividualShipper: boolean;
   sortOrder: number;
 }
 
 export const CARGO_ICON_OPTIONS: Array<{ key: string; icon: AppIconName }> = [
-  { key: 'FOOD', icon: 'utensils' },
-  { key: 'CONSTRUCTION', icon: 'bricks' },
-  { key: 'CHEMICALS', icon: 'flask' },
-  { key: 'FURNITURE', icon: 'sofa' },
-  { key: 'AGRICULTURE', icon: 'wheat' },
-  { key: 'GENERAL_CARGO', icon: 'packageBox' },
-  { key: 'TRUCK_LOAD', icon: 'truck' },
-  { key: 'OTHER', icon: 'moreDots' },
+  { key: 'cargo_food', icon: 'utensils' },
+  { key: 'cargo_construction', icon: 'bricks' },
+  { key: 'cargo_chemicals', icon: 'flask' },
+  { key: 'cargo_furniture', icon: 'sofa' },
+  { key: 'cargo_agriculture', icon: 'wheat' },
+  { key: 'cargo_general', icon: 'packageBox' },
+  { key: 'cargo_truck', icon: 'truck' },
+  { key: 'cargo_other', icon: 'moreDots' },
 ];
 
 export const PACKAGING_ICON_OPTIONS: Array<{ key: string; icon: AppIconName }> = [
-  { key: 'CARTON', icon: 'packageBox' },
-  { key: 'BAG', icon: 'bag' },
-  { key: 'PALLET', icon: 'pallet' },
-  { key: 'BARREL', icon: 'barrel' },
-  { key: 'CRATE', icon: 'crate' },
-  { key: 'PIECE', icon: 'layers' },
-  { key: 'OTHER', icon: 'moreDots' },
+  { key: 'pkg_carton', icon: 'packageBox' },
+  { key: 'pkg_bag', icon: 'bag' },
+  { key: 'pkg_pallet', icon: 'pallet' },
+  { key: 'pkg_bundle', icon: 'layers' },
+  { key: 'pkg_barrel', icon: 'barrel' },
+  { key: 'pkg_crate', icon: 'crate' },
+  { key: 'pkg_piece', icon: 'layers' },
+  { key: 'pkg_other', icon: 'moreDots' },
 ];
+
+const LEGACY_ICON_ALIASES: Record<string, AppIconName> = {
+  food: 'utensils',
+  construction: 'bricks',
+  chemicals: 'flask',
+  furniture: 'sofa',
+  agriculture: 'wheat',
+  general_cargo: 'packageBox',
+  truck_load: 'truck',
+  other: 'moreDots',
+  carton: 'packageBox',
+  bag: 'bag',
+  pallet: 'pallet',
+  barrel: 'barrel',
+  crate: 'crate',
+  piece: 'layers',
+};
 
 export function resolveCatalogAppIcon(
   iconKey: string | undefined,
   fallback: AppIconName = 'packageBox',
 ): AppIconName {
-  const normalized = (iconKey ?? '').trim().toUpperCase();
+  const normalized = (iconKey ?? '').trim().toLowerCase();
   const match = [...CARGO_ICON_OPTIONS, ...PACKAGING_ICON_OPTIONS].find(
-    (entry) => entry.key === normalized,
+    (entry) => entry.key.toLowerCase() === normalized,
   );
-  return match?.icon ?? fallback;
+  if (match) return match.icon;
+  return LEGACY_ICON_ALIASES[normalized] ?? fallback;
 }
 
 export type AnyCatalogRow =

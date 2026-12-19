@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import type { AppIconName } from '../../../shared/components/icons/iconNames.ts';
 import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
 import {
   FormFieldShell,
   ToggleFieldRow,
-} from '../../cargo-catalogs/components/FormFieldShell.tsx';
+} from '../../../shared/components/form/FormFieldShell.tsx';
 import {
   validateBodyForm,
   validateHandlingForm,
@@ -15,9 +14,8 @@ import {
   validateTruckForm,
 } from '../schemas/vehiclesValidation.ts';
 import {
+  getIconOptionsForTab,
   isVehicleRowProtected,
-  resolveVehicleAppIcon,
-  VEHICLE_ICON_OPTIONS,
   type BodyTypeDto,
   type BodyTypeFormInput,
   type HandlingRequirementFormInput,
@@ -35,22 +33,35 @@ import { VehicleAssetThumbnail } from './VehicleAssetThumbnail.tsx';
 export type VehicleDrawerPayload =
   | {
       kind: 'preset';
-      id?: number;
+      id?: string;
+      rowVersion?: string;
       input: VehiclePresetFormInput;
-      bodyIdOrNull: number | null;
-      trailerIdOrNull: number | null;
+      bodyIdOrNull: string | null;
+      trailerIdOrNull: string | null;
     }
   | {
       kind: 'truck';
-      id?: number;
+      id?: string;
+      rowVersion?: string;
       isProtected: boolean;
       input: TruckTypeFormInput;
     }
-  | { kind: 'body'; id?: number; input: BodyTypeFormInput }
-  | { kind: 'trailer'; id?: number; input: TrailerTypeFormInput }
+  | {
+      kind: 'body';
+      id?: string;
+      rowVersion?: string;
+      input: BodyTypeFormInput;
+    }
+  | {
+      kind: 'trailer';
+      id?: string;
+      rowVersion?: string;
+      input: TrailerTypeFormInput;
+    }
   | {
       kind: 'handling';
-      id?: number;
+      id?: string;
+      rowVersion?: string;
       isProtected: boolean;
       input: HandlingRequirementFormInput;
     };
@@ -126,16 +137,11 @@ function VehicleEntityDrawerBody({
       return {
         displayNameAr: mode.item.displayNameAr,
         displayNameEn: mode.item.displayNameEn,
-        truckTypeId: String(mode.item.truckTypeId),
-        bodyTypeId: mode.item.bodyTypeId ? String(mode.item.bodyTypeId) : '',
-        trailerTypeId: mode.item.trailerTypeId
-          ? String(mode.item.trailerTypeId)
-          : '',
+        truckTypeId: mode.item.truckTypeId,
+        bodyTypeId: mode.item.bodyTypeId ?? '',
+        trailerTypeId: mode.item.trailerTypeId ?? '',
         visibleToIndividualShipper: mode.item.visibleToIndividualShipper,
-        iconKey: resolveVehicleAppIcon(mode.item.iconKey, 'truck'),
-        imageUrl: mode.item.imageUrl ?? '',
         sortOrder: mode.item.sortOrder,
-        isActive: mode.item.isActive,
       };
     }
     return {
@@ -145,10 +151,7 @@ function VehicleEntityDrawerBody({
       bodyTypeId: '',
       trailerTypeId: '',
       visibleToIndividualShipper: true,
-      iconKey: 'truck',
-      imageUrl: '',
       sortOrder: nextSortOrder,
-      isActive: true,
     };
   });
 
@@ -159,20 +162,13 @@ function VehicleEntityDrawerBody({
         nameAr: mode.item.nameAr,
         nameEn: mode.item.nameEn,
         structuralCategory: mode.item.structuralCategory,
-        defaultMinPayloadTons:
-          mode.item.defaultMinPayloadTons !== null
-            ? String(mode.item.defaultMinPayloadTons)
-            : '',
-        defaultMaxPayloadTons:
-          mode.item.defaultMaxPayloadTons !== null
-            ? String(mode.item.defaultMaxPayloadTons)
-            : '',
+        defaultMinPayloadTons: String(mode.item.defaultMinPayloadTons),
+        defaultMaxPayloadTons: String(mode.item.defaultMaxPayloadTons),
         axleCount:
           mode.item.axleCount !== null ? String(mode.item.axleCount) : '',
-        iconKey: resolveVehicleAppIcon(mode.item.iconKey, 'truck'),
+        iconKey: mode.item.iconKey || 'truck_dyna',
         imageUrl: mode.item.imageUrl ?? '',
         sortOrder: mode.item.sortOrder,
-        isActive: mode.item.isActive,
       };
     }
     return {
@@ -180,13 +176,12 @@ function VehicleEntityDrawerBody({
       nameAr: '',
       nameEn: '',
       structuralCategory: 'Rigid',
-      defaultMinPayloadTons: '',
-      defaultMaxPayloadTons: '',
-      axleCount: '',
-      iconKey: 'truck',
+      defaultMinPayloadTons: '1.5',
+      defaultMaxPayloadTons: '5',
+      axleCount: '2',
+      iconKey: 'truck_dyna',
       imageUrl: '',
       sortOrder: nextSortOrder,
-      isActive: true,
     };
   });
 
@@ -197,10 +192,9 @@ function VehicleEntityDrawerBody({
         nameAr: mode.item.nameAr,
         nameEn: mode.item.nameEn,
         requiresTemperatureControl: mode.item.requiresTemperatureControl,
-        iconKey: resolveVehicleAppIcon(mode.item.iconKey, 'layers'),
+        iconKey: mode.item.iconKey || 'body_flatbed',
         imageUrl: mode.item.imageUrl ?? '',
         sortOrder: mode.item.sortOrder,
-        isActive: mode.item.isActive,
       };
     }
     return {
@@ -208,10 +202,9 @@ function VehicleEntityDrawerBody({
       nameAr: '',
       nameEn: '',
       requiresTemperatureControl: false,
-      iconKey: 'layers',
+      iconKey: 'body_flatbed',
       imageUrl: '',
       sortOrder: nextSortOrder,
-      isActive: true,
     };
   });
 
@@ -221,19 +214,15 @@ function VehicleEntityDrawerBody({
         code: mode.item.code,
         nameAr: mode.item.nameAr,
         nameEn: mode.item.nameEn,
-        equivalentBodyTypeId:
-          mode.item.equivalentBodyTypeId !== null
-            ? String(mode.item.equivalentBodyTypeId)
-            : '',
+        equivalentBodyTypeId: mode.item.equivalentBodyTypeId ?? '',
         standardLengthFeet:
           mode.item.standardLengthFeet !== null
             ? String(mode.item.standardLengthFeet)
             : '',
         maxPayloadTons: String(mode.item.maxPayloadTons),
-        iconKey: resolveVehicleAppIcon(mode.item.iconKey, 'truck'),
+        iconKey: mode.item.iconKey || 'trailer_flatbed',
         imageUrl: mode.item.imageUrl ?? '',
         sortOrder: mode.item.sortOrder,
-        isActive: mode.item.isActive,
       };
     }
     return {
@@ -241,12 +230,11 @@ function VehicleEntityDrawerBody({
       nameAr: '',
       nameEn: '',
       equivalentBodyTypeId: '',
-      standardLengthFeet: '',
-      maxPayloadTons: '',
-      iconKey: 'truck',
+      standardLengthFeet: '40',
+      maxPayloadTons: '25',
+      iconKey: 'trailer_flatbed',
       imageUrl: '',
       sortOrder: nextSortOrder,
-      isActive: true,
     };
   });
 
@@ -260,10 +248,8 @@ function VehicleEntityDrawerBody({
           appliesToAllVehicles: mode.item.appliesToAllVehicles,
           visibleToIndividualShipper: mode.item.visibleToIndividualShipper,
           compatibleBodyTypeIds: [...mode.item.compatibleBodyTypeIds],
-          iconKey: resolveVehicleAppIcon(mode.item.iconKey, 'shieldCheck'),
-          imageUrl: mode.item.imageUrl ?? '',
+          iconKey: mode.item.iconKey || 'req_tarp',
           sortOrder: mode.item.sortOrder,
-          isActive: mode.item.isActive,
         };
       }
       return {
@@ -273,10 +259,8 @@ function VehicleEntityDrawerBody({
         appliesToAllVehicles: false,
         visibleToIndividualShipper: true,
         compatibleBodyTypeIds: [],
-        iconKey: 'shieldCheck',
-        imageUrl: '',
+        iconKey: 'req_tarp',
         sortOrder: nextSortOrder,
-        isActive: true,
       };
     });
 
@@ -293,23 +277,42 @@ function VehicleEntityDrawerBody({
   };
 
   const selectedPresetTruck = trucks.find(
-    (tr) => String(tr.truckTypeId) === presetForm.truckTypeId,
+    (tr) => tr.truckTypeId === presetForm.truckTypeId,
+  );
+  const selectedPresetBody = bodies.find(
+    (b) => b.bodyTypeId === presetForm.bodyTypeId,
+  );
+  const selectedPresetTrailer = trailers.find(
+    (tr) => tr.trailerTypeId === presetForm.trailerTypeId,
   );
 
   const selectableTrucks = trucks.filter(
-    (tr) => tr.isActive || String(tr.truckTypeId) === presetForm.truckTypeId,
+    (tr) =>
+      (!tr.requiresCustomDescription && tr.code.toUpperCase() !== 'OTHER' && tr.isActive) ||
+      tr.truckTypeId === presetForm.truckTypeId,
   );
   const selectableBodies = bodies.filter(
     (b) =>
       b.isActive ||
-      String(b.bodyTypeId) === presetForm.bodyTypeId ||
-      String(b.bodyTypeId) === trailerForm.equivalentBodyTypeId ||
+      b.bodyTypeId === presetForm.bodyTypeId ||
+      b.bodyTypeId === trailerForm.equivalentBodyTypeId ||
       handlingForm.compatibleBodyTypeIds.includes(b.bodyTypeId),
   );
   const selectableTrailers = trailers.filter(
-    (tr) =>
-      tr.isActive || String(tr.trailerTypeId) === presetForm.trailerTypeId,
+    (tr) => tr.isActive || tr.trailerTypeId === presetForm.trailerTypeId,
   );
+
+  // Derived visual preview for preset (mirrors server logic: trailer -> body -> truck)
+  const derivedPresetIconKey =
+    selectedPresetTrailer?.iconKey ??
+    selectedPresetBody?.iconKey ??
+    selectedPresetTruck?.iconKey ??
+    'truck_dyna';
+  const derivedPresetImageUrl =
+    selectedPresetTrailer?.imageUrl ??
+    selectedPresetBody?.imageUrl ??
+    selectedPresetTruck?.imageUrl ??
+    null;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -326,11 +329,10 @@ function VehicleEntityDrawerBody({
       onSubmit({
         kind: 'preset',
         id: mode.item?.presetId,
+        rowVersion: mode.item?.rowVersion,
         input: presetForm,
-        bodyIdOrNull: isRigid ? Number(presetForm.bodyTypeId) : null,
-        trailerIdOrNull: isArticulated
-          ? Number(presetForm.trailerTypeId)
-          : null,
+        bodyIdOrNull: isRigid ? presetForm.bodyTypeId : null,
+        trailerIdOrNull: isArticulated ? presetForm.trailerTypeId : null,
       });
       return;
     }
@@ -344,6 +346,7 @@ function VehicleEntityDrawerBody({
       onSubmit({
         kind: 'truck',
         id: mode.item?.truckTypeId,
+        rowVersion: mode.item?.rowVersion,
         isProtected: isProtectedOther,
         input: truckForm,
       });
@@ -359,6 +362,7 @@ function VehicleEntityDrawerBody({
       onSubmit({
         kind: 'body',
         id: mode.item?.bodyTypeId,
+        rowVersion: mode.item?.rowVersion,
         input: bodyForm,
       });
       return;
@@ -373,6 +377,7 @@ function VehicleEntityDrawerBody({
       onSubmit({
         kind: 'trailer',
         id: mode.item?.trailerTypeId,
+        rowVersion: mode.item?.rowVersion,
         input: trailerForm,
       });
       return;
@@ -386,6 +391,7 @@ function VehicleEntityDrawerBody({
     onSubmit({
       kind: 'handling',
       id: mode.item?.requirementId,
+      rowVersion: mode.item?.rowVersion,
       isProtected: isProtectedOther,
       input: handlingForm,
     });
@@ -429,19 +435,17 @@ function VehicleEntityDrawerBody({
   };
 
   const currentImageUrl =
-    mode.kind === 'preset'
-      ? presetForm.imageUrl
-      : mode.kind === 'truck'
-        ? truckForm.imageUrl
-        : mode.kind === 'body'
-          ? bodyForm.imageUrl
-          : mode.kind === 'trailer'
-            ? trailerForm.imageUrl
-            : handlingForm.imageUrl;
+    mode.kind === 'truck'
+      ? truckForm.imageUrl
+      : mode.kind === 'body'
+        ? bodyForm.imageUrl
+        : mode.kind === 'trailer'
+          ? trailerForm.imageUrl
+          : '';
 
   const currentIconKey =
     mode.kind === 'preset'
-      ? presetForm.iconKey
+      ? derivedPresetIconKey
       : mode.kind === 'truck'
         ? truckForm.iconKey
         : mode.kind === 'body'
@@ -461,43 +465,26 @@ function VehicleEntityDrawerBody({
             ? trailerForm.sortOrder
             : handlingForm.sortOrder;
 
-  const currentIsActive =
-    mode.kind === 'preset'
-      ? presetForm.isActive
-      : mode.kind === 'truck'
-        ? truckForm.isActive
-        : mode.kind === 'body'
-          ? bodyForm.isActive
-          : mode.kind === 'trailer'
-            ? trailerForm.isActive
-            : handlingForm.isActive;
-
   const updateImageUrl = (nextUrl: string) => {
     markDirty();
-    if (mode.kind === 'preset') {
-      setPresetForm((prev) => ({ ...prev, imageUrl: nextUrl }));
-    } else if (mode.kind === 'truck') {
+    if (mode.kind === 'truck') {
       setTruckForm((prev) => ({ ...prev, imageUrl: nextUrl }));
     } else if (mode.kind === 'body') {
       setBodyForm((prev) => ({ ...prev, imageUrl: nextUrl }));
     } else if (mode.kind === 'trailer') {
       setTrailerForm((prev) => ({ ...prev, imageUrl: nextUrl }));
-    } else {
-      setHandlingForm((prev) => ({ ...prev, imageUrl: nextUrl }));
     }
   };
 
-  const updateIconKey = (nextIcon: AppIconName) => {
+  const updateIconKey = (nextIcon: string) => {
     markDirty();
-    if (mode.kind === 'preset') {
-      setPresetForm((prev) => ({ ...prev, iconKey: nextIcon }));
-    } else if (mode.kind === 'truck') {
+    if (mode.kind === 'truck') {
       setTruckForm((prev) => ({ ...prev, iconKey: nextIcon }));
     } else if (mode.kind === 'body') {
       setBodyForm((prev) => ({ ...prev, iconKey: nextIcon }));
     } else if (mode.kind === 'trailer') {
       setTrailerForm((prev) => ({ ...prev, iconKey: nextIcon }));
-    } else {
+    } else if (mode.kind === 'handling') {
       setHandlingForm((prev) => ({ ...prev, iconKey: nextIcon }));
     }
   };
@@ -517,20 +504,13 @@ function VehicleEntityDrawerBody({
     }
   };
 
-  const updateIsActive = (nextActive: boolean) => {
-    markDirty();
-    if (mode.kind === 'preset') {
-      setPresetForm((prev) => ({ ...prev, isActive: nextActive }));
-    } else if (mode.kind === 'truck') {
-      setTruckForm((prev) => ({ ...prev, isActive: nextActive }));
-    } else if (mode.kind === 'body') {
-      setBodyForm((prev) => ({ ...prev, isActive: nextActive }));
-    } else if (mode.kind === 'trailer') {
-      setTrailerForm((prev) => ({ ...prev, isActive: nextActive }));
-    } else {
-      setHandlingForm((prev) => ({ ...prev, isActive: nextActive }));
-    }
-  };
+  const supportsOptionalImage =
+    (mode.kind === 'truck' && !isProtectedOther) ||
+    mode.kind === 'body' ||
+    mode.kind === 'trailer';
+
+  const iconOptions =
+    mode.kind !== 'preset' ? getIconOptionsForTab(mode.kind) : [];
 
   return (
     <SlideOverDrawer
@@ -584,7 +564,7 @@ function VehicleEntityDrawerBody({
           </div>
         )}
 
-        {/* Code input (all tabs except presets) */}
+        {/* Reference Code (all tabs except presets) */}
         {mode.kind !== 'preset' && (
           <FormFieldShell
             id="vh-code"
@@ -742,7 +722,7 @@ function VehicleEntityDrawerBody({
                 onChange={(e) => {
                   const nextTruckId = e.target.value;
                   const truckObj = trucks.find(
-                    (tr) => String(tr.truckTypeId) === nextTruckId,
+                    (tr) => tr.truckTypeId === nextTruckId,
                   );
                   markDirty();
                   setPresetForm((prev) => ({
@@ -763,7 +743,7 @@ function VehicleEntityDrawerBody({
                 <option value="">{t('vehicles:fields.selectPlaceholder')}</option>
                 {selectableTrucks.map((tr) => (
                   <option key={tr.truckTypeId} value={tr.truckTypeId}>
-                    {isArabic ? tr.nameAr : tr.nameEn} ({tr.code})
+                    {isArabic ? tr.nameAr : tr.nameEn}
                   </option>
                 ))}
               </select>
@@ -845,6 +825,23 @@ function VehicleEntityDrawerBody({
                 }));
               }}
             />
+
+            {/* Derived Preview (read-only from linked trailer -> body -> truck) */}
+            <div className="flex items-center gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
+              <VehicleAssetThumbnail
+                imageUrl={derivedPresetImageUrl}
+                iconKey={derivedPresetIconKey}
+                alt="Preset preview"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[12.5px] font-bold text-ink">
+                  {t('vehicles:fields.presetDerivedPreviewTitle')}
+                </p>
+                <p className="text-[11.5px] text-ink-muted">
+                  {t('vehicles:fields.presetDerivedPreviewHint')}
+                </p>
+              </div>
+            </div>
           </>
         )}
 
@@ -1033,14 +1030,14 @@ function VehicleEntityDrawerBody({
                 <option value="">
                   {t('vehicles:fields.selectPlaceholder')}
                 </option>
-                {selectableBodies.map((b) => (
-                  <option key={b.bodyTypeId} value={b.bodyTypeId}>
-                    {isArabic ? b.nameAr : b.nameEn}
-                    {b.requiresTemperatureControl
-                      ? ` • ${t('vehicles:badges.tempRequired')}`
-                      : ''}
-                  </option>
-                ))}
+                  {selectableBodies.map((b) => (
+                    <option key={b.bodyTypeId} value={b.bodyTypeId}>
+                      {isArabic ? b.nameAr : b.nameEn}
+                      {b.requiresTemperatureControl
+                        ? ` • ${t('vehicles:badges.tempShort')}`
+                        : ''}
+                    </option>
+                  ))}
               </select>
             </FormFieldShell>
 
@@ -1193,70 +1190,76 @@ function VehicleEntityDrawerBody({
           </>
         )}
 
-        {/* HYBRID ASSET SECTION: Studio WebP URL + AppIcon Picker */}
-        <div className="space-y-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
-          <div className="flex items-center gap-3">
-            <VehicleAssetThumbnail
-              imageUrl={currentImageUrl}
-              iconKey={currentIconKey}
-              alt="Preview"
-            />
-            <div className="min-w-0 flex-1">
-              <FormFieldShell
-                id="vh-image-url"
-                label={t('vehicles:fields.imageUrl')}
-                hint={t('vehicles:fields.imageUrlHint')}
-                error={errFor('imageUrl')}
-              >
-                <input
-                  id="vh-image-url"
-                  name="imageUrl"
-                  type="url"
-                  dir="ltr"
-                  placeholder="https://cdn.hamoola.com/vehicles/reefer.webp"
-                  value={currentImageUrl}
-                  onChange={(e) => updateImageUrl(e.target.value)}
-                  className={`admin-input text-[12.5px] ${errFor('imageUrl') ? 'admin-input--error' : ''}`}
+        {/* HYBRID ASSET SECTION: Vector Icon Picker + Optional Image URL (Trucks, Bodies, Trailers only) */}
+        {mode.kind !== 'preset' && (
+          <div className="space-y-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
+            {supportsOptionalImage && (
+              <div className="flex items-center gap-3">
+                <VehicleAssetThumbnail
+                  imageUrl={currentImageUrl}
+                  iconKey={currentIconKey}
+                  alt="Preview"
                 />
-              </FormFieldShell>
-            </div>
-          </div>
-
-          <FormFieldShell
-            id="vh-icon-picker"
-            label={t('vehicles:fields.iconPicker')}
-            error={errFor('iconKey')}
-            isGroup
-          >
-            <div
-              id="vh-icon-picker"
-              role="group"
-              aria-labelledby="vh-icon-picker-label"
-              className="grid grid-cols-5 gap-2"
-            >
-              {VEHICLE_ICON_OPTIONS.map((iconName) => {
-                const selected = currentIconKey === iconName;
-                return (
-                  <button
-                    key={iconName}
-                    type="button"
-                    aria-label={iconName}
-                    onClick={() => updateIconKey(iconName)}
-                    className={`flex h-10 items-center justify-center rounded-[10px] border transition cursor-pointer ${
-                      selected
-                        ? 'border-primary bg-primary-soft text-primary-text ring-1 ring-primary'
-                        : 'border-line bg-surface text-ink-secondary hover:bg-canvas'
-                    }`}
+                <div className="min-w-0 flex-1">
+                  <FormFieldShell
+                    id="vh-image-url"
+                    label={t('vehicles:fields.imageUrl')}
+                    hint={t('vehicles:fields.imageUrlHint')}
+                    error={errFor('imageUrl')}
                   >
-                    <AppIcon name={iconName} size="sm" />
-                  </button>
-                );
-              })}
-            </div>
-          </FormFieldShell>
-        </div>
+                    <input
+                      id="vh-image-url"
+                      name="imageUrl"
+                      type="url"
+                      dir="ltr"
+                      placeholder="https://cdn.hamoola.com/vehicles/flatbed.png"
+                      value={currentImageUrl}
+                      onChange={(e) => updateImageUrl(e.target.value)}
+                      className={`admin-input text-[12.5px] ${errFor('imageUrl') ? 'admin-input--error' : ''}`}
+                    />
+                  </FormFieldShell>
+                </div>
+              </div>
+            )}
 
-        {/* Sort Order + Active Status */}
+            <FormFieldShell
+              id="vh-icon-picker"
+              label={t('vehicles:fields.iconPicker')}
+              error={errFor('iconKey')}
+              isGroup
+            >
+              <div
+                id="vh-icon-picker"
+                role="group"
+                aria-labelledby="vh-icon-picker-label"
+                className="grid grid-cols-2 gap-2"
+              >
+                {iconOptions.map((option) => {
+                  const selected = currentIconKey === option.key;
+                  const optionLabel = t(`vehicles:${option.labelKey}`);
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      aria-label={optionLabel}
+                      onClick={() => updateIconKey(option.key)}
+                      className={`flex h-10 items-center gap-2 rounded-[10px] border px-2.5 text-[12px] font-semibold transition cursor-pointer ${
+                        selected
+                          ? 'border-primary bg-primary-soft text-primary-text ring-1 ring-primary'
+                          : 'border-line bg-surface text-ink-secondary hover:bg-canvas'
+                      }`}
+                    >
+                      <AppIcon name={option.iconName} size="sm" />
+                      <span className="truncate">{optionLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </FormFieldShell>
+          </div>
+        )}
+
+        {/* Sort Order */}
         <FormFieldShell
           id="vh-sort-order"
           label={t('vehicles:fields.sortOrder')}
@@ -1274,14 +1277,6 @@ function VehicleEntityDrawerBody({
             className={`admin-input font-mono ${errFor('sortOrder') ? 'admin-input--error' : ''}`}
           />
         </FormFieldShell>
-
-        <ToggleFieldRow
-          id="vh-is-active"
-          label={t('vehicles:badges.active')}
-          checked={isProtectedOther ? true : currentIsActive}
-          disabled={isProtectedOther}
-          onChange={updateIsActive}
-        />
       </form>
     </SlideOverDrawer>
   );

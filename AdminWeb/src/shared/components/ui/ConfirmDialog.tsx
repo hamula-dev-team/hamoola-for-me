@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEscapeLayer, useFocusRestore } from '../../keyboard/useEscapeLayer.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 
 export interface ConfirmDialogProps {
@@ -25,16 +25,12 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) {
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, busy, onCancel]);
+  useEscapeLayer({
+    active: open,
+    canDismiss: !busy,
+    onDismiss: onCancel,
+  });
+  useFocusRestore(open);
 
   if (!open) return null;
 

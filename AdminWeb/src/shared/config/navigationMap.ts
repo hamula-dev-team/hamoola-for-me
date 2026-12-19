@@ -1,7 +1,15 @@
 import type { AdminPortalRole } from '../auth/adminSessionContext.ts';
 import type { AppIconName } from '../components/icons/iconNames.ts';
 
-export type NavBadgeKind = 'planned' | 'teammate';
+export type NavBadgeKind = 'planned' | 'teammate' | 'advanced';
+
+export interface AdminNavSubItem {
+  id: string;
+  path: string;
+  labelKey: string;
+  roles: AdminPortalRole[];
+  end?: boolean;
+}
 
 export interface AdminNavItem {
   id: string;
@@ -11,6 +19,7 @@ export interface AdminNavItem {
   roles: AdminPortalRole[];
   implemented: boolean;
   badge?: NavBadgeKind;
+  children?: AdminNavSubItem[];
 }
 
 export interface AdminNavGroup {
@@ -122,6 +131,15 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         roles: ['SuperAdmin'],
         implemented: true,
       },
+      {
+        id: 'geography-tools',
+        path: '/governance/geography-tools',
+        labelKey: 'nav.items.geographyTools',
+        icon: 'globe',
+        roles: ['SuperAdmin'],
+        implemented: true,
+        badge: 'advanced',
+      },
     ],
   },
   {
@@ -144,6 +162,12 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
 export function filterNavGroupsForRole(role: AdminPortalRole): AdminNavGroup[] {
   return ADMIN_NAVIGATION_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => item.roles.includes(role)),
+    items: group.items
+      .filter((item) => item.roles.includes(role))
+      .map((item) =>
+        item.children
+          ? { ...item, children: item.children.filter((c) => c.roles.includes(role)) }
+          : item,
+      ),
   })).filter((group) => group.items.length > 0);
 }

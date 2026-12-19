@@ -169,7 +169,6 @@ export function CurrenciesTable({
           <tbody className="divide-y divide-line-subtle">
             {sortedRows.map((row) => {
               const primaryName = isArabic ? row.nameAr : row.nameEn;
-              const secondaryName = isArabic ? row.nameEn : row.nameAr;
               const symbol = isArabic ? row.symbolAr : row.symbolEn;
               const isLastFreightProtected =
                 row.isActive &&
@@ -235,18 +234,12 @@ export function CurrenciesTable({
                         <p className="truncate text-[14px] font-bold text-ink">
                           {primaryName}
                         </p>
-                        <p className="truncate text-[12px] text-ink-muted">
-                          {secondaryName}
-                        </p>
                       </div>
                     </div>
                   </td>
 
                   <td className="px-4 py-3.5 text-[13.5px] font-bold text-ink">
                     <span>{symbol}</span>
-                    <span className="ms-1.5 text-[11.5px] font-medium text-ink-muted">
-                      ({isArabic ? row.symbolEn : row.symbolAr})
-                    </span>
                   </td>
 
                   <td className="px-4 py-3.5">

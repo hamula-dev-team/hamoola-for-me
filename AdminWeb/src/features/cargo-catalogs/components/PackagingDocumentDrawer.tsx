@@ -14,7 +14,7 @@ import {
   type PackagingUnitDto,
 } from '../types/cargoCatalogs.types.ts';
 import { CatalogIconPicker } from './CatalogIconPicker.tsx';
-import { FormFieldShell, ToggleFieldRow } from './FormFieldShell.tsx';
+import { FormFieldShell, ToggleFieldRow } from '../../../shared/components/form/FormFieldShell.tsx';
 
 export interface PackagingDocumentDrawerProps {
   mode: 'packaging' | 'documents';
@@ -43,8 +43,7 @@ function toInitialForm(
       code: '',
       nameAr: '',
       nameEn: '',
-      iconKey: 'CARTON',
-      mediaUrl: '',
+      iconKey: 'pkg_carton',
       visibleToIndividualShipper: true,
       sortOrder: nextSortOrder,
     };
@@ -53,8 +52,7 @@ function toInitialForm(
     code: item.code,
     nameAr: item.nameAr,
     nameEn: item.nameEn,
-    iconKey: isPackagingItem(item) ? item.iconKey : 'CARTON',
-    mediaUrl: isPackagingItem(item) ? (item.mediaUrl ?? '') : '',
+    iconKey: isPackagingItem(item) ? item.iconKey : 'pkg_carton',
     visibleToIndividualShipper: item.visibleToIndividualShipper,
     sortOrder: item.sortOrder,
   };
@@ -289,12 +287,9 @@ function PackagingDocumentFormBody({
         <CatalogIconPicker
           options={PACKAGING_ICON_OPTIONS}
           selectedKey={form.iconKey}
-          mediaUrl={form.mediaUrl}
           iconError={errorFor('iconKey')}
-          mediaUrlError={errorFor('mediaUrl')}
           onFocusField={clearErrorFor}
           onSelectKey={(key) => updateForm('iconKey', key)}
-          onChangeMediaUrl={(url) => updateForm('mediaUrl', url)}
         />
       )}
 
@@ -302,6 +297,7 @@ function PackagingDocumentFormBody({
         id="pkgdoc-visible-individual"
         label={t('catalogs:fields.visibleToIndividual')}
         hint={t('catalogs:fields.visibleToIndividualHint')}
+        disabled={isProtectedOther}
         checked={form.visibleToIndividualShipper}
         onChange={(val) => updateForm('visibleToIndividualShipper', val)}
       />

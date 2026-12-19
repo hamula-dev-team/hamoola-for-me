@@ -1,759 +1,176 @@
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
-import {
-  FilterChips,
-  type FilterChipOption,
-} from '../../../shared/components/ui/FilterChips.tsx';
-import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
-import {
-  ToastBanner,
-  type ToastItem,
-} from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
-import { geographyApi } from '../api/geographyApi.ts';
+import { FilterChips } from '../../../shared/components/ui/FilterChips.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { CustomLocationSuggestionsTable } from '../components/CustomLocationSuggestionsTable.tsx';
-import { GeofenceInspectorCard } from '../components/GeofenceInspectorCard.tsx';
-import {
-  GeographyFormDrawer,
-  type GeographySubmitPayload,
-} from '../components/GeographyFormDrawer.tsx';
+import { GeographyBreadcrumbBar } from '../components/GeographyBreadcrumbBar.tsx';
+import { GeographyDirectoryBar } from '../components/GeographyDirectoryBar.tsx';
+import { GeographyFormDrawer } from '../components/GeographyFormDrawer.tsx';
 import { GeographyHierarchyTable } from '../components/GeographyHierarchyTable.tsx';
+import { GeographyKpiRow } from '../components/GeographyKpiRow.tsx';
+import { GeographyReadinessPanel } from '../components/GeographyReadinessPanel.tsx';
 import {
-  type AnyGeographyRow,
-  type CityDto,
-  type CountryDto,
-  type CustomLocationSuggestionDto,
-  type DistrictDto,
-  type GeographyLevel,
-  type GeographyTabKey,
-  type GeographyVersionsMap,
-  type RegionDto,
-  getGeographyRowId,
-  isGeographyRowProtected,
+  type BoundaryOverviewTarget,
+  RegionMapOverviewModal,
+} from '../components/RegionMapOverviewModal.tsx';
+import { SuggestionResolutionModal } from '../components/SuggestionResolutionModal.tsx';
+import { useGeographyCatalog } from '../hooks/useGeographyCatalog.ts';
+import type {
+  AnyGeographyRow,
+  CountryDto,
+  GeographyTabKey,
+  RegionDto,
 } from '../types/geography.types.ts';
 
-type GeoFilterKind =
-  | 'all'
-  | 'active'
-  | 'inactive'
-  | 'noActiveCities'
-  | 'cityLevel'
-  | 'districtLevel'
-  | 'pending';
-
-const VERSION_KEY_FOR_LEVEL: Record<
-  GeographyLevel,
-  keyof GeographyVersionsMap
-> = {
-  countries: 'COUNTRIES',
-  regions: 'REGIONS',
-  cities: 'CITIES',
-  districts: 'DISTRICTS',
-};
-
 /**
- * Screen 1.1: Geography Catalog & Coverage Zones.
- * Supports 4-level hierarchical drilldown (Countries -> Regions -> Cities -> Districts),
- * Split-Pane GIS center/geofence inspector, and Custom Location (OTHER) Promotion Queue.
+ * Screen 1.1: Geography Catalog, Spatial Readiness & Custom Location Curation.
+ * Thin declarative presentation enforcing Full-Width tables with on-demand CenteredModals.
  */
 export function GeographyCatalogPage() {
-  const { t, i18n } = useTranslation(['geography', 'common']);
-  const isEn = i18n.language.startsWith('en');
+  const { t } = useTranslation(['geography', 'common']);
+  const navigate = useNavigate();
+  const geo = useGeographyCatalog();
+  const [mapPreviewState, setMapPreviewState] = useState<
+    { mode: 'all' } | { mode: 'single'; row: AnyGeographyRow } | null
+  >(null);
 
-  const [activeTab, setActiveTab] = useState<GeographyTabKey>('hierarchy');
-  const [filter, setFilter] = useState<GeoFilterKind>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const deferredSearch = useDeferredValue(searchQuery);
+  const visibleCities =
+    geo.directoryScope === 'cities-directory'
+      ? (geo.activeRows as typeof geo.cities)
+      : geo.cities;
+  const visibleHubs =
+    geo.directoryScope === 'hubs-directory'
+      ? (geo.activeRows as typeof geo.logisticsHubs)
+      : geo.logisticsHubs;
 
-  const [selectedCountry, setSelectedCountry] = useState<CountryDto | null>(
-    null,
-  );
-  const [selectedRegion, setSelectedRegion] = useState<RegionDto | null>(null);
-  const [selectedCity, setSelectedCity] = useState<CityDto | null>(null);
-  const [selectedInspectorId, setSelectedInspectorId] = useState<string | null>(
-    null,
-  );
+  const overviewItems =
+    geo.currentLevel === 'cities'
+      ? visibleCities
+          .filter((c) => !c.isOtherOption)
+          .map((c) => ({
+            id: c.cityId,
+            nameAr: c.nameAr,
+            nameEn: c.nameEn,
+            lat: c.centerLatitude,
+            lng: c.centerLongitude,
+            radiusKm: c.geofenceRadiusKm,
+          }))
+      : geo.currentLevel === 'logistics-hubs'
+        ? visibleHubs.map((h) => ({
+            id: h.hubId,
+            nameAr: h.nameAr,
+            nameEn: h.nameEn,
+            lat: h.centerLatitude,
+            lng: h.centerLongitude,
+            radiusKm: h.geofenceRadiusKm,
+          }))
+        : geo.districts
+            .filter((d) => !d.isOtherOption)
+            .map((d) => ({
+              id: d.districtId,
+              nameAr: d.nameAr,
+              nameEn: d.nameEn,
+              lat: d.centerLatitude,
+              lng: d.centerLongitude,
+              radiusKm: d.geofenceRadiusKm,
+            }));
 
-  const [versions, setVersions] = useState<GeographyVersionsMap>({});
-  const [countries, setCountries] = useState<CountryDto[]>([]);
-  const [regions, setRegions] = useState<RegionDto[]>([]);
-  const [cities, setCities] = useState<CityDto[]>([]);
-  const [districts, setDistricts] = useState<DistrictDto[]>([]);
-  const [suggestions, setSuggestions] = useState<
-    CustomLocationSuggestionDto[]
-  >([]);
+  const boundaryOverviewTargets: BoundaryOverviewTarget[] =
+    geo.currentLevel === 'countries'
+      ? (geo.filteredHierarchyRows as CountryDto[]).map((c) => ({
+          id: c.countryId,
+          scope: 'country',
+          label: geo.getRowName(c),
+          hasBoundary: c.boundaryQuality !== 'None',
+        }))
+      : geo.currentLevel === 'regions'
+        ? (geo.filteredHierarchyRows as RegionDto[]).map((r) => ({
+            id: r.regionId,
+            scope: 'region',
+            label: geo.getRowName(r),
+            hasBoundary: r.boundaryQuality !== 'None',
+          }))
+        : [];
 
-  const [loading, setLoading] = useState(true);
-  const [apiUnavailable, setApiUnavailable] = useState(false);
+  const canOpenOverview =
+    geo.currentLevel === 'countries' || geo.currentLevel === 'regions'
+      ? boundaryOverviewTargets.length > 0
+      : overviewItems.length > 0;
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerLevelOverride, setDrawerLevelOverride] =
-    useState<GeographyLevel | null>(null);
-  const [editingItem, setEditingItem] = useState<AnyGeographyRow | null>(null);
-  const [drawerDirty, setDrawerDirty] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [savingInspector, setSavingInspector] = useState(false);
-  const [drawerServerError, setDrawerServerError] = useState<string | null>(
-    null,
-  );
-  const [promotingSuggestion, setPromotingSuggestion] =
-    useState<CustomLocationSuggestionDto | null>(null);
+  const activeScopeCountry =
+    geo.directoryScope === 'admin-tree' ? geo.selectedCountry : geo.drawerParentCountry;
 
-  const [pendingTabSwitch, setPendingTabSwitch] =
-    useState<GeographyTabKey | null>(null);
-  const [pendingCloseDrawer, setPendingCloseDrawer] = useState(false);
-  const [confirmToggleRow, setConfirmToggleRow] =
-    useState<AnyGeographyRow | null>(null);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  const currentLevel: GeographyLevel = selectedCity
-    ? 'districts'
-    : selectedRegion
-      ? 'cities'
-      : selectedCountry
-        ? 'regions'
-        : 'countries';
-
-  const effectiveDrawerLevel = drawerLevelOverride ?? currentLevel;
-
-  const pushToast = useCallback(
-    (tone: ToastItem['tone'], message: string) => {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { id, tone, message }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 4500);
-    },
-    [],
-  );
-
-  const mapApiErrorMessage = useCallback(
-    (err: unknown): string => {
-      if (err instanceof CatalogApiError) {
-        if (err.kind === 'apiUnavailable') {
-          return t('common:errors.network.apiUnavailable');
-        }
-        if (err.kind === 'conflict') return t('common:errors.http.conflict');
-        if (err.kind === 'forbidden') return t('common:errors.http.forbidden');
-        if (err.kind === 'unauthorized') {
-          return t('common:errors.http.unauthorized');
-        }
-        if (err.kind === 'validation' && err.message) return err.message;
-        return t('common:errors.http.serverError');
-      }
-      return t('common:errors.unknown');
-    },
-    [t],
-  );
-
-  const reloadCurrentScope = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [ver, countryList, suggestionList] = await Promise.all([
-        geographyApi.getVersions(),
-        geographyApi.listCountries(),
-        geographyApi.listCustomSuggestions(),
-      ]);
-      setVersions(ver);
-      setCountries(countryList);
-      setSuggestions(suggestionList);
-
-      if (selectedCity) {
-        setDistricts(await geographyApi.listDistricts(selectedCity.cityId));
-      } else if (selectedRegion) {
-        setCities(await geographyApi.listCities(selectedRegion.regionId));
-      } else if (selectedCountry) {
-        setRegions(await geographyApi.listRegions(selectedCountry.countryId));
-      }
-      setApiUnavailable(false);
-    } catch (err) {
-      if (err instanceof CatalogApiError && err.kind === 'apiUnavailable') {
-        setApiUnavailable(true);
-      } else {
-        pushToast('error', mapApiErrorMessage(err));
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    mapApiErrorMessage,
-    pushToast,
-    selectedCity,
-    selectedCountry,
-    selectedRegion,
-  ]);
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const [ver, countryList, suggestionList] = await Promise.all([
-          geographyApi.getVersions(),
-          geographyApi.listCountries(),
-          geographyApi.listCustomSuggestions(),
-        ]);
-        if (!active) return;
-        setVersions(ver);
-        setCountries(countryList);
-        setSuggestions(suggestionList);
-        setApiUnavailable(false);
-      } catch (err) {
-        if (!active) return;
-        if (err instanceof CatalogApiError && err.kind === 'apiUnavailable') {
-          setApiUnavailable(true);
-        } else {
-          pushToast('error', mapApiErrorMessage(err));
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [mapApiErrorMessage, pushToast]);
-
-  const activeRows: AnyGeographyRow[] = useMemo(() => {
-    switch (currentLevel) {
-      case 'countries':
-        return countries;
-      case 'regions':
-        return regions;
-      case 'cities':
-        return cities;
-      case 'districts':
-        return districts;
-    }
-  }, [cities, countries, currentLevel, districts, regions]);
-
-  const filteredHierarchyRows = useMemo(() => {
-    const q = deferredSearch.trim().toLowerCase();
-    return activeRows.filter((row) => {
-      if (q) {
-        const isoPart =
-          currentLevel === 'countries'
-            ? `${(row as CountryDto).isoAlpha2} ${(row as CountryDto).isoAlpha3} ${(row as CountryDto).dialCode}`
-            : '';
-        const hay = `${row.nameAr} ${row.nameEn} ${isoPart}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-
-      if (filter === 'active') return row.isActive;
-      if (filter === 'inactive') return !row.isActive;
-      if (filter === 'noActiveCities') {
-        if (currentLevel === 'countries') {
-          return (row as CountryDto).activeCitiesCount === 0;
-        }
-        if (currentLevel === 'regions') {
-          return (row as RegionDto).activeCitiesCount === 0;
-        }
-      }
-      return true;
-    });
-  }, [activeRows, currentLevel, deferredSearch, filter]);
-
-  const filteredSuggestions = useMemo(() => {
-    const q = deferredSearch.trim().toLowerCase();
-    return suggestions
-      .filter((item) => item.status === 'Pending')
-      .filter((item) => {
-        if (q) {
-          const hay =
-            `${item.enteredName} ${item.regionNameAr} ${item.regionNameEn} ${item.countryNameAr}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        if (filter === 'cityLevel') return item.targetLevel === 'City';
-        if (filter === 'districtLevel') return item.targetLevel === 'District';
-        return true;
-      })
-      .sort((a, b) => b.occurrenceCount - a.occurrenceCount);
-  }, [deferredSearch, filter, suggestions]);
-
-  const filterOptions: Array<FilterChipOption<GeoFilterKind>> = useMemo(() => {
-    if (activeTab === 'promotions') {
-      const pending = suggestions.filter((s) => s.status === 'Pending');
-      return [
-        {
-          value: 'all',
-          label: t('geography:filters.all'),
-          count: pending.length,
-        },
-        {
-          value: 'cityLevel',
-          label: t('geography:filters.cityLevel'),
-          count: pending.filter((s) => s.targetLevel === 'City').length,
-        },
-        {
-          value: 'districtLevel',
-          label: t('geography:filters.districtLevel'),
-          count: pending.filter((s) => s.targetLevel === 'District').length,
-        },
-      ];
-    }
-
-    const base: Array<FilterChipOption<GeoFilterKind>> = [
-      {
-        value: 'all',
-        label: t('geography:filters.all'),
-        count: activeRows.length,
-      },
-      {
-        value: 'active',
-        label: t('geography:filters.active'),
-        count: activeRows.filter((r) => r.isActive).length,
-      },
-      {
-        value: 'inactive',
-        label: t('geography:filters.inactive'),
-        count: activeRows.filter((r) => !r.isActive).length,
-      },
-    ];
-
-    if (currentLevel === 'countries' || currentLevel === 'regions') {
-      const zeroCount = activeRows.filter((r) =>
-        currentLevel === 'countries'
-          ? (r as CountryDto).activeCitiesCount === 0
-          : (r as RegionDto).activeCitiesCount === 0,
-      ).length;
-      base.push({
-        value: 'noActiveCities',
-        label: t('geography:filters.noActiveCities'),
-        count: zeroCount,
-      });
-    }
-    return base;
-  }, [activeRows, activeTab, currentLevel, suggestions, t]);
-
-  const syncVersion = versions[VERSION_KEY_FOR_LEVEL[currentLevel]];
-  const syncVersionLabel =
-    typeof syncVersion === 'number'
-      ? `${t('geography:syncLabel')}: v${syncVersion}`
-      : undefined;
-
-  const getRowName = (row: AnyGeographyRow) =>
-    isEn ? row.nameEn : row.nameAr;
-
-  const navigateHierarchyTo = async (
-    target: 'countries' | 'regions' | 'cities',
-  ) => {
-    setFilter('all');
-    setSearchQuery('');
-    setSelectedInspectorId(null);
-    if (target === 'countries') {
-      setSelectedCountry(null);
-      setSelectedRegion(null);
-      setSelectedCity(null);
-      return;
-    }
-    if (target === 'regions' && selectedCountry) {
-      setSelectedRegion(null);
-      setSelectedCity(null);
-      setLoading(true);
-      try {
-        setRegions(await geographyApi.listRegions(selectedCountry.countryId));
-      } catch (err) {
-        pushToast('error', mapApiErrorMessage(err));
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-    if (target === 'cities' && selectedRegion) {
-      setSelectedCity(null);
-      setLoading(true);
-      try {
-        setCities(await geographyApi.listCities(selectedRegion.regionId));
-      } catch (err) {
-        pushToast('error', mapApiErrorMessage(err));
-      } finally {
-        setLoading(false);
-      }
-    }
-  };
-
-  const handleDrillDown = async (row: AnyGeographyRow) => {
-    setFilter('all');
-    setSearchQuery('');
-    setSelectedInspectorId(null);
-    if (currentLevel === 'countries') {
-      const country = row as CountryDto;
-      setSelectedCountry(country);
-      setSelectedRegion(null);
-      setSelectedCity(null);
-      setLoading(true);
-      try {
-        setRegions(await geographyApi.listRegions(country.countryId));
-      } catch (err) {
-        pushToast('error', mapApiErrorMessage(err));
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-    if (currentLevel === 'regions') {
-      const region = row as RegionDto;
-      setSelectedRegion(region);
-      setSelectedCity(null);
-      setLoading(true);
-      try {
-        setCities(await geographyApi.listCities(region.regionId));
-      } catch (err) {
-        pushToast('error', mapApiErrorMessage(err));
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-    if (currentLevel === 'cities') {
-      const city = row as CityDto;
-      setSelectedCity(city);
-      setLoading(true);
-      try {
-        setDistricts(await geographyApi.listDistricts(city.cityId));
-      } catch (err) {
-        pushToast('error', mapApiErrorMessage(err));
-      } finally {
-        setLoading(false);
-      }
-    }
-  };
-
-  const applyTabChange = (next: GeographyTabKey) => {
-    setDrawerOpen(false);
-    setDrawerLevelOverride(null);
-    setEditingItem(null);
-    setPromotingSuggestion(null);
-    setDrawerDirty(false);
-    setDrawerServerError(null);
-    setFilter('all');
-    setSearchQuery('');
-    setActiveTab(next);
-  };
-
-  const handleTabClick = (next: GeographyTabKey) => {
-    if (next === activeTab) return;
-    if (drawerOpen && drawerDirty) {
-      setPendingTabSwitch(next);
-      return;
-    }
-    applyTabChange(next);
-  };
-
-  const handleRequestCloseDrawer = () => {
-    if (drawerDirty) {
-      setPendingCloseDrawer(true);
-      return;
-    }
-    setDrawerOpen(false);
-    setDrawerLevelOverride(null);
-    setEditingItem(null);
-    setPromotingSuggestion(null);
-    setDrawerServerError(null);
-  };
-
-  const handleOpenCreate = () => {
-    setDrawerLevelOverride(null);
-    setEditingItem(null);
-    setPromotingSuggestion(null);
-    setDrawerServerError(null);
-    setDrawerOpen(true);
-  };
-
-  const handleOpenEdit = (row: AnyGeographyRow) => {
-    setDrawerLevelOverride(null);
-    setEditingItem(row);
-    setPromotingSuggestion(null);
-    setDrawerServerError(null);
-    setDrawerOpen(true);
-  };
-
-  const handlePromoteSuggestion = (item: CustomLocationSuggestionDto) => {
-    setPromotingSuggestion(item);
-    setDrawerLevelOverride(
-      item.targetLevel === 'City' ? 'cities' : 'districts',
-    );
-    setEditingItem(null);
-    setDrawerServerError(null);
-    setDrawerOpen(true);
-  };
-
-  const handleArchiveSuggestion = async (item: CustomLocationSuggestionDto) => {
-    try {
-      await geographyApi.archiveSuggestion(item.suggestionId);
-      pushToast('success', t('geography:toasts.archived'));
-      await reloadCurrentScope();
-    } catch (err) {
-      pushToast('error', mapApiErrorMessage(err));
-    }
-  };
-
-  const handleRequestToggle = (row: AnyGeographyRow) => {
-    if (row.isActive) {
-      if (isGeographyRowProtected(currentLevel, row)) {
-        pushToast('error', t('geography:validation.protectedOtherLocked'));
-        return;
-      }
-      if (currentLevel === 'countries') {
-        const remainingActive = countries.filter(
-          (c) =>
-            c.countryId !== (row as CountryDto).countryId && c.isActive,
-        );
-        if (remainingActive.length === 0) {
-          pushToast('error', t('geography:validation.lastCountryProtected'));
-          return;
-        }
-      }
-      setConfirmToggleRow(row);
-      return;
-    }
-    void executeToggleActive(row);
-  };
-
-  const executeToggleActive = async (row: AnyGeographyRow) => {
-    const id = getGeographyRowId(currentLevel, row);
-    const nextActive = !row.isActive;
-    try {
-      await geographyApi.toggleActive(currentLevel, id, nextActive, row.xmin);
-      pushToast(
-        'success',
-        t(
-          nextActive
-            ? 'geography:toasts.toggledActive'
-            : 'geography:toasts.toggledInactive',
-          { name: getRowName(row) },
-        ),
-      );
-      setConfirmToggleRow(null);
-      await reloadCurrentScope();
-    } catch (err) {
-      setConfirmToggleRow(null);
-      pushToast('error', mapApiErrorMessage(err));
-    }
-  };
-
-  const handleReorderIds = async (orderedIds: string[]) => {
-    try {
-      await geographyApi.reorder(currentLevel, orderedIds);
-      pushToast('success', t('geography:toasts.reordered'));
-      await reloadCurrentScope();
-    } catch (err) {
-      pushToast('error', mapApiErrorMessage(err));
-    }
-  };
-
-  const handleSubmitDrawer = async (result: GeographySubmitPayload) => {
-    setSubmitting(true);
-    setDrawerServerError(null);
-    try {
-      const label = isEn ? result.payload.nameEn : result.payload.nameAr;
-      if (result.level === 'countries') {
-        if (editingItem) {
-          await geographyApi.updateCountry(
-            (editingItem as CountryDto).countryId,
-            result.payload,
-            editingItem.xmin,
-          );
-        } else {
-          await geographyApi.createCountry(result.payload);
-        }
-      } else if (result.level === 'regions') {
-        if (editingItem) {
-          await geographyApi.updateRegion(
-            (editingItem as RegionDto).regionId,
-            result.payload,
-            editingItem.xmin,
-          );
-        } else {
-          await geographyApi.createRegion(result.payload);
-        }
-      } else if (result.level === 'cities') {
-        if (editingItem) {
-          await geographyApi.updateCity(
-            (editingItem as CityDto).cityId,
-            result.payload,
-            editingItem.xmin,
-          );
-        } else {
-          await geographyApi.createCity(result.payload);
-        }
-      } else if (editingItem) {
-        await geographyApi.updateDistrict(
-          (editingItem as DistrictDto).districtId,
-          result.payload,
-          editingItem.xmin,
-        );
-      } else {
-        await geographyApi.createDistrict(result.payload);
-      }
-
-      if (promotingSuggestion) {
-        await geographyApi.archiveSuggestion(promotingSuggestion.suggestionId);
-        pushToast('success', t('geography:toasts.promoted', { name: label }));
-      } else {
-        pushToast(
-          'success',
-          t(editingItem ? 'geography:toasts.updated' : 'geography:toasts.created', {
-            name: label,
-          }),
-        );
-      }
-
-      setDrawerDirty(false);
-      setDrawerOpen(false);
-      setDrawerLevelOverride(null);
-      setEditingItem(null);
-      setPromotingSuggestion(null);
-      await reloadCurrentScope();
-    } catch (err) {
-      setDrawerServerError(mapApiErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const selectedInspectorCity: CityDto | null = useMemo(() => {
-    if (currentLevel !== 'cities') return null;
-    if (selectedInspectorId) {
-      return (
-        cities.find((c) => c.cityId === selectedInspectorId && !c.isOtherOption) ??
-        null
-      );
-    }
-    return cities.find((c) => !c.isOtherOption) ?? null;
-  }, [cities, currentLevel, selectedInspectorId]);
-
-  const selectedInspectorDistrict: DistrictDto | null = useMemo(() => {
-    if (currentLevel !== 'districts') return null;
-    if (selectedInspectorId) {
-      return (
-        districts.find(
-          (d) => d.districtId === selectedInspectorId && !d.isOtherOption,
-        ) ?? null
-      );
-    }
-    return districts.find((d) => !d.isOtherOption) ?? null;
-  }, [currentLevel, districts, selectedInspectorId]);
-
-  const handleSaveInspectorCoords = async ({
-    lat,
-    lng,
-    radiusKm,
-  }: {
-    lat: number;
-    lng: number;
-    radiusKm: number;
-  }) => {
-    setSavingInspector(true);
-    try {
-      if (currentLevel === 'cities' && selectedInspectorCity) {
-        await geographyApi.updateCity(
-          selectedInspectorCity.cityId,
-          {
-            regionId: selectedInspectorCity.regionId,
-            nameAr: selectedInspectorCity.nameAr,
-            nameEn: selectedInspectorCity.nameEn,
-            centerLatitude: String(lat),
-            centerLongitude: String(lng),
-            geofenceRadiusKm: String(radiusKm),
-            sortOrder: selectedInspectorCity.sortOrder,
-          },
-          selectedInspectorCity.xmin,
-        );
-      } else if (currentLevel === 'districts' && selectedInspectorDistrict) {
-        await geographyApi.updateDistrict(
-          selectedInspectorDistrict.districtId,
-          {
-            cityId: selectedInspectorDistrict.cityId,
-            nameAr: selectedInspectorDistrict.nameAr,
-            nameEn: selectedInspectorDistrict.nameEn,
-            centerLatitude: String(lat),
-            centerLongitude: String(lng),
-            geofenceRadiusKm: String(radiusKm),
-            sortOrder: selectedInspectorDistrict.sortOrder,
-          },
-          selectedInspectorDistrict.xmin,
-        );
-      }
-      pushToast('success', t('geography:toasts.coordsSaved'));
-      await reloadCurrentScope();
-    } catch (err) {
-      pushToast('error', mapApiErrorMessage(err));
-    } finally {
-      setSavingInspector(false);
-    }
-  };
-
-  const pendingSuggestions = suggestions.filter((s) => s.status === 'Pending');
-  const topRepeated =
-    pendingSuggestions.length > 0
-      ? [...pendingSuggestions].sort(
-          (a, b) => b.occurrenceCount - a.occurrenceCount,
-        )[0]
-      : null;
-
-  const totalActiveCountries = countries.filter((c) => c.isActive).length;
-  const totalRegions = countries.reduce((sum, c) => sum + c.regionsCount, 0);
-  const totalCities = countries.reduce(
-    (sum, c) => sum + c.activeCitiesCount,
-    0,
-  );
-
-  const isSplitPane =
-    activeTab === 'hierarchy' &&
-    (currentLevel === 'cities' || currentLevel === 'districts');
-
-  const hasActiveFilters = filter !== 'all' || searchQuery.trim() !== '';
-
-  const nextSortOrder =
-    activeRows.length === 0
-      ? 1
-      : Math.max(...activeRows.map((r) => r.sortOrder)) + 1;
-
-  const deactivateCascadeCount = confirmToggleRow
-    ? currentLevel === 'countries'
-      ? (confirmToggleRow as CountryDto).activeCitiesCount
-      : currentLevel === 'regions'
-        ? (confirmToggleRow as RegionDto).activeCitiesCount
-        : currentLevel === 'cities'
-          ? (confirmToggleRow as CityDto).districtsCount
-          : 0
-    : 0;
+  const activeScopeLabel =
+    [
+      activeScopeCountry ? geo.getRowName(activeScopeCountry) : null,
+      geo.directoryScope === 'admin-tree' && geo.selectedRegion
+        ? geo.getRowName(geo.selectedRegion)
+        : geo.drawerParentRegion
+          ? geo.getRowName(geo.drawerParentRegion)
+          : null,
+      geo.directoryScope === 'admin-tree' && geo.selectedCity
+        ? geo.getRowName(geo.selectedCity)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' • ') || t('geography:pageTitle');
 
   return (
     <AdminShell
-      breadcrumb={[t('geography:breadcrumbSection'), t('geography:pageTitle')]}
+      breadcrumb={[
+        t('geography:breadcrumbSection'),
+        t('common:nav.items.geography'),
+      ]}
       allowedRoles={['SuperAdmin', 'Admin']}
-      syncVersionLabel={syncVersionLabel}
+      syncVersionLabel={geo.syncVersionLabel}
     >
       <div className="space-y-5">
-        {/* Page Header + Primary CTA */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-[24px] font-bold tracking-tight text-ink sm:text-[26px]">
-            {t('geography:pageTitle')}
-          </h1>
+        {/* Compact Bordered Section Tabs + Primary CTA */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="sr-only">{t('common:nav.items.geography')}</h1>
 
-          {activeTab === 'hierarchy' ? (
+          <nav
+            role="tablist"
+            aria-label={t('common:nav.items.geography')}
+            className="inline-flex max-w-full flex-wrap items-center gap-1 overflow-hidden rounded-[12px] border border-line bg-surface px-1.5 shadow-2xs"
+          >
+            {(['hierarchy', 'readiness', 'promotions'] as GeographyTabKey[]).map(
+              (key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={geo.activeTab === key}
+                  onClick={() => geo.handleTabClick(key)}
+                  className={`min-h-[42px] cursor-pointer whitespace-nowrap border-b-2 px-2.5 py-2 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-3.5 sm:text-[14px] ${
+                    geo.activeTab === key
+                      ? 'border-primary text-primary-text'
+                      : 'border-transparent text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {t(`geography:tabs.${key}`)}
+                </button>
+              ),
+            )}
+          </nav>
+
+          {geo.activeTab === 'hierarchy' ? (
             <button
               type="button"
-              onClick={handleOpenCreate}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              onClick={geo.handleOpenCreate}
+              className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <AppIcon name="plus" size="sm" />
-              <span>{t(`geography:addButtons.${currentLevel}`)}</span>
+              <span>{t(`geography:addButtons.${geo.currentLevel}`)}</span>
             </button>
           ) : (
             <button
               type="button"
-              onClick={() => void reloadCurrentScope()}
+              onClick={() => void geo.reloadCurrentScope()}
               className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[14px] font-bold text-ink transition-colors hover:border-primary hover:text-primary-text"
             >
               <AppIcon name="refresh" size="sm" />
@@ -762,377 +179,310 @@ export function GeographyCatalogPage() {
           )}
         </div>
 
-        {/* 2 Underline Tabs (Flush Start-Aligned) */}
-        <div className="border-b border-line-subtle">
-          <nav
-            role="tablist"
-            aria-label={t('geography:pageTitle')}
-            className="-mb-px flex flex-wrap gap-6"
-          >
-            {(['hierarchy', 'promotions'] as GeographyTabKey[]).map((key) => {
-              const isSelected = activeTab === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => handleTabClick(key)}
-                  className={`min-h-[44px] cursor-pointer border-b-2 px-1 py-2.5 text-[14.5px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                    isSelected
-                      ? 'border-primary text-primary-text'
-                      : 'border-transparent text-ink-muted hover:border-line hover:text-ink'
-                  }`}
-                >
-                  {t(`geography:tabs.${key}`)}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Interactive Drilldown Breadcrumb when inside Regions / Cities / Districts */}
-        {activeTab === 'hierarchy' && currentLevel !== 'countries' && (
-          <nav
-            aria-label={t('common:shell.breadcrumbAriaLabel')}
-            className="flex flex-wrap items-center gap-2 rounded-[12px] border border-line-subtle bg-surface px-4 py-2.5 text-[13.5px]"
-          >
-            <button
-              type="button"
-              onClick={() => void navigateHierarchyTo('countries')}
-              className="cursor-pointer font-semibold text-primary-text hover:underline"
-            >
-              {t('geography:rootBreadcrumb')}
-            </button>
-
-            {selectedCountry && (
-              <>
-                <AppIcon
-                  name="chevronRight"
-                  size="xs"
-                  flipInRtl
-                  className="text-ink-faint"
-                />
-                {selectedRegion ? (
-                  <button
-                    type="button"
-                    onClick={() => void navigateHierarchyTo('regions')}
-                    className="cursor-pointer font-semibold text-primary-text hover:underline"
-                  >
-                    {getRowName(selectedCountry)}
-                  </button>
-                ) : (
-                  <span className="font-bold text-ink">
-                    {getRowName(selectedCountry)}
-                  </span>
-                )}
-              </>
-            )}
-
-            {selectedRegion && (
-              <>
-                <AppIcon
-                  name="chevronRight"
-                  size="xs"
-                  flipInRtl
-                  className="text-ink-faint"
-                />
-                {selectedCity ? (
-                  <button
-                    type="button"
-                    onClick={() => void navigateHierarchyTo('cities')}
-                    className="cursor-pointer font-semibold text-primary-text hover:underline"
-                  >
-                    {getRowName(selectedRegion)}
-                  </button>
-                ) : (
-                  <span className="font-bold text-ink">
-                    {getRowName(selectedRegion)}
-                  </span>
-                )}
-              </>
-            )}
-
-            {selectedCity && (
-              <>
-                <AppIcon
-                  name="chevronRight"
-                  size="xs"
-                  flipInRtl
-                  className="text-ink-faint"
-                />
-                <span className="font-bold text-ink">
-                  {getRowName(selectedCity)}
-                </span>
-              </>
-            )}
-          </nav>
+        {geo.activeTab === 'hierarchy' && (
+          <GeographyDirectoryBar
+            scope={geo.directoryScope}
+            countries={geo.countries}
+            selectedCountryId={geo.effectiveDirectoryCountryId}
+            regions={geo.countryRegions}
+            selectedRegionFilterId={geo.directoryRegionFilterId}
+            onChangeScope={geo.handleChangeDirectoryScope}
+            onChangeCountryId={geo.handleChangeDirectoryCountryId}
+            onChangeRegionFilterId={geo.setDirectoryRegionFilterId}
+          />
         )}
 
-        {/* 4 Interactive KPI Summary Cards */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {activeTab === 'hierarchy' ? (
-            <>
-              <KpiCard
-                label={t('geography:kpi.activeCountries')}
-                value={totalActiveCountries}
-                subtitle={t('geography:kpi.activeCountriesSub')}
-                icon="mapPin"
-                tone="indigo"
-                loading={loading}
-                onClick={() => void navigateHierarchyTo('countries')}
-              />
-              <KpiCard
-                label={t('geography:kpi.regionsCount')}
-                value={selectedCountry ? regions.length : totalRegions}
-                subtitle={t('geography:kpi.regionsCountSub')}
-                icon="layers"
-                loading={loading}
-              />
-              <KpiCard
-                label={t('geography:kpi.citiesCount')}
-                value={selectedRegion ? cities.length : totalCities}
-                subtitle={t('geography:kpi.citiesCountSub')}
-                icon="check"
-                tone="emerald"
-                loading={loading}
-              />
-              <KpiCard
-                label={t('geography:kpi.pendingPromotions')}
-                value={pendingSuggestions.length}
-                subtitle={t('geography:kpi.pendingPromotionsSub')}
-                icon="alertTriangle"
-                tone="amber"
-                loading={loading}
-                onClick={() => handleTabClick('promotions')}
-              />
-            </>
-          ) : (
-            <>
-              <KpiCard
-                label={t('geography:kpi.pendingPromotions')}
-                value={pendingSuggestions.length}
-                subtitle={t('geography:kpi.pendingPromotionsSub')}
-                icon="alertTriangle"
-                tone="amber"
-                loading={loading}
-              />
-              <KpiCard
-                label={t('geography:kpi.promotionsTopRepeated')}
-                value={topRepeated ? topRepeated.occurrenceCount : 0}
-                subtitle={topRepeated ? topRepeated.enteredName : undefined}
-                icon="mapPin"
-                tone="indigo"
-                loading={loading}
-              />
-              <KpiCard
-                label={t('geography:kpi.promotionsPromoted')}
-                value={
-                  suggestions.filter((s) => s.status === 'Promoted').length
-                }
-                icon="check"
-                tone="emerald"
-                loading={loading}
-              />
-              <KpiCard
-                label={t('geography:kpi.promotionsArchived')}
-                value={
-                  suggestions.filter((s) => s.status === 'Archived').length
-                }
-                icon="packageBox"
-                loading={loading}
-              />
-            </>
-          )}
-        </section>
-
-        {/* Filter Chips + Search Bar */}
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <FilterChips
-            options={filterOptions}
-            value={filter}
-            onChange={setFilter}
-            ariaLabel={t('geography:filters.ariaLabel')}
-          />
-
-          <div className="relative w-full sm:w-72">
-            <AppIcon
-              name="search"
-              size="sm"
-              className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-ink-faint"
-            />
-            <input
-              id="geo-search-input"
-              name="geoSearch"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('geography:filters.searchPlaceholder')}
-              className="min-h-[42px] w-full rounded-[12px] border border-line bg-surface ps-10 pe-3.5 text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-faint focus:border-primary focus:ring-2 focus:ring-primary/15"
-            />
-          </div>
-        </div>
-
-        {/* Main Content: Full-Width Table OR Split-Pane with Map Geofence Inspector */}
-        {activeTab === 'promotions' ? (
-          <CustomLocationSuggestionsTable
-            rows={filteredSuggestions}
-            loading={loading}
-            hasActiveFilters={hasActiveFilters}
-            onPromote={handlePromoteSuggestion}
-            onArchive={(item) => void handleArchiveSuggestion(item)}
-            onResetFilters={() => {
-              setFilter('all');
-              setSearchQuery('');
+        {geo.activeTab === 'hierarchy' &&
+          geo.directoryScope === 'admin-tree' &&
+          geo.currentLevel !== 'countries' && (
+          <GeographyBreadcrumbBar
+            selectedCountry={geo.selectedCountry}
+            selectedParentL1Region={geo.selectedParentL1Region}
+            selectedRegion={geo.selectedRegion}
+            selectedCity={geo.selectedCity}
+            regionChildScope={geo.regionChildScope}
+            getName={geo.getRowName}
+            onNavigate={(target) => void geo.navigateHierarchyTo(target)}
+            onChangeRegionScope={(scope) => {
+              geo.setRegionChildScope(scope);
             }}
           />
-        ) : isSplitPane ? (
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-            <div className="xl:col-span-7">
-              <GeographyHierarchyTable
-                level={currentLevel}
-                rows={filteredHierarchyRows}
-                totalCount={activeRows.length}
-                selectedId={
-                  currentLevel === 'cities'
-                    ? (selectedInspectorCity?.cityId ?? null)
-                    : (selectedInspectorDistrict?.districtId ?? null)
-                }
-                loading={loading}
-                apiUnavailable={apiUnavailable}
-                hasActiveFilters={hasActiveFilters}
-                canDragReorder={!hasActiveFilters}
-                onSelectRow={(row) =>
-                  setSelectedInspectorId(getGeographyRowId(currentLevel, row))
-                }
-                onDrillDown={(row) => void handleDrillDown(row)}
-                onEdit={handleOpenEdit}
-                onRequestToggle={handleRequestToggle}
-                onReorderIds={(ids) => void handleReorderIds(ids)}
-                onAddNew={handleOpenCreate}
-                onResetFilters={() => {
-                  setFilter('all');
-                  setSearchQuery('');
-                }}
-                onRetryFetch={() => void reloadCurrentScope()}
-              />
-            </div>
+        )}
 
-            <div className="xl:col-span-5">
-              <GeofenceInspectorCard
-                level={currentLevel as 'cities' | 'districts'}
-                selectedCity={selectedInspectorCity}
-                selectedDistrict={selectedInspectorDistrict}
-                parentCity={selectedCity}
-                saving={savingInspector}
-                onSaveCoords={handleSaveInspectorCoords}
+        <GeographyKpiRow
+          activeTab={geo.activeTab}
+          directoryScope={geo.directoryScope}
+          coverageSummary={geo.coverageSummary}
+          selectedCountry={geo.activeTab === 'hierarchy' ? activeScopeCountry : null}
+          selectedParentL1Region={
+            geo.activeTab === 'hierarchy' && geo.directoryScope === 'admin-tree'
+              ? geo.selectedParentL1Region
+              : null
+          }
+          selectedRegion={
+            geo.activeTab === 'hierarchy' && geo.directoryScope === 'admin-tree'
+              ? geo.selectedRegion
+              : null
+          }
+          selectedCity={
+            geo.activeTab === 'hierarchy' && geo.directoryScope === 'admin-tree'
+              ? geo.selectedCity
+              : null
+          }
+          loading={geo.loading}
+          totalActiveCountries={geo.totalActiveCountries}
+          regionsCount={
+            geo.activeTab === 'hierarchy' && geo.directoryScope !== 'admin-tree'
+              ? geo.countryRegions.length
+              : geo.activeTab === 'hierarchy' && geo.selectedCountry
+                ? (geo.selectedRegion ? geo.selectedRegion.subRegionsCount : geo.regions.length)
+                : geo.totalRegions
+          }
+          citiesCount={geo.totalCities}
+          inScopeCitiesCount={visibleCities.filter((c) => !c.isOtherOption).length}
+          inScopeHubsCount={visibleHubs.length}
+          districtsCount={geo.districts.filter((d) => !d.isOtherOption).length}
+          suggestions={geo.suggestions}
+          onResetToCountries={() => {
+            geo.handleChangeDirectoryScope('admin-tree');
+            geo.applyTabChange('hierarchy');
+            void geo.navigateHierarchyTo('countries');
+          }}
+          onOpenPromotions={() => geo.handleTabClick('promotions')}
+          onInspectFirstNeedsReview={(cid) => geo.openCountryCitiesScope(cid, 'needsReview')}
+        />
+
+        {geo.activeTab !== 'readiness' && (
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <FilterChips
+              options={geo.filterOptions}
+              value={geo.filter}
+              onChange={geo.setFilter}
+              ariaLabel={t('geography:filters.ariaLabel')}
+            />
+
+            <div className="relative w-full sm:w-72">
+              <AppIcon
+                name="search"
+                size="sm"
+                className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-ink-faint"
+              />
+              <input
+                id="geo-search-input"
+                name="geoSearch"
+                type="search"
+                data-shortcut-search="true"
+                value={geo.searchQuery}
+                onChange={(e) => geo.setSearchQuery(e.target.value)}
+                placeholder={t(
+                  `geography:filters.searchByLevel.${geo.activeTab === 'promotions' ? 'promotions' : geo.currentLevel}`,
+                )}
+                className="min-h-[42px] w-full rounded-[12px] border border-line bg-surface ps-10 pe-3.5 text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-faint focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
           </div>
+        )}
+
+        {geo.activeTab === 'readiness' ? (
+          <GeographyReadinessPanel
+            summary={geo.coverageSummary}
+            countries={geo.countries}
+            loading={geo.loading}
+            onRefresh={geo.reloadCurrentScope}
+            onOpenMapsCenter={() => navigate('/governance/geography-tools')}
+            onInspectNeedsReview={(cid) => geo.openCountryCitiesScope(cid, 'needsReview')}
+            onActivateCountryMarket={(cid) => geo.openCountryCitiesScope(cid, 'all')}
+            onOpenCountryDirectory={(cid) => void geo.openCountryAdminTree(cid)}
+          />
+        ) : geo.activeTab === 'promotions' ? (
+          <CustomLocationSuggestionsTable
+            rows={geo.filteredSuggestions}
+            countriesById={geo.countriesById}
+            regionsById={geo.regionsById}
+            citiesById={geo.citiesById}
+            loading={geo.loading}
+            hasActiveFilters={geo.hasActiveFilters}
+            onPromote={(item) => void geo.handlePromoteSuggestion(item)}
+            onMerge={(item) => geo.setResolutionModal({ mode: 'merge', suggestion: item })}
+            onArchive={(item) =>
+              geo.setResolutionModal({ mode: 'archive', suggestion: item })
+            }
+            onResetFilters={() => {
+              geo.setFilter('all');
+              geo.setSearchQuery('');
+            }}
+          />
         ) : (
           <GeographyHierarchyTable
-            level={currentLevel}
-            rows={filteredHierarchyRows}
-            totalCount={activeRows.length}
-            selectedId={null}
-            loading={loading}
-            apiUnavailable={apiUnavailable}
-            hasActiveFilters={hasActiveFilters}
-            canDragReorder={!hasActiveFilters}
-            onSelectRow={() => undefined}
-            onDrillDown={(row) => void handleDrillDown(row)}
-            onEdit={handleOpenEdit}
-            onRequestToggle={handleRequestToggle}
-            onReorderIds={(ids) => void handleReorderIds(ids)}
-            onAddNew={handleOpenCreate}
+            level={geo.currentLevel}
+            rows={geo.filteredHierarchyRows}
+            totalCount={geo.activeRows.length}
+            selectedCountry={activeScopeCountry}
+            selectedParentL1Region={
+              geo.directoryScope === 'admin-tree' ? geo.selectedParentL1Region : null
+            }
+            regionsById={geo.regionsById}
+            citiesById={geo.citiesById}
+            showParentRegionColumn={geo.directoryScope !== 'admin-tree'}
+            loading={geo.loading}
+            apiUnavailable={geo.apiUnavailable}
+            hasActiveFilters={geo.hasActiveFilters}
+            canDragReorder={!geo.hasActiveFilters && geo.directoryScope === 'admin-tree'}
+            onOpenMapOverview={
+              canOpenOverview ? () => setMapPreviewState({ mode: 'all' }) : undefined
+            }
+            onViewOnMap={(row) => setMapPreviewState({ mode: 'single', row })}
+            onDrillDown={(row) => void geo.handleDrillDown(row)}
+            onOpenSubRegions={(reg) => void geo.handleOpenSubRegions(reg)}
+            onEdit={geo.handleOpenEdit}
+            onRequestToggle={geo.handleRequestToggle}
+            onReorderIds={(ids) => void geo.handleReorderIds(ids)}
+            onAddNew={geo.handleOpenCreate}
             onResetFilters={() => {
-              setFilter('all');
-              setSearchQuery('');
+              geo.setFilter('all');
+              geo.setSearchQuery('');
             }}
-            onRetryFetch={() => void reloadCurrentScope()}
+            onRetryFetch={() => void geo.reloadCurrentScope()}
           />
         )}
       </div>
 
-      {/* Create / Edit / Promote Drawer */}
-      <GeographyFormDrawer
-        open={drawerOpen}
-        level={effectiveDrawerLevel}
-        editingItem={editingItem}
-        parentCountryId={
-          promotingSuggestion?.countryId ?? selectedCountry?.countryId ?? null
-        }
-        parentRegionId={
-          promotingSuggestion?.regionId ?? selectedRegion?.regionId ?? null
-        }
-        parentCity={selectedCity}
-        prefillName={promotingSuggestion?.enteredName ?? null}
-        nextSortOrder={nextSortOrder}
-        submitting={submitting}
-        serverError={drawerServerError}
-        onDirtyChange={setDrawerDirty}
-        onClose={handleRequestCloseDrawer}
-        onSubmit={handleSubmitDrawer}
+      <RegionMapOverviewModal
+        open={mapPreviewState !== null}
+        mode={mapPreviewState?.mode ?? 'all'}
+        level={geo.currentLevel}
+        scopeLabel={activeScopeLabel}
+        countryId={activeScopeCountry?.countryId}
+        regionId={geo.drawerParentRegionId ?? undefined}
+        countryIso2={activeScopeCountry?.isoAlpha2}
+        selectedRow={mapPreviewState?.mode === 'single' ? mapPreviewState.row : null}
+        parentCityFallback={geo.selectedCity}
+        allBoundaryTargets={boundaryOverviewTargets}
+        items={overviewItems}
+        onClose={() => setMapPreviewState(null)}
+        onEditCurrentRow={geo.handleOpenEdit}
+        onSelectItemToEdit={(id) => {
+          const targetRow =
+            geo.currentLevel === 'countries'
+              ? geo.countries.find((c) => c.countryId === id)
+              : geo.currentLevel === 'regions'
+                ? geo.regions.find((r) => r.regionId === id)
+                : geo.currentLevel === 'cities'
+                  ? visibleCities.find((c) => c.cityId === id)
+                  : geo.currentLevel === 'logistics-hubs'
+                    ? visibleHubs.find((h) => h.hubId === id)
+                    : geo.districts.find((d) => d.districtId === id);
+          if (targetRow) {
+            if (geo.currentLevel === 'countries' || geo.currentLevel === 'regions') {
+              void geo.handleDrillDown(targetRow);
+            } else {
+              geo.handleOpenEdit(targetRow);
+            }
+          }
+        }}
       />
 
-      {/* Deactivation Confirmation Dialog */}
+      <GeographyFormDrawer
+        open={geo.drawerOpen}
+        level={geo.effectiveDrawerLevel}
+        editingItem={geo.editingItem}
+        parentCountry={geo.drawerParentCountry}
+        parentCountryId={geo.drawerCountryId}
+        parentRegion={geo.drawerParentRegion}
+        parentRegionId={geo.drawerParentRegionId}
+        parentL1Region={
+          geo.directoryScope === 'admin-tree' ? geo.selectedParentL1Region : null
+        }
+        parentCity={geo.drawerParentCity}
+        availableCitiesInRegion={
+          geo.promotingSuggestion
+            ? Object.values(geo.cachedCitiesById).filter(
+                (c) => c.regionId === geo.promotingSuggestion?.parentRegionId,
+              )
+            : visibleCities
+        }
+        countryRegions={geo.countryRegions}
+        countryCities={geo.countryCities}
+        countryHubs={geo.countryHubs}
+        prefillName={geo.promotingSuggestion?.enteredName ?? null}
+        prefillLat={geo.promotingSuggestion?.sampleLatitude ?? null}
+        prefillLng={geo.promotingSuggestion?.sampleLongitude ?? null}
+        nextSortOrder={geo.nextSortOrder}
+        submitting={geo.submitting}
+        serverError={geo.drawerServerError}
+        onDirtyChange={geo.setDrawerDirty}
+        onClose={geo.handleRequestCloseDrawer}
+        onSubmit={geo.handleSubmitDrawer}
+      />
+
+      <SuggestionResolutionModal
+        mode={geo.resolutionModal?.mode ?? null}
+        suggestion={geo.resolutionModal?.suggestion ?? null}
+        onClose={() => geo.setResolutionModal(null)}
+        onResolved={async (kind) => {
+          geo.setResolutionModal(null);
+          geo.pushToast(
+            'success',
+            t(
+              kind === 'merge'
+                ? 'geography:toasts.merged'
+                : 'geography:toasts.archived',
+            ),
+          );
+          await geo.reloadCurrentScope();
+        }}
+        mapError={geo.translateError}
+      />
+
       <ConfirmDialog
-        open={confirmToggleRow !== null}
+        open={geo.confirmToggleRow !== null}
         tone="warning"
         title={t('geography:confirm.deactivateTitle')}
         description={
-          deactivateCascadeCount > 0
+          geo.deactivateCascadeCount > 0
             ? t('geography:confirm.deactivateCascade', {
-                name: confirmToggleRow ? getRowName(confirmToggleRow) : '',
-                count: deactivateCascadeCount,
+                name: geo.confirmToggleRow ? geo.getRowName(geo.confirmToggleRow) : '',
+                count: geo.deactivateCascadeCount,
               })
             : t('geography:confirm.deactivateGeneric', {
-                name: confirmToggleRow ? getRowName(confirmToggleRow) : '',
+                name: geo.confirmToggleRow ? geo.getRowName(geo.confirmToggleRow) : '',
               })
         }
         confirmLabel={t('common:actions.deactivate')}
         cancelLabel={t('common:actions.cancel')}
-        onCancel={() => setConfirmToggleRow(null)}
+        onCancel={() => geo.setConfirmToggleRow(null)}
         onConfirm={() => {
-          if (confirmToggleRow) void executeToggleActive(confirmToggleRow);
+          if (geo.confirmToggleRow) void geo.executeToggleActive(geo.confirmToggleRow);
         }}
       />
 
-      {/* Unsaved Changes Confirmation Dialog */}
       <ConfirmDialog
-        open={pendingTabSwitch !== null || pendingCloseDrawer}
+        open={geo.pendingTabSwitch !== null || geo.pendingCloseDrawer}
         tone="warning"
         title={t('geography:confirm.unsavedTitle')}
         description={t('geography:confirm.unsavedDescription')}
         confirmLabel={t('common:actions.discard')}
         cancelLabel={t('common:actions.keepEditing')}
         onCancel={() => {
-          setPendingTabSwitch(null);
-          setPendingCloseDrawer(false);
+          geo.setPendingTabSwitch(null);
+          geo.setPendingCloseDrawer(false);
         }}
         onConfirm={() => {
-          if (pendingTabSwitch) {
-            const target = pendingTabSwitch;
-            setPendingTabSwitch(null);
-            applyTabChange(target);
+          if (geo.pendingTabSwitch) {
+            const target = geo.pendingTabSwitch;
+            geo.setPendingTabSwitch(null);
+            geo.applyTabChange(target);
             return;
           }
-          setPendingCloseDrawer(false);
-          setDrawerDirty(false);
-          setDrawerOpen(false);
-          setDrawerLevelOverride(null);
-          setEditingItem(null);
-          setPromotingSuggestion(null);
-          setDrawerServerError(null);
+          geo.setPendingCloseDrawer(false);
+          geo.closeDrawerReset();
         }}
       />
 
       <ToastBanner
-        toasts={toasts}
+        toasts={geo.toasts}
         dismissAriaLabel={t('common:actions.close')}
-        onDismiss={(id) =>
-          setToasts((prev) => prev.filter((item) => item.id !== id))
-        }
+        onDismiss={geo.dismissToast}
       />
     </AdminShell>
   );

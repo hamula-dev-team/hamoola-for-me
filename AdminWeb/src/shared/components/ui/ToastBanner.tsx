@@ -35,7 +35,7 @@ export function ToastBanner({
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-5 end-5 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+      className="fixed inset-x-4 bottom-5 z-50 flex flex-col gap-2 sm:inset-x-auto sm:end-5 sm:w-full sm:max-w-sm"
     >
       {toasts.map((toast) => (
         <div

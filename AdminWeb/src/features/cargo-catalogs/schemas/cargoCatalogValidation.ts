@@ -12,7 +12,6 @@ export type CatalogFormField =
   | 'symbolEn'
   | 'conversionFactorToBase'
   | 'iconKey'
-  | 'mediaUrl'
   | 'sortOrder';
 
 export interface SequentialValidationError {
@@ -21,17 +20,6 @@ export interface SequentialValidationError {
 }
 
 const CODE_REGEX = /^[A-Z0-9_]+$/;
-
-function isValidHttpUrlOrEmpty(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) return true;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 function validateCommonCodeAndNames(
   code: string,
@@ -79,9 +67,6 @@ export function validateCargoCategorySequential(
 
   if (!input.iconKey.trim()) {
     return { field: 'iconKey', messageKey: 'validation.iconRequired' };
-  }
-  if (!isValidHttpUrlOrEmpty(input.mediaUrl)) {
-    return { field: 'mediaUrl', messageKey: 'validation.mediaUrlInvalid' };
   }
   return validateSortOrder(input.sortOrder);
 }
@@ -131,9 +116,6 @@ export function validatePackagingOrDocumentSequential(
 
   if (options.requireIcon && !input.iconKey.trim()) {
     return { field: 'iconKey', messageKey: 'validation.iconRequired' };
-  }
-  if (options.requireIcon && !isValidHttpUrlOrEmpty(input.mediaUrl)) {
-    return { field: 'mediaUrl', messageKey: 'validation.mediaUrlInvalid' };
   }
   return validateSortOrder(input.sortOrder);
 }

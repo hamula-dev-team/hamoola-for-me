@@ -1,45 +1,51 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useSaveShortcut } from '../../../shared/keyboard/usePortalShortcuts.ts';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
-import { FormFieldShell } from '../../cargo-catalogs/components/FormFieldShell.tsx';
+import { geographyApi } from '../api/geographyApi.ts';
+import { resolveCountryAdminLabelDefaults } from '../data/adminHierarchyPresets.ts';
+import type { WorldCountryEntry } from '../services/boundaryLookupService.ts';
+import type { GeocodingCandidate } from '../services/geocodingService.ts';
+import { haversineDistanceKm, isValidLatLng } from '../services/geolocationService.ts';
+import { type GeoValidationError, type GeographyFormField } from '../schemas/geographyValidation.ts';
+import type { GeographySubmitPayload } from '../services/geographyMutationService.ts';
 import {
-  type GeoValidationError,
-  type GeographyFormField,
-  validateCitySequential,
-  validateCountrySequential,
-  validateDistrictSequential,
-  validateRegionSequential,
-} from '../schemas/geographyValidation.ts';
-import {
-  type AnyGeographyRow,
-  type CityDto,
-  type CityFormInput,
-  type CountryDto,
-  type CountryFormInput,
-  type DistrictDto,
-  type DistrictFormInput,
-  type GeographyLevel,
-  type RegionDto,
-  type RegionFormInput,
-  getGeographyRowId,
-  isGeographyRowProtected,
+  type AnyGeographyRow, type CityDto, type CountryDto, type GeographyLevel,
+  type LogisticsHubDto, type RegionDto, type SpatialValidatePreviewResponse,
+  getGeographyRowId, isGeographyRowProtected,
 } from '../types/geography.types.ts';
+import { normalizeSearchText } from '../utils/arabicTextUtils.ts';
+import { parsePolygonPreview } from '../utils/geoJsonUtils.ts';
+import { type UnifiedGeoFieldsState, buildInitialGeoFields, buildValidatedGeoPayload } from '../utils/geographyFormModel.ts';
+import { GeographyAdvancedCoordStrip } from './GeographyAdvancedCoordStrip.tsx';
+import {
+  GeographyCountryAdminLabels, GeographyCountryIdentityFields, GeographyCountryPreviewCard,
+} from './GeographyCountryFields.tsx';
+import { GeographyLocationMetaSection } from './GeographyLocationMetaSection.tsx';
+import { GeographyMapPickerSection } from './GeographyMapPickerSection.tsx';
+import { GeographyRegionMapPanel } from './GeographyRegionMapPanel.tsx';
 
-export type GeographySubmitPayload =
-  | { level: 'countries'; payload: CountryFormInput }
-  | { level: 'regions'; payload: RegionFormInput }
-  | { level: 'cities'; payload: CityFormInput }
-  | { level: 'districts'; payload: DistrictFormInput };
+export type { GeographySubmitPayload } from '../services/geographyMutationService.ts';
 
 export interface GeographyFormDrawerProps {
   open: boolean;
   level: GeographyLevel;
   editingItem: AnyGeographyRow | null;
+  parentCountry: CountryDto | null;
   parentCountryId: string | null;
+  parentRegion?: RegionDto | null;
   parentRegionId: string | null;
+  parentL1Region?: RegionDto | null;
   parentCity: CityDto | null;
+  availableCitiesInRegion?: CityDto[];
+  countryRegions?: RegionDto[];
+  countryCities?: CityDto[];
+  countryHubs?: LogisticsHubDto[];
   prefillName: string | null;
+  prefillLat?: number | null;
+  prefillLng?: number | null;
   nextSortOrder: number;
   submitting: boolean;
   serverError: string | null;
@@ -48,577 +54,397 @@ export interface GeographyFormDrawerProps {
   onSubmit: (result: GeographySubmitPayload) => Promise<void>;
 }
 
+const ZERO_GUID = '00000000-0000-0000-0000-000000000000';
+const TITLE_KEY_MAP: Record<GeographyLevel, { create: string; edit: string }> = {
+  countries: { create: 'geography:drawer.createCountry', edit: 'geography:drawer.editCountry' },
+  regions: { create: 'geography:drawer.createRegion', edit: 'geography:drawer.editRegion' },
+  cities: { create: 'geography:drawer.createCity', edit: 'geography:drawer.editCity' },
+  districts: { create: 'geography:drawer.createDistrict', edit: 'geography:drawer.editDistrict' },
+  'logistics-hubs': { create: 'geography:drawer.createHub', edit: 'geography:drawer.editHub' },
+};
+
 /**
- * Key-mounted End-side Slide-over Drawer handling Create/Edit uniformly across
- * Countries, Regions, Cities, and Districts (including Custom Suggestion promotion).
+ * Adaptive Geography Create/Edit CenteredModal / SlideOverDrawer with country-wide search,
+ * automatic PostGIS region/district resolution, duplicate warnings, and clean progressive disclosure.
  */
-export function GeographyFormDrawer({
-  open,
-  level,
-  editingItem,
-  parentCountryId,
-  parentRegionId,
-  parentCity,
-  prefillName,
-  nextSortOrder,
-  submitting,
-  serverError,
-  onDirtyChange,
-  onClose,
-  onSubmit,
-}: GeographyFormDrawerProps) {
+export function GeographyFormDrawer(props: GeographyFormDrawerProps) {
+  const { open, level, editingItem, parentCountry, parentRegion, parentL1Region, parentCity, submitting, onClose, prefillName, prefillLat, prefillLng, nextSortOrder } = props;
   const { t, i18n } = useTranslation(['geography', 'common']);
   const isCreate = editingItem === null;
   const isEn = i18n.language.startsWith('en');
+  const displayName = editingItem ? (isEn ? editingItem.nameEn : editingItem.nameAr) : '';
+  const isProtectedOther = editingItem ? isGeographyRowProtected(level, editingItem) : false;
 
-  const displayName = editingItem
-    ? isEn
-      ? editingItem.nameEn
-      : editingItem.nameAr
-    : '';
+  const title = isCreate ? t(TITLE_KEY_MAP[level].create) : t(TITLE_KEY_MAP[level].edit, { name: displayName });
 
-  const titleKeyMap: Record<GeographyLevel, { create: string; edit: string }> =
-    {
-      countries: {
-        create: 'geography:drawer.createCountry',
-        edit: 'geography:drawer.editCountry',
-      },
-      regions: {
-        create: 'geography:drawer.createRegion',
-        edit: 'geography:drawer.editRegion',
-      },
-      cities: {
-        create: 'geography:drawer.createCity',
-        edit: 'geography:drawer.editCity',
-      },
-      districts: {
-        create: 'geography:drawer.createDistrict',
-        edit: 'geography:drawer.editDistrict',
-      },
-    };
-
-  const title = isCreate
-    ? t(titleKeyMap[level].create)
-    : t(titleKeyMap[level].edit, { name: displayName });
+  useSaveShortcut(open && !submitting && !isProtectedOther, () => {
+    const formEl = document.getElementById('geography-entity-form') as HTMLFormElement | null;
+    formEl?.requestSubmit();
+  });
+  const scopeParts = [
+    parentCountry ? (isEn ? parentCountry.nameEn : parentCountry.nameAr) : null,
+    parentL1Region ? (isEn ? parentL1Region.nameEn : parentL1Region.nameAr) : null,
+    parentRegion ? (isEn ? parentRegion.nameEn : parentRegion.nameAr) : null,
+    level === 'districts' && parentCity ? (isEn ? parentCity.nameEn : parentCity.nameAr) : null,
+  ].filter((part): part is string => Boolean(part));
 
   const formKey = editingItem
     ? getGeographyRowId(level, editingItem)
-    : `create-${level}-${prefillName ?? ''}-${nextSortOrder}`;
+    : `create-${level}-${prefillName ?? ''}-${prefillLat ?? ''}-${prefillLng ?? ''}-${nextSortOrder}`;
+
+  const footerContent = (
+    <div className="flex items-center justify-end gap-2.5">
+      <button type="button" disabled={submitting} onClick={onClose}
+        className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:border-ink-faint disabled:opacity-60">
+        {t('common:actions.cancel')}
+      </button>
+      <button type="submit" form="geography-entity-form" disabled={submitting}
+        className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[12px] bg-primary px-5 text-[14px] font-bold text-on-accent transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60">
+        {isCreate ? t('common:actions.create') : t('common:actions.save')}
+      </button>
+    </div>
+  );
+
+  if (!isProtectedOther) {
+    return (
+      <CenteredModal open={open} title={title} subtitle={scopeParts.join(' • ') || undefined} closeAriaLabel={t('geography:drawer.closeAria')} size="xl" onClose={onClose} footer={footerContent}>
+        {open && <GeographyFormBody key={formKey} {...props} />}
+      </CenteredModal>
+    );
+  }
 
   return (
-    <SlideOverDrawer
-      open={open}
-      title={title}
-      closeAriaLabel={t('geography:drawer.closeAria')}
-      onClose={onClose}
-      footer={
-        <div className="flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={onClose}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:border-ink-faint disabled:opacity-60"
-          >
-            {t('common:actions.cancel')}
-          </button>
-          <button
-            type="submit"
-            form="geography-entity-form"
-            disabled={submitting}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] bg-primary px-5 text-[14px] font-bold text-on-accent transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isCreate ? t('common:actions.create') : t('common:actions.save')}
-          </button>
-        </div>
-      }
-    >
-      {open && (
-        <GeographyFormBody
-          key={formKey}
-          level={level}
-          editingItem={editingItem}
-          parentCountryId={parentCountryId}
-          parentRegionId={parentRegionId}
-          parentCity={parentCity}
-          prefillName={prefillName}
-          nextSortOrder={nextSortOrder}
-          serverError={serverError}
-          onDirtyChange={onDirtyChange}
-          onSubmit={onSubmit}
-        />
-      )}
+    <SlideOverDrawer open={open} title={title} subtitle={scopeParts.join(' • ') || undefined} closeAriaLabel={t('geography:drawer.closeAria')} onClose={onClose} footer={footerContent}>
+      {open && <GeographyFormBody key={formKey} {...props} />}
     </SlideOverDrawer>
   );
 }
 
-interface UnifiedGeoFieldsState {
-  isoAlpha2: string;
-  isoAlpha3: string;
-  dialCode: string;
-  nameAr: string;
-  nameEn: string;
-  centerLatitude: string;
-  centerLongitude: string;
-  geofenceRadiusKm: string;
-  sortOrder: number;
-}
-
-function buildInitialGeoFields(
-  level: GeographyLevel,
-  editingItem: AnyGeographyRow | null,
-  parentCity: CityDto | null,
-  prefillName: string | null,
-  nextSortOrder: number,
-): UnifiedGeoFieldsState {
-  if (!editingItem) {
-    return {
-      isoAlpha2: '',
-      isoAlpha3: '',
-      dialCode: '+',
-      nameAr: prefillName ?? '',
-      nameEn: '',
-      centerLatitude:
-        level === 'cities'
-          ? '15.3694'
-          : level === 'districts' && parentCity
-            ? String(parentCity.centerLatitude)
-            : '',
-      centerLongitude:
-        level === 'cities'
-          ? '44.1910'
-          : level === 'districts' && parentCity
-            ? String(parentCity.centerLongitude)
-            : '',
-      geofenceRadiusKm: level === 'cities' ? '25' : '',
-      sortOrder: nextSortOrder,
-    };
-  }
-
-  if (level === 'countries') {
-    const c = editingItem as CountryDto;
-    return {
-      isoAlpha2: c.isoAlpha2,
-      isoAlpha3: c.isoAlpha3,
-      dialCode: c.dialCode,
-      nameAr: c.nameAr,
-      nameEn: c.nameEn,
-      centerLatitude: '',
-      centerLongitude: '',
-      geofenceRadiusKm: '',
-      sortOrder: c.sortOrder,
-    };
-  }
-  if (level === 'regions') {
-    const r = editingItem as RegionDto;
-    return {
-      isoAlpha2: '',
-      isoAlpha3: '',
-      dialCode: '',
-      nameAr: r.nameAr,
-      nameEn: r.nameEn,
-      centerLatitude: '',
-      centerLongitude: '',
-      geofenceRadiusKm: '',
-      sortOrder: r.sortOrder,
-    };
-  }
-  if (level === 'cities') {
-    const city = editingItem as CityDto;
-    return {
-      isoAlpha2: '',
-      isoAlpha3: '',
-      dialCode: '',
-      nameAr: city.nameAr,
-      nameEn: city.nameEn,
-      centerLatitude: String(city.centerLatitude),
-      centerLongitude: String(city.centerLongitude),
-      geofenceRadiusKm: String(city.geofenceRadiusKm),
-      sortOrder: city.sortOrder,
-    };
-  }
-  const dist = editingItem as DistrictDto;
-  return {
-    isoAlpha2: '',
-    isoAlpha3: '',
-    dialCode: '',
-    nameAr: dist.nameAr,
-    nameEn: dist.nameEn,
-    centerLatitude: dist.centerLatitude !== null ? String(dist.centerLatitude) : '',
-    centerLongitude:
-      dist.centerLongitude !== null ? String(dist.centerLongitude) : '',
-    geofenceRadiusKm:
-      dist.geofenceRadiusKm !== null ? String(dist.geofenceRadiusKm) : '',
-    sortOrder: dist.sortOrder,
-  };
-}
-
-function GeographyFormBody({
-  level,
-  editingItem,
-  parentCountryId,
-  parentRegionId,
-  parentCity,
-  prefillName,
-  nextSortOrder,
-  serverError,
-  onDirtyChange,
-  onSubmit,
-}: Pick<
-  GeographyFormDrawerProps,
-  | 'level'
-  | 'editingItem'
-  | 'parentCountryId'
-  | 'parentRegionId'
-  | 'parentCity'
-  | 'prefillName'
-  | 'nextSortOrder'
-  | 'serverError'
-  | 'onDirtyChange'
-  | 'onSubmit'
->) {
-  const { t } = useTranslation('geography');
+function GeographyFormBody(props: GeographyFormDrawerProps) {
+  const {
+    level, editingItem, parentCountry, parentCountryId, parentRegionId, parentL1Region, parentCity,
+    availableCitiesInRegion = [], countryRegions = [], countryCities = [], countryHubs = [],
+    prefillName, prefillLat = null, prefillLng = null, nextSortOrder, serverError, onDirtyChange, onSubmit,
+  } = props;
+  const { t, i18n } = useTranslation('geography');
+  const isEn = i18n.language.startsWith('en');
   const isCreate = editingItem === null;
-  const isProtectedOther = editingItem
-    ? isGeographyRowProtected(level, editingItem)
-    : false;
+  const isProtectedOther = editingItem ? isGeographyRowProtected(level, editingItem) : false;
+
+  const initialRegionId = editingItem && (level === 'cities' || level === 'logistics-hubs')
+    ? ((editingItem as CityDto | LogisticsHubDto).regionId ?? parentRegionId ?? '')
+    : (parentRegionId ?? '');
 
   const [form, setForm] = useState<UnifiedGeoFieldsState>(() =>
-    buildInitialGeoFields(
-      level,
-      editingItem,
-      parentCity,
-      prefillName,
-      nextSortOrder,
-    ),
+    buildInitialGeoFields(level, editingItem, prefillName, prefillLat, prefillLng, nextSortOrder),
   );
-  const [validationError, setValidationError] =
-    useState<GeoValidationError | null>(null);
+  const [effectiveRegionId, setEffectiveRegionId] = useState<string>(initialRegionId);
+  const [regionManuallySet, setRegionManuallySet] = useState(false);
+  const [autoResolvedLabel, setAutoResolvedLabel] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<GeoValidationError | null>(null);
+  const [boundaryState, setBoundaryState] = useState<{ key: string; geoJson: string | null; error: string | null } | null>(null);
+  const [candidatePreviewPolygon, setCandidatePreviewPolygon] = useState<string | null>(null);
+  const [spatialPreviewState, setSpatialPreviewState] = useState<{ key: string; response: SpatialValidatePreviewResponse | null; error: string | null } | null>(null);
 
-  const updateField = <K extends keyof UnifiedGeoFieldsState>(
-    key: K,
-    val: UnifiedGeoFieldsState[K],
-  ) => {
+  const updateField = <K extends keyof UnifiedGeoFieldsState>(key: K, val: UnifiedGeoFieldsState[K]) => {
     setForm((prev) => ({ ...prev, [key]: val }));
     onDirtyChange(true);
   };
+  const clearErrorFor = (field: GeographyFormField) => setValidationError((prev) => (prev?.field === field ? null : prev));
+  const errorFor = (field: GeographyFormField) => (validationError?.field === field ? t(validationError.messageKey) : null);
 
-  const clearErrorFor = (field: GeographyFormField) => {
-    setValidationError((prev) => (prev?.field === field ? null : prev));
-  };
+  const hasMapLevel = (level === 'cities' || level === 'districts' || level === 'logistics-hubs') && !isProtectedOther;
+  const activeRegionId = effectiveRegionId || parentRegionId || null;
 
-  const errorFor = (field: GeographyFormField) =>
-    validationError?.field === field ? t(validationError.messageKey) : null;
+  const boundaryTargetKey = hasMapLevel
+    ? (activeRegionId ? `region:${activeRegionId}` : parentCountryId ? `country:${parentCountryId}` : '')
+    : level === 'countries' && editingItem ? `country:${(editingItem as CountryDto).countryId}`
+    : level === 'regions' && editingItem ? `region:${(editingItem as RegionDto).regionId}`
+    : level === 'regions' && parentCountryId ? `country:${parentCountryId}` : '';
+
+  const activeBoundaryGeoJson = boundaryTargetKey && boundaryState?.key === boundaryTargetKey ? boundaryState.geoJson : null;
+  const boundaryLoadError = boundaryTargetKey && boundaryState?.key === boundaryTargetKey ? boundaryState.error : null;
+
+  useEffect(() => {
+    if (!boundaryTargetKey) return;
+    const [targetLevel, targetId] = boundaryTargetKey.split(':') as ['country' | 'region', string];
+    const ctrl = new AbortController();
+    void geographyApi.getBoundaryGeoJson(targetLevel, targetId, ctrl.signal)
+      .then((res) => { if (!ctrl.signal.aborted) setBoundaryState({ key: boundaryTargetKey, geoJson: res.geoJsonGeometry ?? null, error: null }); })
+      .catch((err) => {
+        if (!ctrl.signal.aborted && (err as Error)?.name !== 'AbortError') {
+          setBoundaryState({ key: boundaryTargetKey, geoJson: null, error: t('drawer.boundaryPreviewLoadError') });
+        }
+      });
+    return () => ctrl.abort();
+  }, [boundaryTargetKey, t]);
+
+  const numericLat = form.centerLatitude.trim() ? Number(form.centerLatitude) : null;
+  const numericLng = form.centerLongitude.trim() ? Number(form.centerLongitude) : null;
+  const previewTargetKind = level === 'cities' ? 'City' : level === 'districts' ? 'District' : form.hubKind;
+  const previewRegionParam = activeRegionId || ZERO_GUID;
+  const canValidateCoords = hasMapLevel && Boolean(parentCountryId) && isValidLatLng(numericLat, numericLng);
+  const previewKey = canValidateCoords ? `${parentCountryId}:${previewRegionParam}:${previewTargetKind}:${numericLat}:${numericLng}` : '';
+
+  const spatialPreview = canValidateCoords && spatialPreviewState?.key === previewKey ? spatialPreviewState.response : null;
+  const spatialPreviewError = canValidateCoords && spatialPreviewState?.key === previewKey ? spatialPreviewState.error : null;
+
+  useEffect(() => {
+    if (!canValidateCoords || !parentCountryId || numericLat === null || numericLng === null) return;
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => {
+      void geographyApi.previewSpatialValidation(
+        { countryId: parentCountryId, regionId: previewRegionParam, latitude: numericLat, longitude: numericLng, targetEntityKind: previewTargetKind },
+        ctrl.signal,
+      )
+        .then((res) => {
+          setSpatialPreviewState({ key: previewKey, response: res, error: null });
+          const resolvedId = res.matchedSubRegionId ?? res.matchedRegionId;
+          if ((level === 'cities' || level === 'logistics-hubs') && resolvedId && !regionManuallySet) {
+            if (resolvedId !== effectiveRegionId) {
+              setEffectiveRegionId(resolvedId);
+            }
+            const scopeText = [res.matchedRegionNameAr, res.matchedSubRegionNameAr].filter(Boolean).join(' • ');
+            if (scopeText) setAutoResolvedLabel(scopeText);
+          }
+        })
+        .catch((err) => {
+          if (!ctrl.signal.aborted && (err as Error)?.name !== 'AbortError') {
+            setSpatialPreviewState({ key: previewKey, response: null, error: t('drawer.spatialPreviewError') });
+          }
+        });
+    }, 300);
+    return () => { window.clearTimeout(timer); ctrl.abort(); };
+  }, [canValidateCoords, effectiveRegionId, level, numericLat, numericLng, parentCountryId, previewKey, previewRegionParam, previewTargetKind, regionManuallySet, t]);
+
+  const localCatalogCandidates = useMemo<GeocodingCandidate[]>(() => {
+    if (!hasMapLevel) return [];
+    const regionMap = new Map(countryRegions.map((r) => [r.regionId, r]));
+    const items: GeocodingCandidate[] = [];
+    for (const h of countryHubs) {
+      const reg = regionMap.get(h.regionId);
+      items.push({
+        id: `cat-hub-${h.hubId}`, label: isEn ? h.nameEn : h.nameAr,
+        subtitle: reg ? (isEn ? reg.nameEn : reg.nameAr) : '',
+        lat: h.centerLatitude, lng: h.centerLongitude, nameAr: h.nameAr, nameEn: h.nameEn,
+        suggestedRadiusKm: h.geofenceRadiusKm, sourceKind: 'catalog', existingEntityId: h.hubId, existingRegionId: h.regionId,
+      });
+    }
+    for (const c of countryCities) {
+      if (c.isOtherOption) continue;
+      const reg = regionMap.get(c.regionId);
+      items.push({
+        id: `cat-city-${c.cityId}`, label: isEn ? c.nameEn : c.nameAr,
+        subtitle: reg ? (isEn ? reg.nameEn : reg.nameAr) : '',
+        lat: c.centerLatitude, lng: c.centerLongitude, nameAr: c.nameAr, nameEn: c.nameEn,
+        suggestedRadiusKm: c.geofenceRadiusKm, sourceKind: 'catalog', existingEntityId: c.cityId, existingRegionId: c.regionId,
+      });
+    }
+    return items;
+  }, [countryCities, countryHubs, countryRegions, hasMapLevel, isEn]);
+
+  const duplicateWarningName = useMemo(() => {
+    if (!isCreate || (level !== 'cities' && level !== 'logistics-hubs')) return null;
+    const pool = level === 'cities' ? countryCities.filter((c) => !c.isOtherOption) : countryHubs;
+    const normAr = normalizeSearchText(form.nameAr);
+    const normEn = normalizeSearchText(form.nameEn);
+    for (const row of pool) {
+      const sameName = (normAr && normalizeSearchText(row.nameAr) === normAr) || (normEn && normalizeSearchText(row.nameEn) === normEn);
+      const nearCoords = isValidLatLng(numericLat, numericLng) && haversineDistanceKm(numericLat!, numericLng!, row.centerLatitude, row.centerLongitude) < 0.5;
+      if (sameName || nearCoords) return isEn ? row.nameEn : row.nameAr;
+    }
+    return null;
+  }, [countryCities, countryHubs, form.nameAr, form.nameEn, isCreate, isEn, level, numericLat, numericLng]);
+
+  const scopedHubCities = useMemo(() => {
+    if (level !== 'logistics-hubs') return availableCitiesInRegion;
+    const source = countryCities.length > 0 ? countryCities : availableCitiesInRegion;
+    if (!activeRegionId) return source;
+    const direct = source.filter((c) => c.regionId === activeRegionId && !c.isOtherOption);
+    return direct.length > 0 ? direct : source.filter((c) => !c.isOtherOption);
+  }, [activeRegionId, availableCitiesInRegion, countryCities, level]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-
-    if (level === 'countries') {
-      const payload: CountryFormInput = {
-        isoAlpha2: form.isoAlpha2.trim().toUpperCase(),
-        isoAlpha3: form.isoAlpha3.trim().toUpperCase(),
-        dialCode: form.dialCode.trim(),
-        nameAr: form.nameAr.trim(),
-        nameEn: form.nameEn.trim(),
-        sortOrder: form.sortOrder,
-      };
-      const err = validateCountrySequential(payload, isCreate);
-      if (err) {
-        setValidationError(err);
-        return;
-      }
-      setValidationError(null);
-      await onSubmit({ level: 'countries', payload });
-      return;
-    }
-
-    if (level === 'regions') {
-      const payload: RegionFormInput = {
-        countryId: parentCountryId ?? '',
-        nameAr: form.nameAr.trim(),
-        nameEn: form.nameEn.trim(),
-        sortOrder: form.sortOrder,
-      };
-      const err = validateRegionSequential(payload);
-      if (err) {
-        setValidationError(err);
-        return;
-      }
-      setValidationError(null);
-      await onSubmit({ level: 'regions', payload });
-      return;
-    }
-
-    if (level === 'cities') {
-      const payload: CityFormInput = {
-        regionId: parentRegionId ?? '',
-        nameAr: form.nameAr.trim(),
-        nameEn: form.nameEn.trim(),
-        centerLatitude: form.centerLatitude.trim(),
-        centerLongitude: form.centerLongitude.trim(),
-        geofenceRadiusKm: form.geofenceRadiusKm.trim(),
-        sortOrder: form.sortOrder,
-      };
-      const err = validateCitySequential(payload);
-      if (err) {
-        setValidationError(err);
-        return;
-      }
-      setValidationError(null);
-      await onSubmit({ level: 'cities', payload });
-      return;
-    }
-
-    const payload: DistrictFormInput = {
-      cityId: parentCity?.cityId ?? '',
-      nameAr: form.nameAr.trim(),
-      nameEn: form.nameEn.trim(),
-      centerLatitude: form.centerLatitude.trim(),
-      centerLongitude: form.centerLongitude.trim(),
-      geofenceRadiusKm: form.geofenceRadiusKm.trim(),
-      sortOrder: form.sortOrder,
-    };
-    const err = validateDistrictSequential(payload);
-    if (err) {
-      setValidationError(err);
-      return;
-    }
+    const res = buildValidatedGeoPayload({
+      level, form, isCreate, editingItem, parentCountryId, parentRegionId: activeRegionId,
+      parentL1Region, parentCity, spatialHardBlocked: Boolean(spatialPreview?.isHardBlocked),
+    });
+    if (res.error) { setValidationError(res.error); return; }
     setValidationError(null);
-    await onSubmit({ level: 'districts', payload });
+    if (res.payload) await onSubmit(res.payload);
   };
 
-  return (
-    <form
-      id="geography-entity-form"
-      noValidate
-      onSubmit={(e) => void handleSubmit(e)}
-      className="space-y-4"
-    >
+  const noticesBlock = (
+    <div className="space-y-2">
       {isProtectedOther && (
-        <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-notice-soft p-3 text-[12.5px] font-semibold text-notice-strong">
+        <div className="flex items-start gap-2 rounded-[12px] border border-warning-border bg-notice-soft p-2.5 text-[12px] font-semibold text-notice-strong">
           <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
           <span>{t('drawer.protectedOtherNote')}</span>
         </div>
       )}
-
-      {isCreate && (level === 'regions' || level === 'cities') && (
-        <div className="flex items-start gap-2.5 rounded-[12px] border border-primary-border bg-primary-soft/60 p-3 text-[12.5px] font-semibold text-primary-deep">
-          <AppIcon name="info" size="sm" className="mt-0.5 shrink-0" />
-          <span>{t('drawer.autoOtherHint')}</span>
+      {autoResolvedLabel && (
+        <div className="flex items-center gap-2 rounded-[12px] border border-success-border bg-success-soft px-3 py-2 text-[12px] font-bold text-success-strong">
+          <AppIcon name="check" size="xs" className="shrink-0" />
+          <span>{t('drawer.autoResolvedScope', { scope: autoResolvedLabel })}</span>
         </div>
       )}
-
-      {serverError && (
-        <div
-          role="alert"
-          className="rounded-[12px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong"
-        >
-          {serverError}
+      {duplicateWarningName && (
+        <div role="status" className="flex items-start gap-2 rounded-[12px] border border-warning-border bg-notice-soft p-2.5 text-[12px] font-semibold text-notice-strong">
+          <AppIcon name="alertTriangle" size="sm" className="mt-0.5 shrink-0" />
+          <span>{t('drawer.duplicateWarning', { name: duplicateWarningName })}</span>
         </div>
       )}
-
-      {level === 'countries' && (
-        <>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <FormFieldShell
-              id="geo-iso2"
-              label={t('fields.isoAlpha2')}
-              hint={!isCreate ? t('drawer.isoImmutableNote') : undefined}
-              error={errorFor('isoAlpha2')}
-            >
-              <input
-                id="geo-iso2"
-                name="isoAlpha2"
-                type="text"
-                maxLength={2}
-                dir="ltr"
-                disabled={!isCreate}
-                value={form.isoAlpha2}
-                onFocus={() => clearErrorFor('isoAlpha2')}
-                onChange={(e) =>
-                  updateField('isoAlpha2', e.target.value.toUpperCase())
-                }
-                placeholder="YE"
-                className={`admin-input px-3.5 font-mono text-[14px] ${
-                  !isCreate
-                    ? 'cursor-not-allowed bg-surface-subtle text-ink-muted'
-                    : ''
-                } ${errorFor('isoAlpha2') ? 'admin-input--error' : ''}`}
-              />
-            </FormFieldShell>
-
-            <FormFieldShell
-              id="geo-iso3"
-              label={t('fields.isoAlpha3')}
-              error={errorFor('isoAlpha3')}
-            >
-              <input
-                id="geo-iso3"
-                name="isoAlpha3"
-                type="text"
-                maxLength={3}
-                dir="ltr"
-                disabled={!isCreate}
-                value={form.isoAlpha3}
-                onFocus={() => clearErrorFor('isoAlpha3')}
-                onChange={(e) =>
-                  updateField('isoAlpha3', e.target.value.toUpperCase())
-                }
-                placeholder="YEM"
-                className={`admin-input px-3.5 font-mono text-[14px] ${
-                  !isCreate
-                    ? 'cursor-not-allowed bg-surface-subtle text-ink-muted'
-                    : ''
-                } ${errorFor('isoAlpha3') ? 'admin-input--error' : ''}`}
-              />
-            </FormFieldShell>
-          </div>
-
-          <FormFieldShell
-            id="geo-dial-code"
-            label={t('fields.dialCode')}
-            error={errorFor('dialCode')}
-          >
-            <input
-              id="geo-dial-code"
-              name="dialCode"
-              type="text"
-              dir="ltr"
-              value={form.dialCode}
-              onFocus={() => clearErrorFor('dialCode')}
-              onChange={(e) => updateField('dialCode', e.target.value)}
-              placeholder="+967"
-              className={`admin-input px-3.5 font-mono text-[14px] tabular-nums ${
-                errorFor('dialCode') ? 'admin-input--error' : ''
-              }`}
-            />
-          </FormFieldShell>
-        </>
+      {spatialPreview && (spatialPreview.isHardBlocked || spatialPreview.hasWarning) && (
+        <div role="status" className={`flex items-start gap-2 rounded-[12px] border p-2.5 text-[12px] font-semibold ${spatialPreview.isHardBlocked ? 'border-danger-border bg-danger-soft text-danger-strong' : 'border-warning-border bg-notice-soft text-notice-strong'}`}>
+          <AppIcon name="alertTriangle" size="sm" className="mt-0.5 shrink-0" />
+          <span>{spatialPreview.warningMessage ?? (spatialPreview.isHardBlocked ? t('spatial.hardBlockedFallback') : t('spatial.needsReviewFallback'))}</span>
+        </div>
       )}
-
-      <FormFieldShell
-        id="geo-name-ar"
-        label={t('fields.nameAr')}
-        error={errorFor('nameAr')}
-      >
-        <input
-          id="geo-name-ar"
-          name="nameAr"
-          type="text"
-          dir="rtl"
-          value={form.nameAr}
-          onFocus={() => clearErrorFor('nameAr')}
-          onChange={(e) => updateField('nameAr', e.target.value)}
-          className={`admin-input px-3.5 text-[14.5px] ${
-            errorFor('nameAr') ? 'admin-input--error' : ''
-          }`}
-        />
-      </FormFieldShell>
-
-      <FormFieldShell
-        id="geo-name-en"
-        label={t('fields.nameEn')}
-        error={errorFor('nameEn')}
-      >
-        <input
-          id="geo-name-en"
-          name="nameEn"
-          type="text"
-          dir="ltr"
-          value={form.nameEn}
-          onFocus={() => clearErrorFor('nameEn')}
-          onChange={(e) => updateField('nameEn', e.target.value)}
-          className={`admin-input px-3.5 text-[14.5px] ${
-            errorFor('nameEn') ? 'admin-input--error' : ''
-          }`}
-        />
-      </FormFieldShell>
-
-      {(level === 'cities' || level === 'districts') && !isProtectedOther && (
-        <>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <FormFieldShell
-              id="geo-lat"
-              label={t('fields.centerLatitude')}
-              error={errorFor('centerLatitude')}
-            >
-              <input
-                id="geo-lat"
-                name="centerLatitude"
-                type="number"
-                step="0.000001"
-                dir="ltr"
-                value={form.centerLatitude}
-                onFocus={() => clearErrorFor('centerLatitude')}
-                onChange={(e) => updateField('centerLatitude', e.target.value)}
-                className={`admin-input px-3.5 font-mono text-[14px] tabular-nums ${
-                  errorFor('centerLatitude') ? 'admin-input--error' : ''
-                }`}
-              />
-            </FormFieldShell>
-
-            <FormFieldShell
-              id="geo-lng"
-              label={t('fields.centerLongitude')}
-              error={errorFor('centerLongitude')}
-            >
-              <input
-                id="geo-lng"
-                name="centerLongitude"
-                type="number"
-                step="0.000001"
-                dir="ltr"
-                value={form.centerLongitude}
-                onFocus={() => clearErrorFor('centerLongitude')}
-                onChange={(e) => updateField('centerLongitude', e.target.value)}
-                className={`admin-input px-3.5 font-mono text-[14px] tabular-nums ${
-                  errorFor('centerLongitude') ? 'admin-input--error' : ''
-                }`}
-              />
-            </FormFieldShell>
-          </div>
-
-          <FormFieldShell
-            id="geo-radius"
-            label={t('fields.geofenceRadiusKm')}
-            error={errorFor('geofenceRadiusKm')}
-          >
-            <input
-              id="geo-radius"
-              name="geofenceRadiusKm"
-              type="number"
-              step="0.5"
-              min="0.5"
-              dir="ltr"
-              value={form.geofenceRadiusKm}
-              onFocus={() => clearErrorFor('geofenceRadiusKm')}
-              onChange={(e) => updateField('geofenceRadiusKm', e.target.value)}
-              className={`admin-input px-3.5 font-mono text-[14px] tabular-nums ${
-                errorFor('geofenceRadiusKm') ? 'admin-input--error' : ''
-              }`}
-            />
-          </FormFieldShell>
-        </>
+      {(boundaryLoadError || spatialPreviewError || serverError) && (
+        <div role="alert" className="rounded-[12px] border border-danger-border bg-danger-soft p-2.5 text-[12px] font-semibold text-danger-strong">
+          {serverError ?? boundaryLoadError ?? spatialPreviewError}
+        </div>
       )}
+    </div>
+  );
 
-      <FormFieldShell
-        id="geo-sort-order"
-        label={t('fields.sortOrder')}
-        error={errorFor('sortOrder')}
-      >
-        <input
-          id="geo-sort-order"
-          name="sortOrder"
-          type="number"
-          min={0}
-          dir="ltr"
-          value={form.sortOrder}
-          onFocus={() => clearErrorFor('sortOrder')}
-          onChange={(e) => updateField('sortOrder', Number(e.target.value || 0))}
-          className={`admin-input px-3.5 tabular-nums text-[14.5px] ${
-            errorFor('sortOrder') ? 'admin-input--error' : ''
-          }`}
-        />
-      </FormFieldShell>
+  if (hasMapLevel) {
+    return (
+      <form id="geography-entity-form" data-shortcut-save="true" noValidate onSubmit={(e) => void handleSubmit(e)} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="flex flex-col justify-between gap-3 lg:col-span-5">
+          <div className="space-y-3">
+            {isCreate && (
+              <p className="rounded-[10px] bg-primary-soft/60 px-3 py-2 text-[12px] font-semibold text-primary-deep">
+                {t('drawer.mapFirstGuide')}
+              </p>
+            )}
+            <GeographyLocationMetaSection
+              level={level} isProtectedOther={isProtectedOther} form={form}
+              countryRegions={countryRegions} selectedRegionId={effectiveRegionId}
+              availableCitiesInScope={scopedHubCities}
+              showRegionSelector={level === 'cities' || level === 'logistics-hubs'}
+              onChangeRegionId={(id) => { setEffectiveRegionId(id); setRegionManuallySet(true); setAutoResolvedLabel(null); onDirtyChange(true); }}
+              updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
+            />
+            <GeographyAdvancedCoordStrip form={form} showCoordsFields={true} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor} />
+          </div>
+          {noticesBlock}
+        </div>
+        <div className="lg:col-span-7">
+          <GeographyMapPickerSection
+            level={level as 'cities' | 'districts' | 'logistics-hubs'} isCreate={isCreate} prefillLat={prefillLat}
+            form={form} parentCountry={parentCountry} parentCity={parentCity}
+            activeBoundaryGeoJson={candidatePreviewPolygon ?? activeBoundaryGeoJson}
+            localCatalogCandidates={localCatalogCandidates}
+            updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
+            onChangeMapCoords={(lat, lng) => {
+              clearErrorFor('centerLatitude'); clearErrorFor('centerLongitude');
+              if (isCreate) setRegionManuallySet(false);
+              setForm((prev) => ({
+                ...prev, centerLatitude: lat.toFixed(6), centerLongitude: lng.toFixed(6),
+                geofenceRadiusKm: prev.geofenceRadiusKm.trim() || (level === 'cities' ? '15' : level === 'logistics-hubs' ? '8' : '6'),
+              }));
+              onDirtyChange(true);
+            }}
+            onSelectCandidate={(cand: GeocodingCandidate) => {
+              const labelLooksArabic = /[\u0600-\u06FF]/.test(cand.label);
+              if (cand.existingRegionId) { setEffectiveRegionId(cand.existingRegionId); setRegionManuallySet(true); }
+              else if (isCreate) setRegionManuallySet(false);
+              setForm((prev) => ({
+                ...prev,
+                nameAr: cand.nameAr || (labelLooksArabic ? cand.label : prev.nameAr),
+                nameEn: cand.nameEn || (!labelLooksArabic ? cand.label : prev.nameEn),
+                geofenceRadiusKm: isCreate && cand.suggestedRadiusKm ? String(cand.suggestedRadiusKm) : prev.geofenceRadiusKm,
+              }));
+              if (cand.polygonGeoJson) setCandidatePreviewPolygon(cand.polygonGeoJson);
+              onDirtyChange(true);
+            }}
+          />
+        </div>
+      </form>
+    );
+  }
+
+  if (level === 'countries' && !isProtectedOther) {
+    return (
+      <form id="geography-entity-form" data-shortcut-save="true" noValidate onSubmit={(e) => void handleSubmit(e)} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="flex flex-col justify-between gap-3 lg:col-span-6">
+          <div className="space-y-3">
+            <GeographyCountryIdentityFields form={form} isCreate={isCreate} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
+              onSelectWorldCountry={(entry: WorldCountryEntry) => {
+                const defaults = resolveCountryAdminLabelDefaults(entry.iso2);
+                setForm((prev) => ({
+                  ...prev,
+                  isoAlpha2: entry.iso2,
+                  isoAlpha3: entry.iso3,
+                  dialCode: entry.dialCode,
+                  nameAr: entry.nameAr,
+                  nameEn: entry.nameEn,
+                  primaryRegionLabelAr: defaults.primaryAr,
+                  primaryRegionLabelEn: defaults.primaryEn,
+                  secondaryRegionLabelAr: defaults.secondaryAr,
+                  secondaryRegionLabelEn: defaults.secondaryEn,
+                }));
+                onDirtyChange(true);
+              }}
+            />
+            <GeographyLocationMetaSection
+              level="countries" isProtectedOther={false} form={form} countryRegions={[]}
+              selectedRegionId="" availableCitiesInScope={[]} showRegionSelector={false}
+              onChangeRegionId={() => undefined} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
+            />
+            <GeographyAdvancedCoordStrip form={form} showCoordsFields={false} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor} />
+          </div>
+          {noticesBlock}
+        </div>
+        <div className="flex flex-col justify-between gap-3 lg:col-span-6">
+          <GeographyCountryPreviewCard form={form} isCreate={isCreate}
+            storedBoundaryQuality={!isCreate ? (editingItem as CountryDto).boundaryQuality : 'None'}
+            storedBoundaryPreviewSvgPaths={!isCreate && activeBoundaryGeoJson ? parsePolygonPreview(activeBoundaryGeoJson)?.svgPaths ?? null : null}
+          />
+          <GeographyCountryAdminLabels form={form} updateField={updateField} />
+        </div>
+      </form>
+    );
+  }
+
+  if (level === 'regions' && !isProtectedOther) {
+    return (
+      <form id="geography-entity-form" data-shortcut-save="true" noValidate onSubmit={(e) => void handleSubmit(e)} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="flex flex-col justify-between gap-3 lg:col-span-5">
+          <div className="space-y-3">
+            <GeographyLocationMetaSection
+              level="regions" isProtectedOther={false} form={form} countryRegions={[]}
+              selectedRegionId="" availableCitiesInScope={[]} showRegionSelector={false}
+              onChangeRegionId={() => undefined} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
+            />
+            <GeographyAdvancedCoordStrip form={form} showCoordsFields={false} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor} />
+          </div>
+          {noticesBlock}
+        </div>
+        <div className="lg:col-span-7">
+          <GeographyRegionMapPanel parentCountry={parentCountry} activeBoundaryGeoJson={activeBoundaryGeoJson}
+            hasStoredBoundary={!isCreate && (editingItem as RegionDto).boundaryQuality !== 'None'}
+            onSelectRegionCandidate={(cand) => {
+              const labelLooksArabic = /[\u0600-\u06FF]/.test(cand.label);
+              setForm((prev) => ({ ...prev, nameAr: cand.nameAr || (labelLooksArabic ? cand.label : prev.nameAr), nameEn: cand.nameEn || (!labelLooksArabic ? cand.label : prev.nameEn) }));
+              clearErrorFor('nameAr'); clearErrorFor('nameEn'); onDirtyChange(true);
+            }}
+          />
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form id="geography-entity-form" data-shortcut-save="true" noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      {noticesBlock}
+      <GeographyLocationMetaSection
+        level={level} isProtectedOther={isProtectedOther} form={form} countryRegions={[]}
+        selectedRegionId="" availableCitiesInScope={[]} showRegionSelector={false}
+        onChangeRegionId={() => undefined} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
+      />
     </form>
   );
 }

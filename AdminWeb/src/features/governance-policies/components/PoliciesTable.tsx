@@ -165,7 +165,6 @@ export function PoliciesTable({
             <tbody className="divide-y divide-line-subtle">
               {actorRows.map((row) => {
                 const primaryName = isArabic ? row.nameAr : row.nameEn;
-                const secondaryName = isArabic ? row.nameEn : row.nameAr;
                 const enabledCaps = ACTOR_CAPABILITY_KEYS.filter(
                   (key) => row[key],
                 );
@@ -183,15 +182,9 @@ export function PoliciesTable({
                       <p className="text-[14px] font-bold text-ink">
                         {primaryName}
                       </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[11px] font-semibold text-ink-muted">
-                          {row.actorRoleCode}
-                        </span>
-                        <span className="text-[11.5px] text-ink-faint">•</span>
-                        <span className="text-[12px] text-ink-muted">
-                          {secondaryName}
-                        </span>
-                      </div>
+                      <span className="mt-0.5 inline-block font-mono text-[11px] font-semibold text-ink-muted">
+                        {row.actorRoleCode}
+                      </span>
                     </td>
 
                     <td className="px-4 py-3.5">

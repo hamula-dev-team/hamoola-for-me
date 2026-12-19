@@ -1,5 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import 'flag-icons/css/flag-icons.min.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { App } from './app/App.tsx';
 import './index.css';
 import './shared/i18n/index.ts';

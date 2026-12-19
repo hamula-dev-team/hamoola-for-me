@@ -12,7 +12,7 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
-import { CatalogApiError } from '../../cargo-catalogs/api/cargoCatalogsApi.ts';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { policiesApi } from '../api/policiesApi.ts';
 import { PoliciesTable } from '../components/PoliciesTable.tsx';
 import {
@@ -498,6 +498,7 @@ export function GovernancePoliciesPage() {
               id="pol-search"
               name="policiesSearch"
               type="search"
+              data-shortcut-search="true"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('policies:filters.searchPlaceholder')}

@@ -6,38 +6,31 @@ export interface VehicleAssetThumbnailProps {
   imageUrl?: string | null;
   iconKey?: string | null;
   alt: string;
-  size?: 'sm' | 'md';
 }
 
-/** Hybrid Tier-3 Studio WebP thumbnail with automatic local AppIcon fallback. */
+/** Hybrid Studio Asset Thumbnail: renders optional clean photo/WebP if valid, gracefully falling back to local monoline AppIcon. */
 export function VehicleAssetThumbnail({
   imageUrl,
   iconKey,
   alt,
-  size = 'md',
 }: VehicleAssetThumbnailProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const cleanUrl = imageUrl?.trim() || '';
-  const showImage = Boolean(cleanUrl && cleanUrl !== failedUrl);
-  const frameClass =
-    size === 'sm' ? 'h-8 w-8 rounded-[9px]' : 'h-10 w-10 rounded-[10px]';
+  const trimmedUrl = imageUrl?.trim() ?? '';
+  const showImage = Boolean(trimmedUrl) && failedUrl !== trimmedUrl;
+  const fallbackIcon = resolveVehicleAppIcon(iconKey, 'truck');
 
   return (
-    <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden border border-line-subtle bg-primary-soft text-primary-text ${frameClass}`}
-    >
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-primary-soft/60 text-primary-text">
       {showImage ? (
         <img
-          src={cleanUrl}
+          src={trimmedUrl}
           alt={alt}
-          className="h-full w-full object-contain p-0.5"
-          onError={() => setFailedUrl(cleanUrl)}
+          loading="lazy"
+          onError={() => setFailedUrl(trimmedUrl)}
+          className="h-full w-full object-contain p-1"
         />
       ) : (
-        <AppIcon
-          name={resolveVehicleAppIcon(iconKey)}
-          size={size === 'sm' ? 'sm' : 'md'}
-        />
+        <AppIcon name={fallbackIcon} size="md" />
       )}
     </div>
   );

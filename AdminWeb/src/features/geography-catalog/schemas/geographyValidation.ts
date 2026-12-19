@@ -2,6 +2,7 @@ import type {
   CityFormInput,
   CountryFormInput,
   DistrictFormInput,
+  LogisticsHubFormInput,
   RegionFormInput,
 } from '../types/geography.types.ts';
 
@@ -11,10 +12,13 @@ export type GeographyFormField =
   | 'dialCode'
   | 'nameAr'
   | 'nameEn'
+  | 'hubKind'
   | 'centerLatitude'
   | 'centerLongitude'
   | 'geofenceRadiusKm'
-  | 'sortOrder';
+  | 'sortOrder'
+  | 'targetEntityId'
+  | 'resolutionReason';
 
 export interface GeoValidationError {
   field: GeographyFormField;
@@ -35,6 +39,30 @@ function validateNamesAndSort(
   }
   if (!nameEn.trim()) {
     return { field: 'nameEn', messageKey: 'validation.nameEnRequired' };
+  }
+  if (!Number.isInteger(sortOrder) || sortOrder < 0) {
+    return { field: 'sortOrder', messageKey: 'validation.sortOrderInvalid' };
+  }
+  return null;
+}
+
+function validateRequiredPointAndRadius(
+  centerLatitude: string,
+  centerLongitude: string,
+  geofenceRadiusKm: string,
+  sortOrder: number,
+): GeoValidationError | null {
+  const lat = Number(centerLatitude);
+  if (!centerLatitude.trim() || !Number.isFinite(lat) || lat < -90 || lat > 90) {
+    return { field: 'centerLatitude', messageKey: 'validation.latitudeRange' };
+  }
+  const lng = Number(centerLongitude);
+  if (!centerLongitude.trim() || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    return { field: 'centerLongitude', messageKey: 'validation.longitudeRange' };
+  }
+  const radius = Number(geofenceRadiusKm);
+  if (!geofenceRadiusKm.trim() || !Number.isFinite(radius) || radius <= 0) {
+    return { field: 'geofenceRadiusKm', messageKey: 'validation.radiusPositive' };
   }
   if (!Number.isInteger(sortOrder) || sortOrder < 0) {
     return { field: 'sortOrder', messageKey: 'validation.sortOrderInvalid' };
@@ -75,46 +103,32 @@ export function validateCitySequential(
   if (!input.nameEn.trim()) {
     return { field: 'nameEn', messageKey: 'validation.nameEnRequired' };
   }
+  return validateRequiredPointAndRadius(
+    input.centerLatitude,
+    input.centerLongitude,
+    input.geofenceRadiusKm,
+    input.sortOrder,
+  );
+}
 
-  const lat = Number(input.centerLatitude);
-  if (
-    !input.centerLatitude.trim() ||
-    !Number.isFinite(lat) ||
-    lat < -90 ||
-    lat > 90
-  ) {
-    return { field: 'centerLatitude', messageKey: 'validation.latitudeRange' };
+export function validateLogisticsHubSequential(
+  input: LogisticsHubFormInput,
+): GeoValidationError | null {
+  if (!input.hubKind) {
+    return { field: 'hubKind', messageKey: 'validation.hubKindRequired' };
   }
-
-  const lng = Number(input.centerLongitude);
-  if (
-    !input.centerLongitude.trim() ||
-    !Number.isFinite(lng) ||
-    lng < -180 ||
-    lng > 180
-  ) {
-    return {
-      field: 'centerLongitude',
-      messageKey: 'validation.longitudeRange',
-    };
+  if (!input.nameAr.trim()) {
+    return { field: 'nameAr', messageKey: 'validation.nameArRequired' };
   }
-
-  const radius = Number(input.geofenceRadiusKm);
-  if (
-    !input.geofenceRadiusKm.trim() ||
-    !Number.isFinite(radius) ||
-    radius <= 0
-  ) {
-    return {
-      field: 'geofenceRadiusKm',
-      messageKey: 'validation.radiusPositive',
-    };
+  if (!input.nameEn.trim()) {
+    return { field: 'nameEn', messageKey: 'validation.nameEnRequired' };
   }
-
-  if (!Number.isInteger(input.sortOrder) || input.sortOrder < 0) {
-    return { field: 'sortOrder', messageKey: 'validation.sortOrderInvalid' };
-  }
-  return null;
+  return validateRequiredPointAndRadius(
+    input.centerLatitude,
+    input.centerLongitude,
+    input.geofenceRadiusKm,
+    input.sortOrder,
+  );
 }
 
 export function validateDistrictSequential(

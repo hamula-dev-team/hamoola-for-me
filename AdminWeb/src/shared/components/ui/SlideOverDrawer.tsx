@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode } from 'react';
+import { useEscapeLayer, useFocusRestore } from '../../keyboard/useEscapeLayer.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 
 export interface SlideOverDrawerProps {
@@ -21,16 +22,8 @@ export function SlideOverDrawer({
   children,
   footer,
 }: SlideOverDrawerProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  useEscapeLayer({ active: open, onDismiss: onClose });
+  useFocusRestore(open);
 
   if (!open) return null;
 

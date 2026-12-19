@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { AppIcon } from '../icons/AppIcon.tsx';
 
 export interface FormFieldShellProps {
   id: string;

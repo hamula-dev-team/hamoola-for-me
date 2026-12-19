@@ -18,8 +18,8 @@ import {
   ToastBanner,
   type ToastItem,
 } from '../../../shared/components/ui/ToastBanner.tsx';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import {
-  CatalogApiError,
   cargoCatalogsApi,
 } from '../api/cargoCatalogsApi.ts';
 import { CargoCategoryDrawer } from '../components/CargoCategoryDrawer.tsx';
@@ -55,10 +55,10 @@ type FilterKind =
 const TAB_ORDER: CargoTabKey[] = ['cargo', 'units', 'packaging', 'documents'];
 
 const VERSION_KEY_FOR_TAB: Record<CargoTabKey, keyof CatalogVersionsMap> = {
-  cargo: 'CARGO_CATEGORIES',
-  units: 'MEASUREMENT_UNITS',
-  packaging: 'PACKAGING_UNITS',
-  documents: 'DOCUMENT_TYPES',
+  cargo: 'cargoCategories',
+  units: 'measurementUnits',
+  packaging: 'packagingUnits',
+  documents: 'documentTypes',
 };
 
 /**
@@ -386,7 +386,7 @@ export function CargoCatalogsPage() {
     const id = getCatalogRowId(activeTab, row);
     const nextActive = !row.isActive;
     try {
-      await cargoCatalogsApi.toggleActive(activeTab, id, nextActive, row.xmin);
+      await cargoCatalogsApi.toggleActive(activeTab, id, nextActive, row.rowVersion);
       pushToast(
         'success',
         t(
@@ -436,7 +436,7 @@ export function CargoCatalogsPage() {
         await cargoCatalogsApi.updateCargoCategory(
           (editingItem as CargoCategoryDto).cargoCategoryId,
           payload,
-          editingItem.xmin,
+          editingItem.rowVersion,
         );
         pushToast('success', t('catalogs:toasts.updated', { name: label }));
       } else {
@@ -463,7 +463,7 @@ export function CargoCatalogsPage() {
         await cargoCatalogsApi.updateMeasurementUnit(
           (editingItem as MeasurementUnitDto).unitId,
           payload,
-          editingItem.xmin,
+          editingItem.rowVersion,
         );
         pushToast('success', t('catalogs:toasts.updated', { name: label }));
       } else {
@@ -493,7 +493,7 @@ export function CargoCatalogsPage() {
           await cargoCatalogsApi.updatePackagingUnit(
             (editingItem as PackagingUnitDto).packagingUnitId,
             payload,
-            editingItem.xmin,
+            editingItem.rowVersion,
           );
           pushToast('success', t('catalogs:toasts.updated', { name: label }));
         } else {
@@ -505,7 +505,7 @@ export function CargoCatalogsPage() {
           await cargoCatalogsApi.updateDocumentType(
             (editingItem as DocumentTypeDto).documentTypeId,
             payload,
-            editingItem.xmin,
+            editingItem.rowVersion,
           );
           pushToast('success', t('catalogs:toasts.updated', { name: label }));
         } else {
@@ -766,6 +766,7 @@ export function CargoCatalogsPage() {
               id="catalog-search-input"
               name="catalogSearch"
               type="search"
+              data-shortcut-search="true"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('catalogs:filters.searchPlaceholder')}

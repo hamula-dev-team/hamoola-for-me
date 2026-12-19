@@ -12,7 +12,7 @@ import type {
   MeasurementUnitDto,
   MeasurementUnitFormInput,
 } from '../types/cargoCatalogs.types.ts';
-import { FormFieldShell, ToggleFieldRow } from './FormFieldShell.tsx';
+import { FormFieldShell, ToggleFieldRow } from '../../../shared/components/form/FormFieldShell.tsx';
 
 export interface MeasurementUnitDrawerProps {
   open: boolean;
