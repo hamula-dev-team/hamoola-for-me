@@ -14,6 +14,7 @@ import type {
   DistrictDto,
   DistrictFormInput,
   FetchBoundaryDraftRequest,
+  FetchCountryBoundaryDraftRequest,
   FetchBoundaryDraftResponse,
   GeographyCoverageSummaryDto,
   GeographyLevel,
@@ -347,6 +348,13 @@ export const geographyApi = {
     payload: FetchBoundaryDraftRequest,
   ): Promise<FetchBoundaryDraftResponse> {
     return requestGeoJson<FetchBoundaryDraftResponse>('/boundaries/fetch-draft', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  fetchCountryBoundaryDraft(payload: FetchCountryBoundaryDraftRequest): Promise<FetchBoundaryDraftResponse> {
+    return requestGeoJson<FetchBoundaryDraftResponse>('/boundaries/fetch-country-draft', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

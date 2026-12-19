@@ -65,10 +65,13 @@ public static class AdministrationModuleExtensions
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Hamoola-Administration/1.0");
         });
         services.AddScoped<IGeoSourceAdapter, OchaHdxAdapter>();
-        services.AddScoped<IGeoSourceAdapter, GeoBoundariesAdapter>();
+        services.AddScoped<GeoBoundariesAdapter>();
+        services.AddScoped<IGeoSourceAdapter>(sp => sp.GetRequiredService<GeoBoundariesAdapter>());
+        services.AddScoped<IGeoCountryBoundarySourceAdapter>(sp => sp.GetRequiredService<GeoBoundariesAdapter>());
         services.AddScoped<IGeoSourceAdapter, OsmReadOnlyCompareAdapter>();
         services.AddScoped<GeoSourcesAdminService>();
         services.AddScoped<BoundaryIngestionService>();
+        services.AddScoped<CountryBoundaryIngestionService>();
         services.AddScoped<BoundaryGovernanceService>();
         services.AddScoped<CountriesService>();
         services.AddScoped<RegionsService>();

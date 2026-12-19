@@ -430,6 +430,11 @@ export interface FetchBoundaryDraftRequest {
   scopeNotes?: string | null;
 }
 
+export interface FetchCountryBoundaryDraftRequest {
+  countryId: string;
+  sourceId: string;
+}
+
 export interface FetchBoundaryDraftResponse {
   batchId: string;
   status: GeoBatchWorkflowStatus;

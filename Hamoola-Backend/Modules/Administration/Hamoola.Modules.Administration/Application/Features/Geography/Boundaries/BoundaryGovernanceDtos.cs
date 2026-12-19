@@ -61,6 +61,9 @@ public sealed record FetchBoundaryDraftRequest(
     Guid? CompareSourceId,
     string? ScopeNotes);
 
+/// <summary>Request to stage a national country boundary from a registered provider before administrative coverage is configured.</summary>
+public sealed record FetchCountryBoundaryDraftRequest(Guid CountryId, Guid SourceId);
+
 /// <summary>Response returned after staging primary (and optional comparison) draft batches.</summary>
 public sealed record FetchBoundaryDraftResponse(
     Guid BatchId,

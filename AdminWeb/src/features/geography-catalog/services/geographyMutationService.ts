@@ -29,7 +29,7 @@ export async function saveGeographyDrawerEntity(params: {
   result: GeographySubmitPayload;
   editingItem: AnyGeographyRow | null;
   promotingSuggestion: CustomLocationSuggestionDto | null;
-}): Promise<{ spatialWarning?: string | null; action: 'promoted' | 'updated' | 'created' }> {
+}): Promise<{ spatialWarning?: string | null; createdCountryId?: string; action: 'promoted' | 'updated' | 'created' }> {
   const { result, editingItem, promotingSuggestion } = params;
 
   if (promotingSuggestion) {
@@ -91,7 +91,8 @@ export async function saveGeographyDrawerEntity(params: {
           editingItem.rowVersion,
         );
       } else {
-        await geographyApi.createCountry(result.payload);
+        const country = await geographyApi.createCountry(result.payload);
+        return { action, createdCountryId: country.countryId };
       }
       return { action };
     }

@@ -132,6 +132,11 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
                       {isEn ? r.sourceNameEn : r.sourceNameAr} — {t(`geography:mapsCenter.roles.${r.preferenceRole}`)} ({r.effectiveLicenseCode})
                     </option>
                   ))}
+                  {mc.countryBoundarySource && (
+                    <option value={mc.countryBoundarySource.sourceId}>
+                      {isEn ? mc.countryBoundarySource.nameEn : mc.countryBoundarySource.nameAr} ({mc.countryBoundarySource.defaultLicenseCode})
+                    </option>
+                  )}
                 </SearchableSelect>
               </div>
 
@@ -161,9 +166,7 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
                   type="button"
                   disabled={
                     mc.fetching ||
-                    !mc.selectedRule ||
-                    !mc.selectedRule.effectiveAllowsCommercial ||
-                    mc.selectedRule.preferenceRole === 'Blocked'
+                    !mc.canFetchDraft
                   }
                   onClick={() => void mc.handleFetchDraft()}
                   className="admin-btn-press inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-primary px-4 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"

@@ -1,5 +1,5 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormFieldShell } from '../../../shared/components/form/FormFieldShell.tsx';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -14,6 +14,8 @@ import {
 import type { GeographyFormField } from '../schemas/geographyValidation.ts';
 import {
   WORLD_COUNTRIES_CATALOG,
+  fetchCountryBoundary,
+  type FetchedBoundaryResult,
   type WorldCountryEntry,
 } from '../services/boundaryLookupService.ts';
 import type { BoundaryQuality } from '../types/geography.types.ts';
@@ -259,6 +261,28 @@ export function GeographyCountryPreviewCard({
 }: CountryPreviewCardProps) {
   const { t, i18n } = useTranslation('geography');
   const isEn = i18n.language.startsWith('en');
+  const [attempt, setAttempt] = useState(0);
+  const [previewState, setPreviewState] = useState<{ key: string; result: FetchedBoundaryResult | null } | null>(null);
+  const selectedCountry = useMemo(() => isCreate ? WORLD_COUNTRIES_CATALOG.find((entry) =>
+    entry.iso2 === form.isoAlpha2.trim().toUpperCase() && entry.iso3 === form.isoAlpha3.trim().toUpperCase(),
+  ) ?? null : null, [isCreate, form.isoAlpha2, form.isoAlpha3]);
+  const previewKey = selectedCountry ? `${selectedCountry.iso3}:${attempt}` : '';
+  useEffect(() => {
+    if (!selectedCountry || !previewKey) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setPreviewState({ key: previewKey, result: null });
+    }, 15000);
+    void fetchCountryBoundary(selectedCountry, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setPreviewState({ key: previewKey, result });
+    }).catch(() => {
+      if (!controller.signal.aborted) setPreviewState({ key: previewKey, result: null });
+    }).finally(() => window.clearTimeout(timeout));
+    return () => { window.clearTimeout(timeout); controller.abort(); };
+  }, [selectedCountry, previewKey]);
+  const preview = previewState?.key === previewKey ? previewState.result : null;
+  const previewFinished = Boolean(previewKey && previewState?.key === previewKey);
   const displayName =
     (isEn ? form.nameEn : form.nameAr).trim() ||
     (isEn ? form.nameAr : form.nameEn).trim() ||
@@ -300,7 +324,27 @@ export function GeographyCountryPreviewCard({
         )}
       </div>
 
-      {!isCreate && storedBoundaryQuality !== 'None' ? (
+      {isCreate ? (
+        <div className="space-y-2" aria-live="polite">
+          {preview && selectedCountry ? <>
+            <InteractiveGeofenceMap readOnly countryIso2={selectedCountry.iso2}
+              boundaryGeoJson={preview.normalizedJson} latitude={null} longitude={null} radiusKm={null}
+              heightClassName="h-[240px]" showSearch={false} showRadiusSlider={false}
+              onChangeCoords={() => undefined} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StatusBadge label={t('drawer.countryPreviewUnapproved')} tone="warning" />
+            </div>
+            <p className="text-[12px] font-semibold text-ink-muted">{preview.sourceName} · {preview.sourceVersion}</p>
+            <p className="text-[12px] text-ink-muted">{preview.attributionText} · {preview.licenseCode}</p>
+            <p className="text-[12px] text-ink-muted">{t('drawer.countryPreviewReviewHint')}</p>
+          </> : <p className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2 text-[12px] font-medium text-ink-muted">
+            {!selectedCountry ? t('drawer.countryPreviewSelect') : previewFinished
+              ? t('drawer.countryPreviewUnavailable') : t('drawer.countryPreviewLoading')}
+          </p>}
+          {selectedCountry && previewFinished && !preview && <button type="button" onClick={() => setAttempt((n) => n + 1)}
+            className="text-[13px] font-bold text-primary-text underline">{t('workspace.retry')}</button>}
+        </div>
+      ) : storedBoundaryQuality !== 'None' ? (
         <>
         {boundaryGeoJson && <InteractiveGeofenceMap readOnly countryIso2={countryIso2}
           boundaryGeoJson={boundaryGeoJson} latitude={null} longitude={null} radiusKm={null}

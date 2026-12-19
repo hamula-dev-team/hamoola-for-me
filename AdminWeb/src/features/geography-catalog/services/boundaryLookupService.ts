@@ -4,7 +4,6 @@ import {
   isPointInGeoJson,
   parsePolygonPreview,
 } from '../utils/geoJsonUtils.ts';
-import { searchLocations } from './geocodingService.ts';
 
 export interface WorldCountryEntry {
   iso2: string;
@@ -24,6 +23,8 @@ export interface FetchedBoundaryResult {
 }
 
 interface GeoBoundariesApiMeta {
+  boundaryISO?: string;
+  boundaryType?: string;
   boundaryYearRepresented?: string;
   boundarySource?: string;
   boundaryLicense?: string;
@@ -36,8 +37,8 @@ export const WORLD_COUNTRIES_CATALOG: readonly WorldCountryEntry[] =
   worldCountriesData as WorldCountryEntry[];
 
 /**
- * Automatically retrieves a national ADM0 GeoJSON polygon for any country worldwide:
- * tries geoBoundaries v6 (using simplified geometry first for crisp browser speed) with Nominatim fallback.
+ * Retrieves an unapproved national preview from geoBoundaries gbOpen.
+ * Only the ISO code is sent. Publication still requires the governed server-side draft workflow.
  */
 export async function fetchCountryBoundary(
   country: Pick<WorldCountryEntry, 'iso2' | 'iso3' | 'nameEn'>,
@@ -52,12 +53,14 @@ export async function fetchCountryBoundary(
       );
       if (metaRes.ok) {
         const meta = (await metaRes.json()) as GeoBoundariesApiMeta;
+        if ((meta.boundaryISO && meta.boundaryISO !== iso3) || (meta.boundaryType && meta.boundaryType !== 'ADM0')) return null;
         const geoUrl = meta.simplifiedGeometryGeoJSON || meta.gjDownloadURL;
-        if (geoUrl) {
-          const geoRes = await fetch(geoUrl, { signal });
+        const url = geoUrl ? new URL(geoUrl) : null;
+        if (url?.protocol === 'https:' && ['github.com', 'raw.githubusercontent.com', 'www.geoboundaries.org'].includes(url.hostname)) {
+          const geoRes = await fetch(url.toString(), { signal });
           if (geoRes.ok) {
             const rawJson: unknown = await geoRes.json();
-            const preview = parsePolygonPreview(rawJson);
+            const preview = parseCountryPreview(rawJson);
             if (preview) {
               return {
                 normalizedJson: preview.normalizedJson,
@@ -66,7 +69,7 @@ export async function fetchCountryBoundary(
                 sourceVersion: meta.boundaryYearRepresented
                   ? `gbOpen ${meta.boundaryYearRepresented} (${iso3} ADM0)`
                   : `gbOpen (${iso3} ADM0)`,
-                licenseCode: meta.boundaryLicense?.slice(0, 48) || 'CC-BY 4.0',
+                  licenseCode: meta.boundaryLicense?.slice(0, 48) || 'Unspecified',
                 attributionText:
                   meta.boundarySource ||
                   'geoBoundaries Open Database (www.geoboundaries.org)',
@@ -80,28 +83,21 @@ export async function fetchCountryBoundary(
     }
   }
 
-  // Fallback to Nominatim ADM0 polygon lookup scoped to ISO2
-  const candidates = await searchLocations(country.nameEn, 'en', {
-    countryIso2: country.iso2,
-    featureType: 'country',
-    includePolygon: true,
-    limit: 2,
-    signal,
-  });
+  return null;
+}
 
-  const withPoly = candidates.find((c) => Boolean(c.polygonGeoJson));
-  if (!withPoly?.polygonGeoJson) return null;
-  const preview = parsePolygonPreview(withPoly.polygonGeoJson);
-  if (!preview) return null;
-
-  return {
-    normalizedJson: preview.normalizedJson,
-    preview,
-    sourceName: 'OpenStreetMap',
-    sourceVersion: `OSM Nominatim (${country.iso2.toUpperCase()} ADM0)`,
-    licenseCode: 'ODbL-1.0',
-    attributionText: 'OpenStreetMap Contributors via Nominatim',
-  };
+/** Combine all national features so islands and detached territories remain visible. */
+function parseCountryPreview(raw: unknown): ParsedBoundaryPreview | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const collection = raw as { type?: string; features?: { geometry?: { type?: string; coordinates?: unknown } }[] };
+  if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) return parsePolygonPreview(raw);
+  const polygons: unknown[] = [];
+  for (const feature of collection.features) {
+    const geometry = feature?.geometry;
+    if (geometry?.type === 'Polygon' && Array.isArray(geometry.coordinates)) polygons.push(geometry.coordinates);
+    else if (geometry?.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) polygons.push(...geometry.coordinates);
+  }
+  return parsePolygonPreview({ type: 'MultiPolygon', coordinates: polygons });
 }
 
 /**

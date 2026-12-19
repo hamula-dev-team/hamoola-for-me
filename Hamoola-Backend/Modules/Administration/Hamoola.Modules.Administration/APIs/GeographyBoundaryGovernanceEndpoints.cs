@@ -44,6 +44,18 @@ internal static class GeographyBoundaryGovernanceEndpoints
             .WithSummary("Fetches boundaries from a permitted external source into isolated draft revisions (never edits live tables).")
             .Produces<ApiResponse<FetchBoundaryDraftResponse>>(StatusCodes.Status201Created);
 
+        geo.MapPost("/boundaries/fetch-country-draft", async (
+            FetchCountryBoundaryDraftRequest request,
+            CountryBoundaryIngestionService svc, HttpContext http,
+            IStringLocalizer<AdministrationResource> loc, IStringLocalizer<SharedResource> shared, CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.FetchCountryDraftAsync(request, ct),
+                d => $"/api/v1/admin/catalogs/geography/boundaries/drafts/{d.BatchId}",
+                http, loc, shared))
+            .WithName("FetchCountryBoundaryDraft")
+            .WithSummary("Fetches a permitted registered country boundary into review drafts without requiring a country coverage rule.")
+            .Produces<ApiResponse<FetchBoundaryDraftResponse>>(StatusCodes.Status201Created);
+
         geo.MapGet("/boundaries/drafts", async (
             Guid? countryId, string? status,
             GeoSourcesAdminService svc, HttpContext http,

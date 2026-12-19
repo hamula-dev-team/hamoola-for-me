@@ -17,7 +17,9 @@ public sealed record GeoSourceFetchResult(
     DateOnly? GeometryAsOfDate,
     string PayloadSha256,
     string DatasetUrlUsed,
-    IReadOnlyList<ExternalBoundaryFeature> Features);
+    IReadOnlyList<ExternalBoundaryFeature> Features,
+    string? LicenseCode = null,
+    string? AttributionText = null);
 
 /// <summary>Adapter contract for server-side fetching of external geographic boundaries into isolated draft storage.</summary>
 internal interface IGeoSourceAdapter

@@ -13,6 +13,7 @@ import {
 } from '../../../shared/api/httpClient.ts';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { geographyApi } from '../api/geographyApi.ts';
+import { queueCountryBoundaryReview } from '../services/countryBoundaryReviewService.ts';
 import {
   type GeographySubmitPayload,
   saveGeographyDrawerEntity,
@@ -722,6 +723,15 @@ export function useGeographyCatalog(enabled = true) {
             ? t('geography:toasts.updated', { name: label })
             : t('geography:toasts.created', { name: label });
       pushToast('success', outcome.spatialWarning ?? defaultMsg);
+      if (outcome.createdCountryId && result.level === 'countries') {
+        try {
+          const status = await queueCountryBoundaryReview(outcome.createdCountryId);
+          pushToast(status === 'queued' ? 'info' : 'warning', t(status === 'queued'
+            ? 'geography:drawer.countryBoundaryQueued' : 'geography:drawer.countryBoundarySourceMissing'), 7000);
+        } catch {
+          pushToast('warning', t('geography:drawer.countryBoundaryQueueFailed'), 7000);
+        }
+      }
       closeDrawerReset();
       await reloadCurrentScope();
     } catch (err) {

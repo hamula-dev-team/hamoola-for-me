@@ -100,17 +100,25 @@ export function useMapsBoundariesCenter({
     [overview, activeCountryId, scope],
   );
 
+  const countryBoundarySource = scope === 'Country' && scopeRules.length === 0
+    ? overview?.sources.find((item) => item.isActive && item.adapterKey === 'GEOBOUNDARIES_V6' && item.allowsCommercialUse) ?? null
+    : null;
+
   const sourceId = useMemo(() => {
-    if (scopeRules.length === 0) return '';
+    if (scopeRules.length === 0) return countryBoundarySource?.sourceId ?? '';
     if (scopeRules.some((r) => r.sourceId === selectedSourceId)) return selectedSourceId;
     const preferred =
       scopeRules.find((r) => r.preferenceRole === 'Primary') ??
       scopeRules.find((r) => r.preferenceRole !== 'Blocked') ??
       scopeRules[0];
     return preferred?.sourceId ?? '';
-  }, [scopeRules, selectedSourceId]);
+  }, [countryBoundarySource, scopeRules, selectedSourceId]);
 
   const selectedRule = scopeRules.find((r) => r.sourceId === sourceId) ?? null;
+  const canFetchDraft = selectedRule
+    ? selectedRule.effectiveAllowsCommercial && selectedRule.preferenceRole !== 'Blocked'
+      && selectedRule.preferenceRole !== 'SecondaryCompare'
+    : Boolean(countryBoundarySource && countryBoundarySource.sourceId === sourceId);
 
   useEffect(() => {
     if (!selectedDraftId) return;
@@ -145,15 +153,17 @@ export function useMapsBoundariesCenter({
   const loadingCompare = Boolean(selectedRevisionId && !compareData);
 
   const handleFetchDraft = async () => {
-    if (!activeCountry || !sourceId) return;
+    if (!activeCountry || !canFetchDraft || !sourceId) return;
     setFetching(true);
     try {
-      const res = await geographyApi.fetchBoundaryDraft({
-        countryId: activeCountry.countryId,
-        targetScope: scope,
-        sourceId,
-        compareSourceId: compareSourceId || null,
-      });
+      const res = !selectedRule && countryBoundarySource
+        ? await geographyApi.fetchCountryBoundaryDraft({ countryId: activeCountry.countryId, sourceId })
+        : await geographyApi.fetchBoundaryDraft({
+            countryId: activeCountry.countryId,
+            targetScope: scope,
+            sourceId,
+            compareSourceId: compareSourceId || null,
+          });
       onToast('success', t('geography:mapsCenter.fetchSuccess', { count: res.stagedCount }));
       setSelectedDraftId(res.batchId);
       setSubView('drafts');
@@ -237,7 +247,7 @@ export function useMapsBoundariesCenter({
   return {
     subView, setSubView, activeCountry, setCountryId, scope, setScope,
     sourceId, setSourceId: setSelectedSourceId, compareSourceId, setCompareSourceId,
-    scopeRules, selectedRule, overview, recentBatches, drafts, actionableDrafts, visibleDrafts,
+    scopeRules, selectedRule, countryBoundarySource, canFetchDraft, overview, recentBatches, drafts, actionableDrafts, visibleDrafts,
     showAllBatches, setShowAllBatches, formatScopeLabel, regions,
     selectedDraftId, setSelectedDraftId, detail, selectedRevisionId, setSelectedRevisionId,
     compareData, fetching, loadingDetail, loadingCompare,

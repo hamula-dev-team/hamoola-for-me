@@ -2,7 +2,7 @@
 
 **Last Updated:** 2026-12-19  
 **Repositories & Active Branches:**
-- `d:\HamoolaProject\hamoola-for-me` -> **`dev`** (latest verified commit: `177c209`; uncommitted `PartnerWeb` PH03 UI, `DESIGN_GUIDELINES.md`, `.agent/rules/`, and `PROGRESS.md` updates ready for review/commit)
+- `d:\HamoolaProject\hamoola-for-me` -> **`dev`** (includes the AdminWeb geography workspace and country-boundary review flow)
 - `d:\HamoolaProject\Hamoula-Load-Lifecycle` -> **`docs/ph01-baseline-and-shipper-ui`** (commit `3624b3c`; untracked `01-إنشاء-الحمولة-والمسودات.zip` untouched)
 
 ---
@@ -19,6 +19,7 @@
 ---
 
 ## 2. Next Stage & Deferred Hygiene
+0. **AdminWeb Geography Source Review:** Country selection previews attributed GeoBoundaries geometry as unapproved. Saving a country stages a server-fetched country boundary draft under the registered commercial source, without requiring a pre-existing country coverage rule. `POST /api/v1/admin/catalogs/geography/boundaries/fetch-country-draft` records the provider license and attribution. The draft stays inactive until an administrator approves it in Maps & Boundaries. A missing or restricted source leaves the country saved and reports the review limitation.
 1. **Primary Next Stage — `PH04` Awarding & Escrow Hold Foundation (Atomic 3-Phase Split):**
    - Audit `Hamoula-Load-Lifecycle/` specs (`03-LoadAwards-and-Reversals.md`, `04-Finance-Escrow/*`, `DB-PH04-*`) vs `marketplace.load_awards` + `finance.escrow_operations` and present the `PH04` Slice 1 DB/API plan first.
 2. **Deferred Pre-Merge L4 Hygiene:**

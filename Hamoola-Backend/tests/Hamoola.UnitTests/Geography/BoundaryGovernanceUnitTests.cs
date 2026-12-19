@@ -95,6 +95,21 @@ public sealed class BoundaryGovernanceUnitTests
     }
 
     [Fact]
+    public void GeoImportBatch_MarkReadyForReview_WhenRuntimeLicenseClearsLegalReview_ClearsInitialReviewNote()
+    {
+        var batch = GeoImportBatch.CreateDraftFetch(
+            Guid.CreateVersion7(), null, Guid.CreateVersion7(), "Country",
+            "GEOBOUNDARIES_V6", "Fetching...", "Unknown", "Default attribution", null,
+            null, null, true, "Initial source metadata requires legal review.", null, FixedNowUtc);
+
+        batch.MarkReadyForReview("AZE-ADM0-2021", null, new DateOnly(2021, 1, 1), null, 1, "hash",
+            "CC BY 4.0", "Provider attribution", legalReviewRequired: false);
+
+        Assert.False(batch.LegalReviewRequired);
+        Assert.Null(batch.LegalReviewNotes);
+    }
+
+    [Fact]
     public async Task SpatialToolsService_ImportBoundaryAsync_AlwaysReturnsDirectOverwriteConflict()
     {
         var svc = new SpatialToolsService(

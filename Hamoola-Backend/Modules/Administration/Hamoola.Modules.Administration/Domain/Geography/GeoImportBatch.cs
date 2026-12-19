@@ -57,7 +57,7 @@ public sealed class GeoImportBatch
 
     public static GeoImportBatch CreateDraftFetch(
         Guid sourceId,
-        Guid coverageRuleId,
+        Guid? coverageRuleId,
         Guid countryId,
         string targetScope,
         string sourceName,
@@ -101,7 +101,11 @@ public sealed class GeoImportBatch
         DateOnly? geometryAsOfDate,
         string? scopeNotes,
         int stagedCount,
-        string? payloadSha256)
+        string? payloadSha256,
+        string? licenseCode = null,
+        string? attributionText = null,
+        bool? legalReviewRequired = null,
+        string? legalReviewNotes = null)
     {
         SourceVersion = sourceVersion.Trim();
         PackageModifiedAtUtc = packageModifiedAtUtc;
@@ -114,6 +118,18 @@ public sealed class GeoImportBatch
         Status = "ReadyForReview";
         RecordsAffectedCount = stagedCount;
         PayloadSha256 = payloadSha256;
+        if (!string.IsNullOrWhiteSpace(licenseCode)) LicenseCode = licenseCode.Trim();
+        if (!string.IsNullOrWhiteSpace(attributionText)) AttributionText = attributionText.Trim();
+        if (legalReviewRequired.HasValue)
+        {
+            LegalReviewRequired = legalReviewRequired.Value;
+            if (!legalReviewRequired.Value) LegalReviewNotes = null;
+            else if (!string.IsNullOrWhiteSpace(legalReviewNotes)) LegalReviewNotes = legalReviewNotes.Trim();
+        }
+        else if (!string.IsNullOrWhiteSpace(legalReviewNotes))
+        {
+            LegalReviewNotes = legalReviewNotes.Trim();
+        }
     }
 
     public void MarkValidationFailed(string reason)
