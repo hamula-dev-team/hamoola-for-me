@@ -1,5 +1,6 @@
 ---
-trigger: always_on
+trigger: model_decision
+description: Apply whenever staging, committing, branching, or merging in hamoola-for-me or Hamoula-Load-Lifecycle.
 ---
 
 # SYSTEM RULES: Hamoola Multi-Project Branching, Umbrella Integration & Scoped Merge Protocol

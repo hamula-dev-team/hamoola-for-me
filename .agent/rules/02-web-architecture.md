@@ -20,10 +20,8 @@ Apply **Feature-Based Modular Architecture** and **Clean Modular Engineering** (
    - Enforce route/heavy-module code splitting (`React.lazy` + `Suspense`), `AbortController` + debounce (`250–350ms`) on live search/spatial calls, and zero synchronous `setState` inside `useEffect`.
    - Consume exact backend `camelCase` DTO property names (`rowVersion`, `logisticsHubId`, `changeReason`, etc.) and canonical glossary labels (`00-workspace-boundaries.md` §5).
    - For authenticated portals (`AdminWeb`, `PartnerWeb`, `ShipperWeb`), handle `ApiResponse<T>` envelopes, `400/422` validation errors, and `409` concurrency conflicts cleanly, enforce portal role route guards, and **never** store secrets in client code, inject unsanitized HTML (`dangerouslySetInnerHTML` without sanitization), or persist unguarded sensitive tokens in plain `localStorage` when `httpOnly` cookie/memory session flows are used.
-4. **Tiered Verification & Test Gates (Risk-Based):**
-   - **Always Required on Web Changes:**
-     1. Static & Build: `oxlint` (`0` warnings/errors), `tsc --noEmit` (`0` errors), and `vite build` (`0` errors).
-     2. Unit & Hook Tests (`Vitest` + `@testing-library/react`): cover modified validation schemas, filters, permission helpers, formatting, and feature hooks (`hooks/`).
-   - **Required on Feature Closure, New Screens, or Shared Layout/Navigation Changes:**
-     3. End-to-End Browser Tests (`Playwright E2E`): verify happy path, `422` validation errors, `409` concurrency conflicts, bilingual Arabic `RTL` / English `LTR`, Light / Dark themes, Desktop `1440px` / Mobile `390px` (`0` horizontal overflow, `0` console errors, `0` unexpected failed HTTP requests), cleaning up synthetic test records afterward.
-     4. Live Interactive Verification: inspect rendered screenshots/recordings in Chrome when UI layout, responsive density, or map interactions change.
+4. **Change-Based Verification Pyramid (Risk-Tiered):**
+   - **L1 — Daily UI / Utils / Logic:** `.\node_modules\.bin\oxlint` (`0` warnings/errors) + `.\node_modules\.bin\tsc -b` (`0` errors) + `.\node_modules\.bin\vitest run --pool=threads` (for touched schemas, helpers, hooks). Do NOT run `vite build` or `Playwright`.
+   - **L2 — API / Contract Sync:** `.\node_modules\.bin\tsc -b` across affected portals to guarantee `ApiResponse<T>` / DTO type parity.
+   - **L3 — Dependencies / Routing / Vite Config:** Add `.\node_modules\.bin\vite build` (`0` errors) to verify production bundle integrity.
+   - **L4 — Feature Closure / Pre-Merge / Critical Flows:** Run `.\node_modules\.bin\playwright test` verifying happy path, `422` validation, `409` concurrency, `AR/EN` (`RTL/LTR`), Light/Dark, `1440px`/`390px` (`0` overflow, `0` console/HTTP errors), and clean up synthetic test records afterward. Never run Playwright on small WIP edits.
