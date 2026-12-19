@@ -151,3 +151,5 @@ Apply this standard across the web portals and mobile apps wherever the role sup
 - When migrating an existing screen, review its fields, validation and permissions before changing the container. Verify both languages, light/dark themes, narrow and wide screens, keyboard use and the save/cancel flow. Roll out screen by screen.
 
 The first AdminWeb rollout covers country and cargo-category forms. Both use centered dialogs, with responsive fields and localized option labels. Other forms remain scheduled for individual review.
+
+Cargo packaging, document types and measurement units now use centered dialogs. Geographic editing for cities, districts and logistics hubs includes interactive maps and spatial controls. The approved direction is a dedicated workspace for these tasks. Its navigation, unsaved-change handling and responsive map layout still need design and implementation. A map used only for a small preview does not require a dedicated page.

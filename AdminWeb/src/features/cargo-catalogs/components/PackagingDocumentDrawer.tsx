@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import {
   type CatalogFormField,
   type SequentialValidationError,
@@ -95,13 +95,14 @@ export function PackagingDocumentDrawer({
     : `create-${mode}-${nextSortOrder}`;
 
   return (
-    <SlideOverDrawer
+    <CenteredModal
       open={open}
+      size="lg"
       title={title}
       closeAriaLabel={t('catalogs:drawer.closeAria')}
       onClose={onClose}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             disabled={submitting}
@@ -132,7 +133,7 @@ export function PackagingDocumentDrawer({
           onSubmit={onSubmit}
         />
       )}
-    </SlideOverDrawer>
+    </CenteredModal>
   );
 }
 
@@ -204,10 +205,10 @@ function PackagingDocumentFormBody({
       id="packaging-document-form"
       noValidate
       onSubmit={(e) => void handleSubmit(e)}
-      className="space-y-4"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2"
     >
       {isProtectedOther && (
-        <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-notice-soft p-3 text-[12.5px] font-semibold text-notice-strong">
+        <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-notice-soft p-3 text-[12.5px] font-semibold text-notice-strong md:col-span-2">
           <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
           <span>{t('catalogs:drawer.protectedOtherNote')}</span>
         </div>
@@ -216,7 +217,7 @@ function PackagingDocumentFormBody({
       {serverError && (
         <div
           role="alert"
-          className="rounded-[12px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong"
+          className="rounded-[12px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong md:col-span-2"
         >
           {serverError}
         </div>
@@ -247,60 +248,66 @@ function PackagingDocumentFormBody({
         />
       </FormFieldShell>
 
-      <FormFieldShell
-        id="pkgdoc-name-ar"
-        label={t('catalogs:fields.nameAr')}
-        error={errorFor('nameAr')}
-      >
-        <input
+      <div className="md:col-span-2 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        <FormFieldShell
           id="pkgdoc-name-ar"
-          type="text"
-          dir="rtl"
-          value={form.nameAr}
-          onFocus={() => clearErrorFor('nameAr')}
-          onChange={(e) => updateForm('nameAr', e.target.value)}
-          className={`admin-input px-3.5 text-[14.5px] ${
-            errorFor('nameAr') ? 'admin-input--error' : ''
-          }`}
-        />
-      </FormFieldShell>
+          label={t('catalogs:fields.nameAr')}
+          error={errorFor('nameAr')}
+        >
+          <input
+            id="pkgdoc-name-ar"
+            type="text"
+            dir="rtl"
+            value={form.nameAr}
+            onFocus={() => clearErrorFor('nameAr')}
+            onChange={(e) => updateForm('nameAr', e.target.value)}
+            className={`admin-input px-3.5 text-[14.5px] ${
+              errorFor('nameAr') ? 'admin-input--error' : ''
+            }`}
+          />
+        </FormFieldShell>
 
-      <FormFieldShell
-        id="pkgdoc-name-en"
-        label={t('catalogs:fields.nameEn')}
-        error={errorFor('nameEn')}
-      >
-        <input
+        <FormFieldShell
           id="pkgdoc-name-en"
-          type="text"
-          dir="ltr"
-          value={form.nameEn}
-          onFocus={() => clearErrorFor('nameEn')}
-          onChange={(e) => updateForm('nameEn', e.target.value)}
-          className={`admin-input px-3.5 text-[14.5px] ${
-            errorFor('nameEn') ? 'admin-input--error' : ''
-          }`}
-        />
-      </FormFieldShell>
+          label={t('catalogs:fields.nameEn')}
+          error={errorFor('nameEn')}
+        >
+          <input
+            id="pkgdoc-name-en"
+            type="text"
+            dir="ltr"
+            value={form.nameEn}
+            onFocus={() => clearErrorFor('nameEn')}
+            onChange={(e) => updateForm('nameEn', e.target.value)}
+            className={`admin-input px-3.5 text-[14.5px] ${
+              errorFor('nameEn') ? 'admin-input--error' : ''
+            }`}
+          />
+        </FormFieldShell>
+      </div>
 
       {requireIcon && (
-        <CatalogIconPicker
-          options={PACKAGING_ICON_OPTIONS}
-          selectedKey={form.iconKey}
-          iconError={errorFor('iconKey')}
-          onFocusField={clearErrorFor}
-          onSelectKey={(key) => updateForm('iconKey', key)}
-        />
+        <div className="md:col-span-2">
+          <CatalogIconPicker
+            options={PACKAGING_ICON_OPTIONS}
+            selectedKey={form.iconKey}
+            iconError={errorFor('iconKey')}
+            onFocusField={clearErrorFor}
+            onSelectKey={(key) => updateForm('iconKey', key)}
+          />
+        </div>
       )}
 
-      <ToggleFieldRow
-        id="pkgdoc-visible-individual"
-        label={t('catalogs:fields.visibleToIndividual')}
-        hint={t('catalogs:fields.visibleToIndividualHint')}
-        disabled={isProtectedOther}
-        checked={form.visibleToIndividualShipper}
-        onChange={(val) => updateForm('visibleToIndividualShipper', val)}
-      />
+      <div className="md:col-span-2">
+        <ToggleFieldRow
+          id="pkgdoc-visible-individual"
+          label={t('catalogs:fields.visibleToIndividual')}
+          hint={t('catalogs:fields.visibleToIndividualHint')}
+          disabled={isProtectedOther}
+          checked={form.visibleToIndividualShipper}
+          onChange={(val) => updateForm('visibleToIndividualShipper', val)}
+        />
+      </div>
 
       <FormFieldShell
         id="pkgdoc-sort-order"

@@ -57,6 +57,7 @@ This rule enforces non-negotiable UI/UX standards across all 6 Hamoola Web & Mob
 ## Selection and dialog interaction standard
 
 - Apply the form presentation and localized copy standard in `DESIGN_GUIDELINES.md` section 9. Keep dialogs within the viewport, allow necessary scrolling, and preserve keyboard access, focus and unsaved changes. Use responsive layouts on narrow screens.
+- Give extensive interactive map and boundary editing a dedicated workspace. A compact read-only map preview can remain in a centered dialog. Adapt the map and form layout to the viewport and preserve access to actions.
 
 - For selection dropdowns, provide searchable options and a localized, field-specific empty prompt. Never use `—` as the selectable empty prompt. Preserve the selected value, optional clearing, keyboard access, and a localized no-results state. Use bounded requests for large remote catalogs.
 - Center dialog action groups in both RTL and LTR layouts, with responsive wrapping or stacking. Use labels that explain each action, especially when discarding local changes.

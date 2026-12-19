@@ -2,7 +2,7 @@ import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import {
   type CatalogFormField,
   type SequentialValidationError,
@@ -76,8 +76,9 @@ export function MeasurementUnitDrawer({
     : '';
 
   return (
-    <SlideOverDrawer
+    <CenteredModal
       open={open}
+      size="lg"
       title={
         isCreate
           ? t('catalogs:drawer.createUnitTitle')
@@ -86,7 +87,7 @@ export function MeasurementUnitDrawer({
       closeAriaLabel={t('catalogs:drawer.closeAria')}
       onClose={onClose}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             disabled={submitting}
@@ -116,7 +117,7 @@ export function MeasurementUnitDrawer({
           onSubmit={onSubmit}
         />
       )}
-    </SlideOverDrawer>
+    </CenteredModal>
   );
 }
 
@@ -186,10 +187,10 @@ function MeasurementUnitFormBody({
       id="measurement-unit-form"
       noValidate
       onSubmit={(e) => void handleSubmit(e)}
-      className="space-y-4"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2"
     >
       {isProtectedBaseUnit && (
-        <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-notice-soft p-3 text-[12.5px] font-semibold text-notice-strong">
+        <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-notice-soft p-3 text-[12.5px] font-semibold text-notice-strong md:col-span-2">
           <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
           <span>{t('catalogs:drawer.protectedBaseUnitNote')}</span>
         </div>
@@ -198,7 +199,7 @@ function MeasurementUnitFormBody({
       {serverError && (
         <div
           role="alert"
-          className="rounded-[12px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong"
+          className="rounded-[12px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong md:col-span-2"
         >
           {serverError}
         </div>
@@ -246,7 +247,7 @@ function MeasurementUnitFormBody({
         </SearchableSelect>
       </FormFieldShell>
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:col-span-2">
         <FormFieldShell
           id="unit-name-ar"
           label={t('catalogs:fields.nameAr')}
@@ -284,7 +285,7 @@ function MeasurementUnitFormBody({
         </FormFieldShell>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:col-span-2">
         <FormFieldShell
           id="unit-symbol-ar"
           label={t('catalogs:fields.symbolAr')}
@@ -322,7 +323,7 @@ function MeasurementUnitFormBody({
         </FormFieldShell>
       </div>
 
-      <div className="rounded-[14px] border border-primary-border bg-primary-soft/60 p-3.5">
+      <div className="rounded-[14px] border border-primary-border bg-primary-soft/60 p-3.5 md:col-span-2">
         <FormFieldShell
           id="unit-conversion-factor"
           label={t('catalogs:fields.conversionEquationLabel')}
@@ -359,7 +360,7 @@ function MeasurementUnitFormBody({
                 dir="ltr"
                 className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center text-[12px] font-bold text-primary-text"
               >
-                {form.unitCategory === 'Weight' ? 'KG' : 'CBM'}
+                {t(form.unitCategory === 'Weight' ? 'catalogs:fields.baseWeightUnit' : 'catalogs:fields.baseVolumeUnit')}
               </span>
             </div>
           </div>
@@ -377,13 +378,15 @@ function MeasurementUnitFormBody({
         </FormFieldShell>
       </div>
 
-      <ToggleFieldRow
-        id="unit-visible-individual"
-        label={t('catalogs:fields.visibleToIndividual')}
-        hint={t('catalogs:fields.visibleToIndividualHint')}
-        checked={form.visibleToIndividualShipper}
-        onChange={(val) => updateForm('visibleToIndividualShipper', val)}
-      />
+      <div className="md:col-span-2">
+        <ToggleFieldRow
+          id="unit-visible-individual"
+          label={t('catalogs:fields.visibleToIndividual')}
+          hint={t('catalogs:fields.visibleToIndividualHint')}
+          checked={form.visibleToIndividualShipper}
+          onChange={(val) => updateForm('visibleToIndividualShipper', val)}
+        />
+      </div>
 
       <FormFieldShell
         id="unit-sort-order"
