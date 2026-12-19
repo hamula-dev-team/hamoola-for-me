@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -168,14 +169,14 @@ export function SchedulePricingStep({
           >
             {t('editor.pricing.currency')}
           </label>
-          <select
+          <SearchableSelect
             id={`${uid}-currency`}
             disabled={!isEditing}
             value={payload.loadCurrency ?? 'YER'}
-            onChange={(e) =>
+            onValueChange={(selectedValue) =>
               onUpdatePayload((prev) => ({
                 ...prev,
-                loadCurrency: e.target.value,
+                loadCurrency: selectedValue,
               }))
             }
             className="shipper-input px-3 text-[13.5px]"
@@ -187,7 +188,7 @@ export function SchedulePricingStep({
                   {lang === 'en' ? c.nameEn : c.nameAr}
                 </option>
               ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -197,12 +198,12 @@ export function SchedulePricingStep({
           >
             {t('editor.pricing.pricingMode')}
           </label>
-          <select
+          <SearchableSelect
             id={`${uid}-pricing-mode`}
             disabled={!isEditing}
             value={pricingMode}
-            onChange={(e) => {
-              const nextMode = e.target.value as
+            onValueChange={(selectedValue) => {
+              const nextMode = selectedValue as
                 | 'OpenBidding'
                 | 'FixedPriceInstantBook';
               onChangePricingMode(nextMode);
@@ -227,7 +228,7 @@ export function SchedulePricingStep({
                 </option>
               </>
             )}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -266,13 +267,13 @@ export function SchedulePricingStep({
             >
               {t('editor.pricing.audience')}
             </label>
-            <select
+            <SearchableSelect
               id={`${uid}-audience`}
               disabled={!isEditing}
               value={audience}
-              onChange={(e) =>
+              onValueChange={(selectedValue) =>
                 onChangeAudience(
-                  e.target.value as
+                  selectedValue as
                     | 'AllProviders'
                     | 'IndependentDriversOnly'
                     | 'TransportPartnersOnly',
@@ -299,7 +300,7 @@ export function SchedulePricingStep({
                   </option>
                 </>
               )}
-            </select>
+            </SearchableSelect>
           </div>
         )}
       </div>

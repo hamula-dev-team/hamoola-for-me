@@ -74,6 +74,17 @@
     "discardOnlyDesc": "This permanently removes the unsent draft saved on this device."
   },
   "editor": {
+    "selection": {
+      "country": "Search countries",
+      "region": "Search regions",
+      "subregion": "Search districts or subregions",
+      "city": "Search cities or villages",
+      "hub": "Search logistics hubs",
+      "unit": "Search weight units",
+      "truck": "Search truck types",
+      "body": "Search body types",
+      "trailer": "Search trailer types"
+    },
     "modeReadOnly": "Read-Only",
     "modeEdit": "Editing",
     "localSavedTag": "Saved Locally",

@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
 import type { LocalDraftStopPayload } from '../../../shared/storage/shipperIndexedDb.ts';
 import type {
@@ -68,14 +69,15 @@ export function StopLocationFields({
           >
             {t('loads:editor.locations.countryField')}
           </label>
-          <select
+          <SearchableSelect
+            emptyPrompt={t('loads:editor.selection.country')}
             id={`${uid}-country`}
             name={`stop-${stopIndex}-country`}
             disabled={readOnly}
             value={effectiveCountryId}
-            onChange={(e) => {
+            onValueChange={(selectedValue) => {
               const firstL1 = catalogs?.geography.regions.find(
-                (r) => r.countryId === e.target.value && r.adminLevel === 1,
+                (r) => r.countryId === selectedValue && r.adminLevel === 1,
               );
               onChange({
                 ...stop,
@@ -86,13 +88,13 @@ export function StopLocationFields({
             }}
             className="shipper-input px-3 text-[13.5px]"
           >
-            <option value="">—</option>
+            <option value="">{t('common:select.clearSelection')}</option>
             {(catalogs?.geography.countries ?? []).map((c) => (
               <option key={c.countryId} value={c.countryId}>
                 {lang === 'en' ? c.nameEn : c.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -102,30 +104,31 @@ export function StopLocationFields({
           >
             {regionLabel}
           </label>
-          <select
+          <SearchableSelect
+            emptyPrompt={t('loads:editor.selection.region')}
             id={`${uid}-region`}
             name={`stop-${stopIndex}-regionId`}
             data-validation-field={`stop-${stopIndex}-regionId`}
             disabled={readOnly}
             value={currentL1RegionId}
-            onChange={(e) => {
+            onValueChange={(selectedValue) => {
               onClearOutsideWarning();
               onChange({
                 ...stop,
-                regionId: e.target.value,
+                regionId: selectedValue,
                 cityId: null,
                 logisticsHubId: null,
               });
             }}
             className="shipper-input px-3 text-[13.5px]"
           >
-            <option value="">—</option>
+            <option value="">{t('common:select.clearSelection')}</option>
             {l1Regions.map((r) => (
               <option key={r.regionId} value={r.regionId}>
                 {lang === 'en' ? r.nameEn : r.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         {l2Regions.length > 0 && (
@@ -136,27 +139,28 @@ export function StopLocationFields({
             >
               {subRegionLabel}
             </label>
-            <select
+            <SearchableSelect
+              emptyPrompt={t('loads:editor.selection.subregion')}
               id={`${uid}-subregion`}
               name={`stop-${stopIndex}-subregion`}
               disabled={readOnly}
               value={selectedRegionAdminLevel === 2 ? (selectedRegionId ?? '') : ''}
-              onChange={(e) =>
+              onValueChange={(selectedValue) =>
                 onChange({
                   ...stop,
-                  regionId: e.target.value || currentL1RegionId,
+                  regionId: selectedValue || currentL1RegionId,
                   cityId: null,
                 })
               }
               className="shipper-input px-3 text-[13.5px]"
             >
-              <option value="">—</option>
+              <option value="">{t('common:select.clearSelection')}</option>
               {l2Regions.map((r) => (
                 <option key={r.regionId} value={r.regionId}>
                   {lang === 'en' ? r.nameEn : r.nameAr}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
         )}
 
@@ -167,14 +171,15 @@ export function StopLocationFields({
           >
             {t('loads:editor.locations.cityField')}
           </label>
-          <select
+          <SearchableSelect
+            emptyPrompt={t('loads:editor.selection.city')}
             id={`${uid}-city`}
             name={`stop-${stopIndex}-cityId`}
             data-validation-field={`stop-${stopIndex}-cityOrPin`}
             disabled={readOnly || !stop.regionId}
             value={stop.cityId ?? ''}
-            onChange={(e) => {
-              const nextCityId = e.target.value || null;
+            onValueChange={(selectedValue) => {
+              const nextCityId = selectedValue || null;
               if (nextCityId) {
                 onSelectCity(nextCityId);
               } else {
@@ -183,13 +188,13 @@ export function StopLocationFields({
             }}
             className="shipper-input px-3 text-[13.5px]"
           >
-            <option value="">—</option>
+            <option value="">{t('common:select.clearSelection')}</option>
             {availableCities.map((c) => (
               <option key={c.cityId} value={c.cityId}>
                 {lang === 'en' ? c.nameEn : c.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         {availableHubs.length > 0 && (
@@ -200,13 +205,14 @@ export function StopLocationFields({
             >
               {t('loads:editor.locations.hubField')}
             </label>
-            <select
+            <SearchableSelect
+              emptyPrompt={t('loads:editor.selection.hub')}
               id={`${uid}-hub`}
               name={`stop-${stopIndex}-hubId`}
               disabled={readOnly}
               value={stop.logisticsHubId ?? ''}
-              onChange={(e) => {
-                const nextHub = e.target.value || null;
+              onValueChange={(selectedValue) => {
+                const nextHub = selectedValue || null;
                 if (nextHub) {
                   onSelectHub(nextHub);
                 } else {
@@ -215,13 +221,13 @@ export function StopLocationFields({
               }}
               className="shipper-input px-3 text-[13.5px]"
             >
-              <option value="">—</option>
+              <option value="">{t('common:select.clearSelection')}</option>
               {availableHubs.map((h) => (
                 <option key={h.hubId} value={h.hubId}>
                   {lang === 'en' ? h.nameEn : h.nameAr}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
         )}
       </div>

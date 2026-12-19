@@ -1,4 +1,10 @@
 {
+  "select": {
+    "searchPlaceholder": "Search options",
+    "choosePlaceholder": "Select an option",
+    "noResults": "No matching results",
+    "clearSelection": "No selection"
+  },
   "brand": {
     "name": "Hamoola",
     "subtitle": "Shipper Portal",

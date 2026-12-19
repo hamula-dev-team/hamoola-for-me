@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
@@ -48,12 +49,12 @@ export function VehicleHandlingStep({
           >
             {t('editor.vehicle.individualSelectLabel')}
           </label>
-          <select
+          <SearchableSelect
             id={`${uid}-individual-preset`}
             disabled={!isEditing}
             value={payload.selectedPresetId ?? ''}
-            onChange={(e) => {
-              const id = e.target.value;
+            onValueChange={(selectedValue) => {
+              const id = selectedValue;
               if (id) {
                 onSelectPreset(id);
               } else {
@@ -74,7 +75,7 @@ export function VehicleHandlingStep({
                 {lang === 'en' ? preset.displayNameEn : preset.displayNameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
       ) : (
         <div className="space-y-4">
@@ -85,12 +86,12 @@ export function VehicleHandlingStep({
             >
               {t('editor.vehicle.quickPresetOptional')}
             </label>
-            <select
+            <SearchableSelect
               id={`${uid}-commercial-preset`}
               disabled={!isEditing}
               value={payload.selectedPresetId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value;
+              onValueChange={(selectedValue) => {
+                const id = selectedValue;
                 if (id) {
                   onSelectPreset(id);
                 } else {
@@ -108,7 +109,7 @@ export function VehicleHandlingStep({
                   {lang === 'en' ? preset.displayNameEn : preset.displayNameAr}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="grid gap-4 border-t border-line-subtle pt-4 sm:grid-cols-3">
@@ -119,26 +120,27 @@ export function VehicleHandlingStep({
               >
                 {t('editor.vehicle.truckType')}
               </label>
-              <select
+              <SearchableSelect
+                emptyPrompt={t('loads:editor.selection.truck')}
                 id={`${uid}-truck-type`}
                 disabled={!isEditing}
                 value={payload.truckTypeId ?? ''}
-                onChange={(e) =>
+                onValueChange={(selectedValue) =>
                   onUpdatePayload((prev) => ({
                     ...prev,
                     selectedPresetId: null,
-                    truckTypeId: e.target.value || null,
+                    truckTypeId: selectedValue || null,
                   }))
                 }
                 className="shipper-input px-3 text-[13.5px]"
               >
-                <option value="">—</option>
+                <option value="">{t('common:select.clearSelection')}</option>
                 {trucks.map((tr) => (
                   <option key={tr.truckTypeId} value={tr.truckTypeId}>
                     {lang === 'en' ? tr.nameEn : tr.nameAr}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -148,26 +150,27 @@ export function VehicleHandlingStep({
               >
                 {t('editor.vehicle.bodyType')}
               </label>
-              <select
+              <SearchableSelect
+                emptyPrompt={t('loads:editor.selection.body')}
                 id={`${uid}-body-type`}
                 disabled={!isEditing}
                 value={payload.bodyTypeId ?? ''}
-                onChange={(e) =>
+                onValueChange={(selectedValue) =>
                   onUpdatePayload((prev) => ({
                     ...prev,
                     selectedPresetId: null,
-                    bodyTypeId: e.target.value || null,
+                    bodyTypeId: selectedValue || null,
                   }))
                 }
                 className="shipper-input px-3 text-[13.5px]"
               >
-                <option value="">—</option>
+                <option value="">{t('common:select.clearSelection')}</option>
                 {bodies.map((b) => (
                   <option key={b.bodyTypeId} value={b.bodyTypeId}>
                     {lang === 'en' ? b.nameEn : b.nameAr}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -177,26 +180,27 @@ export function VehicleHandlingStep({
               >
                 {t('editor.vehicle.trailerType')}
               </label>
-              <select
+              <SearchableSelect
+                emptyPrompt={t('loads:editor.selection.trailer')}
                 id={`${uid}-trailer-type`}
                 disabled={!isEditing}
                 value={payload.trailerTypeId ?? ''}
-                onChange={(e) =>
+                onValueChange={(selectedValue) =>
                   onUpdatePayload((prev) => ({
                     ...prev,
                     selectedPresetId: null,
-                    trailerTypeId: e.target.value || null,
+                    trailerTypeId: selectedValue || null,
                   }))
                 }
                 className="shipper-input px-3 text-[13.5px]"
               >
-                <option value="">—</option>
+                <option value="">{t('common:select.clearSelection')}</option>
                 {trailers.map((tr) => (
                   <option key={tr.trailerTypeId} value={tr.trailerTypeId}>
                     {lang === 'en' ? tr.nameEn : tr.nameAr}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {selectedBody?.requiresTemperatureControl && (
@@ -205,13 +209,13 @@ export function VehicleHandlingStep({
                   <label className="mb-1 block text-[13px] font-bold text-ink-secondary">
                     {t('editor.vehicle.tempControl')}
                   </label>
-                  <select
+                  <SearchableSelect
                     disabled={!isEditing}
                     value={payload.tempControlMode ?? ''}
-                    onChange={(e) =>
+                    onValueChange={(selectedValue) =>
                       onUpdatePayload((prev) => ({
                         ...prev,
-                        tempControlMode: (e.target.value || null) as
+                        tempControlMode: (selectedValue || null) as
                           | 'Continuous'
                           | 'StartStop'
                           | null,
@@ -226,7 +230,7 @@ export function VehicleHandlingStep({
                     <option value="StartStop">
                       {t('editor.vehicle.tempStartStop')}
                     </option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div>

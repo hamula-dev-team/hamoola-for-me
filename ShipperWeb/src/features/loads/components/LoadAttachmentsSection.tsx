@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { type ChangeEvent, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -227,10 +228,10 @@ export function LoadAttachmentsSection({
               >
                 {t('editor.attachments.docTypeLabel')}
               </label>
-              <select
+              <SearchableSelect
                 id={`${uid}-doc-type`}
                 value={effectiveDocTypeId}
-                onChange={(e) => setSelectedDocTypeId(e.target.value)}
+                onValueChange={(selectedValue) => setSelectedDocTypeId(selectedValue)}
                 className="shipper-input px-3 text-[13px]"
               >
                 {documentTypes.map((d) => (
@@ -238,7 +239,7 @@ export function LoadAttachmentsSection({
                     {lang === 'en' ? d.nameEn : d.nameAr}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {requiresCustomDocName && (

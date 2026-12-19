@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { type KeyboardEvent as ReactKeyboardEvent, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -172,20 +173,20 @@ export function DraftStopEditorCard({
 
         <div className="flex items-center gap-2">
           {!readOnly && (
-            <select
+            <SearchableSelect
               aria-label={stopHeading}
               value={stop.locationType}
-              onChange={(e) =>
+              onValueChange={(selectedValue) =>
                 onChange({
                   ...stop,
-                  locationType: e.target.value as 'Pickup' | 'Dropoff',
+                  locationType: selectedValue as 'Pickup' | 'Dropoff',
                 })
               }
               className="rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12.5px] font-semibold text-ink outline-none focus:border-primary"
             >
               <option value="Pickup">{t('loads:editor.locations.pickupLabel')}</option>
               <option value="Dropoff">{t('loads:editor.locations.dropoffLabel')}</option>
-            </select>
+            </SearchableSelect>
           )}
           {!readOnly && canRemove && onRemove && (
             <button

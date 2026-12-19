@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -213,12 +214,12 @@ export function LoadItemsEditor({
                     >
                       {t('editor.cargo.itemPackagingUnit')}
                     </label>
-                    <select
+                    <SearchableSelect
                       id={`${uid}-item-pkg-${idx}`}
                       disabled={!isEditing}
                       value={item.packagingUnitId ?? ''}
-                      onChange={(e) => {
-                        const nextId = e.target.value || null;
+                      onValueChange={(selectedValue) => {
+                        const nextId = selectedValue || null;
                         const nextPkg = packagingUnits.find(
                           (u) => u.packagingUnitId === nextId,
                         );
@@ -237,7 +238,7 @@ export function LoadItemsEditor({
                           {lang === 'en' ? u.nameEn : u.nameAr}
                         </option>
                       ))}
-                    </select>
+                    </SearchableSelect>
                   </div>
 
                   <div className="sm:col-span-2">

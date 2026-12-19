@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
@@ -96,16 +97,16 @@ export function CargoWeightStep({
           >
             {t('editor.cargo.categoryLabel')}
           </label>
-          <select
+          <SearchableSelect
             id={`${uid}-category`}
             name="primaryCargoCategoryId"
             data-validation-field="primaryCargoCategoryId"
             disabled={!isEditing}
             value={payload.primaryCargoCategoryId ?? ''}
-            onChange={(e) =>
+            onValueChange={(selectedValue) =>
               onUpdatePayload((prev) => ({
                 ...prev,
-                primaryCargoCategoryId: e.target.value || null,
+                primaryCargoCategoryId: selectedValue || null,
               }))
             }
             className="shipper-input px-3 text-[14px]"
@@ -116,7 +117,7 @@ export function CargoWeightStep({
                 {lang === 'en' ? c.nameEn : c.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -148,12 +149,12 @@ export function CargoWeightStep({
           >
             {t('editor.cargo.weightMode')}
           </label>
-          <select
+          <SearchableSelect
             id={`${uid}-weight-mode`}
             disabled={!isEditing}
             value={payload.weightInputMode}
-            onChange={(e) => {
-              const mode = e.target.value as
+            onValueChange={(selectedValue) => {
+              const mode = selectedValue as
                 | 'EstimatedTotalWeightAllowed'
                 | 'ItemizedWeightRequired';
               onUpdatePayload((prev) => ({
@@ -176,7 +177,7 @@ export function CargoWeightStep({
             <option value="ItemizedWeightRequired">
               {t('editor.cargo.weightModeItemized')}
             </option>
-          </select>
+          </SearchableSelect>
         </div>
 
         {isItemizedMode ? (
@@ -235,20 +236,21 @@ export function CargoWeightStep({
           >
             {t('editor.cargo.weightUnit')}
           </label>
-          <select
+          <SearchableSelect
+            emptyPrompt={t('loads:editor.selection.unit')}
             id={`${uid}-unit`}
             disabled={!isEditing}
             value={payload.preferredWeightUnitId ?? ''}
-            onChange={(e) => {
+            onValueChange={(selectedValue) => {
               const nextUnit = weightUnits.find(
-                (u) => u.unitId === e.target.value,
+                (u) => u.unitId === selectedValue,
               );
               const nextFactor = nextUnit?.conversionFactorToBase ?? 1;
               onUpdatePayload((prev) => {
                 const rawVal = prev.enteredWeightValue;
                 return {
                   ...prev,
-                  preferredWeightUnitId: e.target.value || null,
+                  preferredWeightUnitId: selectedValue || null,
                   estimatedTotalWeightKg:
                     rawVal !== null
                       ? Number((rawVal * nextFactor).toFixed(2))
@@ -258,13 +260,13 @@ export function CargoWeightStep({
             }}
             className="shipper-input px-3 text-[14px]"
           >
-            <option value="">—</option>
+            <option value="">{t('common:select.clearSelection')}</option>
             {weightUnits.map((u) => (
               <option key={u.unitId} value={u.unitId}>
                 {lang === 'en' ? u.nameEn : u.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
           </>
         )}

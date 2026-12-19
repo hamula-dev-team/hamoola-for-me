@@ -1,4 +1,10 @@
 {
+  "select": {
+    "searchPlaceholder": "ابحث في الخيارات",
+    "choosePlaceholder": "اختر من القائمة",
+    "noResults": "لا توجد نتائج مطابقة",
+    "clearSelection": "بدون تحديد"
+  },
   "brand": {
     "name": "حمولة",
     "subtitle": "بوابة الشاحن",

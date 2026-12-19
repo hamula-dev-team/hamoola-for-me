@@ -136,7 +136,7 @@ The public load number is a unique, immutable reference used by marketplace, sup
 
 ### Planned rollout
 
-1. Update the ShipperWeb recovery dialog copy and action alignment, and replace empty dropdown prompts in the load editor.
-2. Implement and verify an accessible searchable selection control in ShipperWeb, then inventory and migrate other web portals in scoped batches.
+1. Completed for ShipperWeb recovery dialog copy and action alignment.
+2. Implemented the searchable selection control and field prompts in the ShipperWeb load editor. Inventory and migrate remaining web screens in scoped batches.
 3. Review load reference presentation with the owner. Decide whether a stable account-specific number is needed before changing data semantics.
 4. Consider personal display preferences after the default experience is validated and user preference storage is designed. No preference or numbering changes are scheduled in the first batch.
