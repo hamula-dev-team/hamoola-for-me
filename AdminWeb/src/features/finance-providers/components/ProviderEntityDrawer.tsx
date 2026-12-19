@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -454,15 +455,15 @@ function ProviderEntityDrawerBody({
                 id="prv-category"
                 label={t('providers:fields.providerCategory')}
               >
-                <select
+                <SearchableSelect
                   id="prv-category"
                   name="providerCategory"
                   value={providerForm.providerCategory}
-                  onChange={(e) => {
+                  onValueChange={(value) => {
                     markDirty();
                     setProviderForm((p) => ({
                       ...p,
-                      providerCategory: e.target.value as ProviderCategory,
+                      providerCategory: value as ProviderCategory,
                     }));
                   }}
                   className="admin-input"
@@ -472,7 +473,7 @@ function ProviderEntityDrawerBody({
                       {t(`providers:categories.${cat}`)}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </FormFieldShell>
 
               <FormFieldShell
@@ -480,15 +481,15 @@ function ProviderEntityDrawerBody({
                 label={t('providers:fields.countryIso2')}
                 error={errFor('countryIso2')}
               >
-                <select
+                <SearchableSelect
                   id="prv-country"
                   name="countryIso2"
                   value={providerForm.countryIso2}
-                  onChange={(e) => {
+                  onValueChange={(value) => {
                     markDirty();
                     setProviderForm((p) => ({
                       ...p,
-                      countryIso2: e.target.value,
+                      countryIso2: value,
                     }));
                   }}
                   className={`admin-input ${errFor('countryIso2') ? 'admin-input--error' : ''}`}
@@ -498,7 +499,7 @@ function ProviderEntityDrawerBody({
                       {isArabic ? c.labelAr : c.labelEn} ({c.iso2})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </FormFieldShell>
             </div>
 
@@ -725,16 +726,16 @@ function ProviderEntityDrawerBody({
               label={t('providers:fields.selectProvider')}
               error={errFor('financialProviderId')}
             >
-              <select
+              <SearchableSelect
                 id="cfg-provider"
                 name="financialProviderId"
                 disabled={Boolean(mode.baseConfig)}
                 value={configForm.financialProviderId}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   markDirty();
                   setConfigForm((p) => ({
                     ...p,
-                    financialProviderId: e.target.value,
+                    financialProviderId: value,
                   }));
                 }}
                 className={`admin-input ${errFor('financialProviderId') ? 'admin-input--error' : ''}`}
@@ -745,19 +746,19 @@ function ProviderEntityDrawerBody({
                     {isArabic ? p.nameAr : p.nameEn} ({p.providerCode})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </FormFieldShell>
 
             <FormFieldShell
               id="cfg-mode"
               label={t('providers:fields.integrationMode')}
             >
-              <select
+              <SearchableSelect
                 id="cfg-mode"
                 name="integrationMode"
                 value={configForm.integrationMode}
-                onChange={(e) => {
-                  const nextMode = e.target.value as IntegrationMode;
+                onValueChange={(value) => {
+                  const nextMode = value as IntegrationMode;
                   markDirty();
                   setConfigForm((p) => ({
                     ...p,
@@ -777,7 +778,7 @@ function ProviderEntityDrawerBody({
                     {t(`providers:modes.${m}`)}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </FormFieldShell>
 
             {configForm.integrationMode !== 'ManualReceiptOnly' && (
@@ -823,12 +824,12 @@ function ProviderEntityDrawerBody({
                 id="cfg-fee-type"
                 label={t('providers:fields.feeType')}
               >
-                <select
+                <SearchableSelect
                   id="cfg-fee-type"
                   name="feeType"
                   value={configForm.feeType}
-                  onChange={(e) => {
-                    const nextType = e.target.value as FeeType;
+                  onValueChange={(value) => {
+                    const nextType = value as FeeType;
                     markDirty();
                     setConfigForm((p) => ({
                       ...p,
@@ -843,7 +844,7 @@ function ProviderEntityDrawerBody({
                       {t(`providers:feeTypes.${ft}`)}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </FormFieldShell>
 
               {configForm.feeType !== 'None' && (
@@ -991,13 +992,13 @@ function ProviderEntityDrawerBody({
                 }
                 error={errFor('financialProviderId')}
               >
-                <select
+                <SearchableSelect
                   id="acc-provider"
                   name="accountProviderId"
                   disabled={Boolean(accountItem)}
                   value={accountForm.financialProviderId}
-                  onChange={(e) => {
-                    const nextProvId = e.target.value;
+                  onValueChange={(value) => {
+                    const nextProvId = value;
                     const prov = providers.find(
                       (p) => p.providerId === nextProvId,
                     );
@@ -1033,7 +1034,7 @@ function ProviderEntityDrawerBody({
                       {isArabic ? p.nameAr : p.nameEn}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </FormFieldShell>
 
               <FormFieldShell
@@ -1041,16 +1042,16 @@ function ProviderEntityDrawerBody({
                 label={t('providers:fields.currencyCode')}
                 error={errFor('currencyCode')}
               >
-                <select
+                <SearchableSelect
                   id="acc-currency"
                   name="accountCurrencyCode"
                   disabled={Boolean(accountItem)}
                   value={accountForm.currencyCode}
-                  onChange={(e) => {
+                  onValueChange={(value) => {
                     markDirty();
                     setAccountForm((p) => ({
                       ...p,
-                      currencyCode: e.target.value,
+                      currencyCode: value,
                     }));
                   }}
                   className={`admin-input font-mono ${errFor('currencyCode') ? 'admin-input--error' : ''}`}
@@ -1063,7 +1064,7 @@ function ProviderEntityDrawerBody({
                       {cur.code} — {isArabic ? cur.labelAr : cur.labelEn}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </FormFieldShell>
             </div>
 
@@ -1072,15 +1073,15 @@ function ProviderEntityDrawerBody({
               label={t('providers:fields.identifierType')}
               error={errFor('identifierType')}
             >
-              <select
+              <SearchableSelect
                 id="acc-identifier-type"
                 name="accountIdentifierType"
                 value={accountForm.identifierType}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   markDirty();
                   setAccountForm((p) => ({
                     ...p,
-                    identifierType: e.target.value as PlatformIdentifierType,
+                    identifierType: value as PlatformIdentifierType,
                   }));
                 }}
                 className="admin-input"
@@ -1090,7 +1091,7 @@ function ProviderEntityDrawerBody({
                     {t(`providers:identifierTypes.${idType}`)}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </FormFieldShell>
 
             <FormFieldShell

@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
@@ -102,19 +103,19 @@ export function GeoSourcesRegistryTable({
                   <td className="px-4 py-2.5 font-semibold text-ink">{isEn ? r.sourceNameEn : r.sourceNameAr}</td>
                   <td className="px-4 py-2.5"><StatusBadge label={r.effectiveLicenseCode} tone={r.effectiveHasShareAlike ? 'warning' : 'info'} /></td>
                   <td className="px-4 py-2.5">
-                    <select
+                    <SearchableSelect
                       id={`rule-role-${r.ruleId}`}
                       name={`ruleRole-${r.ruleId}`}
                       aria-label={`${r.countryIso2}-${r.targetScope}-${r.sourceCode}`}
                       value={r.preferenceRole}
-                      onChange={(e) => void onChangeRuleRole(r, e.target.value as GeoPreferenceRole)}
+                      onValueChange={(value) => void onChangeRuleRole(r, value as GeoPreferenceRole)}
                       className="min-h-[34px] rounded-[8px] border border-line bg-surface-subtle px-2.5 text-[12.5px] font-semibold text-ink outline-none focus:border-primary"
                     >
                       <option value="Primary">{t('geography:mapsCenter.roles.Primary')}</option>
                       <option value="SecondaryCompare">{t('geography:mapsCenter.roles.SecondaryCompare')}</option>
                       <option value="Fallback">{t('geography:mapsCenter.roles.Fallback')}</option>
                       <option value="Blocked">{t('geography:mapsCenter.roles.Blocked')}</option>
-                    </select>
+                    </SearchableSelect>
                   </td>
                 </tr>
               ))}

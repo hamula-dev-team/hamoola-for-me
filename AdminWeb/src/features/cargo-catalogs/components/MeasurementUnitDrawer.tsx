@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -229,12 +230,12 @@ function MeasurementUnitFormBody({
       </FormFieldShell>
 
       <FormFieldShell id="unit-category" label={t('catalogs:fields.unitCategory')}>
-        <select
+        <SearchableSelect
           id="unit-category"
           disabled={!isCreate}
           value={form.unitCategory}
-          onChange={(e) =>
-            updateForm('unitCategory', e.target.value as MeasurementUnitCategory)
+          onValueChange={(value) =>
+            updateForm('unitCategory', value as MeasurementUnitCategory)
           }
           className={`admin-input px-3.5 text-[14px] font-semibold ${
             !isCreate ? 'cursor-not-allowed bg-surface-subtle text-ink-muted' : ''
@@ -242,7 +243,7 @@ function MeasurementUnitFormBody({
         >
           <option value="Weight">{t('catalogs:fields.weightOption')}</option>
           <option value="Volume">{t('catalogs:fields.volumeOption')}</option>
-        </select>
+        </SearchableSelect>
       </FormFieldShell>
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">

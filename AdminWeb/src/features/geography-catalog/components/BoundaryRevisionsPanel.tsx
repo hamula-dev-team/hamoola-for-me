@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
@@ -76,10 +77,10 @@ export function BoundaryRevisionsPanel({
           <label htmlFor="rev-entity-select" className="mb-1 block text-[12.5px] font-bold text-ink-muted">
             {t('geography:mapsCenter.selectEntityLabel')}
           </label>
-          <select
+          <SearchableSelect
             id="rev-entity-select"
             value={selectedTarget}
-            onChange={(e) => setSelectedTarget(e.target.value)}
+            onValueChange={(value) => setSelectedTarget(value)}
             className="min-h-[40px] min-w-[260px] rounded-[10px] border border-line bg-surface-subtle px-3 text-[13.5px] font-semibold text-ink outline-none focus:border-primary"
           >
             <option value="Country">
@@ -90,7 +91,7 @@ export function BoundaryRevisionsPanel({
                 {isEn ? `${r.nameEn} (L${r.adminLevel})` : `${r.nameAr} (م${r.adminLevel})`}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
       </div>
 

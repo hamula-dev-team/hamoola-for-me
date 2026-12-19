@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -773,11 +774,11 @@ export function VehiclesCatalogPage() {
                 >
                   {t('vehicles:filters.previewBodyLabel')}:
                 </label>
-                <select
+                <SearchableSelect
                   id="vh-preview-body"
                   name="previewBodyId"
                   value={previewBodyId}
-                  onChange={(e) => setPreviewBodyId(e.target.value)}
+                  onValueChange={(value) => setPreviewBodyId(value)}
                   className="admin-input h-10 min-w-[175px] py-1.5 text-[13px]"
                 >
                   <option value="">{t('vehicles:filters.all')}</option>
@@ -786,7 +787,7 @@ export function VehiclesCatalogPage() {
                       {isArabic ? b.nameAr : b.nameEn}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             )}
 

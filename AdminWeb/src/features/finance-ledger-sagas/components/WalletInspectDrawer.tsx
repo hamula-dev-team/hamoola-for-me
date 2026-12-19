@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -354,12 +355,12 @@ export function WalletInspectDrawer({
                       >
                         {t('ledgerSagas:drawer.adjustmentDirection')}
                       </label>
-                      <select
+                      <SearchableSelect
                         id="wal-adj-dir"
                         name="adjustmentDirection"
                         value={direction}
-                        onChange={(e) =>
-                          setDirection(e.target.value as 'Credit' | 'Debit')
+                        onValueChange={(value) =>
+                          setDirection(value as 'Credit' | 'Debit')
                         }
                         className="admin-input px-3 text-[13px]"
                       >
@@ -369,7 +370,7 @@ export function WalletInspectDrawer({
                         <option value="Debit">
                           {t('ledgerSagas:drawer.directionDebit')}
                         </option>
-                      </select>
+                      </SearchableSelect>
                     </div>
 
                     <div>

@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
 import type { AdminPortalRole } from '../../auth/adminSessionContext.ts';
 import type { AdminNavGroup } from '../../config/navigationMap.ts';
@@ -145,12 +146,12 @@ export function AdminSidebar({
               <p className="truncate text-[11px] font-semibold text-ink-muted">
                 {t('roles.switchRoleLabel')}
               </p>
-              <select
+              <SearchableSelect
                 id="admin-role-preview"
                 name="activeRole"
                 aria-label={t('roles.switchRoleLabel')}
                 value={role}
-                onChange={(e) => onChangeRole(e.target.value as AdminPortalRole)}
+                onValueChange={(value) => onChangeRole(value as AdminPortalRole)}
                 className="mt-1.5 min-h-[38px] w-full cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] font-bold text-ink focus-visible:outline-2 focus-visible:outline-primary"
               >
                 {ALL_ROLES.map((itemRole) => (
@@ -158,7 +159,7 @@ export function AdminSidebar({
                     {t(`roles.${itemRole}`)}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <button

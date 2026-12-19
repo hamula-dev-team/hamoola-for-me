@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -319,14 +320,14 @@ function CurrencyDrawerBody({
           }
           error={errFor('decimalPlaces')}
         >
-          <select
+          <SearchableSelect
             id="cur-decimals"
             name="decimalPlaces"
             disabled={!isCreate}
             value={form.decimalPlaces}
-            onChange={(e) => {
+            onValueChange={(value) => {
               markDirty();
-              setForm((p) => ({ ...p, decimalPlaces: e.target.value }));
+              setForm((p) => ({ ...p, decimalPlaces: value }));
             }}
             className={`admin-input ${errFor('decimalPlaces') ? 'admin-input--error' : ''}`}
           >
@@ -335,7 +336,7 @@ function CurrencyDrawerBody({
             <option value="2">{t('currencies:fields.decimalOption2')}</option>
             <option value="3">{t('currencies:fields.decimalOption3')}</option>
             <option value="4">{t('currencies:fields.decimalOption4')}</option>
-          </select>
+          </SearchableSelect>
         </FormFieldShell>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

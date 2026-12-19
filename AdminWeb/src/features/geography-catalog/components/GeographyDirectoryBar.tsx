@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
 import type { CountryDto, DirectoryScopeKey, RegionDto } from '../types/geography.types.ts';
 
@@ -66,12 +67,12 @@ export function GeographyDirectoryBar({
 
       {scope !== 'admin-tree' && (
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <SearchableSelect
             id="geo-dir-country"
             name="directoryCountry"
             aria-label={t('directory.countryFilterAria')}
             value={selectedCountryId}
-            onChange={(e) => onChangeCountryId(e.target.value)}
+            onValueChange={(value) => onChangeCountryId(value)}
             className="min-h-[38px] rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink outline-none focus:border-primary"
           >
             {countries.map((c) => (
@@ -79,14 +80,14 @@ export function GeographyDirectoryBar({
                 {isEn ? c.nameEn : c.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
 
-          <select
+          <SearchableSelect
             id="geo-dir-region"
             name="directoryRegion"
             aria-label={t('directory.regionFilterAria')}
             value={selectedRegionFilterId}
-            onChange={(e) => onChangeRegionFilterId(e.target.value)}
+            onValueChange={(value) => onChangeRegionFilterId(value)}
             className="min-h-[38px] min-w-[180px] rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink outline-none focus:border-primary"
           >
             <option value="">{t('directory.allRegionsOption')}</option>
@@ -99,7 +100,7 @@ export function GeographyDirectoryBar({
                 </option>
               );
             })}
-          </select>
+          </SearchableSelect>
         </div>
       )}
     </div>

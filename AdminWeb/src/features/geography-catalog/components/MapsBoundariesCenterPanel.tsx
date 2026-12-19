@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -37,10 +38,10 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
               <label htmlFor="mc-country" className="mb-1 block text-[11.5px] font-bold text-ink-muted">
                 {t('geography:mapsCenter.countryLabel')}
               </label>
-              <select
+              <SearchableSelect
                 id="mc-country"
                 value={mc.activeCountry?.countryId ?? ''}
-                onChange={(e) => mc.setCountryId(e.target.value)}
+                onValueChange={(value) => mc.setCountryId(value)}
                 className="min-h-[40px] min-w-[200px] rounded-[10px] border border-line bg-surface-subtle px-3 text-[13.5px] font-bold text-ink outline-none focus:border-primary"
               >
                 {props.countries.map((c) => (
@@ -48,7 +49,7 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
                     {isEn ? c.nameEn : c.nameAr} ({c.isoAlpha2})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -98,10 +99,10 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
                 <label htmlFor="mc-scope" className="mb-1 block text-[11.5px] font-bold text-ink-muted">
                   {t('geography:mapsCenter.scopeLabel')}
                 </label>
-                <select
+                <SearchableSelect
                   id="mc-scope"
                   value={mc.scope}
-                  onChange={(e) => mc.setScope(e.target.value as GeoTargetScope)}
+                  onValueChange={(value) => mc.setScope(value as GeoTargetScope)}
                   className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink outline-none focus:border-primary"
                 >
                   <option value="Country">{t('geography:mapsCenter.scopeCountry')}</option>
@@ -113,17 +114,17 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
                       {isEn ? mc.activeCountry.secondaryRegionLabelEn : mc.activeCountry.secondaryRegionLabelAr}
                     </option>
                   )}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div className="md:col-span-4">
                 <label htmlFor="mc-source" className="mb-1 block text-[11.5px] font-bold text-ink-muted">
                   {t('geography:mapsCenter.sourceLabel')}
                 </label>
-                <select
+                <SearchableSelect
                   id="mc-source"
                   value={mc.sourceId}
-                  onChange={(e) => mc.setSourceId(e.target.value)}
+                  onValueChange={(value) => mc.setSourceId(value)}
                   className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink outline-none focus:border-primary"
                 >
                   {mc.scopeRules.map((r) => (
@@ -131,17 +132,17 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
                       {isEn ? r.sourceNameEn : r.sourceNameAr} — {t(`geography:mapsCenter.roles.${r.preferenceRole}`)} ({r.effectiveLicenseCode})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div className="md:col-span-2">
                 <label htmlFor="mc-compare" className="mb-1 block text-[11.5px] font-bold text-ink-muted">
                   {t('geography:mapsCenter.compareSourceLabel')}
                 </label>
-                <select
+                <SearchableSelect
                   id="mc-compare"
                   value={mc.compareSourceId}
-                  onChange={(e) => mc.setCompareSourceId(e.target.value)}
+                  onValueChange={(value) => mc.setCompareSourceId(value)}
                   className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface-subtle px-2.5 text-[12.5px] font-medium text-ink"
                 >
                   <option value="">{t('geography:mapsCenter.noCompareSource')}</option>
@@ -152,7 +153,7 @@ export function MapsBoundariesCenterPanel(props: MapsBoundariesCenterPanelProps)
                         {isEn ? r.sourceNameEn : r.sourceNameAr}
                       </option>
                     ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div className="flex items-end md:col-span-3">

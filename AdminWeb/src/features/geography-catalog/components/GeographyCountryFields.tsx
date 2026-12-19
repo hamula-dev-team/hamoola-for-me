@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormFieldShell } from '../../../shared/components/form/FormFieldShell.tsx';
@@ -381,12 +382,12 @@ export function GeographyCountryAdminLabels({
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <FormFieldShell id="geo-l1-preset" label={t('fields.primaryLabelPreset')}>
-          <select
+          <SearchableSelect
             id="geo-l1-preset"
             name="primaryLabelPreset"
             value={selectedL1Id}
-            onChange={(e) => {
-              const nextId = e.target.value;
+            onValueChange={(value) => {
+              const nextId = value;
               if (nextId === CUSTOM_HIERARCHY_PRESET_ID) {
                 setManualCustomL1(true);
                 return;
@@ -406,16 +407,16 @@ export function GeographyCountryAdminLabels({
               </option>
             ))}
             <option value={CUSTOM_HIERARCHY_PRESET_ID}>{t('fields.customLabelOption')}</option>
-          </select>
+          </SearchableSelect>
         </FormFieldShell>
 
         <FormFieldShell id="geo-l2-preset" label={t('fields.secondaryLabelPreset')}>
-          <select
+          <SearchableSelect
             id="geo-l2-preset"
             name="secondaryLabelPreset"
             value={selectedL2Id}
-            onChange={(e) => {
-              const nextId = e.target.value;
+            onValueChange={(value) => {
+              const nextId = value;
               if (nextId === CUSTOM_HIERARCHY_PRESET_ID) {
                 setManualCustomL2(true);
                 return;
@@ -439,7 +440,7 @@ export function GeographyCountryAdminLabels({
               </option>
             ))}
             <option value={CUSTOM_HIERARCHY_PRESET_ID}>{t('fields.customLabelOption')}</option>
-          </select>
+          </SearchableSelect>
         </FormFieldShell>
       </div>
 

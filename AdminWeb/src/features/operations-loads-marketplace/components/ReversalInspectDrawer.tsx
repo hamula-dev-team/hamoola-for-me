@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -273,12 +274,12 @@ export function ReversalInspectDrawer({
                   >
                     {t('loadsMarketplace:drawer.financialDecisionLabel')}
                   </label>
-                  <select
+                  <SearchableSelect
                     id="reversal-fin-decision"
                     value={financialDecisionType}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setFinancialDecisionType(
-                        e.target.value as ReversalFinancialDecisionType,
+                        value as ReversalFinancialDecisionType,
                       )
                     }
                     className="admin-input h-10 text-[13px]"
@@ -288,7 +289,7 @@ export function ReversalInspectDrawer({
                         {t(`loadsMarketplace:financialDecisions.${opt}`)}
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -351,12 +352,12 @@ export function ReversalInspectDrawer({
                   >
                     {t('loadsMarketplace:drawer.postOutcomeLabel')}
                   </label>
-                  <select
+                  <SearchableSelect
                     id="reversal-post-outcome"
                     value={postOutcome}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setPostOutcome(
-                        e.target.value as PostReversalLoadOutcome | '',
+                        value as PostReversalLoadOutcome | '',
                       )
                     }
                     className="admin-input h-10 text-[13px]"
@@ -371,7 +372,7 @@ export function ReversalInspectDrawer({
                         'loadsMarketplace:postOutcomes.CancelledPermanently',
                       )}
                     </option>
-                  </select>
+                  </SearchableSelect>
                   {fieldError?.field === 'postReversalLoadOutcome' && (
                     <p className="mt-1 text-[12px] font-semibold text-danger">
                       {t(fieldError.messageKey)}

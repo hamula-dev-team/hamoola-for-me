@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -278,15 +279,15 @@ function SuggestionResolutionBody({
               label={t('geography:fields.mergeTarget')}
               error={fieldError?.field === 'target' ? fieldError.message : null}
             >
-              <select
+              <SearchableSelect
                 id="sugg-merge-target"
                 name="mergeTargetId"
                 disabled={loadingCandidates}
                 value={targetEntityId}
                 onFocus={() => setFieldError(null)}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   setFieldError(null);
-                  setTargetEntityId(e.target.value);
+                  setTargetEntityId(value);
                 }}
                 className="admin-input px-3 text-[14px]"
               >
@@ -299,7 +300,7 @@ function SuggestionResolutionBody({
                     </option>
                   ))
                 )}
-              </select>
+              </SearchableSelect>
             </FormFieldShell>
 
             {(hasSuggestionCoords || selectedCandidate) && (

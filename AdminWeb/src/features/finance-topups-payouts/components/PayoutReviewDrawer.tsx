@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -431,13 +432,13 @@ export function PayoutReviewDrawer({
                       })}
                     </p>
                   ) : (
-                    <select
+                    <SearchableSelect
                       id="po-platform-account"
                       name="platformFinancialAccountId"
                       value={selectedPlatformAccountId}
-                      onChange={(e) => {
+                      onValueChange={(value) => {
                         setFieldError(null);
-                        setSelectedPlatformAccountId(e.target.value);
+                        setSelectedPlatformAccountId(value);
                       }}
                       className={`admin-input px-3 text-[13.5px] ${
                         fieldError?.field === 'platformFinancialAccountId'
@@ -459,7 +460,7 @@ export function PayoutReviewDrawer({
                           ({acc.accountNumberOrIdentifier})
                         </option>
                       ))}
-                    </select>
+                    </SearchableSelect>
                   )}
                   {fieldError?.field === 'platformFinancialAccountId' && (
                     <p role="alert" className="mt-1.5 text-[12px] font-medium text-danger">

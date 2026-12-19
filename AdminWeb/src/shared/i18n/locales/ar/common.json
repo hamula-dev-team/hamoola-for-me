@@ -1,4 +1,8 @@
 {
+  "select": {
+    "searchPlaceholder": "ابحث في الخيارات",
+    "noResults": "لا توجد نتائج مطابقة"
+  },
   "brand": {
     "name": "حمولة",
     "subtitle": "لوحة الإدارة",

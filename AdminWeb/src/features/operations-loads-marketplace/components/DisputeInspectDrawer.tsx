@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -249,12 +250,12 @@ export function DisputeInspectDrawer({
                   >
                     {t('loadsMarketplace:drawer.recommendedOutcomeLabel')}
                   </label>
-                  <select
+                  <SearchableSelect
                     id="dispute-rec-outcome"
                     value={recommendedOutcome}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setRecommendedOutcome(
-                        e.target.value as DisputeOutcomeType,
+                        value as DisputeOutcomeType,
                       )
                     }
                     className="admin-input h-10 text-[13px]"
@@ -264,7 +265,7 @@ export function DisputeInspectDrawer({
                         {t(`loadsMarketplace:disputeOutcomes.${opt}`)}
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 {recommendedOutcome === 'SplitSettlement' && (
@@ -380,11 +381,11 @@ export function DisputeInspectDrawer({
                   >
                     {t('loadsMarketplace:drawer.finalOutcomeLabel')}
                   </label>
-                  <select
+                  <SearchableSelect
                     id="dispute-final-outcome"
                     value={finalOutcome}
-                    onChange={(e) =>
-                      setFinalOutcome(e.target.value as DisputeOutcomeType)
+                    onValueChange={(value) =>
+                      setFinalOutcome(value as DisputeOutcomeType)
                     }
                     className="admin-input h-10 text-[13px]"
                   >
@@ -393,7 +394,7 @@ export function DisputeInspectDrawer({
                         {t(`loadsMarketplace:disputeOutcomes.${opt}`)}
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 {finalOutcome === 'SplitSettlement' && (

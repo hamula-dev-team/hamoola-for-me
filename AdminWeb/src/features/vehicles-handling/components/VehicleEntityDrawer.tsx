@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -715,12 +716,12 @@ function VehicleEntityDrawerBody({
               label={t('vehicles:fields.truckType')}
               error={errFor('truckTypeId')}
             >
-              <select
+              <SearchableSelect
                 id="vh-preset-truck"
                 name="truckTypeId"
                 value={presetForm.truckTypeId}
-                onChange={(e) => {
-                  const nextTruckId = e.target.value;
+                onValueChange={(value) => {
+                  const nextTruckId = value;
                   const truckObj = trucks.find(
                     (tr) => tr.truckTypeId === nextTruckId,
                   );
@@ -746,7 +747,7 @@ function VehicleEntityDrawerBody({
                     {isArabic ? tr.nameAr : tr.nameEn}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </FormFieldShell>
 
             {selectedPresetTruck?.structuralCategory === 'Rigid' && (
@@ -755,15 +756,15 @@ function VehicleEntityDrawerBody({
                 label={t('vehicles:fields.bodyType')}
                 error={errFor('bodyTypeId')}
               >
-                <select
+                <SearchableSelect
                   id="vh-preset-body"
                   name="bodyTypeId"
                   value={presetForm.bodyTypeId}
-                  onChange={(e) => {
+                  onValueChange={(value) => {
                     markDirty();
                     setPresetForm((prev) => ({
                       ...prev,
-                      bodyTypeId: e.target.value,
+                      bodyTypeId: value,
                     }));
                   }}
                   className={`admin-input ${errFor('bodyTypeId') ? 'admin-input--error' : ''}`}
@@ -776,7 +777,7 @@ function VehicleEntityDrawerBody({
                       {isArabic ? b.nameAr : b.nameEn}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </FormFieldShell>
             )}
 
@@ -786,15 +787,15 @@ function VehicleEntityDrawerBody({
                 label={t('vehicles:fields.trailerType')}
                 error={errFor('trailerTypeId')}
               >
-                <select
+                <SearchableSelect
                   id="vh-preset-trailer"
                   name="trailerTypeId"
                   value={presetForm.trailerTypeId}
-                  onChange={(e) => {
+                  onValueChange={(value) => {
                     markDirty();
                     setPresetForm((prev) => ({
                       ...prev,
-                      trailerTypeId: e.target.value,
+                      trailerTypeId: value,
                     }));
                   }}
                   className={`admin-input ${errFor('trailerTypeId') ? 'admin-input--error' : ''}`}
@@ -808,7 +809,7 @@ function VehicleEntityDrawerBody({
                       {t('vehicles:fields.tonUnit')})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </FormFieldShell>
             )}
 
@@ -1014,15 +1015,15 @@ function VehicleEntityDrawerBody({
               label={t('vehicles:fields.equivalentBody')}
               error={errFor('equivalentBodyTypeId')}
             >
-              <select
+              <SearchableSelect
                 id="vh-trailer-eq-body"
                 name="equivalentBodyTypeId"
                 value={trailerForm.equivalentBodyTypeId}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   markDirty();
                   setTrailerForm((p) => ({
                     ...p,
-                    equivalentBodyTypeId: e.target.value,
+                    equivalentBodyTypeId: value,
                   }));
                 }}
                 className={`admin-input ${errFor('equivalentBodyTypeId') ? 'admin-input--error' : ''}`}
@@ -1038,7 +1039,7 @@ function VehicleEntityDrawerBody({
                         : ''}
                     </option>
                   ))}
-              </select>
+              </SearchableSelect>
             </FormFieldShell>
 
             <div className="grid grid-cols-2 gap-3">
