@@ -1,0 +1,121 @@
+# Hamoola Design System & Brand Guidelines (`Source of Truth`)
+
+> **Version:** `2.0 — Sovereign Industrial Freight`  
+> **Scope:** All 6 Hamoola Web & Mobile platforms (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb`, `ShipperApp`, `DriverApp`)
+
+---
+
+## 1. Authority & Reference Hierarchy
+
+1. **Governance & Quality Enforcement:** [`.agent/rules/11-ui-design-standards.md`](./.agent/rules/11-ui-design-standards.md), [`.agent/rules/05-localization-and-rtl.md`](./.agent/rules/05-localization-and-rtl.md), [`.agent/rules/08-icons-and-responsive-ui.md`](./.agent/rules/08-icons-and-responsive-ui.md), and [`.agent/rules/09-sequential-validation-and-feedback.md`](./.agent/rules/09-sequential-validation-and-feedback.md).
+2. **Canonical Brand & Token Spec (`This Document`):** Single source of truth for palette, typography, logo, surfaces, motion, media boundaries, and `PH01–PH09` state semantics.
+3. **Portal Implementation Playbook:** [`.agent/skills/hamoola-ui-design-system/SKILL.md`](./.agent/skills/hamoola-ui-design-system/SKILL.md) (Tailwind v4 `@theme inline`, Flutter `ThemeExtension`, MapLibre telemetry, role isolation).
+4. **Advisory Pattern Lookup (`ui-ux-pro-max`):** Use `C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py` strictly as an **advisory lookup** for layout density, chart choice, and accessibility ergonomics. **Never** run `--persist` to create a competing `MASTER.md`, and **never** override Hamoola tokens, `Cairo` font, RTL rules, or local `AppIcon` assets.
+
+```powershell
+python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "accessibility loading empty" --domain ux
+python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "real-time comparison" --domain chart
+python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "table filter form modal" --stack react
+```
+
+---
+
+## 2. Brand Personality, Logo & Portal Role Calibration
+
+* **Personality ("Sovereign Industrial Freight"):** Engineered precision, financial escrow trust, heavy-haul authority, and calm bilingual clarity—distinct from generic blue SaaS templates.
+* **Geometric Brand Mark (`Hexagonal Corridor-Arrow "ح"`):** An architectural hexagonal cargo container framing dual forward route corridors shaped into a stylized Arabic **"ح"** and directional arrow:
+  * **Light Surface Mark:** Deep Sovereign Indigo-Plum (`#3B2878`) outer shell + Burnished Freight Copper (`#EF7800` / `#C2610C`) route arrow core.
+  * **Dark Surface Mark:** High-contrast Porcelain/Light Indigo (`#8B7CF6` / `#F8FAFC`) outer shell + luminous Freight Copper (`#EF7800`) core.
+  * Must stay crisp at `16px` favicon, `40px` sidebar lockup, and `48px` mobile app icon (`ShipperApp` on `#3B2878`; `DriverApp` on `#11172D` midnight navy with `#EF7800` high-visibility core).
+* **Unified Role-Calibrated Accents (One Family, Role-Adapted Execution):**
+  * `AdminWeb`, `MainWeb`, `PartnerWeb`, and `ShipperApp`: Primary **Sovereign Indigo-Plum** (`#3B2878` Light / `#8B7CF6` Dark) + **Freight Copper** (`#C2610C` / `#EF7800`) highlights.
+  * `ShipperWeb`: Primary **Deep Industrial Teal** (`#0F5C6E` Light / `#14B8A6` Dark) + **Freight Copper** highlights over the identical `#F4F4F7` / `#FFFFFF` neutral canvas system, preventing visual role confusion when `AdminWeb` and `ShipperWeb` are open side-by-side.
+  * `DriverApp`: High-visibility **Freight Copper/Orange** (`#EF7800`) primary CTAs anchored on **Midnight Obsidian Navy** (`#11172D`) for instant sunlight cab readability and safe thumb reach.
+
+---
+
+## 3. Dual-Theme Color Token Specification (Light Default + Dark Mode)
+
+> **Light Mode is strictly the default initial theme across all 6 portals.** Dark Mode is a first-class user-selectable theme backed by centralized semantic tokens (`>= 4.5:1` text contrast in both modes). Never hardcode hex values inside UI components.
+
+| Semantic Token Role | Light Mode (Default) | Dark Mode (`[data-theme="dark"]` / `.dark()`) | Usage Rule |
+|---|---|---|---|
+| `canvas` | `#F4F4F7` | `#090B12` | Page background canvas (`75–80%` calm neutral) |
+| `surface` | `#FFFFFF` | `#131722` | Elevated cards, data tables, sidebars, drawers |
+| `surfaceSubtle` | `#F8F8FA` | `#0E121B` | Table headers, inset cards, read-only panels |
+| `surfaceHover` | `#F1F1F5` | `#1B2130` | Row/button subtle hover elevation |
+| `borderDefault` | `#CBD5E1` | `#2D364C` | Inputs, interactive controls, key dividers |
+| `borderSubtle` | `#E2E2E8` | `rgba(255, 255, 255, 0.09)` | Card hairlines & table row separators (`1px`) |
+| `primary` | `#3B2878` | `#8B7CF6` | Primary CTAs, active tabs, selected borders |
+| `primaryHover` | `#2A1B59` | `#7C6BF2` | Hover state for primary actions |
+| `primarySoft` / `primaryText` | `#F2EFFB` / `#3B2878` | `rgba(139, 124, 246, 0.16)` / `#C4B5FD` | Soft active pills, active sidebar tint |
+| `copper` / `copperSoft` | `#C2610C` (`#EF7800`) / `#FFF7ED` | `#FB923C` (`#EF7800`) / `rgba(239, 120, 0, 0.16)` | Brand cargo/route highlights only (**never** small body text) |
+| `textPrimary` | `#11131C` | `#F8FAFC` | Headings, primary data, input values |
+| `textBody` / `textSecondary` | `#334155` / `#475569` | `#E2E8F0` / `#CBD5E1` | Body labels, table text |
+| `textMuted` / `textFaint` | `#64748B` / `#94A3B8` | `#94A3B8` / `#64748B` | Captions, placeholders, secondary metadata |
+| `success` / `successBg` | `#15803D` / `#DCFCE7` | `#4ADE80` / `rgba(22, 163, 74, 0.18)` | Escrow Funded (`PH04`), Delivered (`PH07`), Active |
+| `warning` / `warningBg` | `#92400E` / `#FEF3C7` | `#FCD34D` / `rgba(217, 119, 6, 0.18)` | Pending review, No-Show caution (always pair with icon) |
+| `danger` / `dangerBg` | `#B91C1C` / `#FEE2E2` | `#FCA5A5` / `rgba(220, 38, 38, 0.20)` | Validation alerts, disputes, cancellations |
+| `info` / `infoBg` | `#1E40AF` / `#EFF6FF` | `#93C5FD` / `rgba(59, 130, 246, 0.16)` | Protected system rows, read-only hints |
+
+> **Canonical Web `@theme inline` Utility Mapping (Tailwind v4):**
+> Map portal-scoped CSS variables (`--<portal>-*`, e.g., `--admin-*` or `--shipper-*`) in `src/index.css` to unified Tailwind utility tokens so all components and rules (`Rule 11`, `Rule 12`) share exact class names:
+> - Surfaces & Ink: `bg-canvas`, `bg-surface`, `bg-surface-subtle`, `bg-surface-muted`, `bg-surface-hover`, `text-ink`, `text-ink-body`, `text-ink-secondary`, `text-ink-muted`, `text-on-accent`, `border-line`, `border-line-subtle`.
+> - Brand & Semantic Tones: `bg-primary`, `bg-primary-soft`, `border-primary-border`, `text-primary`, `text-primary-text`, `bg-copper-soft`, `border-copper-border`, `text-copper`, and for each status (`success`, `warning`, `danger`, `info`): `bg-<tone>-soft`, `border-<tone>-border`, `text-<tone>`, `text-<tone>-strong`.
+
+---
+
+## 4. Typography, Surfaces, Interaction States & Motion
+
+* **Unified Bilingual Font (`Cairo`):** Use **`Cairo`** for **both Arabic (`RTL`) and English (`LTR`)** across all 6 portals for seamless bilingual line alignment and lean asset weight. Never apply negative letter-spacing to Arabic script.
+* **Tabular Numerical Discipline:** Render all prices, weights, commissions, coordinates, countdowns, and timestamps with `font-variant-numeric: tabular-nums` inside `dir="ltr"` inline slots; use monospace (`ui-monospace`) only for raw ISO/code tags and ledger UUID prefixes.
+* **3-Tier Surface & Radius System:** `Canvas` -> `Surface` (`1px` border `borderSubtle`, zero resting drop-shadow) -> `Overlay/Drawer/Modal` (`1px` border + crisp floating shadow). Radii: `8px` chips, `12px` inputs/buttons, `16px` cards/drawers, `20px` modals.
+* **Touch & Interaction Precision:**
+  * Minimum hit targets: `>= 44×44px` on Web (`cursor-pointer`), `>= 52px` on Mobile (`ShipperApp`, `DriverApp`).
+  * Button tactile press (`scale(0.98)`), subtle card border illumination on hover, dual-cutout keyboard focus rings (`2px` gap + `2px` primary ring), and loading spinner inside disabled buttons (`opacity: 0.6`).
+* **Purposeful Motion (`150–280ms` + Reduced Motion):**
+  * `fast` (`150ms cubic-bezier(0.4, 0, 0.2, 1)`): toggles, buttons, table row hover, focus rings.
+  * `standard` (`220ms cubic-bezier(0.16, 1, 0.3, 1)`): drawers, tabs, sticky publish bars, stepper transitions.
+  * `emphasis` (`280ms cubic-bezier(0.16, 1, 0.3, 1)`): confirmation modals, MapLibre camera transitions.
+  * **Mandatory Accessibility:** Wrap translations/scales in `@media (prefers-reduced-motion: reduce)` (`0ms–50ms` opacity fallback) and avoid bouncy/springy gimmicks in operational portals.
+
+---
+
+## 5. Three-Tier Visual Assets & Background Media Boundaries
+
+* **Tier 1 (`AppIcon` UI Controls & Map Markers):** Unified `1.75px` rounded monoline local SVGs (`CustomPainter` on Flutter, inline React SVG on Web) inheriting semantic theme color. **Zero** external icon packs (`lucide-react`, `react-icons`, `font_awesome_flutter`).
+* **Tier 2 (`Official Brand Marks & Flags`):** Authentic full-color SVGs/WebPs for country flags (`YE`, `SA`, `AE`) and Yemeni/regional banks & wallets (Kuraimi, Jawali, OneCash, Jaib, Floosak, CAC Bank, etc.).
+* **Tier 3 (`Fleet Showcase & Minimalist Spot Illustrations`):** Studio transparent `WebP` vehicle renders (`< 40KB`, `media_url` + local `AppIcon` fallback) PLUS semantic-tokenized geometric SVG spot illustrations (`primary` + `copper` + `borderDefault`) for Empty, Offline, and Escrow-Locked states.
+* **Strict Background Media Policy:**
+  * **Operational Portals (`AdminWeb`, `PartnerWeb`, `ShipperWeb`, `ShipperApp`, `DriverApp` workspaces):** **NO photographic/video backgrounds** behind tables, maps, forms, or driving views—preserve `>= 4.5:1` clarity and low battery/data draw. Subtle architectural vector grid allowed only inside map canvases and auth brand panels.
+  * **Allowed Only In:** (1) `MainWeb` marketing hero video (`compressed silent loop + static poster + #090B12/70 scrim`) and (2) an isolated **Split-Screen Brand Visual Panel** on desktop login screens (`>= 1024px`) kept strictly separate from the solid `bg-surface` form card.
+
+---
+
+## 6. Nine-Phase Load Lifecycle (`PH01–PH09`) Visual Grammar
+
+| Phase Range | Operational Meaning | Semantic Accent | Indicator Behavior |
+|---|---|---|---|
+| `PH01` Draft / Saved | Unpublished draft | `textMuted` (`#64748B`) | Static neutral dot |
+| `PH02–PH03` Published / Bidding / Awarding | Active marketplace & awarding | `primary` (`#3B2878` / `#8B7CF6`) | Static/subtle indigo badge |
+| `PH04` Escrow Funded | Locked financial guarantee | `success` (`#15803D` / `#4ADE80`) | Shield check + solid emerald node |
+| `PH05–PH06` Dispatched / In-Transit | Active route & telemetry | `teal/emerald` (`#0D9488` / `#10B981`) | Subtly pulsing live dot (`only` while in-flight) |
+| `PH07–PH08` Delivered / Settled | `ePOD` confirmed & settled | `success` (`#15803D` / `#4ADE80`) | Completed solid connector line |
+| `PH09` Reversed / Disputed / Hold | Reversal or exception escalation | `danger` / `warning` | Alert icon + crisp banner; radar pulse on critical map anomaly |
+
+---
+
+## 7. Maps, Arabic-First Geospatial Localization & Heavy-Truck Standard
+
+*Status: **Approved Direction** (Current `AdminWeb` catalog inspector runs key-free `MapLibre` Raster layers cleanly; full `Vector Tiles` styling, `Cairo` glyphs, mobile `maplibre_gl` migration, and truck routing execute in the dedicated **Navigation & Mobile** milestone).*
+
+1. **Single-Record Multilingual Data & Honest Fallback (No Machine Translation):**
+   * Store unified multilingual records (`NameAr`, `NameEn`) in PostgreSQL/PostGIS and vector feature tags without duplicating geographic datasets per language.
+   * **Display & Geocoding Fallback:** Arabic (`ar`, default across Hamoola) resolves `name:ar -> name` (and `NameAr -> NameEn` in Hamoola catalogs); English (`en`) resolves `name:en -> name`. Never auto-translate street, village, or corridor names.
+   * Prioritize **Hamoola's curated PostgreSQL/PostGIS catalog** (cities, districts, ports, customs, truck hubs) before external Nominatim/Photon lookups.
+2. **Custom Map Design & `Cairo` Typography (`Vector Tiles` Upgrade Path):**
+   * While pre-rendered `Raster` tiles (OpenStreetMap/Esri) cannot dynamically restyle roads or swap map fonts, migrating to **`MapLibre Vector Tiles`** (OpenMapTiles / Protomaps) enables full Light/Dark Hamoola style control and custom typography (`Cairo` converted to **PBF SDF Glyphs**).
+   * Always pair Arabic vector labels with **`maplibre-gl-rtl-text`** (`setRTLTextPlugin`) so Arabic script shapes and connects properly inside WebGL/native canvases.
+   * Unify mobile maps on **`maplibre_gl`** (replacing `flutter_map` during the mobile navigation phase) so Web and Mobile share one style specification.
+3. **Yemen Data Quality & Heavy-Truck Routing Intelligence:**
+   * Do not rely solely on generic OSM data for freight routes; maintain a curated **PostGIS Spatial Operations Layer** in Hamoola for Yemeni ports, border crossings, weighbridges, steep mountain passes, height/weight limits, and road closures, paired later with an HGV-capable self-hosted routing engine (**Valhalla** or **GraphHopper**).

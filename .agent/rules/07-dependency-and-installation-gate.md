@@ -16,9 +16,10 @@ This rule applies workspace-wide (`always_on`) across all **Hamoola (`hamoola-fo
 ## 2. Zero Silent Downloads or Installations (Approval Gate)
 - **NEVER** execute any package installation or download command automatically without prior explicit user approval.
 - Restricted commands include (but are not limited to): `dotnet add package`, `npm install`, `npx`, `yarn`, `pnpm`, `flutter pub add`, `dart pub add`, `winget`, `choco`, `curl`, and `Invoke-WebRequest`.
+- *(Note: Running local project scripts/tools already installed in `node_modules/.bin` or SDK tools like `dotnet build` / `flutter test` does not trigger this gate; installing or fetching external packages does.)*
 
 ## 3. Required Approval Request Format (in Arabic)
-Whenever a library, package, or tool needs to be installed or downloaded, **STOP** and present a clear request to the user in **Arabic** containing all 5 items below:
+Whenever a new library, package, or external tool needs to be installed or downloaded, **STOP** and present a clear request to the user in **Arabic** containing all 5 items below:
 1. **اسم المكتبة / الأداة والغرض منها:** What is being added and why it is needed.
 2. **الإصدار المتوافق:** The exact version verified to work with the project's current versions.
 3. **أمر التثبيت الدقيق:** The exact CLI / PowerShell command to install it.
@@ -26,4 +27,4 @@ Whenever a library, package, or tool needs to be installed or downloaded, **STOP
 5. **سؤال الاختيار الصريح:** Ask the user explicitly whether they authorize the agent to run the installation command now OR prefer to download/install it manually themselves.
 
 ## 4. Resuming After Manual Installation
-- If the user chooses manual installation, wait for the user's explicit confirmation, then verify the updated manifest and lockfile before writing any code that depends on the new package.
+- If the user chooses manual installation, wait for explicit confirmation, then verify the updated manifest and lockfile before writing code that depends on the new package.
