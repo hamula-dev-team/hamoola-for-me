@@ -2,6 +2,7 @@ using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.Modules.Marketplace.APIs;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Application.Features.Bidding;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Application.Features.Operations;
@@ -39,9 +40,11 @@ public static class MarketplaceModuleExtensions
         services.AddScoped<IMarketplaceDbContext>(sp =>
             sp.GetRequiredService<MarketplaceDbContext>());
         services.TryAddScoped<IAccountDisplayReader, FallbackAccountDisplayReader>();
+        services.TryAddScoped<IProviderEligibilityGate, PermissiveProviderEligibilityGate>();
         services.AddScoped<ILoadPublishingCoordinator, MarketplacePublishingCoordinator>();
         services.AddScoped<IMarketplaceSearchQuery, PostGisMarketplaceSearchQuery>();
         services.AddScoped<MarketplaceSearchService>();
+        services.AddScoped<BiddingService>();
         services.AddScoped<AdminMarketplaceOperationsService>();
 
         return services;

@@ -10,6 +10,8 @@ internal interface IMarketplaceDbContext
     DbSet<LoadPublishingCycle> LoadPublishingCycles { get; }
     DbSet<LoadPublishingSnapshot> LoadPublishingSnapshots { get; }
     DbSet<LoadHold> LoadHolds { get; }
+    DbSet<Bid> Bids { get; }
+    DbSet<BidRevisionHistory> BidRevisionHistory { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

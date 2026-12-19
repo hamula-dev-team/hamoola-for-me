@@ -27,6 +27,11 @@
   - Added `ITransportLoadOperationsGateway` (`Hamoola.BuildingBlocks`), `ICatalogDisplayReader` (`Administration`), and pluggable `IAccountDisplayReader` (`TryAddScoped` fallback `FallbackAccountDisplayReader` in `Marketplace`).
   - Added `LoadHold` (`marketplace.load_holds`) entity/config and updated `LoadPublishingCycle` with `CycleVersion`-guarded `Suspend`, `Resume`, and `CloseByAdmin` transitions + atomic `LoadStatusHistory` recording.
   - Implemented `/api/v1/admin/operations/loads-marketplace/*` endpoints (`GET /loads`, `GET /loads/{loadId}`, `POST /loads/{loadId}/holds`, `POST /loads/{loadId}/holds/{holdId}/lift`, `POST /loads/{loadId}/cycles/{publishingCycleId}/close`) with strict `Operational` (`Admin`/`SuperAdmin`) vs `Financial` (`FinanceAdmin`/`SuperAdmin`) role gating and multi-hold `Suspended` retention.
+- **`PH03` Slice 2 — `Bid`, `BidRevisionHistory` & Admin Disqualification (Batch 3):**
+  - Added `IProviderEligibilityGate` (`Hamoola.BuildingBlocks`, dev `TryAddScoped` `PermissiveProviderEligibilityGate`) and extended `GovernanceSystemSettingsDto` with the 6 bidding/anti-sniping parameters.
+  - Added `Bid` (`marketplace.bids`) & `BidRevisionHistory` (`marketplace.bid_revision_history` `Append-Only`) entities/configs respecting vehicle rules (`IndependentDriver` requires `ProposedVehicleId`, `TransportPartner` forbids it), `uq_bids_active_pending_per_bidder`, and `BidVersion` optimistic concurrency.
+  - Implemented `BiddingService` + carrier endpoints (`POST /api/v1/marketplace/cycles/{publishingCycleId}/bids`, `PATCH /api/v1/marketplace/bids/{bidId}`, `POST /api/v1/marketplace/bids/{bidId}/withdraw`, `GET /api/v1/marketplace/my-bids`) with `FleetDriver` `403` block, `Lazy Expiration`, and `Anti-Sniping`.
+  - Wired `POST /api/v1/admin/operations/loads-marketplace/loads/{loadId}/bids/{bidId}/disqualify` and `Bids` + `Revisions` projections (`FinanceAdmin` revisions masked) matching `AdminWeb` `loadsMarketplace.types.ts`.
 - **Workspace Customizations & Rules Cleanup:**
   - Removed duplicate `engineering-partner` copies/backups, moved project agents to `hamoola-for-me/.agent/agents/`, archived frozen Mobile customizations (`DriverApp`/`ShipperApp` remain **frozen**), emptied `mcp_config.json` (with `stitch` backup saved), updated compact global `AGENTS.md`, and enforced the **4-Tier Change-Based Testing Pyramid**.
 
@@ -47,14 +52,15 @@
 3. **Cross-Team Alignment Before Bidding (`Mustafa <-> Shehab`):** Use pluggable `IProviderEligibilityGate` in `BuildingBlocks/Identity/` (default dev implementation until Shehab's `Identity`/`TransportResources` module confirms `proposed_vehicle_id` / KYC / CR contracts).
 
 ### Immediate Ordered Next Steps (New Session)
-1. **Batch 3 (`PH03` Competition & `ShipperWeb` + Remaining Admin Moderation):** Add `Bid`, `BidRevisionHistory`, `BiddingService` (`Anti-Sniping`, `Append-Only`, `Lazy Expiration`), `disqualifyBid` / `quarantineAttachment` / read-only `reversals` & `disputes` endpoints, shipper masked bids view + manual close + republish, and `ShipperWeb` `/loads/active/:loadId` UI + `AdminWeb` live verification.
-2. **Batch 4 (`L4` Verification Gate):** Full `dotnet test`, `oxlint`, `tsc -b`, `vite build`, `Vitest`, and `Playwright E2E` + cleanup + `CHANGELOG.md` & `PROGRESS.md` update.
+1. **Batch 4 (`PH03` Close/Republish + Attachment Quarantine + `ShipperWeb` & `AdminWeb`):** Implement `quarantineAttachment`, read-only `reversals`/`disputes`, shipper masked bids overview + manual `BiddingClosed` + `republish`, and `ShipperWeb` `/loads/active/:loadId` UI + `AdminWeb` live verification.
+2. **Batch 5 (`L4` Verification Gate):** Full `dotnet test`, `oxlint`, `tsc -b`, `vite build`, `Vitest`, and `Playwright E2E` + cleanup + `CHANGELOG.md` & `PROGRESS.md` update.
 
 ### Identity Integration Contract for Shehab (`Plug-and-Play`)
 - **Interfaces to Override in DI (`Hamoola.BuildingBlocks/Identity/`):**
   - `ICurrentActorContext` (implemented by JWT/Claims context replacing dev-header fallback in `HttpCurrentActorContext`).
   - `IShipperVerificationGate` (`EnsureCanPublishLoadAsync`) — currently defaulted via `TryAddScoped<IShipperVerificationGate, PermissiveVerificationGate>()`.
   - `IAccountDisplayReader` (`GetAccountSummariesAsync` returning `DisplayName`, `RoleLabel`, `IsCrValid`) — currently defaulted via `TryAddScoped<IAccountDisplayReader, FallbackAccountDisplayReader>()`.
+  - `IProviderEligibilityGate` (`EnsureCanSubmitBidAsync` verifying provider eligibility, `ProposedVehicleId`, and `PrivateNetwork` membership) — currently defaulted via `TryAddScoped<IProviderEligibilityGate, PermissiveProviderEligibilityGate>()`.
 - **Expected Roles (`HamoolaActorRoles`):** `SuperAdmin`, `Admin`, `FinanceAdmin`, `ShipperOwner`, `PartnerDispatcher`, `IndependentDriver`, `FleetDriver` (`Operational` holds require `Admin`/`SuperAdmin`; `Financial` holds require `FinanceAdmin`/`SuperAdmin`; cycle close accepts `SuperAdmin`/`Admin`/`FinanceAdmin`).
 - **Claims / Dev Headers Mapping:**
   - `ActorUserId` -> `ClaimTypes.NameIdentifier` / `sub` (Dev: `X-Dev-Actor-Id`)

@@ -75,4 +75,76 @@
   <data name="Marketplace.Cycles.CloseReasonRequired" xml:space="preserve">
     <value>A reason code is required to administratively close a publishing cycle.</value>
   </data>
+  <data name="Marketplace.Bids.InvalidBidderType" xml:space="preserve">
+    <value>Bidder type must be either IndependentDriver or TransportPartner.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidPhase" xml:space="preserve">
+    <value>Invalid distribution phase for bid submission.</value>
+  </data>
+  <data name="Marketplace.Bids.AmountMustBePositive" xml:space="preserve">
+    <value>Offered bid amount must be greater than zero.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleRequiredForDriver" xml:space="preserve">
+    <value>Independent drivers must select a proposed vehicle when submitting a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleForbiddenForPartner" xml:space="preserve">
+    <value>Transport partners must not attach a specific vehicle ID when submitting a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.NotPending" xml:space="preserve">
+    <value>Only Pending bids can be revised, withdrawn, or moderated.</value>
+  </data>
+  <data name="Marketplace.Bids.NoChangesDetected" xml:space="preserve">
+    <value>At least one field must change when revising a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.ModerationReasonRequired" xml:space="preserve">
+    <value>A moderation reason is required to disqualify a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.NotFound" xml:space="preserve">
+    <value>The requested bid was not found.</value>
+  </data>
+  <data name="Marketplace.Bids.OwnerCannotBidOnOwnLoad" xml:space="preserve">
+    <value>A load owner cannot submit a bid on their own load.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpenBidding" xml:space="preserve">
+    <value>Bids can only be submitted on OpenBidding publishing cycles.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleSuspended" xml:space="preserve">
+    <value>This publishing cycle is currently suspended and cannot accept or revise bids.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpen" xml:space="preserve">
+    <value>This publishing cycle is no longer open.</value>
+  </data>
+  <data name="Marketplace.Bids.BiddingDeadlineExpired" xml:space="preserve">
+    <value>The bidding deadline for this publishing cycle has already expired.</value>
+  </data>
+  <data name="Marketplace.Bids.AudienceNotAllowed" xml:space="preserve">
+    <value>Your provider account type is not eligible for this load's target audience.</value>
+  </data>
+  <data name="Marketplace.Bids.PrivateNetworkMembersOnly" xml:space="preserve">
+    <value>This load is currently exclusive to members of the owner's private network.</value>
+  </data>
+  <data name="Marketplace.Bids.BidderDisqualifiedOnCycle" xml:space="preserve">
+    <value>Your account was disqualified from bidding on this publishing cycle.</value>
+  </data>
+  <data name="Marketplace.Bids.ActivePendingBidAlreadyExists" xml:space="preserve">
+    <value>You already have an active Pending bid on this publishing cycle; revise it instead.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxPendingBidsReached" xml:space="preserve">
+    <value>You have reached the maximum number of simultaneous pending bids allowed.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxRevisionsReached" xml:space="preserve">
+    <value>This bid has reached the maximum number of allowed revisions.</value>
+  </data>
+  <data name="Marketplace.Bids.WithdrawCutoffPassed" xml:space="preserve">
+    <value>The cutoff window for withdrawing this bid has passed.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeLockedByLoad" xml:space="preserve">
+    <value>The load already specifies a fixed truck type that cannot be changed in a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeRequiredForBodyOrTrailer" xml:space="preserve">
+    <value>A truck type is required when proposing a body or trailer type.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidTruckSpecification" xml:space="preserve">
+    <value>The proposed truck, body, or trailer specification is inactive or incompatible.</value>
+  </data>
 </root>

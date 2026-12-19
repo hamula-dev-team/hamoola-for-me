@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Resources;
+using Hamoola.Modules.Marketplace.Application.Features.Bidding;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Resources;
 using Microsoft.AspNetCore.Builder;
@@ -10,13 +11,13 @@ using Microsoft.Extensions.Localization;
 
 namespace Hamoola.Modules.Marketplace.APIs;
 
-/// <summary>HTTP endpoints for searching active marketplace load snapshots by region, city, logistics hub, or PostGIS proximity.</summary>
+/// <summary>HTTP endpoints for searching active marketplace load snapshots and managing carrier bids.</summary>
 internal static class MarketplaceEndpoints
 {
     public static IEndpointRouteBuilder MapMarketplaceEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/marketplace")
-            .WithTags("Marketplace - Published Loads");
+            .WithTags("Marketplace - Published Loads & Bids");
 
         group.MapGet("/loads", async (
             Guid? originRegionId,
@@ -75,6 +76,73 @@ internal static class MarketplaceEndpoints
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status400BadRequest)
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status401Unauthorized)
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/cycles/{publishingCycleId:guid}/bids", async (
+            Guid publishingCycleId,
+            SubmitBidRequest request,
+            BiddingService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.SubmitBidAsync(publishingCycleId, request, ct),
+                b => $"/api/v1/marketplace/bids/{b.BidId}",
+                http,
+                loc,
+                shared))
+            .WithName("SubmitMarketplaceBid")
+            .WithSummary("Submits a competitive OpenBidding offer with eligibility, vehicle, anti-sniping, and idempotency checks.")
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPatch("/bids/{bidId:guid}", async (
+            Guid bidId,
+            ReviseBidRequest request,
+            BiddingService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReviseBidAsync(bidId, request, ct), http, loc, shared))
+            .WithName("ReviseMarketplaceBid")
+            .WithSummary("Revises a Pending bid with BidVersion optimistic concurrency and appends an immutable BidRevisionHistory record.")
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/bids/{bidId:guid}/withdraw", async (
+            Guid bidId,
+            WithdrawBidRequest request,
+            BiddingService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.WithdrawBidAsync(bidId, request, ct), http, loc, shared))
+            .WithName("WithdrawMarketplaceBid")
+            .WithSummary("Withdraws a Pending bid (allowed during Published or Suspended cycle states prior to cutoff).")
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<BidDto>>(StatusCodes.Status409Conflict);
+
+        group.MapGet("/my-bids", async (
+            string? status,
+            BiddingService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListMyBidsAsync(status, ct), http, loc, shared))
+            .WithName("ListMyMarketplaceBids")
+            .WithSummary("Lists the authenticated carrier's submitted bids together with their own revision history.")
+            .Produces<ApiResponse<IReadOnlyList<BidDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<BidDto>>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<IReadOnlyList<BidDto>>>(StatusCodes.Status403Forbidden);
 
         return endpoints;
     }

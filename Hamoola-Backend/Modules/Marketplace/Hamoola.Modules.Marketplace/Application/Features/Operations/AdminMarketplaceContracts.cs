@@ -15,6 +15,35 @@ public sealed record CloseCycleByAdminRequest(
     string ReasonCode,
     string Notes);
 
+public sealed record DisqualifyBidRequest(
+    int ConcurrencyVersion,
+    string Reason);
+
+public sealed record AdminBidRevisionSummaryDto(
+    Guid RevisionId,
+    int RevisionNumber,
+    decimal PreviousAmount,
+    decimal NewAmount,
+    string? ChangeReason,
+    DateTimeOffset RevisedAtUtc);
+
+public sealed record AdminLoadBidSummaryDto(
+    Guid BidId,
+    Guid PublishingCycleId,
+    Guid BidderAccountId,
+    string BidderDisplayName,
+    string BidderType,
+    string SubmittedInPhase,
+    string BidStatus,
+    int BidVersion,
+    decimal OfferedAmount,
+    string CurrencyCode,
+    string? ProposedVehicleSummary,
+    bool IsEdited,
+    string? ModerationReason,
+    DateTimeOffset CreatedAtUtc,
+    IReadOnlyList<AdminBidRevisionSummaryDto>? Revisions);
+
 public sealed record AdminLoadHoldDto(
     Guid HoldId,
     Guid LoadId,
@@ -98,7 +127,7 @@ public sealed record AdminLoadOperationRecordDto(
     AdminLoadPublishingCycleSummaryDto? ActiveCycle,
     IReadOnlyList<AdminLoadHoldDto> Holds,
     IReadOnlyList<AdminLoadPublishingCycleSummaryDto> Cycles,
-    IReadOnlyList<object> Bids,
+    IReadOnlyList<AdminLoadBidSummaryDto> Bids,
     IReadOnlyList<AdminLoadAttachmentModerationDto> Attachments,
     IReadOnlyList<AdminLoadStatusHistoryItemDto> StatusHistory,
     DateTimeOffset CreatedAtUtc,

@@ -37,7 +37,13 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 currentSettings.MaxBiddingWindowMinutes,
                 currentSettings.MaxPublishingCyclesPerLoad,
                 currentSettings.RequirePreHoldOnInstantBookPublish,
-                currentSettings.AllowOpenBiddingWithZeroBalance)
+                currentSettings.AllowOpenBiddingWithZeroBalance,
+                currentSettings.MaxBidRevisionsPerBid,
+                currentSettings.BidWithdrawCutoffMinutes,
+                currentSettings.MaxPendingBidsPerIndependentDriver,
+                currentSettings.BiddingAntiSnipingThresholdMinutes,
+                currentSettings.BiddingAntiSnipingExtendMinutes,
+                currentSettings.BiddingAntiSnipingMaxExtensions)
             : new GovernanceSystemSettingsDto(
                 SettingsVersion: 1,
                 MinPickupLeadMinutes: 30,
@@ -60,7 +66,13 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 MaxBiddingWindowMinutes: 10080,
                 MaxPublishingCyclesPerLoad: 10,
                 RequirePreHoldOnInstantBookPublish: false,
-                AllowOpenBiddingWithZeroBalance: true);
+                AllowOpenBiddingWithZeroBalance: true,
+                MaxBidRevisionsPerBid: 5,
+                BidWithdrawCutoffMinutes: 0,
+                MaxPendingBidsPerIndependentDriver: 5,
+                BiddingAntiSnipingThresholdMinutes: 0,
+                BiddingAntiSnipingExtendMinutes: 0,
+                BiddingAntiSnipingMaxExtensions: 0);
 
         var audiences = (await db.PublishingAudiencePolicies.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync(ct))
             .Select(MapMatrix)

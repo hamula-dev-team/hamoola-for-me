@@ -75,4 +75,76 @@
   <data name="Marketplace.Cycles.CloseReasonRequired" xml:space="preserve">
     <value>يجب إدخال رمز سبب لإغلاق دورة النشر إدارياً.</value>
   </data>
+  <data name="Marketplace.Bids.InvalidBidderType" xml:space="preserve">
+    <value>يجب أن يكون نوع مقدم العرض إما سائقاً مستقلاً أو شريك نقل.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidPhase" xml:space="preserve">
+    <value>مرحلة التوزيع المحددة لتقديم العرض غير صالحة.</value>
+  </data>
+  <data name="Marketplace.Bids.AmountMustBePositive" xml:space="preserve">
+    <value>يجب أن يكون مبلغ العرض أكبر من صفر.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleRequiredForDriver" xml:space="preserve">
+    <value>يجب على السائق المستقل تحديد مركبته المقترحة عند تقديم العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleForbiddenForPartner" xml:space="preserve">
+    <value>لا يُسمح لشريك النقل بإرفاق معرّف مركبة محددة عند تقديم العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.NotPending" xml:space="preserve">
+    <value>لا يمكن تعديل أو سحب أو استبعاد إلا العروض التي في حالة انتظار.</value>
+  </data>
+  <data name="Marketplace.Bids.NoChangesDetected" xml:space="preserve">
+    <value>يجب تعديل حقل واحد على الأقل عند تحديث العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.ModerationReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب الاستبعاد الإداري للعرض.</value>
+  </data>
+  <data name="Marketplace.Bids.NotFound" xml:space="preserve">
+    <value>العرض المطلوب غير موجود.</value>
+  </data>
+  <data name="Marketplace.Bids.OwnerCannotBidOnOwnLoad" xml:space="preserve">
+    <value>لا يجوز لمالك الحمولة تقديم عرض على حمولته.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpenBidding" xml:space="preserve">
+    <value>لا يُسمح بتقديم العروض إلا على دورات النشر بنمط المزايدة المفتوحة.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleSuspended" xml:space="preserve">
+    <value>دورة النشر معلقة حالياً ولا تقبل تقديم عروض جديدة أو تعديلها.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpen" xml:space="preserve">
+    <value>دورة النشر لم تعد مفتوحة لاستقبال العروض.</value>
+  </data>
+  <data name="Marketplace.Bids.BiddingDeadlineExpired" xml:space="preserve">
+    <value>انتهت مهلة تقديم العروض لهذه الدورة.</value>
+  </data>
+  <data name="Marketplace.Bids.AudienceNotAllowed" xml:space="preserve">
+    <value>فئة حسابك غير مشمولة ضمن الجمهور المستهدف لهذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Bids.PrivateNetworkMembersOnly" xml:space="preserve">
+    <value>هذه الحمولة متاحة حالياً لأعضاء شبكة المالك الخاصة فقط.</value>
+  </data>
+  <data name="Marketplace.Bids.BidderDisqualifiedOnCycle" xml:space="preserve">
+    <value>تم استبعاد حسابك من المزايدة على هذه الدورة إدارياً.</value>
+  </data>
+  <data name="Marketplace.Bids.ActivePendingBidAlreadyExists" xml:space="preserve">
+    <value>لديك بالفعل عرض معلق نشط على هذه الدورة؛ يمكنك تعديله بدلاً من إرسال عرض جديد.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxPendingBidsReached" xml:space="preserve">
+    <value>بلغت الحد الأقصى المسموح به لعدد العروض المعلقة المتزامنة.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxRevisionsReached" xml:space="preserve">
+    <value>بلغ هذا العرض الحد الأقصى المسموح به من التعديلات.</value>
+  </data>
+  <data name="Marketplace.Bids.WithdrawCutoffPassed" xml:space="preserve">
+    <value>انتهت المهلة المسموح بها لسحب هذا العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeLockedByLoad" xml:space="preserve">
+    <value>الحمولة تحدد نوع شاحنة ثابتاً لا يمكن تغييره في العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeRequiredForBodyOrTrailer" xml:space="preserve">
+    <value>يلزم تحديد نوع الشاحنة عند اقتراح نوع الهيكل أو المقطورة.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidTruckSpecification" xml:space="preserve">
+    <value>مواصفة الشاحنة أو الهيكل أو المقطورة المقترحة غير مفعلة أو غير متوافقة.</value>
+  </data>
 </root>

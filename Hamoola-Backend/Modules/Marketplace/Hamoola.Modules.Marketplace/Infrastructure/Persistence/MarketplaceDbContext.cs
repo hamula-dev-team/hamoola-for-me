@@ -14,6 +14,8 @@ internal sealed class MarketplaceDbContext(
     public DbSet<LoadPublishingCycle> LoadPublishingCycles => Set<LoadPublishingCycle>();
     public DbSet<LoadPublishingSnapshot> LoadPublishingSnapshots => Set<LoadPublishingSnapshot>();
     public DbSet<LoadHold> LoadHolds => Set<LoadHold>();
+    public DbSet<Bid> Bids => Set<Bid>();
+    public DbSet<BidRevisionHistory> BidRevisionHistory => Set<BidRevisionHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

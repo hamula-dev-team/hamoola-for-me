@@ -341,6 +341,55 @@ internal sealed class AdminMarketplaceOperationsService(
         return await GetLoadDetailsAsync(loadId, ct);
     }
 
+    public async Task<Result<AdminLoadOperationRecordDto>> DisqualifyBidAsync(
+        Guid loadId,
+        Guid bidId,
+        DisqualifyBidRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (!actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var bid = await db.Bids
+            .FirstOrDefaultAsync(b => b.BidId == bidId && b.LoadId == loadId, ct);
+        if (bid is null)
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Marketplace.Bids.NotFound", ErrorKind.NotFound));
+        }
+
+        var disqRes = bid.DisqualifyByAdmin(
+            expectedBidVersion: request.ConcurrencyVersion,
+            adminActorUserId: actor.ActorUserId.Value,
+            moderationReason: request.Reason,
+            nowUtc: timeProvider.GetUtcNow());
+        if (!disqRes.IsSuccess)
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(disqRes.Error!);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        return await GetLoadDetailsAsync(loadId, ct);
+    }
+
     private DomainError? EnsureOperationsReaderAuthorized()
     {
         if (!actor.IsAuthenticated || actor.ActorUserId is null)
@@ -410,8 +459,33 @@ internal sealed class AdminMarketplaceOperationsService(
             .GroupBy(c => c.LoadId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var bidsByLoad = (await db.Bids
+                .AsNoTracking()
+                .Where(b => loadIds.Contains(b.LoadId))
+                .OrderBy(b => b.OfferedAmount)
+                .ThenBy(b => b.CreatedAtUtc)
+                .ToListAsync(ct))
+            .GroupBy(b => b.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var canViewBidRevisions = actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin);
+        var allBidIds = canViewBidRevisions
+            ? bidsByLoad.Values.SelectMany(list => list.Select(b => b.BidId)).ToList()
+            : [];
+
+        var revisionsByBid = allBidIds.Count == 0
+            ? new Dictionary<Guid, List<BidRevisionHistory>>()
+            : (await db.BidRevisionHistory
+                    .AsNoTracking()
+                    .Where(r => allBidIds.Contains(r.BidId))
+                    .OrderBy(r => r.RevisionNumber)
+                    .ToListAsync(ct))
+                .GroupBy(r => r.BidId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
         var accountIds = sources.Select(s => s.OwnerAccountId)
             .Concat(holdsByLoad.Values.SelectMany(list => list.Select(h => h.PlacedByActorUserId)))
+            .Concat(bidsByLoad.Values.SelectMany(list => list.Select(b => b.BidderAccountId)))
             .Distinct()
             .ToList();
 
@@ -433,6 +507,7 @@ internal sealed class AdminMarketplaceOperationsService(
         {
             var holds = holdsByLoad.TryGetValue(src.LoadId, out var hList) ? hList : [];
             var cycles = cyclesByLoad.TryGetValue(src.LoadId, out var cList) ? cList : [];
+            var loadBids = bidsByLoad.TryGetValue(src.LoadId, out var bList) ? bList : [];
             var activeCycle = cycles.FirstOrDefault(c => c.CycleStatus is "Published" or "Suspended")
                 ?? cycles.FirstOrDefault();
 
@@ -500,7 +575,41 @@ internal sealed class AdminMarketplaceOperationsService(
                     h.LiftNotes,
                     h.ConcurrencyVersion)).ToList(),
                 Cycles: cycles.Select(MapCycleDto).ToList(),
-                Bids: [],
+                Bids: loadBids.Select(b =>
+                {
+                    var bidderName = accounts.TryGetValue(b.BidderAccountId, out var bidderInfo)
+                        ? bidderInfo.DisplayName
+                        : $"ناقل #{b.BidderAccountId.ToString("N")[..8].ToUpperInvariant()}";
+
+                    IReadOnlyList<AdminBidRevisionSummaryDto>? revs = canViewBidRevisions
+                        ? (revisionsByBid.TryGetValue(b.BidId, out var rList)
+                            ? rList.Select(r => new AdminBidRevisionSummaryDto(
+                                r.RevisionId,
+                                r.RevisionNumber,
+                                r.PreviousAmount,
+                                r.NewAmount,
+                                r.ChangeReason,
+                                r.RevisedAtUtc)).ToList()
+                            : [])
+                        : null;
+
+                    return new AdminLoadBidSummaryDto(
+                        b.BidId,
+                        b.PublishingCycleId,
+                        b.BidderAccountId,
+                        bidderName,
+                        b.BidderType,
+                        b.SubmittedInPhase,
+                        b.BidStatus,
+                        b.BidVersion,
+                        b.OfferedAmount,
+                        b.LoadCurrency,
+                        b.ProposedVehicleSummary,
+                        b.IsEdited,
+                        b.ModerationReason,
+                        b.CreatedAtUtc,
+                        revs);
+                }).ToList(),
                 Attachments: src.Attachments.Select(a => new AdminLoadAttachmentModerationDto(
                     a.AttachmentId,
                     a.AttachmentCategory,

@@ -93,6 +93,24 @@ internal static class AdminMarketplaceOperationsEndpoints
             .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status409Conflict);
 
+        group.MapPost("/loads/{loadId:guid}/bids/{bidId:guid}/disqualify", async (
+            Guid loadId,
+            Guid bidId,
+            DisqualifyBidRequest request,
+            AdminMarketplaceOperationsService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.DisqualifyBidAsync(loadId, bidId, request, ct),
+                http, loc, shared))
+            .WithName("AdminDisqualifyBid")
+            .WithSummary("Disqualifies an offending Pending bid (DisqualifiedByAdmin) with BidVersion optimistic concurrency.")
+            .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status409Conflict);
+
         return endpoints;
     }
 }

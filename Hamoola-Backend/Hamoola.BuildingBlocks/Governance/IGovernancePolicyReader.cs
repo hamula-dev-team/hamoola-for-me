@@ -60,4 +60,10 @@ public sealed record GovernanceSystemSettingsDto(
     int MaxBiddingWindowMinutes,
     int MaxPublishingCyclesPerLoad,
     bool RequirePreHoldOnInstantBookPublish,
-    bool AllowOpenBiddingWithZeroBalance);
+    bool AllowOpenBiddingWithZeroBalance,
+    int MaxBidRevisionsPerBid = 5,
+    int BidWithdrawCutoffMinutes = 0,
+    int MaxPendingBidsPerIndependentDriver = 5,
+    int BiddingAntiSnipingThresholdMinutes = 0,
+    int BiddingAntiSnipingExtendMinutes = 0,
+    int BiddingAntiSnipingMaxExtensions = 0);

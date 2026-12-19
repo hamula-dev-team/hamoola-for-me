@@ -154,6 +154,72 @@ public sealed class LoadPublishingCycle
         return Result.Success();
     }
 
+    public bool TryExtendDeadlineAntiSniping(
+        int thresholdMinutes,
+        int extendMinutes,
+        int maxExtensions,
+        DateTimeOffset nowUtc)
+    {
+        if (CycleStatus != "Published"
+            || PricingMode != "OpenBidding"
+            || !BiddingDeadlineUtc.HasValue
+            || thresholdMinutes <= 0
+            || extendMinutes <= 0
+            || maxExtensions <= 0
+            || BiddingExtensionCount >= maxExtensions)
+        {
+            return false;
+        }
+
+        var remaining = BiddingDeadlineUtc.Value - nowUtc;
+        if (remaining <= TimeSpan.Zero || remaining > TimeSpan.FromMinutes(thresholdMinutes))
+        {
+            return false;
+        }
+
+        BiddingDeadlineUtc = BiddingDeadlineUtc.Value.AddMinutes(extendMinutes);
+        BiddingExtensionCount++;
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+        return true;
+    }
+
+    public bool ExpireIfPastDeadline(DateTimeOffset nowUtc)
+    {
+        if (CycleStatus != "Published"
+            || PricingMode != "OpenBidding"
+            || !BiddingDeadlineUtc.HasValue
+            || BiddingDeadlineUtc.Value > nowUtc)
+        {
+            return false;
+        }
+
+        CycleStatus = "BiddingExpired";
+        ClosedAtUtc = nowUtc;
+        CloseReasonCode = "BIDDING_DEADLINE_EXPIRED";
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+        return true;
+    }
+
+    public bool TryTransitionPhaseToOpenMarketIfDue(DateTimeOffset nowUtc)
+    {
+        if (CycleStatus != "Published"
+            || DistributionScope != "NetworkThenMarketplace"
+            || CurrentDistributionPhase != "PrivateNetwork"
+            || !NetworkPhaseDeadlineUtc.HasValue
+            || NetworkPhaseDeadlineUtc.Value > nowUtc)
+        {
+            return false;
+        }
+
+        CurrentDistributionPhase = "OpenMarketplace";
+        TransitionedToOpenMarketAtUtc = nowUtc;
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+        return true;
+    }
+
     public static LoadPublishingCycle CreateOpenMarket(
         Guid loadId,
         Guid ownerAccountId,
