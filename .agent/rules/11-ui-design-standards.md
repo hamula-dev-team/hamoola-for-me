@@ -31,9 +31,9 @@ This rule enforces non-negotiable UI/UX standards across all 6 Hamoola Web & Mob
 4. **Real DTO Data, Role Isolation & Clean Operational Copy:**
    - **Zero Fake Data & Mock Maps:** Render real API/SQLite DTOs, real interactive maps (`MapLibre` on Web; `maplibre_gl` target on Mobile), or explicit `<EmptyState>` / `Skeleton` states. Never pre-fill dummy coordinates or sample rows into creation forms. Keep Arabic (`ar`, `name:ar -> name`) as default geospatial display priority without machine-translating place names.
    - **Strict Role Isolation:** Never render controls, routes, or fields outside the active portal role.
-   - **Purposeful Space & Full-Width Tables (`Every Element Must Earn Its Space`):** Keep operational catalogs `Full-Width 100% Table` (edit forms and spatial overviews open on demand in wide `CenteredModal` or drawers—never squeeze primary tables with permanent side editor cards); never render misleading `0` KPI cards for unused hierarchy levels; never add wordy filler subtitles under KPI cards/tables.
+   - **Purposeful Space & Full-Width Tables (`Every Element Must Earn Its Space`):** Keep operational catalogs `Full-Width 100% Table`. Open short forms and specifications in a centered dialog and complex tasks on a dedicated page. Do not use side drawers as primary create, edit or specification views. Never squeeze primary tables with permanent side editor cards, render misleading `0` KPI cards for unused hierarchy levels, or add wordy filler subtitles.
    - **Concise Operational Copy & Zero Dev Jargon:** Never leak engineering terms (`API`, `/api/v1`, `Zero Fake Data`, `Sequential Validation`, `التحقق التسلسلي`, `مربوطة بعقود`, `خطة التصميم`, `اختبار`) into UI copy. Keep sidebar labels `<= 2` words, use plain phrasing (`تعذّر تحميل البيانات`), and **never duplicate** an error banner above an `<EmptyState>` already explaining the same state.
-   - **Single-Language Clean Display (No Code Leaks):** NEVER append internal system codes or raw uppercase enums in parentheses (`دينا (DYNA)`, `(TRACTOR_HEAD)`, `(SAR)`, `(KG)`) inside `<select>` options, dropdowns, filter chips, status badges, KPI cards, or table name cells unless a column is explicitly dedicated to a technical reference identifier. Reserve raw reference codes strictly for explicit code inputs inside create/edit drawers.
+   - **Single-Language Clean Display (No Code Leaks):** Show labels in the active language only. Never append translations or internal codes to option labels, filter chips, status badges, KPI cards or table names. Explicit technical reference fields and bilingual data-entry fields remain available where required.
 5. **AdminWeb System Settings & Policy UI Layout Standard:**
    - Use a vertical start-side category rail (`~254px`) paired with a constrained single-column form pane (`max-width: 672px`) over `bg-canvas` (`#F4F4F7`) with `rounded-[16px]` `bg-surface` `1px`-bordered section cards (`border-line-subtle`).
    - Write concise human microcopy (2–4 word titles + 1-line helper text `< 10` words); embed unit badges (`%`, `دقيقة`, `كم`) inside numeric inputs using `dir="ltr"` and `tabular-nums`.
@@ -48,13 +48,15 @@ This rule enforces non-negotiable UI/UX standards across all 6 Hamoola Web & Mob
    - **Required:** Before implementing **new user-facing screens, major multi-panel flows, or full-page layout redesigns** (especially across `ShipperApp`, `DriverApp`, `MainWeb`, `PartnerWeb`, and new `AdminWeb`/`ShipperWeb` studios).
    - **Not Required:** Minor UI fixes, bug fixes, copy/token adjustments, or CRUD drawers/tables strictly extending an already-approved screen pattern.
 3. **Mandatory 5 Screen States (`All Operational Views`):**
-   - *Default / View State* (`Full-Width 100% Table`; drawers/modals on demand)
-   - *Create / Add State* (exact required vs optional fields; wide two-column `CenteredModal` when a live map or GeoJSON dropzone is needed)
+   - *Default / View State* (`Full-Width 100% Table`; centered dialog for brief details, dedicated page for extensive specifications)
+   - *Create / Add State* (exact required vs optional fields; centered dialog for short forms, dedicated page for complex or multi-step work)
    - *Edit / Delete / Toggle States* (`Immutable` keys, `No Hard Delete`, protected system rows)
    - *Filtering, Tabs & Drill-down* (interactive KPIs, unsaved-edits guard, search, sorting/DnD)
    - *Edge & Feedback States* (skeletons, `<EmptyState>`, `Rule 09` sequential alert, `409` handling, `Rule 12` / mobile `SnackBar` feedback)
 
 ## Selection and dialog interaction standard
+
+- Apply the form presentation and localized copy standard in `DESIGN_GUIDELINES.md` section 9. Keep dialogs within the viewport, allow necessary scrolling, and preserve keyboard access, focus and unsaved changes. Use responsive layouts on narrow screens.
 
 - For selection dropdowns, provide searchable options and a localized, field-specific empty prompt. Never use `—` as the selectable empty prompt. Preserve the selected value, optional clearing, keyboard access, and a localized no-results state. Use bounded requests for large remote catalogs.
 - Center dialog action groups in both RTL and LTR layouts, with responsive wrapping or stacking. Use labels that explain each action, especially when discarding local changes.

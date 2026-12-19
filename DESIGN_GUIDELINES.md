@@ -140,3 +140,12 @@ The public load number is a unique, immutable reference used by marketplace, sup
 2. Implemented searchable selection controls in ShipperWeb, PartnerWeb and AdminWeb. MainWeb and mobile are outside this rollout.
 3. Review load reference presentation with the owner. Decide whether a stable account-specific number is needed before changing data semantics.
 4. Consider personal display preferences after the default experience is validated and user preference storage is designed. No preference or numbering changes are scheduled in the first batch.
+
+## 9. Form Presentation and Localized Copy
+
+Apply this standard across the web portals and mobile apps wherever the role supports creating, editing or viewing specifications.
+
+- Use a centered dialog for short, focused forms or read-only details that fit comfortably. Use a dedicated page for complex forms, multi-step work, extensive specifications or tasks that need sustained attention. Avoid side drawers as the primary create, edit or specification view. Contextual navigation and supplementary panels may still use side rails.
+- Size dialogs to the available viewport and use a responsive single-column layout on narrow screens. Keep the title and actions visible where practical. Avoid unnecessary scrolling and nested scroll areas, but allow content to scroll when it cannot fit at the user's screen size or zoom. Preserve focus, keyboard navigation, dismissal and unsaved-change protection.
+- Use short, meaningful labels that describe the task. Remove repeated headings and filler help. Show option labels in the active language only, without translations in parentheses or internal codes. Keep explicitly requested bilingual data-entry fields and technical code fields available to administrators. Use localized resources for interface copy and respect RTL/LTR.
+- When migrating an existing screen, review its fields, validation and permissions before changing the container. Verify both languages, light/dark themes, narrow and wide screens, keyboard use and the save/cancel flow. Roll out screen by screen.
