@@ -1,0 +1,92 @@
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.Marketplace.Application.Abstractions;
+
+namespace Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
+
+public sealed record MarketplaceSearchFilters(
+    Guid? OriginRegionId = null,
+    Guid? OriginCityId = null,
+    Guid? OriginHubId = null,
+    Guid? DestinationRegionId = null,
+    Guid? DestinationCityId = null,
+    Guid? DestinationHubId = null,
+    decimal? NearLatitude = null,
+    decimal? NearLongitude = null,
+    decimal? RadiusKm = null,
+    string? Currency = null,
+    Guid? TruckTypeId = null,
+    string? PricingMode = null,
+    int? Page = 1,
+    int? PageSize = 20);
+
+public sealed record MarketplaceLoadSummaryDto(
+    Guid PublishingCycleId,
+    Guid LoadId,
+    string PublicLoadNumber,
+    string PricingMode,
+    string Audience,
+    string LoadCurrency,
+    decimal? FreightPriceAmount,
+    decimal EstimatedTotalWeightKg,
+    decimal? EstimatedDistanceKm,
+    Guid OriginRegionId,
+    Guid? OriginCityId,
+    Guid? OriginLogisticsHubId,
+    string OriginDisplayAr,
+    string OriginDisplayEn,
+    Guid DestinationRegionId,
+    Guid? DestinationCityId,
+    Guid? DestinationLogisticsHubId,
+    string DestinationDisplayAr,
+    string DestinationDisplayEn,
+    int StopCount,
+    DateTimeOffset PickupWindowStartUtc,
+    DateTimeOffset PickupWindowEndUtc,
+    DateTimeOffset PublishedAtUtc,
+    string SnapshotPayloadJson);
+
+/// <summary>Executes paginated PostgreSQL + PostGIS Marketplace search across regions (L1->L2), cities, hubs, and spatial radius.</summary>
+internal sealed class MarketplaceSearchService(
+    IGeographyReferenceReader geoReader,
+    IMarketplaceSearchQuery searchQuery)
+{
+    public async Task<Result<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)>> SearchAsync(
+        MarketplaceSearchFilters filters,
+        CancellationToken ct)
+    {
+        if (filters.NearLatitude.HasValue ^ filters.NearLongitude.HasValue)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.CoordinatePairRequired", ErrorKind.Validation));
+        }
+
+        if (filters.NearLatitude.HasValue && (filters.NearLatitude.Value is < -90m or > 90m || filters.NearLongitude!.Value is < -180m or > 180m))
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.InvalidCoordinates", ErrorKind.Validation));
+        }
+
+        if (filters.RadiusKm.HasValue && filters.RadiusKm.Value is <= 0m or > 500m)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.InvalidRadiusKm", ErrorKind.Validation));
+        }
+
+        IReadOnlyList<Guid>? expandedOrigin = null;
+        if (filters.OriginRegionId.HasValue)
+        {
+            expandedOrigin = await geoReader.ExpandRegionHierarchyIdsAsync(filters.OriginRegionId.Value, ct);
+        }
+
+        IReadOnlyList<Guid>? expandedDest = null;
+        if (filters.DestinationRegionId.HasValue)
+        {
+            expandedDest = await geoReader.ExpandRegionHierarchyIdsAsync(filters.DestinationRegionId.Value, ct);
+        }
+
+        var result = await searchQuery.SearchPublishedLoadsAsync(filters, expandedOrigin, expandedDest, ct);
+        return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Success(result);
+    }
+}

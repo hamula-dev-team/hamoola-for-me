@@ -1,0 +1,207 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Hamoola.BuildingBlocks.Marketplace;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Domain.Publishing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
+
+/// <summary>
+/// Implements <see cref="ILoadPublishingCoordinator"/> to atomically create an active publishing cycle
+/// and freeze its immutable geographical snapshot (including Logistics Hubs, Regions, Cities, and Districts).
+/// </summary>
+internal sealed class MarketplacePublishingCoordinator(
+    IMarketplaceDbContext db,
+    TimeProvider timeProvider) : ILoadPublishingCoordinator
+{
+    private static readonly string[] AllowedPricingModes = ["OpenBidding", "FixedPriceInstantBook"];
+    private static readonly string[] AllowedAudiences = ["AllProviders", "IndependentDriversOnly", "TransportPartnersOnly"];
+    private static readonly string[] AllowedScopes = ["OpenMarketplaceOnly", "PrivateNetworkOnly", "NetworkThenMarketplace"];
+
+    public async Task<Result<PublishLoadCycleResult>> PublishCycleAsync(
+        PublishLoadCycleCommand command,
+        CancellationToken ct = default)
+    {
+        if (!AllowedPricingModes.Contains(command.PricingMode)
+            || !AllowedAudiences.Contains(command.Audience)
+            || !AllowedScopes.Contains(command.DistributionScope))
+        {
+            return Result<PublishLoadCycleResult>.Failure(
+                new DomainError("Marketplace.Publishing.InvalidPolicyOption", ErrorKind.Validation));
+        }
+
+        if (command.Origin.CityId is null
+            && command.Origin.LogisticsHubId is null
+            && command.Origin.RegionId == Guid.Empty)
+        {
+            return Result<PublishLoadCycleResult>.Failure(
+                new DomainError("Marketplace.Publishing.OriginCityOrHubRequired", ErrorKind.Unprocessable));
+        }
+
+        if (command.Destination.CityId is null
+            && command.Destination.LogisticsHubId is null
+            && command.Destination.RegionId == Guid.Empty)
+        {
+            return Result<PublishLoadCycleResult>.Failure(
+                new DomainError("Marketplace.Publishing.DestinationCityOrHubRequired", ErrorKind.Unprocessable));
+        }
+
+        if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        {
+            var idempotent = await db.LoadPublishingCycles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    c => c.OwnerAccountId == command.OwnerAccountId
+                      && c.IdempotencyKey == command.IdempotencyKey.Trim(),
+                    ct);
+            if (idempotent is not null)
+            {
+                return Result<PublishLoadCycleResult>.Success(new PublishLoadCycleResult(
+                    idempotent.PublishingCycleId,
+                    idempotent.CycleNumber,
+                    idempotent.PublishedAtUtc));
+            }
+        }
+
+        var activeExists = await db.LoadPublishingCycles
+            .AsNoTracking()
+            .AnyAsync(c => c.LoadId == command.LoadId
+                        && (c.CycleStatus == "Published" || c.CycleStatus == "Suspended"), ct);
+        if (activeExists)
+        {
+            return Result<PublishLoadCycleResult>.Failure(
+                new DomainError("Marketplace.Publishing.ActiveCycleAlreadyExists", ErrorKind.Conflict));
+        }
+
+        var maxCycleNumber = await db.LoadPublishingCycles
+            .AsNoTracking()
+            .Where(c => c.LoadId == command.LoadId)
+            .Select(c => (int?)c.CycleNumber)
+            .MaxAsync(ct) ?? 0;
+
+        var nowUtc = timeProvider.GetUtcNow();
+        DateTimeOffset? deadline = command.PricingMode == "OpenBidding"
+            ? (command.BiddingDeadlineUtc ?? nowUtc.AddDays(3))
+            : null;
+
+        var cycle = LoadPublishingCycle.CreateOpenMarket(
+            command.LoadId,
+            command.OwnerAccountId,
+            command.PublishedByActorUserId,
+            maxCycleNumber + 1,
+            command.PricingMode,
+            command.Audience,
+            command.DistributionScope,
+            deadline,
+            preHoldOperationId: null,
+            command.IdempotencyKey,
+            nowUtc);
+
+        var snapshotPayloadJson = BuildSnapshotPayloadJson(command, cycle.PublishedAtUtc);
+
+        var snapshot = LoadPublishingSnapshot.Create(
+            cycle.PublishingCycleId,
+            command.LoadId,
+            command.PublicLoadNumber,
+            command.LoadSource,
+            command.BookingModel,
+            command.PrimaryCargoCategoryId,
+            command.CustomCargoCategoryName,
+            command.EstimatedTotalWeightKg,
+            command.EstimatedTotalVolumeCbm,
+            command.TruckTypeSelectionMode,
+            command.TruckTypeId,
+            command.CustomTruckSpecification,
+            command.BodyTypeId,
+            command.TrailerTypeId,
+            command.RequiredTempMinC,
+            command.RequiredTempMaxC,
+            command.TempControlMode,
+            command.RequiresSpecialPermit,
+            command.FreightPriceAmount,
+            command.LoadCurrency,
+            command.Origin.RegionId,
+            command.Origin.CityId,
+            command.Origin.LogisticsHubId,
+            command.Origin.DistrictId,
+            command.Origin.Latitude,
+            command.Origin.Longitude,
+            command.Destination.RegionId,
+            command.Destination.CityId,
+            command.Destination.LogisticsHubId,
+            command.Destination.DistrictId,
+            command.StopCount,
+            command.PickupWindowStartUtc,
+            command.PickupWindowEndUtc,
+            command.DeliveryDeadlineUtc,
+            command.EstimatedDistanceKm,
+            command.EstimatedDurationMinutes,
+            snapshotPayloadJson,
+            nowUtc);
+
+        db.LoadPublishingCycles.Add(cycle);
+        db.LoadPublishingSnapshots.Add(snapshot);
+        await db.SaveChangesAsync(ct);
+
+        return Result<PublishLoadCycleResult>.Success(new PublishLoadCycleResult(
+            cycle.PublishingCycleId,
+            cycle.CycleNumber,
+            cycle.PublishedAtUtc));
+    }
+
+    private static readonly JsonSerializerOptions SnapshotJsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>
+    /// Serializes immutable geographic &amp; facility context at publish time while withholding
+    /// private shipper facility contact details from the public pre-escrow snapshot.
+    /// </summary>
+    internal static string BuildSnapshotPayloadJson(PublishLoadCycleCommand cmd, DateTimeOffset publishedAtUtc)
+    {
+        var payload = new
+        {
+            version = 1,
+            publishedAtUtc,
+            origin = SerializeStopForMarket(cmd.Origin),
+            destination = SerializeStopForMarket(cmd.Destination),
+            stops = cmd.Stops.Select(SerializeStopForMarket),
+        };
+        return JsonSerializer.Serialize(payload, SnapshotJsonOptions);
+    }
+
+    private static object SerializeStopForMarket(PublishedStopSnapshot s) => new
+    {
+        locationType = s.LocationType,
+        sequenceOrder = s.SequenceOrder,
+        countryId = s.CountryId,
+        countryNameAr = s.CountryNameAr,
+        countryNameEn = s.CountryNameEn,
+        regionId = s.RegionId,
+        regionNameAr = s.RegionNameAr,
+        regionNameEn = s.RegionNameEn,
+        parentRegionId = s.ParentRegionId,
+        parentRegionNameAr = s.ParentRegionNameAr,
+        parentRegionNameEn = s.ParentRegionNameEn,
+        cityId = s.CityId,
+        cityNameAr = s.CityNameAr,
+        cityNameEn = s.CityNameEn,
+        logisticsHubId = s.LogisticsHubId,
+        hubKind = s.HubKind,
+        hubNameAr = s.HubNameAr,
+        hubNameEn = s.HubNameEn,
+        districtId = s.DistrictId,
+        districtNameAr = s.DistrictNameAr,
+        districtNameEn = s.DistrictNameEn,
+        customCityName = s.CustomCityName,
+        customDistrictName = s.CustomDistrictName,
+        latitude = s.Latitude,
+        longitude = s.Longitude,
+        // Public shared hub/city/custom-fallback identity is visible in market; private warehouse facility_name only post-escrow
+        publicDisplayNameAr = s.HubNameAr ?? s.CustomCityName ?? s.CityNameAr ?? s.RegionNameAr,
+        publicDisplayNameEn = s.HubNameEn ?? s.CustomCityName ?? s.CityNameEn ?? s.RegionNameEn,
+    };
+}

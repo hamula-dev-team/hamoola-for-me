@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TransportRequests.Loads.NotFound" xml:space="preserve">
+    <value>The requested load was not found.</value>
+  </data>
+  <data name="TransportRequests.Loads.NotInDraftStatus" xml:space="preserve">
+    <value>This operation is only permitted while the load is in Draft status.</value>
+  </data>
+  <data name="TransportRequests.Loads.DraftNotAvailable" xml:space="preserve">
+    <value>This draft is no longer in Draft status and cannot be managed here.</value>
+  </data>
+  <data name="TransportRequests.Loads.VehiclePresetNotActive" xml:space="preserve">
+    <value>The selected vehicle preset is inactive or unavailable.</value>
+  </data>
+  <data name="TransportRequests.Loads.WeightUnitNotActive" xml:space="preserve">
+    <value>The selected weight measurement unit is inactive or unavailable.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidTemperatureRange" xml:space="preserve">
+    <value>Controlled temperature requires a control mode and valid min/max range.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidTimeWindows" xml:space="preserve">
+    <value>Pickup window end and delivery deadline must not precede pickup start time.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidSource" xml:space="preserve">
+    <value>Invalid load source specified.</value>
+  </data>
+  <data name="TransportRequests.Loads.CargoCategoryNotActive" xml:space="preserve">
+    <value>The selected cargo category is inactive or unavailable.</value>
+  </data>
+  <data name="TransportRequests.Loads.TruckSpecNotActive" xml:space="preserve">
+    <value>The selected truck, body, or trailer specification is inactive or unavailable.</value>
+  </data>
+  <data name="TransportRequests.Loads.CurrencyNotActive" xml:space="preserve">
+    <value>The selected currency is inactive or unsupported.</value>
+  </data>
+  <data name="TransportRequests.Loads.NotReadyForPublish" xml:space="preserve">
+    <value>Load cargo details, weight, pickup window, or currency are incomplete for publishing.</value>
+  </data>
+  <data name="TransportRequests.Loads.FixedPriceRequiresTruckAndAmount" xml:space="preserve">
+    <value>Fixed-price publishing requires a positive freight amount and truck specification.</value>
+  </data>
+  <data name="TransportRequests.Locations.MinimumTwoRequired" xml:space="preserve">
+    <value>At least two ordered route stops (Pickup and Dropoff) are required.</value>
+  </data>
+  <data name="TransportRequests.Locations.PickupAndDropoffRequired" xml:space="preserve">
+    <value>A load route must include both at least one Pickup stop and one Dropoff stop.</value>
+  </data>
+  <data name="TransportRequests.Locations.InvalidSequence" xml:space="preserve">
+    <value>Stop sequence numbers must be positive integers without duplicates.</value>
+  </data>
+  <data name="TransportRequests.Locations.InvalidType" xml:space="preserve">
+    <value>Stop location type must be either Pickup or Dropoff.</value>
+  </data>
+  <data name="TransportRequests.Locations.CityOrHubRequired" xml:space="preserve">
+    <value>Each stop must specify an active City or a Logistics Hub.</value>
+  </data>
+  <data name="TransportRequests.Locations.RegionNotVerified" xml:space="preserve">
+    <value>The selected administrative region/governorate is inactive or not verified.</value>
+  </data>
+  <data name="TransportRequests.Locations.HubNotVerifiedOrMismatch" xml:space="preserve">
+    <value>The selected logistics hub does not exist, is not verified, or does not belong to the chosen region.</value>
+  </data>
+  <data name="TransportRequests.Locations.CityNotVerifiedOrMismatch" xml:space="preserve">
+    <value>The selected city does not exist, is not verified, or does not belong to the chosen region.</value>
+  </data>
+  <data name="TransportRequests.Locations.CustomCityRequiresOther" xml:space="preserve">
+    <value>A custom city name may only be provided when selecting the fallback "Other" city option.</value>
+  </data>
+  <data name="TransportRequests.Locations.DistrictRequiresCity" xml:space="preserve">
+    <value>A district can only be linked when a parent city is specified.</value>
+  </data>
+  <data name="TransportRequests.Locations.DistrictNotVerifiedOrMismatch" xml:space="preserve">
+    <value>The selected district is inactive, not verified, or does not belong to the chosen city.</value>
+  </data>
+  <data name="TransportRequests.Locations.CustomDistrictRequiresOther" xml:space="preserve">
+    <value>A custom district name may only be provided when selecting the fallback "Other" district option.</value>
+  </data>
+  <data name="TransportRequests.Locations.CoordinatePairRequired" xml:space="preserve">
+    <value>Latitude and longitude must be supplied together as a pair.</value>
+  </data>
+  <data name="TransportRequests.Locations.InvalidCoordinates" xml:space="preserve">
+    <value>Coordinates must be within valid latitude [-90, 90] and longitude [-180, 180] bounds.</value>
+  </data>
+  <data name="TransportRequests.Locations.CoordinatesMissing" xml:space="preserve">
+    <value>Valid geographic coordinates could not be resolved for this stop.</value>
+  </data>
+</root>

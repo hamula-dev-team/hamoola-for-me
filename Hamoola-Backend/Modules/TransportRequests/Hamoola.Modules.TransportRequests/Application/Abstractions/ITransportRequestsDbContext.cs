@@ -1,0 +1,18 @@
+using Hamoola.Modules.TransportRequests.Domain.Loads;
+using Hamoola.Modules.TransportRequests.Domain.Outbox;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
+namespace Hamoola.Modules.TransportRequests.Application.Abstractions;
+
+internal interface ITransportRequestsDbContext
+{
+    DbSet<Load> Loads { get; }
+    DbSet<LoadLocation> LoadLocations { get; }
+    DbSet<OutboxMessage> OutboxMessages { get; }
+
+    PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)
+        where TEntity : class;
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

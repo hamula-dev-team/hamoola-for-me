@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Marketplace.Publishing.InvalidPolicyOption" xml:space="preserve">
+    <value>نمط التسعير أو الجمهور المستهدف أو نطاق النشر المحدد غير صالح.</value>
+  </data>
+  <data name="Marketplace.Publishing.OriginCityOrHubRequired" xml:space="preserve">
+    <value>يجب أن ترتبط نقطة التحميل بمدينة أو مرفق لوجستي عام لنشر الحمولة.</value>
+  </data>
+  <data name="Marketplace.Publishing.DestinationCityOrHubRequired" xml:space="preserve">
+    <value>يجب أن ترتبط نقطة التفريغ بمدينة أو مرفق لوجستي عام لنشر الحمولة.</value>
+  </data>
+  <data name="Marketplace.Publishing.ActiveCycleAlreadyExists" xml:space="preserve">
+    <value>توجد بالفعل دورة نشر نشطة لهذه الحمولة في السوق.</value>
+  </data>
+  <data name="Marketplace.Search.CoordinatePairRequired" xml:space="preserve">
+    <value>يجب إدخال خط العرض وخط الطول معاً للبحث ضمن النطاق الجغرافي.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidCoordinates" xml:space="preserve">
+    <value>إحداثيات البحث يجب أن تكون ضمن النطاق الجغرافي الصحيح.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidRadiusKm" xml:space="preserve">
+    <value>نصف قطر البحث بالكيلومتر يجب أن يكون أكبر من صفر ولا يتجاوز 500 كم.</value>
+  </data>
+</root>

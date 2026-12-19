@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TransportRequests.Loads.NotFound" xml:space="preserve">
+    <value>الحمولة المطلوبة غير موجودة.</value>
+  </data>
+  <data name="TransportRequests.Loads.NotInDraftStatus" xml:space="preserve">
+    <value>يُسمح بهذا الإجراء فقط عندما تكون الحمولة في حالة مسودة.</value>
+  </data>
+  <data name="TransportRequests.Loads.DraftNotAvailable" xml:space="preserve">
+    <value>هذه الحمولة لم تعد في حالة مسودة ولا يمكن إدارتها ضمن المسودات.</value>
+  </data>
+  <data name="TransportRequests.Loads.VehiclePresetNotActive" xml:space="preserve">
+    <value>قالب المركبة المختار غير مفعل أو غير متاح.</value>
+  </data>
+  <data name="TransportRequests.Loads.WeightUnitNotActive" xml:space="preserve">
+    <value>وحدة قياس الوزن المختارة غير مفعلة أو غير متاحة.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidTemperatureRange" xml:space="preserve">
+    <value>يتطلب التحكم بالحرارة تحديد نمط التشغيل ونطاق درجة حرارة صحيح.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidTimeWindows" xml:space="preserve">
+    <value>يجب ألا تسبق نهاية نافذة التحميل أو موعد التسليم بداية نافذة التحميل.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidSource" xml:space="preserve">
+    <value>مصدر الحمولة المحدد غير صالح.</value>
+  </data>
+  <data name="TransportRequests.Loads.CargoCategoryNotActive" xml:space="preserve">
+    <value>فئة البضاعة المختارة معطلة أو غير متاحة.</value>
+  </data>
+  <data name="TransportRequests.Loads.TruckSpecNotActive" xml:space="preserve">
+    <value>مواصفات الشاحنة أو الهيكل أو المقطورة المختارة غير متاحة.</value>
+  </data>
+  <data name="TransportRequests.Loads.CurrencyNotActive" xml:space="preserve">
+    <value>العملة المختارة غير مفعلة في النظام.</value>
+  </data>
+  <data name="TransportRequests.Loads.NotReadyForPublish" xml:space="preserve">
+    <value>بيانات البضاعة أو الوزن أو نافذة التحميل أو العملة غير مكتملة للنشر.</value>
+  </data>
+  <data name="TransportRequests.Loads.FixedPriceRequiresTruckAndAmount" xml:space="preserve">
+    <value>يتطلب النشر بسعر محدد إدخال مبلغ أجرة موجباً وتحديد مواصفات الشاحنة.</value>
+  </data>
+  <data name="TransportRequests.Locations.MinimumTwoRequired" xml:space="preserve">
+    <value>يلزم تحديد نقطتي مسار مرتبتين على الأقل (نقطة تحميل ونقطة تفريغ).</value>
+  </data>
+  <data name="TransportRequests.Locations.PickupAndDropoffRequired" xml:space="preserve">
+    <value>يجب أن يتضمن مسار الحمولة نقطة تحميل ونقطة تفريغ على الأقل.</value>
+  </data>
+  <data name="TransportRequests.Locations.InvalidSequence" xml:space="preserve">
+    <value>يجب أن تكون أرقام ترتيب النقاط موجبة وغير مكررة.</value>
+  </data>
+  <data name="TransportRequests.Locations.InvalidType" xml:space="preserve">
+    <value>يجب أن يكون نوع النقطة إما Pickup أو Dropoff.</value>
+  </data>
+  <data name="TransportRequests.Locations.CityOrHubRequired" xml:space="preserve">
+    <value>يجب ربط كل نقطة بمدينة نشطة أو بمرفق لوجستي عام.</value>
+  </data>
+  <data name="TransportRequests.Locations.RegionNotVerified" xml:space="preserve">
+    <value>المنطقة الإدارية أو المحافظة المختارة غير مفعلة أو غير موثقة.</value>
+  </data>
+  <data name="TransportRequests.Locations.HubNotVerifiedOrMismatch" xml:space="preserve">
+    <value>المرفق اللوجستي المختار غير موجود أو غير موثق أو لا يتبع المنطقة المحددة.</value>
+  </data>
+  <data name="TransportRequests.Locations.CityNotVerifiedOrMismatch" xml:space="preserve">
+    <value>المدينة المختارة غير موجودة أو غير موثقة أو لا تتبع المنطقة المحددة.</value>
+  </data>
+  <data name="TransportRequests.Locations.CustomCityRequiresOther" xml:space="preserve">
+    <value>لا يُسمح بإدخال اسم مدينة مخصص إلا عند اختيار خيار "مدينة / مديرية أخرى".</value>
+  </data>
+  <data name="TransportRequests.Locations.DistrictRequiresCity" xml:space="preserve">
+    <value>لا يمكن تحديد المديرية أو الحي دون اختيار المدينة التابعة له.</value>
+  </data>
+  <data name="TransportRequests.Locations.DistrictNotVerifiedOrMismatch" xml:space="preserve">
+    <value>المديرية أو الحي المختار غير مفعل أو غير موثق أو لا يتبع المدينة المحددة.</value>
+  </data>
+  <data name="TransportRequests.Locations.CustomDistrictRequiresOther" xml:space="preserve">
+    <value>لا يُسمح بإدخال اسم حي أو مديرية مخصص إلا عند اختيار خيار "حي / منطقة أخرى".</value>
+  </data>
+  <data name="TransportRequests.Locations.CoordinatePairRequired" xml:space="preserve">
+    <value>يجب إدخال خط العرض وخط الطول معاً كزوج إحداثيات.</value>
+  </data>
+  <data name="TransportRequests.Locations.InvalidCoordinates" xml:space="preserve">
+    <value>الإحداثيات يجب أن تكون ضمن النطاق الجغرافي الصحيح [-90..90] و[-180..180].</value>
+  </data>
+  <data name="TransportRequests.Locations.CoordinatesMissing" xml:space="preserve">
+    <value>تعذر تحديد إحداثيات جغرافية صالحة لهذه النقطة.</value>
+  </data>
+</root>

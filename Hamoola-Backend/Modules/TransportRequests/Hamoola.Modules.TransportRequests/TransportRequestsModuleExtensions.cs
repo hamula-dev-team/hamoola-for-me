@@ -1,0 +1,54 @@
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.Modules.TransportRequests.APIs;
+using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Publishing;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
+using Hamoola.Modules.TransportRequests.Application.Features.Outbox;
+using Hamoola.Modules.TransportRequests.Infrastructure.Identity;
+using Hamoola.Modules.TransportRequests.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Hamoola.Modules.TransportRequests;
+
+/// <summary>Public Composition Root entrypoints for the TransportRequests module.</summary>
+public static class TransportRequestsModuleExtensions
+{
+    public static IServiceCollection AddTransportRequestsModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? configuration["Database:ConnectionString"];
+
+        services.AddDbContext<TransportRequestsDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, npgsql =>
+            {
+                npgsql.MigrationsHistoryTable("__ef_migrations_history", TransportRequestsDbContext.SchemaName);
+                npgsql.UseNetTopologySuite();
+            });
+            options.UseSnakeCaseNamingConvention();
+        });
+
+        services.AddScoped<ITransportRequestsDbContext>(sp =>
+            sp.GetRequiredService<TransportRequestsDbContext>());
+        services.TryAddScoped<IShipperVerificationGate, PermissiveVerificationGate>();
+        services.AddScoped<LoadLocationResolver>();
+        services.AddScoped<LoadDraftsService>();
+        services.AddScoped<PublishLoadService>();
+        services.AddHostedService<TransportRequestsOutboxDispatcher>();
+
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapTransportRequestsModuleEndpoints(
+        this IEndpointRouteBuilder endpoints)
+    {
+        return endpoints.MapTransportRequestsEndpoints();
+    }
+}

@@ -1,0 +1,29 @@
+using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Domain.Loads;
+using Hamoola.Modules.TransportRequests.Domain.Outbox;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
+namespace Hamoola.Modules.TransportRequests.Infrastructure.Persistence;
+
+/// <summary>Bounded Context DbContext for the <c>transport_requests</c> PostgreSQL schema.</summary>
+internal sealed class TransportRequestsDbContext(
+    DbContextOptions<TransportRequestsDbContext> options)
+    : DbContext(options), ITransportRequestsDbContext
+{
+    public const string SchemaName = "transport_requests";
+
+    public DbSet<Load> Loads => Set<Load>();
+    public DbSet<LoadLocation> LoadLocations => Set<LoadLocation>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)
+        where TEntity : class => Entry(entity).Property<uint>("RowVersion");
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(SchemaName);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(TransportRequestsDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}
