@@ -13,6 +13,7 @@ internal sealed class MarketplaceDbContext(
 
     public DbSet<LoadPublishingCycle> LoadPublishingCycles => Set<LoadPublishingCycle>();
     public DbSet<LoadPublishingSnapshot> LoadPublishingSnapshots => Set<LoadPublishingSnapshot>();
+    public DbSet<LoadHold> LoadHolds => Set<LoadHold>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

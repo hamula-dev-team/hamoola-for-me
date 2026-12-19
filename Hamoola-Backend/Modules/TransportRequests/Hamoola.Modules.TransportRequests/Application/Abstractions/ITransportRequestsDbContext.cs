@@ -11,6 +11,7 @@ internal interface ITransportRequestsDbContext
     DbSet<LoadLocation> LoadLocations { get; }
     DbSet<LoadItem> LoadItems { get; }
     DbSet<LoadAttachment> LoadAttachments { get; }
+    DbSet<LoadStatusHistory> LoadStatusHistory { get; }
     DbSet<OutboxMessage> OutboxMessages { get; }
 
     PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)

@@ -1,11 +1,19 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
+using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
+using Hamoola.Modules.Marketplace.Domain.Publishing;
+using Hamoola.Modules.Marketplace.Infrastructure.Persistence;
+using Hamoola.Modules.Marketplace.Infrastructure.Persistence.Queries;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
 using Hamoola.Modules.TransportRequests.Domain.Outbox;
+using Hamoola.Modules.TransportRequests.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Hamoola.UnitTests.TransportRequests;
@@ -523,5 +531,247 @@ public sealed class TransportRequestsAndMarketplaceTests
             load.DraftVersion);
         Assert.True(deleteDto.Deleted);
         Assert.Equal(load.DraftVersion, deleteDto.LoadDraftVersion);
+    }
+
+    private sealed class StubActor(bool isAuth, Guid? userId, string role) : ICurrentActorContext
+    {
+        public bool IsAuthenticated => isAuth;
+        public Guid? ActorUserId => userId;
+        public Guid? AccountId => userId;
+        public string ActorRole => role;
+        public bool IsInAnyRole(params string[] allowedRoles)
+            => allowedRoles.Contains(role, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private sealed class StubTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class CapturingSearchQuery : IMarketplaceSearchQuery
+    {
+        public MarketplaceSearchVisibilityContext? LastVisibility { get; private set; }
+
+        public Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)> SearchPublishedLoadsAsync(
+            MarketplaceSearchFilters filters,
+            IReadOnlyList<Guid>? expandedOriginRegionIds,
+            IReadOnlyList<Guid>? expandedDestRegionIds,
+            MarketplaceSearchVisibilityContext visibility,
+            CancellationToken ct)
+        {
+            LastVisibility = visibility;
+            return Task.FromResult<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>(
+                ([], new PaginationMeta(1, 20, 0, false)));
+        }
+    }
+
+    [Fact]
+    public void LoadStatusHistory_NormalizesRoles_AndFallsBackToSystemWithoutIdentity()
+    {
+        var loadId = Guid.CreateVersion7();
+        var userId = Guid.CreateVersion7();
+
+        var draftEntry = LoadStatusHistory.RecordTransition(
+            loadId, null, "Draft", userId, userId, HamoolaActorRoles.ShipperOwner, "DRAFT_CREATED", null, FixedNowUtc);
+        Assert.Null(draftEntry.FromStatus);
+        Assert.Equal("Draft", draftEntry.ToStatus);
+        Assert.Equal("ShipperOwner", draftEntry.ActorRole);
+
+        var driverEntry = LoadStatusHistory.RecordTransition(
+            loadId, "Published", "Suspended", userId, userId, HamoolaActorRoles.IndependentDriver, "HOLD", "Note", FixedNowUtc);
+        Assert.Equal("Driver", driverEntry.ActorRole);
+
+        var systemEntry = LoadStatusHistory.RecordTransition(
+            loadId, "Published", "Suspended", null, null, HamoolaActorRoles.Admin, "AUTO", null, FixedNowUtc);
+        Assert.Equal("System", systemEntry.ActorRole);
+    }
+
+    [Fact]
+    public async Task MarketplaceSearchService_EnforcesAuth_BlocksFleetDriverAndShipper_AndScopesAudienceByRole()
+    {
+        var geo = new StubGeoReader();
+        var time = new StubTime(FixedNowUtc);
+
+        var unauthSvc = new MarketplaceSearchService(new StubActor(false, null, string.Empty), geo, new CapturingSearchQuery(), time);
+        var unauthRes = await unauthSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None);
+        Assert.False(unauthRes.IsSuccess);
+        Assert.Equal(ErrorKind.Unauthorized, unauthRes.Error!.Kind);
+
+        var fleetSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.FleetDriver), geo, new CapturingSearchQuery(), time);
+        var fleetRes = await fleetSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None);
+        Assert.False(fleetRes.IsSuccess);
+        Assert.Equal(ErrorKind.Forbidden, fleetRes.Error!.Kind);
+        Assert.Equal("Marketplace.Search.FleetDriverForbidden", fleetRes.Error.Code);
+
+        var shipperSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.ShipperOwner), geo, new CapturingSearchQuery(), time);
+        var shipperRes = await shipperSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None);
+        Assert.False(shipperRes.IsSuccess);
+        Assert.Equal(ErrorKind.Forbidden, shipperRes.Error!.Kind);
+
+        var driverQuery = new CapturingSearchQuery();
+        var driverSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.IndependentDriver), geo, driverQuery, time);
+        Assert.True((await driverSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
+        Assert.Equal(["AllProviders", "IndependentDriversOnly"], driverQuery.LastVisibility!.AllowedAudiences);
+        Assert.False(driverQuery.LastVisibility.IncludeAllDistributionPhases);
+
+        var partnerQuery = new CapturingSearchQuery();
+        var partnerSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.PartnerDispatcher), geo, partnerQuery, time);
+        Assert.True((await partnerSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
+        Assert.Equal(["AllProviders", "TransportPartnersOnly"], partnerQuery.LastVisibility!.AllowedAudiences);
+        Assert.False(partnerQuery.LastVisibility.IncludeAllDistributionPhases);
+
+        var adminQuery = new CapturingSearchQuery();
+        var adminSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.Admin), geo, adminQuery, time);
+        Assert.True((await adminSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
+        Assert.Null(adminQuery.LastVisibility!.AllowedAudiences);
+        Assert.True(adminQuery.LastVisibility.IncludeAllDistributionPhases);
+    }
+
+    [Fact]
+    public async Task PostgreSql_LoadStatusHistory_And_MarketplaceSearchVisibility_WorkEndToEndWithRollback()
+    {
+        var connStr = Environment.GetEnvironmentVariable("HAMOOLA_TEST_CONNECTION")
+            ?? "Host=localhost;Port=5432;Database=hamoola_db_test;Username=postgres;Password=123456";
+
+        var trOpts = new DbContextOptionsBuilder<TransportRequestsDbContext>()
+            .UseNpgsql(connStr, n => n.UseNetTopologySuite())
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        var mktOpts = new DbContextOptionsBuilder<MarketplaceDbContext>()
+            .UseNpgsql(connStr, n => n.UseNetTopologySuite())
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var mktDb = new MarketplaceDbContext(mktOpts);
+
+        Guid cargoCatId;
+        Guid originRegionId;
+        Guid originCityId;
+        Guid destRegionId;
+        Guid destCityId;
+        await mktDb.Database.OpenConnectionAsync();
+        await using (var cmd = mktDb.Database.GetDbConnection().CreateCommand())
+        {
+            cmd.CommandText = @"
+                SELECT
+                    (SELECT cargo_category_id FROM administration.cargo_categories WHERE is_active = true LIMIT 1),
+                    (SELECT r.region_id FROM administration.regions r JOIN administration.cities c ON c.region_id = r.region_id WHERE c.is_active = true AND c.is_other_option = false LIMIT 1),
+                    (SELECT c.city_id FROM administration.cities c WHERE c.is_active = true AND c.is_other_option = false LIMIT 1),
+                    (SELECT r.region_id FROM administration.regions r JOIN administration.cities c ON c.region_id = r.region_id WHERE c.is_active = true AND c.is_other_option = false OFFSET 1 LIMIT 1),
+                    (SELECT c.city_id FROM administration.cities c WHERE c.is_active = true AND c.is_other_option = false OFFSET 1 LIMIT 1)";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            cargoCatId = reader.GetGuid(0);
+            originRegionId = reader.GetGuid(1);
+            originCityId = reader.GetGuid(2);
+            destRegionId = reader.GetGuid(3);
+            destCityId = reader.GetGuid(4);
+        }
+
+        await using var trDb = new TransportRequestsDbContext(trOpts);
+        await using var trTx = await trDb.Database.BeginTransactionAsync();
+
+        var ownerId = Guid.CreateVersion7();
+        var load = Load.CreateDraft(ownerId, "ShipperLoad", "Spot", null, FixedNowUtc);
+        load.UpdateDraftDetails(
+            null, null, null, cargoCatId, null,
+            "EstimatedTotalWeightAllowed", 5000m, null, 5000m, null,
+            FixedNowUtc.AddDays(1), FixedNowUtc.AddDays(2), null, null,
+            "Standard", null, null, null, null, null,
+            null, null, null, false, null, null, null, true, null, "YER",
+            FixedNowUtc, isInitialCreate: true);
+        trDb.Loads.Add(load);
+        trDb.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId, null, "Draft", ownerId, ownerId, HamoolaActorRoles.ShipperOwner, "DRAFT_CREATED", null, FixedNowUtc));
+        load.MarkPublished(FixedNowUtc.AddMinutes(1));
+        trDb.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId, "Draft", "Published", ownerId, ownerId, HamoolaActorRoles.ShipperOwner, "LOAD_PUBLISHED", null, FixedNowUtc.AddMinutes(1)));
+        await trDb.SaveChangesAsync();
+
+        var savedHistory = await trDb.LoadStatusHistory
+            .AsNoTracking()
+            .Where(h => h.LoadId == load.LoadId)
+            .OrderBy(h => h.OccurredAtUtc)
+            .ToListAsync();
+        Assert.Equal(2, savedHistory.Count);
+        Assert.Equal("Draft", savedHistory[0].ToStatus);
+        Assert.Equal("Published", savedHistory[1].ToStatus);
+        await trTx.RollbackAsync();
+
+        await using var mktTx = await mktDb.Database.BeginTransactionAsync();
+
+        async Task<Guid> SeedCycleAsync(
+            string code,
+            string audience,
+            string scope,
+            DateTimeOffset? deadline,
+            int networkPhaseMinutes = 60,
+            DateTimeOffset? publishedAt = null)
+        {
+            var pubTime = publishedAt ?? FixedNowUtc;
+            var cycle = LoadPublishingCycle.CreateOpenMarket(
+                Guid.CreateVersion7(),
+                ownerId,
+                ownerId,
+                1,
+                "OpenBidding",
+                audience,
+                scope,
+                deadline,
+                null,
+                null,
+                pubTime,
+                1,
+                0m,
+                0m,
+                networkPhaseMinutes);
+            var snap = LoadPublishingSnapshot.Create(
+                cycle.PublishingCycleId, cycle.LoadId, code, "ShipperLoad", "Spot",
+                cargoCatId, null, 5000m, null, "Standard", null, null, null, null,
+                null, null, null, false, null, "YER",
+                originRegionId, originCityId, null, null, 12.78m, 45.01m,
+                destRegionId, destCityId, null, null, 2,
+                FixedNowUtc.AddDays(1), FixedNowUtc.AddDays(2), null, 300m, null, "{}", pubTime);
+            mktDb.LoadPublishingCycles.Add(cycle);
+            mktDb.LoadPublishingSnapshots.Add(snap);
+            await mktDb.SaveChangesAsync();
+            return cycle.LoadId;
+        }
+
+        var driverLoadId = await SeedCycleAsync("HML-TST-DRV", "IndependentDriversOnly", "OpenMarketplaceOnly", FixedNowUtc.AddHours(6));
+        var partnerLoadId = await SeedCycleAsync("HML-TST-PRT", "TransportPartnersOnly", "OpenMarketplaceOnly", FixedNowUtc.AddHours(6));
+        var privateLoadId = await SeedCycleAsync("HML-TST-PRV", "AllProviders", "PrivateNetworkOnly", FixedNowUtc.AddHours(6));
+        var phasedNotDueLoadId = await SeedCycleAsync("HML-TST-PH1", "IndependentDriversOnly", "NetworkThenMarketplace", FixedNowUtc.AddHours(6), networkPhaseMinutes: 120, publishedAt: FixedNowUtc.AddMinutes(-30));
+        var phasedDueLoadId = await SeedCycleAsync("HML-TST-PH2", "IndependentDriversOnly", "NetworkThenMarketplace", FixedNowUtc.AddHours(6), networkPhaseMinutes: 30, publishedAt: FixedNowUtc.AddMinutes(-45));
+        var expiredLoadId = await SeedCycleAsync("HML-TST-EXP", "AllProviders", "OpenMarketplaceOnly", FixedNowUtc.AddMinutes(-5));
+
+        var pgQuery = new PostGisMarketplaceSearchQuery(mktDb);
+
+        var (driverItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+            new MarketplaceSearchFilters(PageSize: 100),
+            null,
+            null,
+            new MarketplaceSearchVisibilityContext(["AllProviders", "IndependentDriversOnly"], false, FixedNowUtc),
+            CancellationToken.None);
+
+        var driverLoadIds = driverItems.Select(x => x.LoadId).ToHashSet();
+        Assert.Contains(driverLoadId, driverLoadIds);
+        Assert.Contains(phasedDueLoadId, driverLoadIds);
+        Assert.DoesNotContain(partnerLoadId, driverLoadIds);
+        Assert.DoesNotContain(privateLoadId, driverLoadIds);
+        Assert.DoesNotContain(phasedNotDueLoadId, driverLoadIds);
+        Assert.DoesNotContain(expiredLoadId, driverLoadIds);
+
+        var (partnerItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+            new MarketplaceSearchFilters(PageSize: 100),
+            null,
+            null,
+            new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
+            CancellationToken.None);
+        var partnerLoadIds = partnerItems.Select(x => x.LoadId).ToHashSet();
+        Assert.Contains(partnerLoadId, partnerLoadIds);
+        Assert.DoesNotContain(driverLoadId, partnerLoadIds);
+
+        await mktTx.RollbackAsync();
     }
 }

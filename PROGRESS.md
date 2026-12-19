@@ -17,6 +17,16 @@
   - Fixed `Rule 09` `scrollIntoView` + focus without `onFocusCapture` prematurely dismissing validation alerts.
   - Cleaned Arabic UI `Rule 11` leaks in `AdminWeb` (`| SuperAdmin`, `(Outbound)`, raw table codes) and fixed pre-existing `AdminWeb` `tsc -b` bugs (`currenciesApi.ts` `requestApiJson`, `BoundaryCompareMap.tsx`, tests).
   - Verified all gates (`Hamoola-Backend` 6/6 Arch + 61/61 Unit, `AdminWeb` 13/13 Vitest + 3/3 Playwright, `ShipperWeb` 9/9 Vitest + `shipper-ph01-ph02.spec.ts`).
+- **PH01–PH02 Critical Gap Closure (Batch 1):**
+  - Cleaned 7 orphan rows in `marketplace.load_publishing_cycles` / `load_publishing_snapshots` inside `hamoola_db_test`.
+  - Added `LoadStatusHistory` (`transport_requests.load_status_history`) entity, EF Core configuration, and atomic transition logging on `CreateDraft` and `PublishLoad`.
+  - Enforced `Audience` (`AllProviders` / `IndependentDriversOnly` / `TransportPartnersOnly`), `FleetDriver` (`403`), `CurrentDistributionPhase` / `NetworkPhaseDeadlineUtc`, and `BiddingDeadlineUtc` filtering in `MarketplaceSearchService` & `PostGisMarketplaceSearchQuery`.
+  - Updated `LoadDraftsService.ListAsync` (comma-separated status filter) and `ShipperWeb` `ActiveLoadsPage.tsx` to display `Suspended` loads alongside `Published` loads with a distinct warning badge.
+  - Hardened `HttpCurrentActorContext.cs` (removed implicit `SuperAdmin` default when `X-Dev-Actor-Role` header is missing; requires explicit dev headers in `Development`), updated `SwaggerHeaderParametersOperationFilter.cs`, and aligned `AdminWeb/src/shared/api/httpClient.ts` fallback to least-privilege `Admin`.
+- **`PH03` Slice 1 — Admin Operations & Multi-Hold Moderation (Batch 2):**
+  - Added `ITransportLoadOperationsGateway` (`Hamoola.BuildingBlocks`), `ICatalogDisplayReader` (`Administration`), and pluggable `IAccountDisplayReader` (`TryAddScoped` fallback `FallbackAccountDisplayReader` in `Marketplace`).
+  - Added `LoadHold` (`marketplace.load_holds`) entity/config and updated `LoadPublishingCycle` with `CycleVersion`-guarded `Suspend`, `Resume`, and `CloseByAdmin` transitions + atomic `LoadStatusHistory` recording.
+  - Implemented `/api/v1/admin/operations/loads-marketplace/*` endpoints (`GET /loads`, `GET /loads/{loadId}`, `POST /loads/{loadId}/holds`, `POST /loads/{loadId}/holds/{holdId}/lift`, `POST /loads/{loadId}/cycles/{publishingCycleId}/close`) with strict `Operational` (`Admin`/`SuperAdmin`) vs `Financial` (`FinanceAdmin`/`SuperAdmin`) role gating and multi-hold `Suspended` retention.
 - **Workspace Customizations & Rules Cleanup:**
   - Removed duplicate `engineering-partner` copies/backups, moved project agents to `hamoola-for-me/.agent/agents/`, archived frozen Mobile customizations (`DriverApp`/`ShipperApp` remain **frozen**), emptied `mcp_config.json` (with `stitch` backup saved), updated compact global `AGENTS.md`, and enforced the **4-Tier Change-Based Testing Pyramid**.
 
@@ -37,8 +47,25 @@
 3. **Cross-Team Alignment Before Bidding (`Mustafa <-> Shehab`):** Use pluggable `IProviderEligibilityGate` in `BuildingBlocks/Identity/` (default dev implementation until Shehab's `Identity`/`TransportResources` module confirms `proposed_vehicle_id` / KYC / CR contracts).
 
 ### Immediate Ordered Next Steps (New Session)
-1. **Git Safety:** Commit pending `.agent/` rule/agent updates + `PROGRESS.md` on `hamoola-for-me` (`dev`) if clean, before coding `PH03`.
-2. **Increment 1 (`DB / Specs + BuildingBlocks + Marketplace Entities`):** Add `PH03-F01..F04` docs in `Hamoula-Load-Lifecycle`, `IProviderEligibilityGate` + `LoadStatus` lifecycle sync contract in `BuildingBlocks`, and EF Core entities/configs (`LoadHold`, `Bid`, `BidRevisionHistory`, `LoadPublishingCycle` transitions).
-3. **Increment 2 (`Admin Operations APIs + AdminWeb`):** Build `/api/v1/admin/operations/loads-marketplace/*` (`loads`, `holds`, `lift`, `cycles/close`, `bids/disqualify`, `attachments/quarantine`, read-only `reversals`/`disputes`) and verify `AdminWeb` live (`/operations/loads-marketplace`).
-4. **Increment 3 (`Bidding Competition, Close/Republish + ShipperWeb`):** Implement `BiddingService` (`Anti-Sniping`, `Append-Only` revisions, `Lazy Expiration`), shipper masked bids view + manual close + republish, and `ShipperWeb` `/loads/active/:loadId` UI.
-5. **Increment 4 (`L4 Verification Gate`):** Full `dotnet test`, `oxlint`, `tsc -b`, `vite build`, `Vitest`, and `Playwright E2E` + cleanup + `CHANGELOG.md` & `PROGRESS.md` update.
+1. **Batch 3 (`PH03` Competition & `ShipperWeb` + Remaining Admin Moderation):** Add `Bid`, `BidRevisionHistory`, `BiddingService` (`Anti-Sniping`, `Append-Only`, `Lazy Expiration`), `disqualifyBid` / `quarantineAttachment` / read-only `reversals` & `disputes` endpoints, shipper masked bids view + manual close + republish, and `ShipperWeb` `/loads/active/:loadId` UI + `AdminWeb` live verification.
+2. **Batch 4 (`L4` Verification Gate):** Full `dotnet test`, `oxlint`, `tsc -b`, `vite build`, `Vitest`, and `Playwright E2E` + cleanup + `CHANGELOG.md` & `PROGRESS.md` update.
+
+### Identity Integration Contract for Shehab (`Plug-and-Play`)
+- **Interfaces to Override in DI (`Hamoola.BuildingBlocks/Identity/`):**
+  - `ICurrentActorContext` (implemented by JWT/Claims context replacing dev-header fallback in `HttpCurrentActorContext`).
+  - `IShipperVerificationGate` (`EnsureCanPublishLoadAsync`) — currently defaulted via `TryAddScoped<IShipperVerificationGate, PermissiveVerificationGate>()`.
+  - `IAccountDisplayReader` (`GetAccountSummariesAsync` returning `DisplayName`, `RoleLabel`, `IsCrValid`) — currently defaulted via `TryAddScoped<IAccountDisplayReader, FallbackAccountDisplayReader>()`.
+- **Expected Roles (`HamoolaActorRoles`):** `SuperAdmin`, `Admin`, `FinanceAdmin`, `ShipperOwner`, `PartnerDispatcher`, `IndependentDriver`, `FleetDriver` (`Operational` holds require `Admin`/`SuperAdmin`; `Financial` holds require `FinanceAdmin`/`SuperAdmin`; cycle close accepts `SuperAdmin`/`Admin`/`FinanceAdmin`).
+- **Claims / Dev Headers Mapping:**
+  - `ActorUserId` -> `ClaimTypes.NameIdentifier` / `sub` (Dev: `X-Dev-Actor-Id`)
+  - `AccountId` -> `account_id` (Dev: `X-Dev-Account-Id`)
+  - `AccountType` -> `account_type` (`Individual` | `Commercial`; Dev: `X-Dev-Account-Type`)
+  - `ActorRole` -> `ClaimTypes.Role` / `role` (Dev: `X-Dev-Actor-Role`; no implicit role fallback when omitted).
+
+### Deferred `PH01–PH02` Backlog (Tracked Explicitly)
+- `transport_requests.load_handling_requirements`: Add EF Core entity/config, `UpsertLoadDraftRequest` support, and multi-select UI in `ShipperWeb` `VehicleHandlingStep.tsx`.
+- `DeclaredCargoValue` & `DeclaredCargoCurrencyCode`: Add input fields in `ShipperWeb` (`Load.cs` & backend DTOs already support them).
+- `ShipperReferenceNumber` for `Individual` shippers: Enable in `CargoWeightStep.tsx` per `PH01-F05` (currently gated on `isCommercial`).
+- `PH02-F01` standalone endpoint (`GET /api/v1/transport-requests/loads/{loadId}/publication-readiness`) and `biddingDeadlineUtc` picker in `SchedulePricingStep.tsx`.
+- `PH02-F04` (`Compliance_CR` suspension/resumption) & real `IShipperVerificationGate` once teammate Shehab's `Identity`/`CommercialProfile` track lands.
+- End-to-end integration test covering `Publish -> Outbox -> Administration CustomLocationSuggestions -> AdminWeb`.

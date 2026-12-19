@@ -1,5 +1,6 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 
@@ -49,13 +50,36 @@ public sealed record MarketplaceLoadSummaryDto(
 
 /// <summary>Executes paginated PostgreSQL + PostGIS Marketplace search across regions (L1->L2), cities, hubs, and spatial radius.</summary>
 internal sealed class MarketplaceSearchService(
+    ICurrentActorContext actor,
     IGeographyReferenceReader geoReader,
-    IMarketplaceSearchQuery searchQuery)
+    IMarketplaceSearchQuery searchQuery,
+    TimeProvider timeProvider)
 {
+    private static readonly string[] IndependentDriverAudiences = ["AllProviders", "IndependentDriversOnly"];
+    private static readonly string[] TransportPartnerAudiences = ["AllProviders", "TransportPartnersOnly"];
+
     public async Task<Result<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)>> SearchAsync(
         MarketplaceSearchFilters filters,
         CancellationToken ct)
     {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (actor.IsInAnyRole(HamoolaActorRoles.FleetDriver))
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.FleetDriverForbidden", ErrorKind.Forbidden));
+        }
+
+        var visibilityResult = ResolveVisibility(timeProvider.GetUtcNow());
+        if (!visibilityResult.IsSuccess)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(visibilityResult.Error!);
+        }
+
         if (filters.NearLatitude.HasValue ^ filters.NearLongitude.HasValue)
         {
             return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
@@ -86,7 +110,36 @@ internal sealed class MarketplaceSearchService(
             expandedDest = await geoReader.ExpandRegionHierarchyIdsAsync(filters.DestinationRegionId.Value, ct);
         }
 
-        var result = await searchQuery.SearchPublishedLoadsAsync(filters, expandedOrigin, expandedDest, ct);
+        var result = await searchQuery.SearchPublishedLoadsAsync(
+            filters,
+            expandedOrigin,
+            expandedDest,
+            visibilityResult.Value!,
+            ct);
         return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Success(result);
+    }
+
+    private Result<MarketplaceSearchVisibilityContext> ResolveVisibility(DateTimeOffset nowUtc)
+    {
+        if (actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin, HamoolaActorRoles.FinanceAdmin))
+        {
+            return Result<MarketplaceSearchVisibilityContext>.Success(
+                new MarketplaceSearchVisibilityContext(null, IncludeAllDistributionPhases: true, nowUtc));
+        }
+
+        if (actor.IsInAnyRole(HamoolaActorRoles.IndependentDriver))
+        {
+            return Result<MarketplaceSearchVisibilityContext>.Success(
+                new MarketplaceSearchVisibilityContext(IndependentDriverAudiences, IncludeAllDistributionPhases: false, nowUtc));
+        }
+
+        if (actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher))
+        {
+            return Result<MarketplaceSearchVisibilityContext>.Success(
+                new MarketplaceSearchVisibilityContext(TransportPartnerAudiences, IncludeAllDistributionPhases: false, nowUtc));
+        }
+
+        return Result<MarketplaceSearchVisibilityContext>.Failure(
+            new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
     }
 }

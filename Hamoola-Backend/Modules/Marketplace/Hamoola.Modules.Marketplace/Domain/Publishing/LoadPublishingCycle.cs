@@ -1,3 +1,5 @@
+using Hamoola.BuildingBlocks.Results;
+
 namespace Hamoola.Modules.Marketplace.Domain.Publishing;
 
 /// <summary>Marketplace load publishing lifecycle aggregate mapped to <c>marketplace.load_publishing_cycles</c>.</summary>
@@ -25,15 +27,132 @@ public sealed class LoadPublishingCycle
     public Guid? NetworkOwnerAccountId { get; private set; }
     public int? NetworkPhaseDurationMinutes { get; private set; }
     public DateTimeOffset? NetworkPhaseDeadlineUtc { get; private set; }
+    public DateTimeOffset? TransitionedToOpenMarketAtUtc { get; private set; }
     public DateTimeOffset? OriginalBiddingDeadlineUtc { get; private set; }
     public DateTimeOffset? BiddingDeadlineUtc { get; private set; }
     public int BiddingExtensionCount { get; private set; }
 
     public DateTimeOffset PublishedAtUtc { get; private set; }
+    public DateTimeOffset? SuspendedAtUtc { get; private set; }
+    public Guid? SuspendedByActorUserId { get; private set; }
+    public string? SuspensionReasonCode { get; private set; }
+    public string? SuspensionNotes { get; private set; }
+    public DateTimeOffset? ResumedAtUtc { get; private set; }
+    public Guid? ResumedByActorUserId { get; private set; }
+    public string? ResumeNotes { get; private set; }
     public DateTimeOffset? ClosedAtUtc { get; private set; }
+    public Guid? ClosedByActorUserId { get; private set; }
+    public string? ClosedByActorRole { get; private set; }
+    public string? CloseReasonCode { get; private set; }
+    public string? CloseNotes { get; private set; }
     public string? IdempotencyKey { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
+
+    public Result Suspend(
+        int expectedCycleVersion,
+        Guid actorUserId,
+        string reasonCode,
+        string? notes,
+        DateTimeOffset nowUtc)
+    {
+        if (CycleVersion != expectedCycleVersion)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (CycleStatus is not ("Published" or "Suspended"))
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.NotActive", ErrorKind.Conflict));
+        }
+
+        if (string.IsNullOrWhiteSpace(reasonCode))
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Holds.ReasonRequired", ErrorKind.Validation));
+        }
+
+        if (CycleStatus == "Published")
+        {
+            CycleStatus = "Suspended";
+            SuspendedAtUtc = nowUtc;
+            SuspendedByActorUserId = actorUserId;
+            SuspensionReasonCode = reasonCode.Trim();
+            SuspensionNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+            CycleVersion++;
+            UpdatedAtUtc = nowUtc;
+        }
+
+        return Result.Success();
+    }
+
+    public Result Resume(
+        int expectedCycleVersion,
+        Guid actorUserId,
+        string? notes,
+        DateTimeOffset nowUtc)
+    {
+        if (CycleVersion != expectedCycleVersion)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (CycleStatus != "Suspended")
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.NotSuspended", ErrorKind.Conflict));
+        }
+
+        CycleStatus = "Published";
+        ResumedAtUtc = nowUtc;
+        ResumedByActorUserId = actorUserId;
+        ResumeNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+
+        return Result.Success();
+    }
+
+    public Result CloseByAdmin(
+        int expectedCycleVersion,
+        Guid actorUserId,
+        string actorRole,
+        string reasonCode,
+        string? notes,
+        DateTimeOffset nowUtc)
+    {
+        if (CycleVersion != expectedCycleVersion)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (CycleStatus is not ("Published" or "Suspended"))
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.NotActive", ErrorKind.Conflict));
+        }
+
+        if (string.IsNullOrWhiteSpace(reasonCode))
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.CloseReasonRequired", ErrorKind.Validation));
+        }
+
+        CycleStatus = "ClosedByAdmin";
+        ClosedAtUtc = nowUtc;
+        ClosedByActorUserId = actorUserId;
+        ClosedByActorRole = actorRole.Trim();
+        CloseReasonCode = reasonCode.Trim();
+        CloseNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+
+        return Result.Success();
+    }
 
     public static LoadPublishingCycle CreateOpenMarket(
         Guid loadId,

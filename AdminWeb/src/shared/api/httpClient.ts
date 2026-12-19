@@ -40,7 +40,7 @@ function resolveDevRoleHeaders(): Record<string, string> {
   } catch {
     // Ignore storage access errors in restricted environments
   }
-  return {};
+  return { 'X-Dev-Actor-Role': 'Admin' };
 }
 
 /**

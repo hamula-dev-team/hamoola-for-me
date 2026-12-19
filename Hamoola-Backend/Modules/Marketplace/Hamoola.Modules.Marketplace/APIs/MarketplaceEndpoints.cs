@@ -70,9 +70,11 @@ internal static class MarketplaceEndpoints
             return Results.Ok(ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>.Ok(items, meta: meta, traceId: traceId));
         })
         .WithName("SearchMarketplaceLoads")
-        .WithSummary("Searches active published Marketplace loads with pagination, L1->L2 region expansion, city/hub filters, and ST_DWithin geospatial proximity.")
+        .WithSummary("Searches active published Marketplace loads with audience/phase visibility, L1->L2 region expansion, city/hub filters, and ST_DWithin geospatial proximity.")
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status200OK)
-        .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status400BadRequest);
+        .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status400BadRequest)
+        .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status401Unauthorized)
+        .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status403Forbidden);
 
         return endpoints;
     }

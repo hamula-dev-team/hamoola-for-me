@@ -17,16 +17,33 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db) : I
         MarketplaceSearchFilters filters,
         IReadOnlyList<Guid>? expandedOriginRegionIds,
         IReadOnlyList<Guid>? expandedDestRegionIds,
+        MarketplaceSearchVisibilityContext visibility,
         CancellationToken ct)
     {
         var (page, pageSize) = PaginationMeta.Normalize(filters.Page, filters.PageSize);
+        var nowUtc = visibility.NowUtc;
 
         var query =
             from cycle in db.LoadPublishingCycles.AsNoTracking()
             join snap in db.LoadPublishingSnapshots.AsNoTracking()
                 on cycle.PublishingCycleId equals snap.PublishingCycleId
             where cycle.CycleStatus == "Published"
+               && (cycle.BiddingDeadlineUtc == null || cycle.BiddingDeadlineUtc > nowUtc)
             select new { cycle, snap };
+
+        if (visibility.AllowedAudiences is { Count: > 0 } allowedAudiences)
+        {
+            query = query.Where(x => allowedAudiences.Contains(x.cycle.Audience));
+        }
+
+        if (!visibility.IncludeAllDistributionPhases)
+        {
+            query = query.Where(x =>
+                x.cycle.CurrentDistributionPhase == "OpenMarketplace"
+                || (x.cycle.DistributionScope == "NetworkThenMarketplace"
+                    && x.cycle.NetworkPhaseDeadlineUtc != null
+                    && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc));
+        }
 
         if (expandedOriginRegionIds is { Count: > 0 })
         {

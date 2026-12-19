@@ -192,4 +192,10 @@
   <data name="TransportRequests.Loads.AttachmentNotFound" xml:space="preserve">
     <value>The requested load attachment was not found.</value>
   </data>
+  <data name="TransportRequests.Loads.DraftCannotBeModerated" xml:space="preserve">
+    <value>Draft loads cannot be moderated via marketplace operations.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidOperationalStatus" xml:space="preserve">
+    <value>Invalid operational target status specified for load synchronization.</value>
+  </data>
 </root>

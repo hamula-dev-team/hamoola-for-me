@@ -192,4 +192,10 @@
   <data name="TransportRequests.Loads.AttachmentNotFound" xml:space="preserve">
     <value>المرفق المطلوب غير موجود في هذه الحمولة.</value>
   </data>
+  <data name="TransportRequests.Loads.DraftCannotBeModerated" xml:space="preserve">
+    <value>لا يمكن تطبيق إجراءات الرقابة التشغيلية على حمولة في حالة مسودة.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidOperationalStatus" xml:space="preserve">
+    <value>الحالة التشغيلية المستهدفة غير صالحة لمزامنة الحمولة.</value>
+  </data>
 </root>

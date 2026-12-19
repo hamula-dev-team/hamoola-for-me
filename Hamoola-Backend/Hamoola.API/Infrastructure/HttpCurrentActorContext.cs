@@ -19,9 +19,17 @@ internal sealed class HttpCurrentActorContext(
     {
         get
         {
-            var user = httpContextAccessor.HttpContext?.User;
-            if (user?.Identity?.IsAuthenticated == true) return true;
-            return hostEnvironment.IsDevelopment();
+            var context = httpContextAccessor.HttpContext;
+            if (context?.User?.Identity?.IsAuthenticated == true) return true;
+
+            if (hostEnvironment.IsDevelopment() && context is not null)
+            {
+                var hasDevActor = Guid.TryParse(context.Request.Headers["X-Dev-Actor-Id"].FirstOrDefault(), out _);
+                var hasDevRole = !string.IsNullOrWhiteSpace(context.Request.Headers["X-Dev-Actor-Role"].FirstOrDefault());
+                return hasDevActor || hasDevRole;
+            }
+
+            return false;
         }
     }
 
@@ -38,7 +46,9 @@ internal sealed class HttpCurrentActorContext(
             {
                 var header = context.Request.Headers["X-Dev-Actor-Id"].FirstOrDefault();
                 if (Guid.TryParse(header, out var devId)) return devId;
-                return DefaultDevActorId;
+
+                var hasDevRole = !string.IsNullOrWhiteSpace(context.Request.Headers["X-Dev-Actor-Role"].FirstOrDefault());
+                if (hasDevRole) return DefaultDevActorId;
             }
 
             return null;
@@ -94,7 +104,6 @@ internal sealed class HttpCurrentActorContext(
             {
                 var headerRole = context.Request.Headers["X-Dev-Actor-Role"].FirstOrDefault();
                 if (!string.IsNullOrWhiteSpace(headerRole)) return headerRole.Trim();
-                return HamoolaActorRoles.SuperAdmin;
             }
 
             return string.Empty;

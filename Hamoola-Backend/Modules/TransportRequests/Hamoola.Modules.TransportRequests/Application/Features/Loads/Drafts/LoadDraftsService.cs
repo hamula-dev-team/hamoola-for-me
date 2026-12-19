@@ -50,7 +50,18 @@ internal sealed class LoadDraftsService(
         if (!string.IsNullOrWhiteSpace(trimmedStatus)
             && !string.Equals(trimmedStatus, "All", StringComparison.OrdinalIgnoreCase))
         {
-            query = query.Where(x => x.LoadStatus == trimmedStatus);
+            var statuses = trimmedStatus.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (statuses.Length == 1)
+            {
+                var singleStatus = statuses[0];
+                query = query.Where(x => x.LoadStatus == singleStatus);
+            }
+            else if (statuses.Length > 1)
+            {
+                query = query.Where(x => statuses.Contains(x.LoadStatus));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -287,6 +298,16 @@ internal sealed class LoadDraftsService(
         load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
 
         db.Loads.Add(load);
+        db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId,
+            fromStatus: null,
+            toStatus: load.LoadStatus,
+            changedByAccountId: ownerAccountId,
+            changedByActorUserId: actor.ActorUserId,
+            actorRole: actor.ActorRole,
+            reasonCode: "DRAFT_CREATED",
+            reasonNotes: null,
+            occurredAtUtc: nowUtc));
         if (resolvedLocations.Count > 0)
         {
             db.LoadLocations.AddRange(resolvedLocations);

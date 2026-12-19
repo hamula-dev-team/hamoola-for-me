@@ -283,7 +283,18 @@ internal sealed class PublishLoadService(
 
         // Enqueue custom location suggestion events strictly upon Publish in the same transaction
         var outboxQueuedCount = QueueCustomLocationOutboxEvents(load.LoadId, storedStops, bundles, nowUtc);
+        var previousStatus = load.LoadStatus;
         load.MarkPublished(nowUtc);
+        db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId,
+            fromStatus: previousStatus,
+            toStatus: load.LoadStatus,
+            changedByAccountId: load.OwnerAccountId,
+            changedByActorUserId: actor.ActorUserId,
+            actorRole: actor.ActorRole,
+            reasonCode: "LOAD_PUBLISHED",
+            reasonNotes: null,
+            occurredAtUtc: nowUtc));
 
         try
         {

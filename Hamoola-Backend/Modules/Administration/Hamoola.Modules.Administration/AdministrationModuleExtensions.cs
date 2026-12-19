@@ -79,6 +79,7 @@ public static class AdministrationModuleExtensions
         services.AddScoped<CustomLocationSuggestionsService>();
         services.AddScoped<ICustomLocationSuggestionIngestion, CustomLocationSuggestionIngestionService>();
         services.AddScoped<IGeographyReferenceReader, GeographyReferenceReader>();
+        services.AddScoped<ICatalogDisplayReader, CatalogDisplayReader>();
         services.AddScoped<GeographyCatalogMutationsService>();
         services.AddScoped<PublicGeographySyncService>();
         services.AddScoped<CargoCategoriesService>();

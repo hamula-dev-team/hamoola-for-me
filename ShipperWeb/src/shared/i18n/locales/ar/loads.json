@@ -49,6 +49,7 @@
     "readyBadge": "جاهزة للنشر",
     "incompleteBadge": "ناقصة",
     "publishedBadge": "منشورة",
+    "suspendedBadge": "معلّقة",
     "hasLocalBadge": "تعديل محلي",
     "stopsCount": "{{count}} محطات",
     "negotiable": "عروض أسعار",

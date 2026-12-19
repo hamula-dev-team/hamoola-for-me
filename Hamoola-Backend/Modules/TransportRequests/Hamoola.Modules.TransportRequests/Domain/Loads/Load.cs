@@ -213,6 +213,16 @@ public sealed class Load
         UpdatedAtUtc = nowUtc;
     }
 
+    public void SetOperationalStatus(string targetStatus, DateTimeOffset nowUtc)
+    {
+        if (LoadStatus != targetStatus)
+        {
+            LoadStatus = targetStatus;
+            DraftVersion++;
+        }
+        UpdatedAtUtc = nowUtc;
+    }
+
     private static string? TrimOrNull(string? v) =>
         string.IsNullOrWhiteSpace(v) ? null : v.Trim();
 }

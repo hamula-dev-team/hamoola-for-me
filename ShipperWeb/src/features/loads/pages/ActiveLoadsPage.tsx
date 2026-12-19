@@ -53,7 +53,7 @@ export function ActiveLoadsPage() {
         const [bundle, res] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.list(
-            { status: 'Published', sortBy: 'updatedDesc', page: 1, pageSize: 20 },
+            { status: 'Published,Suspended', sortBy: 'updatedDesc', page: 1, pageSize: 20 },
             { actorUserId, ownerAccountId },
           ),
         ]);
@@ -86,7 +86,7 @@ export function ActiveLoadsPage() {
         const [bundle, res] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.list(
-            { status: 'Published', sortBy: 'updatedDesc', page: 1, pageSize: 20 },
+            { status: 'Published,Suspended', sortBy: 'updatedDesc', page: 1, pageSize: 20 },
             { actorUserId, ownerAccountId },
           ),
         ]);
@@ -206,9 +206,11 @@ export function ActiveLoadsPage() {
                             label={
                               item.loadStatus === 'Published'
                                 ? t('loads:table.publishedBadge')
-                                : item.loadStatus
+                                : item.loadStatus === 'Suspended'
+                                  ? t('loads:table.suspendedBadge')
+                                  : item.loadStatus
                             }
-                            tone="success"
+                            tone={item.loadStatus === 'Suspended' ? 'warning' : 'success'}
                             showDot
                           />
                         </td>

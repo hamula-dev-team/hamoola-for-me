@@ -36,4 +36,43 @@
   <data name="Marketplace.Search.InvalidRadiusKm" xml:space="preserve">
     <value>نصف قطر البحث بالكيلومتر يجب أن يكون أكبر من صفر ولا يتجاوز 500 كم.</value>
   </data>
+  <data name="Marketplace.Search.FleetDriverForbidden" xml:space="preserve">
+    <value>لا يُسمح لسائق الأسطول بتصفح السوق المفتوح؛ تظهر له المهام المسندة حصرياً عبر قائمة المهام.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotFound" xml:space="preserve">
+    <value>الحمولة التشغيلية المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotHoldable" xml:space="preserve">
+    <value>لا يمكن وضع تجميد إلا على حمولات منشورة أو معلقة.</value>
+  </data>
+  <data name="Marketplace.Holds.InvalidCategory" xml:space="preserve">
+    <value>فئة التجميد المحددة غير صالحة. الفئات المتاحة لعمليات الإدارة هي التشغيلي والمالي فقط.</value>
+  </data>
+  <data name="Marketplace.Holds.ReasonRequired" xml:space="preserve">
+    <value>يجب إدخال رمز سبب التجميد وتفاصيل الملاحظات.</value>
+  </data>
+  <data name="Marketplace.Holds.DuplicateActiveReason" xml:space="preserve">
+    <value>يوجد بالفعل تجميد نشط بنفس الفئة ورمز السبب على هذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Holds.NotFound" xml:space="preserve">
+    <value>سجل التجميد المطلوب غير موجود على هذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Holds.AlreadyLifted" xml:space="preserve">
+    <value>تم رفع هذا التجميد مسبقاً.</value>
+  </data>
+  <data name="Marketplace.Holds.LiftNotesRequired" xml:space="preserve">
+    <value>يجب إدخال ملاحظات سبب رفع التجميد.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotFound" xml:space="preserve">
+    <value>دورة النشر المطلوبة غير موجودة لهذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotActive" xml:space="preserve">
+    <value>لا يُسمح بهذا الإجراء إلا على دورات النشر المنشورة أو المعلقة.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotSuspended" xml:space="preserve">
+    <value>لا يمكن استئناف إلا دورة نشر في حالة معلقة.</value>
+  </data>
+  <data name="Marketplace.Cycles.CloseReasonRequired" xml:space="preserve">
+    <value>يجب إدخال رمز سبب لإغلاق دورة النشر إدارياً.</value>
+  </data>
 </root>

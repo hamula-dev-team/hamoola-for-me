@@ -9,9 +9,15 @@ internal interface IMarketplaceDbContext
 {
     DbSet<LoadPublishingCycle> LoadPublishingCycles { get; }
     DbSet<LoadPublishingSnapshot> LoadPublishingSnapshots { get; }
+    DbSet<LoadHold> LoadHolds { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
+
+internal sealed record MarketplaceSearchVisibilityContext(
+    IReadOnlyList<string>? AllowedAudiences,
+    bool IncludeAllDistributionPhases,
+    DateTimeOffset NowUtc);
 
 internal interface IMarketplaceSearchQuery
 {
@@ -19,5 +25,6 @@ internal interface IMarketplaceSearchQuery
         MarketplaceSearchFilters filters,
         IReadOnlyList<Guid>? expandedOriginRegionIds,
         IReadOnlyList<Guid>? expandedDestRegionIds,
+        MarketplaceSearchVisibilityContext visibility,
         CancellationToken ct);
 }

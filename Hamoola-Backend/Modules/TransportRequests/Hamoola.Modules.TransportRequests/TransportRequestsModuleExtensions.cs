@@ -1,8 +1,10 @@
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.TransportRequests.APIs;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Operations;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Publishing;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Application.Features.Outbox;
@@ -46,6 +48,7 @@ public static class TransportRequestsModuleExtensions
         services.AddScoped<LoadAttachmentsService>();
         services.AddScoped<LoadDraftsService>();
         services.AddScoped<PublishLoadService>();
+        services.AddScoped<ITransportLoadOperationsGateway, TransportLoadOperationsGateway>();
         services.AddHostedService<TransportRequestsOutboxDispatcher>();
 
         return services;

@@ -36,4 +36,43 @@
   <data name="Marketplace.Search.InvalidRadiusKm" xml:space="preserve">
     <value>Search radius in kilometers must be greater than 0 and at most 500.</value>
   </data>
+  <data name="Marketplace.Search.FleetDriverForbidden" xml:space="preserve">
+    <value>Fleet drivers cannot browse the open marketplace; assigned jobs appear exclusively in the jobs queue.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotFound" xml:space="preserve">
+    <value>The requested operational load was not found.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotHoldable" xml:space="preserve">
+    <value>Holds can only be placed on loads in Published or Suspended status.</value>
+  </data>
+  <data name="Marketplace.Holds.InvalidCategory" xml:space="preserve">
+    <value>Invalid hold category specified. Allowed categories for Admin operations are Operational and Financial.</value>
+  </data>
+  <data name="Marketplace.Holds.ReasonRequired" xml:space="preserve">
+    <value>Hold reason code and detailed notes are required.</value>
+  </data>
+  <data name="Marketplace.Holds.DuplicateActiveReason" xml:space="preserve">
+    <value>An active hold with the same category and reason code already exists on this load.</value>
+  </data>
+  <data name="Marketplace.Holds.NotFound" xml:space="preserve">
+    <value>The specified hold record was not found on this load.</value>
+  </data>
+  <data name="Marketplace.Holds.AlreadyLifted" xml:space="preserve">
+    <value>This hold has already been lifted.</value>
+  </data>
+  <data name="Marketplace.Holds.LiftNotesRequired" xml:space="preserve">
+    <value>Lift notes are required to lift an active hold.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotFound" xml:space="preserve">
+    <value>The specified publishing cycle was not found for this load.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotActive" xml:space="preserve">
+    <value>This action is only permitted on Published or Suspended publishing cycles.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotSuspended" xml:space="preserve">
+    <value>Only a Suspended publishing cycle can be resumed.</value>
+  </data>
+  <data name="Marketplace.Cycles.CloseReasonRequired" xml:space="preserve">
+    <value>A reason code is required to administratively close a publishing cycle.</value>
+  </data>
 </root>

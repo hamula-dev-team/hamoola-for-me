@@ -49,6 +49,7 @@
     "readyBadge": "Ready",
     "incompleteBadge": "Incomplete",
     "publishedBadge": "Published",
+    "suspendedBadge": "Suspended",
     "hasLocalBadge": "Local Edits",
     "stopsCount": "{{count}} stops",
     "negotiable": "Open Bidding",

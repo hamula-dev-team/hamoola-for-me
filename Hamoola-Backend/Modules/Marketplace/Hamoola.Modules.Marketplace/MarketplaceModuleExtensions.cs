@@ -1,14 +1,18 @@
+using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.Modules.Marketplace.APIs;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
+using Hamoola.Modules.Marketplace.Application.Features.Operations;
+using Hamoola.Modules.Marketplace.Infrastructure.Identity;
 using Hamoola.Modules.Marketplace.Infrastructure.Persistence;
 using Hamoola.Modules.Marketplace.Infrastructure.Persistence.Queries;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hamoola.Modules.Marketplace;
 
@@ -34,9 +38,11 @@ public static class MarketplaceModuleExtensions
 
         services.AddScoped<IMarketplaceDbContext>(sp =>
             sp.GetRequiredService<MarketplaceDbContext>());
+        services.TryAddScoped<IAccountDisplayReader, FallbackAccountDisplayReader>();
         services.AddScoped<ILoadPublishingCoordinator, MarketplacePublishingCoordinator>();
         services.AddScoped<IMarketplaceSearchQuery, PostGisMarketplaceSearchQuery>();
         services.AddScoped<MarketplaceSearchService>();
+        services.AddScoped<AdminMarketplaceOperationsService>();
 
         return services;
     }
@@ -44,6 +50,8 @@ public static class MarketplaceModuleExtensions
     public static IEndpointRouteBuilder MapMarketplaceModuleEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
-        return endpoints.MapMarketplaceEndpoints();
+        endpoints.MapMarketplaceEndpoints();
+        endpoints.MapAdminMarketplaceOperationsEndpoints();
+        return endpoints;
     }
 }

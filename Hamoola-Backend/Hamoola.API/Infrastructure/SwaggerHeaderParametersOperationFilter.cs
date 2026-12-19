@@ -38,11 +38,10 @@ internal sealed class SwaggerHeaderParametersOperationFilter(IHostEnvironment en
             Name = "X-Dev-Actor-Role",
             In = ParameterLocation.Header,
             Required = false,
-            Description = "Development-only role override until Identity JWT login is connected.",
+            Description = "Development-only role header until Identity JWT login is connected (no default privilege).",
             Schema = new OpenApiSchema
             {
                 Type = JsonSchemaType.String,
-                Default = JsonValue.Create("SuperAdmin"),
                 Enum =
                 [
                     JsonValue.Create("SuperAdmin"),
