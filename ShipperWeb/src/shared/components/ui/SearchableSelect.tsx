@@ -11,6 +11,8 @@ interface SearchableSelectProps {
   children: ReactNode;
   disabled?: boolean;
   className?: string;
+  containerClassName?: string;
+  placement?: 'above' | 'below';
   emptyPrompt?: string;
   'aria-label'?: string;
   'data-validation-field'?: string;
@@ -27,7 +29,8 @@ function searchableText(value: string): string {
 
 /** Controlled, keyboard-accessible selection for local catalog options. */
 export function SearchableSelect({
-  id, name, value, onValueChange, children, disabled = false, className, emptyPrompt,
+  id, name, value, onValueChange, children, disabled = false, className, containerClassName,
+  placement = 'below', emptyPrompt,
   'aria-label': ariaLabel, 'data-validation-field': validationField,
 }: SearchableSelectProps) {
   const { t } = useTranslation('common');
@@ -68,7 +71,7 @@ export function SearchableSelect({
   }, [open, activeIndex, listId]);
 
   return (
-    <div className="relative" onBlur={(event) => {
+    <div className={`relative ${containerClassName ?? ''}`} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) close();
     }}>
       {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
@@ -113,7 +116,7 @@ export function SearchableSelect({
       />
       <AppIcon name="chevronDown" size="sm" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-ink-muted" />
       {open && !disabled && (
-        <ul id={listId} role="listbox" className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-[12px] border border-line-subtle bg-surface p-1 shadow-lg">
+        <ul id={listId} role="listbox" className={`absolute z-30 max-h-60 w-full overflow-auto rounded-[12px] border border-line-subtle bg-surface p-1 shadow-lg ${placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
           {filtered.map((option, index) => (
             <li key={option.value} id={`${listId}-${index}`} role="option"
               aria-selected={option.value === value} aria-disabled={option.disabled || undefined}

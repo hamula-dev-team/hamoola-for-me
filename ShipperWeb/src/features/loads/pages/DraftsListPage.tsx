@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { FilterChips } from '../../../shared/components/ui/FilterChips.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { shipperIndexedDb } from '../../../shared/storage/shipperIndexedDb.ts';
@@ -150,19 +151,20 @@ export function DraftsListPage() {
                 ]}
               />
 
-              <select
-                aria-label={t('loads:filters.sortUpdatedDesc')}
+              <SearchableSelect
+                aria-label={t('loads:filters.sortLabel')}
                 value={state.sortBy}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   state.setPage(1);
-                  state.setSortBy(e.target.value as DraftSortOption);
+                  state.setSortBy(value as DraftSortOption);
                 }}
-                className="shipper-input w-auto shrink-0 px-3 text-[13px] font-semibold"
+                containerClassName="w-48 max-w-full shrink-0"
+                className="shipper-input px-3 text-[13px] font-semibold"
               >
                 <option value="updatedDesc">{t('loads:filters.sortUpdatedDesc')}</option>
                 <option value="updatedAsc">{t('loads:filters.sortUpdatedAsc')}</option>
                 <option value="createdDesc">{t('loads:filters.sortCreatedDesc')}</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
         )}

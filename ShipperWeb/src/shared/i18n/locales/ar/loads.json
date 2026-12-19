@@ -14,6 +14,7 @@
     "localUnsaved": "محفوظة محلياً"
   },
   "filters": {
+    "sortLabel": "ترتيب المسودات",
     "all": "الكل",
     "ready": "جاهزة للنشر",
     "incomplete": "تحتاج استكمال",

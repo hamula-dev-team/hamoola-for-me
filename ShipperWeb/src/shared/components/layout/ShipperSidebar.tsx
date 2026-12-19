@@ -4,6 +4,7 @@ import type { ShipperProfileType } from '../../auth/shipperSessionContext.ts';
 import type { ShipperNavGroup } from '../../config/navigationMap.ts';
 import { getModKeySymbol } from '../../keyboard/keyboardUtils.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
+import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 
 export interface ShipperSidebarProps {
   visibleGroups: ShipperNavGroup[];
@@ -213,17 +214,19 @@ export function ShipperSidebar({
             >
               {t('profiles.switchLabel')}
             </label>
-            <select
+            <SearchableSelect
               id="shipper-profile-switcher"
               value={profileType}
-              onChange={(e) =>
-                onChangeProfile(e.target.value as ShipperProfileType)
+              placement="above"
+              containerClassName="mt-1.5"
+              onValueChange={(value) =>
+                onChangeProfile(value as ShipperProfileType)
               }
-              className="mt-1.5 w-full cursor-pointer rounded-[8px] border border-line bg-surface px-2.5 py-1.5 text-[12.5px] font-semibold text-ink outline-none focus:border-primary"
+              className="shipper-input px-2.5 text-[12.5px] font-semibold"
             >
               <option value="Commercial">{t('profiles.Commercial')}</option>
               <option value="Individual">{t('profiles.Individual')}</option>
-            </select>
+            </SearchableSelect>
           </div>
         ) : (
           <div
