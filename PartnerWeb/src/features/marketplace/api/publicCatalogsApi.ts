@@ -1,0 +1,71 @@
+import {
+  requestPartnerApi,
+  type PartnerActorHeadersContext,
+} from '../../../shared/api/httpClient.ts';
+import type {
+  GeographySyncResponseDto,
+  PartnerCatalogBundle,
+  PublicCurrenciesSyncResponse,
+  PublicVehicleCatalogSyncResponse,
+} from '../types/catalogs.types.ts';
+
+/** Fetches active & Verified geographic hierarchy catalogs (countries, regions, cities, hubs). */
+export async function syncPublicGeography(
+  actor?: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<GeographySyncResponseDto> {
+  return await requestPartnerApi<GeographySyncResponseDto>(
+    '/api/v1/public/catalogs/geography/sync?countriesVersion=0&regionsVersion=0&citiesVersion=0&districtsVersion=0&logisticsHubsVersion=0',
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+/** Fetches active vehicle catalogs (truck types, body types, trailer types, presets, handling). */
+export async function syncPublicVehicles(
+  actor?: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<PublicVehicleCatalogSyncResponse> {
+  return await requestPartnerApi<PublicVehicleCatalogSyncResponse>(
+    '/api/v1/public/catalogs/vehicles/sync?presetsVersion=0&trucksVersion=0&bodiesVersion=0&trailersVersion=0&handlingVersion=0',
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+/** Fetches active platform currencies and freight minimum limits. */
+export async function syncPublicCurrencies(
+  actor?: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<PublicCurrenciesSyncResponse> {
+  return await requestPartnerApi<PublicCurrenciesSyncResponse>(
+    '/api/v1/public/catalogs/currencies/sync?currenciesVersion=0',
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+/** Loads all public Administration reference catalogs needed by PartnerWeb filters & bid forms. */
+export async function fetchPartnerCatalogBundle(
+  actor?: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<PartnerCatalogBundle> {
+  const [geo, vehicles, currenciesRes] = await Promise.all([
+    syncPublicGeography(actor, signal),
+    syncPublicVehicles(actor, signal),
+    syncPublicCurrencies(actor, signal),
+  ]);
+
+  return {
+    countries: geo.countries ?? [],
+    regions: geo.regions ?? [],
+    cities: geo.cities ?? [],
+    logisticsHubs: geo.logisticsHubs ?? [],
+    trucks: vehicles.trucks ?? [],
+    bodies: vehicles.bodies ?? [],
+    trailers: vehicles.trailers ?? [],
+    currencies: (currenciesRes.currencies ?? []).filter(
+      (c) => c.isActive && c.isAllowedForFreight,
+    ),
+  };
+}

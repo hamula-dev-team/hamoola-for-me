@@ -1,0 +1,168 @@
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import {
+  StatusBadge,
+  type StatusBadgeTone,
+} from '../../../shared/components/ui/StatusBadge.tsx';
+import type { MarketplaceLoadSummaryDto } from '../types/marketplace.types.ts';
+import {
+  formatMoneyAmount,
+  formatNumeric,
+  formatUtcTimestamp,
+  type UiLang,
+} from '../utils/marketplaceFormatting.ts';
+
+export interface MarketplaceLoadCardProps {
+  load: MarketplaceLoadSummaryDto;
+  lang: UiLang;
+  onInspect: (load: MarketplaceLoadSummaryDto) => void;
+  onBid?: (load: MarketplaceLoadSummaryDto) => void;
+}
+
+function getPricingTone(pricingMode: string): StatusBadgeTone {
+  return pricingMode === 'OpenBidding' ? 'info' : 'success';
+}
+
+export function MarketplaceLoadCard({
+  load,
+  lang,
+  onInspect,
+  onBid,
+}: MarketplaceLoadCardProps) {
+  const { t } = useTranslation('marketplace');
+
+  const originLabel = lang === 'en' ? load.originDisplayEn : load.originDisplayAr;
+  const destLabel =
+    lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr;
+
+  const pricingLabel = t(`search.pricingModes.${load.pricingMode}`, {
+    defaultValue: load.pricingMode,
+  });
+  const audienceLabel = t(`search.audiences.${load.audience}`, {
+    defaultValue: load.audience,
+  });
+
+  const hasFixedAmount =
+    typeof load.freightPriceAmount === 'number' &&
+    Number.isFinite(load.freightPriceAmount);
+
+  return (
+    <article className="partner-surface-card flex flex-col justify-between gap-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              dir="ltr"
+              className="rounded-[8px] border border-line-subtle bg-surface-subtle px-2.5 py-1 font-mono text-[12.5px] font-bold text-ink"
+            >
+              {load.publicLoadNumber}
+            </span>
+            <StatusBadge
+              label={pricingLabel}
+              tone={getPricingTone(load.pricingMode)}
+              showDot
+            />
+            <StatusBadge label={audienceLabel} tone="neutral" />
+          </div>
+        </div>
+
+        <div className="text-end">
+          {hasFixedAmount ? (
+            <p
+              dir="ltr"
+              className="text-[18px] font-extrabold text-primary-text tabular-nums"
+            >
+              {formatMoneyAmount(
+                load.freightPriceAmount,
+                load.loadCurrency,
+                lang,
+              )}
+            </p>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-copper-border bg-copper-soft px-3 py-1 text-[12px] font-bold text-copper">
+              <AppIcon name="coins" size="xs" />
+              <span>{t('search.card.openBiddingPrice')}</span>
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 sm:grid-cols-2">
+        <div className="min-w-0">
+          <p className="text-[11.5px] font-semibold text-ink-muted">
+            {t('search.card.originLabel')}
+          </p>
+          <p className="mt-0.5 truncate text-[14px] font-bold text-ink">
+            {originLabel}
+          </p>
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-[11.5px] font-semibold text-ink-muted">
+            {t('search.card.destinationLabel')}
+          </p>
+          <p className="mt-0.5 truncate text-[14px] font-bold text-ink">
+            {destLabel}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-3">
+        <div className="flex flex-wrap items-center gap-4 text-[12.5px] font-semibold text-ink-secondary">
+          <span className="inline-flex items-center gap-1.5">
+            <AppIcon name="scale" size="xs" className="text-ink-muted" />
+            <span dir="ltr" className="tabular-nums">
+              {formatNumeric(load.estimatedTotalWeightKg, lang, 0)}{' '}
+              {t('search.card.weightUnit')}
+            </span>
+          </span>
+
+          {typeof load.estimatedDistanceKm === 'number' && (
+            <span className="inline-flex items-center gap-1.5">
+              <AppIcon name="mapPin" size="xs" className="text-ink-muted" />
+              <span dir="ltr" className="tabular-nums">
+                {formatNumeric(load.estimatedDistanceKm, lang, 0)}{' '}
+                {t('search.card.distanceUnit')}
+              </span>
+            </span>
+          )}
+
+          <span className="inline-flex items-center gap-1.5">
+            <AppIcon name="truck" size="xs" className="text-ink-muted" />
+            <span>{t('search.card.stopsCount', { count: load.stopCount })}</span>
+          </span>
+
+          <span className="inline-flex items-center gap-1.5">
+            <AppIcon name="calendar" size="xs" className="text-ink-muted" />
+            <span>{t('search.card.pickupWindow')}:</span>
+            <span dir="ltr" className="tabular-nums">
+              {formatUtcTimestamp(load.pickupWindowStartUtc, lang)}
+            </span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onInspect(load)}
+            className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-4 text-[13.5px] font-bold text-primary-text hover:bg-primary/15"
+          >
+            <AppIcon name="fileText" size="sm" />
+            <span>{t('search.card.inspectDetails')}</span>
+          </button>
+
+          {load.pricingMode === 'OpenBidding' && onBid && (
+            <button
+              type="button"
+              onClick={() => onBid(load)}
+              className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover"
+            >
+              <AppIcon name="coins" size="sm" />
+              <span>{t('drawer.submitBid')}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -1,0 +1,210 @@
+export interface GeographyVersionsDto {
+  countries: number;
+  regions: number;
+  cities: number;
+  districts: number;
+  logisticsHubs: number;
+}
+
+export interface SyncCountryItemDto {
+  countryId: string;
+  isoAlpha2: string;
+  isoAlpha3: string;
+  dialCode: string;
+  nameAr: string;
+  nameEn: string;
+  sortOrder: number;
+  primaryRegionLabelAr: string;
+  primaryRegionLabelEn: string;
+  secondaryRegionLabelAr: string | null;
+  secondaryRegionLabelEn: string | null;
+}
+
+export interface SyncRegionItemDto {
+  regionId: string;
+  countryId: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  sortOrder: number;
+  parentRegionId: string | null;
+  adminLevel: number;
+}
+
+export interface SyncCityItemDto {
+  cityId: string;
+  regionId: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  centerLatitude: number;
+  centerLongitude: number;
+  geofenceRadiusKm: number;
+  isOtherOption: boolean;
+  sortOrder: number;
+  settlementKind: string;
+}
+
+export interface SyncDistrictItemDto {
+  districtId: string;
+  cityId: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  centerLatitude: number | null;
+  centerLongitude: number | null;
+  geofenceRadiusKm: number | null;
+  isOtherOption: boolean;
+  sortOrder: number;
+  localUnitKind: string;
+}
+
+export interface SyncLogisticsHubItemDto {
+  hubId: string;
+  regionId: string;
+  cityId: string | null;
+  hubKind: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  centerLatitude: number;
+  centerLongitude: number;
+  geofenceRadiusKm: number;
+  sortOrder: number;
+}
+
+export interface GeographySyncResponseDto {
+  upToDate: boolean;
+  versions: GeographyVersionsDto;
+  countries: SyncCountryItemDto[] | null;
+  regions: SyncRegionItemDto[] | null;
+  cities: SyncCityItemDto[] | null;
+  districts: SyncDistrictItemDto[] | null;
+  logisticsHubs: SyncLogisticsHubItemDto[] | null;
+}
+
+export interface VehicleVersionsDto {
+  presets: number;
+  trucks: number;
+  bodies: number;
+  trailers: number;
+  handling: number;
+}
+
+export interface TruckTypeDto {
+  truckTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  structuralCategory: string;
+  requiresCustomDescription: boolean;
+  defaultMinPayloadTons: number;
+  defaultMaxPayloadTons: number;
+  axleCount: number | null;
+  iconKey: string;
+  imageUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion: string;
+}
+
+export interface BodyTypeDto {
+  bodyTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresTemperatureControl: boolean;
+  iconKey: string;
+  imageUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion: string;
+}
+
+export interface TrailerTypeDto {
+  trailerTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  equivalentBodyTypeId: string | null;
+  standardLengthFeet: number | null;
+  maxPayloadTons: number;
+  iconKey: string;
+  imageUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion: string;
+}
+
+export interface HandlingRequirementDto {
+  requirementId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  appliesToAllVehicles: boolean;
+  requiresCustomDescription: boolean;
+  visibleToIndividualShipper: boolean;
+  compatibleBodyTypeIds: string[];
+  iconKey: string;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion: string;
+}
+
+export interface VehiclePresetDto {
+  presetId: string;
+  displayNameAr: string;
+  displayNameEn: string;
+  truckTypeId: string;
+  bodyTypeId: string | null;
+  trailerTypeId: string | null;
+  visibleToIndividualShipper: boolean;
+  iconKey: string | null;
+  imageUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion: string;
+}
+
+export interface PublicVehicleCatalogSyncResponse {
+  versions: VehicleVersionsDto;
+  fullSyncRequired: boolean;
+  presets: VehiclePresetDto[] | null;
+  trucks: TruckTypeDto[] | null;
+  bodies: BodyTypeDto[] | null;
+  trailers: TrailerTypeDto[] | null;
+  handling: HandlingRequirementDto[] | null;
+}
+
+export interface CurrencyDto {
+  currencyCode: string;
+  nameAr: string;
+  nameEn: string;
+  symbolAr: string;
+  symbolEn: string;
+  decimalPlaces: number;
+  minFreightAmount: number;
+  minTopupAmount: number;
+  isAllowedForFreight: boolean;
+  isAllowedForCargoValue: boolean;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion: string;
+}
+
+export interface PublicCurrenciesSyncResponse {
+  version: number;
+  fullSyncRequired: boolean;
+  currencies: CurrencyDto[] | null;
+}
+
+export interface PartnerCatalogBundle {
+  countries: SyncCountryItemDto[];
+  regions: SyncRegionItemDto[];
+  cities: SyncCityItemDto[];
+  logisticsHubs: SyncLogisticsHubItemDto[];
+  trucks: TruckTypeDto[];
+  bodies: BodyTypeDto[];
+  trailers: TrailerTypeDto[];
+  currencies: CurrencyDto[];
+}

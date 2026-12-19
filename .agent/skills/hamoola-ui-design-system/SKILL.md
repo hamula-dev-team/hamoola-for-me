@@ -19,7 +19,7 @@ Use this skill when implementing UI screens, components, themes, maps, or locali
 ### A. React Web Portals (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb` — Tailwind v4)
 1. **CSS Variable + `@theme inline` Engine (`src/index.css`):**
    * Define `:root` (Light Default) and `:root[data-theme="dark"]` portal variables (`--<portal>-canvas`, `--<portal>-surface`, `--<portal>-primary`, `--<portal>-copper`, status tones, `--motion-fast`, `--motion-standard`, `--motion-emphasis`).
-   * Portal Primary Accents (`DESIGN_GUIDELINES.md` §2): `AdminWeb`/`MainWeb`/`PartnerWeb` use Sovereign Indigo-Plum (`#3B2878` / `#8B7CF6`); `ShipperWeb` uses Deep Industrial Teal (`#0F5C6E` / `#14B8A6`) over the identical neutral canvas & Copper accents.
+   * Portal Primary Accents (`DESIGN_GUIDELINES.md` §2): `AdminWeb`/`MainWeb` use Sovereign Indigo-Plum (`#3B2878` / `#8B7CF6`); `ShipperWeb` and `PartnerWeb` use Deep Industrial Teal (`#0F5C6E` / `#14B8A6`) over the identical neutral canvas & Copper accents.
    * Map portal variables in `@theme inline` to the unified utility tokens (`bg-canvas`, `bg-surface`, `bg-surface-subtle`, `text-ink`, `text-primary-text`, `border-line-subtle`, `bg-copper-soft`, `bg-success-soft`, `border-success-border`, `text-success-strong`, `bg-danger-soft`, `border-danger-border`, `text-danger-strong`, etc.).
 2. **Central `ThemeProvider` (`src/shared/theme/`):**
    * Default to `'light'` when `localStorage` has no preference; toggle via `<ThemeSwitcherPill />` updating `document.documentElement.dataset.theme` and `style.colorScheme`.

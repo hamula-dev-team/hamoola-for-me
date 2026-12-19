@@ -1,0 +1,63 @@
+import type { AppIconName } from '../components/icons/iconNames.ts';
+
+export interface PartnerNavItem {
+  id: string;
+  labelKey: string;
+  path: string;
+  icon: AppIconName;
+  badge?: 'planned';
+}
+
+export interface PartnerNavGroup {
+  id: string;
+  labelKey: string;
+  items: PartnerNavItem[];
+}
+
+export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
+  {
+    id: 'marketplace',
+    labelKey: 'nav.groups.marketplace',
+    items: [
+      {
+        id: 'marketplace-loads',
+        labelKey: 'nav.items.marketplaceLoads',
+        path: '/marketplace/loads',
+        icon: 'search',
+      },
+      {
+        id: 'my-bids',
+        labelKey: 'nav.items.myBids',
+        path: '/marketplace/my-bids',
+        icon: 'coins',
+      },
+    ],
+  },
+  {
+    id: 'operations',
+    labelKey: 'nav.groups.operations',
+    items: [
+      {
+        id: 'fleet',
+        labelKey: 'nav.items.fleet',
+        path: '/fleet',
+        icon: 'truck',
+        badge: 'planned',
+      },
+      {
+        id: 'outbound-loads',
+        labelKey: 'nav.items.outboundLoads',
+        path: '/outbound-loads',
+        icon: 'packageBox',
+        badge: 'planned',
+      },
+      {
+        id: 'wallet',
+        labelKey: 'nav.items.wallet',
+        path: '/wallet',
+        icon: 'wallet',
+        badge: 'planned',
+      },
+    ],
+  },
+];

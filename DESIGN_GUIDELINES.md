@@ -28,8 +28,8 @@ python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "
   * **Dark Surface Mark:** High-contrast Porcelain/Light Indigo (`#8B7CF6` / `#F8FAFC`) outer shell + luminous Freight Copper (`#EF7800`) core.
   * Must stay crisp at `16px` favicon, `40px` sidebar lockup, and `48px` mobile app icon (`ShipperApp` on `#3B2878`; `DriverApp` on `#11172D` midnight navy with `#EF7800` high-visibility core).
 * **Unified Role-Calibrated Accents (One Family, Role-Adapted Execution):**
-  * `AdminWeb`, `MainWeb`, `PartnerWeb`, and `ShipperApp`: Primary **Sovereign Indigo-Plum** (`#3B2878` Light / `#8B7CF6` Dark) + **Freight Copper** (`#C2610C` / `#EF7800`) highlights.
-  * `ShipperWeb`: Primary **Deep Industrial Teal** (`#0F5C6E` Light / `#14B8A6` Dark) + **Freight Copper** highlights over the identical `#F4F4F7` / `#FFFFFF` neutral canvas system, preventing visual role confusion when `AdminWeb` and `ShipperWeb` are open side-by-side.
+  * `AdminWeb`, `MainWeb`, and `ShipperApp`: Primary **Sovereign Indigo-Plum** (`#3B2878` Light / `#8B7CF6` Dark) + **Freight Copper** (`#C2610C` / `#EF7800`) highlights.
+  * `ShipperWeb` and `PartnerWeb`: Primary **Deep Industrial Teal** (`#0F5C6E` Light / `#14B8A6` Dark) + **Freight Copper** highlights over the identical `#F4F4F7` / `#FFFFFF` neutral canvas system, preventing visual role confusion when `AdminWeb` and `ShipperWeb`/`PartnerWeb` are open side-by-side.
   * `DriverApp`: High-visibility **Freight Copper/Orange** (`#EF7800`) primary CTAs anchored on **Midnight Obsidian Navy** (`#11172D`) for instant sunlight cab readability and safe thumb reach.
 
 ---
