@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import type { PartnerDevAccountKey } from '../../auth/partnerSessionContext.ts';
@@ -211,17 +212,17 @@ export function PartnerSidebar({
             >
               {t('accounts.switchLabel')}
             </label>
-            <select
+            <SearchableSelect
               id="partner-account-switcher"
               value={accountKey}
-              onChange={(e) =>
-                onChangeAccount(e.target.value as PartnerDevAccountKey)
+              onValueChange={(value) =>
+                onChangeAccount(value as PartnerDevAccountKey)
               }
               className="mt-1.5 w-full cursor-pointer rounded-[8px] border border-line bg-surface px-2.5 py-1.5 text-[12.5px] font-semibold text-ink outline-none focus:border-primary"
             >
               <option value="partnerAlpha">{t('accounts.partnerAlpha')}</option>
               <option value="partnerBeta">{t('accounts.partnerBeta')}</option>
-            </select>
+            </SearchableSelect>
           </div>
         ) : (
           <div

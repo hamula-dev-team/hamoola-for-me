@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -221,14 +222,14 @@ export function SubmitBidModal({
               >
                 {t('marketplace:bidding.truckType')}
               </label>
-              <select
+              <SearchableSelect
                 id="submit-bid-truck"
                 disabled={submitting}
                 value={proposedTruckTypeId}
                 onFocus={() => setFormError(null)}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   setFormError(null);
-                  setProposedTruckTypeId(e.target.value);
+                  setProposedTruckTypeId(value);
                 }}
                 className={`partner-input px-3 text-[13px] ${
                   formError?.field === 'proposedTruckTypeId'
@@ -244,7 +245,7 @@ export function SubmitBidModal({
                     {lang === 'en' ? truck.nameEn : truck.nameAr}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -254,14 +255,14 @@ export function SubmitBidModal({
               >
                 {t('marketplace:bidding.bodyType')}
               </label>
-              <select
+              <SearchableSelect
                 id="submit-bid-body"
                 disabled={submitting}
                 value={proposedBodyTypeId}
                 onFocus={() => setFormError(null)}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   setFormError(null);
-                  setProposedBodyTypeId(e.target.value);
+                  setProposedBodyTypeId(value);
                 }}
                 className="partner-input px-3 text-[13px]"
               >
@@ -271,7 +272,7 @@ export function SubmitBidModal({
                     {lang === 'en' ? body.nameEn : body.nameAr}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -281,14 +282,14 @@ export function SubmitBidModal({
               >
                 {t('marketplace:bidding.trailerType')}
               </label>
-              <select
+              <SearchableSelect
                 id="submit-bid-trailer"
                 disabled={submitting}
                 value={proposedTrailerTypeId}
                 onFocus={() => setFormError(null)}
-                onChange={(e) => {
+                onValueChange={(value) => {
                   setFormError(null);
-                  setProposedTrailerTypeId(e.target.value);
+                  setProposedTrailerTypeId(value);
                 }}
                 className="partner-input px-3 text-[13px]"
               >
@@ -301,7 +302,7 @@ export function SubmitBidModal({
                     {lang === 'en' ? trailer.nameEn : trailer.nameAr}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 

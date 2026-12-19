@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -189,13 +190,13 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.originRegion')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-origin-region"
             value={draft.originRegionId}
-            onChange={(e) =>
+            onValueChange={(value) =>
               onChangeDraft({
                 ...draft,
-                originRegionId: e.target.value,
+                originRegionId: value,
                 originCityId: '',
                 originHubId: '',
               })
@@ -208,7 +209,7 @@ export function MarketplaceFilterBar({
                 {formatRegionLabel(r.regionId)}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -218,11 +219,11 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.originCity')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-origin-city"
             value={draft.originCityId}
-            onChange={(e) =>
-              onChangeDraft({ ...draft, originCityId: e.target.value })
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, originCityId: value })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -232,7 +233,7 @@ export function MarketplaceFilterBar({
                 {lang === 'en' ? c.nameEn : c.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -242,11 +243,11 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.originHub')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-origin-hub"
             value={draft.originHubId}
-            onChange={(e) =>
-              onChangeDraft({ ...draft, originHubId: e.target.value })
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, originHubId: value })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -256,7 +257,7 @@ export function MarketplaceFilterBar({
                 {lang === 'en' ? h.nameEn : h.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -266,13 +267,13 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.destinationRegion')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-dest-region"
             value={draft.destinationRegionId}
-            onChange={(e) =>
+            onValueChange={(value) =>
               onChangeDraft({
                 ...draft,
-                destinationRegionId: e.target.value,
+                destinationRegionId: value,
                 destinationCityId: '',
                 destinationHubId: '',
               })
@@ -285,7 +286,7 @@ export function MarketplaceFilterBar({
                 {formatRegionLabel(r.regionId)}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -295,11 +296,11 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.destinationCity')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-dest-city"
             value={draft.destinationCityId}
-            onChange={(e) =>
-              onChangeDraft({ ...draft, destinationCityId: e.target.value })
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, destinationCityId: value })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -309,7 +310,7 @@ export function MarketplaceFilterBar({
                 {lang === 'en' ? c.nameEn : c.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -319,11 +320,11 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.destinationHub')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-dest-hub"
             value={draft.destinationHubId}
-            onChange={(e) =>
-              onChangeDraft({ ...draft, destinationHubId: e.target.value })
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, destinationHubId: value })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -333,7 +334,7 @@ export function MarketplaceFilterBar({
                 {lang === 'en' ? h.nameEn : h.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -343,13 +344,13 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.pricingMode')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-pricing-mode"
             value={draft.pricingMode}
-            onChange={(e) =>
+            onValueChange={(value) =>
               onChangeDraft({
                 ...draft,
-                pricingMode: e.target.value as '' | MarketplacePricingMode,
+                pricingMode: value as '' | MarketplacePricingMode,
               })
             }
             className="partner-input px-3 text-[13.5px]"
@@ -361,7 +362,7 @@ export function MarketplaceFilterBar({
             <option value="FixedPriceInstantBook">
               {t('search.pricingModes.FixedPriceInstantBook')}
             </option>
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -371,11 +372,11 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.truckType')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-truck-type"
             value={draft.truckTypeId}
-            onChange={(e) =>
-              onChangeDraft({ ...draft, truckTypeId: e.target.value })
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, truckTypeId: value })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -385,7 +386,7 @@ export function MarketplaceFilterBar({
                 {lang === 'en' ? truck.nameEn : truck.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>
@@ -395,11 +396,11 @@ export function MarketplaceFilterBar({
           >
             {t('search.filters.currency')}
           </label>
-          <select
+          <SearchableSelect
             id="filter-currency"
             value={draft.currency}
-            onChange={(e) =>
-              onChangeDraft({ ...draft, currency: e.target.value })
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, currency: value })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -409,7 +410,7 @@ export function MarketplaceFilterBar({
                 {lang === 'en' ? cur.nameEn : cur.nameAr}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
       </div>
 

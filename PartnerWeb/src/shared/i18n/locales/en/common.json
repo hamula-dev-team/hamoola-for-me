@@ -1,4 +1,8 @@
 {
+  "select": {
+    "searchPlaceholder": "Search options",
+    "noResults": "No matching results"
+  },
   "brand": {
     "name": "Hamoola",
     "subtitle": "Carrier Portal",
