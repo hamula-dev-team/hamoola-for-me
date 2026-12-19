@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
@@ -6,16 +5,11 @@ import {
   useEscapeLayer,
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
-import {
-  parseLoadSnapshotPayload,
-  type MarketplaceLoadSummaryDto,
-  type SnapshotStopPayload,
-} from '../types/marketplace.types.ts';
+import type { MarketplaceLoadSummaryDto } from '../types/marketplace.types.ts';
 import {
   formatMoneyAmount,
   formatNumeric,
   formatUtcTimestamp,
-  resolveSnapshotStopTitle,
   type UiLang,
 } from '../utils/marketplaceFormatting.ts';
 
@@ -37,24 +31,6 @@ export function LoadInspectDrawer({
 
   useEscapeLayer({ active: open, onDismiss: onClose });
   useFocusRestore(open);
-
-  const snapshot = useMemo(
-    () => (load ? parseLoadSnapshotPayload(load.snapshotPayloadJson) : null),
-    [load],
-  );
-
-  const orderedStops = useMemo<SnapshotStopPayload[]>(() => {
-    if (!snapshot) return [];
-    if (snapshot.stops.length > 0) {
-      return [...snapshot.stops].sort(
-        (a, b) => (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0),
-      );
-    }
-    const fallback: SnapshotStopPayload[] = [];
-    if (snapshot.origin) fallback.push(snapshot.origin);
-    if (snapshot.destination) fallback.push(snapshot.destination);
-    return fallback;
-  }, [snapshot]);
 
   if (!load) return null;
 
@@ -151,11 +127,11 @@ export function LoadInspectDrawer({
 
               <div>
                 <p className="text-[11.5px] font-semibold text-ink-muted">
-                  {t('search.card.stopsCount', { count: load.stopCount })}
+                  {t('drawer.itemVolume')}
                 </p>
                 <p dir="ltr" className="mt-0.5 text-[14px] font-bold text-ink tabular-nums">
-                  {typeof load.estimatedDistanceKm === 'number'
-                    ? `${formatNumeric(load.estimatedDistanceKm, lang, 0)} ${t('search.card.distanceUnit')}`
+                  {typeof load.estimatedTotalVolumeCbm === 'number'
+                    ? `${formatNumeric(load.estimatedTotalVolumeCbm, lang, 2)} ${t('drawer.volumeUnit')}`
                     : '—'}
                 </p>
               </div>
@@ -186,7 +162,7 @@ export function LoadInspectDrawer({
               {t('drawer.routeHeading')}
             </h3>
             <ol className="space-y-2.5">
-              {orderedStops.map((stop, index) => {
+              {load.routeStops.map((stop, index) => {
                 const stopType = stop.locationType ?? (index === 0 ? 'Origin' : 'Destination');
                 const stopTypeLabel = t(`drawer.stopTypes.${stopType}`, {
                   defaultValue: stopType,
@@ -206,25 +182,10 @@ export function LoadInspectDrawer({
                         </span>
                       </div>
                       <p className="text-[14px] font-bold text-ink">
-                        {resolveSnapshotStopTitle(stop, lang)}
+                        {(lang === 'en' ? stop.displayEn : stop.displayAr) || '—'}
                       </p>
                     </div>
 
-                    {typeof stop.latitude === 'number' &&
-                      typeof stop.longitude === 'number' && (
-                        <div className="shrink-0 text-end">
-                          <span className="block text-[11px] font-medium text-ink-muted">
-                            {t('drawer.coordinatesLabel')}
-                          </span>
-                          <span
-                            dir="ltr"
-                            className="font-mono text-[11.5px] font-semibold text-ink-secondary tabular-nums"
-                          >
-                            {stop.latitude.toFixed(4)},{' '}
-                            {stop.longitude.toFixed(4)}
-                          </span>
-                        </div>
-                      )}
                   </li>
                 );
               })}
@@ -232,73 +193,19 @@ export function LoadInspectDrawer({
           </section>
 
           <section className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[13px] font-bold text-ink-secondary">
-                {t('drawer.itemsHeading')}
-              </h3>
-              {snapshot && snapshot.cargoPhotos.length > 0 && (
-                <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-secondary">
-                  {t('drawer.photosCount', {
-                    count: snapshot.cargoPhotos.length,
-                  })}
-                </span>
-              )}
+            <h3 className="text-[13px] font-bold text-ink-secondary">
+              {t('drawer.itemsHeading')}
+            </h3>
+            <div className="grid gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 sm:grid-cols-2">
+              <div>
+                <p className="text-[11.5px] font-semibold text-ink-muted">{t('drawer.cargoCategory')}</p>
+                <p className="text-[14px] font-bold text-ink">{load.cargoCategory?.[lang] || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[11.5px] font-semibold text-ink-muted">{t('search.filters.truckType')}</p>
+                <p className="text-[14px] font-bold text-ink">{load.truckType?.[lang] || '—'}</p>
+              </div>
             </div>
-
-            {!snapshot || snapshot.items.length === 0 ? (
-              <p className="rounded-[12px] border border-dashed border-line p-4 text-center text-[13px] text-ink-muted">
-                {t('drawer.noItems')}
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {snapshot.items.map((item) => (
-                  <li
-                    key={item.itemOrder}
-                    className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[13.5px] font-bold text-ink">
-                        {item.itemDescription}
-                      </p>
-                      <StatusBadge
-                        label={
-                          item.isStackable
-                            ? t('drawer.stackableYes')
-                            : t('drawer.stackableNo')
-                        }
-                        tone={item.isStackable ? 'success' : 'neutral'}
-                      />
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-4 text-[12px] font-semibold text-ink-secondary">
-                      <span>
-                        {t('drawer.itemQuantity')}:{' '}
-                        <span dir="ltr" className="tabular-nums">
-                          {formatNumeric(item.quantity, lang, 0)}{' '}
-                          {item.customPackagingUnitName ||
-                            item.packagingUnitCode}
-                        </span>
-                      </span>
-                      <span>
-                        {t('drawer.itemWeight')}:{' '}
-                        <span dir="ltr" className="tabular-nums">
-                          {formatNumeric(item.totalItemWeightKg, lang, 1)}{' '}
-                          {t('search.card.weightUnit')}
-                        </span>
-                      </span>
-                      {typeof item.unitVolumeCbm === 'number' && (
-                        <span>
-                          {t('drawer.itemVolume')}:{' '}
-                          <span dir="ltr" className="tabular-nums">
-                            {formatNumeric(item.unitVolumeCbm, lang, 2)}{' '}
-                            {t('drawer.volumeUnit')}
-                          </span>
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
         </div>
 

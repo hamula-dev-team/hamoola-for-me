@@ -1,6 +1,5 @@
 import type {
   MarketplacePricingMode,
-  SnapshotStopPayload,
 } from '../types/marketplace.types.ts';
 
 export type UiLang = 'ar' | 'en';
@@ -66,29 +65,4 @@ export function formatMoneyAmount(
 ): string {
   if (typeof amount !== 'number' || !Number.isFinite(amount)) return '—';
   return `${formatNumeric(amount, lang, 2)} ${currencyCode}`;
-}
-
-export function resolveSnapshotStopTitle(
-  stop: SnapshotStopPayload | undefined,
-  lang: UiLang,
-): string {
-  if (!stop) return '—';
-  const primary =
-    lang === 'en'
-      ? (stop.publicDisplayNameEn ??
-        stop.hubNameEn ??
-        stop.customCityName ??
-        stop.cityNameEn ??
-        stop.regionNameEn)
-      : (stop.publicDisplayNameAr ??
-        stop.hubNameAr ??
-        stop.customCityName ??
-        stop.cityNameAr ??
-        stop.regionNameAr);
-
-  const region = lang === 'en' ? stop.regionNameEn : stop.regionNameAr;
-  if (primary && region && primary !== region) {
-    return `${primary} — ${region}`;
-  }
-  return primary || region || '—';
 }

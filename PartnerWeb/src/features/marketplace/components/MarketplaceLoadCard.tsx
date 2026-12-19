@@ -117,12 +117,12 @@ export function MarketplaceLoadCard({
             </span>
           </span>
 
-          {typeof load.estimatedDistanceKm === 'number' && (
+          {typeof load.estimatedTotalVolumeCbm === 'number' && (
             <span className="inline-flex items-center gap-1.5">
-              <AppIcon name="mapPin" size="xs" className="text-ink-muted" />
+              <AppIcon name="packageBox" size="xs" className="text-ink-muted" />
               <span dir="ltr" className="tabular-nums">
-                {formatNumeric(load.estimatedDistanceKm, lang, 0)}{' '}
-                {t('search.card.distanceUnit')}
+                {formatNumeric(load.estimatedTotalVolumeCbm, lang, 2)}{' '}
+                {t('drawer.volumeUnit')}
               </span>
             </span>
           )}

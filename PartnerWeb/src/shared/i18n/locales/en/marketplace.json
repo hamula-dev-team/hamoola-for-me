@@ -82,6 +82,7 @@
     "privacyNotice": "Private shipper facility contacts stay masked until award and escrow funding are completed.",
     "summaryHeading": "Operational Summary",
     "routeHeading": "Route & Stops",
+    "cargoCategory": "Cargo category",
     "itemsHeading": "Cargo Items",
     "photosCount": "Attached Cargo Photos: {{count}}",
     "noItems": "No itemized cargo lines included in this publishing snapshot.",

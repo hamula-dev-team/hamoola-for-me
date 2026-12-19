@@ -7,6 +7,33 @@ namespace Hamoola.Modules.Administration.Application.Features.Geography.Shared;
 /// <summary>Implements <see cref="ICatalogDisplayReader"/> for Admin operations label resolution.</summary>
 internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatalogDisplayReader
 {
+    public async Task<PublicCatalogLabels> GetPublicLabelsAsync(
+        CatalogDisplayLookupRequest request,
+        CancellationToken ct = default)
+    {
+        var regions = await db.Regions.AsNoTracking()
+            .Where(r => request.RegionIds.Contains(r.RegionId) && r.IsActive && r.VerificationStatus == "Verified")
+            .Select(r => new { r.RegionId, r.NameAr, r.NameEn })
+            .ToDictionaryAsync(r => r.RegionId, r => new CatalogDisplayName(r.NameAr, r.NameEn), ct);
+        var cities = await db.Cities.AsNoTracking()
+            .Where(c => request.CityIds.Contains(c.CityId) && c.IsActive && !c.IsOtherOption && c.VerificationStatus == "Verified")
+            .Select(c => new { c.CityId, c.NameAr, c.NameEn })
+            .ToDictionaryAsync(c => c.CityId, c => new CatalogDisplayName(c.NameAr, c.NameEn), ct);
+        var hubs = await db.LogisticsHubs.AsNoTracking()
+            .Where(h => request.LogisticsHubIds.Contains(h.HubId) && h.IsActive && h.VerificationStatus == "Verified")
+            .Select(h => new { h.HubId, h.NameAr, h.NameEn })
+            .ToDictionaryAsync(h => h.HubId, h => new CatalogDisplayName(h.NameAr, h.NameEn), ct);
+        var cargo = await db.CargoCategories.AsNoTracking()
+            .Where(c => request.CargoCategoryIds.Contains(c.CargoCategoryId) && c.IsActive)
+            .Select(c => new { c.CargoCategoryId, c.NameAr, c.NameEn })
+            .ToDictionaryAsync(c => c.CargoCategoryId, c => new CatalogDisplayName(c.NameAr, c.NameEn), ct);
+        var trucks = await db.TruckTypes.AsNoTracking()
+            .Where(t => request.TruckTypeIds.Contains(t.TruckTypeId) && t.IsActive)
+            .Select(t => new { t.TruckTypeId, t.NameAr, t.NameEn })
+            .ToDictionaryAsync(t => t.TruckTypeId, t => new CatalogDisplayName(t.NameAr, t.NameEn), ct);
+        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks);
+    }
+
     public async Task<CatalogDisplayLabelsDto> GetDisplayLabelsAsync(
         CatalogDisplayLookupRequest request,
         CancellationToken ct = default)

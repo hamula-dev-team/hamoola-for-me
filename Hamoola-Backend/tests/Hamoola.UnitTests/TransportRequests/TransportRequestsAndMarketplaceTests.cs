@@ -3,6 +3,8 @@ using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.Administration.Application.Features.Geography.Shared;
+using Hamoola.Modules.Administration.Infrastructure.Persistence;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
@@ -745,7 +747,11 @@ public sealed class TransportRequestsAndMarketplaceTests
         var phasedDueLoadId = await SeedCycleAsync("HML-TST-PH2", "IndependentDriversOnly", "NetworkThenMarketplace", FixedNowUtc.AddHours(6), networkPhaseMinutes: 30, publishedAt: FixedNowUtc.AddMinutes(-45));
         var expiredLoadId = await SeedCycleAsync("HML-TST-EXP", "AllProviders", "OpenMarketplaceOnly", FixedNowUtc.AddMinutes(-5));
 
-        var pgQuery = new PostGisMarketplaceSearchQuery(mktDb);
+        var adminOpts = new DbContextOptionsBuilder<AdministrationDbContext>()
+            .UseNpgsql(connStr, n => n.UseNetTopologySuite())
+            .UseSnakeCaseNamingConvention().Options;
+        await using var adminDb = new AdministrationDbContext(adminOpts);
+        var pgQuery = new PostGisMarketplaceSearchQuery(mktDb, new CatalogDisplayReader(adminDb));
 
         var (driverItems, _) = await pgQuery.SearchPublishedLoadsAsync(
             new MarketplaceSearchFilters(PageSize: 100),

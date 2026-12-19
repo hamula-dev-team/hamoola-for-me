@@ -41,13 +41,15 @@ export interface MarketplaceLoadSummaryDto {
   loadCurrency: string;
   freightPriceAmount: number | null;
   estimatedTotalWeightKg: number;
-  estimatedDistanceKm: number | null;
-  originRegionId: string;
+  estimatedTotalVolumeCbm: number | null;
+  cargoCategory: { ar: string; en: string } | null;
+  truckType: { ar: string; en: string } | null;
+  originRegionId: string | null;
   originCityId: string | null;
   originLogisticsHubId: string | null;
   originDisplayAr: string;
   originDisplayEn: string;
-  destinationRegionId: string;
+  destinationRegionId: string | null;
   destinationCityId: string | null;
   destinationLogisticsHubId: string | null;
   destinationDisplayAr: string;
@@ -56,7 +58,7 @@ export interface MarketplaceLoadSummaryDto {
   pickupWindowStartUtc: string;
   pickupWindowEndUtc: string;
   publishedAtUtc: string;
-  snapshotPayloadJson: string;
+  routeStops: MarketplacePublicStop[];
 }
 
 export interface MarketplaceSearchResult {
@@ -64,62 +66,11 @@ export interface MarketplaceSearchResult {
   meta: PaginationMeta | null;
 }
 
-export interface SnapshotStopPayload {
-  locationType?: string;
-  sequenceOrder?: number;
-  countryId?: string;
-  countryNameAr?: string;
-  countryNameEn?: string;
-  regionId?: string;
-  regionNameAr?: string;
-  regionNameEn?: string;
-  parentRegionId?: string | null;
-  parentRegionNameAr?: string | null;
-  parentRegionNameEn?: string | null;
-  cityId?: string | null;
-  cityNameAr?: string | null;
-  cityNameEn?: string | null;
-  logisticsHubId?: string | null;
-  hubKind?: string | null;
-  hubNameAr?: string | null;
-  hubNameEn?: string | null;
-  districtId?: string | null;
-  districtNameAr?: string | null;
-  districtNameEn?: string | null;
-  customCityName?: string | null;
-  customDistrictName?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  publicDisplayNameAr?: string | null;
-  publicDisplayNameEn?: string | null;
-}
-
-export interface SnapshotItemPayload {
-  itemOrder: number;
-  itemDescription: string;
-  quantity: number;
-  packagingUnitCode: string;
-  customPackagingUnitName?: string | null;
-  unitWeightKg?: number | null;
-  totalItemWeightKg: number;
-  unitVolumeCbm?: number | null;
-  isStackable?: boolean;
-}
-
-export interface SnapshotCargoPhotoPayload {
-  attachmentId: string;
-  displayOrder: number;
-  mimeType: string;
-}
-
-export interface ParsedLoadSnapshotPayload {
-  version: number;
-  publishedAtUtc?: string;
-  origin?: SnapshotStopPayload;
-  destination?: SnapshotStopPayload;
-  stops: SnapshotStopPayload[];
-  items: SnapshotItemPayload[];
-  cargoPhotos: SnapshotCargoPhotoPayload[];
+export interface MarketplacePublicStop {
+  sequenceOrder: number;
+  locationType: 'Pickup' | 'Dropoff';
+  displayAr: string;
+  displayEn: string;
 }
 
 export interface SubmitBidRequest {
@@ -188,26 +139,4 @@ export interface BidDto {
   createdAtUtc: string;
   updatedAtUtc: string;
   revisions: BidRevisionDto[];
-}
-
-/** Safely parses pre-escrow SnapshotPayloadJson from a marketplace load summary. */
-export function parseLoadSnapshotPayload(
-  rawJson: string | null | undefined,
-): ParsedLoadSnapshotPayload | null {
-  if (!rawJson) return null;
-  try {
-    const parsed = JSON.parse(rawJson) as Partial<ParsedLoadSnapshotPayload>;
-    if (!parsed || typeof parsed !== 'object') return null;
-    return {
-      version: typeof parsed.version === 'number' ? parsed.version : 1,
-      publishedAtUtc: parsed.publishedAtUtc,
-      origin: parsed.origin,
-      destination: parsed.destination,
-      stops: Array.isArray(parsed.stops) ? parsed.stops : [],
-      items: Array.isArray(parsed.items) ? parsed.items : [],
-      cargoPhotos: Array.isArray(parsed.cargoPhotos) ? parsed.cargoPhotos : [],
-    };
-  } catch {
-    return null;
-  }
 }

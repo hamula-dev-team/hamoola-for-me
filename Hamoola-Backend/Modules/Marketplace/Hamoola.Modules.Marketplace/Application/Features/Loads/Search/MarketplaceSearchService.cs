@@ -31,13 +31,15 @@ public sealed record MarketplaceLoadSummaryDto(
     string LoadCurrency,
     decimal? FreightPriceAmount,
     decimal EstimatedTotalWeightKg,
-    decimal? EstimatedDistanceKm,
-    Guid OriginRegionId,
+    decimal? EstimatedTotalVolumeCbm,
+    CatalogDisplayName? CargoCategory,
+    CatalogDisplayName? TruckType,
+    Guid? OriginRegionId,
     Guid? OriginCityId,
     Guid? OriginLogisticsHubId,
     string OriginDisplayAr,
     string OriginDisplayEn,
-    Guid DestinationRegionId,
+    Guid? DestinationRegionId,
     Guid? DestinationCityId,
     Guid? DestinationLogisticsHubId,
     string DestinationDisplayAr,
@@ -46,7 +48,10 @@ public sealed record MarketplaceLoadSummaryDto(
     DateTimeOffset PickupWindowStartUtc,
     DateTimeOffset PickupWindowEndUtc,
     DateTimeOffset PublishedAtUtc,
-    string SnapshotPayloadJson);
+    IReadOnlyList<MarketplacePublicStopDto> RouteStops);
+
+/// <summary>Public route information resolved from verified catalog entries only.</summary>
+public sealed record MarketplacePublicStopDto(int SequenceOrder, string LocationType, string DisplayAr, string DisplayEn);
 
 /// <summary>Executes paginated PostgreSQL + PostGIS Marketplace search across regions (L1->L2), cities, hubs, and spatial radius.</summary>
 internal sealed class MarketplaceSearchService(
