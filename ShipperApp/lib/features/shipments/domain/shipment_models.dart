@@ -1,4 +1,4 @@
-import 'package:latlong2/latlong.dart';
+import 'dart:math' as math;
 
 /// Filter tabs displayed on the My Shipments screen.
 enum ShipmentStatusFilter {
@@ -216,89 +216,388 @@ class CargoItemDraft {
   }
 }
 
-/// Predefined Yemeni logistics city anchor for quick map selection.
-class YemeniCityOption {
-  const YemeniCityOption({
-    required this.id,
-    required this.nameAr,
-    required this.nameEn,
-    required this.coordinates,
-    required this.defaultAddressAr,
-    required this.defaultAddressEn,
-  });
+/// Lightweight SDK-agnostic coordinate point for domain calculations.
+class GeoPoint {
+  const GeoPoint(this.latitude, this.longitude);
 
-  final String id;
-  final String nameAr;
-  final String nameEn;
-  final LatLng coordinates;
-  final String defaultAddressAr;
-  final String defaultAddressEn;
+  final double latitude;
+  final double longitude;
 
-  String label(bool isArabic) => isArabic ? nameAr : nameEn;
-  String defaultAddress(bool isArabic) =>
-      isArabic ? defaultAddressAr : defaultAddressEn;
-
-  static const List<YemeniCityOption> presets = <YemeniCityOption>[
-    YemeniCityOption(
-      id: 'sanaa',
-      nameAr: 'صنعاء',
-      nameEn: 'Sana\'a',
-      coordinates: LatLng(15.3694, 44.1910),
-      defaultAddressAr: 'المنطقة الصناعية - شارع تعز، صنعاء',
-      defaultAddressEn: 'Industrial Zone - Taiz St, Sana\'a',
-    ),
-    YemeniCityOption(
-      id: 'aden',
-      nameAr: 'عدن',
-      nameEn: 'Aden',
-      coordinates: LatLng(12.7855, 45.0187),
-      defaultAddressAr: 'منطقة كالتكس اللوجستية - المنصورة، عدن',
-      defaultAddressEn: 'Caltex Logistics Area - Al Mansoura, Aden',
-    ),
-    YemeniCityOption(
-      id: 'hudaydah',
-      nameAr: 'الحديدة',
-      nameEn: 'Al Hudaydah',
-      coordinates: LatLng(14.7979, 42.9540),
-      defaultAddressAr: 'ميناء الحديدة - البوابة الشرقية',
-      defaultAddressEn: 'Al Hudaydah Port - East Gate',
-    ),
-    YemeniCityOption(
-      id: 'taiz',
-      nameAr: 'تعز',
-      nameEn: 'Taiz',
-      coordinates: LatLng(13.5795, 44.0209),
-      defaultAddressAr: 'الحوبان - المنطقة التجارية، تعز',
-      defaultAddressEn: 'Al Hawban Commercial Area, Taiz',
-    ),
-    YemeniCityOption(
-      id: 'mukalla',
-      nameAr: 'المكلا',
-      nameEn: 'Al Mukalla',
-      coordinates: LatLng(14.5425, 49.1242),
-      defaultAddressAr: 'منطقة فوة الصناعية، المكلا',
-      defaultAddressEn: 'Fuwa Industrial Area, Al Mukalla',
-    ),
-    YemeniCityOption(
-      id: 'ibb',
-      nameAr: 'إب',
-      nameEn: 'Ibb',
-      coordinates: LatLng(13.9667, 44.1833),
-      defaultAddressAr: 'الخط الدائري الجنوبي، إب',
-      defaultAddressEn: 'South Ring Road, Ibb',
-    ),
-  ];
-
-  static YemeniCityOption? byId(String? id) {
-    if (id == null) return null;
-    for (final city in presets) {
-      if (city.id == id) return city;
-    }
-    return null;
+  /// Great-circle Haversine distance in kilometers.
+  static double haversineKm(GeoPoint a, GeoPoint b) {
+    const earthRadiusKm = 6371.0;
+    final dLat = _toRadians(b.latitude - a.latitude);
+    final dLon = _toRadians(b.longitude - a.longitude);
+    final lat1 = _toRadians(a.latitude);
+    final lat2 = _toRadians(b.latitude);
+    final sinLat = math.sin(dLat / 2);
+    final sinLon = math.sin(dLon / 2);
+    final h = sinLat * sinLat + math.cos(lat1) * math.cos(lat2) * sinLon * sinLon;
+    return earthRadiusKm * 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h));
   }
+
+  static double _toRadians(double degrees) => degrees * math.pi / 180.0;
 }
 
-/// Location stop details stored inside a shipment draft.
+/// Synced active country stored in `ShipperLocalDb` with localized admin-level labels.
+class CatalogCountry {
+  const CatalogCountry({
+    required this.countryId,
+    required this.isoAlpha2,
+    required this.isoAlpha3,
+    required this.dialCode,
+    required this.nameAr,
+    required this.nameEn,
+    required this.sortOrder,
+    this.primaryRegionLabelAr = 'المنطقة الإدارية',
+    this.primaryRegionLabelEn = 'Administrative Region',
+    this.secondaryRegionLabelAr,
+    this.secondaryRegionLabelEn,
+  });
+
+  final String countryId;
+  final String isoAlpha2;
+  final String isoAlpha3;
+  final String dialCode;
+  final String nameAr;
+  final String nameEn;
+  final int sortOrder;
+  final String primaryRegionLabelAr;
+  final String primaryRegionLabelEn;
+  final String? secondaryRegionLabelAr;
+  final String? secondaryRegionLabelEn;
+
+  String label(bool isArabic) => isArabic ? nameAr : nameEn;
+  String primaryRegionLabel(bool isArabic) =>
+      isArabic ? primaryRegionLabelAr : primaryRegionLabelEn;
+  String? secondaryRegionLabel(bool isArabic) =>
+      isArabic ? secondaryRegionLabelAr : secondaryRegionLabelEn;
+
+  factory CatalogCountry.fromSqlRow(Map<String, Object?> row) => CatalogCountry(
+        countryId: row['country_id'] as String? ?? '',
+        isoAlpha2: row['iso_alpha2'] as String? ?? '',
+        isoAlpha3: row['iso_alpha3'] as String? ?? '',
+        dialCode: row['dial_code'] as String? ?? '',
+        nameAr: row['name_ar'] as String? ?? '',
+        nameEn: row['name_en'] as String? ?? '',
+        sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
+        primaryRegionLabelAr:
+            row['primary_region_label_ar'] as String? ?? 'المنطقة الإدارية',
+        primaryRegionLabelEn:
+            row['primary_region_label_en'] as String? ?? 'Administrative Region',
+        secondaryRegionLabelAr: row['secondary_region_label_ar'] as String?,
+        secondaryRegionLabelEn: row['secondary_region_label_en'] as String?,
+      );
+
+  static const CatalogCountry baselineYemen = CatalogCountry(
+    countryId: '10000000-0000-0000-0000-000000000001',
+    isoAlpha2: 'YE',
+    isoAlpha3: 'YEM',
+    dialCode: '+967',
+    nameAr: 'اليمن',
+    nameEn: 'Yemen',
+    sortOrder: 1,
+    primaryRegionLabelAr: 'المحافظة',
+    primaryRegionLabelEn: 'Governorate',
+    secondaryRegionLabelAr: 'المديرية',
+    secondaryRegionLabelEn: 'Directorate',
+  );
+}
+
+/// Synced administrative region/governorate or level-2 sub-region stored in `ShipperLocalDb`.
+class CatalogRegion {
+  const CatalogRegion({
+    required this.regionId,
+    required this.countryId,
+    required this.nameAr,
+    required this.nameEn,
+    required this.normalizedSearchText,
+    required this.sortOrder,
+    this.parentRegionId,
+    this.adminLevel = 1,
+  });
+
+  final String regionId;
+  final String countryId;
+  final String nameAr;
+  final String nameEn;
+  final String normalizedSearchText;
+  final int sortOrder;
+  final String? parentRegionId;
+  final int adminLevel;
+
+  bool get isLevel1 => adminLevel == 1;
+  bool get isLevel2 => adminLevel == 2;
+  String label(bool isArabic) => isArabic ? nameAr : nameEn;
+
+  factory CatalogRegion.fromSqlRow(Map<String, Object?> row) => CatalogRegion(
+        regionId: row['region_id'] as String? ?? '',
+        countryId: row['country_id'] as String? ?? '',
+        nameAr: row['name_ar'] as String? ?? '',
+        nameEn: row['name_en'] as String? ?? '',
+        normalizedSearchText: row['normalized_search_text'] as String? ?? '',
+        sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
+        parentRegionId: row['parent_region_id'] as String?,
+        adminLevel: (row['admin_level'] as num?)?.toInt() ?? 1,
+      );
+}
+
+/// Synced city or town/village stored in `ShipperLocalDb` with GIS coordinates.
+class CatalogCity {
+  const CatalogCity({
+    required this.cityId,
+    required this.regionId,
+    required this.nameAr,
+    required this.nameEn,
+    required this.normalizedSearchText,
+    required this.centerLatitude,
+    required this.centerLongitude,
+    required this.geofenceRadiusKm,
+    required this.isOtherOption,
+    required this.sortOrder,
+    this.settlementKind = 'City',
+  });
+
+  final String cityId;
+  final String regionId;
+  final String nameAr;
+  final String nameEn;
+  final String normalizedSearchText;
+  final double centerLatitude;
+  final double centerLongitude;
+  final double geofenceRadiusKm;
+  final bool isOtherOption;
+  final int sortOrder;
+  final String settlementKind;
+
+  GeoPoint get geoPoint => GeoPoint(centerLatitude, centerLongitude);
+
+  String label(bool isArabic) => isArabic ? nameAr : nameEn;
+
+  String defaultAddress(bool isArabic) => label(isArabic);
+
+  factory CatalogCity.fromSqlRow(Map<String, Object?> row) => CatalogCity(
+        cityId: row['city_id'] as String? ?? '',
+        regionId: row['region_id'] as String? ?? '',
+        nameAr: row['name_ar'] as String? ?? '',
+        nameEn: row['name_en'] as String? ?? '',
+        normalizedSearchText: row['normalized_search_text'] as String? ?? '',
+        centerLatitude: (row['center_latitude'] as num?)?.toDouble() ?? 15.369445,
+        centerLongitude: (row['center_longitude'] as num?)?.toDouble() ?? 44.191006,
+        geofenceRadiusKm: (row['geofence_radius_km'] as num?)?.toDouble() ?? 20.0,
+        isOtherOption: ((row['is_other_option'] as num?)?.toInt() ?? 0) == 1,
+        sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
+        settlementKind: row['settlement_kind'] as String? ?? 'City',
+      );
+
+  /// Fallback baseline city objects aligned with `hamoola_db_test` UUIDs for offline initial draft seeding.
+  static const CatalogCity baselineSanaa = CatalogCity(
+    cityId: '30000000-0000-0000-0000-000000000001',
+    regionId: '20000000-0000-0000-0000-000000000001',
+    nameAr: 'صنعاء',
+    nameEn: 'Sana\'a',
+    normalizedSearchText: 'صنعاء sanaa sana\'a',
+    centerLatitude: 15.369445,
+    centerLongitude: 44.191006,
+    geofenceRadiusKm: 20.0,
+    isOtherOption: false,
+    sortOrder: 1,
+  );
+
+  static const CatalogCity baselineAden = CatalogCity(
+    cityId: '30000000-0000-0000-0000-000000000002',
+    regionId: '20000000-0000-0000-0000-000000000002',
+    nameAr: 'عدن',
+    nameEn: 'Aden',
+    normalizedSearchText: 'عدن aden',
+    centerLatitude: 12.785497,
+    centerLongitude: 45.018654,
+    geofenceRadiusKm: 18.0,
+    isOtherOption: false,
+    sortOrder: 1,
+  );
+
+  static const CatalogCity baselineMukalla = CatalogCity(
+    cityId: '30000000-0000-0000-0000-000000000003',
+    regionId: '20000000-0000-0000-0000-000000000003',
+    nameAr: 'المكلا',
+    nameEn: 'Mukalla',
+    normalizedSearchText: 'المكلا mukalla',
+    centerLatitude: 14.542480,
+    centerLongitude: 49.124241,
+    geofenceRadiusKm: 20.0,
+    isOtherOption: false,
+    sortOrder: 1,
+  );
+
+  static const CatalogCity baselineTaiz = CatalogCity(
+    cityId: '30000000-0000-0000-0000-000000000004',
+    regionId: '20000000-0000-0000-0000-000000000004',
+    nameAr: 'تعز',
+    nameEn: 'Taiz',
+    normalizedSearchText: 'تعز taiz',
+    centerLatitude: 13.579520,
+    centerLongitude: 44.020910,
+    geofenceRadiusKm: 15.0,
+    isOtherOption: false,
+    sortOrder: 1,
+  );
+}
+
+/// Synced sub-city neighborhood or sector stored in `ShipperLocalDb` with optional GIS override.
+class CatalogDistrict {
+  const CatalogDistrict({
+    required this.districtId,
+    required this.cityId,
+    required this.nameAr,
+    required this.nameEn,
+    required this.normalizedSearchText,
+    required this.isOtherOption,
+    required this.sortOrder,
+    this.centerLatitude,
+    this.centerLongitude,
+    this.geofenceRadiusKm,
+    this.localUnitKind = 'Neighborhood',
+  });
+
+  final String districtId;
+  final String cityId;
+  final String nameAr;
+  final String nameEn;
+  final String normalizedSearchText;
+  final double? centerLatitude;
+  final double? centerLongitude;
+  final double? geofenceRadiusKm;
+  final bool isOtherOption;
+  final int sortOrder;
+  final String localUnitKind;
+
+  String label(bool isArabic) => isArabic ? nameAr : nameEn;
+
+  factory CatalogDistrict.fromSqlRow(Map<String, Object?> row) => CatalogDistrict(
+        districtId: row['district_id'] as String? ?? '',
+        cityId: row['city_id'] as String? ?? '',
+        nameAr: row['name_ar'] as String? ?? '',
+        nameEn: row['name_en'] as String? ?? '',
+        normalizedSearchText: row['normalized_search_text'] as String? ?? '',
+        centerLatitude: (row['center_latitude'] as num?)?.toDouble(),
+        centerLongitude: (row['center_longitude'] as num?)?.toDouble(),
+        geofenceRadiusKm: (row['geofence_radius_km'] as num?)?.toDouble(),
+        isOtherOption: ((row['is_other_option'] as num?)?.toInt() ?? 0) == 1,
+        sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
+        localUnitKind: row['local_unit_kind'] as String? ?? 'Neighborhood',
+      );
+}
+
+/// Synced major Logistics Hub (`Port`, `BorderCrossing`, `IndustrialZone`) in `ShipperLocalDb`.
+class CatalogLogisticsHub {
+  const CatalogLogisticsHub({
+    required this.hubId,
+    required this.regionId,
+    required this.hubKind,
+    required this.nameAr,
+    required this.nameEn,
+    required this.normalizedSearchText,
+    required this.centerLatitude,
+    required this.centerLongitude,
+    required this.geofenceRadiusKm,
+    required this.sortOrder,
+    this.cityId,
+  });
+
+  final String hubId;
+  final String regionId;
+  final String? cityId;
+  final String hubKind;
+  final String nameAr;
+  final String nameEn;
+  final String normalizedSearchText;
+  final double centerLatitude;
+  final double centerLongitude;
+  final double geofenceRadiusKm;
+  final int sortOrder;
+
+  GeoPoint get geoPoint => GeoPoint(centerLatitude, centerLongitude);
+  String label(bool isArabic) => isArabic ? nameAr : nameEn;
+
+  factory CatalogLogisticsHub.fromSqlRow(Map<String, Object?> row) =>
+      CatalogLogisticsHub(
+        hubId: row['hub_id'] as String? ?? '',
+        regionId: row['region_id'] as String? ?? '',
+        cityId: row['city_id'] as String?,
+        hubKind: row['hub_kind'] as String? ?? 'Port',
+        nameAr: row['name_ar'] as String? ?? '',
+        nameEn: row['name_en'] as String? ?? '',
+        normalizedSearchText: row['normalized_search_text'] as String? ?? '',
+        centerLatitude: (row['center_latitude'] as num?)?.toDouble() ?? 12.7885,
+        centerLongitude: (row['center_longitude'] as num?)?.toDouble() ?? 44.9917,
+        geofenceRadiusKm: (row['geofence_radius_km'] as num?)?.toDouble() ?? 8.0,
+        sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Full local snapshot of active & verified geography catalogs for hierarchical selection.
+class GeographyCatalogSnapshot {
+  const GeographyCatalogSnapshot({
+    this.countries = const <CatalogCountry>[],
+    this.regions = const <CatalogRegion>[],
+    this.cities = const <CatalogCity>[],
+    this.districts = const <CatalogDistrict>[],
+    this.logisticsHubs = const <CatalogLogisticsHub>[],
+  });
+
+  final List<CatalogCountry> countries;
+  final List<CatalogRegion> regions;
+  final List<CatalogCity> cities;
+  final List<CatalogDistrict> districts;
+  final List<CatalogLogisticsHub> logisticsHubs;
+
+  static const GeographyCatalogSnapshot baselineFallback = GeographyCatalogSnapshot(
+    countries: <CatalogCountry>[CatalogCountry.baselineYemen],
+    regions: <CatalogRegion>[
+      CatalogRegion(
+        regionId: '20000000-0000-0000-0000-000000000001',
+        countryId: '10000000-0000-0000-0000-000000000001',
+        nameAr: 'أمانة العاصمة',
+        nameEn: 'Amanat Al Asimah',
+        normalizedSearchText: 'امانه العاصمه amanat al asimah',
+        sortOrder: 1,
+      ),
+      CatalogRegion(
+        regionId: '20000000-0000-0000-0000-000000000002',
+        countryId: '10000000-0000-0000-0000-000000000001',
+        nameAr: 'عدن',
+        nameEn: 'Aden',
+        normalizedSearchText: 'عدن aden',
+        sortOrder: 2,
+      ),
+      CatalogRegion(
+        regionId: '20000000-0000-0000-0000-000000000003',
+        countryId: '10000000-0000-0000-0000-000000000001',
+        nameAr: 'حضرموت',
+        nameEn: 'Hadramaut',
+        normalizedSearchText: 'حضرموت hadramaut',
+        sortOrder: 3,
+      ),
+      CatalogRegion(
+        regionId: '20000000-0000-0000-0000-000000000004',
+        countryId: '10000000-0000-0000-0000-000000000001',
+        nameAr: 'تعز',
+        nameEn: 'Taiz',
+        normalizedSearchText: 'تعز taiz',
+        sortOrder: 4,
+      ),
+    ],
+    cities: <CatalogCity>[
+      CatalogCity.baselineSanaa,
+      CatalogCity.baselineAden,
+      CatalogCity.baselineMukalla,
+      CatalogCity.baselineTaiz,
+    ],
+  );
+}
+
+/// Location stop details stored inside a shipment draft (supports City/District and Logistics Hub).
 class LocationStopDraft {
   const LocationStopDraft({
     required this.cityId,
@@ -309,6 +608,17 @@ class LocationStopDraft {
     required this.contactPhone,
     required this.latitude,
     required this.longitude,
+    this.countryId,
+    this.regionId,
+    this.districtId,
+    this.districtNameAr,
+    this.districtNameEn,
+    this.logisticsHubId,
+    this.hubKind,
+    this.hubNameAr,
+    this.hubNameEn,
+    this.customCityName,
+    this.customDistrictName,
   });
 
   final String cityId;
@@ -319,13 +629,40 @@ class LocationStopDraft {
   final String contactPhone;
   final double latitude;
   final double longitude;
+  final String? countryId;
+  final String? regionId;
+  final String? districtId;
+  final String? districtNameAr;
+  final String? districtNameEn;
+  final String? logisticsHubId;
+  final String? hubKind;
+  final String? hubNameAr;
+  final String? hubNameEn;
+  final String? customCityName;
+  final String? customDistrictName;
 
-  LatLng get latLng => LatLng(latitude, longitude);
+  GeoPoint get geoPoint => GeoPoint(latitude, longitude);
+  bool get isLogisticsHub =>
+      logisticsHubId != null && logisticsHubId!.trim().isNotEmpty;
 
-  String cityName(bool isArabic) => isArabic ? cityNameAr : cityNameEn;
+  String cityName(bool isArabic) {
+    if (isLogisticsHub) {
+      final hubLabel = isArabic ? (hubNameAr ?? '') : (hubNameEn ?? '');
+      if (hubLabel.trim().isNotEmpty) return hubLabel;
+    }
+    final customCity = customCityName?.trim() ?? '';
+    if (customCity.isNotEmpty) return customCity;
+    final base = isArabic ? cityNameAr : cityNameEn;
+    final customDist = customDistrictName?.trim() ?? '';
+    if (customDist.isNotEmpty) return '$base - $customDist';
+    final distLabel = isArabic ? (districtNameAr ?? '') : (districtNameEn ?? '');
+    if (distLabel.trim().isNotEmpty) return '$base - $distLabel';
+    return base;
+  }
 
   bool get isPopulated =>
-      cityNameAr.trim().isNotEmpty && address.trim().isNotEmpty;
+      ((hubNameAr ?? '').trim().isNotEmpty || cityNameAr.trim().isNotEmpty) &&
+      address.trim().isNotEmpty;
 
   LocationStopDraft copyWith({
     String? cityId,
@@ -336,6 +673,21 @@ class LocationStopDraft {
     String? contactPhone,
     double? latitude,
     double? longitude,
+    String? countryId,
+    String? regionId,
+    String? districtId,
+    bool clearDistrict = false,
+    String? districtNameAr,
+    String? districtNameEn,
+    String? logisticsHubId,
+    bool clearLogisticsHub = false,
+    String? hubKind,
+    String? hubNameAr,
+    String? hubNameEn,
+    String? customCityName,
+    bool clearCustomCity = false,
+    String? customDistrictName,
+    bool clearCustomDistrict = false,
   }) {
     return LocationStopDraft(
       cityId: cityId ?? this.cityId,
@@ -346,6 +698,23 @@ class LocationStopDraft {
       contactPhone: contactPhone ?? this.contactPhone,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      countryId: countryId ?? this.countryId,
+      regionId: regionId ?? this.regionId,
+      districtId: clearDistrict ? null : (districtId ?? this.districtId),
+      districtNameAr:
+          clearDistrict ? null : (districtNameAr ?? this.districtNameAr),
+      districtNameEn:
+          clearDistrict ? null : (districtNameEn ?? this.districtNameEn),
+      logisticsHubId:
+          clearLogisticsHub ? null : (logisticsHubId ?? this.logisticsHubId),
+      hubKind: clearLogisticsHub ? null : (hubKind ?? this.hubKind),
+      hubNameAr: clearLogisticsHub ? null : (hubNameAr ?? this.hubNameAr),
+      hubNameEn: clearLogisticsHub ? null : (hubNameEn ?? this.hubNameEn),
+      customCityName:
+          clearCustomCity ? null : (customCityName ?? this.customCityName),
+      customDistrictName: clearCustomDistrict
+          ? null
+          : (customDistrictName ?? this.customDistrictName),
     );
   }
 
@@ -358,6 +727,18 @@ class LocationStopDraft {
         'contactPhone': contactPhone,
         'latitude': latitude,
         'longitude': longitude,
+        if (countryId != null) 'countryId': countryId,
+        if (regionId != null) 'regionId': regionId,
+        if (districtId != null) 'districtId': districtId,
+        if (districtNameAr != null) 'districtNameAr': districtNameAr,
+        if (districtNameEn != null) 'districtNameEn': districtNameEn,
+        if (logisticsHubId != null) 'logisticsHubId': logisticsHubId,
+        if (hubKind != null) 'hubKind': hubKind,
+        if (hubNameAr != null) 'hubNameAr': hubNameAr,
+        if (hubNameEn != null) 'hubNameEn': hubNameEn,
+        if (customCityName != null) 'customCityName': customCityName,
+        if (customDistrictName != null)
+          'customDistrictName': customDistrictName,
       };
 
   factory LocationStopDraft.fromJson(Map<String, dynamic> json) {
@@ -368,8 +749,19 @@ class LocationStopDraft {
       address: json['address'] as String? ?? '',
       contactName: json['contactName'] as String? ?? '',
       contactPhone: json['contactPhone'] as String? ?? '',
-      latitude: (json['latitude'] as num?)?.toDouble() ?? 15.3694,
-      longitude: (json['longitude'] as num?)?.toDouble() ?? 44.1910,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 15.369445,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 44.191006,
+      countryId: json['countryId'] as String?,
+      regionId: json['regionId'] as String?,
+      districtId: json['districtId'] as String?,
+      districtNameAr: json['districtNameAr'] as String?,
+      districtNameEn: json['districtNameEn'] as String?,
+      logisticsHubId: json['logisticsHubId'] as String?,
+      hubKind: json['hubKind'] as String?,
+      hubNameAr: json['hubNameAr'] as String?,
+      hubNameEn: json['hubNameEn'] as String?,
+      customCityName: json['customCityName'] as String?,
+      customDistrictName: json['customDistrictName'] as String?,
     );
   }
 }
@@ -605,13 +997,7 @@ class ShipmentDraft {
     final origin = originStop;
     final dest = destinationStop;
     if (origin == null || dest == null) return 0;
-    const distance = Distance();
-    final meters = distance.as(
-      LengthUnit.Meter,
-      origin.latLng,
-      dest.latLng,
-    );
-    return (meters / 1000).round();
+    return GeoPoint.haversineKm(origin.geoPoint, dest.geoPoint).round();
   }
 
   ShipmentDraft copyWith({

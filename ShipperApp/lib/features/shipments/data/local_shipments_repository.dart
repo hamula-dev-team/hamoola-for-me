@@ -1137,11 +1137,23 @@ class LocalShipmentsRepository implements ShipmentsRepository {
 
   Map<String, dynamic> _stopToJson(LocationStopDraft stop) {
     return <String, dynamic>{
+      if (stop.countryId != null) 'countryId': stop.countryId,
+      if (stop.regionId != null) 'regionId': stop.regionId,
       'cityId': stop.cityId,
       'cityNameCache': <String, String>{
         'ar': stop.cityNameAr,
         'en': stop.cityNameEn,
       },
+      if (stop.districtId != null) 'districtId': stop.districtId,
+      if (stop.districtNameAr != null) 'districtNameAr': stop.districtNameAr,
+      if (stop.districtNameEn != null) 'districtNameEn': stop.districtNameEn,
+      if (stop.logisticsHubId != null) 'logisticsHubId': stop.logisticsHubId,
+      if (stop.hubKind != null) 'hubKind': stop.hubKind,
+      if (stop.hubNameAr != null) 'hubNameAr': stop.hubNameAr,
+      if (stop.hubNameEn != null) 'hubNameEn': stop.hubNameEn,
+      if (stop.customCityName != null) 'customCityName': stop.customCityName,
+      if (stop.customDistrictName != null)
+        'customDistrictName': stop.customDistrictName,
       'latitude': stop.latitude,
       'longitude': stop.longitude,
       'addressLine': stop.address,
@@ -1155,14 +1167,25 @@ class LocalShipmentsRepository implements ShipmentsRepository {
     if (raw is! Map<String, dynamic>) return null;
     final cache = raw['cityNameCache'] as Map<String, dynamic>?;
     return LocationStopDraft(
-      cityId: raw['cityId'] as String? ?? 'sanaa',
+      countryId: raw['countryId'] as String?,
+      regionId: raw['regionId'] as String?,
+      cityId: raw['cityId'] as String? ?? '',
       cityNameAr: cache?['ar'] as String? ?? '',
       cityNameEn: cache?['en'] as String? ?? '',
+      districtId: raw['districtId'] as String?,
+      districtNameAr: raw['districtNameAr'] as String?,
+      districtNameEn: raw['districtNameEn'] as String?,
+      logisticsHubId: raw['logisticsHubId'] as String?,
+      hubKind: raw['hubKind'] as String?,
+      hubNameAr: raw['hubNameAr'] as String?,
+      hubNameEn: raw['hubNameEn'] as String?,
+      customCityName: raw['customCityName'] as String?,
+      customDistrictName: raw['customDistrictName'] as String?,
       address: raw['addressLine'] as String? ?? '',
       contactName: raw['contactName'] as String? ?? '',
       contactPhone: raw['contactPhone'] as String? ?? '',
-      latitude: (raw['latitude'] as num?)?.toDouble() ?? 15.3694,
-      longitude: (raw['longitude'] as num?)?.toDouble() ?? 44.1910,
+      latitude: (raw['latitude'] as num?)?.toDouble() ?? 15.369445,
+      longitude: (raw['longitude'] as num?)?.toDouble() ?? 44.191006,
     );
   }
 
@@ -1315,10 +1338,10 @@ class LocalShipmentsRepository implements ShipmentsRepository {
 
   Future<void> _seedInitialDrafts(Database db) async {
     final now = _clock();
-    final sanaa = YemeniCityOption.byId('sanaa')!;
-    final aden = YemeniCityOption.byId('aden')!;
-    final hudaydah = YemeniCityOption.byId('hudaydah')!;
-    final taiz = YemeniCityOption.byId('taiz')!;
+    const sanaa = CatalogCity.baselineSanaa;
+    const aden = CatalogCity.baselineAden;
+    const mukalla = CatalogCity.baselineMukalla;
+    const taiz = CatalogCity.baselineTaiz;
 
     final seeds = <(ShipmentDraft draft, bool withAppliedSnapshot, int appliedRev)>[
       (
@@ -1344,24 +1367,26 @@ class LocalShipmentsRepository implements ShipmentsRepository {
           weightUnit: WeightUnit.ton,
           weightPrecisionMode: WeightPrecisionMode.estimated,
           originStop: LocationStopDraft(
-            cityId: sanaa.id,
+            regionId: sanaa.regionId,
+            cityId: sanaa.cityId,
             cityNameAr: sanaa.nameAr,
             cityNameEn: sanaa.nameEn,
-            address: sanaa.defaultAddressAr,
+            address: sanaa.defaultAddress(true),
             contactName: 'خالد المنصور',
             contactPhone: '771234567',
-            latitude: sanaa.coordinates.latitude,
-            longitude: sanaa.coordinates.longitude,
+            latitude: sanaa.centerLatitude,
+            longitude: sanaa.centerLongitude,
           ),
           destinationStop: LocationStopDraft(
-            cityId: aden.id,
+            regionId: aden.regionId,
+            cityId: aden.cityId,
             cityNameAr: aden.nameAr,
             cityNameEn: aden.nameEn,
-            address: aden.defaultAddressAr,
+            address: aden.defaultAddress(true),
             contactName: 'سالم باوزير',
             contactPhone: '733456789',
-            latitude: aden.coordinates.latitude,
-            longitude: aden.coordinates.longitude,
+            latitude: aden.centerLatitude,
+            longitude: aden.centerLongitude,
           ),
           truckType: TruckTypeOption.tractorTrailer,
           trailerOrBodyType: TrailerOrBodyOption.flatbed136,
@@ -1382,14 +1407,15 @@ class LocalShipmentsRepository implements ShipmentsRepository {
           weightInput: '4.2',
           weightUnit: WeightUnit.ton,
           originStop: LocationStopDraft(
-            cityId: aden.id,
+            regionId: aden.regionId,
+            cityId: aden.cityId,
             cityNameAr: aden.nameAr,
             cityNameEn: aden.nameEn,
-            address: aden.defaultAddressAr,
+            address: aden.defaultAddress(true),
             contactName: 'طارق العولقي',
             contactPhone: '774561234',
-            latitude: aden.coordinates.latitude,
-            longitude: aden.coordinates.longitude,
+            latitude: aden.centerLatitude,
+            longitude: aden.centerLongitude,
           ),
           destinationStop: null,
         ),
@@ -1430,24 +1456,26 @@ class LocalShipmentsRepository implements ShipmentsRepository {
           weightUnit: WeightUnit.ton,
           weightPrecisionMode: WeightPrecisionMode.estimated,
           originStop: LocationStopDraft(
-            cityId: hudaydah.id,
-            cityNameAr: hudaydah.nameAr,
-            cityNameEn: hudaydah.nameEn,
-            address: hudaydah.defaultAddressAr,
+            regionId: mukalla.regionId,
+            cityId: mukalla.cityId,
+            cityNameAr: mukalla.nameAr,
+            cityNameEn: mukalla.nameEn,
+            address: mukalla.defaultAddress(true),
             contactName: 'علي الشرعبي',
             contactPhone: '770112233',
-            latitude: hudaydah.coordinates.latitude,
-            longitude: hudaydah.coordinates.longitude,
+            latitude: mukalla.centerLatitude,
+            longitude: mukalla.centerLongitude,
           ),
           destinationStop: LocationStopDraft(
-            cityId: sanaa.id,
+            regionId: sanaa.regionId,
+            cityId: sanaa.cityId,
             cityNameAr: sanaa.nameAr,
             cityNameEn: sanaa.nameEn,
-            address: sanaa.defaultAddressAr,
+            address: sanaa.defaultAddress(true),
             contactName: 'ياسر الحميري',
             contactPhone: '778899001',
-            latitude: sanaa.coordinates.latitude,
-            longitude: sanaa.coordinates.longitude,
+            latitude: sanaa.centerLatitude,
+            longitude: sanaa.centerLongitude,
           ),
           truckType: TruckTypeOption.tractorTrailer,
           trailerOrBodyType: TrailerOrBodyOption.flatbed136,
@@ -1483,24 +1511,26 @@ class LocalShipmentsRepository implements ShipmentsRepository {
           weightInput: '24.0',
           weightUnit: WeightUnit.ton,
           originStop: LocationStopDraft(
-            cityId: taiz.id,
+            regionId: taiz.regionId,
+            cityId: taiz.cityId,
             cityNameAr: taiz.nameAr,
             cityNameEn: taiz.nameEn,
-            address: taiz.defaultAddressAr,
+            address: taiz.defaultAddress(true),
             contactName: 'فهد الشميري',
             contactPhone: '734455667',
-            latitude: taiz.coordinates.latitude,
-            longitude: taiz.coordinates.longitude,
+            latitude: taiz.centerLatitude,
+            longitude: taiz.centerLongitude,
           ),
           destinationStop: LocationStopDraft(
-            cityId: aden.id,
+            regionId: aden.regionId,
+            cityId: aden.cityId,
             cityNameAr: aden.nameAr,
             cityNameEn: aden.nameEn,
-            address: aden.defaultAddressAr,
+            address: aden.defaultAddress(true),
             contactName: 'نبيل الصبيحي',
             contactPhone: '775566778',
-            latitude: aden.coordinates.latitude,
-            longitude: aden.coordinates.longitude,
+            latitude: aden.centerLatitude,
+            longitude: aden.centerLongitude,
           ),
         ),
         true,

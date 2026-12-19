@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/storage/database/shipper_local_db.dart';
+import 'package:shipper_app/features/shipments/data/device_location_service.dart';
+import 'package:shipper_app/features/shipments/data/geography_sync_repository.dart';
+import 'package:shipper_app/features/shipments/data/local_shipments_repository.dart';
 import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
 import 'package:shipper_app/features/shipments/domain/shipments_repository.dart';
 
@@ -41,7 +44,16 @@ class CreateShipmentController extends ChangeNotifier {
   CreateShipmentController({
     required this.repository,
     this.initialDraftId,
-  }) {
+    GeographySyncRepository? geographyRepository,
+    DeviceLocationService? deviceLocationService,
+  })  : _geographyRepository = geographyRepository ??
+            GeographySyncRepository(
+              localDb: repository is LocalShipmentsRepository
+                  ? repository.localDb
+                  : null,
+            ),
+        _deviceLocationService =
+            deviceLocationService ?? const DeviceLocationService() {
     descriptionFocusNode.addListener(_onDescriptionFocus);
     weightFocusNode.addListener(_onWeightFocus);
     customVehicleFocusNode.addListener(_onCustomVehicleFocus);
@@ -54,6 +66,8 @@ class CreateShipmentController extends ChangeNotifier {
 
   final ShipmentsRepository repository;
   final String? initialDraftId;
+  final GeographySyncRepository _geographyRepository;
+  final DeviceLocationService _deviceLocationService;
 
   final TextEditingController descriptionController = TextEditingController();
   final TextEditingController weightController = TextEditingController();
@@ -78,6 +92,7 @@ class CreateShipmentController extends ChangeNotifier {
   CreateShipmentValidationField? _activeErrorField;
   CreateShipmentErrorKey? _activeErrorKey;
   CargoCategory? _disabledCategorySnapshot;
+  GeographyCatalogSnapshot _catalog = GeographyCatalogSnapshot.baselineFallback;
   Timer? _autoSaveDebounce;
 
   bool get isInitialized => _initialized;
@@ -107,9 +122,20 @@ class CreateShipmentController extends ChangeNotifier {
       loaded = await repository.findDraftById(initialDraftId!);
     }
 
+    try {
+      final cached = await _geographyRepository.loadCachedCatalog();
+      if (cached.cities.isNotEmpty) {
+        _catalog = cached;
+      }
+    } catch (_) {
+      // Keep baseline fallback catalog cleanly if local cache initialization is bypassed in tests.
+    }
+
     final now = DateTime.now();
-    final sanaa = YemeniCityOption.byId('sanaa')!;
-    final aden = YemeniCityOption.byId('aden')!;
+    final sanaa = _findCityById(CatalogCity.baselineSanaa.cityId) ??
+        CatalogCity.baselineSanaa;
+    final aden = _findCityById(CatalogCity.baselineAden.cityId) ??
+        CatalogCity.baselineAden;
 
     _draft = loaded ??
         ShipmentDraft(
@@ -125,24 +151,26 @@ class CreateShipmentController extends ChangeNotifier {
           weightUnit: WeightUnit.ton,
           weightPrecisionMode: WeightPrecisionMode.estimated,
           originStop: LocationStopDraft(
-            cityId: sanaa.id,
+            regionId: sanaa.regionId,
+            cityId: sanaa.cityId,
             cityNameAr: sanaa.nameAr,
             cityNameEn: sanaa.nameEn,
-            address: sanaa.defaultAddressAr,
+            address: sanaa.defaultAddress(true),
             contactName: '',
             contactPhone: '',
-            latitude: sanaa.coordinates.latitude,
-            longitude: sanaa.coordinates.longitude,
+            latitude: sanaa.centerLatitude,
+            longitude: sanaa.centerLongitude,
           ),
           destinationStop: LocationStopDraft(
-            cityId: aden.id,
+            regionId: aden.regionId,
+            cityId: aden.cityId,
             cityNameAr: aden.nameAr,
             cityNameEn: aden.nameEn,
-            address: aden.defaultAddressAr,
+            address: aden.defaultAddress(true),
             contactName: '',
             contactPhone: '',
-            latitude: aden.coordinates.latitude,
-            longitude: aden.coordinates.longitude,
+            latitude: aden.centerLatitude,
+            longitude: aden.centerLongitude,
           ),
           truckType: TruckTypeOption.tractorTrailer,
           trailerOrBodyType: TrailerOrBodyOption.flatbed136,
@@ -161,6 +189,26 @@ class CreateShipmentController extends ChangeNotifier {
     _initialized = true;
     _isLoadingDraft = false;
     notifyListeners();
+
+    // Non-blocking delta sync from Hamoola.API so local cache stays fresh without delaying screen render.
+    unawaited(_refreshGeographyCatalogInBackground());
+  }
+
+  Future<void> _refreshGeographyCatalogInBackground() async {
+    final updated = await _geographyRepository.syncFromServer();
+    if (!updated) return;
+    final snapshot = await _geographyRepository.loadCachedCatalog();
+    if (snapshot.cities.isNotEmpty) {
+      _catalog = snapshot;
+      notifyListeners();
+    }
+  }
+
+  CatalogCity? _findCityById(String cityId) {
+    for (final city in _catalog.cities) {
+      if (city.cityId == cityId) return city;
+    }
+    return null;
   }
 
   void _syncTextControllersFromDraft() {
@@ -303,30 +351,89 @@ class CreateShipmentController extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<YemeniCityOption> get filteredCities {
+  List<CatalogCountry> get catalogCountries => _catalog.countries;
+  List<CatalogRegion> get catalogRegions => _catalog.regions;
+  List<CatalogCity> get catalogCities => _catalog.cities;
+  List<CatalogDistrict> get catalogDistricts => _catalog.districts;
+  List<CatalogLogisticsHub> get catalogLogisticsHubs => _catalog.logisticsHubs;
+
+  List<CatalogRegion> level1RegionsForCountry(String countryId) {
+    return _catalog.regions
+        .where((r) => r.countryId == countryId && r.adminLevel == 1)
+        .toList();
+  }
+
+  List<CatalogRegion> subRegionsForParent(String parentRegionId) {
+    return _catalog.regions
+        .where((r) => r.adminLevel == 2 && r.parentRegionId == parentRegionId)
+        .toList();
+  }
+
+  bool regionHasSubRegions(String parentRegionId) =>
+      _catalog.regions.any(
+        (r) => r.adminLevel == 2 && r.parentRegionId == parentRegionId,
+      );
+
+  List<CatalogCity> citiesForRegion(String regionId) {
+    return _catalog.cities.where((c) => c.regionId == regionId).toList();
+  }
+
+  List<CatalogLogisticsHub> hubsForRegion(String regionId) {
+    return _catalog.logisticsHubs
+        .where((h) => h.regionId == regionId)
+        .toList();
+  }
+
+  List<CatalogDistrict> districtsForCity(String cityId) {
+    return _catalog.districts.where((d) => d.cityId == cityId).toList();
+  }
+
+  List<CatalogCity> get filteredCities {
+    final standardCities =
+        _catalog.cities.where((c) => !c.isOtherOption).toList();
     final q = _locationSearchQuery.trim().toLowerCase();
-    if (q.isEmpty) return YemeniCityOption.presets;
-    return YemeniCityOption.presets.where((city) {
+    if (q.isEmpty) return standardCities;
+    return standardCities.where((city) {
       return city.nameAr.toLowerCase().contains(q) ||
-          city.nameEn.toLowerCase().contains(q);
+          city.nameEn.toLowerCase().contains(q) ||
+          city.normalizedSearchText.toLowerCase().contains(q);
     }).toList();
   }
 
+  List<CatalogLogisticsHub> get filteredLogisticsHubs {
+    final q = _locationSearchQuery.trim().toLowerCase();
+    if (q.isEmpty) return _catalog.logisticsHubs;
+    return _catalog.logisticsHubs.where((hub) {
+      return hub.nameAr.toLowerCase().contains(q) ||
+          hub.nameEn.toLowerCase().contains(q) ||
+          hub.normalizedSearchText.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  String? _countryIdForRegion(String regionId) {
+    for (final region in _catalog.regions) {
+      if (region.regionId == regionId) return region.countryId;
+    }
+    return null;
+  }
+
   void selectQuickCity({
-    required YemeniCityOption city,
+    required CatalogCity city,
     required bool isArabic,
     required bool asOrigin,
   }) {
     final existing = asOrigin ? _draft.originStop : _draft.destinationStop;
     final stop = LocationStopDraft(
-      cityId: city.id,
+      countryId: _countryIdForRegion(city.regionId),
+      regionId: city.regionId,
+      cityId: city.cityId,
       cityNameAr: city.nameAr,
       cityNameEn: city.nameEn,
       address: city.defaultAddress(isArabic),
       contactName: existing?.contactName ?? '',
       contactPhone: existing?.contactPhone ?? '',
-      latitude: city.coordinates.latitude,
-      longitude: city.coordinates.longitude,
+      latitude: city.centerLatitude,
+      longitude: city.centerLongitude,
     );
 
     if (asOrigin) {
@@ -338,6 +445,99 @@ class CreateShipmentController extends ChangeNotifier {
     }
     _scheduleLocalAutoSave();
     notifyListeners();
+  }
+
+  void selectQuickHub({
+    required CatalogLogisticsHub hub,
+    required bool isArabic,
+    required bool asOrigin,
+  }) {
+    final existing = asOrigin ? _draft.originStop : _draft.destinationStop;
+    final linkedCity =
+        hub.cityId == null ? null : _findCityById(hub.cityId!);
+    final stop = LocationStopDraft(
+      countryId: _countryIdForRegion(hub.regionId),
+      regionId: hub.regionId,
+      cityId: linkedCity?.cityId ?? '',
+      cityNameAr: linkedCity?.nameAr ?? '',
+      cityNameEn: linkedCity?.nameEn ?? '',
+      logisticsHubId: hub.hubId,
+      hubKind: hub.hubKind,
+      hubNameAr: hub.nameAr,
+      hubNameEn: hub.nameEn,
+      address: hub.label(isArabic),
+      contactName: existing?.contactName ?? '',
+      contactPhone: existing?.contactPhone ?? '',
+      latitude: hub.centerLatitude,
+      longitude: hub.centerLongitude,
+    );
+
+    if (asOrigin) {
+      _draft = _draft.copyWith(originStop: stop);
+      clearErrorIfField(CreateShipmentValidationField.originStop);
+    } else {
+      _draft = _draft.copyWith(destinationStop: stop);
+      clearErrorIfField(CreateShipmentValidationField.destinationStop);
+    }
+    _scheduleLocalAutoSave();
+    notifyListeners();
+  }
+
+  /// Resolves real GPS coordinates via [DeviceLocationService] and snaps to nearest city or keeps GPS coords.
+  Future<DeviceLocationOutcome> locateCurrentStop({
+    required bool isArabic,
+    required bool asOrigin,
+  }) async {
+    final outcome = await _deviceLocationService.getCurrentPosition();
+    if (outcome.status == DeviceLocationStatus.granted &&
+        outcome.point != null) {
+      final point = outcome.point!;
+      final nearest = _nearestVerifiedCity(point) ?? CatalogCity.baselineSanaa;
+      final current = asOrigin ? _draft.originStop : _draft.destinationStop;
+      final updated = LocationStopDraft(
+        countryId: _countryIdForRegion(nearest.regionId),
+        regionId: nearest.regionId,
+        cityId: nearest.cityId,
+        cityNameAr: nearest.nameAr,
+        cityNameEn: nearest.nameEn,
+        address: current?.address.trim().isNotEmpty == true
+            ? current!.address
+            : nearest.defaultAddress(isArabic),
+        contactName: current?.contactName ?? '',
+        contactPhone: current?.contactPhone ?? '',
+        latitude: point.latitude,
+        longitude: point.longitude,
+      );
+      if (asOrigin) {
+        updateOriginStop(updated);
+      } else {
+        updateDestinationStop(updated);
+      }
+      return outcome;
+    }
+
+    // Fallback gracefully to nearest/Sana'a baseline if permission/GPS unavailable on emulator/test
+    final fallbackCity = _catalog.cities.isNotEmpty
+        ? _catalog.cities.first
+        : CatalogCity.baselineSanaa;
+    selectQuickCity(city: fallbackCity, isArabic: isArabic, asOrigin: asOrigin);
+    return outcome;
+  }
+
+  CatalogCity? _nearestVerifiedCity(GeoPoint target) {
+    final candidates =
+        _catalog.cities.where((c) => !c.isOtherOption).toList();
+    if (candidates.isEmpty) return null;
+    CatalogCity best = candidates.first;
+    var bestDist = GeoPoint.haversineKm(target, best.geoPoint);
+    for (final c in candidates.skip(1)) {
+      final dist = GeoPoint.haversineKm(target, c.geoPoint);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = c;
+      }
+    }
+    return best;
   }
 
   void updateOriginStop(LocationStopDraft stop) {

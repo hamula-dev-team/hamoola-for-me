@@ -1,4 +1,4 @@
-import 'package:flutter_map/flutter_map.dart';
+import 'package:shipper_app/features/shipments/presentation/widgets/hamoola_route_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,13 +24,13 @@ class EditDraftScreen extends StatefulWidget {
     required this.sessionController,
     required this.draftId,
     this.repository,
-    this.tileProvider,
+    this.mapCanvasBuilder,
   });
 
   final ShipperSessionController sessionController;
   final String draftId;
   final ShipmentsRepository? repository;
-  final TileProvider? tileProvider;
+  final RouteMapCanvasBuilder? mapCanvasBuilder;
 
   @override
   State<EditDraftScreen> createState() => _EditDraftScreenState();
@@ -310,7 +310,8 @@ class _EditDraftScreenState extends State<EditDraftScreen> {
                                       LocationsStepView(
                                         controller: _controller,
                                         fieldKeys: _fieldKeys,
-                                        tileProvider: widget.tileProvider,
+                                        mapCanvasBuilder:
+                                            widget.mapCanvasBuilder,
                                       ),
                                     CreateShipmentStep.operations =>
                                       OperationsStepView(

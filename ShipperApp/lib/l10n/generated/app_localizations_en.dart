@@ -1401,4 +1401,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorCreateShipmentPhotos =>
       'Please attach at least one cargo photo';
+
+  @override
+  String get screenCreateShipmentRegionLabel => 'Governorate / Region';
+
+  @override
+  String get screenCreateShipmentDistrictLabel => 'District / Zone (Optional)';
+
+  @override
+  String get screenCreateShipmentNoDistrictOption => 'No specific district';
+
+  @override
+  String get screenCreateShipmentCustomLocationLabel =>
+      'Custom City / District Name';
+
+  @override
+  String get screenCreateShipmentCustomLocationHint =>
+      'Enter exact town, port, or industrial zone name';
+
+  @override
+  String get screenCreateShipmentCountryLabel => 'Country';
+
+  @override
+  String get screenCreateShipmentLocationKindLabel => 'Location Scope';
+
+  @override
+  String get screenCreateShipmentLocationKindCities => 'Cities & Settlements';
+
+  @override
+  String get screenCreateShipmentLocationKindHubs => 'Major Logistics Hubs';
+
+  @override
+  String get screenCreateShipmentLogisticsHubLabel =>
+      'Logistics Hub (Port / Crossing / Industrial Zone)';
+
+  @override
+  String get screenCreateShipmentHubPortBadge => 'Port';
+
+  @override
+  String get screenCreateShipmentHubBorderBadge => 'Border Crossing';
+
+  @override
+  String get screenCreateShipmentHubIndustrialBadge => 'Industrial Zone';
+
+  @override
+  String get screenCreateShipmentLocateFallbackToast =>
+      'Default city applied because device GPS permission is unavailable';
 }

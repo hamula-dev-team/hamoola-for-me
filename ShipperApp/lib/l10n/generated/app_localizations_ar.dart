@@ -1386,4 +1386,50 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get errorCreateShipmentPhotos =>
       'يرجى إرفاق صورة واحدة على الأقل للبضاعة';
+
+  @override
+  String get screenCreateShipmentRegionLabel => 'المحافظة / المنطقة';
+
+  @override
+  String get screenCreateShipmentDistrictLabel => 'المديرية / الحي (اختياري)';
+
+  @override
+  String get screenCreateShipmentNoDistrictOption => 'بدون تحديد مديرية';
+
+  @override
+  String get screenCreateShipmentCustomLocationLabel =>
+      'اسم المدينة أو المديرية المخصص';
+
+  @override
+  String get screenCreateShipmentCustomLocationHint =>
+      'أدخل اسم المنطقة أو الميناء أو الحي بدقة';
+
+  @override
+  String get screenCreateShipmentCountryLabel => 'الدولة';
+
+  @override
+  String get screenCreateShipmentLocationKindLabel => 'نطاق الموقع';
+
+  @override
+  String get screenCreateShipmentLocationKindCities => 'المدن والقرى';
+
+  @override
+  String get screenCreateShipmentLocationKindHubs => 'المرافق اللوجستية الكبرى';
+
+  @override
+  String get screenCreateShipmentLogisticsHubLabel =>
+      'المرفق اللوجستي (ميناء / منفذ / منطقة صناعية)';
+
+  @override
+  String get screenCreateShipmentHubPortBadge => 'ميناء';
+
+  @override
+  String get screenCreateShipmentHubBorderBadge => 'منفذ حدودي';
+
+  @override
+  String get screenCreateShipmentHubIndustrialBadge => 'منطقة صناعية';
+
+  @override
+  String get screenCreateShipmentLocateFallbackToast =>
+      'تم اختيار الموقع الافتراضي لعدم توفر صلاحية تحديد الموقع';
 }

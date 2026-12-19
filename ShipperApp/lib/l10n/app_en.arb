@@ -1855,5 +1855,61 @@
   "errorCreateShipmentPhotos": "Please attach at least one cargo photo",
   "@errorCreateShipmentPhotos": {
     "description": "Sequential validation error for cargo photos."
+  },
+  "screenCreateShipmentRegionLabel": "Governorate / Region",
+  "@screenCreateShipmentRegionLabel": {
+    "description": "Label for the governorate/region dropdown inside the location stop modal."
+  },
+  "screenCreateShipmentDistrictLabel": "District / Zone (Optional)",
+  "@screenCreateShipmentDistrictLabel": {
+    "description": "Label for the optional sub-city district dropdown inside the location stop modal."
+  },
+  "screenCreateShipmentNoDistrictOption": "No specific district",
+  "@screenCreateShipmentNoDistrictOption": {
+    "description": "Option representing no specific district selection."
+  },
+  "screenCreateShipmentCustomLocationLabel": "Custom City / District Name",
+  "@screenCreateShipmentCustomLocationLabel": {
+    "description": "Input label shown when the user selects Other City or Other District."
+  },
+  "screenCreateShipmentCustomLocationHint": "Enter exact town, port, or industrial zone name",
+  "@screenCreateShipmentCustomLocationHint": {
+    "description": "Hint text for custom location name when Other is selected."
+  },
+  "screenCreateShipmentCountryLabel": "Country",
+  "@screenCreateShipmentCountryLabel": {
+    "description": "Country dropdown label in location stop picker."
+  },
+  "screenCreateShipmentLocationKindLabel": "Location Scope",
+  "@screenCreateShipmentLocationKindLabel": {
+    "description": "Toggle label switching between cities/settlements and logistics hubs."
+  },
+  "screenCreateShipmentLocationKindCities": "Cities & Settlements",
+  "@screenCreateShipmentLocationKindCities": {
+    "description": "Option label for cities and settlements."
+  },
+  "screenCreateShipmentLocationKindHubs": "Major Logistics Hubs",
+  "@screenCreateShipmentLocationKindHubs": {
+    "description": "Option label for major logistics hubs (ports, border crossings, industrial zones)."
+  },
+  "screenCreateShipmentLogisticsHubLabel": "Logistics Hub (Port / Crossing / Industrial Zone)",
+  "@screenCreateShipmentLogisticsHubLabel": {
+    "description": "Dropdown label for selecting a logistics hub."
+  },
+  "screenCreateShipmentHubPortBadge": "Port",
+  "@screenCreateShipmentHubPortBadge": {
+    "description": "Badge label for a seaport/dry port logistics hub."
+  },
+  "screenCreateShipmentHubBorderBadge": "Border Crossing",
+  "@screenCreateShipmentHubBorderBadge": {
+    "description": "Badge label for a border crossing logistics hub."
+  },
+  "screenCreateShipmentHubIndustrialBadge": "Industrial Zone",
+  "@screenCreateShipmentHubIndustrialBadge": {
+    "description": "Badge label for an industrial zone logistics hub."
+  },
+  "screenCreateShipmentLocateFallbackToast": "Default city applied because device GPS permission is unavailable",
+  "@screenCreateShipmentLocateFallbackToast": {
+    "description": "Toast shown when GPS permission is denied or unavailable on locate-me tap."
   }
 }

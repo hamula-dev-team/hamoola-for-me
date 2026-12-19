@@ -140,14 +140,11 @@ void main() {
       findsNothing,
     );
 
-    // 8. Submit with all valid -> confirmation shown
+    // 8. Submit with all valid -> navigates to OTP verification screen
     await tester.ensureVisible(submitBtn);
     await tester.tap(submitBtn);
     await tester.pumpAndSettle();
-    expect(
-      find.text('تم التحقق من جميع البيانات بنجاح وجاهز لإرسال طلب إنشاء الحساب.'),
-      findsOneWidget,
-    );
+    expect(find.text('تأكيد رقم الموبايل'), findsOneWidget);
   });
 
   testWidgets('Country selector sheet updates selected code cleanly',

@@ -2518,6 +2518,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please attach at least one cargo photo'**
   String get errorCreateShipmentPhotos;
+
+  /// Label for the governorate/region dropdown inside the location stop modal.
+  ///
+  /// In en, this message translates to:
+  /// **'Governorate / Region'**
+  String get screenCreateShipmentRegionLabel;
+
+  /// Label for the optional sub-city district dropdown inside the location stop modal.
+  ///
+  /// In en, this message translates to:
+  /// **'District / Zone (Optional)'**
+  String get screenCreateShipmentDistrictLabel;
+
+  /// Option representing no specific district selection.
+  ///
+  /// In en, this message translates to:
+  /// **'No specific district'**
+  String get screenCreateShipmentNoDistrictOption;
+
+  /// Input label shown when the user selects Other City or Other District.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom City / District Name'**
+  String get screenCreateShipmentCustomLocationLabel;
+
+  /// Hint text for custom location name when Other is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter exact town, port, or industrial zone name'**
+  String get screenCreateShipmentCustomLocationHint;
+
+  /// Country dropdown label in location stop picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get screenCreateShipmentCountryLabel;
+
+  /// Toggle label switching between cities/settlements and logistics hubs.
+  ///
+  /// In en, this message translates to:
+  /// **'Location Scope'**
+  String get screenCreateShipmentLocationKindLabel;
+
+  /// Option label for cities and settlements.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities & Settlements'**
+  String get screenCreateShipmentLocationKindCities;
+
+  /// Option label for major logistics hubs (ports, border crossings, industrial zones).
+  ///
+  /// In en, this message translates to:
+  /// **'Major Logistics Hubs'**
+  String get screenCreateShipmentLocationKindHubs;
+
+  /// Dropdown label for selecting a logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Logistics Hub (Port / Crossing / Industrial Zone)'**
+  String get screenCreateShipmentLogisticsHubLabel;
+
+  /// Badge label for a seaport/dry port logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get screenCreateShipmentHubPortBadge;
+
+  /// Badge label for a border crossing logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Border Crossing'**
+  String get screenCreateShipmentHubBorderBadge;
+
+  /// Badge label for an industrial zone logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Industrial Zone'**
+  String get screenCreateShipmentHubIndustrialBadge;
+
+  /// Toast shown when GPS permission is denied or unavailable on locate-me tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Default city applied because device GPS permission is unavailable'**
+  String get screenCreateShipmentLocateFallbackToast;
 }
 
 class _AppLocalizationsDelegate

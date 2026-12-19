@@ -403,5 +403,19 @@
   "errorCreateShipmentCustomVehicle": "يرجى كتابة وصف المركبة المطلوبة",
   "errorCreateShipmentLoadingDate": "يرجى تحديد تاريخ ووقت التحميل",
   "errorCreateShipmentDeliveryDate": "يرجى تحديد آخر موعد للتسليم",
-  "errorCreateShipmentPhotos": "يرجى إرفاق صورة واحدة على الأقل للبضاعة"
+  "errorCreateShipmentPhotos": "يرجى إرفاق صورة واحدة على الأقل للبضاعة",
+  "screenCreateShipmentRegionLabel": "المحافظة / المنطقة",
+  "screenCreateShipmentDistrictLabel": "المديرية / الحي (اختياري)",
+  "screenCreateShipmentNoDistrictOption": "بدون تحديد مديرية",
+  "screenCreateShipmentCustomLocationLabel": "اسم المدينة أو المديرية المخصص",
+  "screenCreateShipmentCustomLocationHint": "أدخل اسم المنطقة أو الميناء أو الحي بدقة",
+  "screenCreateShipmentCountryLabel": "الدولة",
+  "screenCreateShipmentLocationKindLabel": "نطاق الموقع",
+  "screenCreateShipmentLocationKindCities": "المدن والقرى",
+  "screenCreateShipmentLocationKindHubs": "المرافق اللوجستية الكبرى",
+  "screenCreateShipmentLogisticsHubLabel": "المرفق اللوجستي (ميناء / منفذ / منطقة صناعية)",
+  "screenCreateShipmentHubPortBadge": "ميناء",
+  "screenCreateShipmentHubBorderBadge": "منفذ حدودي",
+  "screenCreateShipmentHubIndustrialBadge": "منطقة صناعية",
+  "screenCreateShipmentLocateFallbackToast": "تم اختيار الموقع الافتراضي لعدم توفر صلاحية تحديد الموقع"
 }

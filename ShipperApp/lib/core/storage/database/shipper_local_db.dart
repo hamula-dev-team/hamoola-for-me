@@ -63,7 +63,7 @@ class ShipperLocalDb {
     this._mediaRootPathOverride,
   });
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 3;
   static const String databaseFileName = 'shipper_local.db';
 
   static final ShipperLocalDb instance = ShipperLocalDb();
@@ -237,6 +237,13 @@ class ShipperLocalDb {
         onCreate: (db, version) async {
           await createSchema(db);
         },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await createGeographyCatalogSchema(db);
+          } else if (oldVersion < 3) {
+            await _upgradeGeographyToV3(db);
+          }
+        },
       ),
     );
   }
@@ -358,5 +365,487 @@ class ShipperLocalDb {
         snapshot_state TEXT NOT NULL CHECK (snapshot_state IN ('Captured', 'Applied', 'RetainedForRecovery', 'ResolvedWithoutApply'))
       );
     ''');
+
+    await createGeographyCatalogSchema(db);
+  }
+
+  /// Creates the local offline-first Geography catalog cache tables (`v3`) and seeds baseline rows (`v0` until synced).
+  static Future<void> createGeographyCatalogSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cached_catalog_versions (
+        catalog_key TEXT PRIMARY KEY,
+        current_version INTEGER NOT NULL DEFAULT 0,
+        updated_at_utc TEXT NOT NULL
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cached_countries (
+        country_id TEXT PRIMARY KEY,
+        iso_alpha2 TEXT NOT NULL,
+        iso_alpha3 TEXT NOT NULL,
+        dial_code TEXT NOT NULL,
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        primary_region_label_ar TEXT NOT NULL DEFAULT 'المنطقة الإدارية',
+        primary_region_label_en TEXT NOT NULL DEFAULT 'Administrative Region',
+        secondary_region_label_ar TEXT NULL,
+        secondary_region_label_en TEXT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cached_regions (
+        region_id TEXT PRIMARY KEY,
+        country_id TEXT NOT NULL REFERENCES cached_countries(country_id),
+        parent_region_id TEXT NULL,
+        admin_level INTEGER NOT NULL DEFAULT 1,
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        normalized_search_text TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_cached_regions_country
+      ON cached_regions (country_id, admin_level ASC, sort_order ASC);
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_cached_regions_parent
+      ON cached_regions (parent_region_id, sort_order ASC);
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cached_cities (
+        city_id TEXT PRIMARY KEY,
+        region_id TEXT NOT NULL REFERENCES cached_regions(region_id),
+        settlement_kind TEXT NOT NULL DEFAULT 'City',
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        normalized_search_text TEXT NOT NULL,
+        center_latitude REAL NOT NULL,
+        center_longitude REAL NOT NULL,
+        geofence_radius_km REAL NOT NULL,
+        is_other_option INTEGER NOT NULL DEFAULT 0 CHECK (is_other_option IN (0, 1)),
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_cached_cities_region
+      ON cached_cities (region_id, is_other_option ASC, sort_order ASC);
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cached_districts (
+        district_id TEXT PRIMARY KEY,
+        city_id TEXT NOT NULL REFERENCES cached_cities(city_id),
+        local_unit_kind TEXT NOT NULL DEFAULT 'Neighborhood',
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        normalized_search_text TEXT NOT NULL,
+        center_latitude REAL NULL,
+        center_longitude REAL NULL,
+        geofence_radius_km REAL NULL,
+        is_other_option INTEGER NOT NULL DEFAULT 0 CHECK (is_other_option IN (0, 1)),
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_cached_districts_city
+      ON cached_districts (city_id, is_other_option ASC, sort_order ASC);
+    ''');
+
+    await _createLogisticsHubsTable(db);
+    await _seedBaselineGeographyCatalog(db);
+  }
+
+  static Future<void> _createLogisticsHubsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cached_logistics_hubs (
+        hub_id TEXT PRIMARY KEY,
+        region_id TEXT NOT NULL REFERENCES cached_regions(region_id),
+        city_id TEXT NULL,
+        hub_kind TEXT NOT NULL,
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        normalized_search_text TEXT NOT NULL,
+        center_latitude REAL NOT NULL,
+        center_longitude REAL NOT NULL,
+        geofence_radius_km REAL NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_cached_logistics_hubs_region
+      ON cached_logistics_hubs (region_id, sort_order ASC);
+    ''');
+  }
+
+  /// Idempotent v2 -> v3 migration adding L1/L2 hierarchy, admin labels, kinds, and Logistics Hubs.
+  static Future<void> _upgradeGeographyToV3(Database db) async {
+    await _addColumnIfMissing(
+      db,
+      'cached_countries',
+      'primary_region_label_ar',
+      "TEXT NOT NULL DEFAULT 'المنطقة الإدارية'",
+    );
+    await _addColumnIfMissing(
+      db,
+      'cached_countries',
+      'primary_region_label_en',
+      "TEXT NOT NULL DEFAULT 'Administrative Region'",
+    );
+    await _addColumnIfMissing(
+      db,
+      'cached_countries',
+      'secondary_region_label_ar',
+      'TEXT NULL',
+    );
+    await _addColumnIfMissing(
+      db,
+      'cached_countries',
+      'secondary_region_label_en',
+      'TEXT NULL',
+    );
+    await _addColumnIfMissing(
+      db,
+      'cached_regions',
+      'parent_region_id',
+      'TEXT NULL',
+    );
+    await _addColumnIfMissing(
+      db,
+      'cached_regions',
+      'admin_level',
+      'INTEGER NOT NULL DEFAULT 1',
+    );
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_cached_regions_parent
+      ON cached_regions (parent_region_id, sort_order ASC);
+    ''');
+    await _addColumnIfMissing(
+      db,
+      'cached_cities',
+      'settlement_kind',
+      "TEXT NOT NULL DEFAULT 'City'",
+    );
+    await _addColumnIfMissing(
+      db,
+      'cached_districts',
+      'local_unit_kind',
+      "TEXT NOT NULL DEFAULT 'Neighborhood'",
+    );
+    await _createLogisticsHubsTable(db);
+
+    // Reset cached catalog versions to 0 so upgraded v3 devices fetch L1/L2, labels, and hubs immediately.
+    final nowUtc = formatUtcIso();
+    for (final key in const <String>[
+      'COUNTRIES',
+      'REGIONS',
+      'CITIES',
+      'DISTRICTS',
+      'LOGISTICS_HUBS',
+    ]) {
+      await db.insert(
+        'cached_catalog_versions',
+        <String, Object?>{
+          'catalog_key': key,
+          'current_version': 0,
+          'updated_at_utc': nowUtc,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  static Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table);');
+    final exists = columns.any((col) => col['name'] == column);
+    if (!exists) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition;');
+    }
+  }
+
+  static Future<void> _seedBaselineGeographyCatalog(Database db) async {
+    final nowUtc = formatUtcIso();
+    for (final key in const <String>[
+      'COUNTRIES',
+      'REGIONS',
+      'CITIES',
+      'DISTRICTS',
+      'LOGISTICS_HUBS',
+    ]) {
+      await db.insert(
+        'cached_catalog_versions',
+        <String, Object?>{
+          'catalog_key': key,
+          'current_version': 0,
+          'updated_at_utc': nowUtc,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    const countries = <Map<String, Object?>>[
+      <String, Object?>{
+        'country_id': '10000000-0000-0000-0000-000000000001',
+        'iso_alpha2': 'YE',
+        'iso_alpha3': 'YEM',
+        'dial_code': '+967',
+        'name_ar': 'اليمن',
+        'name_en': 'Yemen',
+        'primary_region_label_ar': 'المحافظة',
+        'primary_region_label_en': 'Governorate',
+        'secondary_region_label_ar': 'المديرية',
+        'secondary_region_label_en': 'Directorate',
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'country_id': '10000000-0000-0000-0000-000000000002',
+        'iso_alpha2': 'SA',
+        'iso_alpha3': 'SAU',
+        'dial_code': '+966',
+        'name_ar': 'السعودية',
+        'name_en': 'Saudi Arabia',
+        'primary_region_label_ar': 'المنطقة',
+        'primary_region_label_en': 'Region',
+        'secondary_region_label_ar': null,
+        'secondary_region_label_en': null,
+        'sort_order': 2,
+      },
+      <String, Object?>{
+        'country_id': '10000000-0000-0000-0000-000000000003',
+        'iso_alpha2': 'AE',
+        'iso_alpha3': 'ARE',
+        'dial_code': '+971',
+        'name_ar': 'الإمارات',
+        'name_en': 'United Arab Emirates',
+        'primary_region_label_ar': 'الإمارة',
+        'primary_region_label_en': 'Emirate',
+        'secondary_region_label_ar': null,
+        'secondary_region_label_en': null,
+        'sort_order': 3,
+      },
+    ];
+    for (final row in countries) {
+      await db.insert('cached_countries', row, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+
+    const regions = <Map<String, Object?>>[
+      <String, Object?>{
+        'region_id': '20000000-0000-0000-0000-000000000001',
+        'country_id': '10000000-0000-0000-0000-000000000001',
+        'name_ar': 'أمانة العاصمة',
+        'name_en': 'Amanat Al Asimah',
+        'normalized_search_text': 'امانه العاصمه amanat al asimah',
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'region_id': '20000000-0000-0000-0000-000000000002',
+        'country_id': '10000000-0000-0000-0000-000000000001',
+        'name_ar': 'عدن',
+        'name_en': 'Aden',
+        'normalized_search_text': 'عدن aden',
+        'sort_order': 2,
+      },
+      <String, Object?>{
+        'region_id': '20000000-0000-0000-0000-000000000003',
+        'country_id': '10000000-0000-0000-0000-000000000001',
+        'name_ar': 'حضرموت',
+        'name_en': 'Hadramaut',
+        'normalized_search_text': 'حضرموت hadramaut',
+        'sort_order': 3,
+      },
+      <String, Object?>{
+        'region_id': '20000000-0000-0000-0000-000000000004',
+        'country_id': '10000000-0000-0000-0000-000000000001',
+        'name_ar': 'تعز',
+        'name_en': 'Taiz',
+        'normalized_search_text': 'تعز taiz',
+        'sort_order': 4,
+      },
+    ];
+    for (final row in regions) {
+      await db.insert('cached_regions', row, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+
+    const cities = <Map<String, Object?>>[
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000001',
+        'region_id': '20000000-0000-0000-0000-000000000001',
+        'name_ar': 'صنعاء',
+        'name_en': 'Sana\'a',
+        'normalized_search_text': 'صنعاء sanaa sana\'a',
+        'center_latitude': 15.369445,
+        'center_longitude': 44.191006,
+        'geofence_radius_km': 20.0,
+        'is_other_option': 0,
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000002',
+        'region_id': '20000000-0000-0000-0000-000000000002',
+        'name_ar': 'عدن',
+        'name_en': 'Aden',
+        'normalized_search_text': 'عدن aden',
+        'center_latitude': 12.785497,
+        'center_longitude': 45.018654,
+        'geofence_radius_km': 18.0,
+        'is_other_option': 0,
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000003',
+        'region_id': '20000000-0000-0000-0000-000000000003',
+        'name_ar': 'المكلا',
+        'name_en': 'Mukalla',
+        'normalized_search_text': 'المكلا mukalla',
+        'center_latitude': 14.542480,
+        'center_longitude': 49.124241,
+        'geofence_radius_km': 20.0,
+        'is_other_option': 0,
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000004',
+        'region_id': '20000000-0000-0000-0000-000000000004',
+        'name_ar': 'تعز',
+        'name_en': 'Taiz',
+        'normalized_search_text': 'تعز taiz',
+        'center_latitude': 13.579520,
+        'center_longitude': 44.020910,
+        'geofence_radius_km': 15.0,
+        'is_other_option': 0,
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000091',
+        'region_id': '20000000-0000-0000-0000-000000000001',
+        'name_ar': 'مدينة / مديرية أخرى',
+        'name_en': 'Other City / District',
+        'normalized_search_text': 'مدينة مديرية اخرى other city district',
+        'center_latitude': 15.369445,
+        'center_longitude': 44.191006,
+        'geofence_radius_km': 25.0,
+        'is_other_option': 1,
+        'sort_order': 999,
+      },
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000092',
+        'region_id': '20000000-0000-0000-0000-000000000002',
+        'name_ar': 'مدينة / مديرية أخرى',
+        'name_en': 'Other City / District',
+        'normalized_search_text': 'مدينة مديرية اخرى other city district',
+        'center_latitude': 12.785497,
+        'center_longitude': 45.018654,
+        'geofence_radius_km': 25.0,
+        'is_other_option': 1,
+        'sort_order': 999,
+      },
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000093',
+        'region_id': '20000000-0000-0000-0000-000000000003',
+        'name_ar': 'مدينة / مديرية أخرى',
+        'name_en': 'Other City / District',
+        'normalized_search_text': 'مدينة مديرية اخرى other city district',
+        'center_latitude': 14.542480,
+        'center_longitude': 49.124241,
+        'geofence_radius_km': 30.0,
+        'is_other_option': 1,
+        'sort_order': 999,
+      },
+      <String, Object?>{
+        'city_id': '30000000-0000-0000-0000-000000000094',
+        'region_id': '20000000-0000-0000-0000-000000000004',
+        'name_ar': 'مدينة / مديرية أخرى',
+        'name_en': 'Other City / District',
+        'normalized_search_text': 'مدينة مديرية اخرى other city district',
+        'center_latitude': 13.579520,
+        'center_longitude': 44.020910,
+        'geofence_radius_km': 25.0,
+        'is_other_option': 1,
+        'sort_order': 999,
+      },
+    ];
+    for (final row in cities) {
+      await db.insert('cached_cities', row, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+
+    const districts = <Map<String, Object?>>[
+      <String, Object?>{
+        'district_id': '40000000-0000-0000-0000-000000000001',
+        'city_id': '30000000-0000-0000-0000-000000000001',
+        'name_ar': 'السبعين',
+        'name_en': 'Al Sabeen',
+        'normalized_search_text': 'السبعين al sabeen',
+        'center_latitude': 15.323000,
+        'center_longitude': 44.205000,
+        'geofence_radius_km': 6.0,
+        'is_other_option': 0,
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'district_id': '40000000-0000-0000-0000-000000000002',
+        'city_id': '30000000-0000-0000-0000-000000000002',
+        'name_ar': 'خور مكسر',
+        'name_en': 'Khormaksar',
+        'normalized_search_text': 'خور مكسر khormaksar',
+        'center_latitude': 12.812000,
+        'center_longitude': 45.031000,
+        'geofence_radius_km': 5.0,
+        'is_other_option': 0,
+        'sort_order': 1,
+      },
+      <String, Object?>{
+        'district_id': '40000000-0000-0000-0000-000000000003',
+        'city_id': '30000000-0000-0000-0000-000000000002',
+        'name_ar': 'المنصورة',
+        'name_en': 'Al Mansoura',
+        'normalized_search_text': 'المنصوره al mansoura',
+        'center_latitude': 12.852000,
+        'center_longitude': 44.985000,
+        'geofence_radius_km': 7.0,
+        'is_other_option': 0,
+        'sort_order': 2,
+      },
+      <String, Object?>{
+        'district_id': '40000000-0000-0000-0000-000000000091',
+        'city_id': '30000000-0000-0000-0000-000000000001',
+        'name_ar': 'حي / منطقة أخرى',
+        'name_en': 'Other District',
+        'normalized_search_text': 'حي منطقة اخرى other district',
+        'center_latitude': null,
+        'center_longitude': null,
+        'geofence_radius_km': null,
+        'is_other_option': 1,
+        'sort_order': 999,
+      },
+      <String, Object?>{
+        'district_id': '40000000-0000-0000-0000-000000000092',
+        'city_id': '30000000-0000-0000-0000-000000000002',
+        'name_ar': 'حي / منطقة أخرى',
+        'name_en': 'Other District',
+        'normalized_search_text': 'حي منطقة اخرى other district',
+        'center_latitude': null,
+        'center_longitude': null,
+        'geofence_radius_km': null,
+        'is_other_option': 1,
+        'sort_order': 999,
+      },
+    ];
+    for (final row in districts) {
+      await db.insert('cached_districts', row, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
   }
 }
