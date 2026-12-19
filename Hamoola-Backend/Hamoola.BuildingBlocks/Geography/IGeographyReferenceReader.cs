@@ -13,9 +13,12 @@ public interface IGeographyReferenceReader
     Task<IReadOnlyList<Guid>> ExpandRegionHierarchyIdsAsync(Guid regionId, CancellationToken ct = default);
     Task<bool> IsActiveCurrencyAsync(string currencyCode, CancellationToken ct = default);
     Task<bool> IsActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default);
+    Task<CatalogCargoCategorySummary?> GetActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default);
     Task<bool> IsActiveTruckSpecAsync(Guid truckTypeId, Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default);
     Task<bool> IsActiveVehiclePresetAsync(Guid presetId, CancellationToken ct = default);
     Task<bool> IsActiveWeightUnitAsync(Guid unitId, CancellationToken ct = default);
+    Task<CatalogPackagingUnitSummary?> GetActivePackagingUnitAsync(Guid packagingUnitId, CancellationToken ct = default);
+    Task<CatalogDocumentTypeSummary?> GetActiveDocumentTypeAsync(Guid documentTypeId, CancellationToken ct = default);
 }
 
 public sealed record GeoRegionSummary(
@@ -60,3 +63,21 @@ public sealed record GeoLogisticsHubSummary(
     string NameEn,
     decimal CenterLatitude,
     decimal CenterLongitude);
+
+public sealed record CatalogPackagingUnitSummary(
+    Guid PackagingUnitId,
+    string Code,
+    bool RequiresCustomDescription,
+    bool VisibleToIndividualShipper);
+
+public sealed record CatalogCargoCategorySummary(
+    Guid CargoCategoryId,
+    string Code,
+    bool IsPhotoRequired,
+    bool RequiresCustomDescription);
+
+public sealed record CatalogDocumentTypeSummary(
+    Guid DocumentTypeId,
+    string Code,
+    bool RequiresCustomDescription,
+    bool VisibleToIndividualShipper);

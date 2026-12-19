@@ -20,8 +20,10 @@ internal sealed class PublishLoadService(
     ITransportRequestsDbContext db,
     ICurrentActorContext actor,
     IShipperVerificationGate verificationGate,
+    IGeographyReferenceReader geoReader,
     IGovernancePolicyReader governanceReader,
     LoadLocationResolver locationResolver,
+    LoadItemsProcessor itemsProcessor,
     ILoadPublishingCoordinator marketplaceCoordinator,
     TimeProvider timeProvider)
 {
@@ -67,9 +69,47 @@ internal sealed class PublishLoadService(
             return Result<PublishLoadResponseDto>.Failure(verifyResult.Error!);
         }
 
+        var storedItems = await db.LoadItems
+            .AsNoTracking()
+            .Where(i => i.LoadId == load.LoadId)
+            .OrderBy(i => i.ItemOrder)
+            .ToListAsync(ct);
+
+        var itemsValidation = await itemsProcessor.ValidateAndSnapshotForPublishAsync(load, storedItems, ct);
+        if (!itemsValidation.IsSuccess)
+        {
+            return Result<PublishLoadResponseDto>.Failure(itemsValidation.Error!);
+        }
+
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(storedItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+
         if (ValidatePublishReadiness(load) is { } readyErr)
         {
             return Result<PublishLoadResponseDto>.Failure(readyErr);
+        }
+
+        var cargoCat = await geoReader.GetActiveCargoCategoryAsync(load.PrimaryCargoCategoryId!.Value, ct);
+        if (cargoCat is null)
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("TransportRequests.Loads.CargoCategoryNotActive", ErrorKind.Unprocessable));
+        }
+
+        var cleanPhotos = await db.LoadAttachments
+            .AsNoTracking()
+            .Where(a => a.LoadId == load.LoadId
+                     && !a.IsDeleted
+                     && a.AttachmentCategory == "CargoPhoto"
+                     && a.UploadStatus == "Uploaded"
+                     && a.ScanStatus == "Clean")
+            .OrderBy(a => a.DisplayOrder)
+            .ToListAsync(ct);
+
+        if (cargoCat.IsPhotoRequired && cleanPhotos.Count == 0)
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("TransportRequests.Loads.CargoPhotoRequiredForCategory", ErrorKind.Unprocessable));
         }
 
         var gov = await governanceReader.GetPublishingContextAsync(ct);
@@ -231,7 +271,9 @@ internal sealed class PublishLoadService(
             OwnerCommissionRateSnapshot: actorPolicy.OwnerCommissionRate,
             ProviderCommissionRateSnapshot: actorPolicy.ProviderCommissionRate,
             DefaultNetworkPhaseMinutes: gov.SystemSettings.DefaultNetworkPhaseMinutes,
-            RequirePreHoldOnInstantBookPublish: gov.SystemSettings.RequirePreHoldOnInstantBookPublish);
+            RequirePreHoldOnInstantBookPublish: gov.SystemSettings.RequirePreHoldOnInstantBookPublish,
+            Items: itemsValidation.Value!,
+            CargoPhotos: cleanPhotos.Select(p => new PublishedPhotoSnapshot(p.AttachmentId, p.DisplayOrder, p.MimeType)).ToList());
 
         var marketResult = await marketplaceCoordinator.PublishCycleAsync(publishCmd, ct);
         if (!marketResult.IsSuccess)

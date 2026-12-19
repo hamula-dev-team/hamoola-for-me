@@ -380,7 +380,7 @@ export function GeographyCountryAdminLabels({
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <FormFieldShell id="geo-l1-preset" label={t('fields.primaryLabelPreset')} required>
+        <FormFieldShell id="geo-l1-preset" label={t('fields.primaryLabelPreset')}>
           <select
             id="geo-l1-preset"
             name="primaryLabelPreset"

@@ -120,4 +120,76 @@
   <data name="TransportRequests.Loads.BiddingWindowOutOfRange" xml:space="preserve">
     <value>وقت إغلاق المزايدة يقع خارج المدة الدنيا والقصوى المسموح بها في إعدادات المنصة.</value>
   </data>
+  <data name="TransportRequests.Loads.MaxItemsExceeded" xml:space="preserve">
+    <value>عدد أصناف البضاعة يتجاوز الحد الأقصى المسموح به في إعدادات المنصة.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemOrder" xml:space="preserve">
+    <value>يجب أن يكون ترتيب كل صنف فريداً وموجباً بدءاً من 1.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemValues" xml:space="preserve">
+    <value>يجب أن تكون الكمية ووزن العبوة والحجم أكبر من صفر عند إدخالها.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemDimensions" xml:space="preserve">
+    <value>يجب إدخال أبعاد الطول والعرض والارتفاع معاً وبقيم موجبة، أو تركها فارغة.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemLocations" xml:space="preserve">
+    <value>محطة التحميل أو التفريغ المرتبطة بالصنف لا تطابق محطات هذه الحمولة.</value>
+  </data>
+  <data name="TransportRequests.Loads.PackagingUnitNotActive" xml:space="preserve">
+    <value>وحدة التعبئة المختارة غير صالحة أو غير مفعلة حالياً.</value>
+  </data>
+  <data name="TransportRequests.Loads.CustomPackagingNameRequired" xml:space="preserve">
+    <value>يجب كتابة اسم وحدة التعبئة المخصصة عند اختيار «أخرى».</value>
+  </data>
+  <data name="TransportRequests.Loads.ItemsRequiredForPublish" xml:space="preserve">
+    <value>يجب إضافة صنف بضاعة واحد على الأقل قبل نشر الحمولة.</value>
+  </data>
+  <data name="TransportRequests.Loads.ItemsIncompleteForPublish" xml:space="preserve">
+    <value>يجب استكمال وصف كل صنف والكمية ووحدة التعبئة قبل النشر.</value>
+  </data>
+  <data name="TransportRequests.Loads.ItemWeightsRequiredForPublish" xml:space="preserve">
+    <value>يجب إدخال وزن الوحدة لكل صنف لأن نمط الوزن المعتمد يتطلب وزن الأصناف.</value>
+  </data>
+  <data name="TransportRequests.Loads.CargoPhotoRequiredForCategory" xml:space="preserve">
+    <value>فئة البضاعة المختارة تتطلب إرفاق صورة واحدة صالحة على الأقل قبل النشر.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentMultipartRequired" xml:space="preserve">
+    <value>يتطلب رفع المرفق إرسال طلب بصيغة multipart/form-data يتضمن الملف.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentEmptyOrInvalidName" xml:space="preserve">
+    <value>الملف المرفوع فارغ أو اسمه غير صالح.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidAttachmentCategory" xml:space="preserve">
+    <value>يجب أن تكون فئة المرفق إما صورة بضاعة أو وثيقة داعمة.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidFileSignature" xml:space="preserve">
+    <value>محتوى الملف لا يطابق صيغة صورة أو مستند PDF موثوقة.</value>
+  </data>
+  <data name="TransportRequests.Loads.UnsupportedAttachmentFormat" xml:space="preserve">
+    <value>صيغة الملف غير مسموح بها ضمن هذه الفئة من المرفقات.</value>
+  </data>
+  <data name="TransportRequests.Loads.MaxAttachmentsExceeded" xml:space="preserve">
+    <value>تم بلوغ الحد الأقصى المسموح به لعدد المرفقات في هذه الفئة.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentSizeExceeded" xml:space="preserve">
+    <value>حجم الملف المرفوع يتجاوز الحد الأقصى المسموح به.</value>
+  </data>
+  <data name="TransportRequests.Loads.DocumentTypeRequired" xml:space="preserve">
+    <value>يجب تحديد نوع الوثيقة عند رفع وثيقة داعمة.</value>
+  </data>
+  <data name="TransportRequests.Loads.DocumentTypeNotActive" xml:space="preserve">
+    <value>نوع الوثيقة المختار غير صالح أو غير مفعل حالياً.</value>
+  </data>
+  <data name="TransportRequests.Loads.CustomDocumentTypeNameRequired" xml:space="preserve">
+    <value>يجب كتابة اسم الوثيقة المخصصة عند اختيار «وثيقة أخرى».</value>
+  </data>
+  <data name="TransportRequests.Loads.DocumentTypeForbiddenForPhoto" xml:space="preserve">
+    <value>لا يجوز ربط نوع وثيقة بصور البضاعة العامة.</value>
+  </data>
+  <data name="TransportRequests.Loads.DuplicateAttachmentFile" xml:space="preserve">
+    <value>تم رفع هذا الملف سابقاً ضمن نفس الحمولة.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentNotFound" xml:space="preserve">
+    <value>المرفق المطلوب غير موجود في هذه الحمولة.</value>
+  </data>
 </root>

@@ -6,9 +6,15 @@ export interface DraftValidationResult {
   stepIndex: number;
 }
 
+export interface PublishReadinessOptions {
+  cargoPhotoRequired?: boolean;
+  cargoPhotosCount?: number;
+}
+
 export interface PublishReadinessSummary {
   stopsOk: boolean;
   cargoOk: boolean;
+  photosOk: boolean;
   windowsOk: boolean;
   fixedPricingOk: boolean;
   isReady: boolean;
@@ -16,6 +22,7 @@ export interface PublishReadinessSummary {
 
 export function evaluatePublishReadiness(
   payload: LocalDraftPayload,
+  options?: PublishReadinessOptions,
 ): PublishReadinessSummary {
   const hasPickup = payload.locations.some((s) => s.locationType === 'Pickup');
   const hasDropoff = payload.locations.some((s) => s.locationType === 'Dropoff');
@@ -31,10 +38,41 @@ export function evaluatePublishReadiness(
           (s.latitude !== null && s.longitude !== null)),
     );
 
+  const items = payload.items ?? [];
+  const isItemized = payload.weightInputMode === 'ItemizedWeightRequired';
+  const itemsOk =
+    items.length >= 1 &&
+    items.every((item) => {
+      const dims = [item.lengthCm, item.widthCm, item.heightCm];
+      const dimsCount = dims.filter((v) => v !== null).length;
+      const dimsValid =
+        dimsCount === 0 || (dimsCount === 3 && dims.every((v) => (v ?? 0) > 0));
+      const weightValid = !isItemized || (item.unitWeightKg ?? 0) > 0;
+      return (
+        Boolean(item.itemDescription?.trim()) &&
+        (item.quantity ?? 0) > 0 &&
+        Boolean(item.packagingUnitId) &&
+        dimsValid &&
+        weightValid
+      );
+    });
+
+  const effectiveWeightKg = isItemized
+    ? items.reduce(
+        (acc, item) =>
+          acc +
+          ((item.quantity ?? 0) > 0 && (item.unitWeightKg ?? 0) > 0
+            ? (item.quantity ?? 0) * (item.unitWeightKg ?? 0)
+            : 0),
+        0,
+      )
+    : (payload.estimatedTotalWeightKg ?? 0);
+
   const cargoOk =
-    Boolean(payload.primaryCargoCategoryId) &&
-    payload.estimatedTotalWeightKg !== null &&
-    payload.estimatedTotalWeightKg > 0;
+    Boolean(payload.primaryCargoCategoryId) && effectiveWeightKg > 0 && itemsOk;
+
+  const photosOk =
+    !(options?.cargoPhotoRequired ?? false) || (options?.cargoPhotosCount ?? 0) >= 1;
 
   const startMs = payload.pickupWindowStartUtc
     ? Date.parse(payload.pickupWindowStartUtc)
@@ -60,9 +98,10 @@ export function evaluatePublishReadiness(
   return {
     stopsOk: stopsValid,
     cargoOk,
+    photosOk,
     windowsOk,
     fixedPricingOk,
-    isReady: stopsValid && cargoOk && windowsOk && fixedPricingOk,
+    isReady: stopsValid && cargoOk && photosOk && windowsOk && fixedPricingOk,
   };
 }
 
@@ -94,12 +133,41 @@ export function validateDraftForSave(
       };
     }
   }
+
+  for (let i = 0; i < (payload.items ?? []).length; i++) {
+    const item = payload.items[i];
+    if (
+      (item.quantity !== null && item.quantity <= 0) ||
+      (item.unitWeightKg !== null && item.unitWeightKg <= 0) ||
+      (item.unitVolumeCbm !== null && item.unitVolumeCbm <= 0)
+    ) {
+      return {
+        field: `item-${i}-values`,
+        messageKey: 'loads:editor.validation.itemPositiveValues',
+        stepIndex: 1,
+      };
+    }
+    const dims = [item.lengthCm, item.widthCm, item.heightCm];
+    const dimsCount = dims.filter((v) => v !== null).length;
+    if (
+      (dimsCount > 0 && dimsCount < 3) ||
+      (dimsCount === 3 && dims.some((v) => (v ?? 0) <= 0))
+    ) {
+      return {
+        field: `item-${i}-dimensions`,
+        messageKey: 'loads:editor.validation.itemDimensionsIncomplete',
+        stepIndex: 1,
+      };
+    }
+  }
+
   return null;
 }
 
 /** Sequential validator (Rule 09) enforcing full publish readiness before POST /publish. */
 export function validateDraftForPublish(
   payload: LocalDraftPayload,
+  options?: PublishReadinessOptions,
 ): DraftValidationResult | null {
   const hasPickup = payload.locations.some((s) => s.locationType === 'Pickup');
   const hasDropoff = payload.locations.some((s) => s.locationType === 'Dropoff');
@@ -139,13 +207,58 @@ export function validateDraftForPublish(
     };
   }
 
-  if (
-    payload.estimatedTotalWeightKg === null ||
-    payload.estimatedTotalWeightKg <= 0
-  ) {
+  const items = payload.items ?? [];
+  if (items.length === 0) {
+    return {
+      field: 'items',
+      messageKey: 'loads:editor.validation.itemsRequired',
+      stepIndex: 1,
+    };
+  }
+
+  const isItemized = payload.weightInputMode === 'ItemizedWeightRequired';
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (
+      !item.itemDescription?.trim() ||
+      item.quantity === null ||
+      item.quantity <= 0 ||
+      !item.packagingUnitId
+    ) {
+      return {
+        field: `item-${i}-details`,
+        messageKey: 'loads:editor.validation.itemIncomplete',
+        stepIndex: 1,
+      };
+    }
+    if (isItemized && (item.unitWeightKg === null || item.unitWeightKg <= 0)) {
+      return {
+        field: `item-${i}-unitWeightKg`,
+        messageKey: 'loads:editor.validation.itemWeightRequired',
+        stepIndex: 1,
+      };
+    }
+  }
+
+  const effectiveWeightKg = isItemized
+    ? items.reduce(
+        (acc, item) => acc + (item.quantity ?? 0) * (item.unitWeightKg ?? 0),
+        0,
+      )
+    : (payload.estimatedTotalWeightKg ?? 0);
+
+  if (effectiveWeightKg <= 0) {
     return {
       field: 'estimatedTotalWeightKg',
       messageKey: 'loads:editor.validation.weightRequired',
+      stepIndex: 1,
+    };
+  }
+
+  if ((options?.cargoPhotoRequired ?? false) && (options?.cargoPhotosCount ?? 0) < 1) {
+    return {
+      field: 'cargoPhotos',
+      messageKey: 'loads:editor.validation.cargoPhotoRequired',
       stepIndex: 1,
     };
   }

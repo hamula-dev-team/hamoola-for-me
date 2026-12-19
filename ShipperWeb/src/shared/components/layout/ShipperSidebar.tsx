@@ -22,7 +22,6 @@ export function ShipperSidebar({
   profileType,
   isExpanded,
   isPinned,
-  isOverlayHover,
   onTogglePin,
   onOpenQuickJump,
   onChangeProfile,
@@ -235,12 +234,6 @@ export function ShipperSidebar({
           </div>
         )}
       </div>
-
-      {isOverlayHover && (
-        <span aria-hidden="true" className="sr-only">
-          overlay
-        </span>
-      )}
     </div>
   );
 }

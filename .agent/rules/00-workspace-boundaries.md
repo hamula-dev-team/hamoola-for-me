@@ -60,3 +60,10 @@ Before closing any task, verify and report honestly:
 3. Security & hygiene (zero hardcoded secrets/colors/user-facing strings, bounded queries/pagination, `AbortController`, no leaked dev/PII data).
 4. Naming parity across DB, Backend JSON, Web, Mobile, and glossary.
 5. **Verified Truth Only:** Run the applicable build, lint/analyze, and test gates *after* the final edit and report exact observed results plus the complete file manifest.
+
+---
+
+## 7. Always-On Dev Runtime Policy (`:5232`, `:5173`, `:5174`)
+- Maintain `Hamoola.API` (`http://localhost:5232`), `AdminWeb` (`http://localhost:5173`), and `ShipperWeb` (`http://localhost:5174`) as continuous live development daemons throughout active web/backend sessions for immediate user & browser testing.
+- Stop `Hamoola.API` **only** right before `dotnet build` / `dotnet test` when rebuilding locked binaries, and restart it immediately afterward in daemon mode.
+- Always clean up synthetic `App_Data` test files or transient drafts created by automated verification runs.

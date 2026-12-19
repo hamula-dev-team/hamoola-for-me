@@ -1,12 +1,14 @@
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.Modules.TransportRequests.APIs;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Publishing;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Application.Features.Outbox;
 using Hamoola.Modules.TransportRequests.Infrastructure.Identity;
 using Hamoola.Modules.TransportRequests.Infrastructure.Persistence;
+using Hamoola.Modules.TransportRequests.Infrastructure.Storage;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -38,7 +40,10 @@ public static class TransportRequestsModuleExtensions
         services.AddScoped<ITransportRequestsDbContext>(sp =>
             sp.GetRequiredService<TransportRequestsDbContext>());
         services.TryAddScoped<IShipperVerificationGate, PermissiveVerificationGate>();
+        services.AddSingleton<ILoadAttachmentStorage, LocalLoadAttachmentStorage>();
         services.AddScoped<LoadLocationResolver>();
+        services.AddScoped<LoadItemsProcessor>();
+        services.AddScoped<LoadAttachmentsService>();
         services.AddScoped<LoadDraftsService>();
         services.AddScoped<PublishLoadService>();
         services.AddHostedService<TransportRequestsOutboxDispatcher>();

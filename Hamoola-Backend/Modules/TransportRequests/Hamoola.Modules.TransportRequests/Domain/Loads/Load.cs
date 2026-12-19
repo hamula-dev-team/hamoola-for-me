@@ -176,6 +176,35 @@ public sealed class Load
         UpdatedAtUtc = nowUtc;
     }
 
+    public void ApplyItemAggregates(
+        decimal? itemizedWeightKg,
+        decimal? itemizedVolumeCbm)
+    {
+        if (string.Equals(WeightInputMode, "ItemizedWeightRequired", StringComparison.Ordinal))
+        {
+            EnteredWeightValue = null;
+            PreferredWeightUnitId = null;
+            EstimatedTotalWeightKg = itemizedWeightKg;
+        }
+
+        if (itemizedVolumeCbm is > 0)
+        {
+            EstimatedTotalVolumeCbm = decimal.Round(itemizedVolumeCbm.Value, 3, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    public void BumpItemsUpdated(DateTimeOffset nowUtc)
+    {
+        DraftVersion++;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void BumpDraftUpdated(DateTimeOffset nowUtc)
+    {
+        DraftVersion++;
+        UpdatedAtUtc = nowUtc;
+    }
+
     public void MarkPublished(DateTimeOffset nowUtc)
     {
         FirstPublishedAtUtc ??= nowUtc;

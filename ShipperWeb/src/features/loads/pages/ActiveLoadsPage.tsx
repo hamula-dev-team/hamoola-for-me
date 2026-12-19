@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ShipperApiError } from '../../../shared/api/httpClient.ts';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -8,7 +8,10 @@ import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
-import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import {
+  type ToastTone,
+  useToastNotifications,
+} from '../../../shared/hooks/useToastNotifications.ts';
 import { loadShipperCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
 import type {
@@ -21,6 +24,7 @@ export function ActiveLoadsPage() {
   const { i18n, t } = useTranslation(['loads', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const navigate = useNavigate();
+  const location = useLocation();
   const { actorUserId, ownerAccountId } = useShipperSession();
 
   const [catalogs, setCatalogs] = useState<ShipperCatalogBundle | null>(null);
@@ -29,6 +33,16 @@ export function ActiveLoadsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
+
+  useEffect(() => {
+    const navState = location.state as {
+      toast?: { tone: ToastTone; message: string };
+    } | null;
+    if (navState?.toast?.message) {
+      pushToast(navState.toast.tone ?? 'success', navState.toast.message);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate, pushToast]);
 
   const fetchPublished = useCallback(
     async (withSpinner = false) => {
@@ -122,6 +136,7 @@ export function ActiveLoadsPage() {
           <EmptyState
             icon="alertTriangle"
             title={t('common:errors.apiUnavailable')}
+            description={t('common:errors.serverError')}
             actionLabel={t('common:actions.retry')}
             onAction={() => void fetchPublished(true)}
           />
@@ -139,11 +154,11 @@ export function ActiveLoadsPage() {
               <table className="w-full min-w-[680px] border-collapse text-start">
                 <thead>
                   <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-muted">
-                    <th className="px-4 py-3 text-start">{t('loads:table.loadNumber')}</th>
+                    <th className="px-4 py-3 text-start">{t('loads:table.activeLoadNumber')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.route')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.cargo')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.pricing')}</th>
-                    <th className="px-4 py-3 text-start">{t('loads:table.readiness')}</th>
+                    <th className="px-4 py-3 text-start">{t('loads:table.status')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-subtle text-[13.5px]">

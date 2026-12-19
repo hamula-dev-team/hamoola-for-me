@@ -12,6 +12,7 @@ import {
   formatHubKindLabel,
 } from '../utils/draftFormatting.ts';
 import {
+  createDefaultLoadItem,
   createEmptyDraftPayload,
   payloadToUpsertRequest,
 } from '../utils/draftMappers.ts';
@@ -105,6 +106,18 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
     expect(validateDraftForPublish(payload)?.field).toBe('primaryCargoCategoryId');
 
     payload.primaryCargoCategoryId = '50000000-0000-0000-0000-000000000001';
+    expect(validateDraftForPublish(payload)?.field).toBe('items');
+
+    const item = createDefaultLoadItem(1, '52000000-0000-0000-0000-000000000001');
+    item.itemDescription = 'كراتين مواد غذائية';
+    item.quantity = 20;
+    item.lengthCm = 100;
+    payload.items = [item];
+    expect(validateDraftForSave(payload)?.field).toBe('item-0-dimensions');
+
+    item.widthCm = 50;
+    item.heightCm = 40;
+    item.unitVolumeCbm = 0.2;
     payload.estimatedTotalWeightKg = 5000;
     expect(validateDraftForPublish(payload)?.field).toBe('pickupWindowStartUtc');
 
@@ -124,10 +137,31 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
     payload.freightPriceAmount = 150000;
     expect(validateDraftForPublish(payload)).toBeNull();
     expect(evaluatePublishReadiness(payload).isReady).toBe(true);
+    expect(
+      validateDraftForPublish(payload, {
+        cargoPhotoRequired: true,
+        cargoPhotosCount: 0,
+      })?.field,
+    ).toBe('cargoPhotos');
+    expect(
+      evaluatePublishReadiness(payload, {
+        cargoPhotoRequired: true,
+        cargoPhotosCount: 1,
+      }).isReady,
+    ).toBe(true);
+
+    // ItemizedWeightRequired requires unitWeightKg and computes header KG automatically
+    payload.weightInputMode = 'ItemizedWeightRequired';
+    expect(validateDraftForPublish(payload)?.field).toBe('item-0-unitWeightKg');
+    item.unitWeightKg = 15;
+    expect(validateDraftForPublish(payload)).toBeNull();
 
     const req = payloadToUpsertRequest(payload, 'idemp-1', null);
     expect(req.locations).toHaveLength(2);
     expect(req.locations?.[0]?.cityId).toBeNull();
+    expect(req.items).toHaveLength(1);
+    expect(req.estimatedTotalWeightKg).toBe(300);
+    expect(req.enteredWeightValue).toBeNull();
   });
 
   it('formats hub kinds, missing-destination routes, and tabular timestamps cleanly', () => {

@@ -179,6 +179,24 @@ internal sealed class MarketplacePublishingCoordinator(
             origin = SerializeStopForMarket(cmd.Origin),
             destination = SerializeStopForMarket(cmd.Destination),
             stops = cmd.Stops.Select(SerializeStopForMarket),
+            items = (cmd.Items ?? []).Select(i => new
+            {
+                itemOrder = i.ItemOrder,
+                itemDescription = i.ItemDescription,
+                quantity = i.Quantity,
+                packagingUnitCode = i.PackagingUnitCode,
+                customPackagingUnitName = i.CustomPackagingUnitName,
+                unitWeightKg = i.UnitWeightKg,
+                totalItemWeightKg = i.TotalItemWeightKg,
+                unitVolumeCbm = i.UnitVolumeCbm,
+                isStackable = i.IsStackable,
+            }),
+            cargoPhotos = (cmd.CargoPhotos ?? []).Select(p => new
+            {
+                attachmentId = p.AttachmentId,
+                displayOrder = p.DisplayOrder,
+                mimeType = p.MimeType,
+            }),
         };
         return JsonSerializer.Serialize(payload, SnapshotJsonOptions);
     }

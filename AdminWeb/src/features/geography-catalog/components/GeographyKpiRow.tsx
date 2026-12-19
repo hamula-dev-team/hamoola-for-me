@@ -278,7 +278,7 @@ export function GeographyKpiRow({
             value={pendingSuggestions.length}
             subtitle={card4Sub}
             icon="mapPin"
-            tone={pendingSuggestions.length > 0 ? 'amber' : 'neutral'}
+            tone={pendingSuggestions.length > 0 ? 'amber' : 'default'}
             loading={loading}
             onClick={onOpenPromotions}
           />

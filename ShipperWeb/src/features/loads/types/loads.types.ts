@@ -125,6 +125,30 @@ export interface CargoCategoryItem {
   visibleToIndividualShipper: boolean;
   requiresCustomDescription: boolean;
   isRestrictedOrHazardous: boolean;
+  isPhotoRequired?: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface PackagingUnitItem {
+  packagingUnitId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresCustomDescription: boolean;
+  visibleToIndividualShipper: boolean;
+  iconKey: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface DocumentTypeItem {
+  documentTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresCustomDescription: boolean;
+  visibleToIndividualShipper: boolean;
   sortOrder: number;
   isActive: boolean;
 }
@@ -146,6 +170,8 @@ export interface MeasurementUnitItem {
 export interface CachedCargoCatalog {
   cargoCategories: CargoCategoryItem[];
   measurementUnits: MeasurementUnitItem[];
+  packagingUnits?: PackagingUnitItem[];
+  documentTypes?: DocumentTypeItem[];
 }
 
 export interface VehiclePresetItem {
@@ -239,6 +265,11 @@ export interface PublicGovernanceLimits {
   maxActivePublishedLoadsPerOwner: number;
   maxStopsPerLoad: number;
   allowMultistopForIndividual: boolean;
+  maxItemsPerLoad: number;
+  maxCargoPhotosPerLoad: number;
+  maxSupportingDocsPerLoad: number;
+  maxCargoPhotoSizeMb: number;
+  maxSupportingDocSizeMb: number;
   minNetworkPhaseMinutes: number;
   maxNetworkPhaseMinutes: number;
   defaultNetworkPhaseMinutes: number;
@@ -321,7 +352,30 @@ export interface UpsertLoadDraftRequest {
   freightPriceAmount: number | null;
   loadCurrency: string | null;
   locations: UpsertLoadLocationItem[] | null;
+  items?: UpsertLoadItemRequest[] | null;
   rowVersion: string | null;
+}
+
+export interface UpsertLoadItemRequest {
+  itemOrder: number;
+  pickupLocationId: string | null;
+  dropoffLocationId: string | null;
+  itemDescription: string | null;
+  quantity: number | null;
+  packagingUnitId: string | null;
+  customPackagingUnitName: string | null;
+  unitWeightKg: number | null;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  unitVolumeCbm: number | null;
+  isStackable: boolean;
+  notes: string | null;
+}
+
+export interface LoadItemDto extends UpsertLoadItemRequest {
+  loadItemId: string;
+  totalItemWeightKg: number | null;
 }
 
 export interface LoadLocationDto extends UpsertLoadLocationItem {
@@ -370,6 +424,32 @@ export interface LoadDetailDto {
   freightPriceAmount: number | null;
   loadCurrency: string | null;
   isReadyToPublish: boolean;
+  items?: LoadItemDto[];
+  attachments?: LoadAttachmentDto[];
+}
+
+export interface LoadAttachmentDto {
+  attachmentId: string;
+  attachmentCategory: 'CargoPhoto' | 'SupportingDocument';
+  documentTypeId: string | null;
+  customDocumentTypeName: string | null;
+  displayOrder: number;
+  originalFileName: string;
+  mimeType: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  uploadStatus: string;
+  scanStatus: string;
+  createdAtUtc: string;
+  contentUrl: string;
+  loadRowVersion?: string | null;
+  loadDraftVersion?: number | null;
+}
+
+export interface AttachmentDeletionResultDto {
+  deleted: boolean;
+  loadRowVersion: string;
+  loadDraftVersion: number;
 }
 
 export interface LoadListItemDto {
@@ -403,6 +483,7 @@ export interface LoadListItemDto {
   createdAtUtc: string;
   updatedAtUtc: string;
   rowVersion: string;
+  itemsCount?: number;
 }
 
 export interface PagedLoadsDto {

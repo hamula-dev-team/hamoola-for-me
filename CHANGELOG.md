@@ -4,6 +4,58 @@
 
 ---
 
+## [مكتمل — إغلاق المرحلة الأولى والثانية (`PH01–PH02`)] — إصلاح التزامن بعد المرفقات، UX المحرر، قواعد التشغيل المستمر، واختبارات `Playwright E2E`
+
+### 2026-12-19 — إغلاق فجوات مراجعة المتصفح وتثبيت اختبارات القبول الشاملة
+- **سياسة التشغيل المستمر في القواعد ([00-workspace-boundaries.md](.agent/rules/00-workspace-boundaries.md))**:
+  - تثبيت البند السابع (`Always-On Dev Runtime Policy`) للحفاظ على تشغيل `Hamoola.API` (`:5232`)، `AdminWeb` (`:5173`)، و`ShipperWeb` (`:5174`) طوال جلسات التطوير، وإيقاف `Hamoola.API` فقط لحظة إعادة بناء DLLs ثم إعادة تشغيله فوراً.
+- **إصلاح تزامن المرفقات وتنظيف التخزين (`Hamoola-Backend`)**:
+  - إضافة `LoadRowVersion` و`LoadDraftVersion` في [LoadContracts.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Shared/LoadContracts.cs) (`LoadAttachmentDto` و`AttachmentDeletionResultDto`) وإرجاعهما من `UploadAsync` و`UpdateMetadataAsync` و`DeleteAsync` في [LoadAttachmentsService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Attachments/LoadAttachmentsService.cs) و[TransportRequestsEndpoints.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/APIs/TransportRequestsEndpoints.cs) لمنع أخطاء `409 Conflict` بعد رفع أو تعديل أو حذف مرفق.
+  - حقن `ILoadAttachmentStorage` في [LoadDraftsService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Drafts/LoadDraftsService.cs) لحذف ملفات المرفقات الفعلية عند حذف المسودة ناعماً، وتوسيع الاختبار في [TransportRequestsAndMarketplaceTests.cs](Hamoola-Backend/Tests/Hamoola.UnitTests/TransportRequests/TransportRequestsAndMarketplaceTests.cs).
+- **إصلاحات `ShipperWeb` وإعادة الهيكلة (`PH01–PH02` + قواعد `09/11/12`)**:
+  - استخراج [useDraftAttachments.ts](ShipperWeb/src/features/loads/hooks/useDraftAttachments.ts) و[StopLocationFields.tsx](ShipperWeb/src/features/loads/components/StopLocationFields.tsx) لتقليل حجم [useLoadDraftWorkspace.ts](ShipperWeb/src/features/loads/hooks/useLoadDraftWorkspace.ts) و[DraftStopEditorCard.tsx](ShipperWeb/src/features/loads/components/DraftStopEditorCard.tsx).
+  - مزامنة `rowVersion`/`draftVersion` بعد عمليات المرفقات، الحفاظ على `وضع التعديل` (`preserveEditingLoadIdRef`) عند رفع مرفق من `/loads/new`، تمرير إشعار النجاح عبر `navigate state` إلى [ActiveLoadsPage.tsx](ShipperWeb/src/features/loads/pages/ActiveLoadsPage.tsx)، وإصلاح عناوين أعمدة الحمولات المنشورة (`activeLoadNumber` / `status`) وإزالة عنصر `overlay` الخفي من [ShipperSidebar.tsx](ShipperWeb/src/shared/components/layout/ShipperSidebar.tsx).
+  - تطبيق تمرير وتركيز `Rule 09` التلقائي في [LoadDraftWorkspacePage.tsx](ShipperWeb/src/features/loads/pages/LoadDraftWorkspacePage.tsx) مع حماية `programmaticFocusRef` من مسح التنبيه عند التركيز البرمجي، وإكمال معرفات `data-validation-field` / `name` في حقول الخطوات.
+- **تنقية `AdminWeb` (`Rule 11`) وإصلاحات `tsc`**:
+  - إزالة `| SuperAdmin` / `| Admin` / `| FinanceAdmin` و`(Outbound)` من القواميس العربية ([common.json](AdminWeb/src/shared/i18n/locales/ar/common.json) و[policies.json](AdminWeb/src/shared/i18n/locales/ar/policies.json)) وإخفاء الأكواد التقنية الإنجليزية في الصفوف العربية لجدول [PoliciesTable.tsx](AdminWeb/src/features/governance-policies/components/PoliciesTable.tsx).
+  - إصلاح خطأ `requestJson` -> `requestApiJson` في [currenciesApi.ts](AdminWeb/src/features/currencies-pricing/api/currenciesApi.ts) ومطابقة أنواع الخريطة/الاختبارات في `geography-catalog` ليُبنى `AdminWeb` (`tsc -b`) بصفر أخطاء.
+- **اختبارات `Playwright E2E` والتحقق النهائي**:
+  - إضافة [admin-stage1-2.spec.ts](AdminWeb/e2e/admin-stage1-2.spec.ts) (`3 / 3` ملفات Playwright خضراء شاملة اختصارات لوحة المفاتيح والشريط الجانبي) و[shipper-ph01-ph02.spec.ts](ShipperWeb/e2e/shipper-ph01-ph02.spec.ts) (اختبار متكامل غير مخلّف لبيانات اختبارية).
+
+---
+
+## [مكتمل — المرحلة 5D / الخطوتان 3A و3B] — أصناف الحمولة (`PH01-F03`) والصور والوثائق الداعمة (`PH01-F06`)
+
+### 2026-12-19 — إغلاق `LoadAttachments` ومنفذ التخزين وشرط `IsPhotoRequired` وتكامل `ShipperWeb`
+- **تخزين المرفقات والأمان (`Hamoola-Backend`)**:
+  - إضافة [LoadAttachment.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Domain/Loads/LoadAttachment.cs)، وإعداد [LoadAttachmentConfiguration.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Infrastructure/Persistence/Configurations/LoadAttachmentConfiguration.cs)، ومنفذ التخزين [ILoadAttachmentStorage.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Abstractions/ILoadAttachmentStorage.cs) مع المخزن المحلي المعزول [LocalLoadAttachmentStorage.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Infrastructure/Storage/LocalLoadAttachmentStorage.cs) (`App_Data/` خارج `wwwroot` ومستبعد في [.gitignore](Hamoola-Backend/.gitignore)).
+  - فحص بصمة الملف الحقيقية (`Magic Bytes`) عبر [FileSignatureValidator.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Shared/FileSignatureValidator.cs) ومنع التكرار عبر بصمة `SHA-256` وحدود العدد والحجم من `SystemSettings` في [LoadAttachmentsService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Attachments/LoadAttachmentsService.cs).
+  - حجب `SupportingDocument` عن السوق والأدوار غير المالكة (`HTTP 403`)، وربط فحص `CargoCategories.IsPhotoRequired` في [LoadDraftsService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Drafts/LoadDraftsService.cs) و[PublishLoadService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Publishing/PublishLoadService.cs)، وتجميد `CargoPhotos` في [MarketplacePublishingCoordinator.cs](Hamoola-Backend/Modules/Marketplace/Hamoola.Modules.Marketplace/Application/Features/Loads/Publishing/MarketplacePublishingCoordinator.cs).
+- **واجهة `ShipperWeb` (`PH01-F06` + `Self-Healing Cache`)**:
+  - دعم `FormData` وتنزيل المحتوى المحمي في [httpClient.ts](ShipperWeb/src/shared/api/httpClient.ts) وإصلاح التحديث التلقائي لكاش `IndexedDB` عند نقص `packagingUnits` / `documentTypes` في [publicCatalogsApi.ts](ShipperWeb/src/features/loads/api/publicCatalogsApi.ts).
+  - بناء [LoadAttachmentsSection.tsx](ShipperWeb/src/features/loads/components/LoadAttachmentsSection.tsx) وربطه في [CargoWeightStep.tsx](ShipperWeb/src/features/loads/components/CargoWeightStep.tsx) و[useLoadDraftWorkspace.ts](ShipperWeb/src/features/loads/hooks/useLoadDraftWorkspace.ts) مع تنبيه خصوصية الوثائق وشارة `IsPhotoRequired`.
+- **التحقق والاختبارات (`Step 3B Gate + Browser E2E`)**:
+  - `Hamoola-Backend`: `0 Warning(s), 0 Error(s)`؛ `Hamoola.ArchitectureTests`: `6 / 6`؛ `Hamoola.UnitTests`: `61 / 61`.
+  - `ShipperWeb`: `oxlint` (`0/0` على 57 ملفاً)، `tsc --noEmit` (`0`)، `vite build`، `Vitest`: `9 / 9`.
+  - فحص `HTTP` والمتصفح (`Chrome DevTools`) أمام `Hamoola.API` (`:5232`)، `AdminWeb` (`:5173`)، و`ShipperWeb` (`:5174`): التحقق من رفض الملف المزيف (`400 InvalidFileSignature`) والتكرار (`409`)، حجب الوثيقة الداعمة (`403`)، شرط صورة `FURNITURE` عند النشر (`422 CargoPhotoRequiredForCategory`)، رفع `PNG` و`PDF` (`OTHER`) وتأكيد حفظهما واسترجاعهما بعد تحديث الصفحة ثم حذف المسودة الاختبارية نظيفاً.
+
+### 2026-12-19 — ربط `transport_requests.load_items` وكتالوج `PackagingUnits` وحاسبة الأبعاد والأوزان (`الخطوة 3A`)
+- **مواءمة التوثيق وعقود `BuildingBlocks` / `Administration`**:
+  - توثيق المرجعية النهائية في [PH01-F03](../Hamoula-Load-Lifecycle/02-نظام-الميزات/ميزات-دورة-حياة-الحمولة/01-إنشاء-الحمولة-والمسودات/PH01-F03-إدارة-بيانات-البضاعة-والأصناف-والأوزان.md) لمطابقة [03-LoadItems.md](../Hamoula-Load-Lifecycle/database-design/02-TransportRequests/03-LoadItems.md).
+  - إضافة `CatalogPackagingUnitSummary` إلى [IGeographyReferenceReader.cs](Hamoola-Backend/Hamoola.BuildingBlocks/Geography/IGeographyReferenceReader.cs) وتنفيذه في [GeographyReferenceReader.cs](Hamoola-Backend/Modules/Administration/Hamoola.Modules.Administration/Application/Features/Geography/Shared/GeographyReferenceReader.cs)، وإضافة `MaxItemsPerLoad` إلى [IGovernancePolicyReader.cs](Hamoola-Backend/Hamoola.BuildingBlocks/Governance/IGovernancePolicyReader.cs) و[PublicGovernanceSyncService.cs](Hamoola-Backend/Modules/Administration/Hamoola.Modules.Administration/Application/Features/Governance/PublicGovernanceSyncService.cs)، و`PublishedItemSnapshot` إلى [ILoadPublishingCoordinator.cs](Hamoola-Backend/Hamoola.BuildingBlocks/Marketplace/ILoadPublishingCoordinator.cs) و[MarketplacePublishingCoordinator.cs](Hamoola-Backend/Modules/Marketplace/Hamoola.Modules.Marketplace/Application/Features/Loads/Publishing/MarketplacePublishingCoordinator.cs).
+- **موديول `TransportRequests`**:
+  - إضافة [LoadItem.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Domain/Loads/LoadItem.cs) و[LoadItemConfiguration.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Infrastructure/Persistence/Configurations/LoadItemConfiguration.cs) ومعالج التحقق والتجميع [LoadItemsProcessor.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Shared/LoadItemsProcessor.cs).
+  - دعم حفظ واستبدال الأصناف (`Items` ضمن المسودة و`PUT /api/v1/transport-requests/loads/{loadId}/items`) مع حساب `TotalItemWeightKg` و`UnitVolumeCbm` واشتراط `>= 1 LoadItem` عند النشر في [PublishLoadService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Publishing/PublishLoadService.cs) والترجمة المتكافئة في `.resx` / `.ar.resx`.
+- **بوابة `ShipperWeb`**:
+  - ربط `packagingUnits` و`documentTypes` في [publicCatalogsApi.ts](ShipperWeb/src/features/loads/api/publicCatalogsApi.ts) و`items` في [shipperIndexedDb.ts](ShipperWeb/src/shared/storage/shipperIndexedDb.ts) و[loadValidation.ts](ShipperWeb/src/features/loads/schemas/loadValidation.ts).
+  - بناء المكوّن [LoadItemsEditor.tsx](ShipperWeb/src/features/loads/components/LoadItemsEditor.tsx) ودمجه في [CargoWeightStep.tsx](ShipperWeb/src/features/loads/components/CargoWeightStep.tsx) مع تبديل `EstimatedTotalWeightAllowed` / `ItemizedWeightRequired` وحاسبة الأبعاد وخيار التكديس للتاجر.
+- **التحقق والاختبارات (`Step 3A Gate`)**:
+  - `dotnet build` (`0 Warning(s), 0 Error(s)`)؛ `Hamoola.ArchitectureTests`: `6 / 6`؛ `Hamoola.UnitTests`: `60 / 60`.
+  - `ShipperWeb`: `oxlint` (`0/0` على 56 ملفاً)، `tsc --noEmit` (`0`)، `vite build`، `Vitest`: `9 / 9`.
+  - فحص `HTTP` حيّ على `Hamoola.API` + `hamoola_db_test` (تحقق `maxItemsPerLoad=30`, `packagingUnits=8`, رفض النشر دون أصناف `422 ItemsRequiredForPublish`، نجاح `PUT /items` وحساب `155.0 kg` و`0.2 m³`، ثم حذف الحمولة الاختبارية).
+
+---
+
 ## [مكتمل — المرحلة 5C] — سياسات الحوكمة والإعدادات النظامية (`SuperAdmin`) والنظافة المعمارية للويب
 
 ### 2026-12-19 — إغلاق فجوات المرحلة الأولى + شريحة الحوكمة والتسعير والنشر (`PH01–PH02`)

@@ -61,7 +61,7 @@ export function SchedulePricingStep({
 
   const checklistItems = [
     { ok: readiness.stopsOk, key: 'checkStops' },
-    { ok: readiness.cargoOk, key: 'checkCargo' },
+    { ok: readiness.cargoOk && readiness.photosOk, key: 'checkCargo' },
     { ok: readiness.windowsOk, key: 'checkWindows' },
     ...(pricingMode === 'FixedPriceInstantBook'
       ? [{ ok: readiness.fixedPricingOk, key: 'checkFixed' }]
@@ -80,6 +80,8 @@ export function SchedulePricingStep({
           </label>
           <input
             id={`${uid}-pickup-start`}
+            name="pickupWindowStartUtc"
+            data-validation-field="pickupWindowStartUtc"
             type="datetime-local"
             dir="ltr"
             disabled={!isEditing}
@@ -108,6 +110,8 @@ export function SchedulePricingStep({
           </label>
           <input
             id={`${uid}-pickup-end`}
+            name="pickupWindowEndUtc"
+            data-validation-field="pickupWindowEndUtc"
             type="datetime-local"
             dir="ltr"
             disabled={!isEditing}
@@ -136,6 +140,8 @@ export function SchedulePricingStep({
           </label>
           <input
             id={`${uid}-delivery-deadline`}
+            name="deliveryDeadlineUtc"
+            data-validation-field="deliveryDeadlineUtc"
             type="datetime-local"
             dir="ltr"
             disabled={!isEditing}
@@ -233,6 +239,8 @@ export function SchedulePricingStep({
           </label>
           <input
             id={`${uid}-freight-amount`}
+            name="freightPriceAmount"
+            data-validation-field="freightPriceAmount"
             type="number"
             step="any"
             min="0"

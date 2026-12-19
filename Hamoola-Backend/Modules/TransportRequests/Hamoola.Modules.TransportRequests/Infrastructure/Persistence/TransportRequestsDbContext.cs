@@ -15,6 +15,8 @@ internal sealed class TransportRequestsDbContext(
 
     public DbSet<Load> Loads => Set<Load>();
     public DbSet<LoadLocation> LoadLocations => Set<LoadLocation>();
+    public DbSet<LoadItem> LoadItems => Set<LoadItem>();
+    public DbSet<LoadAttachment> LoadAttachments => Set<LoadAttachment>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)

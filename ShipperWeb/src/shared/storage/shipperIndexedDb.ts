@@ -26,6 +26,23 @@ export interface LocalDraftStopPayload {
   contactPhone: string | null;
 }
 
+export interface LocalDraftItemPayload {
+  itemOrder: number;
+  pickupLocationId: string | null;
+  dropoffLocationId: string | null;
+  itemDescription: string | null;
+  quantity: number | null;
+  packagingUnitId: string | null;
+  customPackagingUnitName: string | null;
+  unitWeightKg: number | null;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  unitVolumeCbm: number | null;
+  isStackable: boolean;
+  notes: string | null;
+}
+
 export interface LocalDraftPayload {
   bookingModel: string;
   shipperReferenceNumber: string | null;
@@ -56,6 +73,7 @@ export interface LocalDraftPayload {
   freightPriceAmount: number | null;
   loadCurrency: string | null;
   locations: LocalDraftStopPayload[];
+  items: LocalDraftItemPayload[];
 }
 
 export interface LocalDraftRecord {
@@ -75,7 +93,7 @@ export interface LocalDraftRecord {
 }
 
 export interface CachedCatalogEntry<T = unknown> {
-  catalogKey: 'GEOGRAPHY' | 'CARGO' | 'VEHICLES' | 'CURRENCIES';
+  catalogKey: 'GEOGRAPHY' | 'CARGO' | 'VEHICLES' | 'CURRENCIES' | 'GOVERNANCE';
   versions: Record<string, number>;
   data: T;
   syncedAtUtc: string;

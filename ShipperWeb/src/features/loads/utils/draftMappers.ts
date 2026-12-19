@@ -1,4 +1,5 @@
 import type {
+  LocalDraftItemPayload,
   LocalDraftPayload,
   LocalDraftStopPayload,
 } from '../../../shared/storage/shipperIndexedDb.ts';
@@ -31,6 +32,28 @@ export function createDefaultStop(
     windowEndUtc: null,
     contactName: null,
     contactPhone: null,
+  };
+}
+
+export function createDefaultLoadItem(
+  itemOrder: number,
+  defaultPackagingUnitId: string | null = null,
+): LocalDraftItemPayload {
+  return {
+    itemOrder,
+    pickupLocationId: null,
+    dropoffLocationId: null,
+    itemDescription: null,
+    quantity: null,
+    packagingUnitId: defaultPackagingUnitId,
+    customPackagingUnitName: null,
+    unitWeightKg: null,
+    lengthCm: null,
+    widthCm: null,
+    heightCm: null,
+    unitVolumeCbm: null,
+    isStackable: true,
+    notes: null,
   };
 }
 
@@ -68,6 +91,7 @@ export function createEmptyDraftPayload(
     freightPriceAmount: null,
     loadCurrency: defaultCurrency,
     locations: [createDefaultStop('Pickup', 1), createDefaultStop('Dropoff', 2)],
+    items: [],
   };
 }
 
@@ -95,6 +119,23 @@ export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload 
           contactPhone: s.contactPhone,
         }))
       : [createDefaultStop('Pickup', 1), createDefaultStop('Dropoff', 2)];
+
+  const items: LocalDraftItemPayload[] = (detail.items ?? []).map((item) => ({
+    itemOrder: item.itemOrder,
+    pickupLocationId: item.pickupLocationId,
+    dropoffLocationId: item.dropoffLocationId,
+    itemDescription: item.itemDescription,
+    quantity: item.quantity,
+    packagingUnitId: item.packagingUnitId,
+    customPackagingUnitName: item.customPackagingUnitName,
+    unitWeightKg: item.unitWeightKg,
+    lengthCm: item.lengthCm,
+    widthCm: item.widthCm,
+    heightCm: item.heightCm,
+    unitVolumeCbm: item.unitVolumeCbm,
+    isStackable: item.isStackable,
+    notes: item.notes,
+  }));
 
   return {
     bookingModel: detail.bookingModel || 'Spot',
@@ -126,6 +167,7 @@ export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload 
     freightPriceAmount: detail.freightPriceAmount,
     loadCurrency: detail.loadCurrency ?? 'YER',
     locations: stops,
+    items,
   };
 }
 
@@ -142,6 +184,44 @@ export function payloadToUpsertRequest(
         (s.latitude !== null && s.longitude !== null)),
   );
 
+  const normalizedItems = (payload.items ?? [])
+    .filter(
+      (item) =>
+        Boolean(item.itemDescription?.trim()) ||
+        item.quantity !== null ||
+        Boolean(item.packagingUnitId) ||
+        item.unitWeightKg !== null ||
+        item.lengthCm !== null ||
+        item.widthCm !== null ||
+        item.heightCm !== null ||
+        Boolean(item.notes?.trim()),
+    )
+    .map((item, idx) => ({
+      itemOrder: idx + 1,
+      pickupLocationId: item.pickupLocationId,
+      dropoffLocationId: item.dropoffLocationId,
+      itemDescription: item.itemDescription?.trim() || null,
+      quantity: item.quantity,
+      packagingUnitId: item.packagingUnitId,
+      customPackagingUnitName: item.customPackagingUnitName?.trim() || null,
+      unitWeightKg: item.unitWeightKg,
+      lengthCm: item.lengthCm,
+      widthCm: item.widthCm,
+      heightCm: item.heightCm,
+      unitVolumeCbm: item.unitVolumeCbm,
+      isStackable: item.isStackable,
+      notes: item.notes?.trim() || null,
+    }));
+
+  const itemizedTotalWeight = normalizedItems.reduce((acc, item) => {
+    if (item.quantity && item.quantity > 0 && item.unitWeightKg && item.unitWeightKg > 0) {
+      return acc + item.quantity * item.unitWeightKg;
+    }
+    return acc;
+  }, 0);
+
+  const isItemizedMode = payload.weightInputMode === 'ItemizedWeightRequired';
+
   return {
     loadSource: 'ShipperLoad',
     bookingModel: payload.bookingModel,
@@ -150,9 +230,13 @@ export function payloadToUpsertRequest(
     primaryCargoCategoryId: payload.primaryCargoCategoryId,
     customCargoCategoryName: payload.customCargoCategoryName,
     weightInputMode: payload.weightInputMode,
-    enteredWeightValue: payload.enteredWeightValue,
-    preferredWeightUnitId: payload.preferredWeightUnitId,
-    estimatedTotalWeightKg: payload.estimatedTotalWeightKg,
+    enteredWeightValue: isItemizedMode ? null : payload.enteredWeightValue,
+    preferredWeightUnitId: isItemizedMode ? null : payload.preferredWeightUnitId,
+    estimatedTotalWeightKg: isItemizedMode
+      ? itemizedTotalWeight > 0
+        ? Number(itemizedTotalWeight.toFixed(2))
+        : null
+      : payload.estimatedTotalWeightKg,
     estimatedTotalVolumeCbm: payload.estimatedTotalVolumeCbm,
     pickupWindowStartUtc: payload.pickupWindowStartUtc,
     pickupWindowEndUtc: payload.pickupWindowEndUtc,
@@ -174,6 +258,7 @@ export function payloadToUpsertRequest(
     freightPriceAmount: payload.freightPriceAmount,
     loadCurrency: payload.loadCurrency,
     locations: validLocations.length >= 2 ? validLocations : null,
+    items: normalizedItems,
     rowVersion,
   };
 }

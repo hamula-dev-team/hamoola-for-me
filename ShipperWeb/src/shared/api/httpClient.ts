@@ -37,8 +37,19 @@ function resolveLanguageHeader(): string {
   return lang === 'en' ? 'en' : 'ar';
 }
 
+function buildDevHeaders(actor?: RequestActorContext): Record<string, string> {
+  return import.meta.env.DEV && actor
+    ? {
+        'X-Dev-Actor-Id': actor.actorUserId,
+        'X-Dev-Account-Id': actor.ownerAccountId,
+        'X-Dev-Actor-Role': 'ShipperOwner',
+        ...(actor.profileType ? { 'X-Dev-Account-Type': actor.profileType } : {}),
+      }
+    : {};
+}
+
 /**
- * Shared JSON request transport for ShipperWeb APIs.
+ * Shared JSON/Multipart request transport for ShipperWeb APIs.
  * Sends Accept-Language and DEV shipper owner actor/account headers while normalizing ApiResponse<T>.
  */
 export async function requestShipperApi<T>(
@@ -46,22 +57,15 @@ export async function requestShipperApi<T>(
   init: RequestInit = {},
   actor?: RequestActorContext,
 ): Promise<T> {
-  const devHeaders: Record<string, string> =
-    import.meta.env.DEV && actor
-      ? {
-          'X-Dev-Actor-Id': actor.actorUserId,
-          'X-Dev-Account-Id': actor.ownerAccountId,
-          'X-Dev-Actor-Role': 'ShipperOwner',
-          ...(actor.profileType ? { 'X-Dev-Account-Type': actor.profileType } : {}),
-        }
-      : {};
+  const devHeaders = buildDevHeaders(actor);
+  const isMultipart = typeof FormData !== 'undefined' && init.body instanceof FormData;
 
   let response: Response;
   try {
     response = await fetch(url, {
       ...init,
       headers: {
-        'Content-Type': 'application/json',
+        ...(isMultipart ? {} : { 'Content-Type': 'application/json' }),
         'Accept-Language': resolveLanguageHeader(),
         ...devHeaders,
         ...(init.headers ?? {}),
@@ -121,4 +125,23 @@ export async function requestShipperApi<T>(
   }
 
   return body as T;
+}
+
+export async function fetchShipperBlob(
+  url: string,
+  actor?: RequestActorContext,
+): Promise<Blob> {
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'Accept-Language': resolveLanguageHeader(),
+      ...buildDevHeaders(actor),
+    },
+  });
+  if (!response.ok) {
+    throw new ShipperApiError(
+      response.status === 403 ? 'forbidden' : response.status === 404 ? 'notFound' : 'serverError',
+    );
+  }
+  return await response.blob();
 }

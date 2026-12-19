@@ -1,4 +1,4 @@
-# Hamoola Frontend & Mobile Engineering Guidelines (`Source of Truth`)
+hgjhg# Hamoola Frontend & Mobile Engineering Guidelines (`Source of Truth`)
 
 > **Version:** `1.0 — Clean Modular Web & Flutter Architecture`  
 > **Scope:** Web Portals (`AdminWeb`, `PartnerWeb`, `ShipperWeb`, `MainWeb`) & Mobile Apps (`ShipperApp`, `DriverApp`)  

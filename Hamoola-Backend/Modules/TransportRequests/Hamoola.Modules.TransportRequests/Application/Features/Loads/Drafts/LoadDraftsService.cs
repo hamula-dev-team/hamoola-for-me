@@ -4,6 +4,7 @@ using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,8 @@ internal sealed class LoadDraftsService(
     IGeographyReferenceReader geoReader,
     IGovernancePolicyReader governanceReader,
     LoadLocationResolver locationResolver,
+    LoadItemsProcessor itemsProcessor,
+    ILoadAttachmentStorage attachmentStorage,
     TimeProvider timeProvider)
 {
     public async Task<Result<PagedLoadsDto>> ListAsync(
@@ -86,9 +89,33 @@ internal sealed class LoadDraftsService(
             .GroupBy(l => l.LoadId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var itemsByLoad = (await db.LoadItems
+                .AsNoTracking()
+                .Where(i => loadIds.Contains(i.LoadId))
+                .OrderBy(i => i.ItemOrder)
+                .ToListAsync(ct))
+            .GroupBy(i => i.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var attachmentsByLoad = (await db.LoadAttachments
+                .AsNoTracking()
+                .Where(a => loadIds.Contains(a.LoadId) && !a.IsDeleted && a.UploadStatus == "Uploaded")
+                .ToListAsync(ct))
+            .GroupBy(a => a.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var photoRequiredByCategory = await BuildPhotoRequiredMapAsync(
+            pageLoads.Select(l => l.PrimaryCargoCategoryId),
+            ct);
+
         var items = pageLoads.Select(load =>
         {
             var stops = stopsByLoad.TryGetValue(load.LoadId, out var list) ? list : [];
+            var loadItems = itemsByLoad.TryGetValue(load.LoadId, out var itemList) ? itemList : [];
+            var loadAttachments = attachmentsByLoad.TryGetValue(load.LoadId, out var attList) ? attList : [];
+            var isPhotoRequired = load.PrimaryCargoCategoryId.HasValue
+                && photoRequiredByCategory.TryGetValue(load.PrimaryCargoCategoryId.Value, out var req)
+                && req;
             var origin = stops.FirstOrDefault(s => s.LocationType == "Pickup");
             var dest = stops.LastOrDefault(s => s.LocationType == "Dropoff");
 
@@ -119,10 +146,11 @@ internal sealed class LoadDraftsService(
                 dest?.CityId,
                 dest?.LogisticsHubId,
                 dest?.CustomCityName,
-                IsReadyToPublish(load, stops),
+                IsReadyToPublish(load, stops, loadItems, loadAttachments, isPhotoRequired),
                 load.CreatedAtUtc,
                 load.UpdatedAtUtc,
-                load.RowVersion.ToString());
+                load.RowVersion.ToString(),
+                loadItems.Count);
         }).ToList();
 
         var hasNextPage = (normalizedPage * normalizedSize) < totalCount;
@@ -204,6 +232,22 @@ internal sealed class LoadDraftsService(
             resolvedLocations = locResult.Value!.Select(b => b.Entity).ToList();
         }
 
+        List<LoadItem> resolvedItems = [];
+        if (request.Items is { Count: > 0 })
+        {
+            var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
+                load.LoadId,
+                request.Items,
+                resolvedLocations,
+                gov.SystemSettings.MaxItemsPerLoad,
+                ct);
+            if (!itemsResult.IsSuccess)
+            {
+                return Result<LoadDetailDto>.Failure(itemsResult.Error!);
+            }
+            resolvedItems = itemsResult.Value!;
+        }
+
         var distanceKm = LoadLocationResolver.ComputeApproximateDistanceKm(resolvedLocations);
         load.UpdateDraftDetails(
             request.ShipperReferenceNumber,
@@ -239,15 +283,23 @@ internal sealed class LoadDraftsService(
             nowUtc,
             isInitialCreate: true);
 
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(resolvedItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+
         db.Loads.Add(load);
         if (resolvedLocations.Count > 0)
         {
             db.LoadLocations.AddRange(resolvedLocations);
         }
+        if (resolvedItems.Count > 0)
+        {
+            db.LoadItems.AddRange(resolvedItems);
+        }
 
         await db.SaveChangesAsync(ct);
 
-        return Result<LoadDetailDto>.Success(ToDto(load, resolvedLocations));
+        var isPhotoRequired = await IsCategoryPhotoRequiredAsync(load.PrimaryCargoCategoryId, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, resolvedLocations, resolvedItems, [], isPhotoRequired));
     }
 
     public async Task<Result<LoadDetailDto>> UpdateDraftAsync(
@@ -283,11 +335,13 @@ internal sealed class LoadDraftsService(
             return Result<LoadDetailDto>.Failure(catalogErr);
         }
 
+        var gov = (request.Locations is { Count: > 0 } || request.Items is not null)
+            ? await governanceReader.GetPublishingContextAsync(ct)
+            : null;
         if (request.Locations is { Count: > 0 })
         {
-            var gov = await governanceReader.GetPublishingContextAsync(ct);
             var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
-            if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
+            if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov!.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
             {
                 return Result<LoadDetailDto>.Failure(stopGovErr);
             }
@@ -330,6 +384,41 @@ internal sealed class LoadDraftsService(
                 .ToListAsync(ct);
         }
 
+        List<LoadItem> currentItems;
+        if (request.Items is not null)
+        {
+            var existingItems = await db.LoadItems.Where(i => i.LoadId == load.LoadId).ToListAsync(ct);
+            db.LoadItems.RemoveRange(existingItems);
+
+            if (request.Items.Count > 0)
+            {
+                var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
+                    load.LoadId,
+                    request.Items,
+                    currentStops,
+                    gov!.SystemSettings.MaxItemsPerLoad,
+                    ct);
+                if (!itemsResult.IsSuccess)
+                {
+                    return Result<LoadDetailDto>.Failure(itemsResult.Error!);
+                }
+                currentItems = itemsResult.Value!;
+                db.LoadItems.AddRange(currentItems);
+            }
+            else
+            {
+                currentItems = [];
+            }
+        }
+        else
+        {
+            currentItems = await db.LoadItems
+                .AsNoTracking()
+                .Where(i => i.LoadId == load.LoadId)
+                .OrderBy(i => i.ItemOrder)
+                .ToListAsync(ct);
+        }
+
         var distanceKm = request.Locations is not null
             ? LoadLocationResolver.ComputeApproximateDistanceKm(currentStops)
             : load.EstimatedDistanceKm;
@@ -368,6 +457,9 @@ internal sealed class LoadDraftsService(
             nowUtc,
             isInitialCreate: false);
 
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(currentItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -378,7 +470,8 @@ internal sealed class LoadDraftsService(
                 new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
-        return Result<LoadDetailDto>.Success(ToDto(load, currentStops));
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, currentItems, attachments, isPhotoRequired));
     }
 
     public async Task<Result> DeleteDraftAsync(
@@ -410,7 +503,16 @@ internal sealed class LoadDraftsService(
             db.RowVersionEntry(load).OriginalValue = token;
         }
 
-        load.SoftDeleteDraft(actor.ActorUserId!.Value, reason, timeProvider.GetUtcNow());
+        var nowUtc = timeProvider.GetUtcNow();
+        var attachments = await db.LoadAttachments
+            .Where(a => a.LoadId == loadId && !a.IsDeleted)
+            .ToListAsync(ct);
+        foreach (var attachment in attachments)
+        {
+            attachment.MarkSoftDeleted(nowUtc);
+        }
+
+        load.SoftDeleteDraft(actor.ActorUserId!.Value, reason, nowUtc);
 
         try
         {
@@ -420,6 +522,14 @@ internal sealed class LoadDraftsService(
         {
             return Result.Failure(
                 new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        foreach (var attachment in attachments)
+        {
+            await attachmentStorage.DeleteIfExistsAsync(
+                attachment.StorageBucket,
+                attachment.StorageObjectKey,
+                CancellationToken.None);
         }
 
         return Result.Success();
@@ -485,7 +595,87 @@ internal sealed class LoadDraftsService(
                 new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
-        return Result<LoadDetailDto>.Success(ToDto(load, nextStops));
+        var currentItems = await db.LoadItems
+            .AsNoTracking()
+            .Where(i => i.LoadId == load.LoadId)
+            .OrderBy(i => i.ItemOrder)
+            .ToListAsync(ct);
+
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, nextStops, currentItems, attachments, isPhotoRequired));
+    }
+
+    public async Task<Result<LoadDetailDto>> ReplaceItemsAsync(
+        Guid loadId,
+        ReplaceLoadItemsRequest request,
+        CancellationToken ct)
+    {
+        var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        if (EnsureOwnerAuthorized(load) is { } ownerErr)
+        {
+            return Result<LoadDetailDto>.Failure(ownerErr);
+        }
+
+        if (load.LoadStatus != "Draft")
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
+        {
+            db.RowVersionEntry(load).OriginalValue = token;
+        }
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var currentStops = await db.LoadLocations
+            .AsNoTracking()
+            .Where(l => l.LoadId == load.LoadId)
+            .OrderBy(l => l.SequenceOrder)
+            .ToListAsync(ct);
+
+        var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
+            load.LoadId,
+            request.Items,
+            currentStops,
+            gov.SystemSettings.MaxItemsPerLoad,
+            ct);
+        if (!itemsResult.IsSuccess)
+        {
+            return Result<LoadDetailDto>.Failure(itemsResult.Error!);
+        }
+
+        var existingItems = await db.LoadItems.Where(i => i.LoadId == load.LoadId).ToListAsync(ct);
+        db.LoadItems.RemoveRange(existingItems);
+
+        var nextItems = itemsResult.Value!;
+        if (nextItems.Count > 0)
+        {
+            db.LoadItems.AddRange(nextItems);
+        }
+
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(nextItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+        load.BumpItemsUpdated(timeProvider.GetUtcNow());
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, nextItems, attachments, isPhotoRequired));
     }
 
     public async Task<Result<LoadDetailDto>> GetByIdAsync(Guid loadId, bool draftOnly, CancellationToken ct)
@@ -514,7 +704,50 @@ internal sealed class LoadDraftsService(
             .OrderBy(l => l.SequenceOrder)
             .ToListAsync(ct);
 
-        return Result<LoadDetailDto>.Success(ToDto(load, stops));
+        var loadItems = await db.LoadItems
+            .AsNoTracking()
+            .Where(i => i.LoadId == loadId)
+            .OrderBy(i => i.ItemOrder)
+            .ToListAsync(ct);
+
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, stops, loadItems, attachments, isPhotoRequired));
+    }
+
+    private async Task<bool> IsCategoryPhotoRequiredAsync(Guid? cargoCategoryId, CancellationToken ct)
+    {
+        if (!cargoCategoryId.HasValue) return false;
+        var cat = await geoReader.GetActiveCargoCategoryAsync(cargoCategoryId.Value, ct);
+        return cat?.IsPhotoRequired ?? false;
+    }
+
+    private async Task<Dictionary<Guid, bool>> BuildPhotoRequiredMapAsync(
+        IEnumerable<Guid?> categoryIds,
+        CancellationToken ct)
+    {
+        var map = new Dictionary<Guid, bool>();
+        foreach (var id in categoryIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct())
+        {
+            var cat = await geoReader.GetActiveCargoCategoryAsync(id, ct);
+            map[id] = cat?.IsPhotoRequired ?? false;
+        }
+        return map;
+    }
+
+    private async Task<(IReadOnlyList<LoadAttachment> Attachments, bool IsPhotoRequired)> LoadAttachmentsAndPhotoFlagAsync(
+        Load load,
+        CancellationToken ct)
+    {
+        var attachments = await db.LoadAttachments
+            .AsNoTracking()
+            .Where(a => a.LoadId == load.LoadId && !a.IsDeleted && a.UploadStatus == "Uploaded")
+            .OrderBy(a => a.AttachmentCategory)
+            .ThenBy(a => a.DisplayOrder)
+            .ThenBy(a => a.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        var isPhotoRequired = await IsCategoryPhotoRequiredAsync(load.PrimaryCargoCategoryId, ct);
+        return (attachments, isPhotoRequired);
     }
 
     private DomainError? EnsureCreatorAuthorized(string loadSource)
@@ -634,7 +867,12 @@ internal sealed class LoadDraftsService(
         return null;
     }
 
-    internal static bool IsReadyToPublish(Load load, IReadOnlyList<LoadLocation> stops)
+    internal static bool IsReadyToPublish(
+        Load load,
+        IReadOnlyList<LoadLocation> stops,
+        IReadOnlyList<LoadItem> items,
+        IReadOnlyList<LoadAttachment>? attachments = null,
+        bool isPhotoRequired = false)
     {
         if (load.LoadStatus != "Draft" || stops.Count < 2)
         {
@@ -646,6 +884,24 @@ internal sealed class LoadDraftsService(
         if (!hasPickup || !hasDropoff)
         {
             return false;
+        }
+
+        if (!LoadItemsProcessor.AreItemsReadyForPublish(load.WeightInputMode, items))
+        {
+            return false;
+        }
+
+        if (isPhotoRequired)
+        {
+            var hasCleanPhoto = (attachments ?? []).Any(a =>
+                !a.IsDeleted
+                && a.AttachmentCategory == "CargoPhoto"
+                && a.UploadStatus == "Uploaded"
+                && a.ScanStatus == "Clean");
+            if (!hasCleanPhoto)
+            {
+                return false;
+            }
         }
 
         if (load.PrimaryCargoCategoryId is null
@@ -669,7 +925,12 @@ internal sealed class LoadDraftsService(
         return true;
     }
 
-    internal static LoadDetailDto ToDto(Load load, IReadOnlyList<LoadLocation> stops) => new(
+    internal static LoadDetailDto ToDto(
+        Load load,
+        IReadOnlyList<LoadLocation> stops,
+        IReadOnlyList<LoadItem> items,
+        IReadOnlyList<LoadAttachment>? attachments = null,
+        bool isPhotoRequired = false) => new(
         LoadId: load.LoadId,
         PublicLoadNumber: load.PublicLoadNumber ?? string.Empty,
         OwnerAccountId: load.OwnerAccountId,
@@ -731,5 +992,7 @@ internal sealed class LoadDraftsService(
         IsNegotiable: load.IsNegotiable,
         FreightPriceAmount: load.FreightPriceAmount,
         LoadCurrency: load.LoadCurrency,
-        IsReadyToPublish: IsReadyToPublish(load, stops));
+        IsReadyToPublish: IsReadyToPublish(load, stops, items, attachments, isPhotoRequired),
+        Items: items.OrderBy(i => i.ItemOrder).Select(LoadItemsProcessor.ToDto).ToList(),
+        Attachments: (attachments ?? []).Select(LoadAttachmentsService.ToDto).ToList());
 }

@@ -37,6 +37,29 @@ public sealed record UpsertLoadDraftRequest(
     decimal? FreightPriceAmount = null,
     string? LoadCurrency = "YER",
     IReadOnlyList<UpsertLoadLocationItem>? Locations = null,
+    IReadOnlyList<UpsertLoadItemRequest>? Items = null,
+    string? RowVersion = null);
+
+/// <summary>Single cargo item line attached to a Load draft.</summary>
+public sealed record UpsertLoadItemRequest(
+    int ItemOrder,
+    Guid? PickupLocationId = null,
+    Guid? DropoffLocationId = null,
+    string? ItemDescription = null,
+    decimal? Quantity = null,
+    Guid? PackagingUnitId = null,
+    string? CustomPackagingUnitName = null,
+    decimal? UnitWeightKg = null,
+    decimal? LengthCm = null,
+    decimal? WidthCm = null,
+    decimal? HeightCm = null,
+    decimal? UnitVolumeCbm = null,
+    bool IsStackable = true,
+    string? Notes = null);
+
+/// <summary>Request payload replacing itemized cargo lines on an existing Draft load.</summary>
+public sealed record ReplaceLoadItemsRequest(
+    IReadOnlyList<UpsertLoadItemRequest> Items,
     string? RowVersion = null);
 
 /// <summary>Single ordered Pickup or Dropoff stop in a load.</summary>
@@ -143,7 +166,53 @@ public sealed record LoadDetailDto(
     bool IsNegotiable = true,
     decimal? FreightPriceAmount = null,
     string? LoadCurrency = null,
-    bool IsReadyToPublish = false);
+    bool IsReadyToPublish = false,
+    IReadOnlyList<LoadItemDto>? Items = null,
+    IReadOnlyList<LoadAttachmentDto>? Attachments = null);
+
+public sealed record LoadAttachmentDto(
+    Guid AttachmentId,
+    string AttachmentCategory,
+    Guid? DocumentTypeId,
+    string? CustomDocumentTypeName,
+    int DisplayOrder,
+    string OriginalFileName,
+    string MimeType,
+    string FileExtension,
+    long FileSizeBytes,
+    string UploadStatus,
+    string ScanStatus,
+    DateTimeOffset CreatedAtUtc,
+    string ContentUrl,
+    string? LoadRowVersion = null,
+    int? LoadDraftVersion = null);
+
+public sealed record AttachmentDeletionResultDto(
+    bool Deleted,
+    string LoadRowVersion,
+    int LoadDraftVersion);
+
+public sealed record UpdateLoadAttachmentRequest(
+    string? CustomDocumentTypeName = null,
+    int? DisplayOrder = null);
+
+public sealed record LoadItemDto(
+    Guid LoadItemId,
+    int ItemOrder,
+    Guid? PickupLocationId,
+    Guid? DropoffLocationId,
+    string? ItemDescription,
+    decimal? Quantity,
+    Guid? PackagingUnitId,
+    string? CustomPackagingUnitName,
+    decimal? UnitWeightKg,
+    decimal? TotalItemWeightKg,
+    decimal? LengthCm,
+    decimal? WidthCm,
+    decimal? HeightCm,
+    decimal? UnitVolumeCbm,
+    bool IsStackable,
+    string? Notes);
 
 public sealed record LoadListItemDto(
     Guid LoadId,
@@ -175,7 +244,8 @@ public sealed record LoadListItemDto(
     bool IsReadyToPublish,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    string RowVersion);
+    string RowVersion,
+    int ItemsCount = 0);
 
 public sealed record PagedLoadsDto(
     IReadOnlyList<LoadListItemDto> Items,

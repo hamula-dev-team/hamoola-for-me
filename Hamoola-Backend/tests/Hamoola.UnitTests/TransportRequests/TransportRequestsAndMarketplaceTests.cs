@@ -22,6 +22,8 @@ public sealed class TransportRequestsAndMarketplaceTests
         public static readonly Guid WadiahHubId = Guid.Parse("50000000-0000-0000-0000-000000000099");
         public static readonly Guid AdenRegionId = Guid.Parse("20000000-0000-0000-0000-000000000002");
         public static readonly Guid AdenCityId = Guid.Parse("30000000-0000-0000-0000-000000000002");
+        public static readonly Guid CartonUnitId = Guid.Parse("52000000-0000-0000-0000-000000000001");
+        public static readonly Guid OtherUnitId = Guid.Parse("52000000-0000-0000-0000-000000000099");
 
         public Task<GeoRegionSummary?> GetVerifiedRegionAsync(Guid regionId, CancellationToken ct = default)
         {
@@ -70,6 +72,10 @@ public sealed class TransportRequestsAndMarketplaceTests
         public Task<bool> IsActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default)
             => Task.FromResult(true);
 
+        public Task<CatalogCargoCategorySummary?> GetActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default)
+            => Task.FromResult<CatalogCargoCategorySummary?>(
+                new CatalogCargoCategorySummary(categoryId, "FOOD", false, false));
+
         public Task<bool> IsActiveTruckSpecAsync(Guid truckTypeId, Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default)
             => Task.FromResult(true);
 
@@ -78,6 +84,25 @@ public sealed class TransportRequestsAndMarketplaceTests
 
         public Task<bool> IsActiveWeightUnitAsync(Guid unitId, CancellationToken ct = default)
             => Task.FromResult(true);
+
+        public Task<CatalogPackagingUnitSummary?> GetActivePackagingUnitAsync(Guid packagingUnitId, CancellationToken ct = default)
+        {
+            if (packagingUnitId == CartonUnitId)
+            {
+                return Task.FromResult<CatalogPackagingUnitSummary?>(
+                    new CatalogPackagingUnitSummary(CartonUnitId, "CARTON", false, true));
+            }
+            if (packagingUnitId == OtherUnitId)
+            {
+                return Task.FromResult<CatalogPackagingUnitSummary?>(
+                    new CatalogPackagingUnitSummary(OtherUnitId, "OTHER", true, true));
+            }
+            return Task.FromResult<CatalogPackagingUnitSummary?>(null);
+        }
+
+        public Task<CatalogDocumentTypeSummary?> GetActiveDocumentTypeAsync(Guid documentTypeId, CancellationToken ct = default)
+            => Task.FromResult<CatalogDocumentTypeSummary?>(
+                new CatalogDocumentTypeSummary(documentTypeId, "DISPATCH_ORDER", false, true));
     }
 
     [Fact]
@@ -340,7 +365,7 @@ public sealed class TransportRequestsAndMarketplaceTests
             isInitialCreate: true);
 
         Assert.Equal(1, load.DraftVersion);
-        var dto = Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts.LoadDraftsService.ToDto(load, []);
+        var dto = Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts.LoadDraftsService.ToDto(load, [], []);
         Assert.Equal(presetId, dto.SelectedPresetId);
         Assert.Equal(unitId, dto.PreferredWeightUnitId);
         Assert.Equal(2m, dto.RequiredTempMinC);
@@ -353,5 +378,150 @@ public sealed class TransportRequestsAndMarketplaceTests
         Assert.True(load.IsDeleted);
         Assert.Equal(actorId, load.DeletedByActorUserId);
         Assert.NotNull(load.DeletedAtUtc);
+    }
+
+    [Fact]
+    public async Task LoadItemsProcessor_ValidatesPackagingOther_Dimensions_AndAggregatesWeightsAndVolumes()
+    {
+        var loadId = Guid.CreateVersion7();
+        var processor = new LoadItemsProcessor(new StubGeoReader());
+
+        var badOther = await processor.BuildValidatedItemsAsync(
+            loadId,
+            [new UpsertLoadItemRequest(1, ItemDescription: "Bulk liquid", Quantity: 2m, PackagingUnitId: StubGeoReader.OtherUnitId)],
+            [],
+            30,
+            CancellationToken.None);
+        Assert.False(badOther.IsSuccess);
+        Assert.Equal("TransportRequests.Loads.CustomPackagingNameRequired", badOther.Error!.Code);
+
+        var partialDims = await processor.BuildValidatedItemsAsync(
+            loadId,
+            [new UpsertLoadItemRequest(1, ItemDescription: "Box", Quantity: 1m, PackagingUnitId: StubGeoReader.CartonUnitId, LengthCm: 100m, WidthCm: 50m)],
+            [],
+            30,
+            CancellationToken.None);
+        Assert.False(partialDims.IsSuccess);
+        Assert.Equal("TransportRequests.Loads.InvalidItemDimensions", partialDims.Error!.Code);
+
+        var valid = await processor.BuildValidatedItemsAsync(
+            loadId,
+            [
+                new UpsertLoadItemRequest(1, ItemDescription: "Cartons", Quantity: 10m, PackagingUnitId: StubGeoReader.CartonUnitId, UnitWeightKg: 12.5m, LengthCm: 100m, WidthCm: 50m, HeightCm: 40m, IsStackable: false),
+                new UpsertLoadItemRequest(2, ItemDescription: "Drums", Quantity: 2m, PackagingUnitId: StubGeoReader.OtherUnitId, CustomPackagingUnitName: "Plastic Drum 200L", UnitWeightKg: 200m),
+            ],
+            [],
+            30,
+            CancellationToken.None);
+
+        Assert.True(valid.IsSuccess);
+        var items = valid.Value!;
+        Assert.Equal(125.00m, items[0].TotalItemWeightKg);
+        Assert.Equal(0.2000m, items[0].UnitVolumeCbm);
+        Assert.False(items[0].IsStackable);
+        Assert.Equal(400.00m, items[1].TotalItemWeightKg);
+
+        var (totalKg, totalCbm) = LoadItemsProcessor.ComputeAggregates(items);
+        Assert.Equal(525.00m, totalKg);
+        Assert.Equal(2.000m, totalCbm);
+    }
+
+    [Fact]
+    public void IsReadyToPublish_RequiresAtLeastOneCompleteItem_AndRespectsItemizedWeightMode()
+    {
+        var actorId = Guid.CreateVersion7();
+        var load = Load.CreateDraft(actorId, "ShipperLoad", "Spot", null, FixedNowUtc);
+        load.UpdateDraftDetails(
+            null, null, null, Guid.CreateVersion7(), null,
+            "ItemizedWeightRequired", 500m, Guid.CreateVersion7(), 500m, null,
+            FixedNowUtc.AddHours(2), FixedNowUtc.AddHours(6), null, null,
+            "Standard", null, null, null, null, null,
+            null, null, null, false, null, null, null, true, null, "YER",
+            FixedNowUtc, isInitialCreate: true);
+
+        var stops = new List<LoadLocation>
+        {
+            LoadLocation.Create(load.LoadId, "Pickup", 1, Guid.CreateVersion7(), Guid.CreateVersion7(), null, null, null, null, 12.78m, 45.01m, "ExactPin", null, null, null, null, null, null, null),
+            LoadLocation.Create(load.LoadId, "Dropoff", 2, Guid.CreateVersion7(), Guid.CreateVersion7(), null, null, null, null, 15.36m, 44.19m, "ExactPin", null, null, null, null, null, null, null),
+        };
+
+        // Missing items -> NOT ready
+        Assert.False(Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts.LoadDraftsService.IsReadyToPublish(load, stops, []));
+
+        // Item without weight under ItemizedWeightRequired -> NOT ready
+        var itemNoWeight = LoadItem.Create(load.LoadId, 1, null, null, "Boxes", 5m, StubGeoReader.CartonUnitId, null, null, null, null, null, null, true, null);
+        Assert.False(Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts.LoadDraftsService.IsReadyToPublish(load, stops, [itemNoWeight]));
+
+        // Item with weight + ApplyItemAggregates -> ready
+        var itemWithWeight = LoadItem.Create(load.LoadId, 1, null, null, "Boxes", 5m, StubGeoReader.CartonUnitId, null, 10m, null, null, null, null, true, null);
+        var (kg, vol) = LoadItemsProcessor.ComputeAggregates([itemWithWeight]);
+        load.ApplyItemAggregates(kg, vol);
+        Assert.Equal(50.00m, load.EstimatedTotalWeightKg);
+        Assert.Null(load.EnteredWeightValue);
+        Assert.True(Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts.LoadDraftsService.IsReadyToPublish(load, stops, [itemWithWeight]));
+    }
+
+    [Fact]
+    public void FileSignatureValidator_EnforcesMagicBytes_AndIsReadyToPublishRespectsIsPhotoRequired()
+    {
+        var fakeExe = "MZ\x90\x00"u8.ToArray();
+        var spoofed = FileSignatureValidator.Validate("CargoPhoto", "cargo.jpg", fakeExe);
+        Assert.False(spoofed.IsSuccess);
+        Assert.Equal("TransportRequests.Loads.InvalidFileSignature", spoofed.Error!.Code);
+
+        var pdfBytes = "%PDF-1.7\n1 0 obj\n"u8.ToArray();
+        var pdfAsPhoto = FileSignatureValidator.Validate("CargoPhoto", "doc.pdf", pdfBytes);
+        Assert.False(pdfAsPhoto.IsSuccess);
+        Assert.Equal("TransportRequests.Loads.UnsupportedAttachmentFormat", pdfAsPhoto.Error!.Code);
+
+        var pdfAsDoc = FileSignatureValidator.Validate("SupportingDocument", "../gate_pass.pdf", pdfBytes);
+        Assert.True(pdfAsDoc.IsSuccess);
+        Assert.Equal("application/pdf", pdfAsDoc.Value!.MimeType);
+        Assert.Equal("gate_pass.pdf", pdfAsDoc.Value.SafeFileName);
+
+        var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00 };
+        var pngAsPhoto = FileSignatureValidator.Validate("CargoPhoto", "cargo.png", pngBytes);
+        Assert.True(pngAsPhoto.IsSuccess);
+        Assert.Equal("image/png", pngAsPhoto.Value!.MimeType);
+
+        var actorId = Guid.CreateVersion7();
+        var load = Load.CreateDraft(actorId, "ShipperLoad", "Spot", null, FixedNowUtc);
+        load.UpdateDraftDetails(
+            null, null, null, Guid.CreateVersion7(), null,
+            "EstimatedTotalWeightAllowed", 500m, Guid.CreateVersion7(), 500m, null,
+            FixedNowUtc.AddHours(2), FixedNowUtc.AddHours(6), null, null,
+            "Standard", null, null, null, null, null,
+            null, null, null, false, null, null, null, true, null, "YER",
+            FixedNowUtc, isInitialCreate: true);
+
+        var stops = new List<LoadLocation>
+        {
+            LoadLocation.Create(load.LoadId, "Pickup", 1, Guid.CreateVersion7(), Guid.CreateVersion7(), null, null, null, null, 12.78m, 45.01m, "ExactPin", null, null, null, null, null, null, null),
+            LoadLocation.Create(load.LoadId, "Dropoff", 2, Guid.CreateVersion7(), Guid.CreateVersion7(), null, null, null, null, 15.36m, 44.19m, "ExactPin", null, null, null, null, null, null, null),
+        };
+        var item = LoadItem.Create(load.LoadId, 1, null, null, "Furniture", 2m, StubGeoReader.CartonUnitId, null, null, null, null, null, null, true, null);
+
+        // When IsPhotoRequired = true and no CargoPhoto exists -> NOT ready
+        Assert.False(Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts.LoadDraftsService.IsReadyToPublish(load, stops, [item], [], isPhotoRequired: true));
+
+        var photo = LoadAttachment.CreateUploadedClean(
+            Guid.CreateVersion7(), load.LoadId, actorId, "CargoPhoto", null, null, 1,
+            "cargo.png", "image/png", "png", 1024, new string('a', 64), "local-dev-vault", "k/p.png", FixedNowUtc);
+        Assert.True(Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts.LoadDraftsService.IsReadyToPublish(load, stops, [item], [photo], isPhotoRequired: true));
+
+        var initialDraftVersion = load.DraftVersion;
+        load.BumpDraftUpdated(FixedNowUtc.AddMinutes(5));
+        Assert.Equal(initialDraftVersion + 1, load.DraftVersion);
+
+        var attachmentDto = Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments.LoadAttachmentsService.ToDto(photo, load);
+        Assert.Equal(load.DraftVersion, attachmentDto.LoadDraftVersion);
+        Assert.Equal(load.RowVersion.ToString(), attachmentDto.LoadRowVersion);
+
+        var deleteDto = new Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared.AttachmentDeletionResultDto(
+            true,
+            load.RowVersion.ToString(),
+            load.DraftVersion);
+        Assert.True(deleteDto.Deleted);
+        Assert.Equal(load.DraftVersion, deleteDto.LoadDraftVersion);
     }
 }

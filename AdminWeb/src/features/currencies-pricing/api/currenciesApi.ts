@@ -54,7 +54,7 @@ export const currenciesApi = {
     auditReason?: string,
     rowVersion?: string | null,
   ): Promise<CurrencyDto> {
-    return requestJson<CurrencyDto>(
+    return requestApiJson<CurrencyDto>(
       `${API_BASE}/${encodeURIComponent(currencyCode.trim().toUpperCase())}`,
       {
         method: 'PUT',
@@ -84,7 +84,7 @@ export const currenciesApi = {
     auditReason?: string,
     rowVersion?: string | null,
   ): Promise<boolean> {
-    return requestJson<boolean>(
+    return requestApiJson<boolean>(
       `${API_BASE}/${encodeURIComponent(currencyCode.trim().toUpperCase())}/active`,
       {
         method: 'PATCH',
@@ -98,7 +98,7 @@ export const currenciesApi = {
   },
 
   reorder(orderedCodes: string[]): Promise<boolean> {
-    return requestJson<boolean>(`${API_BASE}/reorder`, {
+    return requestApiJson<boolean>(`${API_BASE}/reorder`, {
       method: 'PUT',
       body: JSON.stringify({ orderedCodes }),
     });

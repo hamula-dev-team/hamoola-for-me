@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -33,6 +34,32 @@ export function LoadDraftWorkspacePage() {
   const navigate = useNavigate();
 
   const ws = useLoadDraftWorkspace(loadId, initialLocalId);
+  const programmaticFocusRef = useRef(false);
+
+  // Rule 09: Scroll & focus first offending control whenever sequential validation fires.
+  useEffect(() => {
+    if (!ws.validationError) return;
+    const raf = window.requestAnimationFrame(() => {
+      const fieldTarget = ws.validationField
+        ? document.querySelector<HTMLElement>(
+            `[data-validation-field="${ws.validationField}"]`,
+          )
+        : null;
+      const scrollTarget =
+        fieldTarget ?? document.querySelector<HTMLElement>('[role="alert"]');
+      if (scrollTarget) {
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (fieldTarget && typeof fieldTarget.focus === 'function') {
+          programmaticFocusRef.current = true;
+          fieldTarget.focus({ preventScroll: true });
+          window.setTimeout(() => {
+            programmaticFocusRef.current = false;
+          }, 0);
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [ws.validationError, ws.validationField, ws.activeStep]);
 
   // Rule 13 Safety Boundary: Ctrl/Cmd+S strictly saves Draft in Edit Mode (NEVER publishes load!).
   useSaveShortcut(ws.isEditing && !ws.saving && !ws.loading, () => {
@@ -200,6 +227,10 @@ export function LoadDraftWorkspacePage() {
         {/* STEP 1: Route & Map */}
         <div
           onFocusCapture={() => {
+            if (programmaticFocusRef.current) {
+              programmaticFocusRef.current = false;
+              return;
+            }
             if (ws.validationError) ws.setValidationError(null);
           }}
         >
@@ -267,6 +298,17 @@ export function LoadDraftWorkspacePage() {
             isCommercial={ws.isCommercial}
             cargoCategories={ws.cargoCategories}
             weightUnits={ws.weightUnits}
+            packagingUnits={ws.packagingUnits}
+            maxItemsLimit={ws.maxItemsLimit}
+            attachments={ws.attachments}
+            documentTypes={ws.documentTypes}
+            uploadingAttachment={ws.uploadingAttachment}
+            cargoPhotoRequired={ws.selectedCategoryPhotoRequired}
+            attachmentLimits={ws.attachmentLimits}
+            onUploadAttachment={ws.handleUploadAttachment}
+            onUpdateAttachmentCustomName={ws.handleUpdateAttachmentCustomName}
+            onDeleteAttachment={ws.handleDeleteAttachment}
+            onPreviewAttachment={ws.handlePreviewAttachment}
             onUpdatePayload={ws.updatePayload}
           />
         )}

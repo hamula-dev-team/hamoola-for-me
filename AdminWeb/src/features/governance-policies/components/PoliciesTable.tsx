@@ -178,13 +178,15 @@ export function PoliciesTable({
                         : 'bg-surface-subtle/60 opacity-75'
                     }`}
                   >
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3.5" title={row.actorRoleCode}>
                       <p className="text-[14px] font-bold text-ink">
                         {primaryName}
                       </p>
-                      <span className="mt-0.5 inline-block font-mono text-[11px] font-semibold text-ink-muted">
-                        {row.actorRoleCode}
-                      </span>
+                      {!isArabic && (
+                        <span className="mt-0.5 inline-block font-mono text-[11px] font-semibold text-ink-muted">
+                          {row.actorRoleCode}
+                        </span>
+                      )}
                     </td>
 
                     <td className="px-4 py-3.5">
@@ -447,13 +449,15 @@ export function PoliciesTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3.5" title={row.code}>
                     <p className="text-[14px] font-bold text-ink">
                       {primaryName}
                     </p>
-                    <p className="mt-0.5 font-mono text-[11.5px] font-semibold text-ink-muted">
-                      {row.code}
-                    </p>
+                    {!isArabic && (
+                      <p className="mt-0.5 font-mono text-[11.5px] font-semibold text-ink-muted">
+                        {row.code}
+                      </p>
+                    )}
                   </td>
 
                   <td className="px-4 py-3.5">

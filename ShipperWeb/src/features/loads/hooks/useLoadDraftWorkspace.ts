@@ -17,6 +17,7 @@ import {
   validateDraftForSave,
 } from '../schemas/loadValidation.ts';
 import type {
+  LoadAttachmentDto,
   LoadDetailDto,
   PublicGovernancePolicyItem,
   ShipperCatalogBundle,
@@ -26,6 +27,7 @@ import {
   payloadFromLoadDetail,
   payloadToUpsertRequest,
 } from '../utils/draftMappers.ts';
+import { useDraftAttachments } from './useDraftAttachments.ts';
 
 export function useLoadDraftWorkspace(
   loadId: string | undefined,
@@ -48,8 +50,10 @@ export function useLoadDraftWorkspace(
   const [activeStep, setActiveStep] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [attachments, setAttachments] = useState<LoadAttachmentDto[]>([]);
   const [unavailableError, setUnavailableError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationField, setValidationField] = useState<string | null>(null);
   const [pendingLocalPrompt, setPendingLocalPrompt] =
     useState<LocalDraftRecord | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -66,13 +70,26 @@ export function useLoadDraftWorkspace(
   const autosaveTimerRef = useRef<number | null>(null);
   const localIdRef = useRef<string | undefined>(initialLocalId ?? undefined);
   const dirtyFlagRef = useRef<boolean>(false);
+  const preserveEditingLoadIdRef = useRef<string | null>(null);
+
+  const setErrorWithField = useCallback((message: string | null, field: string | null = null) => {
+    setValidationError(message);
+    setValidationField(message ? field : null);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
     async function initialize() {
+      setErrorWithField(null, null);
       setUnavailableError(null);
-      setValidationError(null);
+
+      if (loadId && preserveEditingLoadIdRef.current === loadId) {
+        preserveEditingLoadIdRef.current = null;
+        setIsEditing(true);
+        setLoading(false);
+        return;
+      }
 
       try {
         await shipperIndexedDb.pruneExpiredLocalDrafts();
@@ -98,6 +115,7 @@ export function useLoadDraftWorkspace(
               setLocalRecord(local);
               setPayload({
                 ...local.payload,
+                items: local.payload.items ?? [],
                 preferredWeightUnitId:
                   local.payload.preferredWeightUnitId ?? defaultUnitId,
               });
@@ -129,6 +147,7 @@ export function useLoadDraftWorkspace(
           if (cancelled) return;
 
           setOfficialDetail(official);
+          setAttachments(official.attachments ?? []);
           setIsEditing(false);
           setPricingMode(
             official.isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook',
@@ -185,7 +204,7 @@ export function useLoadDraftWorkspace(
     return () => {
       cancelled = true;
     };
-  }, [actorUserId, initialLocalId, loadId, ownerAccountId, profileType, t]);
+  }, [actorUserId, initialLocalId, loadId, ownerAccountId, profileType, setErrorWithField, t]);
 
   useEffect(() => {
     if (!isEditing || !dirtyFlagRef.current) return;
@@ -226,13 +245,11 @@ export function useLoadDraftWorkspace(
     (updater: (prev: LocalDraftPayload) => LocalDraftPayload) => {
       dirtyFlagRef.current = true;
       setHasUnsentLocal(true);
-      setValidationError(null);
+      setErrorWithField(null, null);
       setPayload((prev) => updater(prev));
     },
-    [],
+    [setErrorWithField],
   );
-
-  const readiness = useMemo(() => evaluatePublishReadiness(payload), [payload]);
 
   const weightUnits = useMemo(
     () =>
@@ -250,6 +267,59 @@ export function useLoadDraftWorkspace(
         (c) => isCommercial || c.visibleToIndividualShipper,
       ),
     [catalogs, isCommercial],
+  );
+
+  const packagingUnits = useMemo(
+    () =>
+      (catalogs?.cargo.packagingUnits ?? []).filter(
+        (p) => p.isActive && (isCommercial || p.visibleToIndividualShipper),
+      ),
+    [catalogs, isCommercial],
+  );
+
+  const documentTypes = useMemo(
+    () =>
+      (catalogs?.cargo.documentTypes ?? []).filter(
+        (d) => d.isActive && (isCommercial || d.visibleToIndividualShipper),
+      ),
+    [catalogs, isCommercial],
+  );
+
+  const selectedCategoryPhotoRequired = useMemo(
+    () =>
+      cargoCategories.find((c) => c.cargoCategoryId === payload.primaryCargoCategoryId)
+        ?.isPhotoRequired ?? false,
+    [cargoCategories, payload.primaryCargoCategoryId],
+  );
+
+  const cargoPhotosCount = useMemo(
+    () =>
+      attachments.filter(
+        (a) =>
+          a.attachmentCategory === 'CargoPhoto' &&
+          a.uploadStatus === 'Uploaded' &&
+          a.scanStatus === 'Clean',
+      ).length,
+    [attachments],
+  );
+
+  const readiness = useMemo(
+    () =>
+      evaluatePublishReadiness(payload, {
+        cargoPhotoRequired: selectedCategoryPhotoRequired,
+        cargoPhotosCount,
+      }),
+    [cargoPhotosCount, payload, selectedCategoryPhotoRequired],
+  );
+
+  const attachmentLimits = useMemo(
+    () => ({
+      maxPhotos: catalogs?.governance?.limits.maxCargoPhotosPerLoad ?? 6,
+      maxDocs: catalogs?.governance?.limits.maxSupportingDocsPerLoad ?? 5,
+      maxPhotoSizeMb: catalogs?.governance?.limits.maxCargoPhotoSizeMb ?? 10,
+      maxDocSizeMb: catalogs?.governance?.limits.maxSupportingDocSizeMb ?? 25,
+    }),
+    [catalogs],
   );
 
   const vehiclePresets = useMemo(
@@ -321,6 +391,7 @@ export function useLoadDraftWorkspace(
   const canAddStops =
     isCommercial || (catalogs?.governance?.limits.allowMultistopForIndividual ?? false);
   const maxStopsLimit = catalogs?.governance?.limits.maxStopsPerLoad ?? 10;
+  const maxItemsLimit = catalogs?.governance?.limits.maxItemsPerLoad ?? 30;
 
   const selectedBody = useMemo(
     () =>
@@ -345,11 +416,13 @@ export function useLoadDraftWorkspace(
     [updatePayload, vehiclePresets],
   );
 
-  const handleSaveOfficial = async (): Promise<LoadDetailDto | null> => {
-    setValidationError(null);
+  const handleSaveOfficial = async (options?: {
+    preserveEditing?: boolean;
+  }): Promise<LoadDetailDto | null> => {
+    setErrorWithField(null, null);
     const err = validateDraftForSave(payload);
     if (err) {
-      setValidationError(t(err.messageKey));
+      setErrorWithField(t(err.messageKey), err.field);
       setActiveStep(err.stepIndex);
       return null;
     }
@@ -376,6 +449,8 @@ export function useLoadDraftWorkspace(
       dirtyFlagRef.current = false;
       setHasUnsentLocal(false);
       setOfficialDetail(saved);
+      setAttachments(saved.attachments ?? []);
+      setPayload(payloadFromLoadDetail(saved));
 
       if (localIdRef.current) {
         await shipperIndexedDb.deleteLocalDraft(localIdRef.current);
@@ -390,6 +465,9 @@ export function useLoadDraftWorkspace(
       );
 
       if (!loadId) {
+        if (options?.preserveEditing ?? true) {
+          preserveEditingLoadIdRef.current = saved.loadId;
+        }
         navigate(`/loads/drafts/${saved.loadId}`, { replace: true });
       }
       return saved;
@@ -416,7 +494,7 @@ export function useLoadDraftWorkspace(
       localIdRef.current = buffered.localDraftId;
       setLocalRecord(buffered);
       setHasUnsentLocal(true);
-      setValidationError(msg);
+      setErrorWithField(msg, null);
       return null;
     } finally {
       setSaving(false);
@@ -424,15 +502,18 @@ export function useLoadDraftWorkspace(
   };
 
   const handlePublish = async () => {
-    setValidationError(null);
-    const publishErr = validateDraftForPublish(payload);
+    setErrorWithField(null, null);
+    const publishErr = validateDraftForPublish(payload, {
+      cargoPhotoRequired: selectedCategoryPhotoRequired,
+      cargoPhotosCount,
+    });
     if (publishErr) {
-      setValidationError(t(publishErr.messageKey));
+      setErrorWithField(t(publishErr.messageKey), publishErr.field);
       setActiveStep(publishErr.stepIndex);
       return;
     }
 
-    const saved = await handleSaveOfficial();
+    const saved = await handleSaveOfficial({ preserveEditing: true });
     if (!saved) return;
 
     setSaving(true);
@@ -454,21 +535,45 @@ export function useLoadDraftWorkspace(
       );
 
       await shipperIndexedDb.deleteByOfficialLoadId(ownerAccountId, saved.loadId);
-      pushToast(
-        'success',
-        t('loads:editor.toasts.publishedLoad', { number: pubRes.publicLoadNumber }),
-      );
-      navigate('/loads/active');
+      navigate('/loads/active', {
+        state: {
+          toast: {
+            tone: 'success',
+            message: t('loads:editor.toasts.publishedLoad', {
+              number: pubRes.publicLoadNumber,
+            }),
+          },
+        },
+      });
     } catch (err) {
       const msg =
         err instanceof ShipperApiError
           ? err.message || t(`common:errors.${err.kind}`)
           : t('common:errors.serverError');
-      setValidationError(msg);
+      setErrorWithField(msg, null);
     } finally {
       setSaving(false);
     }
   };
+
+  const {
+    uploadingAttachment,
+    handleUploadAttachment,
+    handleUpdateAttachmentCustomName,
+    handleDeleteAttachment,
+    handlePreviewAttachment,
+  } = useDraftAttachments({
+    actorUserId,
+    ownerAccountId,
+    profileType,
+    officialDetail,
+    setOfficialDetail,
+    setAttachments,
+    onError: (msg, field) => setErrorWithField(msg, field ?? null),
+    clearError: () => setErrorWithField(null, null),
+    pushToast,
+    ensureSavedOfficial: () => handleSaveOfficial({ preserveEditing: true }),
+  });
 
   const handleDeleteOfficial = async () => {
     if (!officialDetail) return;
@@ -500,7 +605,10 @@ export function useLoadDraftWorkspace(
 
   const resumePendingLocal = () => {
     if (pendingLocalPrompt) {
-      setPayload(pendingLocalPrompt.payload);
+      setPayload({
+        ...pendingLocalPrompt.payload,
+        items: pendingLocalPrompt.payload.items ?? [],
+      });
       setIsEditing(true);
       setHasUnsentLocal(true);
       dirtyFlagRef.current = true;
@@ -535,9 +643,15 @@ export function useLoadDraftWorkspace(
     setActiveStep,
     loading,
     saving,
+    uploadingAttachment,
+    attachments,
+    documentTypes,
+    selectedCategoryPhotoRequired,
+    attachmentLimits,
     unavailableError,
     validationError,
-    setValidationError,
+    validationField,
+    setValidationError: (msg: string | null) => setErrorWithField(msg, null),
     pendingLocalPrompt,
     confirmDeleteOpen,
     setConfirmDeleteOpen,
@@ -549,6 +663,7 @@ export function useLoadDraftWorkspace(
     allowedAudiences,
     canAddStops,
     maxStopsLimit,
+    maxItemsLimit,
     toasts,
     dismissToast,
     pauseToast,
@@ -556,6 +671,7 @@ export function useLoadDraftWorkspace(
     readiness,
     weightUnits,
     cargoCategories,
+    packagingUnits,
     vehiclePresets,
     selectedBody,
     updatePayload,
@@ -563,6 +679,10 @@ export function useLoadDraftWorkspace(
     handleSaveOfficial,
     handlePublish,
     handleDeleteOfficial,
+    handleUploadAttachment,
+    handleUpdateAttachmentCustomName,
+    handleDeleteAttachment,
+    handlePreviewAttachment,
     resumePendingLocal,
     discardPendingLocal,
   };

@@ -118,6 +118,19 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
             .AnyAsync(c => c.CargoCategoryId == categoryId && c.IsActive, ct);
     }
 
+    public async Task<CatalogCargoCategorySummary?> GetActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default)
+    {
+        return await db.CargoCategories
+            .AsNoTracking()
+            .Where(c => c.CargoCategoryId == categoryId && c.IsActive)
+            .Select(c => new CatalogCargoCategorySummary(
+                c.CargoCategoryId,
+                c.Code,
+                c.IsPhotoRequired,
+                c.RequiresCustomDescription))
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<bool> IsActiveTruckSpecAsync(
         Guid truckTypeId,
         Guid? bodyTypeId,
@@ -160,5 +173,31 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
         return await db.MeasurementUnits
             .AsNoTracking()
             .AnyAsync(u => u.UnitId == unitId && u.IsActive, ct);
+    }
+
+    public async Task<CatalogPackagingUnitSummary?> GetActivePackagingUnitAsync(Guid packagingUnitId, CancellationToken ct = default)
+    {
+        return await db.PackagingUnits
+            .AsNoTracking()
+            .Where(p => p.PackagingUnitId == packagingUnitId && p.IsActive)
+            .Select(p => new CatalogPackagingUnitSummary(
+                p.PackagingUnitId,
+                p.Code,
+                p.RequiresCustomDescription,
+                p.VisibleToIndividualShipper))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<CatalogDocumentTypeSummary?> GetActiveDocumentTypeAsync(Guid documentTypeId, CancellationToken ct = default)
+    {
+        return await db.DocumentTypes
+            .AsNoTracking()
+            .Where(d => d.DocumentTypeId == documentTypeId && d.IsActive)
+            .Select(d => new CatalogDocumentTypeSummary(
+                d.DocumentTypeId,
+                d.Code,
+                d.RequiresCustomDescription,
+                d.VisibleToIndividualShipper))
+            .FirstOrDefaultAsync(ct);
     }
 }

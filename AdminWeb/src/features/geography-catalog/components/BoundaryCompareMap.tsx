@@ -4,6 +4,7 @@ import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useAdminTheme } from '../../../shared/theme/themeContext.ts';
+import type { GeoJsonFeatureCollection } from '../services/geolocationService.ts';
 import { buildUnifiedHamoolaStyle, readThemeMapColors } from '../services/mapStyleService.ts';
 import type { RevisionCompareGeoJsonDto } from '../types/geography.types.ts';
 
@@ -16,10 +17,19 @@ export interface BoundaryCompareMapProps {
 
 type LayerKey = 'current' | 'draft' | 'added' | 'removed';
 
-function parseFeatureCollection(raw?: string | null): GeoJSON.FeatureCollection {
+interface ParsedFeatureCollection {
+  type: 'FeatureCollection';
+  features: Array<{
+    type: 'Feature';
+    properties: Record<string, never>;
+    geometry: { type: string; coordinates?: unknown };
+  }>;
+}
+
+function parseFeatureCollection(raw?: string | null): ParsedFeatureCollection {
   if (!raw) return { type: 'FeatureCollection', features: [] };
   try {
-    const geom = JSON.parse(raw) as GeoJSON.Geometry;
+    const geom = JSON.parse(raw) as { type: string; coordinates?: unknown };
     return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: geom }] };
   } catch {
     return { type: 'FeatureCollection', features: [] };
@@ -51,7 +61,11 @@ export function BoundaryCompareMap({ compareData, loading }: BoundaryCompareMapP
     let disposed = false;
     let map: MapLibreMap | null = null;
 
-    void buildUnifiedHamoolaStyle(i18n.language.startsWith('en') ? 'en' : 'ar', theme === 'dark').then((style) => {
+    void buildUnifiedHamoolaStyle({
+      lang: i18n.language.startsWith('en') ? 'en' : 'ar',
+      isDark: theme === 'dark',
+      mode: 'streets',
+    }).then((style) => {
       if (disposed || !containerRef.current) return;
       map = new maplibregl.Map({ container: containerRef.current, style, center: [45.0, 15.5], zoom: 5, attributionControl: false });
       mapRef.current = map;
@@ -64,7 +78,7 @@ export function BoundaryCompareMap({ compareData, loading }: BoundaryCompareMapP
         const successLine = rootStyles.getPropertyValue('--admin-success-strong').trim();
         const dangerFill = rootStyles.getPropertyValue('--admin-danger').trim();
         const dangerLine = rootStyles.getPropertyValue('--admin-danger-strong').trim();
-        const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+        const empty: GeoJsonFeatureCollection = { type: 'FeatureCollection', features: [] };
         const defs: Array<{ key: LayerKey; fill: string; line: string; dash?: number[]; fillOpacity: number }> = [
           { key: 'current', fill: c.primary, line: c.primaryDeep, fillOpacity: 0.14 },
           { key: 'draft', fill: c.copperAccent, line: c.copper, dash: [2, 2], fillOpacity: 0.16 },
@@ -113,7 +127,7 @@ export function BoundaryCompareMap({ compareData, loading }: BoundaryCompareMapP
     };
     (Object.keys(payload) as LayerKey[]).forEach((k) => {
       const src = map.getSource(`cmp-${k}`) as GeoJSONSource | undefined;
-      if (src) src.setData(parseFeatureCollection(payload[k]));
+      if (src) src.setData(parseFeatureCollection(payload[k]) as GeoJsonFeatureCollection);
       const vis = visible[k] ? 'visible' : 'none';
       if (map.getLayer(`cmp-${k}-fill`)) map.setLayoutProperty(`cmp-${k}-fill`, 'visibility', vis);
       if (map.getLayer(`cmp-${k}-line`)) map.setLayoutProperty(`cmp-${k}-line`, 'visibility', vis);

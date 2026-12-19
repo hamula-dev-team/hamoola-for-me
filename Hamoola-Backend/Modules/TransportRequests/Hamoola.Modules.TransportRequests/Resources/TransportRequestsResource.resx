@@ -120,4 +120,76 @@
   <data name="TransportRequests.Loads.BiddingWindowOutOfRange" xml:space="preserve">
     <value>The bidding closing time falls outside the allowed minimum/maximum bidding window.</value>
   </data>
+  <data name="TransportRequests.Loads.MaxItemsExceeded" xml:space="preserve">
+    <value>The number of cargo items exceeds the maximum limit allowed by platform policy.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemOrder" xml:space="preserve">
+    <value>Cargo items must have unique positive sequence numbers starting from 1.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemValues" xml:space="preserve">
+    <value>Cargo item quantity, unit weight, and volume must all be greater than zero.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemDimensions" xml:space="preserve">
+    <value>Item length, width, and height must all be entered together with positive values.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidItemLocations" xml:space="preserve">
+    <value>Item pickup or dropoff stop reference does not match a valid distinct stop on this load.</value>
+  </data>
+  <data name="TransportRequests.Loads.PackagingUnitNotActive" xml:space="preserve">
+    <value>The selected packaging unit is invalid or no longer active.</value>
+  </data>
+  <data name="TransportRequests.Loads.CustomPackagingNameRequired" xml:space="preserve">
+    <value>A custom packaging description is required when selecting the Other packaging unit.</value>
+  </data>
+  <data name="TransportRequests.Loads.ItemsRequiredForPublish" xml:space="preserve">
+    <value>At least one cargo item line is required before publishing the load.</value>
+  </data>
+  <data name="TransportRequests.Loads.ItemsIncompleteForPublish" xml:space="preserve">
+    <value>Each cargo item must include a description, positive quantity, and packaging unit before publishing.</value>
+  </data>
+  <data name="TransportRequests.Loads.ItemWeightsRequiredForPublish" xml:space="preserve">
+    <value>Unit weight is required for every cargo item under the itemized weight policy.</value>
+  </data>
+  <data name="TransportRequests.Loads.CargoPhotoRequiredForCategory" xml:space="preserve">
+    <value>At least one valid cargo photo is required for the selected cargo category before publishing.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentMultipartRequired" xml:space="preserve">
+    <value>Attachment upload requires a multipart/form-data request containing a file.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentEmptyOrInvalidName" xml:space="preserve">
+    <value>The uploaded file is empty or has an invalid file name.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidAttachmentCategory" xml:space="preserve">
+    <value>Attachment category must be either CargoPhoto or SupportingDocument.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidFileSignature" xml:space="preserve">
+    <value>File contents do not match an allowed image or PDF signature.</value>
+  </data>
+  <data name="TransportRequests.Loads.UnsupportedAttachmentFormat" xml:space="preserve">
+    <value>This file format is not permitted for the selected attachment category.</value>
+  </data>
+  <data name="TransportRequests.Loads.MaxAttachmentsExceeded" xml:space="preserve">
+    <value>You have reached the maximum number of attachments allowed for this category.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentSizeExceeded" xml:space="preserve">
+    <value>The uploaded file exceeds the maximum allowed size for this category.</value>
+  </data>
+  <data name="TransportRequests.Loads.DocumentTypeRequired" xml:space="preserve">
+    <value>Document type is required when uploading a supporting document.</value>
+  </data>
+  <data name="TransportRequests.Loads.DocumentTypeNotActive" xml:space="preserve">
+    <value>The selected document type is invalid or no longer active.</value>
+  </data>
+  <data name="TransportRequests.Loads.CustomDocumentTypeNameRequired" xml:space="preserve">
+    <value>A custom document name is required when selecting Other Document.</value>
+  </data>
+  <data name="TransportRequests.Loads.DocumentTypeForbiddenForPhoto" xml:space="preserve">
+    <value>Document type metadata is not allowed for cargo photo attachments.</value>
+  </data>
+  <data name="TransportRequests.Loads.DuplicateAttachmentFile" xml:space="preserve">
+    <value>An identical file has already been uploaded to this load.</value>
+  </data>
+  <data name="TransportRequests.Loads.AttachmentNotFound" xml:space="preserve">
+    <value>The requested load attachment was not found.</value>
+  </data>
 </root>

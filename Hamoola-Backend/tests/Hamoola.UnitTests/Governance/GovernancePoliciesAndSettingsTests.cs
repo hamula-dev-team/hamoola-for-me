@@ -261,7 +261,7 @@ public sealed class GovernancePoliciesAndSettingsTests
         Assert.Equal("CommercialShipper", GovernancePolicyEnforcement.ResolveActorRoleCode(comActor, "ShipperLoad"));
 
         var settings = new GovernanceSystemSettingsDto(
-            1, 30, 120, 30, 60, 20, 15, 10, false, 15, 1440, 60, 30, 10080, 10, false, true);
+            1, 30, 120, 30, 60, 20, 15, 10, false, 30, 6, 5, 10, 25, 15, 1440, 60, 30, 10080, 10, false, true);
 
         var indMultistop = GovernancePolicyEnforcement.ValidateStopsGovernance(settings, "IndividualShipper", 3);
         Assert.NotNull(indMultistop);

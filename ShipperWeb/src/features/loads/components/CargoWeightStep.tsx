@@ -1,7 +1,15 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
-import type { CargoCategoryItem, MeasurementUnitItem } from '../types/loads.types.ts';
+import type {
+  CargoCategoryItem,
+  DocumentTypeItem,
+  LoadAttachmentDto,
+  MeasurementUnitItem,
+  PackagingUnitItem,
+} from '../types/loads.types.ts';
+import { LoadAttachmentsSection } from './LoadAttachmentsSection.tsx';
+import { LoadItemsEditor } from './LoadItemsEditor.tsx';
 
 export interface CargoWeightStepProps {
   payload: LocalDraftPayload;
@@ -10,6 +18,30 @@ export interface CargoWeightStepProps {
   isCommercial: boolean;
   cargoCategories: CargoCategoryItem[];
   weightUnits: MeasurementUnitItem[];
+  packagingUnits: PackagingUnitItem[];
+  maxItemsLimit: number;
+  attachments: LoadAttachmentDto[];
+  documentTypes: DocumentTypeItem[];
+  uploadingAttachment: boolean;
+  cargoPhotoRequired: boolean;
+  attachmentLimits: {
+    maxPhotos: number;
+    maxDocs: number;
+    maxPhotoSizeMb: number;
+    maxDocSizeMb: number;
+  };
+  onUploadAttachment: (
+    category: 'CargoPhoto' | 'SupportingDocument',
+    file: File,
+    documentTypeId?: string | null,
+    customDocumentTypeName?: string | null,
+  ) => Promise<void>;
+  onUpdateAttachmentCustomName: (
+    attachmentId: string,
+    customDocumentTypeName: string,
+  ) => Promise<void>;
+  onDeleteAttachment: (attachmentId: string) => Promise<void>;
+  onPreviewAttachment: (attachment: LoadAttachmentDto) => Promise<void>;
   onUpdatePayload: (updater: (prev: LocalDraftPayload) => LocalDraftPayload) => void;
 }
 
@@ -20,10 +52,29 @@ export function CargoWeightStep({
   isCommercial,
   cargoCategories,
   weightUnits,
+  packagingUnits,
+  maxItemsLimit,
+  attachments,
+  documentTypes,
+  uploadingAttachment,
+  cargoPhotoRequired,
+  attachmentLimits,
+  onUploadAttachment,
+  onUpdateAttachmentCustomName,
+  onDeleteAttachment,
+  onPreviewAttachment,
   onUpdatePayload,
 }: CargoWeightStepProps) {
   const { t } = useTranslation('loads');
   const uid = useId();
+  const isItemizedMode = payload.weightInputMode === 'ItemizedWeightRequired';
+  const items = payload.items ?? [];
+  const itemizedWeightKg = items.reduce((acc, item) => {
+    if (item.quantity && item.quantity > 0 && item.unitWeightKg && item.unitWeightKg > 0) {
+      return acc + item.quantity * item.unitWeightKg;
+    }
+    return acc;
+  }, 0);
 
   const selectedUnit =
     weightUnits.find((u) => u.unitId === payload.preferredWeightUnitId) ??
@@ -47,6 +98,8 @@ export function CargoWeightStep({
           </label>
           <select
             id={`${uid}-category`}
+            name="primaryCargoCategoryId"
+            data-validation-field="primaryCargoCategoryId"
             disabled={!isEditing}
             value={payload.primaryCargoCategoryId ?? ''}
             onChange={(e) =>
@@ -90,6 +143,54 @@ export function CargoWeightStep({
 
         <div>
           <label
+            htmlFor={`${uid}-weight-mode`}
+            className="mb-1 block text-[13px] font-bold text-ink-secondary"
+          >
+            {t('editor.cargo.weightMode')}
+          </label>
+          <select
+            id={`${uid}-weight-mode`}
+            disabled={!isEditing}
+            value={payload.weightInputMode}
+            onChange={(e) => {
+              const mode = e.target.value as
+                | 'EstimatedTotalWeightAllowed'
+                | 'ItemizedWeightRequired';
+              onUpdatePayload((prev) => ({
+                ...prev,
+                weightInputMode: mode,
+                enteredWeightValue: mode === 'ItemizedWeightRequired' ? null : prev.enteredWeightValue,
+                estimatedTotalWeightKg:
+                  mode === 'ItemizedWeightRequired'
+                    ? itemizedWeightKg > 0
+                      ? Number(itemizedWeightKg.toFixed(2))
+                      : null
+                    : prev.estimatedTotalWeightKg,
+              }));
+            }}
+            className="shipper-input px-3 text-[14px]"
+          >
+            <option value="EstimatedTotalWeightAllowed">
+              {t('editor.cargo.weightModeTotal')}
+            </option>
+            <option value="ItemizedWeightRequired">
+              {t('editor.cargo.weightModeItemized')}
+            </option>
+          </select>
+        </div>
+
+        {isItemizedMode ? (
+          <div className="sm:col-span-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-[13px] font-semibold text-ink-secondary">
+            {itemizedWeightKg > 0
+              ? t('editor.cargo.itemizedDerivedTotal', {
+                  kg: Number(itemizedWeightKg.toFixed(2)).toLocaleString(),
+                })
+              : t('editor.cargo.itemizedPendingHint')}
+          </div>
+        ) : (
+          <>
+        <div>
+          <label
             htmlFor={`${uid}-weight`}
             className="mb-1 block text-[13px] font-bold text-ink-secondary"
           >
@@ -97,6 +198,8 @@ export function CargoWeightStep({
           </label>
           <input
             id={`${uid}-weight`}
+            name="estimatedTotalWeightKg"
+            data-validation-field="estimatedTotalWeightKg"
             type="number"
             step="any"
             min="0"
@@ -163,6 +266,8 @@ export function CargoWeightStep({
             ))}
           </select>
         </div>
+          </>
+        )}
 
         {isCommercial && (
           <>
@@ -216,6 +321,36 @@ export function CargoWeightStep({
           </>
         )}
       </div>
+
+      <LoadItemsEditor
+        items={items}
+        lang={lang}
+        isEditing={isEditing}
+        isCommercial={isCommercial}
+        isItemizedWeight={isItemizedMode}
+        packagingUnits={packagingUnits}
+        maxItemsLimit={maxItemsLimit}
+        onUpdateItems={(updater) =>
+          onUpdatePayload((prev) => ({
+            ...prev,
+            items: updater(prev.items ?? []),
+          }))
+        }
+      />
+
+      <LoadAttachmentsSection
+        attachments={attachments}
+        documentTypes={documentTypes}
+        lang={lang}
+        isEditing={isEditing}
+        uploading={uploadingAttachment}
+        cargoPhotoRequired={cargoPhotoRequired}
+        limits={attachmentLimits}
+        onUpload={onUploadAttachment}
+        onUpdateCustomDocName={onUpdateAttachmentCustomName}
+        onDelete={onDeleteAttachment}
+        onPreview={onPreviewAttachment}
+      />
     </section>
   );
 }

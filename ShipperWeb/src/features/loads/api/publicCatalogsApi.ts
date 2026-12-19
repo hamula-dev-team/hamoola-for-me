@@ -26,6 +26,8 @@ interface CargoSyncResponse {
   fullSyncRequired: boolean;
   cargoCategories: CachedCargoCatalog['cargoCategories'] | null;
   measurementUnits: CachedCargoCatalog['measurementUnits'] | null;
+  packagingUnits: CachedCargoCatalog['packagingUnits'] | null;
+  documentTypes: CachedCargoCatalog['documentTypes'] | null;
 }
 
 interface VehiclesSyncResponse {
@@ -89,10 +91,14 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
   const cached =
     await shipperIndexedDb.getCachedCatalog<CachedCargoCatalog>('CARGO');
   const v = cached?.versions ?? {};
+  const missingPackaging = !cached?.data.packagingUnits?.length;
+  const missingDocuments = !cached?.data.documentTypes?.length;
 
   const qs = new URLSearchParams({
     cargoVersion: String(v.cargoCategories ?? 0),
     unitsVersion: String(v.measurementUnits ?? 0),
+    packagingVersion: String(missingPackaging ? 0 : (v.packagingUnits ?? 0)),
+    documentsVersion: String(missingDocuments ? 0 : (v.documentTypes ?? 0)),
   });
 
   try {
@@ -104,9 +110,18 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
       cargoCategories: res.cargoCategories ?? cached?.data.cargoCategories ?? [],
       measurementUnits:
         res.measurementUnits ?? cached?.data.measurementUnits ?? [],
+      packagingUnits: res.packagingUnits ?? cached?.data.packagingUnits ?? [],
+      documentTypes: res.documentTypes ?? cached?.data.documentTypes ?? [],
     };
 
-    if (res.fullSyncRequired || !cached) {
+    if (
+      res.fullSyncRequired ||
+      !cached ||
+      res.cargoCategories ||
+      res.measurementUnits ||
+      res.packagingUnits ||
+      res.documentTypes
+    ) {
       await shipperIndexedDb.putCachedCatalog({
         catalogKey: 'CARGO',
         versions: res.versions,

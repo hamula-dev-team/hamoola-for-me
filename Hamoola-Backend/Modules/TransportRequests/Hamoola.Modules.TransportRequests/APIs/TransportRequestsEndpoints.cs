@@ -1,6 +1,8 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Resources;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Publishing;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
@@ -123,6 +125,21 @@ internal static class TransportRequestsEndpoints
             .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status422UnprocessableEntity);
 
+        group.MapPut("/{loadId:guid}/items", async (
+            Guid loadId,
+            ReplaceLoadItemsRequest request,
+            LoadDraftsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReplaceItemsAsync(loadId, request, ct), http, loc, shared))
+            .WithName("ReplaceLoadItems")
+            .WithSummary("Replaces cargo item lines on a Draft load with packaging validation and weight aggregation.")
+            .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status422UnprocessableEntity);
+
         group.MapPost("/{loadId:guid}/publish", async (
             Guid loadId,
             PublishLoadRequest request,
@@ -137,6 +154,126 @@ internal static class TransportRequestsEndpoints
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/{loadId:guid}/attachments", async (
+            Guid loadId,
+            LoadAttachmentsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(loadId, ct), http, loc, shared))
+            .WithName("ListLoadAttachments")
+            .WithSummary("Lists visible cargo photos and owner/admin supporting documents for a load.")
+            .Produces<ApiResponse<IReadOnlyList<LoadAttachmentDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<LoadAttachmentDto>>>(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/{loadId:guid}/attachments", async (
+            Guid loadId,
+            HttpRequest httpReq,
+            LoadAttachmentsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            if (!httpReq.HasFormContentType)
+            {
+                return EndpointResultMapper.ToOk(
+                    Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentMultipartRequired", ErrorKind.Validation)),
+                    http, loc, shared);
+            }
+
+            var form = await httpReq.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+            if (file is null || file.Length <= 0)
+            {
+                return EndpointResultMapper.ToOk(
+                    Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentEmptyOrInvalidName", ErrorKind.Validation)),
+                    http, loc, shared);
+            }
+
+            if (file.Length > 26_214_400)
+            {
+                return EndpointResultMapper.ToOk(
+                    Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentSizeExceeded", ErrorKind.Unprocessable)),
+                    http, loc, shared);
+            }
+
+            await using var ms = new MemoryStream((int)file.Length);
+            await file.CopyToAsync(ms, ct);
+            var category = form["attachmentCategory"].ToString();
+            Guid? docTypeId = Guid.TryParse(form["documentTypeId"].ToString(), out var parsedDocId) ? parsedDocId : null;
+            var customDocName = form["customDocumentTypeName"].ToString();
+
+            var res = await svc.UploadAsync(
+                loadId,
+                new UploadLoadAttachmentCommand(category, docTypeId, customDocName, file.FileName, ms.ToArray()),
+                ct);
+
+            return res.IsSuccess
+                ? EndpointResultMapper.ToCreated(res, a => $"/api/v1/transport-requests/loads/{loadId}/attachments/{a.AttachmentId}", http, loc, shared)
+                : EndpointResultMapper.ToOk(res, http, loc, shared);
+        })
+        .DisableAntiforgery()
+        .WithName("UploadLoadAttachment")
+        .WithSummary("Uploads a CargoPhoto or SupportingDocument with magic-byte verification, SHA-256 deduplication, and governance limits.")
+        .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status201Created)
+        .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status409Conflict)
+        .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPatch("/{loadId:guid}/attachments/{attachmentId:guid}", async (
+            Guid loadId,
+            Guid attachmentId,
+            UpdateLoadAttachmentRequest request,
+            LoadAttachmentsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateMetadataAsync(loadId, attachmentId, request, ct), http, loc, shared))
+            .WithName("UpdateLoadAttachmentMetadata")
+            .WithSummary("Updates optional custom document name or display order for a Draft attachment.")
+            .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status200OK);
+
+        group.MapDelete("/{loadId:guid}/attachments/{attachmentId:guid}", async (
+            Guid loadId,
+            Guid attachmentId,
+            LoadAttachmentsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.DeleteAsync(loadId, attachmentId, ct), http, loc, shared))
+            .WithName("DeleteLoadAttachment")
+            .WithSummary("Soft-deletes a Draft attachment and cleans up its vault object.")
+            .Produces<ApiResponse<AttachmentDeletionResultDto>>(StatusCodes.Status200OK);
+
+        group.MapGet("/{loadId:guid}/attachments/{attachmentId:guid}/content", async (
+            Guid loadId,
+            Guid attachmentId,
+            LoadAttachmentsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var res = await svc.GetContentAsync(loadId, attachmentId, ct);
+            if (!res.IsSuccess)
+            {
+                return EndpointResultMapper.ToOk(Result<bool>.Failure(res.Error!), http, loc, shared);
+            }
+            var content = res.Value!;
+            return Results.Stream(content.Stream, content.MimeType, enableRangeProcessing: true);
+        })
+        .WithName("GetLoadAttachmentContent")
+        .WithSummary("Streams attachment binary content with strict CargoPhoto vs pre-escrow SupportingDocument access control.")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound);
 
         return endpoints;
     }

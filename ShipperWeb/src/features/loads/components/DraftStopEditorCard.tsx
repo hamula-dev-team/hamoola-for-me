@@ -12,6 +12,7 @@ import type { ShipperMapStyleMode } from '../services/shipperMapStyleService.ts'
 import type { ShipperCatalogBundle } from '../types/loads.types.ts';
 import { formatHubKindLabel } from '../utils/draftFormatting.ts';
 import { FullscreenStopMapModal } from './FullscreenStopMapModal.tsx';
+import { StopLocationFields } from './StopLocationFields.tsx';
 import { StopPinMapCanvas } from './StopPinMapCanvas.tsx';
 
 export interface DraftStopEditorCardProps {
@@ -355,208 +356,30 @@ export function DraftStopEditorCard({
 
         {/* Structured Geography & Operational Details */}
         <div className="space-y-3.5 lg:col-span-7">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor={`${uid}-country`}
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {t('loads:editor.locations.countryField')}
-              </label>
-              <select
-                id={`${uid}-country`}
-                disabled={readOnly}
-                value={resolver.effectiveCountryId}
-                onChange={(e) => {
-                  const firstL1 = catalogs?.geography.regions.find(
-                    (r) => r.countryId === e.target.value && r.adminLevel === 1,
-                  );
-                  onChange({
-                    ...stop,
-                    regionId: firstL1?.regionId ?? '',
-                    cityId: null,
-                    logisticsHubId: null,
-                  });
-                }}
-                className="shipper-input px-3 text-[13.5px]"
-              >
-                <option value="">—</option>
-                {(catalogs?.geography.countries ?? []).map((c) => (
-                  <option key={c.countryId} value={c.countryId}>
-                    {lang === 'en' ? c.nameEn : c.nameAr}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${uid}-region`}
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {regionLabel}
-              </label>
-              <select
-                id={`${uid}-region`}
-                disabled={readOnly}
-                value={currentL1RegionId}
-                onChange={(e) => {
-                  resolver.setOutsideWarning(false);
-                  onChange({
-                    ...stop,
-                    regionId: e.target.value,
-                    cityId: null,
-                    logisticsHubId: null,
-                  });
-                }}
-                className="shipper-input px-3 text-[13.5px]"
-              >
-                <option value="">—</option>
-                {l1Regions.map((r) => (
-                  <option key={r.regionId} value={r.regionId}>
-                    {lang === 'en' ? r.nameEn : r.nameAr}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {l2Regions.length > 0 && (
-              <div>
-                <label
-                  htmlFor={`${uid}-subregion`}
-                  className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-                >
-                  {subRegionLabel}
-                </label>
-                <select
-                  id={`${uid}-subregion`}
-                  disabled={readOnly}
-                  value={
-                    resolver.selectedRegion?.adminLevel === 2
-                      ? resolver.selectedRegion.regionId
-                      : ''
-                  }
-                  onChange={(e) =>
-                    onChange({
-                      ...stop,
-                      regionId: e.target.value || currentL1RegionId,
-                      cityId: null,
-                    })
-                  }
-                  className="shipper-input px-3 text-[13.5px]"
-                >
-                  <option value="">—</option>
-                  {l2Regions.map((r) => (
-                    <option key={r.regionId} value={r.regionId}>
-                      {lang === 'en' ? r.nameEn : r.nameAr}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor={`${uid}-city`}
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {t('loads:editor.locations.cityField')}
-              </label>
-              <select
-                id={`${uid}-city`}
-                disabled={readOnly || !stop.regionId}
-                value={stop.cityId ?? ''}
-                onChange={(e) => {
-                  const nextCityId = e.target.value || null;
-                  if (nextCityId) {
-                    resolver.applyCatalogCity(nextCityId);
-                  } else {
-                    onChange({ ...stop, cityId: null });
-                  }
-                }}
-                className="shipper-input px-3 text-[13.5px]"
-              >
-                <option value="">—</option>
-                {availableCities.map((c) => (
-                  <option key={c.cityId} value={c.cityId}>
-                    {lang === 'en' ? c.nameEn : c.nameAr}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {availableHubs.length > 0 && (
-              <div>
-                <label
-                  htmlFor={`${uid}-hub`}
-                  className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-                >
-                  {t('loads:editor.locations.hubField')}
-                </label>
-                <select
-                  id={`${uid}-hub`}
-                  disabled={readOnly}
-                  value={stop.logisticsHubId ?? ''}
-                  onChange={(e) => {
-                    const nextHub = e.target.value || null;
-                    if (nextHub) {
-                      resolver.applyCatalogHub(nextHub);
-                    } else {
-                      onChange({ ...stop, logisticsHubId: null });
-                    }
-                  }}
-                  className="shipper-input px-3 text-[13.5px]"
-                >
-                  <option value="">—</option>
-                  {availableHubs.map((h) => (
-                    <option key={h.hubId} value={h.hubId}>
-                      {lang === 'en' ? h.nameEn : h.nameAr}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-
-          {!stop.cityId && (!readOnly || Boolean(stop.customCityName)) && (
-            <div>
-              {!readOnly && (
-                <button
-                  type="button"
-                  onClick={() => setShowCustomCity((v) => !v)}
-                  className="mb-1.5 cursor-pointer text-[12px] font-semibold text-primary-text hover:underline"
-                >
-                  {showCustomCity
-                    ? t('loads:editor.locations.customCityHide')
-                    : t('loads:editor.locations.customCityToggle')}
-                </button>
-              )}
-              {(showCustomCity || Boolean(stop.customCityName)) && (
-                <div>
-                  <label
-                    htmlFor={`${uid}-custom-city`}
-                    className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-                  >
-                    {t('loads:editor.locations.customCityField')}
-                  </label>
-                  <input
-                    id={`${uid}-custom-city`}
-                    type="text"
-                    disabled={readOnly}
-                    value={stop.customCityName ?? ''}
-                    onChange={(e) =>
-                      onChange({
-                        ...stop,
-                        customCityName: e.target.value || null,
-                      })
-                    }
-                    placeholder={t('loads:editor.locations.customCityPlaceholder')}
-                    className="shipper-input px-3 text-[13.5px]"
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          <StopLocationFields
+            uid={uid}
+            stopIndex={index}
+            stop={stop}
+            lang={lang}
+            readOnly={readOnly}
+            catalogs={catalogs}
+            effectiveCountryId={resolver.effectiveCountryId}
+            currentL1RegionId={currentL1RegionId}
+            selectedRegionAdminLevel={resolver.selectedRegion?.adminLevel ?? null}
+            selectedRegionId={resolver.selectedRegion?.regionId ?? null}
+            l1Regions={l1Regions}
+            l2Regions={l2Regions}
+            availableCities={availableCities}
+            availableHubs={availableHubs}
+            regionLabel={regionLabel}
+            subRegionLabel={subRegionLabel}
+            showCustomCity={showCustomCity}
+            onToggleCustomCity={() => setShowCustomCity((v) => !v)}
+            onChange={onChange}
+            onSelectCity={resolver.applyCatalogCity}
+            onSelectHub={resolver.applyCatalogHub}
+            onClearOutsideWarning={() => resolver.setOutsideWarning(false)}
+          />
 
           {/* Core Site & Landmark Fields */}
           <div className="grid gap-3 border-t border-line-subtle pt-3 sm:grid-cols-2">
@@ -569,6 +392,7 @@ export function DraftStopEditorCard({
               </label>
               <input
                 id={`${uid}-facility`}
+                name={`stop-${index}-facilityName`}
                 type="text"
                 disabled={readOnly}
                 value={stop.facilityName ?? ''}
@@ -589,6 +413,7 @@ export function DraftStopEditorCard({
               </label>
               <input
                 id={`${uid}-landmark`}
+                name={`stop-${index}-landmarkNotes`}
                 type="text"
                 disabled={readOnly}
                 value={stop.locationLandmarkNotes ?? ''}

@@ -14,9 +14,9 @@
     "toggleAriaLabel": "تبديل المظهر بين الوضع الفاتح والوضع الداكن"
   },
   "roles": {
-    "SuperAdmin": "المشرف الأعلى | SuperAdmin",
-    "Admin": "إدارة العمليات | Admin",
-    "FinanceAdmin": "الإدارة المالية | FinanceAdmin",
+    "SuperAdmin": "المشرف الأعلى",
+    "Admin": "إدارة العمليات",
+    "FinanceAdmin": "الإدارة المالية",
     "switchRoleLabel": "دور المعاينة"
   },
   "shell": {

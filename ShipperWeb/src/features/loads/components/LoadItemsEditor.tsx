@@ -1,0 +1,391 @@
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import type { LocalDraftItemPayload } from '../../../shared/storage/shipperIndexedDb.ts';
+import type { PackagingUnitItem } from '../types/loads.types.ts';
+import { createDefaultLoadItem } from '../utils/draftMappers.ts';
+
+export interface LoadItemsEditorProps {
+  items: LocalDraftItemPayload[];
+  lang: 'ar' | 'en';
+  isEditing: boolean;
+  isCommercial: boolean;
+  isItemizedWeight: boolean;
+  packagingUnits: PackagingUnitItem[];
+  maxItemsLimit: number;
+  onUpdateItems: (
+    updater: (prev: LocalDraftItemPayload[]) => LocalDraftItemPayload[],
+  ) => void;
+}
+
+export function LoadItemsEditor({
+  items,
+  lang,
+  isEditing,
+  isCommercial,
+  isItemizedWeight,
+  packagingUnits,
+  maxItemsLimit,
+  onUpdateItems,
+}: LoadItemsEditorProps) {
+  const { t } = useTranslation('loads');
+  const uid = useId();
+  const defaultUnitId = packagingUnits[0]?.packagingUnitId ?? null;
+
+  const updateItemAt = (
+    idx: number,
+    patch: Partial<LocalDraftItemPayload>,
+  ) => {
+    onUpdateItems((prev) =>
+      prev.map((row, rowIdx) => {
+        if (rowIdx !== idx) return row;
+        const next = { ...row, ...patch };
+        if (
+          next.lengthCm &&
+          next.widthCm &&
+          next.heightCm &&
+          next.lengthCm > 0 &&
+          next.widthCm > 0 &&
+          next.heightCm > 0
+        ) {
+          next.unitVolumeCbm = Number(
+            ((next.lengthCm * next.widthCm * next.heightCm) / 1_000_000).toFixed(4),
+          );
+        } else if (
+          next.lengthCm === null &&
+          next.widthCm === null &&
+          next.heightCm === null &&
+          ('lengthCm' in patch || 'widthCm' in patch || 'heightCm' in patch)
+        ) {
+          next.unitVolumeCbm = null;
+        }
+        return next;
+      }),
+    );
+  };
+
+  return (
+    <div
+      data-validation-field="items"
+      className="mt-5 border-t border-line-subtle pt-5"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <AppIcon name="packageBox" size="sm" className="text-primary" />
+          <h3 className="text-[14.5px] font-extrabold text-ink">
+            {t('editor.cargo.itemsSectionTitle')}
+          </h3>
+          <span className="rounded-full bg-surface-subtle px-2.5 py-0.5 text-[12px] font-bold text-ink-muted tabular-nums">
+            {items.length} / {maxItemsLimit}
+          </span>
+        </div>
+
+        {isEditing && items.length < maxItemsLimit && (
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateItems((prev) => [
+                ...prev,
+                createDefaultLoadItem(prev.length + 1, defaultUnitId),
+              ])
+            }
+            className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary bg-primary-soft px-3 text-[13px] font-bold text-primary-text hover:bg-primary/15"
+          >
+            <AppIcon name="plus" size="xs" />
+            <span>{t('editor.cargo.addItemBtn')}</span>
+          </button>
+        )}
+      </div>
+
+      {items.length === 0 ? (
+        <div className="rounded-[12px] border border-dashed border-line bg-surface-subtle p-4 text-[13px] font-semibold text-ink-muted">
+          {t('editor.cargo.itemsEmptyHint')}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {items.map((item, idx) => {
+            const selectedPkg = packagingUnits.find(
+              (u) => u.packagingUnitId === item.packagingUnitId,
+            );
+            const showCustomPkg = selectedPkg?.requiresCustomDescription ?? false;
+            const totalItemKg =
+              item.quantity && item.quantity > 0 && item.unitWeightKg && item.unitWeightKg > 0
+                ? Number((item.quantity * item.unitWeightKg).toFixed(2))
+                : null;
+
+            return (
+              <div
+                key={`${item.itemOrder}-${idx}`}
+                className="rounded-[12px] border border-line-subtle bg-surface-subtle p-4"
+              >
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-primary-soft px-2 text-[12px] font-extrabold text-primary-text tabular-nums">
+                      #{idx + 1}
+                    </span>
+                    {totalItemKg !== null && (
+                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-[12px] font-bold text-ink-secondary tabular-nums">
+                        {t('editor.cargo.itemTotalKgBadge', {
+                          kg: totalItemKg.toLocaleString(),
+                        })}
+                      </span>
+                    )}
+                    {item.unitVolumeCbm !== null && item.unitVolumeCbm > 0 && (
+                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-ink-muted tabular-nums">
+                        {item.unitVolumeCbm} m³
+                      </span>
+                    )}
+                  </div>
+
+                  {isEditing && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateItems((prev) =>
+                          prev
+                            .filter((_, rIdx) => rIdx !== idx)
+                            .map((r, orderIdx) => ({
+                              ...r,
+                              itemOrder: orderIdx + 1,
+                            })),
+                        )
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[12px] font-bold text-danger-strong hover:bg-danger-subtle"
+                    >
+                      <AppIcon name="close" size="xs" />
+                      <span>{t('editor.cargo.removeItemBtn')}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-5">
+                    <label
+                      htmlFor={`${uid}-item-desc-${idx}`}
+                      className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                    >
+                      {t('editor.cargo.itemDescription')}
+                    </label>
+                    <input
+                      id={`${uid}-item-desc-${idx}`}
+                      type="text"
+                      disabled={!isEditing}
+                      placeholder={t('editor.cargo.itemDescriptionPlaceholder')}
+                      value={item.itemDescription ?? ''}
+                      onChange={(e) =>
+                        updateItemAt(idx, {
+                          itemDescription: e.target.value || null,
+                        })
+                      }
+                      className="shipper-input px-3 text-[13.5px]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor={`${uid}-item-qty-${idx}`}
+                      className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                    >
+                      {t('editor.cargo.itemQuantity')}
+                    </label>
+                    <input
+                      id={`${uid}-item-qty-${idx}`}
+                      type="number"
+                      min="0"
+                      step="any"
+                      dir="ltr"
+                      disabled={!isEditing}
+                      value={item.quantity ?? ''}
+                      onChange={(e) =>
+                        updateItemAt(idx, {
+                          quantity:
+                            e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      className="shipper-input px-3 text-[13.5px] tabular-nums"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label
+                      htmlFor={`${uid}-item-pkg-${idx}`}
+                      className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                    >
+                      {t('editor.cargo.itemPackagingUnit')}
+                    </label>
+                    <select
+                      id={`${uid}-item-pkg-${idx}`}
+                      disabled={!isEditing}
+                      value={item.packagingUnitId ?? ''}
+                      onChange={(e) => {
+                        const nextId = e.target.value || null;
+                        const nextPkg = packagingUnits.find(
+                          (u) => u.packagingUnitId === nextId,
+                        );
+                        updateItemAt(idx, {
+                          packagingUnitId: nextId,
+                          customPackagingUnitName: nextPkg?.requiresCustomDescription
+                            ? item.customPackagingUnitName
+                            : null,
+                        });
+                      }}
+                      className="shipper-input px-3 text-[13.5px]"
+                    >
+                      <option value="">{t('editor.cargo.selectPackagingUnit')}</option>
+                      {packagingUnits.map((u) => (
+                        <option key={u.packagingUnitId} value={u.packagingUnitId}>
+                          {lang === 'en' ? u.nameEn : u.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor={`${uid}-item-weight-${idx}`}
+                      className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                    >
+                      {isItemizedWeight
+                        ? t('editor.cargo.itemUnitWeightRequired')
+                        : t('editor.cargo.itemUnitWeightOptional')}
+                    </label>
+                    <input
+                      id={`${uid}-item-weight-${idx}`}
+                      type="number"
+                      min="0"
+                      step="any"
+                      dir="ltr"
+                      disabled={!isEditing}
+                      value={item.unitWeightKg ?? ''}
+                      onChange={(e) =>
+                        updateItemAt(idx, {
+                          unitWeightKg:
+                            e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      className="shipper-input px-3 text-[13.5px] tabular-nums"
+                    />
+                  </div>
+
+                  {showCustomPkg && (
+                    <div className="sm:col-span-6">
+                      <label
+                        htmlFor={`${uid}-item-custom-pkg-${idx}`}
+                        className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                      >
+                        {t('editor.cargo.customPackagingName')}
+                      </label>
+                      <input
+                        id={`${uid}-item-custom-pkg-${idx}`}
+                        type="text"
+                        disabled={!isEditing}
+                        value={item.customPackagingUnitName ?? ''}
+                        onChange={(e) =>
+                          updateItemAt(idx, {
+                            customPackagingUnitName: e.target.value || null,
+                          })
+                        }
+                        className="shipper-input px-3 text-[13.5px]"
+                      />
+                    </div>
+                  )}
+
+                  {isCommercial && (
+                    <>
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor={`${uid}-item-len-${idx}`}
+                          className="mb-1 block text-[12px] font-semibold text-ink-muted"
+                        >
+                          {t('editor.cargo.lengthCm')}
+                        </label>
+                        <input
+                          id={`${uid}-item-len-${idx}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          dir="ltr"
+                          disabled={!isEditing}
+                          value={item.lengthCm ?? ''}
+                          onChange={(e) =>
+                            updateItemAt(idx, {
+                              lengthCm:
+                                e.target.value === '' ? null : Number(e.target.value),
+                            })
+                          }
+                          className="shipper-input px-2.5 text-[13px] tabular-nums"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor={`${uid}-item-wid-${idx}`}
+                          className="mb-1 block text-[12px] font-semibold text-ink-muted"
+                        >
+                          {t('editor.cargo.widthCm')}
+                        </label>
+                        <input
+                          id={`${uid}-item-wid-${idx}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          dir="ltr"
+                          disabled={!isEditing}
+                          value={item.widthCm ?? ''}
+                          onChange={(e) =>
+                            updateItemAt(idx, {
+                              widthCm:
+                                e.target.value === '' ? null : Number(e.target.value),
+                            })
+                          }
+                          className="shipper-input px-2.5 text-[13px] tabular-nums"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor={`${uid}-item-hei-${idx}`}
+                          className="mb-1 block text-[12px] font-semibold text-ink-muted"
+                        >
+                          {t('editor.cargo.heightCm')}
+                        </label>
+                        <input
+                          id={`${uid}-item-hei-${idx}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          dir="ltr"
+                          disabled={!isEditing}
+                          value={item.heightCm ?? ''}
+                          onChange={(e) =>
+                            updateItemAt(idx, {
+                              heightCm:
+                                e.target.value === '' ? null : Number(e.target.value),
+                            })
+                          }
+                          className="shipper-input px-2.5 text-[13px] tabular-nums"
+                        />
+                      </div>
+                      <div className="flex items-end sm:col-span-3">
+                        <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-secondary">
+                          <input
+                            type="checkbox"
+                            disabled={!isEditing}
+                            checked={item.isStackable}
+                            onChange={(e) =>
+                              updateItemAt(idx, { isStackable: e.target.checked })
+                            }
+                            className="h-4 w-4 accent-primary"
+                          />
+                          <span>{t('editor.cargo.isStackable')}</span>
+                        </label>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,6 +3,8 @@ import {
   requestShipperApi,
 } from '../../../shared/api/httpClient.ts';
 import type {
+  AttachmentDeletionResultDto,
+  LoadAttachmentDto,
   LoadDetailDto,
   PagedLoadsDto,
   PublishLoadRequest,
@@ -102,6 +104,60 @@ export const shipperLoadsApi = {
         method: 'POST',
         body: JSON.stringify(payload),
       },
+      actor,
+    );
+  },
+
+  listAttachments(
+    loadId: string,
+    actor: RequestActorContext,
+  ): Promise<LoadAttachmentDto[]> {
+    return requestShipperApi<LoadAttachmentDto[]>(
+      `/api/v1/transport-requests/loads/${loadId}/attachments`,
+      { method: 'GET' },
+      actor,
+    );
+  },
+
+  uploadAttachment(
+    loadId: string,
+    formData: FormData,
+    actor: RequestActorContext,
+  ): Promise<LoadAttachmentDto> {
+    return requestShipperApi<LoadAttachmentDto>(
+      `/api/v1/transport-requests/loads/${loadId}/attachments`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+      actor,
+    );
+  },
+
+  updateAttachment(
+    loadId: string,
+    attachmentId: string,
+    body: { customDocumentTypeName?: string | null; displayOrder?: number | null },
+    actor: RequestActorContext,
+  ): Promise<LoadAttachmentDto> {
+    return requestShipperApi<LoadAttachmentDto>(
+      `/api/v1/transport-requests/loads/${loadId}/attachments/${attachmentId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      },
+      actor,
+    );
+  },
+
+  deleteAttachment(
+    loadId: string,
+    attachmentId: string,
+    actor: RequestActorContext,
+  ): Promise<AttachmentDeletionResultDto> {
+    return requestShipperApi<AttachmentDeletionResultDto>(
+      `/api/v1/transport-requests/loads/${loadId}/attachments/${attachmentId}`,
+      { method: 'DELETE' },
       actor,
     );
   },

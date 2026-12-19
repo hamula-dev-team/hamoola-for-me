@@ -53,7 +53,25 @@ public sealed record PublishLoadCycleCommand(
     decimal OwnerCommissionRateSnapshot = 0m,
     decimal ProviderCommissionRateSnapshot = 0m,
     int DefaultNetworkPhaseMinutes = 60,
-    bool RequirePreHoldOnInstantBookPublish = false);
+    bool RequirePreHoldOnInstantBookPublish = false,
+    IReadOnlyList<PublishedItemSnapshot>? Items = null,
+    IReadOnlyList<PublishedPhotoSnapshot>? CargoPhotos = null);
+
+public sealed record PublishedPhotoSnapshot(
+    Guid AttachmentId,
+    int DisplayOrder,
+    string MimeType);
+
+public sealed record PublishedItemSnapshot(
+    int ItemOrder,
+    string? ItemDescription,
+    decimal? Quantity,
+    string? PackagingUnitCode,
+    string? CustomPackagingUnitName,
+    decimal? UnitWeightKg,
+    decimal? TotalItemWeightKg,
+    decimal? UnitVolumeCbm,
+    bool IsStackable);
 
 public sealed record PublishedStopSnapshot(
     string LocationType,

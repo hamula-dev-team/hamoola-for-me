@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ToastItem, ToastTone } from '../components/ui/ToastBanner.tsx';
 
+export type { ToastItem, ToastTone };
+
 const DEFAULT_DURATION_BY_TONE: Record<ToastTone, number> = {
   error: 5500,
   warning: 4500,
