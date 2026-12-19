@@ -93,7 +93,7 @@ export function GeographyFormDrawer(props: GeographyFormDrawerProps) {
     : `create-${level}-${prefillName ?? ''}-${prefillLat ?? ''}-${prefillLng ?? ''}-${nextSortOrder}`;
 
   const footerContent = (
-    <div className="flex items-center justify-end gap-2.5">
+    <div className="flex flex-wrap items-center justify-center gap-2.5">
       <button type="button" disabled={submitting} onClick={onClose}
         className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:border-ink-faint disabled:opacity-60">
         {t('common:actions.cancel')}
@@ -105,7 +105,7 @@ export function GeographyFormDrawer(props: GeographyFormDrawerProps) {
     </div>
   );
 
-  if (!isProtectedOther) {
+  if (!isProtectedOther || level === 'countries') {
     return (
       <CenteredModal open={open} title={title} subtitle={scopeParts.join(' • ') || undefined} closeAriaLabel={t('geography:drawer.closeAria')} size="xl" onClose={onClose} footer={footerContent}>
         {open && <GeographyFormBody key={formKey} {...props} />}
@@ -369,7 +369,7 @@ function GeographyFormBody(props: GeographyFormDrawerProps) {
   if (level === 'countries' && !isProtectedOther) {
     return (
       <form id="geography-entity-form" data-shortcut-save="true" noValidate onSubmit={(e) => void handleSubmit(e)} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="flex flex-col justify-between gap-3 lg:col-span-6">
+        <div className="space-y-3 lg:col-span-6">
           <div className="space-y-3">
             <GeographyCountryIdentityFields form={form} isCreate={isCreate} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
               onSelectWorldCountry={(entry: WorldCountryEntry) => {
@@ -398,7 +398,7 @@ function GeographyFormBody(props: GeographyFormDrawerProps) {
           </div>
           {noticesBlock}
         </div>
-        <div className="flex flex-col justify-between gap-3 lg:col-span-6">
+        <div className="space-y-3 lg:col-span-6">
           <GeographyCountryPreviewCard form={form} isCreate={isCreate}
             storedBoundaryQuality={!isCreate ? (editingItem as CountryDto).boundaryQuality : 'None'}
             storedBoundaryPreviewSvgPaths={!isCreate && activeBoundaryGeoJson ? parsePolygonPreview(activeBoundaryGeoJson)?.svgPaths ?? null : null}

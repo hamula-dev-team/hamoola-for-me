@@ -33,7 +33,8 @@ export function CatalogIconPicker({
             <button
               key={opt.key}
               type="button"
-              aria-label={opt.key}
+              aria-label={t(`icons.${opt.key}`)}
+              title={t(`icons.${opt.key}`)}
               aria-pressed={isSelected}
               onClick={() => {
                 onFocusField('iconKey');

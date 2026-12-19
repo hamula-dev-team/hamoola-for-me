@@ -97,6 +97,13 @@ export function GeographyCountryIdentityFields({
                 value={countrySearch}
                 placeholder={t('drawer.countryGlobalSearchPlaceholder')}
                 onFocus={() => setDropdownOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && dropdownOpen) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDropdownOpen(false);
+                  }
+                }}
                 onBlur={(e) => {
                   if (!searchBoxRef.current?.contains(e.relatedTarget as Node | null)) {
                     setDropdownOpen(false);
@@ -136,10 +143,8 @@ export function GeographyCountryIdentityFields({
                   <button
                     key={entry.iso2}
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      handlePickCountry(entry);
-                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handlePickCountry(entry)}
                     className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 text-start transition-colors hover:bg-surface-subtle"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -375,9 +380,6 @@ export function GeographyCountryAdminLabels({
         <span className="text-[13px] font-bold text-ink">
           {t('drawer.adminLabelsSection')}
         </span>
-        <span className="text-[11px] font-medium text-ink-muted">
-          {t('fields.secondaryLabelOptionalHint')}
-        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -403,7 +405,7 @@ export function GeographyCountryAdminLabels({
           >
             {PRIMARY_REGION_LABEL_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
-                {isEn ? `${preset.en} (${preset.ar})` : `${preset.ar} (${preset.en})`}
+                {isEn ? preset.en : preset.ar}
               </option>
             ))}
             <option value={CUSTOM_HIERARCHY_PRESET_ID}>{t('fields.customLabelOption')}</option>
@@ -434,9 +436,7 @@ export function GeographyCountryAdminLabels({
               <option key={preset.id} value={preset.id}>
                 {preset.id === 'none'
                   ? t('fields.noSecondaryLevelOption')
-                  : isEn
-                    ? `${preset.en} (${preset.ar})`
-                    : `${preset.ar} (${preset.en})`}
+                  : isEn ? preset.en : preset.ar}
               </option>
             ))}
             <option value={CUSTOM_HIERARCHY_PRESET_ID}>{t('fields.customLabelOption')}</option>

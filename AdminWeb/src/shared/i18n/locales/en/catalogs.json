@@ -86,8 +86,26 @@
     "protectedOtherNote": "Protected system row: deactivation and custom-description lock are restricted to keep OTHER available.",
     "protectedBaseUnitNote": "Protected reference unit: deactivation and changing base factor 1.000000 are locked."
   },
+  "icons": {
+    "cargo_food": "Food",
+    "cargo_construction": "Construction materials",
+    "cargo_chemicals": "Chemicals",
+    "cargo_furniture": "Furniture",
+    "cargo_agriculture": "Agricultural products",
+    "cargo_general": "General cargo",
+    "cargo_truck": "Truck",
+    "cargo_other": "Other",
+    "pkg_carton": "Carton",
+    "pkg_bag": "Bag",
+    "pkg_pallet": "Pallet",
+    "pkg_bundle": "Bundle",
+    "pkg_barrel": "Barrel",
+    "pkg_crate": "Crate",
+    "pkg_piece": "Piece",
+    "pkg_other": "Other"
+  },
   "fields": {
-    "code": "Catalog Code",
+    "code": "Code",
     "codeHint": "Uppercase letters, digits, and underscores only (e.g. COLD_FOOD)",
     "nameAr": "Arabic Name",
     "nameEn": "English Name",

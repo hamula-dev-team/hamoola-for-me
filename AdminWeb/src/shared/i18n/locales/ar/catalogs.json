@@ -86,8 +86,26 @@
     "protectedOtherNote": "صف نظامي محمي: يُمنع تعطيله أو تغيير كوده لضمان استمرار خيار «أخرى».",
     "protectedBaseUnitNote": "وحدة مرجعية أساسية: يُمنع تعطيلها أو تغيير معامل تحويلها عن 1.000000."
   },
+  "icons": {
+    "cargo_food": "مواد غذائية",
+    "cargo_construction": "مواد بناء",
+    "cargo_chemicals": "مواد كيميائية",
+    "cargo_furniture": "أثاث",
+    "cargo_agriculture": "منتجات زراعية",
+    "cargo_general": "بضاعة عامة",
+    "cargo_truck": "شاحنة",
+    "cargo_other": "أخرى",
+    "pkg_carton": "كرتون",
+    "pkg_bag": "كيس",
+    "pkg_pallet": "منصة تحميل",
+    "pkg_bundle": "حزمة",
+    "pkg_barrel": "برميل",
+    "pkg_crate": "صندوق خشبي",
+    "pkg_piece": "قطعة",
+    "pkg_other": "أخرى"
+  },
   "fields": {
-    "code": "الرمز الكودي (Code)",
+    "code": "الرمز",
     "codeHint": "أحرف إنجليزية كبيرة وأرقام و(_) فقط مثل COLD_FOOD",
     "nameAr": "الاسم بالعربية",
     "nameEn": "الاسم بالإنجليزية",

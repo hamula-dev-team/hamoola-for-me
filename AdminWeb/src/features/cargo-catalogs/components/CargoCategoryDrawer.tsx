@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import {
   type CatalogFormField,
   type SequentialValidationError,
@@ -74,7 +74,7 @@ export function CargoCategoryDrawer({
     : '';
 
   return (
-    <SlideOverDrawer
+    <CenteredModal
       open={open}
       title={
         isCreate
@@ -82,9 +82,10 @@ export function CargoCategoryDrawer({
           : t('catalogs:drawer.editCargoTitle', { name: displayName })
       }
       closeAriaLabel={t('catalogs:drawer.closeAria')}
+      size="lg"
       onClose={onClose}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             disabled={submitting}
@@ -114,7 +115,7 @@ export function CargoCategoryDrawer({
           onSubmit={onSubmit}
         />
       )}
-    </SlideOverDrawer>
+    </CenteredModal>
   );
 }
 
@@ -176,10 +177,10 @@ function CargoCategoryFormBody({
       id="cargo-category-form"
       noValidate
       onSubmit={(e) => void handleSubmit(e)}
-      className="space-y-4"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2"
     >
       {isProtectedOther && (
-        <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-notice-soft p-3 text-[12.5px] font-semibold text-notice-strong">
+        <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-notice-soft p-3 text-[12.5px] font-semibold text-notice-strong md:col-span-2">
           <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
           <span>{t('catalogs:drawer.protectedOtherNote')}</span>
         </div>
@@ -188,7 +189,7 @@ function CargoCategoryFormBody({
       {serverError && (
         <div
           role="alert"
-          className="rounded-[12px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong"
+          className="rounded-[12px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong md:col-span-2"
         >
           {serverError}
         </div>
@@ -216,6 +217,25 @@ function CargoCategoryFormBody({
           className={`admin-input px-3.5 font-mono text-[14px] ${
             !isCreate ? 'cursor-not-allowed bg-surface-subtle text-ink-muted' : ''
           } ${errorFor('code') ? 'admin-input--error' : ''}`}
+        />
+      </FormFieldShell>
+
+      <FormFieldShell
+        id="cargo-sort-order"
+        label={t('catalogs:fields.sortOrder')}
+        error={errorFor('sortOrder')}
+      >
+        <input
+          id="cargo-sort-order"
+          type="number"
+          min={0}
+          dir="ltr"
+          value={form.sortOrder}
+          onFocus={() => clearErrorFor('sortOrder')}
+          onChange={(e) => updateForm('sortOrder', Number(e.target.value || 0))}
+          className={`admin-input px-3.5 tabular-nums text-[14.5px] ${
+            errorFor('sortOrder') ? 'admin-input--error' : ''
+          }`}
         />
       </FormFieldShell>
 
@@ -255,15 +275,17 @@ function CargoCategoryFormBody({
         />
       </FormFieldShell>
 
-      <CatalogIconPicker
-        options={CARGO_ICON_OPTIONS}
-        selectedKey={form.iconKey}
-        iconError={errorFor('iconKey')}
-        onFocusField={clearErrorFor}
-        onSelectKey={(key) => updateForm('iconKey', key)}
-      />
+      <div className="md:col-span-2">
+        <CatalogIconPicker
+          options={CARGO_ICON_OPTIONS}
+          selectedKey={form.iconKey}
+          iconError={errorFor('iconKey')}
+          onFocusField={clearErrorFor}
+          onSelectKey={(key) => updateForm('iconKey', key)}
+        />
+      </div>
 
-      <div className="space-y-2.5 pt-1">
+      <div className="space-y-2.5 pt-1 md:col-span-2">
         <ToggleFieldRow
           id="cargo-visible-individual"
           label={t('catalogs:fields.visibleToIndividual')}
@@ -286,24 +308,6 @@ function CargoCategoryFormBody({
         />
       </div>
 
-      <FormFieldShell
-        id="cargo-sort-order"
-        label={t('catalogs:fields.sortOrder')}
-        error={errorFor('sortOrder')}
-      >
-        <input
-          id="cargo-sort-order"
-          type="number"
-          min={0}
-          dir="ltr"
-          value={form.sortOrder}
-          onFocus={() => clearErrorFor('sortOrder')}
-          onChange={(e) => updateForm('sortOrder', Number(e.target.value || 0))}
-          className={`admin-input px-3.5 tabular-nums text-[14.5px] ${
-            errorFor('sortOrder') ? 'admin-input--error' : ''
-          }`}
-        />
-      </FormFieldShell>
     </form>
   );
 }
