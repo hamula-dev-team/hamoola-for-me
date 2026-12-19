@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShipperApiError } from '../../../shared/api/httpClient.ts';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -31,6 +31,7 @@ export function ActiveLoadsPage() {
   const [items, setItems] = useState<LoadListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
@@ -46,6 +47,10 @@ export function ActiveLoadsPage() {
 
   const fetchPublished = useCallback(
     async (withSpinner = false) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       if (withSpinner) {
         setLoading(true);
       }
@@ -55,12 +60,17 @@ export function ActiveLoadsPage() {
           shipperLoadsApi.list(
             { status: 'Published,Suspended', sortBy: 'updatedDesc', page: 1, pageSize: 20 },
             { actorUserId, ownerAccountId },
+            controller.signal,
           ),
         ]);
+        if (controller.signal.aborted) return;
         setCatalogs(bundle);
         setItems(res.items);
         setLoadFailed(false);
       } catch (err) {
+        if ((err as Error).name === 'AbortError' || controller.signal.aborted) {
+          return;
+        }
         const msg =
           err instanceof ShipperApiError && err.kind === 'apiUnavailable'
             ? t('common:errors.apiUnavailable')
@@ -73,14 +83,17 @@ export function ActiveLoadsPage() {
           pushToast('error', msg);
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     },
     [actorUserId, items.length, ownerAccountId, pushToast, t],
   );
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    abortRef.current = controller;
     void (async () => {
       try {
         const [bundle, res] = await Promise.all([
@@ -88,20 +101,26 @@ export function ActiveLoadsPage() {
           shipperLoadsApi.list(
             { status: 'Published,Suspended', sortBy: 'updatedDesc', page: 1, pageSize: 20 },
             { actorUserId, ownerAccountId },
+            controller.signal,
           ),
         ]);
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setCatalogs(bundle);
         setItems(res.items);
         setLoadFailed(false);
-      } catch {
-        if (active) setLoadFailed(true);
+      } catch (err) {
+        if ((err as Error).name === 'AbortError' || controller.signal.aborted) {
+          return;
+        }
+        setLoadFailed(true);
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     })();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [actorUserId, ownerAccountId]);
 
@@ -159,6 +178,7 @@ export function ActiveLoadsPage() {
                     <th className="px-4 py-3 text-start">{t('loads:table.cargo')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.pricing')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.status')}</th>
+                    <th className="px-4 py-3 text-end">{t('loads:table.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-subtle text-[13.5px]">
@@ -186,7 +206,12 @@ export function ActiveLoadsPage() {
                     return (
                       <tr key={item.loadId}>
                         <td className="px-4 py-3.5 font-bold text-ink" dir="ltr">
-                          {item.publicLoadNumber}
+                          <Link
+                            to={`/loads/active/${item.loadId}`}
+                            className="text-primary-text hover:underline"
+                          >
+                            {item.publicLoadNumber}
+                          </Link>
                         </td>
                         <td className="px-4 py-3.5 font-semibold text-ink">
                           {origin} ← {dest}
@@ -213,6 +238,15 @@ export function ActiveLoadsPage() {
                             tone={item.loadStatus === 'Suspended' ? 'warning' : 'success'}
                             showDot
                           />
+                        </td>
+                        <td className="px-4 py-3.5 text-end">
+                          <Link
+                            to={`/loads/active/${item.loadId}`}
+                            className="shipper-btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold text-ink hover:border-primary"
+                          >
+                            <AppIcon name="eye" size="xs" />
+                            <span>{t('loads:table.monitorAction')}</span>
+                          </Link>
                         </td>
                       </tr>
                     );

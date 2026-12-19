@@ -514,6 +514,71 @@ export interface PublishLoadResponseDto {
   publishedAtUtc: string;
 }
 
+export interface OwnerPublishingCycleSummaryDto {
+  publishingCycleId: string;
+  cycleNumber: number;
+  cycleVersion: number;
+  cycleStatus: string;
+  pricingMode: string;
+  audience: string;
+  distributionScope: string;
+  currentDistributionPhase: string;
+  originalBiddingDeadlineUtc: string | null;
+  biddingDeadlineUtc: string | null;
+  biddingExtensionCount: number;
+  publishedAtUtc: string;
+  closedAtUtc: string | null;
+  closeReasonCode: string | null;
+}
+
+export interface OwnerCycleHoldSummaryDto {
+  holdId: string;
+  holdCategory: string;
+  reasonCode: string;
+  reasonNotes: string;
+  placedAtUtc: string;
+}
+
+/** Shipper-facing bid DTO: strictly omits BidRevisionHistory (only isEdited & lastRevisedAtUtc). */
+export interface OwnerMarketplaceBidDto {
+  bidId: string;
+  publishingCycleId: string;
+  bidderAccountId: string;
+  bidderDisplayName: string;
+  bidderType: string;
+  submittedInPhase: string;
+  isNetworkMemberAtSubmission: boolean;
+  bidStatus: string;
+  bidVersion: number;
+  offeredAmount: number;
+  currencyCode: string;
+  proposedVehicleSummary: string | null;
+  driverNotes: string | null;
+  isEdited: boolean;
+  lastRevisedAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export interface OwnerMarketplaceOverviewDto {
+  loadId: string;
+  currentCycle: OwnerPublishingCycleSummaryDto;
+  activeHolds: OwnerCycleHoldSummaryDto[];
+  bids: OwnerMarketplaceBidDto[];
+}
+
+export interface CloseLoadBiddingRequest {
+  cycleVersion: number;
+  reasonNotes?: string | null;
+}
+
+export interface OwnerCycleStatusResult {
+  publishingCycleId: string;
+  cycleNumber: number;
+  cycleVersion: number;
+  cycleStatus: string;
+  closedAtUtc: string;
+}
+
 export interface ExternalMapCandidate {
   id: string;
   label: string;

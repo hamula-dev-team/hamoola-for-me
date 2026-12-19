@@ -51,6 +51,7 @@
     "publishedBadge": "Published",
     "suspendedBadge": "Suspended",
     "hasLocalBadge": "Local Edits",
+    "monitorAction": "Monitor Bids",
     "stopsCount": "{{count}} stops",
     "negotiable": "Open Bidding",
     "notSpecified": "Not set"
@@ -235,6 +236,72 @@
       "uploadedAttachment": "Attachment uploaded and verified.",
       "deletedAttachment": "Attachment deleted.",
       "publishedLoad": "Load published to market ({{number}})."
+    }
+  },
+  "marketplace": {
+      "breadcrumbFallback": "Marketplace Monitor",
+      "backToActive": "Back to Active Loads",
+      "holdBannerTitle": "Load is currently suspended by active administrative hold ({{count}})",
+      "holdBlocksRepublishNote": "Closing bidding and republishing are blocked until all active administrative holds are lifted.",
+      "holdCategories": {
+        "Operational": "Operational Hold",
+        "Financial": "Financial Hold",
+        "Compliance": "Compliance Hold"
+      },
+      "kpiCycleLabel": "Publishing Cycle",
+      "kpiCycleSub": "Version {{version}}",
+      "kpiPhaseLabel": "Cycle Status & Phase",
+      "kpiDeadlineLabel": "Bidding Deadline",
+      "kpiBidsLabel": "Received Bids",
+      "kpiBidsSub": "Quotes submitted in this cycle",
+      "phases": {
+        "PrivateNetworkFirst": "Private Network First",
+        "OpenMarketplace": "Open Marketplace"
+      },
+      "cycleStatuses": {
+        "Published": "Open for Bidding",
+        "BiddingExpired": "Bidding Expired",
+        "BiddingClosed": "Bidding Closed Manually",
+        "ClosedByAdmin": "Closed by Admin",
+        "Awarded": "Awarded",
+        "Cancelled": "Cancelled"
+      },
+      "actionsTitle": "Publishing Cycle Actions",
+      "closeBiddingBtn": "Close Bidding Manually",
+      "republishBtn": "Republish as New Cycle",
+      "republishBlockedHint": "Republish is disabled while an active administrative hold exists on this load.",
+      "closeBiddingConfirmTitle": "Close bidding manually?",
+      "closeBiddingConfirmDesc": "New bid submissions on cycle #{{cycleNumber}} will stop and pending bids will close as expired. You can republish a new cycle later.",
+      "republishConfirmTitle": "Republish load to marketplace?",
+      "republishConfirmDesc": "A new publishing cycle (#{{nextCycle}}) will be created using the current publishing settings to reopen bidding.",
+      "bidsSectionTitle": "Submitted Carrier Bids",
+      "bidsPrivacyNote": "Shows current offered amounts and an edited indicator when revised, while masking carrier revision history.",
+      "emptyBidsTitle": "No bids submitted yet",
+      "emptyBidsDesc": "Quotes from transport partners and independent drivers will appear here as soon as they submit.",
+      "colBidder": "Carrier",
+      "colAmount": "Offered Amount",
+      "colVehicle": "Vehicle & Notes",
+      "colStatus": "Status",
+      "colUpdated": "Revision & Timestamp",
+      "bidEditedBadge": "Edited Bid",
+      "lastRevisedAt": "Last revised: {{date}}",
+      "submittedAt": "Submitted: {{date}}",
+      "networkMemberBadge": "Network Member",
+      "bidderTypes": {
+        "IndependentDriver": "Independent Driver",
+        "TransportPartner": "Transport Partner"
+      },
+      "bidStatuses": {
+        "Pending": "Pending",
+        "WithdrawnByBidder": "Withdrawn",
+        "ExpiredOrClosed": "Expired / Closed",
+        "DisqualifiedByAdmin": "Disqualified by Admin",
+        "Accepted": "Accepted",
+        "Rejected": "Rejected"
+      },
+      "toasts": {
+      "biddingClosed": "Bidding closed for cycle #{{cycleNumber}}.",
+      "republished": "Load republished in cycle #{{cycleNumber}}."
     }
   }
 }

@@ -4,8 +4,11 @@ import {
 } from '../../../shared/api/httpClient.ts';
 import type {
   AttachmentDeletionResultDto,
+  CloseLoadBiddingRequest,
   LoadAttachmentDto,
   LoadDetailDto,
+  OwnerCycleStatusResult,
+  OwnerMarketplaceOverviewDto,
   PagedLoadsDto,
   PublishLoadRequest,
   PublishLoadResponseDto,
@@ -22,6 +25,7 @@ export const shipperLoadsApi = {
       pageSize?: number;
     },
     actor: RequestActorContext,
+    signal?: AbortSignal,
   ): Promise<PagedLoadsDto> {
     const qs = new URLSearchParams();
     if (params.status) qs.set('status', params.status);
@@ -31,7 +35,7 @@ export const shipperLoadsApi = {
     if (params.pageSize) qs.set('pageSize', String(params.pageSize));
     return requestShipperApi<PagedLoadsDto>(
       `/api/v1/transport-requests/loads?${qs.toString()}`,
-      { method: 'GET' },
+      { method: 'GET', signal },
       actor,
     );
   },
@@ -40,11 +44,12 @@ export const shipperLoadsApi = {
     loadId: string,
     actor: RequestActorContext,
     draftOnly = false,
+    signal?: AbortSignal,
   ): Promise<LoadDetailDto> {
     const qs = draftOnly ? '?draftOnly=true' : '';
     return requestShipperApi<LoadDetailDto>(
       `/api/v1/transport-requests/loads/${loadId}${qs}`,
-      { method: 'GET' },
+      { method: 'GET', signal },
       actor,
     );
   },
@@ -97,12 +102,60 @@ export const shipperLoadsApi = {
     loadId: string,
     payload: PublishLoadRequest,
     actor: RequestActorContext,
+    signal?: AbortSignal,
   ): Promise<PublishLoadResponseDto> {
     return requestShipperApi<PublishLoadResponseDto>(
       `/api/v1/transport-requests/loads/${loadId}/publish`,
       {
         method: 'POST',
         body: JSON.stringify(payload),
+        signal,
+      },
+      actor,
+    );
+  },
+
+  getMarketplaceOverview(
+    loadId: string,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<OwnerMarketplaceOverviewDto> {
+    return requestShipperApi<OwnerMarketplaceOverviewDto>(
+      `/api/v1/transport-requests/loads/${loadId}/marketplace-overview`,
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  closeBidding(
+    loadId: string,
+    payload: CloseLoadBiddingRequest,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<OwnerCycleStatusResult> {
+    return requestShipperApi<OwnerCycleStatusResult>(
+      `/api/v1/transport-requests/loads/${loadId}/close-bidding`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
+      actor,
+    );
+  },
+
+  republish(
+    loadId: string,
+    payload: PublishLoadRequest,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<PublishLoadResponseDto> {
+    return requestShipperApi<PublishLoadResponseDto>(
+      `/api/v1/transport-requests/loads/${loadId}/republish`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
       },
       actor,
     );

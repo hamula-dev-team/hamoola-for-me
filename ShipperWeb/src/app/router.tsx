@@ -17,6 +17,11 @@ const ActiveLoadsPage = lazy(async () => {
   return { default: m.ActiveLoadsPage };
 });
 
+const ActiveLoadMarketplacePage = lazy(async () => {
+  const m = await import('../features/loads/index.ts');
+  return { default: m.ActiveLoadMarketplacePage };
+});
+
 function RouteFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas">
@@ -38,6 +43,10 @@ export function ShipperRouter() {
             element={<LoadDraftWorkspacePage />}
           />
           <Route path="/loads/active" element={<ActiveLoadsPage />} />
+          <Route
+            path="/loads/active/:loadId"
+            element={<ActiveLoadMarketplacePage />}
+          />
           <Route
             path="/saved-locations"
             element={

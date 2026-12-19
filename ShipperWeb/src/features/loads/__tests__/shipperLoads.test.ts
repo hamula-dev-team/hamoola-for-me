@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TFunction } from 'i18next';
+import arLoads from '../../../shared/i18n/locales/ar/loads.json';
+import enLoads from '../../../shared/i18n/locales/en/loads.json';
 import { ShipperIndexedDbClient } from '../../../shared/storage/shipperIndexedDb.ts';
+import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
 import {
   evaluatePublishReadiness,
   validateDraftForPublish,
@@ -188,5 +191,75 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
     expect(formatCompactDateTime('2026-12-19T01:11:00Z', 'ar')).toMatch(
       /^\d{4}\/\d{2}\/\d{2} · \d{2}:\d{2} [صم]$/,
     );
+  });
+
+  it('dispatches marketplace-overview, close-bidding, and republish with AbortSignal and maintains AR/EN key parity', async () => {
+    const collectKeys = (obj: Record<string, unknown>, prefix = ''): string[] =>
+      Object.entries(obj).flatMap(([k, v]) => {
+        const key = prefix ? `${prefix}.${k}` : k;
+        return typeof v === 'object' && v !== null && !Array.isArray(v)
+          ? collectKeys(v as Record<string, unknown>, key)
+          : [key];
+      });
+
+    expect(collectKeys(arLoads.marketplace).sort()).toEqual(
+      collectKeys(enLoads.marketplace).sort(),
+    );
+
+    const calls: Array<{ url: string; method?: string; signal?: AbortSignal | null }> = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method, signal: init?.signal });
+      return new Response(JSON.stringify({ success: true, data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    vi.stubGlobal('fetch', mockFetch);
+    const prevDocument = globalThis.document;
+    vi.stubGlobal('document', { documentElement: { lang: 'ar' } });
+    try {
+      const controller = new AbortController();
+      const actor = { actorUserId: 'u1', ownerAccountId: 'a1' };
+      const loadId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+
+      await shipperLoadsApi.getMarketplaceOverview(loadId, actor, controller.signal);
+      await shipperLoadsApi.closeBidding(loadId, { cycleVersion: 2 }, actor, controller.signal);
+      await shipperLoadsApi.republish(
+        loadId,
+        {
+          pricingMode: 'OpenBidding',
+          audience: 'AllProviders',
+          distributionScope: 'OpenMarketplaceOnly',
+          biddingDeadlineUtc: null,
+          idempotencyKey: null,
+          rowVersion: null,
+        },
+        actor,
+        controller.signal,
+      );
+
+      expect(calls).toHaveLength(3);
+      expect(calls[0]).toMatchObject({
+        url: `/api/v1/transport-requests/loads/${loadId}/marketplace-overview`,
+        method: 'GET',
+        signal: controller.signal,
+      });
+      expect(calls[1]).toMatchObject({
+        url: `/api/v1/transport-requests/loads/${loadId}/close-bidding`,
+        method: 'POST',
+        signal: controller.signal,
+      });
+      expect(calls[2]).toMatchObject({
+        url: `/api/v1/transport-requests/loads/${loadId}/republish`,
+        method: 'POST',
+        signal: controller.signal,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      if (prevDocument) {
+        vi.stubGlobal('document', prevDocument);
+      }
+    }
   });
 });

@@ -51,6 +51,7 @@
     "publishedBadge": "منشورة",
     "suspendedBadge": "معلّقة",
     "hasLocalBadge": "تعديل محلي",
+    "monitorAction": "متابعة العروض",
     "stopsCount": "{{count}} محطات",
     "negotiable": "عروض أسعار",
     "notSpecified": "غير محدد"
@@ -235,6 +236,72 @@
       "uploadedAttachment": "تم رفع المرفق والتحقق منه.",
       "deletedAttachment": "تم حذف المرفق.",
       "publishedLoad": "تم نشر الحمولة في السوق ({{number}})."
+    }
+  },
+  "marketplace": {
+      "breadcrumbFallback": "متابعة السوق",
+      "backToActive": "العودة إلى الحمولات المنشورة",
+      "holdBannerTitle": "الحمولة معلّقة حالياً بتعليق إداري نشط ({{count}})",
+      "holdBlocksRepublishNote": "لا يمكن إغلاق المزايدة أو إعادة طرح الحمولة قبل رفع جميع التعليقات الإدارية النشطة.",
+      "holdCategories": {
+        "Operational": "تعليق تشغيلي",
+        "Financial": "تعليق مالي",
+        "Compliance": "تعليق امتثال"
+      },
+      "kpiCycleLabel": "دورة الطرح",
+      "kpiCycleSub": "النسخة {{version}}",
+      "kpiPhaseLabel": "حالة الدورة والنطاق",
+      "kpiDeadlineLabel": "الموعد النهائي للمزايدة",
+      "kpiBidsLabel": "العروض المستلمة",
+      "kpiBidsSub": "عروض السعر المرتبطة بهذه الدورة",
+      "phases": {
+        "PrivateNetworkFirst": "شبكة الناقلين الخاصة أولاً",
+        "OpenMarketplace": "السوق المفتوح"
+      },
+      "cycleStatuses": {
+        "Published": "مفتوحة للعروض",
+        "BiddingExpired": "انتهت مهلة المزايدة",
+        "BiddingClosed": "أُغلقت المزايدة يدوياً",
+        "ClosedByAdmin": "أُغلقت إدارياً",
+        "Awarded": "تمت الترسية",
+        "Cancelled": "ملغاة"
+      },
+      "actionsTitle": "إجراءات دورة الطرح",
+      "closeBiddingBtn": "إغلاق المزايدة يدوياً",
+      "republishBtn": "إعادة الطرح في دورة جديدة",
+      "republishBlockedHint": "زر إعادة الطرح معطّل لوجود تعليق إداري نشط على الحمولة.",
+      "closeBiddingConfirmTitle": "تأكيد إغلاق المزايدة؟",
+      "closeBiddingConfirmDesc": "سيتم إيقاف استقبال عروض جديدة في الدورة #{{cycleNumber}} وإغلاق العروض المعلقة كمنتهية. يمكنك لاحقاً إعادة الطرح في دورة جديدة.",
+      "republishConfirmTitle": "إعادة طرح الحمولة في السوق؟",
+      "republishConfirmDesc": "سيتم إنشاء دورة طرح جديدة (#{{nextCycle}}) بنفس إعدادات النشر الحالية وفتح استقبال العروض مجدداً.",
+      "bidsSectionTitle": "عروض الناقلين المقدّمة",
+      "bidsPrivacyNote": "تظهر هنا الأسعار النهائية الحالية مع مؤشر التعديل إن وُجد دون كشف سجل التعديلات السابقة للناقل.",
+      "emptyBidsTitle": "لا توجد عروض أسعار حتى الآن",
+      "emptyBidsDesc": "ستظهر عروض شركات النقل والسائقين المستقلين هنا فور تقديمها.",
+      "colBidder": "الناقل",
+      "colAmount": "السعر المعروض",
+      "colVehicle": "المركبة والملاحظات",
+      "colStatus": "الحالة",
+      "colUpdated": "حالة المراجعة والتوقيت",
+      "bidEditedBadge": "تم تعديل العرض",
+      "lastRevisedAt": "آخر تعديل: {{date}}",
+      "submittedAt": "قُدّم: {{date}}",
+      "networkMemberBadge": "ضمن شبكتك",
+      "bidderTypes": {
+        "IndependentDriver": "سائق مستقل",
+        "TransportPartner": "شريك نقل"
+      },
+      "bidStatuses": {
+        "Pending": "قيد الانتظار",
+        "WithdrawnByBidder": "مسحوب من الناقل",
+        "ExpiredOrClosed": "منتهي / مغلق",
+        "DisqualifiedByAdmin": "مستبعد إدارياً",
+        "Accepted": "مقبول",
+        "Rejected": "مرفوض"
+      },
+      "toasts": {
+      "biddingClosed": "تم إغلاق المزايدة للدورة #{{cycleNumber}}.",
+      "republished": "تمت إعادة طرح الحمولة في الدورة #{{cycleNumber}}."
     }
   }
 }
