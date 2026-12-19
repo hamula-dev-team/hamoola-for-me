@@ -24,6 +24,7 @@ import type {
   UnifiedGeoFieldsState,
 } from '../utils/geographyFormModel.ts';
 import { NationalFlagBadge } from './NationalFlagBadge.tsx';
+import { InteractiveGeofenceMap } from './InteractiveGeofenceMap.tsx';
 
 interface CountryIdentityFieldsProps {
   form: UnifiedGeoFieldsState;
@@ -241,6 +242,8 @@ interface CountryPreviewCardProps {
   isCreate: boolean;
   storedBoundaryQuality?: BoundaryQuality;
   storedBoundaryPreviewSvgPaths?: string[] | null;
+  boundaryGeoJson?: string | null;
+  countryIso2?: string | null;
 }
 
 /**
@@ -251,6 +254,8 @@ export function GeographyCountryPreviewCard({
   isCreate,
   storedBoundaryQuality = 'None',
   storedBoundaryPreviewSvgPaths = null,
+  boundaryGeoJson = null,
+  countryIso2 = null,
 }: CountryPreviewCardProps) {
   const { t, i18n } = useTranslation('geography');
   const isEn = i18n.language.startsWith('en');
@@ -296,8 +301,13 @@ export function GeographyCountryPreviewCard({
       </div>
 
       {!isCreate && storedBoundaryQuality !== 'None' ? (
+        <>
+        {boundaryGeoJson && <InteractiveGeofenceMap readOnly countryIso2={countryIso2}
+          boundaryGeoJson={boundaryGeoJson} latitude={null} longitude={null} radiusKm={null}
+          heightClassName="h-[240px]" showSearch={false} showRadiusSlider={false}
+          onChangeCoords={() => undefined} />}
         <div className="flex items-center justify-between gap-3 rounded-[12px] border border-primary-border/60 bg-surface px-3.5 py-2">
-          {storedBoundaryPreviewSvgPaths && storedBoundaryPreviewSvgPaths.length > 0 && (
+          {!boundaryGeoJson && storedBoundaryPreviewSvgPaths && storedBoundaryPreviewSvgPaths.length > 0 && (
             <svg
               width="140"
               height="64"
@@ -324,6 +334,7 @@ export function GeographyCountryPreviewCard({
             </p>
           </div>
         </div>
+        </>
       ) : (
         <p className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2 text-[12px] font-medium text-ink-muted">
           {t('drawer.countryNoAutoBoundaryHint')}

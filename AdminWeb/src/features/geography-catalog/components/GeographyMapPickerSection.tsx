@@ -16,6 +16,7 @@ import type {
 import { InteractiveGeofenceMap } from './InteractiveGeofenceMap.tsx';
 
 export interface GeographyMapPickerSectionProps {
+  workspace?: boolean;
   level: 'cities' | 'districts' | 'logistics-hubs';
   isCreate: boolean;
   prefillLat: number | null;
@@ -40,6 +41,7 @@ function defaultRadiusForLevel(level: GeographyLevel): number {
  * Uses strict WGS84 validation before syncing coordinates to MapLibre so manual typing never throws.
  */
 export function GeographyMapPickerSection({
+  workspace = false,
   level,
   isCreate,
   prefillLat,
@@ -84,7 +86,7 @@ export function GeographyMapPickerSection({
 
       <InteractiveGeofenceMap
         autoLocateOnEmpty={
-          isCreate && (level === 'cities' || level === 'logistics-hubs') && prefillLat === null
+          !workspace && isCreate && (level === 'cities' || level === 'logistics-hubs') && prefillLat === null
         }
         countryIso2={parentCountry?.isoAlpha2}
         boundaryGeoJson={activeBoundaryGeoJson}
@@ -101,7 +103,7 @@ export function GeographyMapPickerSection({
             ? [parentCity.centerLongitude, parentCity.centerLatitude]
             : undefined
         }
-        heightClassName="h-[290px] lg:h-[340px]"
+        heightClassName={workspace ? 'h-[360px] sm:h-[440px] xl:h-[min(58vh,640px)]' : 'h-[290px] lg:h-[340px]'}
         showSearch={true}
         showRadiusSlider={true}
         allowFullscreen={true}

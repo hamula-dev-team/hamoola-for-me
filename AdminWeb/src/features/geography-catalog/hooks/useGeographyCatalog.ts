@@ -66,7 +66,7 @@ function tabFromPathname(pathname: string): GeographyTabKey {
  * State coordinator hook for GeographyCatalogPage: manages hierarchy drilldown,
  * country-wide directory views, route-synced tabs, API hydration, and GIS drawers.
  */
-export function useGeographyCatalog() {
+export function useGeographyCatalog(enabled = true) {
   const { t, i18n } = useTranslation(['geography', 'common']);
   const location = useLocation();
   const navigate = useNavigate();
@@ -282,6 +282,7 @@ export function useGeographyCatalog() {
   ]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let active = true;
     void (async () => {
       try {
@@ -312,10 +313,10 @@ export function useGeographyCatalog() {
     return () => {
       active = false;
     };
-  }, [hydrateSuggestionLookups, pushToast, translateError]);
+  }, [enabled, hydrateSuggestionLookups, pushToast, translateError]);
 
   useEffect(() => {
-    if (!effectiveDirectoryCountryId) return;
+    if (!enabled || !effectiveDirectoryCountryId) return undefined;
     let active = true;
     void (async () => {
       const [allRegs, allCities, allHubs] = await Promise.all([
@@ -333,7 +334,7 @@ export function useGeographyCatalog() {
     return () => {
       active = false;
     };
-  }, [cacheCities, cacheRegions, effectiveDirectoryCountryId]);
+  }, [cacheCities, cacheRegions, effectiveDirectoryCountryId, enabled]);
 
   const countriesById = useMemo(
     () => new Map(countries.map((c) => [c.countryId, c])),

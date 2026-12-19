@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
@@ -24,7 +24,11 @@ import type {
   CountryDto,
   GeographyTabKey,
   RegionDto,
+  CustomLocationSuggestionDto,
 } from '../types/geography.types.ts';
+import { getGeographyRowId } from '../types/geography.types.ts';
+import { isGeographyWorkspaceLevel, readWorkspaceRequest, workspaceSearch, type GeographyWorkspaceLevel } from '../utils/geographyWorkspace.ts';
+import { GeographyWorkspace } from './GeographyWorkspace.tsx';
 
 /**
  * Screen 1.1: Geography Catalog, Spatial Readiness & Custom Location Curation.
@@ -33,10 +37,45 @@ import type {
 export function GeographyCatalogPage() {
   const { t } = useTranslation(['geography', 'common']);
   const navigate = useNavigate();
-  const geo = useGeographyCatalog();
+  const location = useLocation();
+  const workspace = useMemo(() => readWorkspaceRequest(location.search), [location.search]);
+  const geo = useGeographyCatalog(!workspace);
   const [mapPreviewState, setMapPreviewState] = useState<
     { mode: 'all' } | { mode: 'single'; row: AnyGeographyRow } | null
   >(null);
+
+  const openWorkspace = (level: GeographyWorkspaceLevel, row?: AnyGeographyRow, suggestion?: CustomLocationSuggestionDto) => {
+    const cityId = level === 'districts'
+      ? (suggestion?.parentCityId ?? (row && 'districtId' in row ? row.cityId : geo.drawerParentCity?.cityId))
+      : undefined;
+    const regionId = suggestion?.parentRegionId
+      ?? (row && 'regionId' in row ? row.regionId : undefined)
+      ?? (cityId ? geo.citiesById.get(cityId)?.regionId : undefined)
+      ?? geo.drawerParentRegionId ?? undefined;
+    const countryId = suggestion?.countryId
+      ?? (regionId ? geo.regionsById.get(regionId)?.countryId : undefined)
+      ?? geo.drawerCountryId ?? '';
+    navigate({ pathname: location.pathname, search: workspaceSearch(location.search, {
+      level, countryId, regionId, cityId: cityId ?? undefined,
+      editId: row ? getGeographyRowId(level, row) : undefined, suggestionId: suggestion?.suggestionId,
+    }) });
+  };
+  const openCreate = () => isGeographyWorkspaceLevel(geo.currentLevel)
+    ? openWorkspace(geo.currentLevel) : geo.handleOpenCreate();
+  const openEdit = (row: AnyGeographyRow) => isGeographyWorkspaceLevel(geo.currentLevel)
+    ? openWorkspace(geo.currentLevel, row) : geo.handleOpenEdit(row);
+  const promote = (item: CustomLocationSuggestionDto) => openWorkspace(
+    item.targetLevel === 'City' ? 'cities' : item.targetLevel === 'District' ? 'districts' : 'logistics-hubs',
+    undefined, item,
+  );
+
+  if (workspace) {
+    return <GeographyWorkspace key={location.search} request={workspace}
+      exitUrl={location.pathname + workspaceSearch(location.search)} onSaved={(warning) => {
+        geo.pushToast('success', warning || t('geography:workspace.saved'));
+        void geo.reloadCurrentScope();
+      }} />;
+  }
 
   const visibleCities =
     geo.directoryScope === 'cities-directory'
@@ -161,7 +200,7 @@ export function GeographyCatalogPage() {
           {geo.activeTab === 'hierarchy' ? (
             <button
               type="button"
-              onClick={geo.handleOpenCreate}
+              onClick={openCreate}
               className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <AppIcon name="plus" size="sm" />
@@ -302,7 +341,7 @@ export function GeographyCatalogPage() {
             citiesById={geo.citiesById}
             loading={geo.loading}
             hasActiveFilters={geo.hasActiveFilters}
-            onPromote={(item) => void geo.handlePromoteSuggestion(item)}
+            onPromote={promote}
             onMerge={(item) => geo.setResolutionModal({ mode: 'merge', suggestion: item })}
             onArchive={(item) =>
               geo.setResolutionModal({ mode: 'archive', suggestion: item })
@@ -334,10 +373,10 @@ export function GeographyCatalogPage() {
             onViewOnMap={(row) => setMapPreviewState({ mode: 'single', row })}
             onDrillDown={(row) => void geo.handleDrillDown(row)}
             onOpenSubRegions={(reg) => void geo.handleOpenSubRegions(reg)}
-            onEdit={geo.handleOpenEdit}
+            onEdit={openEdit}
             onRequestToggle={geo.handleRequestToggle}
             onReorderIds={(ids) => void geo.handleReorderIds(ids)}
-            onAddNew={geo.handleOpenCreate}
+            onAddNew={openCreate}
             onResetFilters={() => {
               geo.setFilter('all');
               geo.setSearchQuery('');
@@ -360,7 +399,7 @@ export function GeographyCatalogPage() {
         allBoundaryTargets={boundaryOverviewTargets}
         items={overviewItems}
         onClose={() => setMapPreviewState(null)}
-        onEditCurrentRow={geo.handleOpenEdit}
+        onEditCurrentRow={openEdit}
         onSelectItemToEdit={(id) => {
           const targetRow =
             geo.currentLevel === 'countries'
@@ -376,7 +415,7 @@ export function GeographyCatalogPage() {
             if (geo.currentLevel === 'countries' || geo.currentLevel === 'regions') {
               void geo.handleDrillDown(targetRow);
             } else {
-              geo.handleOpenEdit(targetRow);
+              openEdit(targetRow);
             }
           }
         }}

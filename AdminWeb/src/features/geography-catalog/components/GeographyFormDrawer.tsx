@@ -48,6 +48,7 @@ export interface GeographyFormDrawerProps {
   prefillLng?: number | null;
   nextSortOrder: number;
   submitting: boolean;
+  workspace?: boolean;
   serverError: string | null;
   onDirtyChange: (dirty: boolean) => void;
   onClose: () => void;
@@ -120,7 +121,7 @@ export function GeographyFormDrawer(props: GeographyFormDrawerProps) {
   );
 }
 
-function GeographyFormBody(props: GeographyFormDrawerProps) {
+export function GeographyFormBody(props: GeographyFormDrawerProps) {
   const {
     level, editingItem, parentCountry, parentCountryId, parentRegionId, parentL1Region, parentCity,
     availableCitiesInRegion = [], countryRegions = [], countryCities = [], countryHubs = [],
@@ -311,8 +312,8 @@ function GeographyFormBody(props: GeographyFormDrawerProps) {
 
   if (hasMapLevel) {
     return (
-      <form id="geography-entity-form" data-shortcut-save="true" noValidate onSubmit={(e) => void handleSubmit(e)} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="flex flex-col justify-between gap-3 lg:col-span-5">
+      <form id="geography-entity-form" data-shortcut-save="true" noValidate onSubmit={(e) => void handleSubmit(e)} className={props.workspace ? 'grid grid-cols-1 items-start gap-5 xl:grid-cols-12' : 'grid grid-cols-1 gap-5 lg:grid-cols-12'}>
+        <div className={props.workspace ? 'space-y-3 xl:col-span-4' : 'flex flex-col justify-between gap-3 lg:col-span-5'}>
           <div className="space-y-3">
             {isCreate && (
               <p className="rounded-[10px] bg-primary-soft/60 px-3 py-2 text-[12px] font-semibold text-primary-deep">
@@ -331,8 +332,9 @@ function GeographyFormBody(props: GeographyFormDrawerProps) {
           </div>
           {noticesBlock}
         </div>
-        <div className="lg:col-span-7">
+        <div className={props.workspace ? 'xl:col-span-8' : 'lg:col-span-7'}>
           <GeographyMapPickerSection
+            workspace={props.workspace}
             level={level as 'cities' | 'districts' | 'logistics-hubs'} isCreate={isCreate} prefillLat={prefillLat}
             form={form} parentCountry={parentCountry} parentCity={parentCity}
             activeBoundaryGeoJson={candidatePreviewPolygon ?? activeBoundaryGeoJson}
@@ -400,6 +402,8 @@ function GeographyFormBody(props: GeographyFormDrawerProps) {
         </div>
         <div className="space-y-3 lg:col-span-6">
           <GeographyCountryPreviewCard form={form} isCreate={isCreate}
+            boundaryGeoJson={!isCreate ? activeBoundaryGeoJson : null}
+            countryIso2={!isCreate ? (editingItem as CountryDto).isoAlpha2 : null}
             storedBoundaryQuality={!isCreate ? (editingItem as CountryDto).boundaryQuality : 'None'}
             storedBoundaryPreviewSvgPaths={!isCreate && activeBoundaryGeoJson ? parsePolygonPreview(activeBoundaryGeoJson)?.svgPaths ?? null : null}
           />

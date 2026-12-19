@@ -1,4 +1,11 @@
 {
+  "workspace": {
+    "back": "Back to geography directory",
+    "loading": "Loading workspace…",
+    "retry": "Try again",
+    "invalid": "The location could not be found. Return to the directory and open it again.",
+    "saved": "Geography saved."
+  },
   "pageTitle": "Regions & Cities",
   "breadcrumbSection": "Operations & Data",
   "rootBreadcrumb": "Countries",

@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { type NavigateOptions, type To, useLocation, useNavigate } from 'react-router-dom';
 import {
   type AdminPortalRole,
   useAdminSession,
@@ -21,6 +21,8 @@ export interface AdminShellProps {
   breadcrumb: string[];
   allowedRoles: AdminPortalRole[];
   syncVersionLabel?: string;
+  onBeforeNavigate?: () => boolean;
+  wideWorkspace?: boolean;
   children: ReactNode;
 }
 
@@ -45,11 +47,16 @@ export function AdminShell({
   breadcrumb,
   allowedRoles,
   syncVersionLabel,
+  onBeforeNavigate,
+  wideWorkspace = false,
   children,
 }: AdminShellProps) {
   const { t } = useTranslation('common');
   const { role, setRole } = useAdminSession();
-  const navigate = useNavigate();
+  const routerNavigate = useNavigate();
+  const navigate = (to: To, options?: NavigateOptions) => {
+    if (!onBeforeNavigate || onBeforeNavigate()) routerNavigate(to, options);
+  };
   const location = useLocation();
 
   const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
@@ -254,7 +261,7 @@ export function AdminShell({
         </header>
 
         {/* Page body */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <main className={`mx-auto w-full flex-1 px-4 py-5 sm:px-6 sm:py-6 ${wideWorkspace ? 'max-w-[1800px]' : 'max-w-7xl'}`}>
           {hasAccess ? (
             children
           ) : (
