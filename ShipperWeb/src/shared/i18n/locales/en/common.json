@@ -1,0 +1,90 @@
+{
+  "brand": {
+    "name": "Hamoola",
+    "subtitle": "Shipper Portal",
+    "pageTitle": "Hamoola — Shipper Portal"
+  },
+  "language": {
+    "toggleLabel": "عربي / EN",
+    "toggleAriaLabel": "Switch language between Arabic and English"
+  },
+  "theme": {
+    "lightLabel": "Light",
+    "darkLabel": "Dark",
+    "toggleAriaLabel": "Toggle light and dark theme"
+  },
+  "profiles": {
+    "Individual": "Individual Shipper",
+    "Commercial": "Commercial Shipper",
+    "switchLabel": "Account Type"
+  },
+  "shell": {
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "pinSidebar": "Pin sidebar",
+    "unpinSidebar": "Unpin sidebar",
+    "plannedBadge": "Soon",
+    "plannedTitle": "Coming Next",
+    "plannedDescription": "This section will roll out in the next phase.",
+    "backToDrafts": "Back to My Drafts",
+    "navAriaLabel": "Shipper navigation",
+    "breadcrumbAriaLabel": "Breadcrumb",
+    "indexedDbFallbackNotice": "Local buffer uses in-memory storage for this tab.",
+    "quickSearchPlaceholder": "Quick jump...",
+    "quickSearchTitle": "Quick Jump",
+    "quickSearchInputPlaceholder": "Search pages...",
+    "quickSearchEmpty": "No matching pages found."
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "groupGeneral": "Global Navigation",
+    "groupPageContext": "Current Page Actions",
+    "quickJump": "Open Quick Jump",
+    "focusSearch": "Focus search input",
+    "closeTopLayer": "Close active overlay or dropdown",
+    "openHelp": "Show keyboard shortcuts",
+    "saveDraft": "Save current draft (Edit mode)",
+    "mapFullscreen": "Toggle active map fullscreen",
+    "mapMode": "Switch active map view (Map / Satellite)",
+    "hintNavigate": "navigate",
+    "hintSelect": "open",
+    "hintHelp": "shortcuts"
+  },
+  "nav": {
+    "groups": {
+      "loads": "Loads",
+      "workspace": "Account"
+    },
+    "items": {
+      "drafts": "My Drafts",
+      "newLoad": "New Load",
+      "activeLoads": "Published Loads",
+      "savedLocations": "Saved Locations",
+      "wallet": "Wallet"
+    }
+  },
+  "actions": {
+    "saveOfficial": "Save Draft",
+    "publish": "Publish Load",
+    "edit": "Edit",
+    "delete": "Delete",
+    "open": "Open",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "next": "Next",
+    "previous": "Previous"
+  },
+  "errors": {
+    "apiUnavailable": "Unable to reach Hamoola right now. Your edits remain safely stored on this device.",
+    "conflict": "This draft changed from another session. Reload before saving.",
+    "draftUnavailable": "This draft is no longer available.",
+    "forbidden": "Your account is not permitted to perform this action.",
+    "unauthorized": "Please sign in to continue.",
+    "notFound": "Requested load was not found.",
+    "validation": "Please review the highlighted details.",
+    "serverError": "Unexpected server error occurred."
+  }
+}

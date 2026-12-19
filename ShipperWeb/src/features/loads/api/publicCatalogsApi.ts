@@ -1,0 +1,256 @@
+import { requestShipperApi } from '../../../shared/api/httpClient.ts';
+import { shipperIndexedDb } from '../../../shared/storage/shipperIndexedDb.ts';
+import type {
+  CachedCargoCatalog,
+  CachedGeographyCatalog,
+  CachedVehiclesCatalog,
+  CurrencyItem,
+  ExternalMapCandidate,
+  PublicSpatialResolveDto,
+  ShipperCatalogBundle,
+} from '../types/loads.types.ts';
+
+interface GeoSyncResponse {
+  upToDate: boolean;
+  versions: Record<string, number>;
+  countries: CachedGeographyCatalog['countries'] | null;
+  regions: CachedGeographyCatalog['regions'] | null;
+  cities: CachedGeographyCatalog['cities'] | null;
+  districts: CachedGeographyCatalog['districts'] | null;
+  logisticsHubs: CachedGeographyCatalog['logisticsHubs'] | null;
+}
+
+interface CargoSyncResponse {
+  versions: Record<string, number>;
+  fullSyncRequired: boolean;
+  cargoCategories: CachedCargoCatalog['cargoCategories'] | null;
+  measurementUnits: CachedCargoCatalog['measurementUnits'] | null;
+}
+
+interface VehiclesSyncResponse {
+  versions: Record<string, number>;
+  fullSyncRequired: boolean;
+  presets: CachedVehiclesCatalog['presets'] | null;
+  trucks: CachedVehiclesCatalog['trucks'] | null;
+  bodies: CachedVehiclesCatalog['bodies'] | null;
+  trailers: CachedVehiclesCatalog['trailers'] | null;
+}
+
+interface CurrencySyncResponse {
+  version: number;
+  fullSyncRequired: boolean;
+  currencies: CurrencyItem[] | null;
+}
+
+async function syncGeographyCatalog(): Promise<CachedGeographyCatalog> {
+  const cached =
+    await shipperIndexedDb.getCachedCatalog<CachedGeographyCatalog>('GEOGRAPHY');
+  const v = cached?.versions ?? {};
+
+  const qs = new URLSearchParams({
+    countriesVersion: String(v.COUNTRIES ?? 0),
+    regionsVersion: String(v.REGIONS ?? 0),
+    citiesVersion: String(v.CITIES ?? 0),
+    districtsVersion: String(v.DISTRICTS ?? 0),
+    logisticsHubsVersion: String(v.LOGISTICS_HUBS ?? 0),
+  });
+
+  try {
+    const res = await requestShipperApi<GeoSyncResponse>(
+      `/api/v1/public/catalogs/geography/sync?${qs.toString()}`,
+    );
+
+    const nextData: CachedGeographyCatalog = {
+      countries: res.countries ?? cached?.data.countries ?? [],
+      regions: res.regions ?? cached?.data.regions ?? [],
+      cities: res.cities ?? cached?.data.cities ?? [],
+      districts: res.districts ?? cached?.data.districts ?? [],
+      logisticsHubs: res.logisticsHubs ?? cached?.data.logisticsHubs ?? [],
+    };
+
+    if (!res.upToDate || !cached) {
+      await shipperIndexedDb.putCachedCatalog({
+        catalogKey: 'GEOGRAPHY',
+        versions: res.versions,
+        data: nextData,
+        syncedAtUtc: new Date().toISOString(),
+      });
+    }
+
+    return nextData;
+  } catch (err) {
+    if (cached) return cached.data;
+    throw err;
+  }
+}
+
+async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
+  const cached =
+    await shipperIndexedDb.getCachedCatalog<CachedCargoCatalog>('CARGO');
+  const v = cached?.versions ?? {};
+
+  const qs = new URLSearchParams({
+    cargoVersion: String(v.cargoCategories ?? 0),
+    unitsVersion: String(v.measurementUnits ?? 0),
+  });
+
+  try {
+    const res = await requestShipperApi<CargoSyncResponse>(
+      `/api/v1/public/catalogs/cargo/sync?${qs.toString()}`,
+    );
+
+    const nextData: CachedCargoCatalog = {
+      cargoCategories: res.cargoCategories ?? cached?.data.cargoCategories ?? [],
+      measurementUnits:
+        res.measurementUnits ?? cached?.data.measurementUnits ?? [],
+    };
+
+    if (res.fullSyncRequired || !cached) {
+      await shipperIndexedDb.putCachedCatalog({
+        catalogKey: 'CARGO',
+        versions: res.versions,
+        data: nextData,
+        syncedAtUtc: new Date().toISOString(),
+      });
+    }
+
+    return nextData;
+  } catch (err) {
+    if (cached) return cached.data;
+    throw err;
+  }
+}
+
+async function syncVehiclesCatalog(): Promise<CachedVehiclesCatalog> {
+  const cached =
+    await shipperIndexedDb.getCachedCatalog<CachedVehiclesCatalog>('VEHICLES');
+  const v = cached?.versions ?? {};
+
+  const qs = new URLSearchParams({
+    presetsVersion: String(v.presets ?? 0),
+    trucksVersion: String(v.trucks ?? 0),
+    bodiesVersion: String(v.bodies ?? 0),
+    trailersVersion: String(v.trailers ?? 0),
+  });
+
+  try {
+    const res = await requestShipperApi<VehiclesSyncResponse>(
+      `/api/v1/public/catalogs/vehicles/sync?${qs.toString()}`,
+    );
+
+    const nextData: CachedVehiclesCatalog = {
+      presets: res.presets ?? cached?.data.presets ?? [],
+      trucks: res.trucks ?? cached?.data.trucks ?? [],
+      bodies: res.bodies ?? cached?.data.bodies ?? [],
+      trailers: res.trailers ?? cached?.data.trailers ?? [],
+    };
+
+    if (res.fullSyncRequired || !cached) {
+      await shipperIndexedDb.putCachedCatalog({
+        catalogKey: 'VEHICLES',
+        versions: res.versions,
+        data: nextData,
+        syncedAtUtc: new Date().toISOString(),
+      });
+    }
+
+    return nextData;
+  } catch (err) {
+    if (cached) return cached.data;
+    throw err;
+  }
+}
+
+async function syncCurrenciesCatalog(): Promise<CurrencyItem[]> {
+  const cached =
+    await shipperIndexedDb.getCachedCatalog<CurrencyItem[]>('CURRENCIES');
+  const ver = cached?.versions.currencies ?? 0;
+
+  try {
+    const res = await requestShipperApi<CurrencySyncResponse>(
+      `/api/v1/public/catalogs/currencies/sync?version=${ver}`,
+    );
+
+    const nextData = res.currencies ?? cached?.data ?? [];
+    if (res.fullSyncRequired || !cached) {
+      await shipperIndexedDb.putCachedCatalog({
+        catalogKey: 'CURRENCIES',
+        versions: { currencies: res.version },
+        data: nextData,
+        syncedAtUtc: new Date().toISOString(),
+      });
+    }
+
+    return nextData;
+  } catch (err) {
+    if (cached) return cached.data;
+    throw err;
+  }
+}
+
+export async function loadShipperCatalogBundle(): Promise<ShipperCatalogBundle> {
+  const [geography, cargo, vehicles, currencies] = await Promise.all([
+    syncGeographyCatalog(),
+    syncCargoCatalog(),
+    syncVehiclesCatalog(),
+    syncCurrenciesCatalog(),
+  ]);
+
+  return { geography, cargo, vehicles, currencies };
+}
+
+export async function resolveGeographyPin(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal,
+): Promise<PublicSpatialResolveDto> {
+  const qs = new URLSearchParams({
+    lat: latitude.toFixed(6),
+    lng: longitude.toFixed(6),
+  });
+  return requestShipperApi<PublicSpatialResolveDto>(
+    `/api/v1/public/catalogs/geography/resolve?${qs.toString()}`,
+    { signal },
+  );
+}
+
+export async function searchExternalPlaces(
+  query: string,
+  lang: 'ar' | 'en',
+  countryIso2?: string,
+): Promise<ExternalMapCandidate[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  const params = new URLSearchParams({
+    q: trimmed,
+    format: 'jsonv2',
+    limit: '5',
+    'accept-language': lang,
+  });
+  if (countryIso2) {
+    params.set('countrycodes', countryIso2.toLowerCase());
+  }
+
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      place_id: number;
+      display_name: string;
+      lat: string;
+      lon: string;
+    }>;
+    return rows.map((row) => ({
+      id: String(row.place_id),
+      label: row.display_name,
+      latitude: Number(row.lat),
+      longitude: Number(row.lon),
+    }));
+  } catch {
+    return [];
+  }
+}

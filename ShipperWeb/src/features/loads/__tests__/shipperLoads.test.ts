@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
+import { ShipperIndexedDbClient } from '../../../shared/storage/shipperIndexedDb.ts';
+import {
+  evaluatePublishReadiness,
+  validateDraftForPublish,
+  validateDraftForSave,
+} from '../schemas/loadValidation.ts';
+import {
+  formatCompactDateTime,
+  formatDraftRouteSummary,
+  formatHubKindLabel,
+} from '../utils/draftFormatting.ts';
+import {
+  createEmptyDraftPayload,
+  payloadToUpsertRequest,
+} from '../utils/draftMappers.ts';
+
+describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
+  it('isolates local drafts per owner, reuses workspace for officialLoadId, and prunes >14 day drafts', async () => {
+    const db = new ShipperIndexedDbClient();
+    const ownerA = '22222222-2222-2222-2222-222222222221';
+    const ownerB = '22222222-2222-2222-2222-222222222222';
+    const loadId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+
+    const payload = createEmptyDraftPayload('YER', null);
+
+    const first = await db.upsertLocalDraft({
+      ownerAccountId: ownerA,
+      officialLoadId: loadId,
+      publicLoadNumber: 'HML-26-000101',
+      baseDraftVersion: 1,
+      baseRowVersion: '10',
+      pendingIdempotencyKey: 'key-1',
+      syncState: 'DirtyChanges',
+      lastErrorMessage: null,
+      payload,
+    });
+
+    const second = await db.upsertLocalDraft({
+      ownerAccountId: ownerA,
+      officialLoadId: loadId,
+      publicLoadNumber: 'HML-26-000101',
+      baseDraftVersion: 1,
+      baseRowVersion: '10',
+      pendingIdempotencyKey: null,
+      syncState: 'SaveFailed',
+      lastErrorMessage: 'Offline',
+      payload,
+    });
+
+    // Must reuse same localDraftId for same (ownerAccountId, officialLoadId)
+    expect(second.localDraftId).toBe(first.localDraftId);
+    expect(second.localRevision).toBe(2);
+
+    // Owner B cannot see Owner A drafts
+    expect(await db.listLocalDrafts(ownerB)).toHaveLength(0);
+    expect(await db.listLocalDrafts(ownerA)).toHaveLength(1);
+
+    // 14-day retention pruning
+    const nowMs = Date.now();
+    await db.upsertLocalDraft({
+      ownerAccountId: ownerB,
+      officialLoadId: null,
+      publicLoadNumber: null,
+      baseDraftVersion: null,
+      baseRowVersion: null,
+      pendingIdempotencyKey: null,
+      syncState: 'LocalOnly',
+      lastErrorMessage: null,
+      payload,
+      lastLocalEditAtUtc: new Date(nowMs - 15 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(await db.listLocalDrafts(ownerB)).toHaveLength(1);
+    const pruned = await db.pruneExpiredLocalDrafts(nowMs);
+    expect(pruned).toBe(1);
+    expect(await db.listLocalDrafts(ownerB)).toHaveLength(0);
+    expect(await db.listLocalDrafts(ownerA)).toHaveLength(1);
+  });
+
+  it('validates ExactPin+Region stops without requiring cityId and enforces publish readiness sequentially', () => {
+    const payload = createEmptyDraftPayload('YER', null);
+    payload.locations[0] = {
+      ...payload.locations[0],
+      regionId: 'c47513e0-b3c5-5e52-8a34-9625351c79cc',
+      cityId: null,
+      customCityName: 'قرية تجريبية',
+      latitude: 16.07834,
+      longitude: 45.030692,
+      coordinatePrecision: 'ExactPin',
+      facilityName: 'مستودع العليمي',
+      locationLandmarkNotes: 'خلف فندق روما',
+    };
+    payload.locations[1] = {
+      ...payload.locations[1],
+      regionId: '20000000-0000-0000-0000-000000000002',
+      cityId: '30000000-0000-0000-0000-000000000002',
+      latitude: 12.785497,
+      longitude: 45.018654,
+      coordinatePrecision: 'CityCenterApprox',
+    };
+
+    // Stops valid even with cityId = null on Pickup because ExactPin + RegionId exist
+    expect(evaluatePublishReadiness(payload).stopsOk).toBe(true);
+    expect(validateDraftForPublish(payload)?.field).toBe('primaryCargoCategoryId');
+
+    payload.primaryCargoCategoryId = '50000000-0000-0000-0000-000000000001';
+    payload.estimatedTotalWeightKg = 5000;
+    expect(validateDraftForPublish(payload)?.field).toBe('pickupWindowStartUtc');
+
+    const start = new Date('2026-12-20T08:00:00Z').toISOString();
+    const endEarlier = new Date('2026-12-20T06:00:00Z').toISOString();
+    const endValid = new Date('2026-12-20T12:00:00Z').toISOString();
+    payload.pickupWindowStartUtc = start;
+    payload.pickupWindowEndUtc = endEarlier;
+    expect(validateDraftForSave(payload)?.field).toBe('pickupWindowEndUtc');
+
+    payload.pickupWindowEndUtc = endValid;
+    payload.isNegotiable = false;
+    expect(validateDraftForPublish(payload)?.field).toBe('freightPriceAmount');
+
+    payload.truckTypeId = '60000000-0000-0000-0000-000000000001';
+    payload.bodyTypeId = '61000000-0000-0000-0000-000000000001';
+    payload.freightPriceAmount = 150000;
+    expect(validateDraftForPublish(payload)).toBeNull();
+    expect(evaluatePublishReadiness(payload).isReady).toBe(true);
+
+    const req = payloadToUpsertRequest(payload, 'idemp-1', null);
+    expect(req.locations).toHaveLength(2);
+    expect(req.locations?.[0]?.cityId).toBeNull();
+  });
+
+  it('formats hub kinds, missing-destination routes, and tabular timestamps cleanly', () => {
+    const fakeT = ((key: string) => {
+      const dict: Record<string, string> = {
+        'loads:editor.locations.hubKindPort': 'ميناء',
+        'loads:editor.locations.hubKindBorder': 'منفذ بري',
+        'loads:editor.locations.hubKindIndustrial': 'منطقة صناعية',
+        'loads:editor.locations.hubKindDefault': 'مرفق لوجستي',
+        'loads:localSection.missingDestination': 'لم تُحدد الوجهة',
+        'loads:table.notSpecified': 'غير محدد',
+      };
+      return dict[key] ?? key;
+    }) as unknown as TFunction;
+
+    expect(formatHubKindLabel('BorderCrossing', fakeT)).toBe('منفذ بري');
+    expect(formatHubKindLabel('Port', fakeT)).toBe('ميناء');
+    expect(formatDraftRouteSummary('أمانة العاصمة', '—', fakeT)).toBe(
+      'أمانة العاصمة · لم تُحدد الوجهة',
+    );
+    expect(formatDraftRouteSummary('أمانة العاصمة', 'ميناء عدن', fakeT)).toBe(
+      'أمانة العاصمة ← ميناء عدن',
+    );
+    expect(formatCompactDateTime('2026-12-19T01:11:00Z', 'ar')).toMatch(
+      /^\d{4}\/\d{2}\/\d{2} · \d{2}:\d{2} [صم]$/,
+    );
+  });
+});
