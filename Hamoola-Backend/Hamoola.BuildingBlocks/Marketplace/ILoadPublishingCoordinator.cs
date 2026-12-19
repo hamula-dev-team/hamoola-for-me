@@ -48,7 +48,12 @@ public sealed record PublishLoadCycleCommand(
     PublishedStopSnapshot Origin,
     PublishedStopSnapshot Destination,
     IReadOnlyList<PublishedStopSnapshot> Stops,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    int SettingsVersionSnapshot = 1,
+    decimal OwnerCommissionRateSnapshot = 0m,
+    decimal ProviderCommissionRateSnapshot = 0m,
+    int DefaultNetworkPhaseMinutes = 60,
+    bool RequirePreHoldOnInstantBookPublish = false);
 
 public sealed record PublishedStopSnapshot(
     string LocationType,

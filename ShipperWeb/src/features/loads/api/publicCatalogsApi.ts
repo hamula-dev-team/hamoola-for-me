@@ -6,6 +6,7 @@ import type {
   CachedVehiclesCatalog,
   CurrencyItem,
   ExternalMapCandidate,
+  PublicGovernanceSync,
   PublicSpatialResolveDto,
   ShipperCatalogBundle,
 } from '../types/loads.types.ts';
@@ -188,15 +189,36 @@ async function syncCurrenciesCatalog(): Promise<CurrencyItem[]> {
   }
 }
 
+async function syncGovernanceCatalog(): Promise<PublicGovernanceSync | null> {
+  const cached =
+    await shipperIndexedDb.getCachedCatalog<PublicGovernanceSync>('GOVERNANCE');
+
+  try {
+    const res = await requestShipperApi<PublicGovernanceSync>(
+      '/api/v1/public/catalogs/governance/sync',
+    );
+    await shipperIndexedDb.putCachedCatalog({
+      catalogKey: 'GOVERNANCE',
+      versions: res.catalogVersions ?? {},
+      data: res,
+      syncedAtUtc: new Date().toISOString(),
+    });
+    return res;
+  } catch {
+    return cached?.data ?? null;
+  }
+}
+
 export async function loadShipperCatalogBundle(): Promise<ShipperCatalogBundle> {
-  const [geography, cargo, vehicles, currencies] = await Promise.all([
+  const [geography, cargo, vehicles, currencies, governance] = await Promise.all([
     syncGeographyCatalog(),
     syncCargoCatalog(),
     syncVehiclesCatalog(),
     syncCurrenciesCatalog(),
+    syncGovernanceCatalog(),
   ]);
 
-  return { geography, cargo, vehicles, currencies };
+  return { geography, cargo, vehicles, currencies, governance };
 }
 
 export async function resolveGeographyPin(
@@ -218,6 +240,7 @@ export async function searchExternalPlaces(
   query: string,
   lang: 'ar' | 'en',
   countryIso2?: string,
+  signal?: AbortSignal,
 ): Promise<ExternalMapCandidate[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
@@ -235,7 +258,7 @@ export async function searchExternalPlaces(
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/search?${params.toString()}`,
-      { headers: { Accept: 'application/json' } },
+      { headers: { Accept: 'application/json' }, signal },
     );
     if (!res.ok) return [];
     const rows = (await res.json()) as Array<{

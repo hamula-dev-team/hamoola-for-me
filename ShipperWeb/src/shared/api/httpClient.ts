@@ -29,6 +29,7 @@ interface ApiEnvelope<T> {
 export interface RequestActorContext {
   actorUserId: string;
   ownerAccountId: string;
+  profileType?: 'Individual' | 'Commercial';
 }
 
 function resolveLanguageHeader(): string {
@@ -51,6 +52,7 @@ export async function requestShipperApi<T>(
           'X-Dev-Actor-Id': actor.actorUserId,
           'X-Dev-Account-Id': actor.ownerAccountId,
           'X-Dev-Actor-Role': 'ShipperOwner',
+          ...(actor.profileType ? { 'X-Dev-Account-Type': actor.profileType } : {}),
         }
       : {};
 

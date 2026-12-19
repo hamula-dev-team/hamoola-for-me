@@ -3,17 +3,17 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PlannedFeaturePage } from '../shared/pages/PlannedFeaturePage.tsx';
 
 const DraftsListPage = lazy(async () => {
-  const m = await import('../features/loads/pages/DraftsListPage.tsx');
+  const m = await import('../features/loads/index.ts');
   return { default: m.DraftsListPage };
 });
 
 const LoadDraftWorkspacePage = lazy(async () => {
-  const m = await import('../features/loads/pages/LoadDraftWorkspacePage.tsx');
+  const m = await import('../features/loads/index.ts');
   return { default: m.LoadDraftWorkspacePage };
 });
 
 const ActiveLoadsPage = lazy(async () => {
-  const m = await import('../features/loads/pages/ActiveLoadsPage.tsx');
+  const m = await import('../features/loads/index.ts');
   return { default: m.ActiveLoadsPage };
 });
 

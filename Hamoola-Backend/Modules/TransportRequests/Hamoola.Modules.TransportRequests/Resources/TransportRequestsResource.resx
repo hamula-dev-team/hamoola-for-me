@@ -96,4 +96,28 @@
   <data name="TransportRequests.Locations.CoordinatesMissing" xml:space="preserve">
     <value>Valid geographic coordinates could not be resolved for this stop.</value>
   </data>
+  <data name="TransportRequests.Loads.MaxDraftsReached" xml:space="preserve">
+    <value>You have reached the maximum number of active drafts allowed for your account.</value>
+  </data>
+  <data name="TransportRequests.Loads.MaxPublishedLoadsReached" xml:space="preserve">
+    <value>You have reached the maximum number of active published loads allowed for your account.</value>
+  </data>
+  <data name="TransportRequests.Loads.MaxStopsExceeded" xml:space="preserve">
+    <value>The number of route stops exceeds the maximum limit allowed by platform policy.</value>
+  </data>
+  <data name="TransportRequests.Loads.MultistopNotAllowedForIndividual" xml:space="preserve">
+    <value>Individual shipper accounts are currently limited to one pickup stop and one dropoff stop.</value>
+  </data>
+  <data name="TransportRequests.Loads.PolicyOptionNotAllowed" xml:space="preserve">
+    <value>The selected pricing mode, audience, or distribution scope is not enabled for your account type.</value>
+  </data>
+  <data name="TransportRequests.Loads.PickupLeadTimeTooShort" xml:space="preserve">
+    <value>Pickup start time is sooner than the minimum lead time required before pickup.</value>
+  </data>
+  <data name="TransportRequests.Loads.PickupTooFarInAdvance" xml:space="preserve">
+    <value>Pickup start time exceeds the maximum advance scheduling window.</value>
+  </data>
+  <data name="TransportRequests.Loads.BiddingWindowOutOfRange" xml:space="preserve">
+    <value>The bidding closing time falls outside the allowed minimum/maximum bidding window.</value>
+  </data>
 </root>

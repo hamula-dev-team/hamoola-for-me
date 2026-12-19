@@ -483,6 +483,8 @@ export function GeographyCatalogPage() {
         toasts={geo.toasts}
         dismissAriaLabel={t('common:actions.close')}
         onDismiss={geo.dismissToast}
+        onPause={geo.pauseToast}
+        onResume={geo.resumeToast}
       />
     </AdminShell>
   );

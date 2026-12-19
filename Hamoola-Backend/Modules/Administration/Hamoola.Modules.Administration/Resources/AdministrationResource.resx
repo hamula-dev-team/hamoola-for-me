@@ -333,4 +333,49 @@
   <data name="Administration.Geography.Boundaries.RevisionNotRestorable" xml:space="preserve">
     <value>Only preserved historical superseded revisions with intact geometry can be restored.</value>
   </data>
+  <data name="Administration.Governance.InvalidPolicyTab" xml:space="preserve">
+    <value>The requested governance policy tab is invalid.</value>
+  </data>
+  <data name="Administration.Governance.NamesRequired" xml:space="preserve">
+    <value>Both Arabic and English names are required.</value>
+  </data>
+  <data name="Administration.Governance.DefaultRequiresAllowed" xml:space="preserve">
+    <value>A policy option cannot be marked as default while disabled for that actor.</value>
+  </data>
+  <data name="Administration.Governance.PolicyNotFound" xml:space="preserve">
+    <value>The requested governance policy record was not found.</value>
+  </data>
+  <data name="Administration.Governance.AuditReasonRequired" xml:space="preserve">
+    <value>An audit reason of at least 5 characters is required for sensitive governance updates.</value>
+  </data>
+  <data name="Administration.Governance.LastActivePolicyLocked" xml:space="preserve">
+    <value>At least one active option must remain enabled for each actor category.</value>
+  </data>
+  <data name="Administration.Governance.InvalidCommissionRate" xml:space="preserve">
+    <value>Commission rates must be between 0 and 1 (0% to 100%).</value>
+  </data>
+  <data name="Administration.Governance.InvalidOverrideLimit" xml:space="preserve">
+    <value>Role override limits must be positive integers when specified.</value>
+  </data>
+  <data name="Administration.Governance.OutboundForbidsTransportPartners" xml:space="preserve">
+    <value>Outbound partner loads cannot target TransportPartnersOnly.</value>
+  </data>
+  <data name="Administration.Governance.PrivateNetworkPartnersOnly" xml:space="preserve">
+    <value>Private network distribution scopes are strictly restricted to Transport Partners.</value>
+  </data>
+  <data name="Administration.Governance.ShipperCapabilityLocked" xml:space="preserve">
+    <value>Shipper roles cannot be granted private network, bidding, or instant-book carrier capabilities.</value>
+  </data>
+  <data name="Administration.Governance.DriverCapabilityLocked" xml:space="preserve">
+    <value>Independent drivers cannot be granted load creation or private network publishing capabilities.</value>
+  </data>
+  <data name="Administration.Governance.SettingsNotInitialized" xml:space="preserve">
+    <value>Active SystemSettings baseline could not be found.</value>
+  </data>
+  <data name="Administration.Governance.NoSettingsChanged" xml:space="preserve">
+    <value>No setting values changed compared to the active version.</value>
+  </data>
+  <data name="Administration.Governance.InvalidSettingsRange" xml:space="preserve">
+    <value>One or more SystemSettings values violate platform min/max constraints.</value>
+  </data>
 </root>

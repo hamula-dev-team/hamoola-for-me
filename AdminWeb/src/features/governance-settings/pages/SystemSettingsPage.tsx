@@ -5,10 +5,8 @@ import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
-import {
-  ToastBanner,
-  type ToastItem,
-} from '../../../shared/components/ui/ToastBanner.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { settingsApi } from '../api/settingsApi.ts';
 import { SettingsAuditLogView } from '../components/SettingsAuditLogView.tsx';
@@ -54,15 +52,8 @@ export function SystemSettingsPage() {
     useState<SettingsValidationError | null>(null);
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  const pushToast = (tone: ToastItem['tone'], message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, tone, message }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
-  };
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
 
   useEffect(() => {
     let cancelled = false;
@@ -452,9 +443,9 @@ export function SystemSettingsPage() {
       <ToastBanner
         toasts={toasts}
         dismissAriaLabel={t('common:actions.close')}
-        onDismiss={(id) =>
-          setToasts((prev) => prev.filter((item) => item.id !== id))
-        }
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
       />
     </AdminShell>
   );

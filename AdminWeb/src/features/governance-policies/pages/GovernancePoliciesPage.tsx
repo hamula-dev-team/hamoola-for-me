@@ -8,10 +8,8 @@ import {
   type FilterChipOption,
 } from '../../../shared/components/ui/FilterChips.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
-import {
-  ToastBanner,
-  type ToastItem,
-} from '../../../shared/components/ui/ToastBanner.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { policiesApi } from '../api/policiesApi.ts';
 import { PoliciesTable } from '../components/PoliciesTable.tsx';
@@ -72,15 +70,8 @@ export function GovernancePoliciesPage() {
   const [deactivateTarget, setDeactivateTarget] =
     useState<PolicyDeactivateTarget | null>(null);
   const [togglingCode, setTogglingCode] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  const pushToast = (tone: ToastItem['tone'], message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, tone, message }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
-  };
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
 
   useEffect(() => {
     let cancelled = false;
@@ -219,6 +210,7 @@ export function GovernancePoliciesPage() {
           payload.code,
           payload.input,
           payload.auditReason,
+          payload.rowVersion,
         );
         label = isArabic ? saved.nameAr : saved.nameEn;
       } else {
@@ -226,6 +218,7 @@ export function GovernancePoliciesPage() {
           payload.roleCode,
           payload.input,
           payload.auditReason,
+          payload.rowVersion,
         );
         label = isArabic ? saved.nameAr : saved.nameEn;
       }
@@ -588,9 +581,9 @@ export function GovernancePoliciesPage() {
       <ToastBanner
         toasts={toasts}
         dismissAriaLabel={t('common:actions.close')}
-        onDismiss={(id) =>
-          setToasts((prev) => prev.filter((item) => item.id !== id))
-        }
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
       />
     </AdminShell>
   );

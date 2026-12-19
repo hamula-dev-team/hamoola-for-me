@@ -8,7 +8,8 @@ const activeEscapeStack: EscapeLayerEntry[] = [];
 let listenerAttached = false;
 
 function handleWindowEscape(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) {
+  const isEscape = event.code ? event.code === 'Escape' : event.key === 'Escape';
+  if (!isEscape || event.defaultPrevented || event.isComposing) {
     return;
   }
 

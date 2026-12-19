@@ -1,4 +1,5 @@
 using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Governance;
 using Hamoola.Modules.Administration.APIs;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Features.CargoCatalogs;
@@ -17,6 +18,7 @@ using Hamoola.Modules.Administration.Application.Features.Geography.Shared;
 using Hamoola.Modules.Administration.Application.Features.Geography.Spatial;
 using Hamoola.Modules.Administration.Application.Features.Geography.Suggestions;
 using Hamoola.Modules.Administration.Application.Features.Geography.Sync;
+using Hamoola.Modules.Administration.Application.Features.Governance;
 using Hamoola.Modules.Administration.Application.Features.Vehicles;
 using Hamoola.Modules.Administration.Application.Features.Vehicles.Sync;
 using Hamoola.Modules.Administration.Infrastructure.ExternalSources;
@@ -93,6 +95,11 @@ public static class AdministrationModuleExtensions
         services.AddScoped<FinanceAccessGuard>();
         services.AddScoped<CurrenciesService>();
         services.AddScoped<PublicCurrenciesSyncService>();
+        services.AddScoped<GovernanceAccessGuard>();
+        services.AddScoped<GovernancePoliciesService>();
+        services.AddScoped<SystemSettingsService>();
+        services.AddScoped<PublicGovernanceSyncService>();
+        services.AddScoped<IGovernancePolicyReader, GovernancePolicyReader>();
 
         return services;
     }
@@ -121,10 +128,13 @@ public static class AdministrationModuleExtensions
         adminGroup.MapCargoCatalogEndpoints();
         adminGroup.MapVehicleCatalogEndpoints();
         adminGroup.MapCurrencyCatalogEndpoints();
+        adminGroup.MapGovernancePoliciesEndpoints();
+        adminGroup.MapGovernanceSettingsEndpoints();
         endpoints.MapPublicGeographyEndpoints();
         endpoints.MapPublicCargoCatalogEndpoints();
         endpoints.MapPublicVehicleCatalogEndpoints();
         endpoints.MapPublicCurrencyCatalogEndpoints();
+        endpoints.MapPublicGovernanceEndpoints();
 
         return endpoints;
     }

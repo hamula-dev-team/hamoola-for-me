@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { ShipperApiError } from '../../../shared/api/httpClient.ts';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
-import type { ToastItem } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import {
   shipperIndexedDb,
   type LocalDraftPayload,
@@ -16,7 +16,11 @@ import {
   validateDraftForPublish,
   validateDraftForSave,
 } from '../schemas/loadValidation.ts';
-import type { LoadDetailDto, ShipperCatalogBundle } from '../types/loads.types.ts';
+import type {
+  LoadDetailDto,
+  PublicGovernancePolicyItem,
+  ShipperCatalogBundle,
+} from '../types/loads.types.ts';
 import {
   createEmptyDraftPayload,
   payloadFromLoadDetail,
@@ -30,7 +34,7 @@ export function useLoadDraftWorkspace(
   const isNewMode = !loadId;
   const { t } = useTranslation(['loads', 'common']);
   const navigate = useNavigate();
-  const { isCommercial, actorUserId, ownerAccountId } = useShipperSession();
+  const { profileType, isCommercial, actorUserId, ownerAccountId } = useShipperSession();
 
   const [catalogs, setCatalogs] = useState<ShipperCatalogBundle | null>(null);
   const [officialDetail, setOfficialDetail] = useState<LoadDetailDto | null>(null);
@@ -51,28 +55,17 @@ export function useLoadDraftWorkspace(
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const [pricingMode, setPricingMode] = useState<
-    'OpenBidding' | 'FixedPriceInstantBook'
-  >('OpenBidding');
+    'OpenBidding' | 'FixedPriceInstantBook' | null
+  >(null);
   const [audience, setAudience] = useState<
-    'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly'
-  >('AllProviders');
+    'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null
+  >(null);
 
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
   const autosaveTimerRef = useRef<number | null>(null);
   const localIdRef = useRef<string | undefined>(initialLocalId ?? undefined);
   const dirtyFlagRef = useRef<boolean>(false);
-
-  const pushToast = useCallback((tone: ToastItem['tone'], message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, tone, message }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
-  }, []);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +123,7 @@ export function useLoadDraftWorkspace(
         try {
           const official = await shipperLoadsApi.getById(
             loadId,
-            { actorUserId, ownerAccountId },
+            { actorUserId, ownerAccountId, profileType },
             true,
           );
           if (cancelled) return;
@@ -192,7 +185,7 @@ export function useLoadDraftWorkspace(
     return () => {
       cancelled = true;
     };
-  }, [actorUserId, initialLocalId, loadId, ownerAccountId, t]);
+  }, [actorUserId, initialLocalId, loadId, ownerAccountId, profileType, t]);
 
   useEffect(() => {
     if (!isEditing || !dirtyFlagRef.current) return;
@@ -267,6 +260,68 @@ export function useLoadDraftWorkspace(
     [catalogs, isCommercial],
   );
 
+  const allowedPricingModes = useMemo((): PublicGovernancePolicyItem[] => {
+    const list = catalogs?.governance?.pricingModePolicies ?? [];
+    return list.filter((p) =>
+      p.isActive &&
+      (isCommercial ? p.allowedForCommercialShipper : p.allowedForIndividualShipper),
+    );
+  }, [catalogs, isCommercial]);
+
+  const allowedAudiences = useMemo((): PublicGovernancePolicyItem[] => {
+    const list = catalogs?.governance?.audiencePolicies ?? [];
+    return list.filter((p) =>
+      p.isActive &&
+      (isCommercial ? p.allowedForCommercialShipper : p.allowedForIndividualShipper),
+    );
+  }, [catalogs, isCommercial]);
+
+  const effectivePricingMode = useMemo<'OpenBidding' | 'FixedPriceInstantBook'>(() => {
+    if (
+      pricingMode &&
+      (allowedPricingModes.length === 0 ||
+        allowedPricingModes.some((p) => p.code === pricingMode))
+    ) {
+      return pricingMode;
+    }
+    const serverDefault = allowedPricingModes.find((p) =>
+      isCommercial ? p.isDefaultForCommercialShipper : p.isDefaultForIndividualShipper,
+    );
+    const chosen = serverDefault?.code ?? allowedPricingModes[0]?.code;
+    if (chosen === 'FixedPriceInstantBook' || chosen === 'OpenBidding') {
+      return chosen;
+    }
+    return isCommercial ? 'OpenBidding' : 'FixedPriceInstantBook';
+  }, [allowedPricingModes, isCommercial, pricingMode]);
+
+  const effectiveAudience = useMemo<
+    'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly'
+  >(() => {
+    if (
+      audience &&
+      (allowedAudiences.length === 0 ||
+        allowedAudiences.some((p) => p.code === audience))
+    ) {
+      return audience;
+    }
+    const serverDefault = allowedAudiences.find((p) =>
+      isCommercial ? p.isDefaultForCommercialShipper : p.isDefaultForIndividualShipper,
+    );
+    const chosen = serverDefault?.code ?? allowedAudiences[0]?.code;
+    if (
+      chosen === 'AllProviders' ||
+      chosen === 'IndependentDriversOnly' ||
+      chosen === 'TransportPartnersOnly'
+    ) {
+      return chosen;
+    }
+    return 'AllProviders';
+  }, [allowedAudiences, audience, isCommercial]);
+
+  const canAddStops =
+    isCommercial || (catalogs?.governance?.limits.allowMultistopForIndividual ?? false);
+  const maxStopsLimit = catalogs?.governance?.limits.maxStopsPerLoad ?? 10;
+
   const selectedBody = useMemo(
     () =>
       catalogs?.vehicles.bodies.find((b) => b.bodyTypeId === payload.bodyTypeId) ??
@@ -300,7 +355,7 @@ export function useLoadDraftWorkspace(
     }
 
     setSaving(true);
-    const actor = { actorUserId, ownerAccountId };
+    const actor = { actorUserId, ownerAccountId, profileType };
     const idempKey =
       localRecord?.pendingIdempotencyKey ??
       (typeof crypto !== 'undefined' && crypto.randomUUID
@@ -385,8 +440,8 @@ export function useLoadDraftWorkspace(
       const pubRes = await shipperLoadsApi.publish(
         saved.loadId,
         {
-          pricingMode,
-          audience,
+          pricingMode: effectivePricingMode,
+          audience: effectiveAudience,
           distributionScope: 'OpenMarketplaceOnly',
           biddingDeadlineUtc: null,
           idempotencyKey:
@@ -395,7 +450,7 @@ export function useLoadDraftWorkspace(
               : `pub-${Date.now()}`,
           rowVersion: saved.rowVersion,
         },
-        { actorUserId, ownerAccountId },
+        { actorUserId, ownerAccountId, profileType },
       );
 
       await shipperIndexedDb.deleteByOfficialLoadId(ownerAccountId, saved.loadId);
@@ -422,7 +477,7 @@ export function useLoadDraftWorkspace(
       await shipperLoadsApi.deleteDraft(
         officialDetail.loadId,
         officialDetail.rowVersion,
-        { actorUserId, ownerAccountId },
+        { actorUserId, ownerAccountId, profileType },
       );
       await shipperIndexedDb.deleteByOfficialLoadId(
         ownerAccountId,
@@ -486,12 +541,18 @@ export function useLoadDraftWorkspace(
     pendingLocalPrompt,
     confirmDeleteOpen,
     setConfirmDeleteOpen,
-    pricingMode,
+    pricingMode: effectivePricingMode,
     setPricingMode,
-    audience,
+    audience: effectiveAudience,
     setAudience,
+    allowedPricingModes,
+    allowedAudiences,
+    canAddStops,
+    maxStopsLimit,
     toasts,
     dismissToast,
+    pauseToast,
+    resumeToast,
     readiness,
     weightUnits,
     cargoCategories,

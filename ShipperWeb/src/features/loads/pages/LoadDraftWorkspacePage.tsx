@@ -198,6 +198,11 @@ export function LoadDraftWorkspacePage() {
         </nav>
 
         {/* STEP 1: Route & Map */}
+        <div
+          onFocusCapture={() => {
+            if (ws.validationError) ws.setValidationError(null);
+          }}
+        >
         {ws.activeStep === 0 && (
           <div className="space-y-4">
             {ws.payload.locations.map((stop, idx) => (
@@ -207,7 +212,7 @@ export function LoadDraftWorkspacePage() {
                 stop={stop}
                 catalogs={ws.catalogs}
                 readOnly={!ws.isEditing}
-                canRemove={ws.isCommercial && ws.payload.locations.length > 2}
+                canRemove={ws.canAddStops && ws.payload.locations.length > 2}
                 onChange={(nextStop) =>
                   ws.updatePayload((prev) => ({
                     ...prev,
@@ -230,7 +235,9 @@ export function LoadDraftWorkspacePage() {
               />
             ))}
 
-            {ws.isEditing && ws.isCommercial && (
+            {ws.isEditing &&
+              ws.canAddStops &&
+              ws.payload.locations.length < ws.maxStopsLimit && (
               <button
                 type="button"
                 onClick={() =>
@@ -287,16 +294,18 @@ export function LoadDraftWorkspacePage() {
             payload={ws.payload}
             lang={lang}
             isEditing={ws.isEditing}
-            isCommercial={ws.isCommercial}
             currencies={ws.catalogs?.currencies ?? []}
             pricingMode={ws.pricingMode}
             audience={ws.audience}
+            allowedPricingModes={ws.allowedPricingModes}
+            allowedAudiences={ws.allowedAudiences}
             readiness={ws.readiness}
             onChangePricingMode={ws.setPricingMode}
             onChangeAudience={ws.setAudience}
             onUpdatePayload={ws.updatePayload}
           />
         )}
+        </div>
       </div>
 
       <ConfirmDialog
@@ -332,6 +341,8 @@ export function LoadDraftWorkspacePage() {
         toasts={ws.toasts}
         dismissAriaLabel={t('common:actions.close')}
         onDismiss={ws.dismissToast}
+        onPause={ws.pauseToast}
+        onResume={ws.resumeToast}
       />
     </ShipperShell>
   );

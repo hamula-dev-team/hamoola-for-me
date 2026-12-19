@@ -49,11 +49,19 @@ export function useStopLocationResolver({
   const [outsideWarning, setOutsideWarning] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
   const stopRef = useRef(stop);
 
   useEffect(() => {
     stopRef.current = stop;
   }, [stop]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      searchAbortRef.current?.abort();
+    };
+  }, []);
 
   const regionById = useMemo(() => {
     const map = new Map<string, SyncRegionItem>();
@@ -203,14 +211,25 @@ export function useStopLocationResolver({
       }
     }
 
+    searchAbortRef.current?.abort();
+    const searchController = new AbortController();
+    searchAbortRef.current = searchController;
+
     setSearchingExternal(true);
-    const rows = await searchExternalPlaces(
-      trimmed,
-      lang,
-      selectedCountry?.isoAlpha2,
-    );
-    setExternalResults(rows);
-    setSearchingExternal(false);
+    try {
+      const rows = await searchExternalPlaces(
+        trimmed,
+        lang,
+        selectedCountry?.isoAlpha2,
+        searchController.signal,
+      );
+      if (searchController.signal.aborted) return;
+      setExternalResults(rows);
+    } finally {
+      if (!searchController.signal.aborted) {
+        setSearchingExternal(false);
+      }
+    }
   }, [handlePinPicked, lang, searchQuery, selectedCountry?.isoAlpha2]);
 
   const applyCatalogCity = useCallback(

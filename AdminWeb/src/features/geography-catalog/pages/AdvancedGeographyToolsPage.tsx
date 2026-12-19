@@ -17,7 +17,8 @@ import type { CountryDto } from '../types/geography.types.ts';
  */
 export function AdvancedGeographyToolsPage() {
   const { t } = useTranslation(['geography', 'common']);
-  const { toasts, pushToast, dismissToast } = useToastNotifications();
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
   const [countries, setCountries] = useState<CountryDto[]>([]);
   const [syncVersionLabel, setSyncVersionLabel] = useState<string | undefined>();
 
@@ -109,6 +110,8 @@ export function AdvancedGeographyToolsPage() {
         toasts={toasts}
         dismissAriaLabel={t('common:actions.close')}
         onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
       />
     </AdminShell>
   );

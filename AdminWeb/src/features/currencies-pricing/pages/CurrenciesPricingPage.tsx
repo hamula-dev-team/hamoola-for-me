@@ -8,10 +8,8 @@ import {
   type FilterChipOption,
 } from '../../../shared/components/ui/FilterChips.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
-import {
-  ToastBanner,
-  type ToastItem,
-} from '../../../shared/components/ui/ToastBanner.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { currenciesApi } from '../api/currenciesApi.ts';
 import { CurrenciesTable } from '../components/CurrenciesTable.tsx';
@@ -56,15 +54,8 @@ export function CurrenciesPricingPage() {
     null,
   );
   const [togglingCode, setTogglingCode] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  const pushToast = (tone: ToastItem['tone'], message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, tone, message }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
-  };
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
 
   useEffect(() => {
     let cancelled = false;
@@ -524,9 +515,9 @@ export function CurrenciesPricingPage() {
       <ToastBanner
         toasts={toasts}
         dismissAriaLabel={t('common:actions.close')}
-        onDismiss={(id) =>
-          setToasts((prev) => prev.filter((item) => item.id !== id))
-        }
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
       />
     </AdminShell>
   );

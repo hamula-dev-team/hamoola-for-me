@@ -333,4 +333,49 @@
   <data name="Administration.Geography.Boundaries.RevisionNotRestorable" xml:space="preserve">
     <value>تقتصر الاستعادة على الإصدارات التاريخية السابقة التي ما زالت حدودها الهندسية محفوظة.</value>
   </data>
+  <data name="Administration.Governance.InvalidPolicyTab" xml:space="preserve">
+    <value>تبويب سياسات الحوكمة المطلوب غير صالح.</value>
+  </data>
+  <data name="Administration.Governance.NamesRequired" xml:space="preserve">
+    <value>الاسمان العربي والإنجليزي إلزاميان.</value>
+  </data>
+  <data name="Administration.Governance.DefaultRequiresAllowed" xml:space="preserve">
+    <value>لا يمكن تعيين خيار كافتراضي وهو غير مسموح به لنفس الفئة.</value>
+  </data>
+  <data name="Administration.Governance.PolicyNotFound" xml:space="preserve">
+    <value>سجل سياسة الحوكمة المطلوب غير موجود.</value>
+  </data>
+  <data name="Administration.Governance.AuditReasonRequired" xml:space="preserve">
+    <value>يجب كتابة سبب تدقيق واضح لا يقل عن 5 أحرف للتعديلات الحساسة.</value>
+  </data>
+  <data name="Administration.Governance.LastActivePolicyLocked" xml:space="preserve">
+    <value>يجب الإبقاء على خيار واحد مفعّل على الأقل لكل فئة مستخدمين.</value>
+  </data>
+  <data name="Administration.Governance.InvalidCommissionRate" xml:space="preserve">
+    <value>نسب العمولة يجب أن تتراوح بين 0 و1 (من 0% إلى 100%).</value>
+  </data>
+  <data name="Administration.Governance.InvalidOverrideLimit" xml:space="preserve">
+    <value>حدود التجاوز المخصصة للدور يجب أن تكون أرقاماً صحيحة موجبة.</value>
+  </data>
+  <data name="Administration.Governance.OutboundForbidsTransportPartners" xml:space="preserve">
+    <value>لا يُسمح بتوجيه حمولات شريك النقل الصادرة إلى فئة مكاتب النقل فقط.</value>
+  </data>
+  <data name="Administration.Governance.PrivateNetworkPartnersOnly" xml:space="preserve">
+    <value>نطاقات الشبكة الخاصة محصورة بمكاتب وشركات النقل فقط.</value>
+  </data>
+  <data name="Administration.Governance.ShipperCapabilityLocked" xml:space="preserve">
+    <value>لا يجوز منح فئات الشاحنين صلاحيات الشبكة الخاصة أو تقديم العروض أو الحجز الفوري كناقلين.</value>
+  </data>
+  <data name="Administration.Governance.DriverCapabilityLocked" xml:space="preserve">
+    <value>لا يجوز منح السائق المستقل صلاحية إنشاء أو نشر الحمولات أو استخدام الشبكة الخاصة.</value>
+  </data>
+  <data name="Administration.Governance.SettingsNotInitialized" xml:space="preserve">
+    <value>تعذر العثور على نسخة إعدادات النظام الفعالة.</value>
+  </data>
+  <data name="Administration.Governance.NoSettingsChanged" xml:space="preserve">
+    <value>لم يتغير أي إعداد مقارنة بالنسخة الفعالة الحالية.</value>
+  </data>
+  <data name="Administration.Governance.InvalidSettingsRange" xml:space="preserve">
+    <value>تتجاوز قيمة أو أكثر من قيم الإعدادات الحدود النظامية المسموحة.</value>
+  </data>
 </root>

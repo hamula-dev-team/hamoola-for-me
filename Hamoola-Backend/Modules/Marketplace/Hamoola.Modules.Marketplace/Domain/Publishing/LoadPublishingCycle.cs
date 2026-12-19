@@ -46,9 +46,14 @@ public sealed class LoadPublishingCycle
         DateTimeOffset? biddingDeadlineUtc,
         Guid? preHoldOperationId,
         string? idempotencyKey,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        int settingsVersionSnapshot = 1,
+        decimal ownerCommissionRateSnapshot = 0m,
+        decimal providerCommissionRateSnapshot = 0m,
+        int defaultNetworkPhaseMinutes = 60)
     {
         var isPrivateNetwork = distributionScope != "OpenMarketplaceOnly";
+        var phaseMinutes = Math.Max(1, defaultNetworkPhaseMinutes);
 
         return new LoadPublishingCycle
         {
@@ -63,13 +68,13 @@ public sealed class LoadPublishingCycle
             Audience = audience.Trim(),
             DistributionScope = distributionScope.Trim(),
             CurrentDistributionPhase = isPrivateNetwork ? "PrivateNetwork" : "OpenMarketplace",
-            SettingsVersionSnapshot = 1,
-            OwnerCommissionRateSnapshot = 0m,
-            ProviderCommissionRateSnapshot = 0m,
+            SettingsVersionSnapshot = settingsVersionSnapshot,
+            OwnerCommissionRateSnapshot = decimal.Round(ownerCommissionRateSnapshot, 4, MidpointRounding.AwayFromZero),
+            ProviderCommissionRateSnapshot = decimal.Round(providerCommissionRateSnapshot, 4, MidpointRounding.AwayFromZero),
             PreHoldOperationId = pricingMode == "FixedPriceInstantBook" ? preHoldOperationId : null,
             NetworkOwnerAccountId = isPrivateNetwork ? ownerAccountId : null,
-            NetworkPhaseDurationMinutes = distributionScope == "NetworkThenMarketplace" ? 60 : null,
-            NetworkPhaseDeadlineUtc = distributionScope == "NetworkThenMarketplace" ? nowUtc.AddMinutes(60) : null,
+            NetworkPhaseDurationMinutes = distributionScope == "NetworkThenMarketplace" ? phaseMinutes : null,
+            NetworkPhaseDeadlineUtc = distributionScope == "NetworkThenMarketplace" ? nowUtc.AddMinutes(phaseMinutes) : null,
             OriginalBiddingDeadlineUtc = pricingMode == "OpenBidding" ? biddingDeadlineUtc : null,
             BiddingDeadlineUtc = pricingMode == "OpenBidding" ? biddingDeadlineUtc : null,
             BiddingExtensionCount = 0,

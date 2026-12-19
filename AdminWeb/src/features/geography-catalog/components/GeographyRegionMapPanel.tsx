@@ -132,7 +132,7 @@ export function GeographyRegionMapPanel({
               }
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void handleSearch();
               }

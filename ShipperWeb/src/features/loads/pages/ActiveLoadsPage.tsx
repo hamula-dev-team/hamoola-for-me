@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { ShipperApiError } from '../../../shared/api/httpClient.ts';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { loadShipperCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
 import type {
@@ -23,6 +26,9 @@ export function ActiveLoadsPage() {
   const [catalogs, setCatalogs] = useState<ShipperCatalogBundle | null>(null);
   const [items, setItems] = useState<LoadListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
 
   const fetchPublished = useCallback(
     async (withSpinner = false) => {
@@ -39,11 +45,24 @@ export function ActiveLoadsPage() {
         ]);
         setCatalogs(bundle);
         setItems(res.items);
+        setLoadFailed(false);
+      } catch (err) {
+        const msg =
+          err instanceof ShipperApiError && err.kind === 'apiUnavailable'
+            ? t('common:errors.apiUnavailable')
+            : err instanceof ShipperApiError && err.message
+              ? err.message
+              : t('common:errors.serverError');
+        if (items.length === 0) {
+          setLoadFailed(true);
+        } else {
+          pushToast('error', msg);
+        }
       } finally {
         setLoading(false);
       }
     },
-    [actorUserId, ownerAccountId],
+    [actorUserId, items.length, ownerAccountId, pushToast, t],
   );
 
   useEffect(() => {
@@ -60,6 +79,9 @@ export function ActiveLoadsPage() {
         if (!active) return;
         setCatalogs(bundle);
         setItems(res.items);
+        setLoadFailed(false);
+      } catch {
+        if (active) setLoadFailed(true);
       } finally {
         if (active) setLoading(false);
       }
@@ -96,7 +118,14 @@ export function ActiveLoadsPage() {
           </button>
         </div>
 
-        {!loading && items.length === 0 ? (
+        {!loading && loadFailed ? (
+          <EmptyState
+            icon="alertTriangle"
+            title={t('common:errors.apiUnavailable')}
+            actionLabel={t('common:actions.retry')}
+            onAction={() => void fetchPublished(true)}
+          />
+        ) : !loading && items.length === 0 ? (
           <EmptyState
             icon="truck"
             title={t('loads:empty.activeTitle')}
@@ -177,6 +206,14 @@ export function ActiveLoadsPage() {
           </div>
         )}
       </div>
+
+      <ToastBanner
+        toasts={toasts}
+        dismissAriaLabel={t('common:actions.close')}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
     </ShipperShell>
   );
 }

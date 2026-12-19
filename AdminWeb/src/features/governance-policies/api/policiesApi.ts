@@ -44,6 +44,7 @@ export const policiesApi = {
     code: string,
     input: MatrixPolicyFormInput,
     auditReason?: string,
+    rowVersion?: string | null,
   ): Promise<PublishingPolicyMatrixDto> {
     return requestPolicyJson<PublishingPolicyMatrixDto>(
       `/${TAB_ENDPOINT[tab]}/${encodeURIComponent(code)}`,
@@ -63,6 +64,7 @@ export const policiesApi = {
           sortOrder: input.sortOrder,
           isActive: input.isActive,
           auditReason: auditReason?.trim() || null,
+          rowVersion: rowVersion ?? null,
         }),
       },
     );
@@ -72,6 +74,7 @@ export const policiesApi = {
     roleCode: ActorRoleCode,
     input: ActorPolicyFormInput,
     auditReason?: string,
+    rowVersion?: string | null,
   ): Promise<ActorOperationPolicyDto> {
     return requestPolicyJson<ActorOperationPolicyDto>(
       `/actors/${encodeURIComponent(roleCode)}`,
@@ -103,6 +106,7 @@ export const policiesApi = {
               : Number(input.maxPendingBidsOverride),
           isActive: input.isActive,
           auditReason: auditReason?.trim() || null,
+          rowVersion: rowVersion ?? null,
         }),
       },
     );
@@ -112,12 +116,16 @@ export const policiesApi = {
     tab: PoliciesTabKey,
     code: string,
     auditReason?: string,
+    rowVersion?: string | null,
   ): Promise<unknown> {
     return requestPolicyJson(
       `/${TAB_ENDPOINT[tab]}/${encodeURIComponent(code)}/toggle-active`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ auditReason: auditReason?.trim() || null }),
+        body: JSON.stringify({
+          auditReason: auditReason?.trim() || null,
+          rowVersion: rowVersion ?? null,
+        }),
       },
     );
   },

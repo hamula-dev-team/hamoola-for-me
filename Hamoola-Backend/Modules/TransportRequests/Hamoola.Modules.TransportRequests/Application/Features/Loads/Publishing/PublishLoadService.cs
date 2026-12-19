@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
@@ -19,6 +20,7 @@ internal sealed class PublishLoadService(
     ITransportRequestsDbContext db,
     ICurrentActorContext actor,
     IShipperVerificationGate verificationGate,
+    IGovernancePolicyReader governanceReader,
     LoadLocationResolver locationResolver,
     ILoadPublishingCoordinator marketplaceCoordinator,
     TimeProvider timeProvider)
@@ -70,6 +72,55 @@ internal sealed class PublishLoadService(
             return Result<PublishLoadResponseDto>.Failure(readyErr);
         }
 
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+        var actorPolicy = gov.ActorPolicies.FirstOrDefault(a => a.ActorRoleCode == roleCode);
+        if (actorPolicy is null || !actorPolicy.IsActive || !actorPolicy.CanCreateAndPublishLoads)
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (!string.Equals(request.DistributionScope, "OpenMarketplaceOnly", StringComparison.Ordinal)
+            && !actorPolicy.CanUsePrivateNetwork)
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable));
+        }
+
+        var pricingPolicy = gov.PricingModePolicies.FirstOrDefault(p => p.Code == request.PricingMode);
+        var audiencePolicy = gov.AudiencePolicies.FirstOrDefault(p => p.Code == request.Audience);
+        var distributionPolicy = gov.DistributionPolicies.FirstOrDefault(p => p.Code == request.DistributionScope);
+        if (pricingPolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(pricingPolicy, roleCode)
+            || audiencePolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(audiencePolicy, roleCode)
+            || distributionPolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(distributionPolicy, roleCode))
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable));
+        }
+
+        var maxPublished = actorPolicy.MaxPublishedLoadsOverride ?? gov.SystemSettings.MaxActivePublishedLoadsPerOwner;
+        var activePublishedCount = await db.Loads
+            .AsNoTracking()
+            .CountAsync(x => x.OwnerAccountId == load.OwnerAccountId && !x.IsDeleted && x.LoadStatus == "Published", ct);
+        if (activePublishedCount >= maxPublished)
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("TransportRequests.Loads.MaxPublishedLoadsReached", ErrorKind.Unprocessable));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        if (load.PickupWindowStartUtc!.Value < nowUtc.AddMinutes(gov.SystemSettings.MinPickupLeadMinutes))
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("TransportRequests.Loads.PickupLeadTimeTooShort", ErrorKind.Unprocessable));
+        }
+        if (load.PickupWindowStartUtc.Value > nowUtc.AddDays(gov.SystemSettings.MaxPickupAdvanceDays))
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("TransportRequests.Loads.PickupTooFarInAdvance", ErrorKind.Unprocessable));
+        }
+
         if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
         {
             db.RowVersionEntry(load).OriginalValue = token;
@@ -108,13 +159,37 @@ internal sealed class PublishLoadService(
         }
 
         var bundles = resolvedResult.Value!;
+        if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, bundles.Count) is { } stopGovErr)
+        {
+            return Result<PublishLoadResponseDto>.Failure(stopGovErr);
+        }
+
         var originBundle = bundles.First(b => b.Entity.LocationType == "Pickup");
         var destBundle = bundles.Last(b => b.Entity.LocationType == "Dropoff");
 
-        var nowUtc = timeProvider.GetUtcNow();
-        DateTimeOffset? deadline = request.PricingMode == "OpenBidding"
-            ? (request.BiddingDeadlineUtc ?? nowUtc.AddDays(3))
-            : null;
+        DateTimeOffset? deadline = null;
+        if (request.PricingMode == "OpenBidding")
+        {
+            if (request.BiddingDeadlineUtc.HasValue)
+            {
+                var minDeadline = nowUtc.AddMinutes(gov.SystemSettings.MinBiddingWindowMinutes);
+                var maxDeadline = nowUtc.AddMinutes(gov.SystemSettings.MaxBiddingWindowMinutes);
+                if (request.BiddingDeadlineUtc.Value < minDeadline || request.BiddingDeadlineUtc.Value > maxDeadline)
+                {
+                    return Result<PublishLoadResponseDto>.Failure(
+                        new DomainError("TransportRequests.Loads.BiddingWindowOutOfRange", ErrorKind.Unprocessable));
+                }
+                deadline = request.BiddingDeadlineUtc.Value;
+            }
+            else
+            {
+                var defaultMinutes = Math.Clamp(
+                    4320,
+                    gov.SystemSettings.MinBiddingWindowMinutes,
+                    gov.SystemSettings.MaxBiddingWindowMinutes);
+                deadline = nowUtc.AddMinutes(defaultMinutes);
+            }
+        }
 
         var publishCmd = new PublishLoadCycleCommand(
             LoadId: load.LoadId,
@@ -151,7 +226,12 @@ internal sealed class PublishLoadService(
             Origin: originBundle.Snapshot,
             Destination: destBundle.Snapshot,
             Stops: bundles.Select(b => b.Snapshot).ToList(),
-            IdempotencyKey: request.IdempotencyKey);
+            IdempotencyKey: request.IdempotencyKey,
+            SettingsVersionSnapshot: gov.SystemSettings.SettingsVersion,
+            OwnerCommissionRateSnapshot: actorPolicy.OwnerCommissionRate,
+            ProviderCommissionRateSnapshot: actorPolicy.ProviderCommissionRate,
+            DefaultNetworkPhaseMinutes: gov.SystemSettings.DefaultNetworkPhaseMinutes,
+            RequirePreHoldOnInstantBookPublish: gov.SystemSettings.RequirePreHoldOnInstantBookPublish);
 
         var marketResult = await marketplaceCoordinator.PublishCycleAsync(publishCmd, ct);
         if (!marketResult.IsSuccess)

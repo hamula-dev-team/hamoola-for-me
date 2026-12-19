@@ -32,12 +32,14 @@ export type PolicyDrawerPayload =
       code: string;
       input: MatrixPolicyFormInput;
       auditReason?: string;
+      rowVersion?: string | null;
     }
   | {
       kind: 'actor';
       roleCode: ActorOperationPolicyDto['actorRoleCode'];
       input: ActorPolicyFormInput;
       auditReason?: string;
+      rowVersion?: string | null;
     };
 
 export interface PolicyEditDrawerProps {
@@ -199,6 +201,7 @@ function PolicyEditDrawerBody({
         code: mode.item.code,
         input: matrixForm,
         auditReason: sensitiveChange ? matrixForm.auditReason.trim() : undefined,
+        rowVersion: mode.item.rowVersion ?? null,
       });
       return;
     }
@@ -213,6 +216,7 @@ function PolicyEditDrawerBody({
       roleCode: mode.item.actorRoleCode,
       input: actorForm,
       auditReason: sensitiveChange ? actorForm.auditReason.trim() : undefined,
+      rowVersion: mode.item.rowVersion ?? null,
     });
   };
 

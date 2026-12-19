@@ -385,6 +385,8 @@ export function DraftsListPage() {
         toasts={state.toasts}
         dismissAriaLabel={t('common:actions.close')}
         onDismiss={state.dismissToast}
+        onPause={state.pauseToast}
+        onResume={state.resumeToast}
       />
     </ShipperShell>
   );

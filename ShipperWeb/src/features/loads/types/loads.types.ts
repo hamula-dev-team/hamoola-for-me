@@ -213,11 +213,59 @@ export interface CurrencyItem {
   isActive: boolean;
 }
 
+export interface PublicGovernancePolicyItem {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string | null;
+  descriptionEn: string | null;
+  allowedForIndividualShipper: boolean;
+  isDefaultForIndividualShipper: boolean;
+  allowedForCommercialShipper: boolean;
+  isDefaultForCommercialShipper: boolean;
+  allowedForOutboundPartner: boolean;
+  isDefaultForOutboundPartner: boolean;
+  iconKey?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface PublicGovernanceLimits {
+  minPickupLeadMinutes: number;
+  defaultIndividualPickupWindowMinutes: number;
+  maxPickupAdvanceDays: number;
+  prePickupCutoffMinutes: number;
+  maxActiveDraftsPerOwner: number;
+  maxActivePublishedLoadsPerOwner: number;
+  maxStopsPerLoad: number;
+  allowMultistopForIndividual: boolean;
+  minNetworkPhaseMinutes: number;
+  maxNetworkPhaseMinutes: number;
+  defaultNetworkPhaseMinutes: number;
+  minBiddingWindowMinutes: number;
+  maxBiddingWindowMinutes: number;
+  maxPublishingCyclesPerLoad: number;
+  defaultDriverSearchRadiusKm: number;
+  maxDriverSearchRadiusKm: number;
+  requirePreHoldOnInstantBookPublish: boolean;
+  allowOpenBiddingWithZeroBalance: boolean;
+}
+
+export interface PublicGovernanceSync {
+  settingsVersion: number;
+  catalogVersions: Record<string, number>;
+  audiencePolicies: PublicGovernancePolicyItem[];
+  distributionPolicies: PublicGovernancePolicyItem[];
+  pricingModePolicies: PublicGovernancePolicyItem[];
+  limits: PublicGovernanceLimits;
+}
+
 export interface ShipperCatalogBundle {
   geography: CachedGeographyCatalog;
   cargo: CachedCargoCatalog;
   vehicles: CachedVehiclesCatalog;
   currencies: CurrencyItem[];
+  governance?: PublicGovernanceSync | null;
 }
 
 export interface UpsertLoadLocationItem {

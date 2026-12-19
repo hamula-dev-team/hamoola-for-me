@@ -118,9 +118,13 @@ export function StopPinMapCanvas({
     }
 
     const pos: [number, number] = [longitude, latitude];
+    const markerColor =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--shipper-primary')
+        .trim() || 'var(--shipper-primary)';
     if (!markerRef.current) {
       const marker = new Marker({
-        color: '#0F5C6E',
+        color: markerColor,
         draggable: !readOnly,
       })
         .setLngLat(pos)

@@ -33,6 +33,7 @@ export interface PublishingPolicyMatrixDto {
   sortOrder: number;
   isActive: boolean;
   updatedAtUtc?: string | null;
+  rowVersion?: string | null;
 }
 
 export interface ActorOperationPolicyDto {
@@ -52,6 +53,7 @@ export interface ActorOperationPolicyDto {
   maxPendingBidsOverride: number | null;
   isActive: boolean;
   updatedAtUtc?: string | null;
+  rowVersion?: string | null;
 }
 
 export interface PolicyVersionsPayload {

@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import { useTranslation } from 'react-i18next';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
 import { ShipperApiError } from '../../../shared/api/httpClient.ts';
-import type { ToastItem } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import {
   shipperIndexedDb,
   type LocalDraftRecord,
@@ -42,19 +42,8 @@ export function useDraftsList() {
   const [discardLocalTarget, setDiscardLocalTarget] =
     useState<LocalDraftRecord | null>(null);
   const [busy, setBusy] = useState(false);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  const pushToast = useCallback((tone: ToastItem['tone'], message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, tone, message }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
-  }, []);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
 
   const refresh = useCallback(() => {
     setLoading(true);
@@ -192,6 +181,8 @@ export function useDraftsList() {
     busy,
     toasts,
     dismissToast,
+    pauseToast,
+    resumeToast,
     refresh,
     handleConfirmDelete,
     handleConfirmDiscardLocal,

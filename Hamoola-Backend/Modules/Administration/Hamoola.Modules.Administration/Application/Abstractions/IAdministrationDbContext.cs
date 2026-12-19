@@ -1,7 +1,9 @@
+using System.Data;
 using Hamoola.Modules.Administration.Domain.CargoCatalogs;
 using Hamoola.Modules.Administration.Domain.Catalogs;
 using Hamoola.Modules.Administration.Domain.Finance;
 using Hamoola.Modules.Administration.Domain.Geography;
+using Hamoola.Modules.Administration.Domain.Governance;
 using Hamoola.Modules.Administration.Domain.Vehicles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -35,9 +37,20 @@ internal interface IAdministrationDbContext
     DbSet<HandlingRequirementBodyType> HandlingRequirementBodyTypes { get; }
     DbSet<VehiclePreset> VehiclePresets { get; }
     DbSet<Currency> Currencies { get; }
+    DbSet<PublishingAudiencePolicy> PublishingAudiencePolicies { get; }
+    DbSet<PublishingDistributionPolicy> PublishingDistributionPolicies { get; }
+    DbSet<PricingModePolicy> PricingModePolicies { get; }
+    DbSet<ActorOperationPolicy> ActorOperationPolicies { get; }
+    DbSet<SystemSetting> SystemSettings { get; }
+    DbSet<SystemSettingsAuditLog> SystemSettingsAuditLogs { get; }
 
     PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)
         where TEntity : class;
+
+    Task<T> ExecuteInTransactionAsync<T>(
+        IsolationLevel isolationLevel,
+        Func<CancellationToken, Task<T>> action,
+        CancellationToken cancellationToken = default);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

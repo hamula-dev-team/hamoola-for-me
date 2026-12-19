@@ -63,6 +63,24 @@ internal sealed class HttpCurrentActorContext(
         }
     }
 
+    public string? AccountType
+    {
+        get
+        {
+            var context = httpContextAccessor.HttpContext;
+            var claimVal = context?.User.FindFirstValue("account_type");
+            if (!string.IsNullOrWhiteSpace(claimVal)) return claimVal.Trim();
+
+            if (hostEnvironment.IsDevelopment() && context is not null)
+            {
+                var header = context.Request.Headers["X-Dev-Account-Type"].FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(header)) return header.Trim();
+            }
+
+            return null;
+        }
+    }
+
     public string ActorRole
     {
         get

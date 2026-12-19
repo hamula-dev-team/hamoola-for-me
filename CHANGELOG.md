@@ -4,6 +4,28 @@
 
 ---
 
+## [مكتمل — المرحلة 5C] — سياسات الحوكمة والإعدادات النظامية (`SuperAdmin`) والنظافة المعمارية للويب
+
+### 2026-12-19 — إغلاق فجوات المرحلة الأولى + شريحة الحوكمة والتسعير والنشر (`PH01–PH02`)
+- **توثيق القرارات المعتمدة وهجرة `PostgreSQL` (`Hamoula-Load-Lifecycle`)**:
+  - تثبيت تجميد تطبيقات الموبايل (`DriverApp` / `ShipperApp`) في [00-workspace-boundaries.md](.agent/rules/00-workspace-boundaries.md) والتركيز على `AdminWeb` و`ShipperWeb` و`Hamoola-Backend`.
+  - اعتماد ربط فحص `Pre-Hold` في `FixedPriceInstantBook` ديناميكياً عبر `require_pre_hold_on_instant_book_publish` (`false` افتراضياً في `v1`) وتخفيف القيد `chk_lpc_instant_book_pre_hold` في [03-init-marketplace.sql](../Hamoula-Load-Lifecycle/database-design/sql/03-init-marketplace.sql)، وتنفيذ الترحيل [08-migrate-governance-and-prehold-flex.sql](../Hamoula-Load-Lifecycle/database-design/sql/08-migrate-governance-and-prehold-flex.sql) على `hamoola_db_test`.
+  - إغلاق التعارضين `CONF-01 / Conflict-A` (إتاحة خيارات الجمهور الثلاثة للشاحن العادي) و`Conflict-D` في [04-Publishing-Policies-Catalogs.md](../Hamoula-Load-Lifecycle/database-design/01-Administration/04-Publishing-Policies-Catalogs.md) و[05-SystemSettings-and-ActorPolicies.md](../Hamoola-Load-Lifecycle/database-design/01-Administration/05-SystemSettings-and-ActorPolicies.md) و[PH02-F01](../Hamoula-Load-Lifecycle/02-نظام-الميزات/ميزات-دورة-حياة-الحمولة/02-التحقق-والنشر/PH02-F01-التحقق-من-استيفاء-الحمولة-لشروط-النشر.md).
+- **تنظيف وتوحيد `AdminWeb` و`ShipperWeb`**:
+  - توحيد نظام الإشعارات (`ToastBanner` + `useToastNotifications`) وحذف بقايا قالب `Vite` في `ShipperWeb` وإضافة `AbortController` لبحث `Nominatim` وتوحيد `event.code` للاختصارات وإضافة `manualChunks` في `vite.config.ts`.
+  - تمرير `rowVersion` عبر [policiesApi.ts](AdminWeb/src/features/governance-policies/api/policiesApi.ts) و[PolicyEditDrawer.tsx](AdminWeb/src/features/governance-policies/components/PolicyEditDrawer.tsx)، وربط [ShipperWeb](ShipperWeb/src/features/loads/hooks/useLoadDraftWorkspace.ts) بمزامنة `/api/v1/public/catalogs/governance/sync` لعرض خيارات الجمهور والتسعير والتوقفات ديناميكياً حسب نوع الحساب والسياسات المفعلة.
+- **الواجهات والإنفاذ الخلفي (`Hamoola-Backend`)**:
+  - إضافة العقد المشترك [IGovernancePolicyReader.cs](Hamoola-Backend/Hamoola.BuildingBlocks/Governance/IGovernancePolicyReader.cs) وتحديث [ICurrentActorContext.cs](Hamoola-Backend/Hamoola.BuildingBlocks/Identity/ICurrentActorContext.cs) و[ILoadPublishingCoordinator.cs](Hamoola-Backend/Hamoola.BuildingBlocks/Marketplace/ILoadPublishingCoordinator.cs) و[HttpCurrentActorContext.cs](Hamoola-Backend/Hamoola.API/Infrastructure/HttpCurrentActorContext.cs) (`X-Dev-Account-Type`).
+  - بناء وحدات الحوكمة في `Administration`: [GovernancePoliciesService.cs](Hamoola-Backend/Modules/Administration/Hamoola.Modules.Administration/Application/Features/Governance/GovernancePoliciesService.cs)، [SystemSettingsService.cs](Hamoola-Backend/Modules/Administration/Hamoola.Modules.Administration/Application/Features/Governance/SystemSettingsService.cs)، [GovernancePolicyReader.cs](Hamoola-Backend/Modules/Administration/Hamoola.Modules.Administration/Application/Features/Governance/GovernancePolicyReader.cs)، [PublicGovernanceSyncService.cs](Hamoola-Backend/Modules/Administration/Hamoola.Modules.Administration/Application/Features/Governance/PublicGovernanceSyncService.cs)، ونقاط النهاية المقيدة بـ `SuperAdmin` فقط مع تزامن `xmin`.
+  - دمج الإنفاذ عبر [GovernancePolicyEnforcement.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Shared/GovernancePolicyEnforcement.cs) في [LoadDraftsService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Drafts/LoadDraftsService.cs) و[PublishLoadService.cs](Hamoola-Backend/Modules/TransportRequests/Hamoola.Modules.TransportRequests/Application/Features/Loads/Publishing/PublishLoadService.cs)، ولقطات السياسة في [MarketplacePublishingCoordinator.cs](Hamoola-Backend/Modules/Marketplace/Hamoola.Modules.Marketplace/Application/Features/Loads/Publishing/MarketplacePublishingCoordinator.cs).
+- **التحقق والاختبارات (`Step 2 Gate`)**:
+  - `dotnet build` + `dotnet test`: `0 Warning(s), 0 Error(s)`؛ `Hamoola.ArchitectureTests`: `6 / 6`؛ `Hamoola.UnitTests`: `58 / 58` (شاملاً [GovernancePoliciesAndSettingsTests.cs](Hamoola-Backend/tests/Hamoola.UnitTests/Governance/GovernancePoliciesAndSettingsTests.cs)).
+  - `AdminWeb`: `oxlint` (`0/0`)، `tsc --noEmit` (`0`)، `vite build` ناجح، `Vitest`: `13 / 13`.
+  - `ShipperWeb`: `oxlint` (`0/0`)، `tsc --noEmit` (`0`)، `vite build` ناجح، `Vitest`: `9 / 9`.
+  - فحص `HTTP` حيّ لـ `Hamoola.API` على `:5232` (تأكيد `200` للمزامنة العامة و`SuperAdmin`، و`403` لـ `Admin` عند استدعاء مسارات الحوكمة).
+
+---
+
 ## [مكتمل — المرحلة 5B] — التكامل الخلفي لوحدتي `TransportRequests` و`Marketplace` وموزّع `Outbox`
 
 ### 2026-12-18 — شرائح المسودات والمواقع والمقترحات (`Outbox`) وبحث السوق الجغرافي

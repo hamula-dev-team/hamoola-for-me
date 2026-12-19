@@ -96,4 +96,28 @@
   <data name="TransportRequests.Locations.CoordinatesMissing" xml:space="preserve">
     <value>تعذر تحديد إحداثيات جغرافية صالحة لهذه النقطة.</value>
   </data>
+  <data name="TransportRequests.Loads.MaxDraftsReached" xml:space="preserve">
+    <value>لقد بلغت الحد الأقصى المسموح به للمسودات النشطة في حسابك.</value>
+  </data>
+  <data name="TransportRequests.Loads.MaxPublishedLoadsReached" xml:space="preserve">
+    <value>لقد بلغت الحد الأقصى المسموح به للحمولات المنشورة في آنٍ واحد.</value>
+  </data>
+  <data name="TransportRequests.Loads.MaxStopsExceeded" xml:space="preserve">
+    <value>عدد محطات المسار يتجاوز الحد الأقصى المعتمد في إعدادات المنصة.</value>
+  </data>
+  <data name="TransportRequests.Loads.MultistopNotAllowedForIndividual" xml:space="preserve">
+    <value>حساب الشاحن العادي مقيد حالياً بمحطة تحميل واحدة ومحطة تفريغ واحدة.</value>
+  </data>
+  <data name="TransportRequests.Loads.PolicyOptionNotAllowed" xml:space="preserve">
+    <value>نمط التسعير أو الجمهور المستهدف أو نطاق النشر المختار غير متاح لنوع حسابك حالياً.</value>
+  </data>
+  <data name="TransportRequests.Loads.PickupLeadTimeTooShort" xml:space="preserve">
+    <value>موعد بدء التحميل أقرب من المهلة الزمنية الدنيا المطلوبة قبل التحميل.</value>
+  </data>
+  <data name="TransportRequests.Loads.PickupTooFarInAdvance" xml:space="preserve">
+    <value>موعد التحميل يتجاوز أقصى مدى زمني مسموح به للجدولة المسبقة.</value>
+  </data>
+  <data name="TransportRequests.Loads.BiddingWindowOutOfRange" xml:space="preserve">
+    <value>وقت إغلاق المزايدة يقع خارج المدة الدنيا والقصوى المسموح بها في إعدادات المنصة.</value>
+  </data>
 </root>

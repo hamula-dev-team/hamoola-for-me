@@ -3,17 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
 import type { PublishReadinessSummary } from '../schemas/loadValidation.ts';
-import type { CurrencyItem } from '../types/loads.types.ts';
+import type {
+  CurrencyItem,
+  PublicGovernancePolicyItem,
+} from '../types/loads.types.ts';
 import { formatCompactDateTime } from '../utils/draftFormatting.ts';
 
 export interface SchedulePricingStepProps {
   payload: LocalDraftPayload;
   lang: 'ar' | 'en';
   isEditing: boolean;
-  isCommercial: boolean;
   currencies: CurrencyItem[];
   pricingMode: 'OpenBidding' | 'FixedPriceInstantBook';
   audience: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly';
+  allowedPricingModes: PublicGovernancePolicyItem[];
+  allowedAudiences: PublicGovernancePolicyItem[];
   readiness: PublishReadinessSummary;
   onChangePricingMode: (
     nextMode: 'OpenBidding' | 'FixedPriceInstantBook',
@@ -42,10 +46,11 @@ export function SchedulePricingStep({
   payload,
   lang,
   isEditing,
-  isCommercial,
   currencies,
   pricingMode,
   audience,
+  allowedPricingModes,
+  allowedAudiences,
   readiness,
   onChangePricingMode,
   onChangeAudience,
@@ -202,10 +207,20 @@ export function SchedulePricingStep({
             }}
             className="shipper-input px-3 text-[13.5px]"
           >
-            <option value="OpenBidding">{t('editor.pricing.negotiable')}</option>
-            <option value="FixedPriceInstantBook">
-              {t('editor.pricing.fixedPrice')}
-            </option>
+            {allowedPricingModes.length > 0 ? (
+              allowedPricingModes.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {lang === 'en' ? opt.nameEn : opt.nameAr}
+                </option>
+              ))
+            ) : (
+              <>
+                <option value="OpenBidding">{t('editor.pricing.negotiable')}</option>
+                <option value="FixedPriceInstantBook">
+                  {t('editor.pricing.fixedPrice')}
+                </option>
+              </>
+            )}
           </select>
         </div>
 
@@ -235,7 +250,7 @@ export function SchedulePricingStep({
           />
         </div>
 
-        {isCommercial && (
+        {(allowedAudiences.length > 1 || allowedAudiences.length === 0) && (
           <div>
             <label
               htmlFor={`${uid}-audience`}
@@ -245,6 +260,7 @@ export function SchedulePricingStep({
             </label>
             <select
               id={`${uid}-audience`}
+              disabled={!isEditing}
               value={audience}
               onChange={(e) =>
                 onChangeAudience(
@@ -256,15 +272,25 @@ export function SchedulePricingStep({
               }
               className="shipper-input px-3 text-[13.5px]"
             >
-              <option value="AllProviders">
-                {t('editor.pricing.audienceAll')}
-              </option>
-              <option value="IndependentDriversOnly">
-                {t('editor.pricing.audienceDrivers')}
-              </option>
-              <option value="TransportPartnersOnly">
-                {t('editor.pricing.audiencePartners')}
-              </option>
+              {allowedAudiences.length > 0 ? (
+                allowedAudiences.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {lang === 'en' ? opt.nameEn : opt.nameAr}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="AllProviders">
+                    {t('editor.pricing.audienceAll')}
+                  </option>
+                  <option value="IndependentDriversOnly">
+                    {t('editor.pricing.audienceDrivers')}
+                  </option>
+                  <option value="TransportPartnersOnly">
+                    {t('editor.pricing.audiencePartners')}
+                  </option>
+                </>
+              )}
             </select>
           </div>
         )}

@@ -1,5 +1,6 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
@@ -14,6 +15,7 @@ internal sealed class LoadDraftsService(
     ITransportRequestsDbContext db,
     ICurrentActorContext actor,
     IGeographyReferenceReader geoReader,
+    IGovernancePolicyReader governanceReader,
     LoadLocationResolver locationResolver,
     TimeProvider timeProvider)
 {
@@ -150,6 +152,14 @@ internal sealed class LoadDraftsService(
 
         var ownerAccountId = actor.AccountId ?? actor.ActorUserId!.Value;
         var source = request.LoadSource.Trim();
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, source);
+
+        if (request.Locations is { Count: > 0 }
+            && GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
+        {
+            return Result<LoadDetailDto>.Failure(stopGovErr);
+        }
 
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
@@ -164,6 +174,15 @@ internal sealed class LoadDraftsService(
             {
                 return await GetByIdAsync(existing.LoadId, draftOnly: false, ct);
             }
+        }
+
+        var activeDraftCount = await db.Loads
+            .AsNoTracking()
+            .CountAsync(x => x.OwnerAccountId == ownerAccountId && !x.IsDeleted && x.LoadStatus == "Draft", ct);
+        if (activeDraftCount >= gov.SystemSettings.MaxActiveDraftsPerOwner)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.MaxDraftsReached", ErrorKind.Unprocessable));
         }
 
         var nowUtc = timeProvider.GetUtcNow();
@@ -262,6 +281,16 @@ internal sealed class LoadDraftsService(
         if (await ValidateCatalogReferencesAsync(request, ct) is { } catalogErr)
         {
             return Result<LoadDetailDto>.Failure(catalogErr);
+        }
+
+        if (request.Locations is { Count: > 0 })
+        {
+            var gov = await governanceReader.GetPublishingContextAsync(ct);
+            var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+            if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
+            {
+                return Result<LoadDetailDto>.Failure(stopGovErr);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
@@ -422,6 +451,13 @@ internal sealed class LoadDraftsService(
         if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
         {
             db.RowVersionEntry(load).OriginalValue = token;
+        }
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+        if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
+        {
+            return Result<LoadDetailDto>.Failure(stopGovErr);
         }
 
         var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct);

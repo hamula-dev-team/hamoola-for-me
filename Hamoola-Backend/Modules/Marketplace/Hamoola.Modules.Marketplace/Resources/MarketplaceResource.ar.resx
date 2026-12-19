@@ -24,6 +24,9 @@
   <data name="Marketplace.Publishing.ActiveCycleAlreadyExists" xml:space="preserve">
     <value>توجد بالفعل دورة نشر نشطة لهذه الحمولة في السوق.</value>
   </data>
+  <data name="Marketplace.Publishing.PreHoldRequired" xml:space="preserve">
+    <value>يتطلب النشر بالحجز الفوري حالياً حجزاً احترازياً من المحفظة، وسيتم تفعيله بعد ربط وحدة المالية.</value>
+  </data>
   <data name="Marketplace.Search.CoordinatePairRequired" xml:space="preserve">
     <value>يجب إدخال خط العرض وخط الطول معاً للبحث ضمن النطاق الجغرافي.</value>
   </data>

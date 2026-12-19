@@ -10,6 +10,7 @@ public interface ICurrentActorContext
     Guid? ActorUserId { get; }
     Guid? AccountId { get; }
     string ActorRole { get; }
+    string? AccountType => null;
     bool IsInAnyRole(params string[] allowedRoles);
 }
 

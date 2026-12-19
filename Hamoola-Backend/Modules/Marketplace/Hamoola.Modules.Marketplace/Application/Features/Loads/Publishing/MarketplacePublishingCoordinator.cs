@@ -32,6 +32,12 @@ internal sealed class MarketplacePublishingCoordinator(
                 new DomainError("Marketplace.Publishing.InvalidPolicyOption", ErrorKind.Validation));
         }
 
+        if (command.PricingMode == "FixedPriceInstantBook" && command.RequirePreHoldOnInstantBookPublish)
+        {
+            return Result<PublishLoadCycleResult>.Failure(
+                new DomainError("Marketplace.Publishing.PreHoldRequired", ErrorKind.Unprocessable));
+        }
+
         if (command.Origin.CityId is null
             && command.Origin.LogisticsHubId is null
             && command.Origin.RegionId == Guid.Empty)
@@ -97,7 +103,11 @@ internal sealed class MarketplacePublishingCoordinator(
             deadline,
             preHoldOperationId: null,
             command.IdempotencyKey,
-            nowUtc);
+            nowUtc,
+            command.SettingsVersionSnapshot,
+            command.OwnerCommissionRateSnapshot,
+            command.ProviderCommissionRateSnapshot,
+            command.DefaultNetworkPhaseMinutes);
 
         var snapshotPayloadJson = BuildSnapshotPayloadJson(command, cycle.PublishedAtUtc);
 

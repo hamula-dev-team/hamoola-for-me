@@ -44,21 +44,25 @@ export function QuickJumpModal({
     activeIndex >= 0 ? `quick-jump-item-${items[activeIndex].id}` : undefined;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (items.length === 0) return;
+    if (items.length === 0 || event.nativeEvent.isComposing) return;
 
-    if (event.key === 'ArrowDown') {
+    const code = event.code;
+    if (code === 'ArrowDown' || (!code && event.key === 'ArrowDown')) {
       event.preventDefault();
       setHighlightedIndex((prev) => (prev + 1) % items.length);
-    } else if (event.key === 'ArrowUp') {
+    } else if (code === 'ArrowUp' || (!code && event.key === 'ArrowUp')) {
       event.preventDefault();
       setHighlightedIndex((prev) => (prev - 1 + items.length) % items.length);
-    } else if (event.key === 'Home') {
+    } else if (code === 'Home' || (!code && event.key === 'Home')) {
       event.preventDefault();
       setHighlightedIndex(0);
-    } else if (event.key === 'End') {
+    } else if (code === 'End' || (!code && event.key === 'End')) {
       event.preventDefault();
       setHighlightedIndex(items.length - 1);
-    } else if (event.key === 'Enter' && activeIndex >= 0) {
+    } else if (
+      (code === 'Enter' || code === 'NumpadEnter' || (!code && event.key === 'Enter')) &&
+      activeIndex >= 0
+    ) {
       event.preventDefault();
       onSelectPath(items[activeIndex].path);
     }

@@ -24,6 +24,9 @@
   <data name="Marketplace.Publishing.ActiveCycleAlreadyExists" xml:space="preserve">
     <value>An active publishing cycle already exists for this load.</value>
   </data>
+  <data name="Marketplace.Publishing.PreHoldRequired" xml:space="preserve">
+    <value>Instant-book publishing currently requires a wallet pre-hold, which will be enabled after the Finance module is activated.</value>
+  </data>
   <data name="Marketplace.Search.CoordinatePairRequired" xml:space="preserve">
     <value>Both nearLatitude and nearLongitude must be supplied together for spatial filtering.</value>
   </data>

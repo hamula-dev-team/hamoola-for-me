@@ -243,6 +243,53 @@
   .shipper-modal-panel {
     animation: shipperModalIn var(--motion-standard) var(--ease-smooth) both;
   }
+
+  [dir="rtl"] .toast-enter {
+    animation: toastSlideInFromLeft var(--motion-standard) var(--ease-smooth) both;
+  }
+
+  [dir="ltr"] .toast-enter {
+    animation: toastSlideInFromRight var(--motion-standard) var(--ease-smooth) both;
+  }
+
+  [dir="rtl"] .toast-countdown {
+    transform-origin: right center;
+  }
+
+  [dir="ltr"] .toast-countdown {
+    transform-origin: left center;
+  }
+}
+
+@keyframes toastSlideInFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toastSlideInFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toastCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 
 @keyframes shipperFadeIn {

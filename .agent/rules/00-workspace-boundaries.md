@@ -15,6 +15,8 @@ You are working inside the **Hamoola** workspace spanning two sibling Git reposi
    - `ShipperApp` (Flutter Mobile App for Shippers)
 2. **`Hamoula-Load-Lifecycle/`** (Upstream Functional, Load Lifecycle `PH01–PH09`, & `database-design/` Documentation Repository).
 
+> **Active Scope Lock (`Mobile Frozen`):** `DriverApp` and `ShipperApp` are currently **frozen at their existing baseline** and MUST NOT be modified or proposed as next development steps unless the user explicitly asks to resume mobile work. Active development focuses exclusively on **`AdminWeb`**, **`ShipperWeb`**, **`Hamoola-Backend`** (and **`PartnerWeb`** / **`MainWeb`** when explicitly prioritized).
+
 ---
 
 ## 1. Strict Project & Repo Isolation

@@ -71,7 +71,8 @@ export function useGeographyCatalog() {
   const location = useLocation();
   const navigate = useNavigate();
   const isEn = i18n.language.startsWith('en');
-  const { toasts, pushToast, dismissToast } = useToastNotifications();
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
 
   const activeTab = tabFromPathname(location.pathname);
   const [directoryScope, setDirectoryScope] = useState<DirectoryScopeKey>('admin-tree');
@@ -797,6 +798,8 @@ export function useGeographyCatalog() {
     toasts,
     pushToast,
     dismissToast,
+    pauseToast,
+    resumeToast,
     activeRows,
     filteredHierarchyRows,
     filteredSuggestions,
