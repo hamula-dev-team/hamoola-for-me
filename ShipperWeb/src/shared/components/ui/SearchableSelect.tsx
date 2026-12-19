@@ -59,7 +59,7 @@ export function SearchableSelect({
   const choose = (index: number) => {
     const option = filtered[index];
     if (!option || option.disabled) return;
-    onValueChange(option.value);
+    if (option.value !== value) onValueChange(option.value);
     close();
   };
 

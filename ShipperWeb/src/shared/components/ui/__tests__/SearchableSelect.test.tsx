@@ -59,4 +59,17 @@ describe('SearchableSelect', () => {
     fireEvent.click(input);
     expect(screen.queryByRole('listbox')).toBeNull();
   });
+
+  it('does not reset dependent fields when the current option is selected again', () => {
+    const onValueChange = vi.fn();
+    render(
+      <SearchableSelect value="1" onValueChange={onValueChange}>
+        <option value="1">الثورة</option>
+        <option value="2">المعلا</option>
+      </SearchableSelect>,
+    );
+    fireEvent.focus(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'الثورة' }));
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
 });
