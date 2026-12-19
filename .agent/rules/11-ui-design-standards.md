@@ -53,3 +53,9 @@ This rule enforces non-negotiable UI/UX standards across all 6 Hamoola Web & Mob
    - *Edit / Delete / Toggle States* (`Immutable` keys, `No Hard Delete`, protected system rows)
    - *Filtering, Tabs & Drill-down* (interactive KPIs, unsaved-edits guard, search, sorting/DnD)
    - *Edge & Feedback States* (skeletons, `<EmptyState>`, `Rule 09` sequential alert, `409` handling, `Rule 12` / mobile `SnackBar` feedback)
+
+## Selection and dialog interaction standard
+
+- For selection dropdowns, provide searchable options and a localized, field-specific empty prompt. Never use `—` as the selectable empty prompt. Preserve the selected value, optional clearing, keyboard access, and a localized no-results state. Use bounded requests for large remote catalogs.
+- Center dialog action groups in both RTL and LTR layouts, with responsive wrapping or stacking. Use labels that explain each action, especially when discarding local changes.
+- Follow the approved interaction direction and phased rollout in `DESIGN_GUIDELINES.md` section 8. Use Arabic and English localization resources for all user-facing copy.

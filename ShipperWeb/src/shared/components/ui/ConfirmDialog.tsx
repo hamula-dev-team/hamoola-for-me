@@ -9,6 +9,7 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   busy?: boolean;
+  dismissible?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -22,12 +23,13 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   busy = false,
+  dismissible = true,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   useEscapeLayer({
     active: open,
-    canDismiss: !busy,
+    canDismiss: !busy && dismissible,
     onDismiss: onCancel,
   });
   useFocusRestore(open);
@@ -56,7 +58,7 @@ export function ConfirmDialog({
       aria-labelledby="shipper-confirm-title"
       aria-describedby="shipper-confirm-desc"
       onClick={() => {
-        if (!busy) onCancel();
+        if (!busy && dismissible) onCancel();
       }}
     >
       <div
@@ -88,7 +90,7 @@ export function ConfirmDialog({
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-2.5">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             disabled={busy}

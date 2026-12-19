@@ -119,3 +119,24 @@ python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "
    * Unify mobile maps on **`maplibre_gl`** (replacing `flutter_map` during the mobile navigation phase) so Web and Mobile share one style specification.
 3. **Yemen Data Quality & Heavy-Truck Routing Intelligence:**
    * Do not rely solely on generic OSM data for freight routes; maintain a curated **PostGIS Spatial Operations Layer** in Hamoola for Yemeni ports, border crossings, weighbridges, steep mountain passes, height/weight limits, and road closures, paired later with an HGV-capable self-hosted routing engine (**Valhalla** or **GraphHopper**).
+
+## 8. Form Selection, Dialog Actions and Load References
+
+### Approved interaction direction
+
+- Selection dropdowns must support searching/filtering their options. Show a localized, field-specific prompt when no value is selected, such as `ابحث عن المديرية` / `Search districts`. Keep the selected value visible after selection. Do not use a dash as the empty option. Search must be usable by keyboard and assistive technology, with a localized no-results state and a way to clear the selection when optional.
+- Apply this behavior consistently across portals as screens are migrated. For large or remotely loaded catalogs, use bounded search and cancellation. Keep existing role and catalog restrictions intact. Use an appropriate control for binary choices or a small fixed set when the interface does not use a dropdown.
+- Center dialog action groups horizontally in both Arabic and English. Allow wrapping or stacking on narrow screens. Keep the primary action and any destructive action clearly identifiable, and preserve keyboard focus behavior.
+- Describe the actual effect of each dialog action. For local draft recovery, use `استكمال` / `Resume` for the local draft and `استخدام النسخة المحفوظة` / `Use saved version` for the server version. Explain that using the saved version discards the local changes before the user chooses it.
+- Add all user-facing copy to both Arabic and English localization resources. Follow the portal's existing tokens, icons, and RTL/LTR conventions.
+
+### Load reference presentation — pending product decision
+
+The public load number is a unique, immutable reference used by marketplace, support, and other integrations. Keep the full reference available for lookup and copying. A quieter visual hierarchy and a separately displayed shipper reference can be evaluated without changing its meaning. Account-specific numbering, reset rules, and user preferences require a separate decision before implementation.
+
+### Planned rollout
+
+1. Update the ShipperWeb recovery dialog copy and action alignment, and replace empty dropdown prompts in the load editor.
+2. Implement and verify an accessible searchable selection control in ShipperWeb, then inventory and migrate other web portals in scoped batches.
+3. Review load reference presentation with the owner. Decide whether a stable account-specific number is needed before changing data semantics.
+4. Consider personal display preferences after the default experience is validated and user preference storage is designed. No preference or numbering changes are scheduled in the first batch.

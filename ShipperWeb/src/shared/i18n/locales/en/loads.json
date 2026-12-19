@@ -66,10 +66,10 @@
   "dialogs": {
     "deleteTitle": "Delete Draft?",
     "deleteDesc": "Draft {{number}} will be permanently removed from your active drafts. Continue?",
-    "resumeLocalTitle": "Unsent Local Edits Found",
-    "resumeLocalDesc": "You have unsent edits saved on this device (last edit: {{time}}). Resume them or load the official version?",
-    "resumeLocalBtn": "Resume Local",
-    "discardLocalBtn": "Use Official",
+    "resumeLocalTitle": "You have edits not saved to the server",
+    "resumeLocalDesc": "Your last edit on this device was {{time}}. Resume your edits or use the saved version. Using the saved version deletes the edits on this device.",
+    "resumeLocalBtn": "Resume",
+    "discardLocalBtn": "Use saved version",
     "discardOnlyTitle": "Delete Local Draft?",
     "discardOnlyDesc": "This permanently removes the unsent draft saved on this device."
   },

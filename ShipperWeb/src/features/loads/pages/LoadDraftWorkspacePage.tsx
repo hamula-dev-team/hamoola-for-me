@@ -353,6 +353,7 @@ export function LoadDraftWorkspacePage() {
       <ConfirmDialog
         open={ws.pendingLocalPrompt !== null}
         tone="warning"
+        dismissible={false}
         title={t('loads:dialogs.resumeLocalTitle')}
         description={t('loads:dialogs.resumeLocalDesc', {
           time: ws.pendingLocalPrompt
