@@ -87,6 +87,14 @@ internal sealed class MarketplacePublishingCoordinator(
             .Select(c => (int?)c.CycleNumber)
             .MaxAsync(ct) ?? 0;
 
+        return await CreateAndPersistCycleAsync(command, maxCycleNumber + 1, ct);
+    }
+
+    internal async Task<Result<PublishLoadCycleResult>> CreateAndPersistCycleAsync(
+        PublishLoadCycleCommand command,
+        int cycleNumber,
+        CancellationToken ct)
+    {
         var nowUtc = timeProvider.GetUtcNow();
         DateTimeOffset? deadline = command.PricingMode == "OpenBidding"
             ? (command.BiddingDeadlineUtc ?? nowUtc.AddDays(3))
@@ -96,7 +104,7 @@ internal sealed class MarketplacePublishingCoordinator(
             command.LoadId,
             command.OwnerAccountId,
             command.PublishedByActorUserId,
-            maxCycleNumber + 1,
+            cycleNumber,
             command.PricingMode,
             command.Audience,
             command.DistributionScope,

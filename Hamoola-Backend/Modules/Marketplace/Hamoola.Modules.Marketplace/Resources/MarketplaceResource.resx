@@ -147,4 +147,19 @@
   <data name="Marketplace.Bids.InvalidTruckSpecification" xml:space="preserve">
     <value>The proposed truck, body, or trailer specification is inactive or incompatible.</value>
   </data>
+  <data name="Marketplace.Cycles.CloseBiddingOpenBiddingOnly" xml:space="preserve">
+    <value>Manual bidding close is only supported on OpenBidding publishing cycles.</value>
+  </data>
+  <data name="Marketplace.Cycles.SuspendedMustLiftHoldFirst" xml:space="preserve">
+    <value>This publishing cycle is suspended by an active hold and cannot be closed manually by the owner.</value>
+  </data>
+  <data name="Marketplace.Publishing.ActiveHoldBlocksRepublish" xml:space="preserve">
+    <value>This load cannot be republished while an operational, financial, or compliance hold is active.</value>
+  </data>
+  <data name="Marketplace.Publishing.CycleNotRepublishable" xml:space="preserve">
+    <value>The load can only be republished after its previous cycle has expired, closed manually, or been closed by administration.</value>
+  </data>
+  <data name="Marketplace.Publishing.MaxCyclesReached" xml:space="preserve">
+    <value>This load has reached the maximum number of publishing cycles allowed.</value>
+  </data>
 </root>

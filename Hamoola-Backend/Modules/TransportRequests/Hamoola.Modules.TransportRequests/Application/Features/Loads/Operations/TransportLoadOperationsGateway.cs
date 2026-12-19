@@ -110,6 +110,58 @@ internal sealed class TransportLoadOperationsGateway(
             load.DraftVersion));
     }
 
+    public async Task<Result> QuarantineAttachmentAsync(
+        Guid loadId,
+        Guid attachmentId,
+        Guid adminUserId,
+        string actorRole,
+        string reason,
+        CancellationToken ct = default)
+    {
+        var load = await db.Loads.FirstOrDefaultAsync(l => l.LoadId == loadId && !l.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        var attachment = await db.LoadAttachments.FirstOrDefaultAsync(
+            a => a.AttachmentId == attachmentId
+              && a.LoadId == loadId
+              && !a.IsDeleted
+              && a.UploadStatus == "Uploaded",
+            ct);
+        if (attachment is null)
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentNotFound", ErrorKind.NotFound));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var res = attachment.Quarantine(adminUserId, reason, nowUtc);
+        if (!res.IsSuccess)
+        {
+            return res;
+        }
+
+        if (load.LoadStatus != "Draft")
+        {
+            db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+                load.LoadId,
+                fromStatus: load.LoadStatus,
+                toStatus: load.LoadStatus,
+                changedByAccountId: null,
+                changedByActorUserId: adminUserId,
+                actorRole: actorRole,
+                reasonCode: "ATTACHMENT_QUARANTINED",
+                reasonNotes: reason.Trim(),
+                occurredAtUtc: nowUtc));
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
     private async Task<IReadOnlyList<AdminLoadOperationSourceDto>> ProjectLoadsAsync(
         IReadOnlyList<Load> loads,
         CancellationToken ct)
@@ -203,7 +255,9 @@ internal sealed class TransportLoadOperationsGateway(
                     a.FileSizeBytes,
                     a.UploadStatus,
                     a.ScanStatus,
-                    a.CreatedAtUtc)).ToList(),
+                    a.CreatedAtUtc,
+                    a.QuarantinedReason,
+                    a.ModeratedAtUtc)).ToList(),
                 StatusHistory: history.Select(h => new AdminLoadStatusHistorySourceDto(
                     h.HistoryId,
                     h.FromStatus,

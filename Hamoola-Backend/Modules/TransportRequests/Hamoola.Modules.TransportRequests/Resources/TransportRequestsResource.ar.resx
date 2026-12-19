@@ -198,4 +198,19 @@
   <data name="TransportRequests.Loads.InvalidOperationalStatus" xml:space="preserve">
     <value>الحالة التشغيلية المستهدفة غير صالحة لمزامنة الحمولة.</value>
   </data>
+  <data name="TransportRequests.Loads.AttachmentAlreadyQuarantined" xml:space="preserve">
+    <value>تم عزل هذا المرفق إدارياً بالفعل.</value>
+  </data>
+  <data name="TransportRequests.Loads.QuarantineReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب واضح لعزل المرفق.</value>
+  </data>
+  <data name="TransportRequests.Loads.NotPublishedYet" xml:space="preserve">
+    <value>الحمولة ما زالت مسودة ولم تُنشر في السوق بعد.</value>
+  </data>
+  <data name="TransportRequests.Loads.CannotRepublishWhileSuspended" xml:space="preserve">
+    <value>لا يمكن إعادة نشر حمولة معلّقة قبل رفع جميع قيود التجميد النشطة.</value>
+  </data>
+  <data name="TransportRequests.Loads.CannotRepublishInCurrentStatus" xml:space="preserve">
+    <value>لا يمكن إعادة نشر الحمولة في حالتها الحالية.</value>
+  </data>
 </root>

@@ -42,6 +42,7 @@ public static class MarketplaceModuleExtensions
         services.TryAddScoped<IAccountDisplayReader, FallbackAccountDisplayReader>();
         services.TryAddScoped<IProviderEligibilityGate, PermissiveProviderEligibilityGate>();
         services.AddScoped<ILoadPublishingCoordinator, MarketplacePublishingCoordinator>();
+        services.AddScoped<IMarketplaceCycleManagementGateway, MarketplaceCycleManagementGateway>();
         services.AddScoped<IMarketplaceSearchQuery, PostGisMarketplaceSearchQuery>();
         services.AddScoped<MarketplaceSearchService>();
         services.AddScoped<BiddingService>();

@@ -1,3 +1,5 @@
+using Hamoola.BuildingBlocks.Results;
+
 namespace Hamoola.Modules.TransportRequests.Domain.Loads;
 
 /// <summary>Child entity mapped to <c>transport_requests.load_attachments</c> (PH01-F06).</summary>
@@ -99,6 +101,29 @@ public sealed class LoadAttachment
         IsDeleted = true;
         DeletedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
+    }
+
+    public Result Quarantine(Guid adminUserId, string reason, DateTimeOffset nowUtc)
+    {
+        if (ScanStatus == "Quarantined")
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentAlreadyQuarantined", ErrorKind.Conflict));
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.Loads.QuarantineReasonRequired", ErrorKind.Validation));
+        }
+
+        ScanStatus = "Quarantined";
+        QuarantinedReason = reason.Trim();
+        ModeratedByAdminUserId = adminUserId;
+        ModeratedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+
+        return Result.Success();
     }
 
     private static string? TrimOrNull(string? v) =>

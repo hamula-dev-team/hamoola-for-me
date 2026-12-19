@@ -390,6 +390,63 @@ internal sealed class AdminMarketplaceOperationsService(
         return await GetLoadDetailsAsync(loadId, ct);
     }
 
+    public async Task<Result<AdminLoadOperationRecordDto>> QuarantineAttachmentAsync(
+        Guid loadId,
+        Guid attachmentId,
+        QuarantineAttachmentRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (!actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var res = await loadGateway.QuarantineAttachmentAsync(
+            loadId,
+            attachmentId,
+            actor.ActorUserId.Value,
+            actor.ActorRole,
+            request.Reason,
+            ct);
+        if (!res.IsSuccess)
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(res.Error!);
+        }
+
+        return await GetLoadDetailsAsync(loadId, ct);
+    }
+
+    public Task<Result<IReadOnlyList<AdminLoadReversalRequestDto>>> ListReversalRequestsAsync(
+        CancellationToken ct = default)
+    {
+        if (EnsureOperationsReaderAuthorized() is { } authErr)
+        {
+            return Task.FromResult(Result<IReadOnlyList<AdminLoadReversalRequestDto>>.Failure(authErr));
+        }
+
+        // Read-only deferred placeholder until PH04/PH05 LoadAwards & Escrow are implemented
+        return Task.FromResult(Result<IReadOnlyList<AdminLoadReversalRequestDto>>.Success([]));
+    }
+
+    public Task<Result<IReadOnlyList<AdminLoadDisputeDto>>> ListDisputesAsync(
+        CancellationToken ct = default)
+    {
+        if (EnsureOperationsReaderAuthorized() is { } authErr)
+        {
+            return Task.FromResult(Result<IReadOnlyList<AdminLoadDisputeDto>>.Failure(authErr));
+        }
+
+        // Read-only deferred placeholder until PH04/PH05 LoadAwards & Escrow are implemented
+        return Task.FromResult(Result<IReadOnlyList<AdminLoadDisputeDto>>.Success([]));
+    }
+
     private DomainError? EnsureOperationsReaderAuthorized()
     {
         if (!actor.IsAuthenticated || actor.ActorUserId is null)
@@ -619,8 +676,8 @@ internal sealed class AdminMarketplaceOperationsService(
                     a.FileSizeBytes,
                     a.UploadStatus,
                     a.ScanStatus,
-                    null,
-                    null,
+                    a.QuarantinedReason,
+                    a.ModeratedAtUtc,
                     a.CreatedAtUtc)).ToList(),
                 StatusHistory: src.StatusHistory.Select(sh => new AdminLoadStatusHistoryItemDto(
                     sh.HistoryId,

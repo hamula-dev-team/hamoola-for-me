@@ -102,6 +102,11 @@ public sealed record PublishLoadRequest(
     string? IdempotencyKey = null,
     string? RowVersion = null);
 
+/// <summary>Request payload to manually close OpenBidding on the active publishing cycle.</summary>
+public sealed record CloseLoadBiddingRequest(
+    int CycleVersion,
+    string? ReasonNotes = null);
+
 public sealed record LoadLocationDto(
     Guid LoadLocationId,
     string LocationType,

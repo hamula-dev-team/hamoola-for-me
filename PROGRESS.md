@@ -32,6 +32,11 @@
   - Added `Bid` (`marketplace.bids`) & `BidRevisionHistory` (`marketplace.bid_revision_history` `Append-Only`) entities/configs respecting vehicle rules (`IndependentDriver` requires `ProposedVehicleId`, `TransportPartner` forbids it), `uq_bids_active_pending_per_bidder`, and `BidVersion` optimistic concurrency.
   - Implemented `BiddingService` + carrier endpoints (`POST /api/v1/marketplace/cycles/{publishingCycleId}/bids`, `PATCH /api/v1/marketplace/bids/{bidId}`, `POST /api/v1/marketplace/bids/{bidId}/withdraw`, `GET /api/v1/marketplace/my-bids`) with `FleetDriver` `403` block, `Lazy Expiration`, and `Anti-Sniping`.
   - Wired `POST /api/v1/admin/operations/loads-marketplace/loads/{loadId}/bids/{bidId}/disqualify` and `Bids` + `Revisions` projections (`FinanceAdmin` revisions masked) matching `AdminWeb` `loadsMarketplace.types.ts`.
+- **`PH03` Backend Completion — Quarantine, Masked Overview, Close Bidding & Republish (Batch 4):**
+  - Added `QuarantineAttachmentAsync` on `ITransportLoadOperationsGateway` + `LoadAttachment.Quarantine` and wired `POST /api/v1/admin/operations/loads-marketplace/loads/{loadId}/attachments/{attachmentId}/quarantine` (blocks non-admin attachment download with `403` in `LoadAttachmentsService`).
+  - Wired read-only `GET /api/v1/admin/operations/loads-marketplace/reversals` and `GET /api/v1/admin/operations/loads-marketplace/disputes` returning empty lists (preventing `404` while keeping `PH04`/`PH05` out of scope).
+  - Added `IMarketplaceCycleManagementGateway` (`Hamoola.BuildingBlocks`) + `MarketplaceCycleManagementGateway` and implemented Shipper endpoints on `/api/v1/transport-requests/loads/{loadId}`: `GET /marketplace-overview` (owner-verified, strictly masks `BidRevisionHistory` leaving only `IsEdited` and `LastRevisedAtUtc`), `POST /close-bidding` (`BiddingClosed` with `CycleVersion` `409` guard + pending bid expiration + `BIDDING_CLOSED_BY_OWNER`), and `POST /republish` (explicitly allowed only from `BiddingExpired`/`BiddingClosed`/`ClosedByAdmin`, blocked on active `LoadHold`, and appends `LOAD_REPUBLISHED` to `transport_requests.load_status_history`).
+  - Added bilingual (`EN`/`AR`) resource keys across `MarketplaceResource` and `TransportRequestsResource`, plus L2 PostgreSQL rollback integration test (`CycleLifecycleAndQuarantineTests`).
 - **Workspace Customizations & Rules Cleanup:**
   - Removed duplicate `engineering-partner` copies/backups, moved project agents to `hamoola-for-me/.agent/agents/`, archived frozen Mobile customizations (`DriverApp`/`ShipperApp` remain **frozen**), emptied `mcp_config.json` (with `stitch` backup saved), updated compact global `AGENTS.md`, and enforced the **4-Tier Change-Based Testing Pyramid**.
 
@@ -52,8 +57,8 @@
 3. **Cross-Team Alignment Before Bidding (`Mustafa <-> Shehab`):** Use pluggable `IProviderEligibilityGate` in `BuildingBlocks/Identity/` (default dev implementation until Shehab's `Identity`/`TransportResources` module confirms `proposed_vehicle_id` / KYC / CR contracts).
 
 ### Immediate Ordered Next Steps (New Session)
-1. **Batch 4 (`PH03` Close/Republish + Attachment Quarantine + `ShipperWeb` & `AdminWeb`):** Implement `quarantineAttachment`, read-only `reversals`/`disputes`, shipper masked bids overview + manual `BiddingClosed` + `republish`, and `ShipperWeb` `/loads/active/:loadId` UI + `AdminWeb` live verification.
-2. **Batch 5 (`L4` Verification Gate):** Full `dotnet test`, `oxlint`, `tsc -b`, `vite build`, `Vitest`, and `Playwright E2E` + cleanup + `CHANGELOG.md` & `PROGRESS.md` update.
+1. **Batch 5 (`PH03` `ShipperWeb` Monitoring & Cycle Actions UI):** Implement `ShipperWeb` `/loads/active/:loadId` marketplace overview (masked `IsEdited` badge, active holds banner, manual `close-bidding` and `republish` actions matching `TransportRequests` endpoints) + `L1`/`L3`/`L4` verification.
+2. **Batch 6 (`PH04` Awarding / Settlement Foundation):** Design & implement awarding/escrow contracts after `PH03` full-stack closure.
 
 ### Identity Integration Contract for Shehab (`Plug-and-Play`)
 - **Interfaces to Override in DI (`Hamoola.BuildingBlocks/Identity/`):**

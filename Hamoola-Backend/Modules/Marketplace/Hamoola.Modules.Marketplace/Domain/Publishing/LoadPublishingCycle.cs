@@ -154,6 +154,48 @@ public sealed class LoadPublishingCycle
         return Result.Success();
     }
 
+    public Result CloseByOwner(
+        int expectedCycleVersion,
+        Guid actorUserId,
+        string? notes,
+        DateTimeOffset nowUtc)
+    {
+        if (CycleVersion != expectedCycleVersion)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (PricingMode != "OpenBidding")
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.CloseBiddingOpenBiddingOnly", ErrorKind.Unprocessable));
+        }
+
+        if (CycleStatus == "Suspended")
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.SuspendedMustLiftHoldFirst", ErrorKind.Conflict));
+        }
+
+        if (CycleStatus != "Published")
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.NotActive", ErrorKind.Conflict));
+        }
+
+        CycleStatus = "BiddingClosed";
+        ClosedAtUtc = nowUtc;
+        ClosedByActorUserId = actorUserId;
+        ClosedByActorRole = "ShipperOwner";
+        CloseReasonCode = "CLOSED_BY_OWNER";
+        CloseNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+
+        return Result.Success();
+    }
+
     public bool TryExtendDeadlineAntiSniping(
         int thresholdMinutes,
         int extendMinutes,

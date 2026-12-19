@@ -147,4 +147,19 @@
   <data name="Marketplace.Bids.InvalidTruckSpecification" xml:space="preserve">
     <value>مواصفة الشاحنة أو الهيكل أو المقطورة المقترحة غير مفعلة أو غير متوافقة.</value>
   </data>
+  <data name="Marketplace.Cycles.CloseBiddingOpenBiddingOnly" xml:space="preserve">
+    <value>الإغلاق اليدوي للمزايدة متاح فقط لدورات النشر بنمط المزايدة المفتوحة.</value>
+  </data>
+  <data name="Marketplace.Cycles.SuspendedMustLiftHoldFirst" xml:space="preserve">
+    <value>دورة النشر معلقة بتجميد نشط ولا يمكن إغلاقها يدوياً من الشاحن قبل رفع التجميد.</value>
+  </data>
+  <data name="Marketplace.Publishing.ActiveHoldBlocksRepublish" xml:space="preserve">
+    <value>لا يمكن إعادة نشر الحمولة ما دام هناك تجميد تشغيلي أو مالي أو تنظيمي نشط عليها.</value>
+  </data>
+  <data name="Marketplace.Publishing.CycleNotRepublishable" xml:space="preserve">
+    <value>لا يُسمح بإعادة النشر إلا بعد انتهاء مهلة الدورة السابقة أو إغلاقها يدوياً أو إدارياً.</value>
+  </data>
+  <data name="Marketplace.Publishing.MaxCyclesReached" xml:space="preserve">
+    <value>بلغت هذه الحمولة الحد الأقصى المسموح به لعدد دورات النشر.</value>
+  </data>
 </root>

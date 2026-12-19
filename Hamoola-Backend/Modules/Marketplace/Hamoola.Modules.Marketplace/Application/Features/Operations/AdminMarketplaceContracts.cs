@@ -19,6 +19,15 @@ public sealed record DisqualifyBidRequest(
     int ConcurrencyVersion,
     string Reason);
 
+public sealed record QuarantineAttachmentRequest(
+    string Reason);
+
+public sealed record AdminLoadReversalRequestDto(
+    Guid ReversalRequestId);
+
+public sealed record AdminLoadDisputeDto(
+    Guid DisputeId);
+
 public sealed record AdminBidRevisionSummaryDto(
     Guid RevisionId,
     int RevisionNumber,

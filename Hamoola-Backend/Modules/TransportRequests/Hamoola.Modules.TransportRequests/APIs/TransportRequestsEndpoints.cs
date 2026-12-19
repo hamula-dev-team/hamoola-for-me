@@ -1,5 +1,6 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
+using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
@@ -152,6 +153,52 @@ internal static class TransportRequestsEndpoints
             .WithName("PublishLoad")
             .WithSummary("Publishes a verified Draft load into an immutable Marketplace snapshot and queues CustomLocationSuggestedV1 Outbox events.")
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/{loadId:guid}/marketplace-overview", async (
+            Guid loadId,
+            PublishLoadService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetMarketplaceOverviewAsync(loadId, ct), http, loc, shared))
+            .WithName("GetLoadMarketplaceOverview")
+            .WithSummary("Retrieves owner-only marketplace cycle status, active holds, and bids with BidRevisionHistory strictly masked.")
+            .Produces<ApiResponse<OwnerMarketplaceOverviewDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<OwnerMarketplaceOverviewDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<OwnerMarketplaceOverviewDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<OwnerMarketplaceOverviewDto>>(StatusCodes.Status409Conflict);
+
+        group.MapPost("/{loadId:guid}/close-bidding", async (
+            Guid loadId,
+            CloseLoadBiddingRequest request,
+            PublishLoadService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.CloseBiddingAsync(loadId, request, ct), http, loc, shared))
+            .WithName("CloseLoadBidding")
+            .WithSummary("Manually closes OpenBidding on the active publishing cycle (BiddingClosed) with CycleVersion concurrency protection.")
+            .Produces<ApiResponse<OwnerCycleStatusResult>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<OwnerCycleStatusResult>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<OwnerCycleStatusResult>>(StatusCodes.Status409Conflict);
+
+        group.MapPost("/{loadId:guid}/republish", async (
+            Guid loadId,
+            PublishLoadRequest request,
+            PublishLoadService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.RepublishAsync(loadId, request, ct), http, loc, shared))
+            .WithName("RepublishLoad")
+            .WithSummary("Explicitly republishes a load into a new publishing cycle after BiddingExpired, BiddingClosed, or ClosedByAdmin when no active holds exist.")
+            .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status422UnprocessableEntity);
 

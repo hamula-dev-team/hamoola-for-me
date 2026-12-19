@@ -111,6 +111,51 @@ internal static class AdminMarketplaceOperationsEndpoints
             .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status409Conflict);
 
+        group.MapPost("/loads/{loadId:guid}/attachments/{attachmentId:guid}/quarantine", async (
+            Guid loadId,
+            Guid attachmentId,
+            QuarantineAttachmentRequest request,
+            AdminMarketplaceOperationsService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.QuarantineAttachmentAsync(loadId, attachmentId, request, ct),
+                http, loc, shared))
+            .WithName("AdminQuarantineLoadAttachment")
+            .WithSummary("Quarantines a violating attachment (Admin/SuperAdmin only) and blocks non-admin content access with 403.")
+            .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status409Conflict);
+
+        group.MapGet("/reversals", async (
+            AdminMarketplaceOperationsService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListReversalRequestsAsync(ct), http, loc, shared))
+            .WithName("AdminListReversalRequests")
+            .WithSummary("Read-only post-award reversal requests placeholder until PH04/PH05 Awarding & Escrow activation.")
+            .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status403Forbidden);
+
+        group.MapGet("/disputes", async (
+            AdminMarketplaceOperationsService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListDisputesAsync(ct), http, loc, shared))
+            .WithName("AdminListDisputes")
+            .WithSummary("Read-only disputes placeholder until PH04/PH05 Awarding & Escrow activation.")
+            .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status403Forbidden);
+
         return endpoints;
     }
 }

@@ -18,6 +18,14 @@ public interface ITransportLoadOperationsGateway
     Task<Result<AdminLoadStatusSyncResult>> SyncLoadStatusAsync(
         AdminLoadStatusSyncCommand command,
         CancellationToken ct = default);
+
+    Task<Result> QuarantineAttachmentAsync(
+        Guid loadId,
+        Guid attachmentId,
+        Guid adminUserId,
+        string actorRole,
+        string reason,
+        CancellationToken ct = default);
 }
 
 public sealed record AdminLoadOperationSourceDto(
@@ -63,7 +71,9 @@ public sealed record AdminLoadAttachmentSourceDto(
     long FileSizeBytes,
     string UploadStatus,
     string ScanStatus,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string? QuarantinedReason = null,
+    DateTimeOffset? ModeratedAtUtc = null);
 
 public sealed record AdminLoadStatusHistorySourceDto(
     Guid HistoryId,

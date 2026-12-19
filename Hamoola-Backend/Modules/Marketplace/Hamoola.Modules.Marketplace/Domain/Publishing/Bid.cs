@@ -273,6 +273,15 @@ public sealed class Bid
         return Result.Success();
     }
 
+    public void MarkExpiredOrClosed(DateTimeOffset nowUtc)
+    {
+        if (BidStatus != "Pending") return;
+        BidStatus = "ExpiredOrClosed";
+        DecidedAtUtc = nowUtc;
+        BidVersion++;
+        UpdatedAtUtc = nowUtc;
+    }
+
     private string BuildSnapshotJson() => JsonSerializer.Serialize(new
     {
         bidVersion = BidVersion,

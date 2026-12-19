@@ -198,4 +198,19 @@
   <data name="TransportRequests.Loads.InvalidOperationalStatus" xml:space="preserve">
     <value>Invalid operational target status specified for load synchronization.</value>
   </data>
+  <data name="TransportRequests.Loads.AttachmentAlreadyQuarantined" xml:space="preserve">
+    <value>This attachment has already been quarantined.</value>
+  </data>
+  <data name="TransportRequests.Loads.QuarantineReasonRequired" xml:space="preserve">
+    <value>A quarantine reason is required to quarantine an attachment.</value>
+  </data>
+  <data name="TransportRequests.Loads.NotPublishedYet" xml:space="preserve">
+    <value>This load is still a Draft and has not been published to the marketplace yet.</value>
+  </data>
+  <data name="TransportRequests.Loads.CannotRepublishWhileSuspended" xml:space="preserve">
+    <value>A suspended load cannot be republished until all active holds are lifted.</value>
+  </data>
+  <data name="TransportRequests.Loads.CannotRepublishInCurrentStatus" xml:space="preserve">
+    <value>This load cannot be republished in its current status.</value>
+  </data>
 </root>
