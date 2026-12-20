@@ -156,7 +156,7 @@ Cargo packaging, document types and measurement units use centered dialogs. Geog
 
 ## 10. PartnerWeb Marketplace Search & Map
 
-> **Status: UX direction accepted; API semantics and implementation remain pending.** This records the accepted search and map direction only. It does not authorize PH02/PH04 lifecycle changes or implement a new PH03 search contract.
+> **Status: UX direction accepted; API semantics and implementation remain pending.** This records the accepted search, map, and media presentation direction only. It does not authorize PH02/PH04 lifecycle changes or implement a new PH03 search contract.
 
 ### Scope and confirmed constraints
 
@@ -184,6 +184,15 @@ Cargo packaging, document types and measurement units use centered dialogs. Geog
 - The search response now contains the authenticated partner's latest bid status and current bidding deadline. The dedicated load-details page uses a role-checked public detail projection. Exact operational details remain available only through the existing PH02 entitlement boundary after Awarded and 100% escrow.
 - Fixed-price cards show the localized read-only notice confirmed above. Add an instant-book action only when its approved PH03/PH04/PH05 path is implemented and available to the partner.
 - Do not display fleet-fit scores, vehicle availability, or live vehicle positions in the market until PartnerWeb has an approved transport-resources read contract. Keep actual partner vehicle/driver assignment in PH06.
+
+### Cargo photos and supporting documents
+
+- Show one small cover thumbnail from the current publishing cycle's clean `CargoPhoto` attachments on a marketplace result card. Keep the route, pickup window, cargo summary, and offer context visually dominant. Show a photo count only when more than one market-visible photo exists; do not place a document count or document metadata on the card.
+- Show the cycle's clean cargo photos in an accessible gallery on the dedicated load-details page. Use responsive image renditions, lazy loading, a stable cargo-category placeholder when no photo is available, and an explicit close/return path. Do not autoplay a carousel or use uploaded media as a card background.
+- Keep `SupportingDocument` files, names, types, counts, and previews out of PartnerWeb market search and pre-escrow details. Apply the existing award and 100% escrow entitlement before the winning partner can access them; any later driver access remains governed by its approved assignment and receipt rules.
+- Return only an authorized image rendition for market display. Never expose storage bucket/object keys, permanent public object URLs, original file bytes, or private document metadata in marketplace DTOs. Downloads must re-check current authorization when the lifecycle requires immediate revocation.
+- Preserve Hamoola's Cairo typography, teal role accent, semantic surfaces, crisp card borders, and purposeful 150–280ms motion. Respect reduced-motion settings and keep the card usable when a photo is missing, loading, or quarantined.
+- **Implementation gate:** the current upload path records files as `Clean` after signature validation and uses local development storage. Signature validation is not malware scanning, and no public image rendition should be enabled until the upload safety and production storage path are reconciled with the approved attachment lifecycle.
 
 ### API and privacy decisions still open
 
