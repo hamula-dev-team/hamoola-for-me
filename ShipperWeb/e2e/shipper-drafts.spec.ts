@@ -86,7 +86,8 @@ test.describe('ShipperWeb Phase 1 Drafts & Geographic Locations', () => {
     // Switch to Individual profile: multi-stop add & CBM/reference & 3 truck dropdowns disappear; single truck preset select appears
     const sidebar = page.getByTestId('desktop-sidebar');
     await sidebar.hover({ position: { x: 36, y: 120 } });
-    await page.locator('#shipper-profile-switcher').selectOption('Individual');
+    await page.locator('#shipper-profile-switcher').click();
+    await page.getByRole('option', { name: 'شاحن عادي' }).click();
     await page.mouse.move(720, 450);
     await expect(page.getByText('نوع الشاحنة المطلوبة')).toBeVisible();
     await expect(page.getByText('تعبئة سريعة من قالب جاهز (اختياري)')).toHaveCount(0);
@@ -142,10 +143,12 @@ test.describe('ShipperWeb Phase 1 Drafts & Geographic Locations', () => {
     // Enter Cargo + Shipper Ref -> triggers debounced local IndexedDB auto-save
     const main = page.locator('main');
     await main.getByRole('tab', { name: /البضاعة والوزن/ }).click();
-    await expect(main.locator('select').first()).toBeVisible();
-    await main.locator('select').first().selectOption({ index: 1 });
+    const cargoCategory = main.getByRole('combobox', { name: 'فئة البضاعة' });
+    await expect(cargoCategory).toBeVisible();
+    await cargoCategory.click();
+    await page.getByRole('option').nth(1).click();
     await main.locator('input[type="number"]').first().fill('14500');
-    await main.locator('input[type="text"]').nth(1).fill('E2E-SHP-01');
+    await main.getByLabel('المرجع الداخلي').fill('E2E-SHP-01');
 
     // Wait for 800ms debounced IndexedDB auto-save tag
     await expect(main).toContainText('محفوظ محلياً');
@@ -164,10 +167,12 @@ test.describe('ShipperWeb Phase 1 Drafts & Geographic Locations', () => {
 
     // Verify official draft appears in /loads/drafts table with aligned filter & sort bar on same row
     await page.goto('/loads/drafts', { waitUntil: 'domcontentloaded' });
-    await expect(main).toContainText('E2E-SHP-01');
-    const sortSelect = main.getByLabel('الأحدث تعديلاً');
+    const sortSelect = main.getByLabel('ترتيب المسودات');
     const searchBox = main.getByPlaceholder('ابحث برقم المسودة أو المرجع أو المنطقة...');
     await expect(sortSelect).toBeVisible();
+    await searchBox.fill('E2E-SHP-01');
+    await expect(main).toContainText('HML-26-');
+    await searchBox.fill('');
     const [sortRect, searchRect] = await Promise.all([
       sortSelect.boundingBox(),
       searchBox.boundingBox(),
@@ -224,9 +229,14 @@ test.describe('ShipperWeb Phase 1 Drafts & Geographic Locations', () => {
 
     // Cargo & Shipper Ref
     await main.getByRole('tab', { name: /البضاعة والوزن/ }).click();
-    await main.locator('select').first().selectOption({ index: 1 });
+    const cargoCategory = main.getByRole('combobox', { name: 'فئة البضاعة' });
+    await cargoCategory.click();
+    await page.getByRole('option').nth(1).click();
     await main.locator('input[type="number"]').first().fill('18500');
-    await main.locator('input[type="text"]').nth(1).fill('E2E-SHP-02');
+    await main.getByLabel('المرجع الداخلي').fill('E2E-SHP-02');
+    await main.getByRole('button', { name: 'إضافة صنف' }).click();
+    await main.getByLabel('وصف الصنف').fill('حمولة اختبارية للنشر');
+    await main.getByLabel('الكمية').fill('12');
 
     // Schedule & Pricing -> check readiness -> Publish Load
     await main.getByRole('tab', { name: /المواعيد والتسعير/ }).click();
@@ -316,9 +326,11 @@ test.describe('ShipperWeb Phase 1 Drafts & Geographic Locations', () => {
 
     // Arabic Ctrl+S in Edit Mode saves Draft cleanly without publishing, then cleans up
     await main.getByRole('tab', { name: /البضاعة والوزن/ }).click();
-    await main.locator('select').first().selectOption({ index: 1 });
+    const cargoCategory = main.getByRole('combobox', { name: 'فئة البضاعة' });
+    await cargoCategory.click();
+    await page.getByRole('option').nth(1).click();
     await main.locator('input[type="number"]').first().fill('9000');
-    await main.locator('input[type="text"]').nth(1).fill('E2E-SHP-KS');
+    await main.getByLabel('المرجع الداخلي').fill('E2E-SHP-KS');
     await page.evaluate(() => {
       window.dispatchEvent(
         new KeyboardEvent('keydown', {
