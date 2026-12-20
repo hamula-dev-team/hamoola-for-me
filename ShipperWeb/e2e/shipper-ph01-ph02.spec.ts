@@ -94,6 +94,10 @@ test.describe('ShipperWeb PH01-PH02 Verification Suite (Non-Destructive)', () =>
     await main.getByRole('button', { name: /إضافة صنف/ }).click();
     await main.locator('[data-validation-field="items"] input[type="text"]').first().fill('أثاث منزلي E2E');
 
+    // Attachments now live in their dedicated fifth editor step.
+    await main.getByRole('tab', { name: /الصور والوثائق/ }).click();
+    await expect(main.getByText('تُحفظ الصور مع الحمولة', { exact: false })).toBeVisible();
+
     // Upload PNG Cargo Photo from /loads/new -> auto-saves draft AND MUST stay in Edit Mode!
     await page.locator('input[name="cargoPhotoFile"]').setInputFiles({
       name: 'e2e-cargo.png',
@@ -113,6 +117,7 @@ test.describe('ShipperWeb PH01-PH02 Verification Suite (Non-Destructive)', () =>
     await expect(main).toContainText('e2e-waybill.pdf');
 
     // 5. Immediately edit weight & click Save Official -> MUST succeed with ZERO 409 Conflict!
+    await main.getByRole('tab', { name: /البضاعة والوزن/ }).click();
     await main.locator('input[name="estimatedTotalWeightKg"]').fill('2750');
     await main.getByRole('button', { name: 'حفظ المسودة' }).click();
     await expect(main).toContainText(/مسودة v[3-9]/);
@@ -120,9 +125,10 @@ test.describe('ShipperWeb PH01-PH02 Verification Suite (Non-Destructive)', () =>
     // 6. Reload page -> opens Read-Only View Mode with items + both attachments persisted
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(main).toContainText('وضع القراءة');
-    await main.getByRole('tab', { name: /البضاعة والوزن/ }).click();
+    await main.getByRole('tab', { name: /الصور والوثائق/ }).click();
     await expect(main).toContainText('e2e-cargo.png');
     await expect(main).toContainText('e2e-waybill.pdf');
+    await main.getByRole('tab', { name: /البضاعة والوزن/ }).click();
     await expect(main.locator('input[value="أثاث منزلي E2E"]')).toBeVisible();
 
     // 7. Mobile 390px Dark/EN overflow check on existing persisted draft via live UI pills

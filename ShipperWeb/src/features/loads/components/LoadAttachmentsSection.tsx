@@ -101,7 +101,12 @@ export function LoadAttachmentsSection({
   };
 
   return (
-    <div className="mt-5 space-y-5 border-t border-line-subtle pt-5">
+    <div className="space-y-5">
+      <div className="flex items-start gap-2 rounded-[12px] border border-info-border bg-info-soft p-3 text-[12.5px] font-semibold text-info-strong">
+        <AppIcon name="shieldCheck" size="sm" className="mt-0.5 shrink-0" />
+        <span>{t('editor.attachments.photosPrivacyNotice')}</span>
+      </div>
+
       {/* Cargo Photos */}
       <div data-validation-field="cargoPhotos">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">

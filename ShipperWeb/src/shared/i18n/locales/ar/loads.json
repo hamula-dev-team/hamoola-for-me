@@ -95,7 +95,8 @@
       "locations": "المسار والمواقع",
       "cargo": "البضاعة والوزن",
       "vehicle": "الشاحنة والمناولة",
-      "pricing": "المواعيد والتسعير"
+        "pricing": "المواعيد والتسعير",
+        "attachments": "الصور والوثائق"
     },
     "locations": {
       "addStop": "إضافة محطة",
@@ -173,7 +174,10 @@
       "isStackable": "قابل للتكديس فوقه"
     },
     "attachments": {
-      "photosTitle": "صور الحمولة (ظاهرة في السوق)",
+        "stepTitle": "مرفقات الحمولة",
+        "stepDescription": "أضف صوراً ووثائق تساعد في توضيح الحمولة وإدارتها.",
+        "photosTitle": "صور الحمولة",
+        "photosPrivacyNotice": "تُحفظ الصور مع الحمولة، لكنها لا تظهر للناقلين في السوق حالياً.",
       "photoRequiredBadge": "مطلوبة لهذه الفئة",
       "addPhotoBtn": "إضافة صورة",
       "uploadingBtn": "جارٍ الرفع...",

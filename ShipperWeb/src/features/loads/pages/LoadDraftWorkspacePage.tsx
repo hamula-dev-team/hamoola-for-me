@@ -9,6 +9,7 @@ import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useSaveShortcut } from '../../../shared/keyboard/usePortalShortcuts.ts';
 import { CargoWeightStep } from '../components/CargoWeightStep.tsx';
+import { LoadAttachmentsSection } from '../components/LoadAttachmentsSection.tsx';
 import { DraftStopEditorCard } from '../components/DraftStopEditorCard.tsx';
 import { SchedulePricingStep } from '../components/SchedulePricingStep.tsx';
 import { VehicleHandlingStep } from '../components/VehicleHandlingStep.tsx';
@@ -16,12 +17,13 @@ import { useLoadDraftWorkspace } from '../hooks/useLoadDraftWorkspace.ts';
 import { formatCompactDateTime } from '../utils/draftFormatting.ts';
 import { createDefaultStop } from '../utils/draftMappers.ts';
 
-type EditorStepKey = 'locations' | 'cargo' | 'vehicle' | 'pricing';
+type EditorStepKey = 'locations' | 'cargo' | 'vehicle' | 'pricing' | 'attachments';
 const STEP_KEYS: readonly EditorStepKey[] = [
   'locations',
   'cargo',
   'vehicle',
   'pricing',
+  'attachments',
 ];
 
 export function LoadDraftWorkspacePage() {
@@ -300,15 +302,6 @@ export function LoadDraftWorkspacePage() {
             weightUnits={ws.weightUnits}
             packagingUnits={ws.packagingUnits}
             maxItemsLimit={ws.maxItemsLimit}
-            attachments={ws.attachments}
-            documentTypes={ws.documentTypes}
-            uploadingAttachment={ws.uploadingAttachment}
-            cargoPhotoRequired={ws.selectedCategoryPhotoRequired}
-            attachmentLimits={ws.attachmentLimits}
-            onUploadAttachment={ws.handleUploadAttachment}
-            onUpdateAttachmentCustomName={ws.handleUpdateAttachmentCustomName}
-            onDeleteAttachment={ws.handleDeleteAttachment}
-            onPreviewAttachment={ws.handlePreviewAttachment}
             onUpdatePayload={ws.updatePayload}
           />
         )}
@@ -346,6 +339,33 @@ export function LoadDraftWorkspacePage() {
             onChangeAudience={ws.setAudience}
             onUpdatePayload={ws.updatePayload}
           />
+        )}
+
+        {/* STEP 5: Cargo Photos & Documents */}
+        {ws.activeStep === 4 && (
+          <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5 sm:p-6">
+            <div className="mb-5 border-b border-line-subtle pb-4">
+              <h2 className="text-[18px] font-extrabold text-ink">
+                {t('loads:editor.attachments.stepTitle')}
+              </h2>
+              <p className="mt-1 text-[13px] text-ink-muted">
+                {t('loads:editor.attachments.stepDescription')}
+              </p>
+            </div>
+            <LoadAttachmentsSection
+              attachments={ws.attachments}
+              documentTypes={ws.documentTypes}
+              lang={lang}
+              isEditing={ws.isEditing}
+              uploading={ws.uploadingAttachment}
+              cargoPhotoRequired={ws.selectedCategoryPhotoRequired}
+              limits={ws.attachmentLimits}
+              onUpload={ws.handleUploadAttachment}
+              onUpdateCustomDocName={ws.handleUpdateAttachmentCustomName}
+              onDelete={ws.handleDeleteAttachment}
+              onPreview={ws.handlePreviewAttachment}
+            />
+          </section>
         )}
         </div>
       </div>

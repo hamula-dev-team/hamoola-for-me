@@ -4,12 +4,9 @@ import { useTranslation } from 'react-i18next';
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
 import type {
   CargoCategoryItem,
-  DocumentTypeItem,
-  LoadAttachmentDto,
   MeasurementUnitItem,
   PackagingUnitItem,
 } from '../types/loads.types.ts';
-import { LoadAttachmentsSection } from './LoadAttachmentsSection.tsx';
 import { LoadItemsEditor } from './LoadItemsEditor.tsx';
 
 export interface CargoWeightStepProps {
@@ -21,28 +18,6 @@ export interface CargoWeightStepProps {
   weightUnits: MeasurementUnitItem[];
   packagingUnits: PackagingUnitItem[];
   maxItemsLimit: number;
-  attachments: LoadAttachmentDto[];
-  documentTypes: DocumentTypeItem[];
-  uploadingAttachment: boolean;
-  cargoPhotoRequired: boolean;
-  attachmentLimits: {
-    maxPhotos: number;
-    maxDocs: number;
-    maxPhotoSizeMb: number;
-    maxDocSizeMb: number;
-  };
-  onUploadAttachment: (
-    category: 'CargoPhoto' | 'SupportingDocument',
-    file: File,
-    documentTypeId?: string | null,
-    customDocumentTypeName?: string | null,
-  ) => Promise<void>;
-  onUpdateAttachmentCustomName: (
-    attachmentId: string,
-    customDocumentTypeName: string,
-  ) => Promise<void>;
-  onDeleteAttachment: (attachmentId: string) => Promise<void>;
-  onPreviewAttachment: (attachment: LoadAttachmentDto) => Promise<void>;
   onUpdatePayload: (updater: (prev: LocalDraftPayload) => LocalDraftPayload) => void;
 }
 
@@ -55,15 +30,6 @@ export function CargoWeightStep({
   weightUnits,
   packagingUnits,
   maxItemsLimit,
-  attachments,
-  documentTypes,
-  uploadingAttachment,
-  cargoPhotoRequired,
-  attachmentLimits,
-  onUploadAttachment,
-  onUpdateAttachmentCustomName,
-  onDeleteAttachment,
-  onPreviewAttachment,
   onUpdatePayload,
 }: CargoWeightStepProps) {
   const { t } = useTranslation('loads');
@@ -340,19 +306,6 @@ export function CargoWeightStep({
         }
       />
 
-      <LoadAttachmentsSection
-        attachments={attachments}
-        documentTypes={documentTypes}
-        lang={lang}
-        isEditing={isEditing}
-        uploading={uploadingAttachment}
-        cargoPhotoRequired={cargoPhotoRequired}
-        limits={attachmentLimits}
-        onUpload={onUploadAttachment}
-        onUpdateCustomDocName={onUpdateAttachmentCustomName}
-        onDelete={onDeleteAttachment}
-        onPreview={onPreviewAttachment}
-      />
     </section>
   );
 }

@@ -259,7 +259,7 @@ export function validateDraftForPublish(
     return {
       field: 'cargoPhotos',
       messageKey: 'loads:editor.validation.cargoPhotoRequired',
-      stepIndex: 1,
+      stepIndex: 4,
     };
   }
 

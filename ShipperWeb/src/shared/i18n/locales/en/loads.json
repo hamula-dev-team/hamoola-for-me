@@ -95,7 +95,8 @@
       "locations": "Route & Stops",
       "cargo": "Cargo & Weight",
       "vehicle": "Truck & Handling",
-      "pricing": "Schedule & Pricing"
+        "pricing": "Schedule & Pricing",
+        "attachments": "Photos & Documents"
     },
     "locations": {
       "addStop": "Add Stop",
@@ -173,7 +174,10 @@
       "isStackable": "Stackable"
     },
     "attachments": {
-      "photosTitle": "Cargo Photos (Visible in Marketplace)",
+        "stepTitle": "Load Attachments",
+        "stepDescription": "Add photos and documents to help describe and manage this load.",
+        "photosTitle": "Cargo Photos",
+        "photosPrivacyNotice": "Photos are saved with the load and are not currently shown to carriers in the marketplace.",
       "photoRequiredBadge": "Required for Category",
       "addPhotoBtn": "Add Photo",
       "uploadingBtn": "Uploading...",
