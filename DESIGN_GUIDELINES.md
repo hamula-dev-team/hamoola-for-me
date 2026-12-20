@@ -153,3 +153,58 @@ Apply this standard across the web portals and mobile apps wherever the role sup
 The first AdminWeb rollout covers country and cargo-category forms. Both use centered dialogs, with responsive fields and localized option labels. Other forms remain scheduled for individual review.
 
 Cargo packaging, document types and measurement units use centered dialogs. Geographic creation and editing for cities, districts and logistics hubs use a dedicated responsive workspace with an interactive map, catalog fields and unsaved-change protection. The workspace retains AdminWeb's Cairo typography and existing design tokens. Country editing shows a read-only boundary map when stored geometry is available. When a country is selected during creation, show an attributed GeoBoundaries preview marked as unapproved. After the country is saved, fetch the boundary again through the registered server-side source and place it in Maps & Boundaries for review. Only explicit approval may activate it. If the source or coverage is unavailable, retain the country and explain the next step. A small map preview alone does not require a dedicated page.
+
+## 10. PartnerWeb Marketplace Search & Map
+
+> **Status: UX direction accepted; API semantics and implementation remain pending.** This records the accepted search and map direction only. It does not authorize PH02/PH04 lifecycle changes or implement a new PH03 search contract.
+
+### Scope and confirmed constraints
+
+- This experience is for a `TransportPartner` discovering inbound shipper loads in PartnerWeb. DriverApp, ShipperWeb, fleet management, identity/permissions, and load lifecycle changes are outside this design scope.
+- Preserve the backend's actor, audience, distribution-phase, publication, and deadline checks. The UI must not decide bid eligibility on its own.
+- Before the load is `Awarded` and 100% escrow is confirmed, show only approved catalog-based geography and safe market fields. Keep exact coordinates, detailed addresses, contact details, and free-text location/item descriptions out of the market response and map. The market continues to use the existing safe public projection.
+- Remove manual latitude/longitude from the carrier search. The previously approved `radiusCityId` direction resolves proximity from a known city in the backend; arbitrary client coordinates must not be used for radius search.
+- Until PH04's booking route exists, fixed-price loads remain discoverable and read-only. Show a clear localized notice that booking is unavailable in this phase. Do not add a booking action or implement PH04 as part of this redesign.
+- A selected pickup period matches a load when it overlaps the load's pickup window, interpreted in the pickup location's time zone. The current search API has no date filter; its contract must be extended before the UI exposes this filter.
+
+### Accepted search and result experience
+
+- Use one prominent, catalog-backed search field. While the user types, show grouped suggestions for public load number, approved locations, truck types, and cargo categories. Selecting a location must let the user mark it as origin, destination, or either end of the route. Show each location's kind and administrative context so same-name places remain distinguishable.
+- Treat the typed text as a way to find structured suggestions, not as permission to search shipper-written descriptions or addresses. Do not call a public geocoder for autocomplete and do not ask the user to enter coordinates.
+- Put the complete supported filter set behind a clearly named `Filters` control with an active-filter count. Organize route locations, equipment/cargo, pricing/currency, and proximity into clear groups. Show applied choices as removable chips and provide a clear-all action. Search must be executed by the server so result counts and pagination describe the full match set, not just the loaded page.
+- Preserve the search phrase, structured selections, and filters in the URL when opening a load and returning to results. Retain Arabic/English localization, Cairo typography, theme tokens, keyboard access, and RTL/LTR behavior.
+- Provide a list/map switch. Keep the list as the initial view because carriers compare load specifications and bidding context there. On wider screens, map mode may show the list and map together when each remains readable; on narrow screens, use a map view with an obvious return to list.
+- The map and list must represent the same server result page. Show only approved public city or logistics-hub centers, cluster overlapping results, and state that the map covers the displayed page. Do not draw precise shipper-site markers or imply a road route, distance, or ETA. Defer “search this map area” until its bounded query, pagination, cost, and privacy semantics are designed.
+- Use MapLibre as a map renderer only after the map-tile provider and its terms, availability, attribution, caching, and switching mechanism are chosen. OpenStreetMap data and OSM's community tile service are separate; the public tile service is best-effort and has usage requirements. Do not use the public Nominatim endpoint for client-side autocomplete.
+
+### Existing market behavior and map gaps
+
+- A result card should prioritize the route and pickup window, then weight/volume, cargo category, truck type, and pricing. These latter catalog/scalar values already exist in the summary response, although cargo and truck type are currently missing from the card.
+- Label an `OpenBidding` amount as an optional indicative budget, not a fixed freight price. Keep “submit offer” available only for `OpenBidding` and rely on the server for final state validation.
+- The search response now contains the authenticated partner's latest bid status and current bidding deadline. The dedicated load-details page uses a role-checked public detail projection. Exact operational details remain available only through the existing PH02 entitlement boundary after Awarded and 100% escrow.
+- Fixed-price cards show the localized read-only notice confirmed above. Add an instant-book action only when its approved PH03/PH04/PH05 path is implemented and available to the partner.
+- Do not display fleet-fit scores, vehicle availability, or live vehicle positions in the market until PartnerWeb has an approved transport-resources read contract. Keep actual partner vehicle/driver assignment in PH06.
+
+### API and privacy decisions still open
+
+- Replace `nearLatitude`/`nearLongitude` with a server-resolved `radiusCityId` and bounded, server-owned radius choices. Assess exact result-count exposure for proximity searches to reduce location inference.
+- Define exact backend semantics for the one-field search: public load number matching, selected cargo matching, multi-selection behavior, and whether a selected place matches an origin, destination, or either. Selected suggestions must map to supported catalog identifiers; never implement this as filtering the current result page in the browser.
+- The current endpoint supports region/city/district/hub, truck type, pricing mode, currency, and coordinate-based origin radius. It does not yet support catalog-based `radiusCityId`, cargo-category search/filtering, public-number search, or an “either route end” place filter. These are API/query changes, not UI-only adjustments.
+- Keep pickup-date search out of the UI until the pickup site's canonical time zone is resolved and DST/day-boundary behavior is part of the contract. Do not substitute browser time or a fixed UTC offset.
+- Agree the server-owned radius choices and assess the result-count disclosure from proximity searches. The city-center reference is a public catalog point; the load's exact origin point remains internal to search and must not be returned.
+- The current public route-stop response has safe display labels but no catalog IDs for intermediate stops. A future map of every route stop needs a safe reference contract; until then, use endpoint city/hub markers and keep intermediate stops textual.
+- No instant-book endpoint is currently exposed by Marketplace. Fixed-price loads remain discoverable and read-only in this stage.
+
+### Suggested delivery slices (each ends with its own commit)
+
+1. **Search contract:** define structured suggestion and filter semantics, city-centered proximity, and exact server pagination; test role/audience/privacy behavior. Do not add a date filter until its time-zone source is approved.
+2. **PartnerWeb search:** build the single catalog-backed input, grouped suggestions and route scope, advanced filter panel, chips, URL preservation, and localized loading/empty/error states. Remove the manual coordinate inputs only when the replacement contract is ready.
+3. **Map mode:** add MapLibre under the dependency gate, choose/configure an OSM-derived tile provider with visible attribution and a supported switching path, and synchronize only the safe displayed result page. Keep viewport search and truck routing deferred.
+4. **Acceptance:** verify Arabic/English, keyboard and narrow/wide layouts, URL/back behavior, pagination truthfulness, audience isolation, and safe approximate markers. Commit this slice after its checks pass.
+
+### Research references
+
+- Commercial load-board examples: [Truckstop load search](https://truckstop.com/find-loads/) and [DAT One search filters](https://one.support.dat.com/1-dat-one-mobile-fe2c6d65/search-loads-0ee63fa3/adding-filters-to-your-search-08b778c4).
+- UX patterns: [Nielsen Norman Group on progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/) and [Material filter chips](https://m2.material.io/components/chips).
+- Open-source comparisons: [FreightIQ](https://github.com/Sharan-0-dot/FreightIQ) is a small freight-marketplace sample, not a production benchmark; [LogisticsX features](https://github.com/suxrobGM/logistics-app/blob/main/docs/features.md) describe load-board integrations and dispatch workflows.
+- Map operations: [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/), [OSM tile policy](https://operations.openstreetmap.org/policies/tiles/), and [Nominatim usage policy](https://operations.openstreetmap.org/policies/nominatim/).
