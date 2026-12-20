@@ -19,7 +19,8 @@ internal interface IMarketplaceDbContext
 internal sealed record MarketplaceSearchVisibilityContext(
     IReadOnlyList<string>? AllowedAudiences,
     bool IncludeAllDistributionPhases,
-    DateTimeOffset NowUtc);
+    DateTimeOffset NowUtc,
+    Guid? OwnBidderAccountId = null);
 
 internal interface IMarketplaceSearchQuery
 {

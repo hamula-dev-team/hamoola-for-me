@@ -9,7 +9,7 @@ internal sealed record MarketplacePublicSource(
     string LoadCurrency, decimal? FreightPriceAmount, decimal EstimatedTotalWeightKg, decimal? EstimatedTotalVolumeCbm,
     Guid CargoCategoryId, Guid? TruckTypeId, PublicStopReference Origin, PublicStopReference Destination,
     int StopCount, DateTimeOffset PickupWindowStartUtc, DateTimeOffset PickupWindowEndUtc,
-    DateTimeOffset PublishedAtUtc, string StoredPayload);
+    DateTimeOffset PublishedAtUtc, DateTimeOffset? BiddingDeadlineUtc, string? OwnBidStatus, string StoredPayload);
 
 internal sealed record PublicStopReference(int SequenceOrder, string LocationType, Guid? RegionId, Guid? CityId, Guid? HubId);
 
@@ -48,7 +48,8 @@ internal static class MarketplacePublicProjection
                 Known(labels.Regions, s.Origin.RegionId), Known(labels.Cities, s.Origin.CityId), Known(labels.LogisticsHubs, s.Origin.HubId),
                 origin.Ar, origin.En,
                 Known(labels.Regions, s.Destination.RegionId), Known(labels.Cities, s.Destination.CityId), Known(labels.LogisticsHubs, s.Destination.HubId),
-                destination.Ar, destination.En, s.StopCount, s.PickupWindowStartUtc, s.PickupWindowEndUtc, s.PublishedAtUtc, route);
+                destination.Ar, destination.En, s.StopCount, s.PickupWindowStartUtc, s.PickupWindowEndUtc,
+                s.PublishedAtUtc, s.BiddingDeadlineUtc, s.OwnBidStatus, route);
         }).ToArray();
     }
 

@@ -22,9 +22,11 @@ internal static class MarketplaceEndpoints
         group.MapGet("/loads", async (
             Guid? originRegionId,
             Guid? originCityId,
+            Guid? originDistrictId,
             Guid? originHubId,
             Guid? destinationRegionId,
             Guid? destinationCityId,
+            Guid? destinationDistrictId,
             Guid? destinationHubId,
             decimal? nearLatitude,
             decimal? nearLongitude,
@@ -43,9 +45,11 @@ internal static class MarketplaceEndpoints
             var filters = new MarketplaceSearchFilters(
                 originRegionId,
                 originCityId,
+                originDistrictId,
                 originHubId,
                 destinationRegionId,
                 destinationCityId,
+                destinationDistrictId,
                 destinationHubId,
                 nearLatitude,
                 nearLongitude,
@@ -71,7 +75,7 @@ internal static class MarketplaceEndpoints
             return Results.Ok(ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>.Ok(items, meta: meta, traceId: traceId));
         })
         .WithName("SearchMarketplaceLoads")
-        .WithSummary("Searches active published Marketplace loads with audience/phase visibility, L1->L2 region expansion, city/hub filters, and ST_DWithin geospatial proximity.")
+        .WithSummary("Searches active published Marketplace loads with audience/phase visibility, region/city/district/hub filters, and ST_DWithin geospatial proximity.")
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status200OK)
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status400BadRequest)
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status401Unauthorized)

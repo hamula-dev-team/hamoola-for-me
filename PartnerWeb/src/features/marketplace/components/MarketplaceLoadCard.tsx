@@ -41,6 +41,17 @@ export function MarketplaceLoadCard({
   const audienceLabel = t(`search.audiences.${load.audience}`, {
     defaultValue: load.audience,
   });
+  const ownBidStatusLabel = load.ownBidStatus
+    ? t(`myBids.statuses.${load.ownBidStatus}`, {
+        defaultValue: t('search.card.ownBidStatus'),
+      })
+    : null;
+  const canSubmitBid =
+    load.pricingMode === 'OpenBidding' &&
+    onBid &&
+    !['Pending', 'Accepted', 'DisqualifiedByAdmin'].includes(
+      load.ownBidStatus ?? '',
+    );
 
   const hasFixedAmount =
     typeof load.freightPriceAmount === 'number' &&
@@ -63,6 +74,12 @@ export function MarketplaceLoadCard({
               showDot
             />
             <StatusBadge label={audienceLabel} tone="neutral" />
+            {ownBidStatusLabel && (
+              <StatusBadge
+                label={`${t('search.card.ownBidStatus')}: ${ownBidStatusLabel}`}
+                tone={load.ownBidStatus === 'Pending' ? 'info' : 'neutral'}
+              />
+            )}
           </div>
         </div>
 
@@ -139,6 +156,16 @@ export function MarketplaceLoadCard({
               {formatUtcTimestamp(load.pickupWindowStartUtc, lang)}
             </span>
           </span>
+
+          {load.biddingDeadlineUtc && (
+            <span className="inline-flex items-center gap-1.5">
+              <AppIcon name="clock" size="xs" className="text-ink-muted" />
+              <span>{t('search.card.biddingDeadline')}:</span>
+              <span dir="ltr" className="tabular-nums">
+                {formatUtcTimestamp(load.biddingDeadlineUtc, lang)}
+              </span>
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -151,7 +178,7 @@ export function MarketplaceLoadCard({
             <span>{t('search.card.inspectDetails')}</span>
           </button>
 
-          {load.pricingMode === 'OpenBidding' && onBid && (
+          {canSubmitBid && (
             <button
               type="button"
               onClick={() => onBid(load)}

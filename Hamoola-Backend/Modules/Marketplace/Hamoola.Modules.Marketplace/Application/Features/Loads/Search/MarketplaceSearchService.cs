@@ -9,9 +9,11 @@ namespace Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 public sealed record MarketplaceSearchFilters(
     Guid? OriginRegionId = null,
     Guid? OriginCityId = null,
+    Guid? OriginDistrictId = null,
     Guid? OriginHubId = null,
     Guid? DestinationRegionId = null,
     Guid? DestinationCityId = null,
+    Guid? DestinationDistrictId = null,
     Guid? DestinationHubId = null,
     decimal? NearLatitude = null,
     decimal? NearLongitude = null,
@@ -48,6 +50,8 @@ public sealed record MarketplaceLoadSummaryDto(
     DateTimeOffset PickupWindowStartUtc,
     DateTimeOffset PickupWindowEndUtc,
     DateTimeOffset PublishedAtUtc,
+    DateTimeOffset? BiddingDeadlineUtc,
+    string? OwnBidStatus,
     IReadOnlyList<MarketplacePublicStopDto> RouteStops);
 
 /// <summary>Public route information resolved from verified catalog entries only.</summary>
@@ -135,13 +139,21 @@ internal sealed class MarketplaceSearchService(
         if (actor.IsInAnyRole(HamoolaActorRoles.IndependentDriver))
         {
             return Result<MarketplaceSearchVisibilityContext>.Success(
-                new MarketplaceSearchVisibilityContext(IndependentDriverAudiences, IncludeAllDistributionPhases: false, nowUtc));
+                new MarketplaceSearchVisibilityContext(
+                    IndependentDriverAudiences,
+                    IncludeAllDistributionPhases: false,
+                    nowUtc,
+                    actor.AccountId));
         }
 
         if (actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher))
         {
             return Result<MarketplaceSearchVisibilityContext>.Success(
-                new MarketplaceSearchVisibilityContext(TransportPartnerAudiences, IncludeAllDistributionPhases: false, nowUtc));
+                new MarketplaceSearchVisibilityContext(
+                    TransportPartnerAudiences,
+                    IncludeAllDistributionPhases: false,
+                    nowUtc,
+                    actor.AccountId));
         }
 
         return Result<MarketplaceSearchVisibilityContext>.Failure(

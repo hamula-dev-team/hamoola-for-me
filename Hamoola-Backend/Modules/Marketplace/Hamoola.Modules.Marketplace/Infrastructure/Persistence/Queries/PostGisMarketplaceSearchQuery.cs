@@ -9,7 +9,7 @@ namespace Hamoola.Modules.Marketplace.Infrastructure.Persistence.Queries;
 
 /// <summary>
 /// Executes paginated PostGIS queries across active <c>load_publishing_cycles</c> and frozen
-/// <c>load_publishing_snapshots</c>, supporting L1->L2 region expansion, city, logistics hub, and ST_DWithin radius.
+/// <c>load_publishing_snapshots</c>, supporting region expansion, city, district, logistics hub, and ST_DWithin radius.
 /// </summary>
 internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICatalogDisplayReader catalog) : IMarketplaceSearchQuery
 {
@@ -56,6 +56,12 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             query = query.Where(x => x.snap.OriginCityId == cityId);
         }
 
+        if (filters.OriginDistrictId.HasValue)
+        {
+            var districtId = filters.OriginDistrictId.Value;
+            query = query.Where(x => x.snap.OriginDistrictId == districtId);
+        }
+
         if (filters.OriginHubId.HasValue)
         {
             var hubId = filters.OriginHubId.Value;
@@ -71,6 +77,12 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
         {
             var destCityId = filters.DestinationCityId.Value;
             query = query.Where(x => x.snap.DestinationCityId == destCityId);
+        }
+
+        if (filters.DestinationDistrictId.HasValue)
+        {
+            var destDistrictId = filters.DestinationDistrictId.Value;
+            query = query.Where(x => x.snap.DestinationDistrictId == destDistrictId);
         }
 
         if (filters.DestinationHubId.HasValue)
@@ -133,9 +145,28 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                 x.snap.PickupWindowStartUtc,
                 x.snap.PickupWindowEndUtc,
                 x.cycle.PublishedAtUtc,
+                x.cycle.BiddingDeadlineUtc,
                 x.snap.SnapshotPayload,
             })
             .ToListAsync(ct);
+
+        var ownBidStatuses = new Dictionary<Guid, string>();
+        if (visibility.OwnBidderAccountId is Guid ownBidderAccountId && rows.Count > 0)
+        {
+            var cycleIds = rows.Select(r => r.PublishingCycleId).ToArray();
+            var ownBids = await db.Bids
+                .AsNoTracking()
+                .Where(b => cycleIds.Contains(b.PublishingCycleId) && b.BidderAccountId == ownBidderAccountId)
+                .OrderByDescending(b => b.UpdatedAtUtc)
+                .ThenByDescending(b => b.CreatedAtUtc)
+                .ThenByDescending(b => b.BidId)
+                .Select(b => new { b.PublishingCycleId, b.BidStatus })
+                .ToListAsync(ct);
+
+            ownBidStatuses = ownBids
+                .GroupBy(b => b.PublishingCycleId)
+                .ToDictionary(group => group.Key, group => group.First().BidStatus);
+        }
 
         var sources = rows.Select(r => new MarketplacePublicSource(
             r.PublishingCycleId, r.LoadId, r.PublicLoadNumber, r.PricingMode, r.Audience,
@@ -143,7 +174,8 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             r.PrimaryCargoCategoryId, r.TruckTypeId,
             new PublicStopReference(1, "Pickup", r.OriginRegionId, r.OriginCityId, r.OriginLogisticsHubId),
             new PublicStopReference(r.StopCount, "Dropoff", r.DestinationRegionId, r.DestinationCityId, r.DestinationLogisticsHubId),
-            r.StopCount, r.PickupWindowStartUtc, r.PickupWindowEndUtc, r.PublishedAtUtc, r.SnapshotPayload)).ToArray();
+            r.StopCount, r.PickupWindowStartUtc, r.PickupWindowEndUtc, r.PublishedAtUtc,
+            r.BiddingDeadlineUtc, ownBidStatuses.GetValueOrDefault(r.PublishingCycleId), r.SnapshotPayload)).ToArray();
         var items = await MarketplacePublicProjection.ProjectAsync(sources, catalog, ct);
         var hasNextPage = page * pageSize < totalCount;
         return (items, new PaginationMeta(page, pageSize, totalCount, hasNextPage));

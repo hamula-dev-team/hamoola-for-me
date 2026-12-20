@@ -37,6 +37,17 @@ export function LoadInspectDrawer({
   const hasFixedAmount =
     typeof load.freightPriceAmount === 'number' &&
     Number.isFinite(load.freightPriceAmount);
+  const ownBidStatusLabel = load.ownBidStatus
+    ? t(`myBids.statuses.${load.ownBidStatus}`, {
+        defaultValue: t('search.card.ownBidStatus'),
+      })
+    : null;
+  const canSubmitBid =
+    load.pricingMode === 'OpenBidding' &&
+    onBid &&
+    !['Pending', 'Accepted', 'DisqualifiedByAdmin'].includes(
+      load.ownBidStatus ?? '',
+    );
 
   return (
     <div
@@ -154,6 +165,28 @@ export function LoadInspectDrawer({
                   {formatUtcTimestamp(load.publishedAtUtc, lang)}
                 </p>
               </div>
+
+              {load.biddingDeadlineUtc && (
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {t('search.card.biddingDeadline')}
+                  </p>
+                  <p dir="ltr" className="mt-0.5 text-[13px] font-semibold text-ink tabular-nums">
+                    {formatUtcTimestamp(load.biddingDeadlineUtc, lang)}
+                  </p>
+                </div>
+              )}
+
+              {ownBidStatusLabel && (
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {t('search.card.ownBidStatus')}
+                  </p>
+                  <p className="mt-0.5 text-[13px] font-semibold text-ink">
+                    {ownBidStatusLabel}
+                  </p>
+                </div>
+              )}
             </div>
           </section>
 
@@ -218,7 +251,7 @@ export function LoadInspectDrawer({
             {t('drawer.close')}
           </button>
 
-          {load.pricingMode === 'OpenBidding' && onBid && (
+          {canSubmitBid && (
             <button
               type="button"
               onClick={() => onBid(load)}

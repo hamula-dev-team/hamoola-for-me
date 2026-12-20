@@ -7,9 +7,11 @@ export type UiLang = 'ar' | 'en';
 export interface MarketplaceFilterDraft {
   originRegionId: string;
   originCityId: string;
+  originDistrictId: string;
   originHubId: string;
   destinationRegionId: string;
   destinationCityId: string;
+  destinationDistrictId: string;
   destinationHubId: string;
   pricingMode: '' | MarketplacePricingMode;
   truckTypeId: string;
@@ -22,9 +24,11 @@ export interface MarketplaceFilterDraft {
 export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   originRegionId: '',
   originCityId: '',
+  originDistrictId: '',
   originHubId: '',
   destinationRegionId: '',
   destinationCityId: '',
+  destinationDistrictId: '',
   destinationHubId: '',
   pricingMode: '',
   truckTypeId: '',

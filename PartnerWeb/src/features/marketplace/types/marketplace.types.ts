@@ -13,14 +13,17 @@ export type BidStatus =
   | 'Rejected'
   | 'Withdrawn'
   | 'DisqualifiedByAdmin'
-  | 'Expired';
+  | 'Expired'
+  | 'ExpiredOrClosed';
 
 export interface MarketplaceSearchFilters {
   originRegionId?: string;
   originCityId?: string;
+  originDistrictId?: string;
   originHubId?: string;
   destinationRegionId?: string;
   destinationCityId?: string;
+  destinationDistrictId?: string;
   destinationHubId?: string;
   nearLatitude?: number;
   nearLongitude?: number;
@@ -58,6 +61,8 @@ export interface MarketplaceLoadSummaryDto {
   pickupWindowStartUtc: string;
   pickupWindowEndUtc: string;
   publishedAtUtc: string;
+  biddingDeadlineUtc: string | null;
+  ownBidStatus: BidStatus | string | null;
   routeStops: MarketplacePublicStop[];
 }
 

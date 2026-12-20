@@ -15,15 +15,18 @@
       "hideGeo": "إخفاء النطاق الجغرافي",
       "originRegion": "منطقة التحميل",
       "originCity": "مدينة التحميل",
+      "originDistrict": "حي التحميل",
       "originHub": "مرفق التحميل",
       "destinationRegion": "منطقة التفريغ",
       "destinationCity": "مدينة التفريغ",
+      "destinationDistrict": "حي التفريغ",
       "destinationHub": "مرفق التفريغ",
       "pricingMode": "آلية التسعير",
       "truckType": "نوع الشاحنة",
       "currency": "العملة",
       "allRegions": "كل المناطق",
       "allCities": "كل المدن",
+      "allDistricts": "كل الأحياء",
       "allHubs": "كل المرافق",
       "allPricingModes": "الكل",
       "allTruckTypes": "كل الشاحنات",
@@ -49,6 +52,9 @@
       "stopsCount": "{{count}} محطات",
       "pickupWindow": "نافذة التحميل",
       "publishedAt": "تاريخ النشر",
+      "biddingDeadline": "آخر موعد للعروض",
+      "ownBidStatus": "حالة عرضك",
+      "ownBidPending": "لديك عرض قيد الانتظار",
       "inspectDetails": "تفاصيل الحمولة"
     },
     "pricingModes": {
@@ -155,7 +161,8 @@
       "Withdrawn": "مسحوب",
       "Rejected": "مرفوض",
       "DisqualifiedByAdmin": "مستبعد إدارياً",
-      "Expired": "منتهي"
+      "Expired": "منتهي",
+      "ExpiredOrClosed": "انتهى أو أُغلق"
     },
     "statuses": {
       "Pending": "قيد الانتظار",
@@ -163,7 +170,8 @@
       "Withdrawn": "مسحوب",
       "Rejected": "مرفوض",
       "DisqualifiedByAdmin": "مستبعد إدارياً",
-      "Expired": "منتهي"
+      "Expired": "منتهي",
+      "ExpiredOrClosed": "انتهى أو أُغلق"
     },
     "phases": {
       "PrivateNetwork": "الشبكة الخاصة",

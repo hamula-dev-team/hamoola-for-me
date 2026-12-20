@@ -67,11 +67,19 @@ export function MarketplaceFilterBar({
     return all.filter((c) => c.regionId === draft.originRegionId);
   }, [catalogs, draft.originRegionId]);
 
+  const originDistricts = useMemo(() => {
+    if (!draft.originCityId) return [];
+    return (catalogs?.districts ?? []).filter(
+      (district) => district.cityId === draft.originCityId && !district.isOtherOption,
+    );
+  }, [catalogs, draft.originCityId]);
+
   const originHubs = useMemo(() => {
     const all = catalogs?.logisticsHubs ?? [];
+    if (draft.originCityId) return all.filter((h) => h.cityId === draft.originCityId);
     if (!draft.originRegionId) return all;
     return all.filter((h) => h.regionId === draft.originRegionId);
-  }, [catalogs, draft.originRegionId]);
+  }, [catalogs, draft.originCityId, draft.originRegionId]);
 
   const destinationCities = useMemo(() => {
     const all = catalogs?.cities ?? [];
@@ -79,11 +87,19 @@ export function MarketplaceFilterBar({
     return all.filter((c) => c.regionId === draft.destinationRegionId);
   }, [catalogs, draft.destinationRegionId]);
 
+  const destinationDistricts = useMemo(() => {
+    if (!draft.destinationCityId) return [];
+    return (catalogs?.districts ?? []).filter(
+      (district) => district.cityId === draft.destinationCityId && !district.isOtherOption,
+    );
+  }, [catalogs, draft.destinationCityId]);
+
   const destinationHubs = useMemo(() => {
     const all = catalogs?.logisticsHubs ?? [];
+    if (draft.destinationCityId) return all.filter((h) => h.cityId === draft.destinationCityId);
     if (!draft.destinationRegionId) return all;
     return all.filter((h) => h.regionId === draft.destinationRegionId);
-  }, [catalogs, draft.destinationRegionId]);
+  }, [catalogs, draft.destinationCityId, draft.destinationRegionId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,9 +156,11 @@ export function MarketplaceFilterBar({
     onApply({
       originRegionId: draft.originRegionId || undefined,
       originCityId: draft.originCityId || undefined,
+      originDistrictId: draft.originDistrictId || undefined,
       originHubId: draft.originHubId || undefined,
       destinationRegionId: draft.destinationRegionId || undefined,
       destinationCityId: draft.destinationCityId || undefined,
+      destinationDistrictId: draft.destinationDistrictId || undefined,
       destinationHubId: draft.destinationHubId || undefined,
       pricingMode: draft.pricingMode || undefined,
       truckTypeId: draft.truckTypeId || undefined,
@@ -198,6 +216,7 @@ export function MarketplaceFilterBar({
                 ...draft,
                 originRegionId: value,
                 originCityId: '',
+                originDistrictId: '',
                 originHubId: '',
               })
             }
@@ -223,7 +242,12 @@ export function MarketplaceFilterBar({
             id="filter-origin-city"
             value={draft.originCityId}
             onValueChange={(value) =>
-              onChangeDraft({ ...draft, originCityId: value })
+              onChangeDraft({
+                ...draft,
+                originCityId: value,
+                originDistrictId: '',
+                originHubId: '',
+              })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -235,6 +259,32 @@ export function MarketplaceFilterBar({
             ))}
           </SearchableSelect>
         </div>
+
+        {draft.originCityId && originDistricts.length > 0 && (
+          <div>
+            <label
+              htmlFor="filter-origin-district"
+              className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+            >
+              {t('search.filters.originDistrict')}
+            </label>
+            <SearchableSelect
+              id="filter-origin-district"
+              value={draft.originDistrictId}
+              onValueChange={(value) =>
+                onChangeDraft({ ...draft, originDistrictId: value })
+              }
+              className="partner-input px-3 text-[13.5px]"
+            >
+              <option value="">{t('search.filters.allDistricts')}</option>
+              {originDistricts.map((district) => (
+                <option key={district.districtId} value={district.districtId}>
+                  {lang === 'en' ? district.nameEn : district.nameAr}
+                </option>
+              ))}
+            </SearchableSelect>
+          </div>
+        )}
 
         <div>
           <label
@@ -275,6 +325,7 @@ export function MarketplaceFilterBar({
                 ...draft,
                 destinationRegionId: value,
                 destinationCityId: '',
+                destinationDistrictId: '',
                 destinationHubId: '',
               })
             }
@@ -300,7 +351,12 @@ export function MarketplaceFilterBar({
             id="filter-dest-city"
             value={draft.destinationCityId}
             onValueChange={(value) =>
-              onChangeDraft({ ...draft, destinationCityId: value })
+              onChangeDraft({
+                ...draft,
+                destinationCityId: value,
+                destinationDistrictId: '',
+                destinationHubId: '',
+              })
             }
             className="partner-input px-3 text-[13.5px]"
           >
@@ -312,6 +368,32 @@ export function MarketplaceFilterBar({
             ))}
           </SearchableSelect>
         </div>
+
+        {draft.destinationCityId && destinationDistricts.length > 0 && (
+          <div>
+            <label
+              htmlFor="filter-destination-district"
+              className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+            >
+              {t('search.filters.destinationDistrict')}
+            </label>
+            <SearchableSelect
+              id="filter-destination-district"
+              value={draft.destinationDistrictId}
+              onValueChange={(value) =>
+                onChangeDraft({ ...draft, destinationDistrictId: value })
+              }
+              className="partner-input px-3 text-[13.5px]"
+            >
+              <option value="">{t('search.filters.allDistricts')}</option>
+              {destinationDistricts.map((district) => (
+                <option key={district.districtId} value={district.districtId}>
+                  {lang === 'en' ? district.nameEn : district.nameAr}
+                </option>
+              ))}
+            </SearchableSelect>
+          </div>
+        )}
 
         <div>
           <label

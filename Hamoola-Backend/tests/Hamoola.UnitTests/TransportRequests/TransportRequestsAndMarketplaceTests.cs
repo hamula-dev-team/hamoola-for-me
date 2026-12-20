@@ -553,6 +553,7 @@ public sealed class TransportRequestsAndMarketplaceTests
     private sealed class CapturingSearchQuery : IMarketplaceSearchQuery
     {
         public MarketplaceSearchVisibilityContext? LastVisibility { get; private set; }
+        public MarketplaceSearchFilters? LastFilters { get; private set; }
 
         public Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)> SearchPublishedLoadsAsync(
             MarketplaceSearchFilters filters,
@@ -562,6 +563,7 @@ public sealed class TransportRequestsAndMarketplaceTests
             CancellationToken ct)
         {
             LastVisibility = visibility;
+            LastFilters = filters;
             return Task.FromResult<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>(
                 ([], new PaginationMeta(1, 20, 0, false)));
         }
@@ -611,16 +613,26 @@ public sealed class TransportRequestsAndMarketplaceTests
         Assert.Equal(ErrorKind.Forbidden, shipperRes.Error!.Kind);
 
         var driverQuery = new CapturingSearchQuery();
-        var driverSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.IndependentDriver), geo, driverQuery, time);
-        Assert.True((await driverSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
+        var driverAccountId = Guid.CreateVersion7();
+        var driverSvc = new MarketplaceSearchService(new StubActor(true, driverAccountId, HamoolaActorRoles.IndependentDriver), geo, driverQuery, time);
+        var originDistrictId = Guid.CreateVersion7();
+        var destinationDistrictId = Guid.CreateVersion7();
+        Assert.True((await driverSvc.SearchAsync(new MarketplaceSearchFilters(
+            OriginDistrictId: originDistrictId,
+            DestinationDistrictId: destinationDistrictId), CancellationToken.None)).IsSuccess);
         Assert.Equal(["AllProviders", "IndependentDriversOnly"], driverQuery.LastVisibility!.AllowedAudiences);
         Assert.False(driverQuery.LastVisibility.IncludeAllDistributionPhases);
+        Assert.Equal(driverAccountId, driverQuery.LastVisibility.OwnBidderAccountId);
+        Assert.Equal(originDistrictId, driverQuery.LastFilters!.OriginDistrictId);
+        Assert.Equal(destinationDistrictId, driverQuery.LastFilters.DestinationDistrictId);
 
         var partnerQuery = new CapturingSearchQuery();
-        var partnerSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.PartnerDispatcher), geo, partnerQuery, time);
+        var partnerAccountId = Guid.CreateVersion7();
+        var partnerSvc = new MarketplaceSearchService(new StubActor(true, partnerAccountId, HamoolaActorRoles.PartnerDispatcher), geo, partnerQuery, time);
         Assert.True((await partnerSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
         Assert.Equal(["AllProviders", "TransportPartnersOnly"], partnerQuery.LastVisibility!.AllowedAudiences);
         Assert.False(partnerQuery.LastVisibility.IncludeAllDistributionPhases);
+        Assert.Equal(partnerAccountId, partnerQuery.LastVisibility.OwnBidderAccountId);
 
         var adminQuery = new CapturingSearchQuery();
         var adminSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.Admin), geo, adminQuery, time);
@@ -651,6 +663,8 @@ public sealed class TransportRequestsAndMarketplaceTests
         Guid originCityId;
         Guid destRegionId;
         Guid destCityId;
+        Guid filteredOriginDistrictId;
+        Guid filteredDestinationDistrictId;
         await mktDb.Database.OpenConnectionAsync();
         await using (var cmd = mktDb.Database.GetDbConnection().CreateCommand())
         {
@@ -660,7 +674,9 @@ public sealed class TransportRequestsAndMarketplaceTests
                     (SELECT r.region_id FROM administration.regions r JOIN administration.cities c ON c.region_id = r.region_id WHERE c.is_active = true AND c.is_other_option = false LIMIT 1),
                     (SELECT c.city_id FROM administration.cities c WHERE c.is_active = true AND c.is_other_option = false LIMIT 1),
                     (SELECT r.region_id FROM administration.regions r JOIN administration.cities c ON c.region_id = r.region_id WHERE c.is_active = true AND c.is_other_option = false OFFSET 1 LIMIT 1),
-                    (SELECT c.city_id FROM administration.cities c WHERE c.is_active = true AND c.is_other_option = false OFFSET 1 LIMIT 1)";
+                    (SELECT c.city_id FROM administration.cities c WHERE c.is_active = true AND c.is_other_option = false OFFSET 1 LIMIT 1),
+                    (SELECT d.district_id FROM administration.districts d WHERE d.is_active = true AND d.is_other_option = false ORDER BY d.district_id LIMIT 1),
+                    (SELECT d.district_id FROM administration.districts d WHERE d.is_active = true AND d.is_other_option = false ORDER BY d.district_id OFFSET 1 LIMIT 1)";
             await using var reader = await cmd.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync());
             cargoCatId = reader.GetGuid(0);
@@ -668,6 +684,8 @@ public sealed class TransportRequestsAndMarketplaceTests
             originCityId = reader.GetGuid(2);
             destRegionId = reader.GetGuid(3);
             destCityId = reader.GetGuid(4);
+            filteredOriginDistrictId = reader.GetGuid(5);
+            filteredDestinationDistrictId = reader.GetGuid(6);
         }
 
         await using var trDb = new TransportRequestsDbContext(trOpts);
@@ -708,7 +726,9 @@ public sealed class TransportRequestsAndMarketplaceTests
             string scope,
             DateTimeOffset? deadline,
             int networkPhaseMinutes = 60,
-            DateTimeOffset? publishedAt = null)
+            DateTimeOffset? publishedAt = null,
+            Guid? originDistrictId = null,
+            Guid? destinationDistrictId = null)
         {
             var pubTime = publishedAt ?? FixedNowUtc;
             var cycle = LoadPublishingCycle.CreateOpenMarket(
@@ -731,8 +751,8 @@ public sealed class TransportRequestsAndMarketplaceTests
                 cycle.PublishingCycleId, cycle.LoadId, code, "ShipperLoad", "Spot",
                 cargoCatId, null, 5000m, null, "Standard", null, null, null, null,
                 null, null, null, false, null, "YER",
-                originRegionId, originCityId, null, null, 12.78m, 45.01m,
-                destRegionId, destCityId, null, null, 2,
+                originRegionId, originCityId, null, originDistrictId, 12.78m, 45.01m,
+                destRegionId, destCityId, null, destinationDistrictId, 2,
                 FixedNowUtc.AddDays(1), FixedNowUtc.AddDays(2), null, 300m, null, "{}", pubTime);
             mktDb.LoadPublishingCycles.Add(cycle);
             mktDb.LoadPublishingSnapshots.Add(snap);
@@ -746,6 +766,38 @@ public sealed class TransportRequestsAndMarketplaceTests
         var phasedNotDueLoadId = await SeedCycleAsync("HML-TST-PH1", "IndependentDriversOnly", "NetworkThenMarketplace", FixedNowUtc.AddHours(6), networkPhaseMinutes: 120, publishedAt: FixedNowUtc.AddMinutes(-30));
         var phasedDueLoadId = await SeedCycleAsync("HML-TST-PH2", "IndependentDriversOnly", "NetworkThenMarketplace", FixedNowUtc.AddHours(6), networkPhaseMinutes: 30, publishedAt: FixedNowUtc.AddMinutes(-45));
         var expiredLoadId = await SeedCycleAsync("HML-TST-EXP", "AllProviders", "OpenMarketplaceOnly", FixedNowUtc.AddMinutes(-5));
+        var districtLoadId = await SeedCycleAsync(
+            "HML-TST-DST",
+            "TransportPartnersOnly",
+            "OpenMarketplaceOnly",
+            FixedNowUtc.AddHours(6),
+            originDistrictId: filteredOriginDistrictId,
+            destinationDistrictId: filteredDestinationDistrictId);
+
+        var partnerCycle = await mktDb.LoadPublishingCycles.AsNoTracking()
+            .SingleAsync(cycle => cycle.LoadId == partnerLoadId);
+        var partnerAccountId = Guid.CreateVersion7();
+        var partnerBid = Bid.Submit(
+            partnerCycle.PublishingCycleId,
+            partnerCycle.LoadId,
+            partnerAccountId,
+            ownerId,
+            "TransportPartner",
+            "OpenMarketplace",
+            false,
+            150m,
+            "YER",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            FixedNowUtc);
+        Assert.True(partnerBid.IsSuccess);
+        mktDb.Bids.Add(partnerBid.Value!);
+        await mktDb.SaveChangesAsync();
 
         var adminOpts = new DbContextOptionsBuilder<AdministrationDbContext>()
             .UseNpgsql(connStr, n => n.UseNetTopologySuite())
@@ -772,11 +824,36 @@ public sealed class TransportRequestsAndMarketplaceTests
             new MarketplaceSearchFilters(PageSize: 100),
             null,
             null,
-            new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
+            new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc, partnerAccountId),
             CancellationToken.None);
         var partnerLoadIds = partnerItems.Select(x => x.LoadId).ToHashSet();
         Assert.Contains(partnerLoadId, partnerLoadIds);
         Assert.DoesNotContain(driverLoadId, partnerLoadIds);
+        var partnerLoad = Assert.Single(partnerItems, item => item.LoadId == partnerLoadId);
+        Assert.Equal("Pending", partnerLoad.OwnBidStatus);
+        Assert.Equal(FixedNowUtc.AddHours(6), partnerLoad.BiddingDeadlineUtc);
+
+        var (otherPartnerItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+            new MarketplaceSearchFilters(PageSize: 100),
+            null,
+            null,
+            new MarketplaceSearchVisibilityContext(
+                ["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc, Guid.CreateVersion7()),
+            CancellationToken.None);
+        var otherPartnerLoad = Assert.Single(otherPartnerItems, item => item.LoadId == partnerLoadId);
+        Assert.Null(otherPartnerLoad.OwnBidStatus);
+
+        var (districtItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+            new MarketplaceSearchFilters(
+                OriginDistrictId: filteredOriginDistrictId,
+                DestinationDistrictId: filteredDestinationDistrictId,
+                PageSize: 100),
+            null,
+            null,
+            new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
+            CancellationToken.None);
+        var districtLoad = Assert.Single(districtItems);
+        Assert.Equal(districtLoadId, districtLoad.LoadId);
 
         await mktTx.RollbackAsync();
     }

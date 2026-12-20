@@ -202,6 +202,7 @@ export interface PartnerCatalogBundle {
   countries: SyncCountryItemDto[];
   regions: SyncRegionItemDto[];
   cities: SyncCityItemDto[];
+  districts: SyncDistrictItemDto[];
   logisticsHubs: SyncLogisticsHubItemDto[];
   trucks: TruckTypeDto[];
   bodies: BodyTypeDto[];

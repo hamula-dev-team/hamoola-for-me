@@ -31,7 +31,12 @@ public sealed class MarketplacePublicProjectionTests
         Guid.NewGuid(), Guid.NewGuid(), "HML-1", "OpenBidding", "AllProviders", "YER", 1200m, 5000m, 20m,
         Cargo, Truck, new PublicStopReference(1, "Pickup", Region, City, Hub),
         new PublicStopReference(2, "Dropoff", Region, City, null), 2,
-        DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddHours(1), DateTimeOffset.UnixEpoch, payload);
+        DateTimeOffset.UnixEpoch,
+        DateTimeOffset.UnixEpoch.AddHours(1),
+        DateTimeOffset.UnixEpoch,
+        DateTimeOffset.UnixEpoch.AddDays(1),
+        "Pending",
+        payload);
 
     [Fact]
     public async Task ProjectAsync_UsesCatalogInsteadOfStoredTextAndCoordinates()
@@ -50,6 +55,8 @@ public sealed class MarketplacePublicProjectionTests
         Assert.Equal("Cargo EN", item.CargoCategory?.En);
         Assert.Equal("Truck EN", item.TruckType?.En);
         Assert.Equal(20m, item.EstimatedTotalVolumeCbm);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(1), item.BiddingDeadlineUtc);
+        Assert.Equal("Pending", item.OwnBidStatus);
         Assert.DoesNotContain("SECRET", json, StringComparison.Ordinal);
         foreach (var key in new[] { "latitude", "longitude", "snapshotPayload", "addressLine", "contactPhone", "itemDescription", "customCityName" })
             Assert.DoesNotContain(key, json, StringComparison.OrdinalIgnoreCase);

@@ -60,6 +60,7 @@ export async function fetchPartnerCatalogBundle(
     countries: geo.countries ?? [],
     regions: geo.regions ?? [],
     cities: geo.cities ?? [],
+    districts: geo.districts ?? [],
     logisticsHubs: geo.logisticsHubs ?? [],
     trucks: vehicles.trucks ?? [],
     bodies: vehicles.bodies ?? [],

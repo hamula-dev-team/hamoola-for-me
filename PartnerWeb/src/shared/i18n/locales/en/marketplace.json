@@ -15,15 +15,18 @@
       "hideGeo": "Hide Geo-Radius",
       "originRegion": "Origin Region",
       "originCity": "Origin City",
+      "originDistrict": "Origin District",
       "originHub": "Origin Hub",
       "destinationRegion": "Destination Region",
       "destinationCity": "Destination City",
+      "destinationDistrict": "Destination District",
       "destinationHub": "Destination Hub",
       "pricingMode": "Pricing Mode",
       "truckType": "Truck Type",
       "currency": "Currency",
       "allRegions": "All Regions",
       "allCities": "All Cities",
+      "allDistricts": "All Districts",
       "allHubs": "All Hubs",
       "allPricingModes": "All Modes",
       "allTruckTypes": "All Truck Types",
@@ -49,6 +52,9 @@
       "stopsCount": "{{count}} stops",
       "pickupWindow": "Pickup Window",
       "publishedAt": "Published",
+      "biddingDeadline": "Bidding closes",
+      "ownBidStatus": "Your bid status",
+      "ownBidPending": "You have a pending bid",
       "inspectDetails": "Load Details"
     },
     "pricingModes": {
@@ -155,7 +161,8 @@
       "Withdrawn": "Withdrawn",
       "Rejected": "Rejected",
       "DisqualifiedByAdmin": "Disqualified",
-      "Expired": "Expired"
+      "Expired": "Expired",
+      "ExpiredOrClosed": "Expired or closed"
     },
     "statuses": {
       "Pending": "Pending",
@@ -163,7 +170,8 @@
       "Withdrawn": "Withdrawn",
       "Rejected": "Rejected",
       "DisqualifiedByAdmin": "Disqualified by Admin",
-      "Expired": "Expired"
+      "Expired": "Expired",
+      "ExpiredOrClosed": "Expired or closed"
     },
     "phases": {
       "PrivateNetwork": "Private Network",

@@ -18,12 +18,16 @@ function buildSearchQueryString(filters: MarketplaceSearchFilters): string {
 
   if (filters.originRegionId) params.set('originRegionId', filters.originRegionId);
   if (filters.originCityId) params.set('originCityId', filters.originCityId);
+  if (filters.originDistrictId) params.set('originDistrictId', filters.originDistrictId);
   if (filters.originHubId) params.set('originHubId', filters.originHubId);
   if (filters.destinationRegionId) {
     params.set('destinationRegionId', filters.destinationRegionId);
   }
   if (filters.destinationCityId) {
     params.set('destinationCityId', filters.destinationCityId);
+  }
+  if (filters.destinationDistrictId) {
+    params.set('destinationDistrictId', filters.destinationDistrictId);
   }
   if (filters.destinationHubId) {
     params.set('destinationHubId', filters.destinationHubId);
