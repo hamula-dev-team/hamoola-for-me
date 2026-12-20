@@ -86,8 +86,10 @@ test.describe('ShipperWeb PH01-PH02 Verification Suite (Non-Destructive)', () =>
 
     // 4. Fill Cargo + LoadItem + Upload PNG & PDF directly from /loads/new
     await main.getByRole('tab', { name: /البضاعة والوزن/ }).click();
-    await expect(main.locator('select[name="primaryCargoCategoryId"]')).toBeVisible();
-    await main.locator('select[name="primaryCargoCategoryId"]').selectOption({ index: 1 });
+    const cargoCategory = main.getByRole('combobox', { name: 'فئة البضاعة' });
+    await expect(cargoCategory).toBeVisible();
+    await cargoCategory.click();
+    await page.getByRole('option').nth(1).click();
     await main.locator('input[name="estimatedTotalWeightKg"]').fill('2400');
 
     // Add LoadItem
