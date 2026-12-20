@@ -1,0 +1,318 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  PartnerApiError,
+  type PartnerActorHeadersContext,
+} from '../../../shared/api/httpClient.ts';
+import { usePartnerSession } from '../../../shared/auth/partnerSessionContext.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { PartnerShell } from '../../../shared/components/layout/PartnerShell.tsx';
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import {
+  getMarketplaceLoadDetails,
+} from '../api/marketplaceApi.ts';
+import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
+import { SubmitBidModal } from '../components/SubmitBidModal.tsx';
+import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
+import type { MarketplaceLoadSummaryDto } from '../types/marketplace.types.ts';
+import {
+  formatMoneyAmount,
+  formatNumeric,
+  formatUtcTimestamp,
+  type UiLang,
+} from '../utils/marketplaceFormatting.ts';
+
+type DetailState = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'failed';
+
+function SummaryValue({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[12px] font-semibold text-ink-muted">{label}</p>
+      <div className="mt-1 text-[14px] font-bold text-ink">{children}</div>
+    </div>
+  );
+}
+
+export function MarketplaceLoadDetailsPage() {
+  const { i18n, t } = useTranslation(['marketplace', 'common']);
+  const lang: UiLang = i18n.language === 'en' ? 'en' : 'ar';
+  const { publishingCycleId = '' } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { actorUserId, partnerAccountId, accountType, actorRole } = usePartnerSession();
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } = useToastNotifications();
+  const [load, setLoad] = useState<MarketplaceLoadSummaryDto | null>(null);
+  const [catalogs, setCatalogs] = useState<PartnerCatalogBundle | null>(null);
+  const [state, setState] = useState<DetailState>('loading');
+  const [resolvedCycleId, setResolvedCycleId] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [biddingLoad, setBiddingLoad] = useState<MarketplaceLoadSummaryDto | null>(null);
+
+  const actor = useMemo<PartnerActorHeadersContext>(
+    () => ({ actorUserId, partnerAccountId, accountType, actorRole }),
+    [actorRole, accountType, actorUserId, partnerAccountId],
+  );
+
+  const returnToSearch = `/marketplace/loads${location.search}`;
+  const visibleState: DetailState =
+    resolvedCycleId === publishingCycleId ? state : 'loading';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPartnerCatalogBundle(actor, controller.signal)
+      .then(setCatalogs)
+      .catch((error: unknown) => {
+        if ((error as Error).name !== 'AbortError') setCatalogs(null);
+      });
+    return () => controller.abort();
+  }, [actor]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getMarketplaceLoadDetails(publishingCycleId, actor, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setLoad(result);
+        setState('ready');
+        setResolvedCycleId(publishingCycleId);
+      })
+      .catch((error: unknown) => {
+        if ((error as Error).name === 'AbortError') return;
+        setLoad(null);
+        setState(
+          error instanceof PartnerApiError && error.kind === 'notFound'
+            ? 'notFound'
+            : error instanceof PartnerApiError && error.kind === 'forbidden'
+              ? 'forbidden'
+              : 'failed',
+        );
+        setResolvedCycleId(publishingCycleId);
+      });
+    return () => controller.abort();
+  }, [actor, publishingCycleId, refreshTick]);
+
+  const triggerReload = useCallback(() => {
+    setState('loading');
+    setRefreshTick((value) => value + 1);
+  }, []);
+
+  const canSubmitBid = Boolean(
+    load &&
+      load.pricingMode === 'OpenBidding' &&
+      !['Pending', 'Accepted', 'DisqualifiedByAdmin'].includes(load.ownBidStatus ?? ''),
+  );
+  const pricingLabel = load
+    ? t(`marketplace:search.pricingModes.${load.pricingMode}`, {
+        defaultValue: t('marketplace:details.title'),
+      })
+    : '';
+  const audienceLabel = load
+    ? t(`marketplace:search.audiences.${load.audience}`, {
+        defaultValue: t('marketplace:details.title'),
+      })
+    : '';
+
+  return (
+    <PartnerShell
+      breadcrumb={[
+        t('common:nav.items.marketplaceLoads'),
+        load?.publicLoadNumber ?? t('marketplace:details.title'),
+      ]}
+    >
+      <div className="space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={returnToSearch}
+              className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink hover:border-primary hover:text-primary-text"
+            >
+              <AppIcon name="chevronRight" size="sm" flipInRtl />
+              <span>{t('marketplace:details.backToResults')}</span>
+            </Link>
+            {canSubmitBid && load && (
+              <button
+                type="button"
+                onClick={() => setBiddingLoad(load)}
+                className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover"
+              >
+                <AppIcon name="coins" size="sm" />
+                <span>{t('marketplace:details.submitBid')}</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {visibleState === 'loading' ? (
+          <div className="space-y-4" aria-live="polite">
+            <div className="h-28 animate-pulse rounded-[16px] border border-line-subtle bg-surface" />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
+              <div className="h-72 animate-pulse rounded-[16px] border border-line-subtle bg-surface" />
+              <div className="h-72 animate-pulse rounded-[16px] border border-line-subtle bg-surface" />
+            </div>
+          </div>
+        ) : visibleState === 'notFound' ? (
+          <EmptyState
+            icon="packageBox"
+            title={t('marketplace:details.notFoundTitle')}
+            description={t('marketplace:details.notFoundDescription')}
+            actionLabel={t('marketplace:details.backToResults')}
+            onAction={() => navigate(returnToSearch)}
+          />
+        ) : visibleState === 'forbidden' ? (
+          <EmptyState
+            icon="shieldWarning"
+            title={t('marketplace:details.forbiddenTitle')}
+            description={t('marketplace:details.forbiddenDescription')}
+            actionLabel={t('marketplace:details.backToResults')}
+            onAction={() => navigate(returnToSearch)}
+          />
+        ) : visibleState === 'failed' || !load ? (
+          <EmptyState
+            icon="alertTriangle"
+            title={t('marketplace:details.errorTitle')}
+            description={t('marketplace:details.errorDescription')}
+            actionLabel={t('marketplace:details.retry')}
+            onAction={triggerReload}
+            secondaryLabel={t('marketplace:details.backToResults')}
+            onSecondaryAction={() => navigate(returnToSearch)}
+          />
+        ) : (
+          <>
+            <section className="partner-surface-card rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span dir="ltr" className="rounded-[8px] border border-line-subtle bg-surface-subtle px-2.5 py-1 font-mono text-[13px] font-bold text-ink">
+                      {load.publicLoadNumber}
+                    </span>
+                    <StatusBadge label={pricingLabel} tone={load.pricingMode === 'OpenBidding' ? 'info' : 'success'} showDot />
+                    <StatusBadge label={audienceLabel} tone="neutral" />
+                    {load.ownBidStatus && (
+                      <StatusBadge
+                        label={`${t('marketplace:search.card.ownBidStatus')}: ${t(`marketplace:myBids.statuses.${load.ownBidStatus}`, { defaultValue: load.ownBidStatus })}`}
+                        tone={load.ownBidStatus === 'Pending' ? 'info' : 'neutral'}
+                      />
+                    )}
+                  </div>
+                  <h1 className="text-[20px] font-extrabold tracking-tight text-ink sm:text-[24px]">
+                    {t('marketplace:details.title')}
+                  </h1>
+                  <p className="text-[14px] font-semibold text-ink-secondary">
+                    {(lang === 'en' ? load.originDisplayEn : load.originDisplayAr)}
+                    <span className="px-2 text-primary-text">→</span>
+                    {(lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr)}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <div className="flex items-start gap-2.5 rounded-[12px] border border-info-border bg-info-soft p-3.5 text-[13px] font-semibold text-info-strong">
+              <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
+              <span>{t('marketplace:details.privacyNotice')}</span>
+            </div>
+
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
+              <div className="space-y-4">
+                <section className="partner-surface-card space-y-3 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
+                  <h2 className="text-[15px] font-bold text-ink">{t('marketplace:details.routeHeading')}</h2>
+                  <ol className="space-y-3">
+                    {load.routeStops.map((stop, index) => {
+                      const stopType = stop.locationType ?? (index === 0 ? 'Origin' : 'Destination');
+                      return (
+                        <li key={`${stop.sequenceOrder}-${stopType}`} className="flex items-start gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
+                          <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-primary-soft px-2 text-[12px] font-bold text-primary-text tabular-nums">
+                            {stop.sequenceOrder}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-bold text-ink-muted">
+                              {t(`marketplace:details.stopTypes.${stopType}`, { defaultValue: stopType })}
+                            </p>
+                            <p className="mt-0.5 text-[15px] font-bold text-ink">
+                              {lang === 'en' ? stop.displayEn : stop.displayAr}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </section>
+
+                <section className="partner-surface-card space-y-3 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
+                  <h2 className="text-[15px] font-bold text-ink">{t('marketplace:details.itemsHeading')}</h2>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <SummaryValue label={t('marketplace:details.cargoCategory')}>
+                      {load.cargoCategory?.[lang] || '—'}
+                    </SummaryValue>
+                    <SummaryValue label={t('marketplace:search.filters.truckType')}>
+                      {load.truckType?.[lang] || '—'}
+                    </SummaryValue>
+                  </div>
+                </section>
+              </div>
+
+              <section className="partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
+                <h2 className="text-[15px] font-bold text-ink">{t('marketplace:details.summaryHeading')}</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                  <SummaryValue label={t('marketplace:search.filters.pricingMode')}>
+                    {typeof load.freightPriceAmount === 'number'
+                      ? formatMoneyAmount(load.freightPriceAmount, load.loadCurrency, lang)
+                      : t('marketplace:search.card.openBiddingPrice')}
+                  </SummaryValue>
+                  <SummaryValue label={t('marketplace:details.itemWeight')}>
+                    <span dir="ltr" className="tabular-nums">{formatNumeric(load.estimatedTotalWeightKg, lang, 0)} {t('marketplace:search.card.weightUnit')}</span>
+                  </SummaryValue>
+                  <SummaryValue label={t('marketplace:details.itemVolume')}>
+                    <span dir="ltr" className="tabular-nums">
+                      {typeof load.estimatedTotalVolumeCbm === 'number'
+                        ? `${formatNumeric(load.estimatedTotalVolumeCbm, lang, 2)} ${t('marketplace:details.volumeUnit')}`
+                        : '—'}
+                    </span>
+                  </SummaryValue>
+                  <SummaryValue label={t('marketplace:search.card.pickupWindow')}>
+                    <span dir="ltr" className="text-[13px] tabular-nums">
+                      {formatUtcTimestamp(load.pickupWindowStartUtc, lang)} — {formatUtcTimestamp(load.pickupWindowEndUtc, lang)}
+                    </span>
+                  </SummaryValue>
+                  <SummaryValue label={t('marketplace:search.card.publishedAt')}>
+                    <span dir="ltr" className="text-[13px] tabular-nums">{formatUtcTimestamp(load.publishedAtUtc, lang)}</span>
+                  </SummaryValue>
+                  {load.biddingDeadlineUtc && (
+                    <SummaryValue label={t('marketplace:search.card.biddingDeadline')}>
+                      <span dir="ltr" className="text-[13px] tabular-nums">{formatUtcTimestamp(load.biddingDeadlineUtc, lang)}</span>
+                    </SummaryValue>
+                  )}
+                </div>
+              </section>
+            </div>
+          </>
+        )}
+      </div>
+
+      <SubmitBidModal
+        key={biddingLoad?.publishingCycleId ?? 'closed'}
+        load={biddingLoad}
+        lang={lang}
+        catalogs={catalogs}
+        actor={actor}
+        onClose={() => setBiddingLoad(null)}
+        onSubmitted={() => {
+          setBiddingLoad(null);
+          pushToast('success', t('marketplace:bidding.submitSuccess'));
+          triggerReload();
+        }}
+      />
+      <ToastBanner
+        toasts={toasts}
+        dismissAriaLabel={t('common:actions.close')}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
+    </PartnerShell>
+  );
+}

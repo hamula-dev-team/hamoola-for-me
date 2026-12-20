@@ -81,6 +81,25 @@ internal static class MarketplaceEndpoints
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status401Unauthorized)
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status403Forbidden);
 
+        group.MapGet("/loads/{publishingCycleId:guid}", async (
+            Guid publishingCycleId,
+            MarketplaceSearchService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.GetPublishedLoadDetailsAsync(publishingCycleId, ct),
+                http,
+                loc,
+                shared))
+            .WithName("GetMarketplaceLoadDetails")
+            .WithSummary("Returns the authenticated carrier's safe public projection for one currently visible published load.")
+            .Produces<ApiResponse<MarketplaceLoadSummaryDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<MarketplaceLoadSummaryDto>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<MarketplaceLoadSummaryDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<MarketplaceLoadSummaryDto>>(StatusCodes.Status404NotFound);
+
         group.MapPost("/cycles/{publishingCycleId:guid}/bids", async (
             Guid publishingCycleId,
             SubmitBidRequest request,

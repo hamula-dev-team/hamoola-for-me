@@ -139,7 +139,7 @@ export function MarketplaceLoadCard({
               <AppIcon name="packageBox" size="xs" className="text-ink-muted" />
               <span dir="ltr" className="tabular-nums">
                 {formatNumeric(load.estimatedTotalVolumeCbm, lang, 2)}{' '}
-                {t('drawer.volumeUnit')}
+                {t('details.volumeUnit')}
               </span>
             </span>
           )}
@@ -185,7 +185,7 @@ export function MarketplaceLoadCard({
               className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover"
             >
               <AppIcon name="coins" size="sm" />
-              <span>{t('drawer.submitBid')}</span>
+              <span>{t('details.submitBid')}</span>
             </button>
           )}
         </div>

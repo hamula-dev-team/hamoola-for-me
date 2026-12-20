@@ -1,5 +1,6 @@
 import type {
   MarketplacePricingMode,
+  MarketplaceSearchFilters,
 } from '../types/marketplace.types.ts';
 
 export type UiLang = 'ar' | 'en';
@@ -37,6 +38,27 @@ export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   nearLongitude: '',
   radiusKm: '',
 };
+
+export function marketplaceFilterDraftFromFilters(
+  filters: MarketplaceSearchFilters,
+): MarketplaceFilterDraft {
+  return {
+    originRegionId: filters.originRegionId ?? '',
+    originCityId: filters.originCityId ?? '',
+    originDistrictId: filters.originDistrictId ?? '',
+    originHubId: filters.originHubId ?? '',
+    destinationRegionId: filters.destinationRegionId ?? '',
+    destinationCityId: filters.destinationCityId ?? '',
+    destinationDistrictId: filters.destinationDistrictId ?? '',
+    destinationHubId: filters.destinationHubId ?? '',
+    pricingMode: filters.pricingMode ?? '',
+    truckTypeId: filters.truckTypeId ?? '',
+    currency: filters.currency ?? '',
+    nearLatitude: filters.nearLatitude === undefined ? '' : String(filters.nearLatitude),
+    nearLongitude: filters.nearLongitude === undefined ? '' : String(filters.nearLongitude),
+    radiusKm: filters.radiusKm === undefined ? '' : String(filters.radiusKm),
+  };
+}
 
 export function formatUtcTimestamp(
   iso: string | null | undefined,

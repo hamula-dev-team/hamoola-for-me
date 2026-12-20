@@ -30,4 +30,9 @@ internal interface IMarketplaceSearchQuery
         IReadOnlyList<Guid>? expandedDestRegionIds,
         MarketplaceSearchVisibilityContext visibility,
         CancellationToken ct);
+
+    Task<MarketplaceLoadSummaryDto?> GetPublishedLoadDetailsAsync(
+        Guid publishingCycleId,
+        MarketplaceSearchVisibilityContext visibility,
+        CancellationToken ct);
 }

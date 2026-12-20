@@ -83,8 +83,17 @@
       "forbiddenDescription": "Your active account role is not authorized to search marketplace loads."
     }
   },
-  "drawer": {
+  "details": {
     "title": "Published Load Snapshot",
+    "backToResults": "Back to Search Results",
+    "loading": "Loading load details...",
+    "notFoundTitle": "Load Unavailable",
+    "notFoundDescription": "The load may have closed or may no longer be available to your account.",
+    "errorTitle": "Unable to Load Load Details",
+    "errorDescription": "Check platform connectivity or retry.",
+    "forbiddenTitle": "Access Not Permitted",
+    "forbiddenDescription": "Your active account role is not authorized to view this load's details.",
+    "retry": "Retry",
     "privacyNotice": "Private shipper facility contacts stay masked until award and escrow funding are completed.",
     "summaryHeading": "Operational Summary",
     "routeHeading": "Route & Stops",
@@ -105,8 +114,7 @@
       "Dropoff": "Dropoff Stop",
       "Destination": "Destination"
     },
-    "submitBid": "Submit Bid",
-    "close": "Close"
+    "submitBid": "Submit Bid"
   },
   "bidding": {
     "submitTitle": "Submit Price Bid",

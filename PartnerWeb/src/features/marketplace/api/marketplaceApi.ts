@@ -13,7 +13,9 @@ import type {
   WithdrawBidRequest,
 } from '../types/marketplace.types.ts';
 
-function buildSearchQueryString(filters: MarketplaceSearchFilters): string {
+export function serializeMarketplaceSearchFilters(
+  filters: MarketplaceSearchFilters,
+): string {
   const params = new URLSearchParams();
 
   if (filters.originRegionId) params.set('originRegionId', filters.originRegionId);
@@ -53,15 +55,44 @@ function buildSearchQueryString(filters: MarketplaceSearchFilters): string {
   if (filters.currency) params.set('currency', filters.currency);
   if (filters.truckTypeId) params.set('truckTypeId', filters.truckTypeId);
   if (filters.pricingMode) params.set('pricingMode', filters.pricingMode);
-  if (typeof filters.page === 'number' && filters.page > 0) {
+  if (typeof filters.page === 'number' && filters.page > 1) {
     params.set('page', String(filters.page));
   }
-  if (typeof filters.pageSize === 'number' && filters.pageSize > 0) {
+  if (typeof filters.pageSize === 'number' && filters.pageSize !== 20 && filters.pageSize > 0) {
     params.set('pageSize', String(filters.pageSize));
   }
 
-  const query = params.toString();
-  return query ? `?${query}` : '';
+  return params.toString();
+}
+
+export function parseMarketplaceSearchFilters(query: string): MarketplaceSearchFilters {
+  const params = new URLSearchParams(query.startsWith('?') ? query.slice(1) : query);
+  const readText = (key: string) => params.get(key)?.trim() || undefined;
+  const readNumber = (key: string): number | undefined => {
+    const value = params.get(key);
+    if (!value) return undefined;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+
+  return {
+    originRegionId: readText('originRegionId'),
+    originCityId: readText('originCityId'),
+    originDistrictId: readText('originDistrictId'),
+    originHubId: readText('originHubId'),
+    destinationRegionId: readText('destinationRegionId'),
+    destinationCityId: readText('destinationCityId'),
+    destinationDistrictId: readText('destinationDistrictId'),
+    destinationHubId: readText('destinationHubId'),
+    nearLatitude: readNumber('nearLatitude'),
+    nearLongitude: readNumber('nearLongitude'),
+    radiusKm: readNumber('radiusKm'),
+    currency: readText('currency'),
+    truckTypeId: readText('truckTypeId'),
+    pricingMode: readText('pricingMode') as MarketplaceSearchFilters['pricingMode'],
+    page: Math.max(1, Math.floor(readNumber('page') ?? 1)),
+    pageSize: Math.min(100, Math.max(1, Math.floor(readNumber('pageSize') ?? 20))),
+  };
 }
 
 /** Searches active Marketplace load cycles visible to the current TransportPartner actor. */
@@ -70,7 +101,8 @@ export async function searchMarketplaceLoads(
   actor: PartnerActorHeadersContext,
   signal?: AbortSignal,
 ): Promise<MarketplaceSearchResult> {
-  const query = buildSearchQueryString(filters);
+  const serialized = serializeMarketplaceSearchFilters(filters);
+  const query = serialized ? `?${serialized}` : '';
   const { data, meta } = await requestPartnerPaginatedApi<
     MarketplaceLoadSummaryDto[]
   >(`/api/v1/marketplace/loads${query}`, { method: 'GET', signal }, actor);
@@ -79,6 +111,19 @@ export async function searchMarketplaceLoads(
     items: Array.isArray(data) ? data : [],
     meta,
   };
+}
+
+/** Reads one currently visible load through the safe marketplace projection. */
+export async function getMarketplaceLoadDetails(
+  publishingCycleId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<MarketplaceLoadSummaryDto> {
+  return await requestPartnerApi<MarketplaceLoadSummaryDto>(
+    `/api/v1/marketplace/loads/${encodeURIComponent(publishingCycleId)}`,
+    { method: 'GET', signal },
+    actor,
+  );
 }
 
 /** Submits a competitive OpenBidding offer on an active publishing cycle. */

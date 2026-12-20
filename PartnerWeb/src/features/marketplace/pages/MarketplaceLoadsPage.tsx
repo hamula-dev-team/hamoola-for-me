@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PartnerApiError,
   type PaginationMeta,
@@ -11,9 +12,12 @@ import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
-import { searchMarketplaceLoads } from '../api/marketplaceApi.ts';
+import {
+  parseMarketplaceSearchFilters,
+  searchMarketplaceLoads,
+  serializeMarketplaceSearchFilters,
+} from '../api/marketplaceApi.ts';
 import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
-import { LoadInspectDrawer } from '../components/LoadInspectDrawer.tsx';
 import { MarketplaceFilterBar } from '../components/MarketplaceFilterBar.tsx';
 import { MarketplaceLoadCard } from '../components/MarketplaceLoadCard.tsx';
 import { SubmitBidModal } from '../components/SubmitBidModal.tsx';
@@ -24,28 +28,36 @@ import type {
 } from '../types/marketplace.types.ts';
 import {
   EMPTY_FILTER_DRAFT,
+  marketplaceFilterDraftFromFilters,
   type MarketplaceFilterDraft,
   type UiLang,
 } from '../utils/marketplaceFormatting.ts';
-
-const INITIAL_FILTERS: MarketplaceSearchFilters = {
-  page: 1,
-  pageSize: 20,
-};
 
 export function MarketplaceLoadsPage() {
   const { i18n, t } = useTranslation(['marketplace', 'common']);
   const lang: UiLang = i18n.language === 'en' ? 'en' : 'ar';
   const { actorUserId, partnerAccountId, accountType, actorRole } =
     usePartnerSession();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchQuery = searchParams.toString();
+  const committedFilters = useMemo(
+    () => parseMarketplaceSearchFilters(searchQuery),
+    [searchQuery],
+  );
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
   const [catalogs, setCatalogs] = useState<PartnerCatalogBundle | null>(null);
-  const [filterDraft, setFilterDraft] =
-    useState<MarketplaceFilterDraft>(EMPTY_FILTER_DRAFT);
-  const [committedFilters, setCommittedFilters] =
-    useState<MarketplaceSearchFilters>(INITIAL_FILTERS);
+  const [draftState, setDraftState] =
+    useState<MarketplaceFilterDraft>(() =>
+      marketplaceFilterDraftFromFilters(committedFilters),
+    );
+  const [draftSearchQuery, setDraftSearchQuery] = useState(searchQuery);
+  const filterDraft =
+    draftSearchQuery === searchQuery
+      ? draftState
+      : marketplaceFilterDraftFromFilters(committedFilters);
 
   const [items, setItems] = useState<MarketplaceLoadSummaryDto[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
@@ -53,8 +65,6 @@ export function MarketplaceLoadsPage() {
   const [errorState, setErrorState] = useState<'none' | 'forbidden' | 'failed'>(
     'none',
   );
-  const [inspectedLoad, setInspectedLoad] =
-    useState<MarketplaceLoadSummaryDto | null>(null);
   const [biddingLoad, setBiddingLoad] =
     useState<MarketplaceLoadSummaryDto | null>(null);
 
@@ -149,8 +159,19 @@ export function MarketplaceLoadsPage() {
   const handleResetFilters = () => {
     setLoading(true);
     setErrorState('none');
-    setFilterDraft(EMPTY_FILTER_DRAFT);
-    setCommittedFilters(INITIAL_FILTERS);
+    setDraftSearchQuery('');
+    setDraftState(EMPTY_FILTER_DRAFT);
+    setSearchParams(new URLSearchParams(), { replace: true });
+  };
+
+  const handleChangeDraft = (next: MarketplaceFilterDraft) => {
+    setDraftSearchQuery(searchQuery);
+    setDraftState(next);
+  };
+
+  const applyUrlFilters = (nextFilters: MarketplaceSearchFilters) => {
+    const serialized = serializeMarketplaceSearchFilters(nextFilters);
+    setSearchParams(new URLSearchParams(serialized), { replace: true });
   };
 
   return (
@@ -217,11 +238,11 @@ export function MarketplaceLoadsPage() {
           catalogs={catalogs}
           draft={filterDraft}
           loading={loading}
-          onChangeDraft={setFilterDraft}
+          onChangeDraft={handleChangeDraft}
           onApply={(nextFilters) => {
             setLoading(true);
             setErrorState('none');
-            setCommittedFilters(nextFilters);
+            applyUrlFilters(nextFilters);
           }}
           onReset={handleResetFilters}
         />
@@ -265,7 +286,12 @@ export function MarketplaceLoadsPage() {
                   key={load.publishingCycleId}
                   load={load}
                   lang={lang}
-                  onInspect={setInspectedLoad}
+                  onInspect={(selectedLoad) => {
+                    const query = serializeMarketplaceSearchFilters(committedFilters);
+                    navigate(
+                      `/marketplace/loads/${encodeURIComponent(selectedLoad.publishingCycleId)}${query ? `?${query}` : ''}`,
+                    );
+                  }}
                   onBid={setBiddingLoad}
                 />
               ))}
@@ -287,10 +313,10 @@ export function MarketplaceLoadsPage() {
                   onClick={() => {
                     setLoading(true);
                     setErrorState('none');
-                    setCommittedFilters((prev) => ({
-                      ...prev,
+                    applyUrlFilters({
+                      ...committedFilters,
                       page: Math.max(1, currentPage - 1),
-                    }));
+                    });
                   }}
                   className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -302,10 +328,10 @@ export function MarketplaceLoadsPage() {
                   onClick={() => {
                     setLoading(true);
                     setErrorState('none');
-                    setCommittedFilters((prev) => ({
-                      ...prev,
+                    applyUrlFilters({
+                      ...committedFilters,
                       page: currentPage + 1,
-                    }));
+                    });
                   }}
                   className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -316,16 +342,6 @@ export function MarketplaceLoadsPage() {
           </>
         )}
       </div>
-
-      <LoadInspectDrawer
-        load={inspectedLoad}
-        lang={lang}
-        onClose={() => setInspectedLoad(null)}
-        onBid={(load) => {
-          setInspectedLoad(null);
-          setBiddingLoad(load);
-        }}
-      />
 
       <SubmitBidModal
         key={biddingLoad?.publishingCycleId ?? 'closed'}

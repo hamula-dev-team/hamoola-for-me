@@ -128,6 +128,38 @@ internal sealed class MarketplaceSearchService(
         return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Success(result);
     }
 
+    public async Task<Result<MarketplaceLoadSummaryDto>> GetPublishedLoadDetailsAsync(
+        Guid publishingCycleId,
+        CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<MarketplaceLoadSummaryDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (actor.IsInAnyRole(HamoolaActorRoles.FleetDriver))
+        {
+            return Result<MarketplaceLoadSummaryDto>.Failure(
+                new DomainError("Marketplace.Search.FleetDriverForbidden", ErrorKind.Forbidden));
+        }
+
+        var visibilityResult = ResolveVisibility(timeProvider.GetUtcNow());
+        if (!visibilityResult.IsSuccess)
+        {
+            return Result<MarketplaceLoadSummaryDto>.Failure(visibilityResult.Error!);
+        }
+
+        var load = await searchQuery.GetPublishedLoadDetailsAsync(
+            publishingCycleId,
+            visibilityResult.Value!,
+            ct);
+        return load is null
+            ? Result<MarketplaceLoadSummaryDto>.Failure(
+                new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound))
+            : Result<MarketplaceLoadSummaryDto>.Success(load);
+    }
+
     private Result<MarketplaceSearchVisibilityContext> ResolveVisibility(DateTimeOffset nowUtc)
     {
         if (actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin, HamoolaActorRoles.FinanceAdmin))

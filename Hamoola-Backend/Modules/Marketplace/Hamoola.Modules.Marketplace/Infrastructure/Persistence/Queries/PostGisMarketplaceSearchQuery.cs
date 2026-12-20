@@ -180,4 +180,103 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
         var hasNextPage = page * pageSize < totalCount;
         return (items, new PaginationMeta(page, pageSize, totalCount, hasNextPage));
     }
+
+    public async Task<MarketplaceLoadSummaryDto?> GetPublishedLoadDetailsAsync(
+        Guid publishingCycleId,
+        MarketplaceSearchVisibilityContext visibility,
+        CancellationToken ct)
+    {
+        var nowUtc = visibility.NowUtc;
+        var query =
+            from cycle in db.LoadPublishingCycles.AsNoTracking()
+            join snap in db.LoadPublishingSnapshots.AsNoTracking()
+                on cycle.PublishingCycleId equals snap.PublishingCycleId
+            where cycle.PublishingCycleId == publishingCycleId
+               && cycle.CycleStatus == "Published"
+               && (cycle.BiddingDeadlineUtc == null || cycle.BiddingDeadlineUtc > nowUtc)
+            select new { cycle, snap };
+
+        if (visibility.AllowedAudiences is { Count: > 0 } allowedAudiences)
+        {
+            query = query.Where(x => allowedAudiences.Contains(x.cycle.Audience));
+        }
+
+        if (!visibility.IncludeAllDistributionPhases)
+        {
+            query = query.Where(x =>
+                x.cycle.CurrentDistributionPhase == "OpenMarketplace"
+                || (x.cycle.DistributionScope == "NetworkThenMarketplace"
+                    && x.cycle.NetworkPhaseDeadlineUtc != null
+                    && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc));
+        }
+
+        var row = await query
+            .Select(x => new
+            {
+                x.cycle.PublishingCycleId,
+                x.snap.LoadId,
+                x.snap.PublicLoadNumber,
+                x.cycle.PricingMode,
+                x.cycle.Audience,
+                x.snap.LoadCurrency,
+                x.snap.FreightPriceAmount,
+                x.snap.EstimatedTotalWeightKg,
+                x.snap.EstimatedTotalVolumeCbm,
+                x.snap.PrimaryCargoCategoryId,
+                x.snap.TruckTypeId,
+                x.snap.OriginRegionId,
+                x.snap.OriginCityId,
+                x.snap.OriginLogisticsHubId,
+                x.snap.DestinationRegionId,
+                x.snap.DestinationCityId,
+                x.snap.DestinationLogisticsHubId,
+                x.snap.StopCount,
+                x.snap.PickupWindowStartUtc,
+                x.snap.PickupWindowEndUtc,
+                x.cycle.PublishedAtUtc,
+                x.cycle.BiddingDeadlineUtc,
+                x.snap.SnapshotPayload,
+            })
+            .SingleOrDefaultAsync(ct);
+
+        if (row is null) return null;
+
+        string? ownBidStatus = null;
+        if (visibility.OwnBidderAccountId is Guid ownBidderAccountId)
+        {
+            ownBidStatus = await db.Bids
+                .AsNoTracking()
+                .Where(b => b.PublishingCycleId == publishingCycleId && b.BidderAccountId == ownBidderAccountId)
+                .OrderByDescending(b => b.UpdatedAtUtc)
+                .ThenByDescending(b => b.CreatedAtUtc)
+                .ThenByDescending(b => b.BidId)
+                .Select(b => b.BidStatus)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        var source = new MarketplacePublicSource(
+            row.PublishingCycleId,
+            row.LoadId,
+            row.PublicLoadNumber,
+            row.PricingMode,
+            row.Audience,
+            row.LoadCurrency,
+            row.FreightPriceAmount,
+            row.EstimatedTotalWeightKg,
+            row.EstimatedTotalVolumeCbm,
+            row.PrimaryCargoCategoryId,
+            row.TruckTypeId,
+            new PublicStopReference(1, "Pickup", row.OriginRegionId, row.OriginCityId, row.OriginLogisticsHubId),
+            new PublicStopReference(row.StopCount, "Dropoff", row.DestinationRegionId, row.DestinationCityId, row.DestinationLogisticsHubId),
+            row.StopCount,
+            row.PickupWindowStartUtc,
+            row.PickupWindowEndUtc,
+            row.PublishedAtUtc,
+            row.BiddingDeadlineUtc,
+            ownBidStatus,
+            row.SnapshotPayload);
+
+        var projected = await MarketplacePublicProjection.ProjectAsync([source], catalog, ct);
+        return projected[0];
+    }
 }

@@ -554,6 +554,8 @@ public sealed class TransportRequestsAndMarketplaceTests
     {
         public MarketplaceSearchVisibilityContext? LastVisibility { get; private set; }
         public MarketplaceSearchFilters? LastFilters { get; private set; }
+        public Guid? LastDetailsCycleId { get; private set; }
+        public MarketplaceLoadSummaryDto? LoadDetails { get; set; }
 
         public Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)> SearchPublishedLoadsAsync(
             MarketplaceSearchFilters filters,
@@ -566,6 +568,16 @@ public sealed class TransportRequestsAndMarketplaceTests
             LastFilters = filters;
             return Task.FromResult<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>(
                 ([], new PaginationMeta(1, 20, 0, false)));
+        }
+
+        public Task<MarketplaceLoadSummaryDto?> GetPublishedLoadDetailsAsync(
+            Guid publishingCycleId,
+            MarketplaceSearchVisibilityContext visibility,
+            CancellationToken ct)
+        {
+            LastDetailsCycleId = publishingCycleId;
+            LastVisibility = visibility;
+            return Task.FromResult(LoadDetails);
         }
     }
 
@@ -633,6 +645,26 @@ public sealed class TransportRequestsAndMarketplaceTests
         Assert.Equal(["AllProviders", "TransportPartnersOnly"], partnerQuery.LastVisibility!.AllowedAudiences);
         Assert.False(partnerQuery.LastVisibility.IncludeAllDistributionPhases);
         Assert.Equal(partnerAccountId, partnerQuery.LastVisibility.OwnBidderAccountId);
+
+        var detailsCycleId = Guid.CreateVersion7();
+        var detailsService = new MarketplaceSearchService(
+            new StubActor(true, partnerAccountId, HamoolaActorRoles.PartnerDispatcher),
+            geo,
+            partnerQuery,
+            time);
+        var detailsResult = await detailsService.GetPublishedLoadDetailsAsync(detailsCycleId, CancellationToken.None);
+        Assert.False(detailsResult.IsSuccess);
+        Assert.Equal(ErrorKind.NotFound, detailsResult.Error!.Kind);
+        Assert.Equal(detailsCycleId, partnerQuery.LastDetailsCycleId);
+        Assert.Equal(partnerAccountId, partnerQuery.LastVisibility!.OwnBidderAccountId);
+
+        var unauthenticatedDetails = await unauthSvc.GetPublishedLoadDetailsAsync(detailsCycleId, CancellationToken.None);
+        Assert.False(unauthenticatedDetails.IsSuccess);
+        Assert.Equal(ErrorKind.Unauthorized, unauthenticatedDetails.Error!.Kind);
+
+        var forbiddenDetails = await fleetSvc.GetPublishedLoadDetailsAsync(detailsCycleId, CancellationToken.None);
+        Assert.False(forbiddenDetails.IsSuccess);
+        Assert.Equal(ErrorKind.Forbidden, forbiddenDetails.Error!.Kind);
 
         var adminQuery = new CapturingSearchQuery();
         var adminSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.Admin), geo, adminQuery, time);
@@ -832,6 +864,28 @@ public sealed class TransportRequestsAndMarketplaceTests
         var partnerLoad = Assert.Single(partnerItems, item => item.LoadId == partnerLoadId);
         Assert.Equal("Pending", partnerLoad.OwnBidStatus);
         Assert.Equal(FixedNowUtc.AddHours(6), partnerLoad.BiddingDeadlineUtc);
+
+        var partnerDetails = await pgQuery.GetPublishedLoadDetailsAsync(
+            partnerCycle.PublishingCycleId,
+            new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc, partnerAccountId),
+            CancellationToken.None);
+        Assert.NotNull(partnerDetails);
+        Assert.Equal(partnerLoadId, partnerDetails.LoadId);
+        Assert.Equal("Pending", partnerDetails.OwnBidStatus);
+        Assert.Equal(partnerLoad.BiddingDeadlineUtc, partnerDetails.BiddingDeadlineUtc);
+
+        var hiddenPartnerDetails = await pgQuery.GetPublishedLoadDetailsAsync(
+            partnerCycle.PublishingCycleId,
+            new MarketplaceSearchVisibilityContext(["AllProviders", "IndependentDriversOnly"], false, FixedNowUtc),
+            CancellationToken.None);
+        Assert.Null(hiddenPartnerDetails);
+
+        var privateCycle = await mktDb.LoadPublishingCycles.AsNoTracking()
+            .SingleAsync(cycle => cycle.LoadId == privateLoadId);
+        Assert.Null(await pgQuery.GetPublishedLoadDetailsAsync(
+            privateCycle.PublishingCycleId,
+            new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
+            CancellationToken.None));
 
         var (otherPartnerItems, _) = await pgQuery.SearchPublishedLoadsAsync(
             new MarketplaceSearchFilters(PageSize: 100),

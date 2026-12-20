@@ -7,6 +7,11 @@ const MarketplaceLoadsPage = lazy(async () => {
   return { default: m.MarketplaceLoadsPage };
 });
 
+const MarketplaceLoadDetailsPage = lazy(async () => {
+  const m = await import('../features/marketplace/index.ts');
+  return { default: m.MarketplaceLoadDetailsPage };
+});
+
 const MyBidsPage = lazy(async () => {
   const m = await import('../features/marketplace/index.ts');
   return { default: m.MyBidsPage };
@@ -32,6 +37,10 @@ export function PartnerRouter() {
           <Route
             path="/marketplace/loads"
             element={<MarketplaceLoadsPage />}
+          />
+          <Route
+            path="/marketplace/loads/:publishingCycleId"
+            element={<MarketplaceLoadDetailsPage />}
           />
           <Route path="/marketplace/my-bids" element={<MyBidsPage />} />
           <Route
