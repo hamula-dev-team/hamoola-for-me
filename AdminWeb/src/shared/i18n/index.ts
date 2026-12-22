@@ -27,13 +27,31 @@ import enTopupsPayouts from './locales/en/topupsPayouts.json';
 import enVehicles from './locales/en/vehicles.json';
 
 export type SupportedLocale = 'ar' | 'en';
+export const ADMIN_LANG_STORAGE_KEY = 'hamoola.adminweb.lang';
+
+function readInitialLocale(): SupportedLocale {
+  try {
+    const saved = window.localStorage.getItem(ADMIN_LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'ar') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage read errors; keep Arabic default.
+  }
+  return 'ar';
+}
 
 export function syncDocumentDirection(locale: SupportedLocale): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.lang = locale;
   document.documentElement.dir = dir;
   document.title = i18n.t('common:brand.pageTitle');
 }
+
+const initialLocale = readInitialLocale();
 
 void i18n.use(initReactI18next).init({
   resources: {
@@ -66,7 +84,7 @@ void i18n.use(initReactI18next).init({
       vehicles: enVehicles,
     },
   },
-  lng: 'ar',
+  lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'common',
   ns: [
@@ -88,11 +106,16 @@ void i18n.use(initReactI18next).init({
   },
 });
 
-syncDocumentDirection('ar');
+syncDocumentDirection(initialLocale);
 
 i18n.on('languageChanged', (lng) => {
   const normalized: SupportedLocale = lng.startsWith('en') ? 'en' : 'ar';
   syncDocumentDirection(normalized);
+  try {
+    window.localStorage.setItem(ADMIN_LANG_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage persistence errors cleanly.
+  }
 });
 
 export default i18n;

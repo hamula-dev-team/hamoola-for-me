@@ -19,6 +19,7 @@ function readInitialTheme(): ShipperThemeMode {
 
 function applyThemeToDocument(mode: ShipperThemeMode): void {
   document.documentElement.dataset.theme = mode;
+  document.documentElement.classList.toggle('dark', mode === 'dark');
   document.documentElement.style.colorScheme = mode;
 }
 

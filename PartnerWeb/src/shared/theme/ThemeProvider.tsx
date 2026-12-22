@@ -19,6 +19,7 @@ function readInitialTheme(): PartnerThemeMode {
 
 function applyThemeToDocument(mode: PartnerThemeMode): void {
   document.documentElement.dataset.theme = mode;
+  document.documentElement.classList.toggle('dark', mode === 'dark');
   document.documentElement.style.colorScheme = mode;
 }
 

@@ -18,6 +18,11 @@ export class CatalogApiError extends Error {
 
 export { CatalogApiError as ApiClientError };
 
+export interface ApiAuthBridge {
+  getAccessToken: () => string | null;
+  refreshSession?: () => Promise<string | null>;
+}
+
 interface ApiEnvelope<T> {
   success?: boolean;
   data?: T;
@@ -25,9 +30,28 @@ interface ApiEnvelope<T> {
   message?: string | null;
 }
 
+const API_BASE_URL =
+  (import.meta.env?.VITE_API_BASE_URL as string | undefined)
+    ?.trim()
+    .replace(/\/$/, '') ?? '';
+
+let authBridge: ApiAuthBridge | null = null;
+
+/** Registers an optional in-memory Bearer token and single-flight refresh provider. */
+export function configureAdminAuthBridge(bridge: ApiAuthBridge | null): void {
+  authBridge = bridge;
+}
+
 function resolveLanguageHeader(): string {
   const lang = document.documentElement.lang?.toLowerCase();
   return lang === 'en' ? 'en' : 'ar';
+}
+
+function resolveApiUrl(url: string): string {
+  if (!API_BASE_URL || /^https?:\/\//i.test(url)) {
+    return url;
+  }
+  return `${API_BASE_URL}${url}`;
 }
 
 function resolveDevRoleHeaders(): Record<string, string> {
@@ -43,30 +67,83 @@ function resolveDevRoleHeaders(): Record<string, string> {
   return { 'X-Dev-Actor-Role': 'Admin' };
 }
 
+function cloneFormData(formData: FormData): FormData {
+  const cloned = new FormData();
+  formData.forEach((value, key) => {
+    cloned.append(key, value);
+  });
+  return cloned;
+}
+
+function buildRequestHeaders(
+  initHeaders: HeadersInit | undefined,
+  isMultipart: boolean,
+  accessToken: string | null,
+): Headers {
+  const headers = new Headers();
+  if (!isMultipart) {
+    headers.set('Content-Type', 'application/json');
+  }
+  headers.set('Accept-Language', resolveLanguageHeader());
+
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  } else {
+    for (const [key, value] of Object.entries(resolveDevRoleHeaders())) {
+      headers.set(key, value);
+    }
+  }
+
+  if (initHeaders) {
+    new Headers(initHeaders).forEach((value, key) => {
+      headers.set(key, value);
+    });
+  }
+
+  return headers;
+}
+
+function normalizeToken(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
+}
+
 /**
- * Shared JSON request transport for all AdminWeb API modules.
- * Injects Accept-Language + DEV actor role headers and normalizes ApiResponse<T> envelopes and errors.
+ * Shared JSON/Multipart request transport for all AdminWeb API modules.
+ * Sends credentials for HttpOnly refresh cookies, prefers Bearer auth over DEV headers,
+ * and replays once after an auth-bridge refresh on HTTP 401.
  */
 export async function requestApiJson<T>(
   url: string,
   init: RequestInit = {},
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept-Language': resolveLanguageHeader(),
-        ...resolveDevRoleHeaders(),
-        ...(init.headers ?? {}),
-      },
-    });
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') {
-      throw err;
+  const targetUrl = resolveApiUrl(url);
+  const isMultipart = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  const originalFormData = isMultipart ? (init.body as FormData) : null;
+
+  const performFetch = async (accessToken: string | null): Promise<Response> => {
+    try {
+      return await fetch(targetUrl, {
+        ...init,
+        credentials: 'include',
+        body: originalFormData ? cloneFormData(originalFormData) : init.body,
+        headers: buildRequestHeaders(init.headers, isMultipart, accessToken),
+      });
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') {
+        throw err;
+      }
+      throw new CatalogApiError('apiUnavailable');
     }
-    throw new CatalogApiError('apiUnavailable');
+  };
+
+  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
+
+  if (response.status === 401 && authBridge?.refreshSession) {
+    const refreshedToken = normalizeToken(await authBridge.refreshSession());
+    if (refreshedToken) {
+      response = await performFetch(refreshedToken);
+    }
   }
 
   const contentType = response.headers.get('content-type') ?? '';

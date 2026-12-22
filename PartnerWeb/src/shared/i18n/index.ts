@@ -22,6 +22,9 @@ function readInitialLocale(): SupportedLocale {
 }
 
 export function syncDocumentDirection(locale: SupportedLocale): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.lang = locale;
   document.documentElement.dir = dir;
@@ -44,5 +47,15 @@ void i18n.use(initReactI18next).init({
 });
 
 syncDocumentDirection(initialLocale);
+
+i18n.on('languageChanged', (lng) => {
+  const normalized: SupportedLocale = lng.startsWith('en') ? 'en' : 'ar';
+  syncDocumentDirection(normalized);
+  try {
+    window.localStorage.setItem(PARTNER_LANG_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage persistence errors cleanly.
+  }
+});
 
 export default i18n;

@@ -19,6 +19,7 @@ function readInitialTheme(): AdminThemeMode {
 
 function applyThemeToDocument(mode: AdminThemeMode): void {
   document.documentElement.dataset.theme = mode;
+  document.documentElement.classList.toggle('dark', mode === 'dark');
   document.documentElement.style.colorScheme = mode;
 }
 

@@ -18,6 +18,11 @@ export class PartnerApiError extends Error {
   }
 }
 
+export interface ApiAuthBridge {
+  getAccessToken: () => string | null;
+  refreshSession?: () => Promise<string | null>;
+}
+
 export interface PaginationMeta {
   totalCount: number;
   page: number;
@@ -40,9 +45,28 @@ export interface PartnerActorHeadersContext {
   actorRole: 'PartnerDispatcher';
 }
 
+const API_BASE_URL =
+  (import.meta.env?.VITE_API_BASE_URL as string | undefined)
+    ?.trim()
+    .replace(/\/$/, '') ?? '';
+
+let authBridge: ApiAuthBridge | null = null;
+
+/** Registers an optional in-memory Bearer token and single-flight refresh provider. */
+export function configurePartnerAuthBridge(bridge: ApiAuthBridge | null): void {
+  authBridge = bridge;
+}
+
 function resolveLanguageHeader(): string {
   const lang = document.documentElement.lang?.toLowerCase();
   return lang === 'en' ? 'en' : 'ar';
+}
+
+function resolveApiUrl(url: string): string {
+  if (!API_BASE_URL || /^https?:\/\//i.test(url)) {
+    return url;
+  }
+  return `${API_BASE_URL}${url}`;
 }
 
 function buildDevHeaders(
@@ -58,31 +82,81 @@ function buildDevHeaders(
     : {};
 }
 
+function cloneFormData(formData: FormData): FormData {
+  const cloned = new FormData();
+  formData.forEach((value, key) => {
+    cloned.append(key, value);
+  });
+  return cloned;
+}
+
+function normalizeToken(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function buildRequestHeaders(
+  initHeaders: HeadersInit | undefined,
+  isMultipart: boolean,
+  accessToken: string | null,
+  actor?: PartnerActorHeadersContext,
+): Headers {
+  const headers = new Headers();
+  if (!isMultipart) {
+    headers.set('Content-Type', 'application/json');
+  }
+  headers.set('Accept-Language', resolveLanguageHeader());
+
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  } else {
+    for (const [key, value] of Object.entries(buildDevHeaders(actor))) {
+      headers.set(key, value);
+    }
+  }
+
+  if (initHeaders) {
+    new Headers(initHeaders).forEach((value, key) => {
+      headers.set(key, value);
+    });
+  }
+
+  return headers;
+}
+
 async function executePartnerFetch<T>(
   url: string,
   init: RequestInit,
   actor?: PartnerActorHeadersContext,
 ): Promise<ApiEnvelope<T> | T> {
-  const devHeaders = buildDevHeaders(actor);
+  const targetUrl = resolveApiUrl(url);
   const isMultipart =
     typeof FormData !== 'undefined' && init.body instanceof FormData;
+  const originalFormData = isMultipart ? (init.body as FormData) : null;
 
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      ...init,
-      headers: {
-        ...(isMultipart ? {} : { 'Content-Type': 'application/json' }),
-        'Accept-Language': resolveLanguageHeader(),
-        ...devHeaders,
-        ...(init.headers ?? {}),
-      },
-    });
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') {
-      throw err;
+  const performFetch = async (accessToken: string | null): Promise<Response> => {
+    try {
+      return await fetch(targetUrl, {
+        ...init,
+        credentials: 'include',
+        body: originalFormData ? cloneFormData(originalFormData) : init.body,
+        headers: buildRequestHeaders(init.headers, isMultipart, accessToken, actor),
+      });
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') {
+        throw err;
+      }
+      throw new PartnerApiError('apiUnavailable');
     }
-    throw new PartnerApiError('apiUnavailable');
+  };
+
+  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
+
+  if (response.status === 401 && authBridge?.refreshSession) {
+    const refreshedToken = normalizeToken(await authBridge.refreshSession());
+    if (refreshedToken) {
+      response = await performFetch(refreshedToken);
+    }
   }
 
   const contentType = response.headers.get('content-type') ?? '';
@@ -129,8 +203,9 @@ async function executePartnerFetch<T>(
 }
 
 /**
- * Isolated JSON request transport for PartnerWeb APIs.
- * Sends Accept-Language and DEV TransportPartner actor headers while normalizing ApiResponse<T>.
+ * Isolated JSON/Multipart request transport for PartnerWeb APIs.
+ * Sends credentials for HttpOnly refresh cookies, prefers Bearer auth over DEV headers,
+ * and replays once after an auth-bridge refresh on HTTP 401.
  */
 export async function requestPartnerApi<T>(
   url: string,
