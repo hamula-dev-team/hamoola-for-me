@@ -1,12 +1,105 @@
 {
+  "select": {
+    "searchPlaceholder": "ابحث في الخيارات",
+    "noResults": "لا توجد نتائج مطابقة"
+  },
   "brand": {
     "name": "حمولة",
-    "subtitle": "الإدارة والتشغيل",
-    "pageTitle": "حمولة — الإدارة والتشغيل"
+    "subtitle": "لوحة الإدارة",
+    "pageTitle": "حمولة — لوحة الإدارة والتشغيل"
   },
   "language": {
     "toggleLabel": "عربي / EN",
     "toggleAriaLabel": "تبديل اللغة بين العربية والإنجليزية"
+  },
+  "theme": {
+    "lightLabel": "فاتح",
+    "darkLabel": "داكن",
+    "toggleAriaLabel": "تبديل المظهر بين الوضع الفاتح والوضع الداكن"
+  },
+  "roles": {
+    "SuperAdmin": "المشرف الأعلى",
+    "Admin": "إدارة العمليات",
+    "FinanceAdmin": "الإدارة المالية",
+    "switchRoleLabel": "دور المعاينة"
+  },
+  "shell": {
+    "openMenu": "فتح القائمة الجانبية",
+    "closeMenu": "إغلاق القائمة الجانبية",
+    "pinSidebar": "تثبيت القائمة الجانبية",
+    "unpinSidebar": "إلغاء تثبيت القائمة الجانبية",
+    "quickSearchPlaceholder": "بحث سريع...",
+    "quickSearchTitle": "الانتقال السريع",
+    "quickSearchInputPlaceholder": "ابحث عن شاشة...",
+    "quickSearchEmpty": "لا توجد شاشات مطابقة.",
+    "shortcutHint": "Ctrl+K",
+    "plannedBadge": "قريباً",
+    "teammateScopeBadge": "فريق الحسابات",
+    "advancedBadge": "متقدم",
+    "navAriaLabel": "القائمة الرئيسية",
+    "breadcrumbAriaLabel": "مسار الصفحة",
+    "noAccessTitle": "خارج نطاق الصلاحيات",
+    "noAccessDescription": "هذا القسم غير متاح للدور المحدد حالياً.",
+    "backToCatalogs": "العودة إلى البضائع والوثائق",
+    "plannedPageTitle": "قيد التطوير",
+    "plannedPageDescription": "ستتوفر هذه الخدمة في التحديث القادم.",
+    "signOut": "تسجيل الخروج"
+  },
+  "nav": {
+    "groups": {
+      "catalogs": "التشغيل والبيانات",
+      "governance": "الإدارة والسياسات",
+      "marketplace": "الطلبات والسوق",
+      "finance": "المالية",
+      "accounts": "الحسابات"
+    },
+    "items": {
+      "dashboard": "لوحة التحكم",
+      "geography": "إدارة الجغرافيا والمواقع",
+      "geographyDirectory": "الدليل الجغرافي",
+      "geographySuggestions": "مقترحات المواقع",
+      "geographyReadiness": "التغطية والجاهزية",
+      "geographyTools": "الأدوات الجغرافية",
+      "cargoSpecs": "البضائع والوثائق",
+      "vehiclesHandling": "الشاحنات والمناولة",
+      "policiesRoles": "سياسات السوق",
+      "systemSettings": "إعدادات النظام",
+      "loadsMarketplace": "إدارة الحمولات",
+      "currencies": "العملات والحدود",
+      "providersAccounts": "البنوك والمحافظ",
+      "topupsPayouts": "طلبات الشحن والسحب",
+      "ledgerSagas": "القيود والتعويضات",
+      "verificationQueue": "توثيق الحسابات"
+    }
+  },
+  "actions": {
+    "save": "حفظ التغييرات",
+    "create": "إنشاء وإضافة",
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "confirm": "تأكيد",
+    "edit": "تعديل",
+    "activate": "تفعيل",
+    "deactivate": "تعطيل",
+    "resetFilters": "إعادة ضبط الفلاتر",
+    "refresh": "تحديث البيانات",
+    "discard": "تجاهل التعديلات",
+    "keepEditing": "متابعة التعديل"
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "groupGeneral": "التنقل العام",
+    "groupPageContext": "إجراءات الصفحة الحالية",
+    "quickJump": "الانتقال السريع بين الشاشات",
+    "focusSearch": "التركيز على حقل البحث",
+    "closeTopLayer": "إغلاق النافذة أو القائمة النشطة",
+    "openHelp": "عرض دليل الاختصارات",
+    "saveForm": "حفظ النموذج المفتوح",
+    "mapFullscreen": "تكبير أو تصغير الخريطة النشطة",
+    "mapMode": "تبديل نمط الخريطة",
+    "hintNavigate": "للتنقل",
+    "hintSelect": "للفتح",
+    "hintHelp": "للاختصارات"
   },
   "validation": {
     "common": {
@@ -16,22 +109,23 @@
   "errors": {
     "network": {
       "offline": "لا يوجد اتصال بالإنترنت. يرجى التحقق من الشبكة والمحاولة مرة أخرى.",
-      "timeout": "انتهت مهلة الاتصال. يرجى المحاولة مرة أخرى."
+      "timeout": "انتهت مهلة الاتصال. يرجى المحاولة مرة أخرى.",
+      "apiUnavailable": "تعذّر الاتصال بالخدمة حالياً."
     },
     "http": {
       "unauthorized": "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
       "forbidden": "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
       "notFound": "المورد المطلوب غير موجود.",
-      "conflict": "حدث تعارض في البيانات. يرجى التحديث والمحاولة مرة أخرى.",
+      "conflict": "حدث تعارض في البيانات (تعديل متزامن). يرجى التحديث والمحاولة مرة أخرى.",
       "serverError": "حدث خطأ في الخادم. يرجى المحاولة بعد قليل."
     },
     "unknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
   },
   "screens": {
     "VerificationQueueScreen": {
-      "title": "مركز التوثيق والمراجعة (KYC / KYB)",
-      "subtitle": "تم تسجيل الدخول بنجاح. هذه الواجهة جاهزة لربط طوابير مراجعة السائقين والشاحنين والشركات.",
-      "statusBadge": "الحالة: قيد التجهيز",
+      "title": "توثيق الحسابات",
+      "subtitle": "هذا القسم ضمن نطاق فريق الحسابات.",
+      "statusBadge": "فريق الحسابات",
       "signOutButton": "تسجيل الخروج"
     }
   }

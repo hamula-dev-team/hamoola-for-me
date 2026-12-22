@@ -1,0 +1,83 @@
+namespace Hamoola.Modules.TransportRequests.Domain.Loads;
+
+/// <summary>Pickup or Dropoff location linked to an active City/District and/or Logistics Hub.</summary>
+public sealed class LoadLocation
+{
+    private LoadLocation() { }
+
+    public Guid LoadLocationId { get; private set; }
+    public Guid LoadId { get; private set; }
+    public string LocationType { get; private set; } = "Pickup";
+    public int SequenceOrder { get; private set; }
+
+    public Guid? RegionId { get; private set; }
+    public Guid? CityId { get; private set; }
+    public Guid? LogisticsHubId { get; private set; }
+    public string? CustomCityName { get; private set; }
+    public Guid? DistrictId { get; private set; }
+    public string? CustomDistrictName { get; private set; }
+
+    public decimal? Latitude { get; private set; }
+    public decimal? Longitude { get; private set; }
+    public string? CoordinatePrecision { get; private set; }
+
+    public string? FacilityName { get; private set; }
+    public string? AddressLine { get; private set; }
+    public string? LocationLandmarkNotes { get; private set; }
+
+    public DateTimeOffset? WindowStartUtc { get; private set; }
+    public DateTimeOffset? WindowEndUtc { get; private set; }
+    public string? ContactName { get; private set; }
+    public string? ContactPhone { get; private set; }
+
+    public static LoadLocation Create(
+        Guid loadId,
+        string locationType,
+        int sequenceOrder,
+        Guid? regionId,
+        Guid? cityId,
+        Guid? logisticsHubId,
+        string? customCityName,
+        Guid? districtId,
+        string? customDistrictName,
+        decimal? latitude,
+        decimal? longitude,
+        string? coordinatePrecision,
+        string? facilityName,
+        string? addressLine,
+        string? locationLandmarkNotes,
+        DateTimeOffset? windowStartUtc,
+        DateTimeOffset? windowEndUtc,
+        string? contactName,
+        string? contactPhone)
+    {
+        return new LoadLocation
+        {
+            LoadLocationId = Guid.CreateVersion7(),
+            LoadId = loadId,
+            LocationType = locationType.Trim(),
+            SequenceOrder = sequenceOrder,
+            RegionId = regionId,
+            CityId = cityId,
+            LogisticsHubId = logisticsHubId,
+            CustomCityName = TrimOrNull(customCityName),
+            DistrictId = districtId,
+            CustomDistrictName = TrimOrNull(customDistrictName),
+            Latitude = latitude.HasValue ? decimal.Round(latitude.Value, 6, MidpointRounding.AwayFromZero) : null,
+            Longitude = longitude.HasValue ? decimal.Round(longitude.Value, 6, MidpointRounding.AwayFromZero) : null,
+            CoordinatePrecision = latitude.HasValue && longitude.HasValue
+                ? (TrimOrNull(coordinatePrecision) ?? "CityCenterApprox")
+                : null,
+            FacilityName = TrimOrNull(facilityName),
+            AddressLine = TrimOrNull(addressLine),
+            LocationLandmarkNotes = TrimOrNull(locationLandmarkNotes),
+            WindowStartUtc = windowStartUtc,
+            WindowEndUtc = windowEndUtc,
+            ContactName = TrimOrNull(contactName),
+            ContactPhone = TrimOrNull(contactPhone),
+        };
+    }
+
+    private static string? TrimOrNull(string? v) =>
+        string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+}

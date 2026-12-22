@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
+    <ProjectReference Include="..\..\Modules\TransportRequests\Hamoola.Modules.TransportRequests\Hamoola.Modules.TransportRequests.csproj" />
+    <ProjectReference Include="..\..\Modules\Marketplace\Hamoola.Modules.Marketplace\Hamoola.Modules.Marketplace.csproj" />
+    <ProjectReference Include="..\..\Modules\Finance\Hamoola.Modules.Finance\Hamoola.Modules.Finance.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+</Project>

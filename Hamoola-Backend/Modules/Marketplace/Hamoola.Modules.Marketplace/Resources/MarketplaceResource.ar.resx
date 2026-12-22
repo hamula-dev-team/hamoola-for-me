@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Marketplace.Publishing.InvalidPolicyOption" xml:space="preserve">
+    <value>نمط التسعير أو الجمهور المستهدف أو نطاق النشر المحدد غير صالح.</value>
+  </data>
+  <data name="Marketplace.Publishing.OriginCityOrHubRequired" xml:space="preserve">
+    <value>يجب أن ترتبط نقطة التحميل بمدينة أو مرفق لوجستي عام لنشر الحمولة.</value>
+  </data>
+  <data name="Marketplace.Publishing.DestinationCityOrHubRequired" xml:space="preserve">
+    <value>يجب أن ترتبط نقطة التفريغ بمدينة أو مرفق لوجستي عام لنشر الحمولة.</value>
+  </data>
+  <data name="Marketplace.Publishing.ActiveCycleAlreadyExists" xml:space="preserve">
+    <value>توجد بالفعل دورة نشر نشطة لهذه الحمولة في السوق.</value>
+  </data>
+  <data name="Marketplace.Publishing.PreHoldRequired" xml:space="preserve">
+    <value>يتطلب النشر بالحجز الفوري حالياً حجزاً احترازياً من المحفظة، وسيتم تفعيله بعد ربط وحدة المالية.</value>
+  </data>
+  <data name="Marketplace.Search.CoordinatePairRequired" xml:space="preserve">
+    <value>يجب إدخال خط العرض وخط الطول معاً للبحث ضمن النطاق الجغرافي.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidCoordinates" xml:space="preserve">
+    <value>إحداثيات البحث يجب أن تكون ضمن النطاق الجغرافي الصحيح.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidRadiusKm" xml:space="preserve">
+    <value>اختر أحد نطاقات البحث المتاحة: 25 أو 50 أو 100 أو 250 أو 500 كم.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityRequired" xml:space="preserve">
+    <value>يجب تحديد مدينة مرجعية ونطاق بحث معاً.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityInvalid" xml:space="preserve">
+    <value>المدينة المرجعية غير صالحة للبحث الجغرافي.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidPickupDate" xml:space="preserve">
+    <value>صيغة موعد التحميل غير صالحة. استخدم YYYY-MM-DD.</value>
+  </data>
+  <data name="Marketplace.Search.FleetDriverForbidden" xml:space="preserve">
+    <value>لا يُسمح لسائق الأسطول بتصفح السوق المفتوح؛ تظهر له المهام المسندة حصرياً عبر قائمة المهام.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotFound" xml:space="preserve">
+    <value>الحمولة التشغيلية المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotHoldable" xml:space="preserve">
+    <value>لا يمكن وضع تجميد إلا على حمولات منشورة أو معلقة.</value>
+  </data>
+  <data name="Marketplace.Holds.InvalidCategory" xml:space="preserve">
+    <value>فئة التجميد المحددة غير صالحة. الفئات المتاحة لعمليات الإدارة هي التشغيلي والمالي فقط.</value>
+  </data>
+  <data name="Marketplace.Holds.ReasonRequired" xml:space="preserve">
+    <value>يجب إدخال رمز سبب التجميد وتفاصيل الملاحظات.</value>
+  </data>
+  <data name="Marketplace.Holds.DuplicateActiveReason" xml:space="preserve">
+    <value>يوجد بالفعل تجميد نشط بنفس الفئة ورمز السبب على هذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Holds.NotFound" xml:space="preserve">
+    <value>سجل التجميد المطلوب غير موجود على هذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Holds.AlreadyLifted" xml:space="preserve">
+    <value>تم رفع هذا التجميد مسبقاً.</value>
+  </data>
+  <data name="Marketplace.Holds.LiftNotesRequired" xml:space="preserve">
+    <value>يجب إدخال ملاحظات سبب رفع التجميد.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotFound" xml:space="preserve">
+    <value>دورة النشر المطلوبة غير موجودة لهذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotActive" xml:space="preserve">
+    <value>لا يُسمح بهذا الإجراء إلا على دورات النشر المنشورة أو المعلقة.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotSuspended" xml:space="preserve">
+    <value>لا يمكن استئناف إلا دورة نشر في حالة معلقة.</value>
+  </data>
+  <data name="Marketplace.Cycles.CloseReasonRequired" xml:space="preserve">
+    <value>يجب إدخال رمز سبب لإغلاق دورة النشر إدارياً.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidBidderType" xml:space="preserve">
+    <value>يجب أن يكون نوع مقدم العرض إما سائقاً مستقلاً أو شريك نقل.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidPhase" xml:space="preserve">
+    <value>مرحلة التوزيع المحددة لتقديم العرض غير صالحة.</value>
+  </data>
+  <data name="Marketplace.Bids.AmountMustBePositive" xml:space="preserve">
+    <value>يجب أن يكون مبلغ العرض أكبر من صفر.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleRequiredForDriver" xml:space="preserve">
+    <value>يجب على السائق المستقل تحديد مركبته المقترحة عند تقديم العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleForbiddenForPartner" xml:space="preserve">
+    <value>لا يُسمح لشريك النقل بإرفاق معرّف مركبة محددة عند تقديم العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.NotPending" xml:space="preserve">
+    <value>لا يمكن تعديل أو سحب أو استبعاد إلا العروض التي في حالة انتظار.</value>
+  </data>
+  <data name="Marketplace.Bids.NoChangesDetected" xml:space="preserve">
+    <value>يجب تعديل حقل واحد على الأقل عند تحديث العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.ModerationReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب الاستبعاد الإداري للعرض.</value>
+  </data>
+  <data name="Marketplace.Bids.NotFound" xml:space="preserve">
+    <value>العرض المطلوب غير موجود.</value>
+  </data>
+  <data name="Marketplace.Bids.OwnerCannotBidOnOwnLoad" xml:space="preserve">
+    <value>لا يجوز لمالك الحمولة تقديم عرض على حمولته.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpenBidding" xml:space="preserve">
+    <value>لا يُسمح بتقديم العروض إلا على دورات النشر بنمط المزايدة المفتوحة.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleSuspended" xml:space="preserve">
+    <value>دورة النشر معلقة حالياً ولا تقبل تقديم عروض جديدة أو تعديلها.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpen" xml:space="preserve">
+    <value>دورة النشر لم تعد مفتوحة لاستقبال العروض.</value>
+  </data>
+  <data name="Marketplace.Bids.BiddingDeadlineExpired" xml:space="preserve">
+    <value>انتهت مهلة تقديم العروض لهذه الدورة.</value>
+  </data>
+  <data name="Marketplace.Bids.AudienceNotAllowed" xml:space="preserve">
+    <value>فئة حسابك غير مشمولة ضمن الجمهور المستهدف لهذه الحمولة.</value>
+  </data>
+  <data name="Marketplace.Bids.PrivateNetworkMembersOnly" xml:space="preserve">
+    <value>هذه الحمولة متاحة حالياً لأعضاء شبكة المالك الخاصة فقط.</value>
+  </data>
+  <data name="Marketplace.Bids.BidderDisqualifiedOnCycle" xml:space="preserve">
+    <value>تم استبعاد حسابك من المزايدة على هذه الدورة إدارياً.</value>
+  </data>
+  <data name="Marketplace.Bids.ActivePendingBidAlreadyExists" xml:space="preserve">
+    <value>لديك بالفعل عرض معلق نشط على هذه الدورة؛ يمكنك تعديله بدلاً من إرسال عرض جديد.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxPendingBidsReached" xml:space="preserve">
+    <value>بلغت الحد الأقصى المسموح به لعدد العروض المعلقة المتزامنة.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxRevisionsReached" xml:space="preserve">
+    <value>بلغ هذا العرض الحد الأقصى المسموح به من التعديلات.</value>
+  </data>
+  <data name="Marketplace.Bids.WithdrawCutoffPassed" xml:space="preserve">
+    <value>انتهت المهلة المسموح بها لسحب هذا العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeLockedByLoad" xml:space="preserve">
+    <value>الحمولة تحدد نوع شاحنة ثابتاً لا يمكن تغييره في العرض.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeRequiredForBodyOrTrailer" xml:space="preserve">
+    <value>يلزم تحديد نوع الشاحنة عند اقتراح نوع الهيكل أو المقطورة.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidTruckSpecification" xml:space="preserve">
+    <value>مواصفة الشاحنة أو الهيكل أو المقطورة المقترحة غير مفعلة أو غير متوافقة.</value>
+  </data>
+  <data name="Marketplace.Cycles.CloseBiddingOpenBiddingOnly" xml:space="preserve">
+    <value>الإغلاق اليدوي للمزايدة متاح فقط لدورات النشر بنمط المزايدة المفتوحة.</value>
+  </data>
+  <data name="Marketplace.Cycles.SuspendedMustLiftHoldFirst" xml:space="preserve">
+    <value>دورة النشر معلقة بتجميد نشط ولا يمكن إغلاقها يدوياً من الشاحن قبل رفع التجميد.</value>
+  </data>
+  <data name="Marketplace.Publishing.ActiveHoldBlocksRepublish" xml:space="preserve">
+    <value>لا يمكن إعادة نشر الحمولة ما دام هناك تجميد تشغيلي أو مالي أو تنظيمي نشط عليها.</value>
+  </data>
+  <data name="Marketplace.Publishing.CycleNotRepublishable" xml:space="preserve">
+    <value>لا يُسمح بإعادة النشر إلا بعد انتهاء مهلة الدورة السابقة أو إغلاقها يدوياً أو إدارياً.</value>
+  </data>
+  <data name="Marketplace.Publishing.MaxCyclesReached" xml:space="preserve">
+    <value>بلغت هذه الحمولة الحد الأقصى المسموح به لعدد دورات النشر.</value>
+  </data>
+</root>

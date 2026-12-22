@@ -1,0 +1,254 @@
+{
+  "search": {
+    "pageTitle": "سوق الحمولات المتاحة",
+    "pageSubtitle": "تصفح الحمولات المنشورة حسب المسار ونوع الشاحنة ونطاق القرب الجغرافي.",
+    "resultsHeading": "نتائج هذه الصفحة ({{count}})",
+    "viewMode": "طريقة عرض النتائج",
+    "listView": "قائمة",
+    "mapView": "خريطة",
+    "appliedFilters": "الفلاتر المطبقة",
+    "removeFilter": "إزالة الفلتر: {{filter}}",
+    "clearAll": "مسح الكل",
+    "refresh": "تحديث النتائج",
+    "kpi": {
+      "totalMatching": "إجمالي الحمولات المتاحة",
+      "openBidding": "مزايدة مفتوحة (بالصفحة)",
+      "fixedPrice": "سعر ثابت (بالصفحة)",
+      "currentPage": "الصفحة الحالية"
+    },
+    "filters": {
+      "heading": "تصفية السوق",
+      "toggleGeo": "بحث بنطاق جغرافي",
+      "hideGeo": "إخفاء النطاق الجغرافي",
+      "originRegion": "منطقة التحميل",
+      "originCity": "مدينة التحميل",
+      "originDistrict": "حي التحميل",
+      "originHub": "مرفق التحميل",
+      "destinationRegion": "منطقة التفريغ",
+      "destinationCity": "مدينة التفريغ",
+      "destinationDistrict": "حي التفريغ",
+      "destinationHub": "مرفق التفريغ",
+      "pricingMode": "آلية التسعير",
+      "truckType": "نوع الشاحنة",
+      "currency": "العملة",
+      "pickupDate": "موعد التحميل",
+      "pickupLocation": "من أين؟",
+      "deliveryLocation": "إلى أين؟",
+      "allLocations": "كل المواقع",
+      "swapRoute": "تبديل موقعي التحميل والتفريغ",
+      "regionKind": "منطقة إدارية",
+      "moreFilters": "فلاتر إضافية",
+      "allRegions": "كل المناطق",
+      "allCities": "كل المدن",
+      "allDistricts": "كل الأحياء",
+      "allHubs": "كل المرافق",
+      "allPricingModes": "الكل",
+      "allTruckTypes": "كل الشاحنات",
+      "allCurrencies": "كل العملات",
+      "radiusCity": "المدينة المرجعية",
+      "chooseRadiusCity": "اختر مدينة مرجعية",
+      "chooseRadius": "اختر النطاق",
+      "radiusKm": "نطاق البحث",
+      "km": "كم",
+      "apply": "بحث في السوق",
+      "reset": "إعادة ضبط"
+    },
+    "validation": {
+      "radiusPairRequired": "اختر المدينة المرجعية ونطاق البحث معاً.",
+      "invalidRadius": "اختر أحد النطاقات المتاحة: 25 أو 50 أو 100 أو 250 أو 500 كم."
+    },
+    "card": {
+      "originLabel": "نقطة التحميل",
+      "destinationLabel": "نقطة التفريغ",
+      "openBiddingPrice": "مفتوح لعروض الأسعار",
+      "indicativeBudget": "ميزانية استرشادية",
+      "fixedPrice": "السعر المحدد",
+      "bookingUnavailable": "الحجز غير متاح حالياً لهذا السعر الثابت.",
+      "priceUnavailable": "السعر غير متاح",
+      "weightUnit": "كجم",
+      "distanceUnit": "كم",
+      "stopsCount": "{{count}} محطات",
+      "pickupWindow": "نافذة التحميل",
+      "publishedAt": "تاريخ النشر",
+      "biddingDeadline": "آخر موعد للعروض",
+      "ownBidStatus": "حالة عرضك",
+      "ownBidPending": "لديك عرض قيد الانتظار",
+      "inspectDetails": "تفاصيل الحمولة"
+    },
+    "map": {
+      "pageNote": "الخريطة تعرض {{count}} من نتائج الصفحة {{page}} فقط.",
+      "approximateNotice": "مواقع تقريبية من كتالوج المدن والمرافق",
+      "noPublicCoordinates": "لا تتوفر نقاط عامة معتمدة لحمولات هذه الصفحة.",
+      "loading": "جارٍ تحميل الخريطة…",
+      "loadError": "تعذر تحميل الخريطة. تحقق من الاتصال ثم أعد المحاولة.",
+      "retry": "إعادة المحاولة",
+      "ariaLabel": "خريطة نقاط التحميل والتفريغ التقريبية"
+    },
+    "pricingModes": {
+      "OpenBidding": "مزايدة مفتوحة",
+      "FixedPriceInstantBook": "سعر ثابت (حجز فوري)"
+    },
+    "audiences": {
+      "AllProviders": "جميع الناقلين",
+      "TransportPartnersOnly": "شركات النقل فقط",
+      "IndependentDriversOnly": "السائقون المستقلون"
+    },
+    "pagination": {
+      "showing": "صفحة {{page}} — المعروض {{count}} من {{total}}",
+      "previous": "السابق",
+      "next": "التالي"
+    },
+    "empty": {
+      "title": "لا توجد حمولات متاحة مطابقة",
+      "description": "جرّب توسيع الفلاتر أو إعادة ضبط المسار للعثور على رحلات منشورة.",
+      "resetAction": "إظهار جميع الحمولات"
+    },
+    "error": {
+      "title": "تعذّر تحميل حمولات السوق",
+      "description": "تحقق من اتصال المنصة أو أعد المحاولة بعد لحظات.",
+      "forbiddenTitle": "الوصول غير متاح لهذا الدور",
+      "forbiddenDescription": "حسابك الحالي لا يملك صلاحية البحث في سوق الحمولات."
+    }
+  },
+  "details": {
+    "title": "تفاصيل الحمولة المنشورة",
+    "backToResults": "العودة إلى نتائج البحث",
+    "loading": "جارٍ تحميل تفاصيل الحمولة...",
+    "notFoundTitle": "الحمولة غير متاحة",
+    "notFoundDescription": "قد تكون الحمولة أُغلقت أو لم تعد متاحة لحسابك.",
+    "errorTitle": "تعذّر تحميل تفاصيل الحمولة",
+    "errorDescription": "تحقق من اتصال المنصة أو أعد المحاولة.",
+    "forbiddenTitle": "الوصول غير متاح لهذا الدور",
+    "forbiddenDescription": "حسابك الحالي لا يملك صلاحية استعراض تفاصيل هذه الحمولة.",
+    "retry": "إعادة المحاولة",
+    "privacyNotice": "تُخفى بيانات التواصل الخاصة بمنشأة الشاحن حتى إتمام الترسية والضمان المالي.",
+    "summaryHeading": "ملخص التشغيل",
+    "routeHeading": "مسار الرحلة والمحطات",
+    "cargoCategory": "فئة البضاعة",
+    "itemsHeading": "تفاصيل البضاعة",
+    "photosCount": "صور البضاعة المرفقة: {{count}}",
+    "noItems": "لا توجد بنود تفصيلية مرفقة في لقطة النشر.",
+    "stackableYes": "قابل للتكديس",
+    "stackableNo": "غير قابل للتكديس",
+    "itemQuantity": "الكمية",
+    "itemWeight": "الوزن",
+    "itemVolume": "الحجم",
+    "volumeUnit": "م³",
+    "coordinatesLabel": "الإحداثيات التقريبية",
+    "stopTypes": {
+      "Origin": "تحميل",
+      "Pickup": "تحميل إضافي",
+      "Dropoff": "تفريغ",
+      "Destination": "وجهة نهائية"
+    },
+    "submitBid": "تقديم عرض سعر"
+  },
+  "bidding": {
+    "submitTitle": "تقديم عرض سعر",
+    "reviewTitle": "مراجعة العرض قبل الإرسال",
+    "reviseTitle": "تعديل العرض",
+    "withdrawTitle": "سحب العرض",
+    "loadNumber": "رقم الحمولة",
+    "currencyLabel": "العملة",
+    "currentVersion": "النسخة الحالية",
+    "offeredAmount": "قيمة العرض المقترحة",
+    "offeredAmountPlaceholder": "أدخل المبلغ",
+    "truckType": "نوع الشاحنة المقترح",
+    "bodyType": "نوع الصندوق / الهيكل",
+    "trailerType": "نوع المقطورة",
+    "keepUnspecified": "حسب مواصفات الحمولة / غير محدد",
+    "none": "بدون تحديد",
+    "vehicleSummary": "ملخص المركبة (اللوحة / الموديل)",
+    "vehicleSummaryPlaceholder": "مثال: قاطرة مرسيدس 2023 — لوحة 4120",
+    "driverNotes": "ملاحظات الناقل للشاحن",
+    "driverNotesPlaceholder": "أوقات الجاهزية أو شروط التحميل الإضافية...",
+    "changeReason": "سبب التعديل (اختياري)",
+    "changeReasonPlaceholder": "مثال: تحديث السعر بعد مراجعة المسافة",
+    "withdrawalReason": "سبب سحب العرض (اختياري)",
+    "withdrawalReasonPlaceholder": "مثال: تغيّر توفر الشاحنة",
+    "withdrawConfirmText": "سيتم سحب هذا العرض المعلّق نهائياً من دورة النشر الحالية (يُسمح بالسحب قبل انتهاء فترة السحب المحددة في النظام).",
+    "submitAction": "إرسال العرض",
+    "reviewAction": "مراجعة العرض",
+    "confirmSubmitAction": "تأكيد وإرسال العرض",
+    "editBid": "تعديل العرض",
+    "reviewHint": "تحقق من المسار والمبلغ قبل الإرسال. سيُرسل العرض إلى الناشر للمراجعة.",
+    "reviseAction": "حفظ التعديل",
+    "withdrawAction": "تأكيد سحب العرض",
+    "submitting": "جارٍ التنفيذ...",
+    "submitSuccess": "تم إرسال عرض السعر بنجاح.",
+    "reviseSuccess": "تم تحديث العرض وحفظه في سجل المراجعات.",
+    "withdrawSuccess": "تم سحب العرض بنجاح.",
+    "validation": {
+      "amountRequired": "أدخل مبلغ عرض أكبر من صفر.",
+      "truckRequiredForAttachment": "اختر نوع الشاحنة قبل تحديد نوع الصندوق أو المقطورة."
+    }
+  },
+  "myBids": {
+    "pageTitle": "عروضي وسجل المراجعات",
+    "pageSubtitle": "متابعة العروض المقدّمة على دورات المزايدة المفتوحة، تعديلها أو سحبها قبل الإغلاق.",
+    "refresh": "تحديث العروض",
+    "browseMarketplace": "تصفح سوق الحمولات",
+    "kpi": {
+      "total": "إجمالي العروض",
+      "pending": "قيد الانتظار",
+      "accepted": "عروض مقبولة",
+      "closedOrModerated": "منتهية / مستبعدة / مسحوبة"
+    },
+    "filters": {
+      "all": "الكل",
+      "Pending": "قيد الانتظار",
+      "Accepted": "مقبول",
+      "Withdrawn": "مسحوب",
+      "Rejected": "مرفوض",
+      "DisqualifiedByAdmin": "مستبعد إدارياً",
+      "Expired": "منتهي",
+      "ExpiredOrClosed": "انتهى أو أُغلق"
+    },
+    "statuses": {
+      "Pending": "قيد الانتظار",
+      "Accepted": "مقبول",
+      "Withdrawn": "مسحوب",
+      "Rejected": "مرفوض",
+      "DisqualifiedByAdmin": "مستبعد إدارياً",
+      "Expired": "منتهي",
+      "ExpiredOrClosed": "انتهى أو أُغلق"
+    },
+    "phases": {
+      "PrivateNetwork": "الشبكة الخاصة",
+      "OpenMarketplace": "السوق المفتوح"
+    },
+    "card": {
+      "bidAmount": "قيمة العرض",
+      "version": "نسخة {{version}}",
+      "editedBadge": "معدّل",
+      "submittedPhase": "مرحلة التقديم",
+      "submittedAt": "تاريخ التقديم",
+      "lastRevised": "آخر تعديل",
+      "vehicleLabel": "المركبة المقترحة",
+      "notesLabel": "الملاحظات",
+      "moderationReason": "سبب الإجراء الإداري",
+      "withdrawalReason": "سبب السحب",
+      "revise": "تعديل العرض",
+      "withdraw": "سحب العرض",
+      "showRevisions": "سجل المراجعات ({{count}})",
+      "hideRevisions": "إخفاء المراجعات"
+    },
+    "revisions": {
+      "heading": "سجل مراجعات العرض",
+      "revisionBadge": "مراجعة #{{num}}",
+      "versionTransition": "نسخة {{prev}} ← {{next}}",
+      "changedFields": "الحقول المعدّلة"
+    },
+    "empty": {
+      "title": "لا توجد عروض مقدّمة",
+      "description": "ابدأ بتصفح سوق الحمولات وتقديم أول عرض سعر على دورات المزايدة المفتوحة.",
+      "action": "الانتقال إلى سوق الحمولات"
+    },
+    "error": {
+      "title": "تعذّر تحميل عروضك",
+      "description": "تحقق من اتصال المنصة وأعد المحاولة.",
+      "forbiddenTitle": "الوصول غير متاح لهذا الدور",
+      "forbiddenDescription": "حسابك الحالي غير مخوّل لاستعراض عروض الناقل."
+    }
+  }
+}

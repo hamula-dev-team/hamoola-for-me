@@ -1,0 +1,576 @@
+using System.Text.Json;
+using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Governance;
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Marketplace;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
+using Hamoola.Modules.TransportRequests.Domain.Loads;
+using Hamoola.Modules.TransportRequests.Domain.Outbox;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.TransportRequests.Application.Features.Loads.Publishing;
+
+/// <summary>
+/// Publishes a validated Draft load into <c>Marketplace</c> (freezing an immutable route/geography snapshot)
+/// and enqueues <c>CustomLocationSuggestedV1</c> Outbox events in the same transaction on publish.
+/// </summary>
+internal sealed class PublishLoadService(
+    ITransportRequestsDbContext db,
+    ICurrentActorContext actor,
+    IShipperVerificationGate verificationGate,
+    IGeographyReferenceReader geoReader,
+    IGovernancePolicyReader governanceReader,
+    LoadLocationResolver locationResolver,
+    LoadItemsProcessor itemsProcessor,
+    ILoadPublishingCoordinator marketplaceCoordinator,
+    IMarketplaceCycleManagementGateway cycleGateway,
+    TimeProvider timeProvider)
+{
+    public const string CustomLocationSuggestedEventType = "CustomLocationSuggestedV1";
+
+    public async Task<Result<OwnerMarketplaceOverviewDto>> GetMarketplaceOverviewAsync(
+        Guid loadId,
+        CancellationToken ct = default)
+    {
+        var ownerCheck = await LoadOwnedLoadAsync(loadId, ct);
+        if (!ownerCheck.IsSuccess)
+        {
+            return Result<OwnerMarketplaceOverviewDto>.Failure(ownerCheck.Error!);
+        }
+
+        var load = ownerCheck.Value!;
+        if (load.LoadStatus == "Draft")
+        {
+            return Result<OwnerMarketplaceOverviewDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotPublishedYet", ErrorKind.Conflict));
+        }
+
+        return await cycleGateway.GetOwnerMarketplaceOverviewAsync(loadId, ct);
+    }
+
+    public async Task<Result<OwnerCycleStatusResult>> CloseBiddingAsync(
+        Guid loadId,
+        CloseLoadBiddingRequest request,
+        CancellationToken ct = default)
+    {
+        var ownerCheck = await LoadOwnedLoadAsync(loadId, ct);
+        if (!ownerCheck.IsSuccess)
+        {
+            return Result<OwnerCycleStatusResult>.Failure(ownerCheck.Error!);
+        }
+
+        var load = ownerCheck.Value!;
+        if (load.LoadStatus == "Draft")
+        {
+            return Result<OwnerCycleStatusResult>.Failure(
+                new DomainError("TransportRequests.Loads.NotPublishedYet", ErrorKind.Conflict));
+        }
+
+        var closeRes = await cycleGateway.CloseBiddingByOwnerAsync(
+            loadId,
+            actor.ActorUserId!.Value,
+            request.CycleVersion,
+            request.ReasonNotes,
+            ct);
+        if (!closeRes.IsSuccess)
+        {
+            return closeRes;
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId,
+            fromStatus: load.LoadStatus,
+            toStatus: load.LoadStatus,
+            changedByAccountId: load.OwnerAccountId,
+            changedByActorUserId: actor.ActorUserId,
+            actorRole: actor.ActorRole ?? string.Empty,
+            reasonCode: "BIDDING_CLOSED_BY_OWNER",
+            reasonNotes: request.ReasonNotes,
+            occurredAtUtc: nowUtc));
+        await db.SaveChangesAsync(ct);
+
+        return closeRes;
+    }
+
+    public async Task<Result<PublishLoadResponseDto>> PublishAsync(
+        Guid loadId,
+        PublishLoadRequest request,
+        CancellationToken ct)
+    {
+        var prepRes = await PreparePublishAsync(loadId, request, isRepublish: false, ct);
+        if (!prepRes.IsSuccess)
+        {
+            return Result<PublishLoadResponseDto>.Failure(prepRes.Error!);
+        }
+
+        var (load, storedStops, bundles, publishCmd, _, nowUtc) = prepRes.Value!;
+        var marketResult = await marketplaceCoordinator.PublishCycleAsync(publishCmd, ct);
+        if (!marketResult.IsSuccess)
+        {
+            return Result<PublishLoadResponseDto>.Failure(marketResult.Error!);
+        }
+
+        // Enqueue custom location suggestion events strictly upon Publish in the same transaction
+        var outboxQueuedCount = QueueCustomLocationOutboxEvents(load.LoadId, storedStops, bundles, nowUtc);
+        var previousStatus = load.LoadStatus;
+        load.MarkPublished(nowUtc);
+        db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId,
+            fromStatus: previousStatus,
+            toStatus: load.LoadStatus,
+            changedByAccountId: load.OwnerAccountId,
+            changedByActorUserId: actor.ActorUserId,
+            actorRole: actor.ActorRole ?? string.Empty,
+            reasonCode: "LOAD_PUBLISHED",
+            reasonNotes: null,
+            occurredAtUtc: nowUtc));
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        return Result<PublishLoadResponseDto>.Success(new PublishLoadResponseDto(
+            load.LoadId,
+            load.PublicLoadNumber,
+            marketResult.Value!.PublishingCycleId,
+            marketResult.Value.CycleNumber,
+            outboxQueuedCount,
+            marketResult.Value.PublishedAtUtc));
+    }
+
+    public async Task<Result<PublishLoadResponseDto>> RepublishAsync(
+        Guid loadId,
+        PublishLoadRequest request,
+        CancellationToken ct)
+    {
+        var prepRes = await PreparePublishAsync(loadId, request, isRepublish: true, ct);
+        if (!prepRes.IsSuccess)
+        {
+            return Result<PublishLoadResponseDto>.Failure(prepRes.Error!);
+        }
+
+        var (load, _, _, publishCmd, maxCyclesPerLoad, nowUtc) = prepRes.Value!;
+        var marketResult = await cycleGateway.RepublishCycleAsync(publishCmd, maxCyclesPerLoad, ct);
+        if (!marketResult.IsSuccess)
+        {
+            return Result<PublishLoadResponseDto>.Failure(marketResult.Error!);
+        }
+
+        db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId,
+            fromStatus: load.LoadStatus,
+            toStatus: "Published",
+            changedByAccountId: load.OwnerAccountId,
+            changedByActorUserId: actor.ActorUserId,
+            actorRole: actor.ActorRole ?? string.Empty,
+            reasonCode: "LOAD_REPUBLISHED",
+            reasonNotes: null,
+            occurredAtUtc: nowUtc));
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<PublishLoadResponseDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        return Result<PublishLoadResponseDto>.Success(new PublishLoadResponseDto(
+            load.LoadId,
+            load.PublicLoadNumber,
+            marketResult.Value!.PublishingCycleId,
+            marketResult.Value.CycleNumber,
+            OutboxSuggestionsQueued: 0,
+            marketResult.Value.PublishedAtUtc));
+    }
+
+    private async Task<Result<Load>> LoadOwnedLoadAsync(Guid loadId, CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<Load>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<Load>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
+        if (load.OwnerAccountId != actorAccount)
+        {
+            return Result<Load>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        return Result<Load>.Success(load);
+    }
+
+    private sealed record PreparedPublishContext(
+        Load Load,
+        IReadOnlyList<LoadLocation> StoredStops,
+        IReadOnlyList<ResolvedStopBundle> Bundles,
+        PublishLoadCycleCommand Command,
+        int MaxPublishingCyclesPerLoad,
+        DateTimeOffset NowUtc);
+
+    private async Task<Result<PreparedPublishContext>> PreparePublishAsync(
+        Guid loadId,
+        PublishLoadRequest request,
+        bool isRepublish,
+        CancellationToken ct)
+    {
+        var ownerCheck = await LoadOwnedLoadAsync(loadId, ct);
+        if (!ownerCheck.IsSuccess)
+        {
+            return Result<PreparedPublishContext>.Failure(ownerCheck.Error!);
+        }
+
+        var load = ownerCheck.Value!;
+        if (!isRepublish && load.LoadStatus != "Draft")
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.NotInDraftStatus", ErrorKind.Conflict));
+        }
+
+        if (isRepublish)
+        {
+            if (load.LoadStatus == "Suspended")
+            {
+                return Result<PreparedPublishContext>.Failure(
+                    new DomainError("TransportRequests.Loads.CannotRepublishWhileSuspended", ErrorKind.Conflict));
+            }
+
+            if (load.LoadStatus != "Published")
+            {
+                return Result<PreparedPublishContext>.Failure(
+                    new DomainError("TransportRequests.Loads.CannotRepublishInCurrentStatus", ErrorKind.Conflict));
+            }
+        }
+
+        var verifyResult = await verificationGate.EnsureCanPublishLoadAsync(
+            actor.ActorUserId!.Value,
+            load.OwnerAccountId,
+            ct);
+        if (!verifyResult.IsSuccess)
+        {
+            return Result<PreparedPublishContext>.Failure(verifyResult.Error!);
+        }
+
+        var storedItems = await db.LoadItems
+            .AsNoTracking()
+            .Where(i => i.LoadId == load.LoadId)
+            .OrderBy(i => i.ItemOrder)
+            .ToListAsync(ct);
+
+        var itemsValidation = await itemsProcessor.ValidateAndSnapshotForPublishAsync(load, storedItems, ct);
+        if (!itemsValidation.IsSuccess)
+        {
+            return Result<PreparedPublishContext>.Failure(itemsValidation.Error!);
+        }
+
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(storedItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+
+        if (ValidatePublishReadiness(load) is { } readyErr)
+        {
+            return Result<PreparedPublishContext>.Failure(readyErr);
+        }
+
+        var cargoCat = await geoReader.GetActiveCargoCategoryAsync(load.PrimaryCargoCategoryId!.Value, ct);
+        if (cargoCat is null)
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.CargoCategoryNotActive", ErrorKind.Unprocessable));
+        }
+
+        var cleanPhotos = await db.LoadAttachments
+            .AsNoTracking()
+            .Where(a => a.LoadId == load.LoadId
+                     && !a.IsDeleted
+                     && a.AttachmentCategory == "CargoPhoto"
+                     && a.UploadStatus == "Uploaded"
+                     && a.ScanStatus == "Clean")
+            .OrderBy(a => a.DisplayOrder)
+            .ToListAsync(ct);
+
+        if (cargoCat.IsPhotoRequired && cleanPhotos.Count == 0)
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.CargoPhotoRequiredForCategory", ErrorKind.Unprocessable));
+        }
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+        var actorPolicy = gov.ActorPolicies.FirstOrDefault(a => a.ActorRoleCode == roleCode);
+        if (actorPolicy is null || !actorPolicy.IsActive || !actorPolicy.CanCreateAndPublishLoads)
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (!string.Equals(request.DistributionScope, "OpenMarketplaceOnly", StringComparison.Ordinal)
+            && !actorPolicy.CanUsePrivateNetwork)
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable));
+        }
+
+        var pricingPolicy = gov.PricingModePolicies.FirstOrDefault(p => p.Code == request.PricingMode);
+        var audiencePolicy = gov.AudiencePolicies.FirstOrDefault(p => p.Code == request.Audience);
+        var distributionPolicy = gov.DistributionPolicies.FirstOrDefault(p => p.Code == request.DistributionScope);
+        if (pricingPolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(pricingPolicy, roleCode)
+            || audiencePolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(audiencePolicy, roleCode)
+            || distributionPolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(distributionPolicy, roleCode))
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable));
+        }
+
+        var maxPublished = actorPolicy.MaxPublishedLoadsOverride ?? gov.SystemSettings.MaxActivePublishedLoadsPerOwner;
+        var activePublishedCount = await db.Loads
+            .AsNoTracking()
+            .CountAsync(x => x.OwnerAccountId == load.OwnerAccountId
+                          && !x.IsDeleted
+                          && x.LoadStatus == "Published"
+                          && (!isRepublish || x.LoadId != load.LoadId), ct);
+        if (activePublishedCount >= maxPublished)
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.MaxPublishedLoadsReached", ErrorKind.Unprocessable));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        if (load.PickupWindowStartUtc!.Value < nowUtc.AddMinutes(gov.SystemSettings.MinPickupLeadMinutes))
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.PickupLeadTimeTooShort", ErrorKind.Unprocessable));
+        }
+        if (load.PickupWindowStartUtc.Value > nowUtc.AddDays(gov.SystemSettings.MaxPickupAdvanceDays))
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.PickupTooFarInAdvance", ErrorKind.Unprocessable));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
+        {
+            db.RowVersionEntry(load).OriginalValue = token;
+        }
+
+        var storedStops = await db.LoadLocations
+            .AsNoTracking()
+            .Where(l => l.LoadId == load.LoadId)
+            .OrderBy(l => l.SequenceOrder)
+            .ToListAsync(ct);
+
+        var stopItems = storedStops.Select(s => new UpsertLoadLocationItem(
+            s.LocationType,
+            s.SequenceOrder,
+            s.RegionId ?? Guid.Empty,
+            s.CityId,
+            s.LogisticsHubId,
+            s.DistrictId,
+            s.CustomCityName,
+            s.CustomDistrictName,
+            s.Latitude,
+            s.Longitude,
+            s.CoordinatePrecision,
+            s.FacilityName,
+            s.AddressLine,
+            s.LocationLandmarkNotes,
+            s.WindowStartUtc,
+            s.WindowEndUtc,
+            s.ContactName,
+            s.ContactPhone)).ToList();
+
+        var resolvedResult = await locationResolver.ResolveStopsAsync(load.LoadId, stopItems, ct);
+        if (!resolvedResult.IsSuccess)
+        {
+            return Result<PreparedPublishContext>.Failure(resolvedResult.Error!);
+        }
+
+        var bundles = resolvedResult.Value!;
+        if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, bundles.Count) is { } stopGovErr)
+        {
+            return Result<PreparedPublishContext>.Failure(stopGovErr);
+        }
+
+        var originBundle = bundles.First(b => b.Entity.LocationType == "Pickup");
+        var destBundle = bundles.Last(b => b.Entity.LocationType == "Dropoff");
+
+        DateTimeOffset? deadline = null;
+        if (request.PricingMode == "OpenBidding")
+        {
+            if (request.BiddingDeadlineUtc.HasValue)
+            {
+                var minDeadline = nowUtc.AddMinutes(gov.SystemSettings.MinBiddingWindowMinutes);
+                var maxDeadline = nowUtc.AddMinutes(gov.SystemSettings.MaxBiddingWindowMinutes);
+                if (request.BiddingDeadlineUtc.Value < minDeadline || request.BiddingDeadlineUtc.Value > maxDeadline)
+                {
+                    return Result<PreparedPublishContext>.Failure(
+                        new DomainError("TransportRequests.Loads.BiddingWindowOutOfRange", ErrorKind.Unprocessable));
+                }
+                deadline = request.BiddingDeadlineUtc.Value;
+            }
+            else
+            {
+                var defaultMinutes = Math.Clamp(
+                    4320,
+                    gov.SystemSettings.MinBiddingWindowMinutes,
+                    gov.SystemSettings.MaxBiddingWindowMinutes);
+                deadline = nowUtc.AddMinutes(defaultMinutes);
+            }
+        }
+
+        var publishCmd = new PublishLoadCycleCommand(
+            LoadId: load.LoadId,
+            OwnerAccountId: load.OwnerAccountId,
+            PublishedByActorUserId: actor.ActorUserId.Value,
+            PublicLoadNumber: load.PublicLoadNumber,
+            LoadSource: load.LoadSource,
+            BookingModel: load.BookingModel,
+            PrimaryCargoCategoryId: load.PrimaryCargoCategoryId!.Value,
+            CustomCargoCategoryName: load.CustomCargoCategoryName,
+            EstimatedTotalWeightKg: load.EstimatedTotalWeightKg!.Value,
+            EstimatedTotalVolumeCbm: load.EstimatedTotalVolumeCbm,
+            TruckTypeSelectionMode: load.TruckTypeSelectionMode,
+            TruckTypeId: load.TruckTypeId,
+            CustomTruckSpecification: load.CustomTruckSpecification,
+            BodyTypeId: load.BodyTypeId,
+            TrailerTypeId: load.TrailerTypeId,
+            RequiredTempMinC: load.RequiredTempMinC,
+            RequiredTempMaxC: load.RequiredTempMaxC,
+            TempControlMode: load.TempControlMode,
+            RequiresSpecialPermit: load.RequiresSpecialPermit,
+            PricingMode: request.PricingMode,
+            FreightPriceAmount: load.FreightPriceAmount,
+            LoadCurrency: load.LoadCurrency!,
+            Audience: request.Audience,
+            DistributionScope: request.DistributionScope,
+            BiddingDeadlineUtc: deadline,
+            PickupWindowStartUtc: load.PickupWindowStartUtc!.Value,
+            PickupWindowEndUtc: load.PickupWindowEndUtc!.Value,
+            DeliveryDeadlineUtc: load.DeliveryDeadlineUtc,
+            EstimatedDistanceKm: load.EstimatedDistanceKm,
+            EstimatedDurationMinutes: load.EstimatedDurationMinutes,
+            StopCount: bundles.Count,
+            Origin: originBundle.Snapshot,
+            Destination: destBundle.Snapshot,
+            Stops: bundles.Select(b => b.Snapshot).ToList(),
+            IdempotencyKey: request.IdempotencyKey,
+            SettingsVersionSnapshot: gov.SystemSettings.SettingsVersion,
+            OwnerCommissionRateSnapshot: actorPolicy.OwnerCommissionRate,
+            ProviderCommissionRateSnapshot: actorPolicy.ProviderCommissionRate,
+            DefaultNetworkPhaseMinutes: gov.SystemSettings.DefaultNetworkPhaseMinutes,
+            RequirePreHoldOnInstantBookPublish: gov.SystemSettings.RequirePreHoldOnInstantBookPublish,
+            Items: itemsValidation.Value!,
+            CargoPhotos: cleanPhotos.Select(p => new PublishedPhotoSnapshot(p.AttachmentId, p.DisplayOrder, p.MimeType)).ToList());
+
+        return Result<PreparedPublishContext>.Success(new PreparedPublishContext(
+            load,
+            storedStops,
+            bundles,
+            publishCmd,
+            gov.SystemSettings.MaxPublishingCyclesPerLoad,
+            nowUtc));
+    }
+
+    private int QueueCustomLocationOutboxEvents(
+        Guid loadId,
+        IReadOnlyList<LoadLocation> storedStops,
+        IReadOnlyList<ResolvedStopBundle> bundles,
+        DateTimeOffset nowUtc)
+    {
+        var count = 0;
+        for (var i = 0; i < storedStops.Count; i++)
+        {
+            var sourceStop = storedStops[i];
+            var resolved = bundles[i];
+
+            if (!string.IsNullOrWhiteSpace(sourceStop.CustomCityName))
+            {
+                var evt = new CustomLocationSuggestedEvent(
+                    SourceLoadLocationId: sourceStop.LoadLocationId,
+                    CountryId: resolved.CountryId,
+                    ParentRegionId: resolved.Snapshot.RegionId,
+                    ParentCityId: null,
+                    TargetLevel: "City",
+                    EnteredName: sourceStop.CustomCityName.Trim(),
+                    SampleLatitude: sourceStop.Latitude,
+                    SampleLongitude: sourceStop.Longitude,
+                    OccurredAtUtc: nowUtc);
+
+                db.OutboxMessages.Add(OutboxMessage.CreatePending(
+                    CustomLocationSuggestedEventType,
+                    "Administration",
+                    "LOAD_PUBLISH",
+                    loadId,
+                    JsonSerializer.Serialize(evt),
+                    nowUtc));
+                count++;
+            }
+
+            if (!string.IsNullOrWhiteSpace(sourceStop.CustomDistrictName) && sourceStop.CityId.HasValue)
+            {
+                var evt = new CustomLocationSuggestedEvent(
+                    SourceLoadLocationId: sourceStop.LoadLocationId,
+                    CountryId: resolved.CountryId,
+                    ParentRegionId: resolved.Snapshot.RegionId,
+                    ParentCityId: sourceStop.CityId.Value,
+                    TargetLevel: "District",
+                    EnteredName: sourceStop.CustomDistrictName.Trim(),
+                    SampleLatitude: sourceStop.Latitude,
+                    SampleLongitude: sourceStop.Longitude,
+                    OccurredAtUtc: nowUtc);
+
+                db.OutboxMessages.Add(OutboxMessage.CreatePending(
+                    CustomLocationSuggestedEventType,
+                    "Administration",
+                    "LOAD_PUBLISH",
+                    loadId,
+                    JsonSerializer.Serialize(evt),
+                    nowUtc));
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static DomainError? ValidatePublishReadiness(Load load)
+    {
+        if (load.PrimaryCargoCategoryId is null
+            || string.IsNullOrWhiteSpace(load.WeightInputMode)
+            || load.EstimatedTotalWeightKg is null or <= 0
+            || load.PickupWindowStartUtc is null
+            || load.PickupWindowEndUtc is null
+            || string.IsNullOrWhiteSpace(load.LoadCurrency))
+        {
+            return new DomainError("TransportRequests.Loads.NotReadyForPublish", ErrorKind.Unprocessable);
+        }
+
+        if (!load.IsNegotiable
+            && (load.FreightPriceAmount is null or <= 0
+                || load.TruckTypeId is null
+                || (load.BodyTypeId is null && load.TrailerTypeId is null && string.IsNullOrWhiteSpace(load.CustomTruckSpecification))))
+        {
+            return new DomainError("TransportRequests.Loads.FixedPriceRequiresTruckAndAmount", ErrorKind.Unprocessable);
+        }
+
+        return null;
+    }
+}

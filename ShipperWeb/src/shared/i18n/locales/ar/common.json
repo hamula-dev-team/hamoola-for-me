@@ -1,0 +1,96 @@
+{
+  "select": {
+    "searchPlaceholder": "ابحث في الخيارات",
+    "choosePlaceholder": "اختر من القائمة",
+    "noResults": "لا توجد نتائج مطابقة",
+    "clearSelection": "بدون تحديد"
+  },
+  "brand": {
+    "name": "حمولة",
+    "subtitle": "بوابة الشاحن",
+    "pageTitle": "حمولة — بوابة الشاحن"
+  },
+  "language": {
+    "toggleLabel": "عربي / EN",
+    "toggleAriaLabel": "تبديل اللغة بين العربية والإنجليزية"
+  },
+  "theme": {
+    "lightLabel": "فاتح",
+    "darkLabel": "داكن",
+    "toggleAriaLabel": "تبديل المظهر بين الفاتح والداكن"
+  },
+  "profiles": {
+    "Individual": "شاحن عادي",
+    "Commercial": "شاحن تجاري",
+    "switchLabel": "نوع الحساب"
+  },
+  "shell": {
+    "openMenu": "فتح القائمة الجانبية",
+    "closeMenu": "إغلاق القائمة الجانبية",
+    "pinSidebar": "تثبيت القائمة",
+    "unpinSidebar": "إلغاء التثبيت",
+    "plannedBadge": "قريباً",
+    "plannedTitle": "قيد الإعداد",
+    "plannedDescription": "ستتوفر هذه الخدمة في المرحلة التالية.",
+    "backToDrafts": "العودة إلى مسوداتي",
+    "navAriaLabel": "القائمة الرئيسية للشاحن",
+    "breadcrumbAriaLabel": "مسار الصفحة",
+    "indexedDbFallbackNotice": "الحفظ المؤقت يعمل في هذه الجلسة فقط.",
+    "quickSearchPlaceholder": "بحث سريع...",
+    "quickSearchTitle": "الانتقال السريع",
+    "quickSearchInputPlaceholder": "ابحث عن صفحة...",
+    "quickSearchEmpty": "لا توجد صفحات مطابقة."
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "groupGeneral": "التنقل العام",
+    "groupPageContext": "إجراءات الصفحة الحالية",
+    "quickJump": "الانتقال السريع بين الصفحات",
+    "focusSearch": "التركيز على حقل البحث",
+    "closeTopLayer": "إغلاق النافذة أو القائمة النشطة",
+    "openHelp": "عرض دليل الاختصارات",
+    "saveDraft": "حفظ المسودة الحالية (أثناء التعديل)",
+    "mapFullscreen": "تكبير أو تصغير الخريطة النشطة",
+    "mapMode": "تبديل طبقة الخريطة (خريطة / قمر اصطناعي)",
+    "hintNavigate": "للتنقل",
+    "hintSelect": "للفتح",
+    "hintHelp": "للاختصارات"
+  },
+  "nav": {
+    "groups": {
+      "loads": "الحمولات",
+      "workspace": "الحساب"
+    },
+    "items": {
+      "drafts": "مسوداتي",
+      "newLoad": "إنشاء حمولة",
+      "activeLoads": "حمولاتي المنشورة",
+      "savedLocations": "مواقعي المحفوظة",
+      "wallet": "المحفظة"
+    }
+  },
+  "actions": {
+    "saveOfficial": "حفظ المسودة",
+    "publish": "نشر الحمولة",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "open": "فتح",
+    "cancel": "إلغاء",
+    "confirm": "تأكيد",
+    "close": "إغلاق",
+    "retry": "إعادة المحاولة",
+    "refresh": "تحديث",
+    "next": "التالي",
+    "previous": "السابق"
+  },
+  "errors": {
+    "apiUnavailable": "تعذر الاتصال بالمنصة حالياً. بقيت تعديلاتك محفوظة على جهازك.",
+    "conflict": "تغيّرت نسخة المسودة من جلسة أخرى. حدّث الصفحة قبل الحفظ.",
+    "draftUnavailable": "هذه المسودة لم تعد متاحة.",
+    "forbidden": "غير مخوّل لتنفيذ هذا الإجراء.",
+    "unauthorized": "يرجى تسجيل الدخول للمتابعة.",
+    "notFound": "السجل المطلوب غير موجود.",
+    "validation": "يرجى التحقق من الحقول المطلوبة.",
+    "serverError": "حدث خطأ غير متوقع."
+  }
+}

@@ -1,0 +1,412 @@
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
+import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useSaveShortcut } from '../../../shared/keyboard/usePortalShortcuts.ts';
+import { CargoWeightStep } from '../components/CargoWeightStep.tsx';
+import { LoadAttachmentsSection } from '../components/LoadAttachmentsSection.tsx';
+import { DraftStopEditorCard } from '../components/DraftStopEditorCard.tsx';
+import { SchedulePricingStep } from '../components/SchedulePricingStep.tsx';
+import { VehicleHandlingStep } from '../components/VehicleHandlingStep.tsx';
+import { useLoadDraftWorkspace } from '../hooks/useLoadDraftWorkspace.ts';
+import { formatCompactDateTime } from '../utils/draftFormatting.ts';
+import { createDefaultStop } from '../utils/draftMappers.ts';
+
+type EditorStepKey = 'locations' | 'cargo' | 'vehicle' | 'pricing' | 'attachments';
+const STEP_KEYS: readonly EditorStepKey[] = [
+  'locations',
+  'cargo',
+  'vehicle',
+  'pricing',
+  'attachments',
+];
+
+export function LoadDraftWorkspacePage() {
+  const { loadId } = useParams<{ loadId: string }>();
+  const [searchParams] = useSearchParams();
+  const initialLocalId = searchParams.get('localId');
+
+  const { i18n, t } = useTranslation(['loads', 'common']);
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const navigate = useNavigate();
+
+  const ws = useLoadDraftWorkspace(loadId, initialLocalId);
+  const programmaticFocusRef = useRef(false);
+
+  // Rule 09: Scroll & focus first offending control whenever sequential validation fires.
+  useEffect(() => {
+    if (!ws.validationError) return;
+    const raf = window.requestAnimationFrame(() => {
+      const fieldTarget = ws.validationField
+        ? document.querySelector<HTMLElement>(
+            `[data-validation-field="${ws.validationField}"]`,
+          )
+        : null;
+      const scrollTarget =
+        fieldTarget ?? document.querySelector<HTMLElement>('[role="alert"]');
+      if (scrollTarget) {
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (fieldTarget && typeof fieldTarget.focus === 'function') {
+          programmaticFocusRef.current = true;
+          fieldTarget.focus({ preventScroll: true });
+          window.setTimeout(() => {
+            programmaticFocusRef.current = false;
+          }, 0);
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [ws.validationError, ws.validationField, ws.activeStep]);
+
+  // Rule 13 Safety Boundary: Ctrl/Cmd+S strictly saves Draft in Edit Mode (NEVER publishes load!).
+  useSaveShortcut(ws.isEditing && !ws.saving && !ws.loading, () => {
+    void ws.handleSaveOfficial();
+  });
+
+  if (ws.unavailableError) {
+    return (
+      <ShipperShell
+        breadcrumb={[t('common:nav.items.drafts'), t('loads:page.viewLoadTitle')]}
+      >
+        <EmptyState
+          icon="alertTriangle"
+          title={t('common:errors.draftUnavailable')}
+          description={ws.unavailableError}
+          actionLabel={t('common:shell.backToDrafts')}
+          onAction={() => navigate('/loads/drafts')}
+        />
+      </ShipperShell>
+    );
+  }
+
+  const pageTitle = `${
+    ws.officialDetail?.publicLoadNumber ? `${ws.officialDetail.publicLoadNumber} — ` : ''
+  }${
+    ws.isNewMode
+      ? t('loads:page.newLoadTitle')
+      : ws.isEditing
+        ? t('loads:page.editLoadTitle')
+        : t('loads:page.viewLoadTitle')
+  }`;
+
+  const singleSyncLabel = ws.hasUnsentLocal
+    ? t('loads:editor.localSavedTag')
+    : ws.officialDetail
+      ? t('loads:editor.officialSyncedTag', {
+          version: ws.officialDetail.draftVersion,
+        })
+      : null;
+
+  return (
+    <ShipperShell
+      breadcrumb={[
+        t('common:nav.items.drafts'),
+        ws.officialDetail?.publicLoadNumber ||
+          (ws.isNewMode ? t('loads:page.newLoadTitle') : t('loads:page.editLoadTitle')),
+      ]}
+    >
+      <div
+        data-shortcut-save={ws.isEditing ? 'true' : undefined}
+        className="space-y-5"
+      >
+        {/* Clean Single-Row Workspace Header (Zero Repeated Status Pills) */}
+        <div className="shipper-surface-card flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-line-subtle bg-surface p-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[20px] font-bold text-ink">{pageTitle}</h1>
+            <StatusBadge
+              label={
+                ws.isEditing
+                  ? t('loads:editor.modeEdit')
+                  : t('loads:editor.modeReadOnly')
+              }
+              tone={ws.isEditing ? 'warning' : 'info'}
+              showDot
+            />
+            {singleSyncLabel && (
+              <StatusBadge
+                label={singleSyncLabel}
+                tone={ws.hasUnsentLocal ? 'warning' : 'success'}
+              />
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!ws.isEditing && ws.officialDetail && (
+              <button
+                type="button"
+                onClick={() => ws.setIsEditing(true)}
+                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover"
+              >
+                <AppIcon name="edit" size="sm" />
+                <span>{t('loads:editor.enterEditBtn')}</span>
+              </button>
+            )}
+
+            {ws.isEditing && (
+              <button
+                type="button"
+                disabled={ws.saving || ws.loading}
+                onClick={() => void ws.handleSaveOfficial()}
+                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-primary bg-primary-soft px-4 text-[13.5px] font-bold text-primary-text hover:bg-primary/15 disabled:opacity-60"
+              >
+                <AppIcon name="check" size="sm" />
+                <span>{t('common:actions.saveOfficial')}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={ws.saving || ws.loading}
+              onClick={() => void ws.handlePublish()}
+              className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-copper px-4 text-[13.5px] font-bold text-on-accent hover:opacity-90 disabled:opacity-60"
+            >
+              <AppIcon name="truck" size="sm" />
+              <span>{t('common:actions.publish')}</span>
+            </button>
+
+            {ws.officialDetail && (
+              <button
+                type="button"
+                disabled={ws.saving}
+                onClick={() => ws.setConfirmDeleteOpen(true)}
+                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[12px] border border-danger-border bg-danger-subtle px-3.5 text-[13px] font-semibold text-danger-strong hover:bg-danger-soft"
+              >
+                {t('common:actions.delete')}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Sequential Validation Alert */}
+        {ws.validationError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-[14px] border border-danger-border bg-danger-subtle p-3.5 text-[13.5px] font-semibold text-danger-strong"
+          >
+            <div className="flex items-center gap-2.5">
+              <AppIcon name="alertTriangle" size="sm" />
+              <span>{ws.validationError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => ws.setValidationError(null)}
+              aria-label={t('common:actions.close')}
+              className="cursor-pointer rounded-[8px] p-1 hover:bg-danger-soft"
+            >
+              <AppIcon name="close" size="xs" />
+            </button>
+          </div>
+        )}
+
+        {/* Stepper Tabs */}
+        <nav
+          role="tablist"
+          className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[12px] border border-line bg-surface p-1 shadow-2xs"
+        >
+          {STEP_KEYS.map((key, idx) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={ws.activeStep === idx}
+              onClick={() => ws.setActiveStep(idx)}
+              className={`shipper-btn-press min-h-[40px] cursor-pointer rounded-[9px] px-3.5 py-2 text-[13.5px] font-bold transition-colors ${
+                ws.activeStep === idx
+                  ? 'bg-primary text-on-accent'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {idx + 1}. {t(`loads:editor.steps.${key}`)}
+            </button>
+          ))}
+        </nav>
+
+        {/* STEP 1: Route & Map */}
+        <div
+          onFocusCapture={() => {
+            if (programmaticFocusRef.current) {
+              programmaticFocusRef.current = false;
+              return;
+            }
+            if (ws.validationError) ws.setValidationError(null);
+          }}
+        >
+        {ws.activeStep === 0 && (
+          <div className="space-y-4">
+            {ws.payload.locations.map((stop, idx) => (
+              <DraftStopEditorCard
+                key={`${stop.sequenceOrder}-${idx}`}
+                index={idx}
+                stop={stop}
+                catalogs={ws.catalogs}
+                readOnly={!ws.isEditing}
+                canRemove={ws.canAddStops && ws.payload.locations.length > 2}
+                onChange={(nextStop) =>
+                  ws.updatePayload((prev) => ({
+                    ...prev,
+                    locations: prev.locations.map((s, sIdx) =>
+                      sIdx === idx ? nextStop : s,
+                    ),
+                  }))
+                }
+                onRemove={() =>
+                  ws.updatePayload((prev) => ({
+                    ...prev,
+                    locations: prev.locations
+                      .filter((_, sIdx) => sIdx !== idx)
+                      .map((s, orderIdx) => ({
+                        ...s,
+                        sequenceOrder: orderIdx + 1,
+                      })),
+                  }))
+                }
+              />
+            ))}
+
+            {ws.isEditing &&
+              ws.canAddStops &&
+              ws.payload.locations.length < ws.maxStopsLimit && (
+              <button
+                type="button"
+                onClick={() =>
+                  ws.updatePayload((prev) => ({
+                    ...prev,
+                    locations: [
+                      ...prev.locations,
+                      createDefaultStop('Dropoff', prev.locations.length + 1),
+                    ],
+                  }))
+                }
+                className="shipper-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-dashed border-primary bg-primary-soft px-4 text-[13.5px] font-bold text-primary-text hover:bg-primary/15"
+              >
+                <AppIcon name="plus" size="sm" />
+                <span>{t('loads:editor.locations.addStop')}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* STEP 2: Cargo & Weight */}
+        {ws.activeStep === 1 && (
+          <CargoWeightStep
+            payload={ws.payload}
+            lang={lang}
+            isEditing={ws.isEditing}
+            isCommercial={ws.isCommercial}
+            cargoCategories={ws.cargoCategories}
+            weightUnits={ws.weightUnits}
+            packagingUnits={ws.packagingUnits}
+            maxItemsLimit={ws.maxItemsLimit}
+            onUpdatePayload={ws.updatePayload}
+          />
+        )}
+
+        {/* STEP 3: Vehicle & Handling */}
+        {ws.activeStep === 2 && (
+          <VehicleHandlingStep
+            payload={ws.payload}
+            lang={lang}
+            isEditing={ws.isEditing}
+            isCommercial={ws.isCommercial}
+            vehiclePresets={ws.vehiclePresets}
+            trucks={ws.catalogs?.vehicles.trucks ?? []}
+            bodies={ws.catalogs?.vehicles.bodies ?? []}
+            trailers={ws.catalogs?.vehicles.trailers ?? []}
+            selectedBody={ws.selectedBody}
+            onSelectPreset={ws.handleSelectPreset}
+            onUpdatePayload={ws.updatePayload}
+          />
+        )}
+
+        {/* STEP 4: Schedule & Pricing */}
+        {ws.activeStep === 3 && (
+          <SchedulePricingStep
+            payload={ws.payload}
+            lang={lang}
+            isEditing={ws.isEditing}
+            currencies={ws.catalogs?.currencies ?? []}
+            pricingMode={ws.pricingMode}
+            audience={ws.audience}
+            allowedPricingModes={ws.allowedPricingModes}
+            allowedAudiences={ws.allowedAudiences}
+            readiness={ws.readiness}
+            onChangePricingMode={ws.setPricingMode}
+            onChangeAudience={ws.setAudience}
+            onUpdatePayload={ws.updatePayload}
+          />
+        )}
+
+        {/* STEP 5: Cargo Photos & Documents */}
+        {ws.activeStep === 4 && (
+          <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5 sm:p-6">
+            <div className="mb-5 border-b border-line-subtle pb-4">
+              <h2 className="text-[18px] font-extrabold text-ink">
+                {t('loads:editor.attachments.stepTitle')}
+              </h2>
+              <p className="mt-1 text-[13px] text-ink-muted">
+                {t('loads:editor.attachments.stepDescription')}
+              </p>
+            </div>
+            <LoadAttachmentsSection
+              attachments={ws.attachments}
+              documentTypes={ws.documentTypes}
+              lang={lang}
+              isEditing={ws.isEditing}
+              uploading={ws.uploadingAttachment}
+              cargoPhotoRequired={ws.selectedCategoryPhotoRequired}
+              limits={ws.attachmentLimits}
+              onUpload={ws.handleUploadAttachment}
+              onUpdateCustomDocName={ws.handleUpdateAttachmentCustomName}
+              onDelete={ws.handleDeleteAttachment}
+              onPreview={ws.handlePreviewAttachment}
+            />
+          </section>
+        )}
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={ws.pendingLocalPrompt !== null}
+        tone="warning"
+        dismissible={false}
+        title={t('loads:dialogs.resumeLocalTitle')}
+        description={t('loads:dialogs.resumeLocalDesc', {
+          time: ws.pendingLocalPrompt
+            ? formatCompactDateTime(ws.pendingLocalPrompt.lastLocalEditAtUtc, lang)
+            : '',
+        })}
+        confirmLabel={t('loads:dialogs.resumeLocalBtn')}
+        cancelLabel={t('loads:dialogs.discardLocalBtn')}
+        onConfirm={ws.resumePendingLocal}
+        onCancel={ws.discardPendingLocal}
+      />
+
+      <ConfirmDialog
+        open={ws.confirmDeleteOpen}
+        tone="danger"
+        title={t('loads:dialogs.deleteTitle')}
+        description={t('loads:dialogs.deleteDesc', {
+          number: ws.officialDetail?.publicLoadNumber ?? '',
+        })}
+        confirmLabel={t('common:actions.delete')}
+        cancelLabel={t('common:actions.cancel')}
+        busy={ws.saving}
+        onConfirm={() => void ws.handleDeleteOfficial()}
+        onCancel={() => ws.setConfirmDeleteOpen(false)}
+      />
+
+      <ToastBanner
+        toasts={ws.toasts}
+        dismissAriaLabel={t('common:actions.close')}
+        onDismiss={ws.dismissToast}
+        onPause={ws.pauseToast}
+        onResume={ws.resumeToast}
+      />
+    </ShipperShell>
+  );
+}

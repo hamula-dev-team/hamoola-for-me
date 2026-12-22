@@ -1,0 +1,123 @@
+{
+  "pageTitle": "العملات وحدود التسعير",
+  "syncLabel": "محدّث",
+  "actions": {
+    "addCurrency": "إضافة عملة جديدة",
+    "saving": "جاري الحفظ..."
+  },
+  "kpi": {
+    "activeCurrencies": "العملات المفعّلة",
+    "activeCurrenciesSub": "{{codes}}",
+    "noActiveCodes": "لا توجد عملات مفعّلة بعد",
+    "freightAllowed": "مسموحة لأجرة النقل",
+    "freightAllowedSub": "عملات نشطة لتسعير الشحنات والمزايدة",
+    "cargoValueAllowed": "مسموحة لقيمة البضاعة",
+    "cargoValueAllowedSub": "لتصريح القيمة التقديرية والتأمين",
+    "zeroDecimal": "عملات بدون كسور عشرية",
+    "zeroDecimalSub": "{{inactive}} عملة غير مفعّلة"
+  },
+  "filters": {
+    "ariaLabel": "تصفية العملات وحدود التسعير والشحن",
+    "searchPlaceholder": "ابحث باسم العملة أو رمزها...",
+    "all": "الكل",
+    "freightAllowed": "لأجرة النقل",
+    "cargoValueAllowed": "لقيمة البضاعة",
+    "active": "مفعّلة",
+    "inactive": "غير مفعّلة"
+  },
+  "columns": {
+    "order": "الترتيب",
+    "currency": "العملة",
+    "symbol": "الرمز",
+    "decimals": "المنازل العشرية",
+    "minFreight": "أقل أجرة شحن",
+    "minTopup": "أقل شحن محفظة",
+    "usage": "نطاق الاستخدام",
+    "status": "الحالة",
+    "actions": "الإجراءات",
+    "dragAria": "اسحب لإعادة الترتيب"
+  },
+  "badges": {
+    "active": "مفعّلة",
+    "inactive": "غير مفعّلة",
+    "lastFreightLocked": "مفعّلة (آخر عملة شحن)",
+    "freight": "أجرة النقل",
+    "cargoValue": "قيمة البضاعة",
+    "decimalsCount": "{{count}} منازل",
+    "decimalsZero": "بدون كسور"
+  },
+  "drawer": {
+    "closeAria": "إغلاق لوحة تحرير العملة",
+    "createTitle": "إضافة عملة جديدة",
+    "editTitle": "تعديل عملة",
+    "immutableCodeNote": "الرمز الدولي للعملة مقفل بعد الإنشاء لحماية المحافظ والشحنات.",
+    "immutableDecimalsNote": "عدد المنازل العشرية مقفل بعد الإنشاء لحماية دقة الأرصدة المحاسبية.",
+    "previewTitle": "معاينة صياغة المبالغ في التطبيق",
+    "auditBoxTitle": "سبب التدقيق المالي المطلوب",
+    "auditBoxSubtitle": "تم تغيير حدود مالية حساسة أو حالة العملة؛ يرجى توضيح سبب التعديل لتسجيله في سجل التدقيق."
+  },
+  "fields": {
+    "currencyCode": "الرمز الدولي للعملة",
+    "currencyCodeHint": "3 أحرف لاتينية كبيرة فقط",
+    "nameAr": "اسم العملة بالعربية",
+    "nameEn": "اسم العملة بالإنجليزية",
+    "symbolAr": "رمز العرض بالعربية",
+    "symbolEn": "رمز العرض بالإنجليزية",
+    "decimalPlaces": "المنازل العشرية",
+    "decimalPlacesHint": "يُقفل عدد المنازل العشرية بعد الحفظ الأول ولا يمكن تغييره لاحقاً.",
+    "decimalOption0": "0 — بدون كسور عشرية",
+    "decimalOption1": "1 — منزلة عشرية واحدة",
+    "decimalOption2": "2 — منزلتان عشريتان",
+    "decimalOption3": "3 — ثلاث منازل عشرية",
+    "decimalOption4": "4 — أربع منازل عشرية",
+    "minFreightAmount": "أقل أجرة شحن",
+    "minTopupAmount": "أقل شحن محفظة",
+    "isAllowedForFreight": "مسموحة لأجرة النقل",
+    "isAllowedForFreightHint": "تظهر للشاحنين عند تحديد أجرة النقل أو المزايدة.",
+    "isAllowedForCargoValue": "مسموحة لقيمة البضاعة",
+    "isAllowedForCargoValueHint": "تظهر عند إدخال القيمة التقديرية للبضاعة.",
+    "auditReason": "سبب التدقيق المالي",
+    "auditReasonPlaceholder": "مثال: تحديث الحد الأدنى للأجرة بما يتوافق مع السوق",
+    "sortOrder": "ترتيب العرض",
+    "isActive": "العملة مفعّلة",
+    "isActiveHint": "عند التعطيل تختفي من الطلبات الجديدة فقط دون المساس بالمحافظ القائمة."
+  },
+  "confirm": {
+    "deactivateTitle": "تأكيد تعطيل العملة",
+    "deactivateDescription": "سيتم إخفاء «{{name}}» من الطلبات وعمليات الشحن الجديدة فقط دون التأثير على الأرصدة أو الشحنات القائمة.",
+    "deactivateAuditLabel": "سبب التعطيل",
+    "deactivateAuditPlaceholder": "أدخل سبب التعطيل (5 أحرف على الأقل)...",
+    "unsavedTitle": "تغييرات غير محفوظة",
+    "unsavedDescription": "لديك تعديلات غير محفوظة داخل لوحة تحرير العملة. هل تريد تجاهلها أم متابعة التعديل؟"
+  },
+  "empty": {
+    "noBackendTitle": "تعذّر تحميل البيانات",
+    "noBackendDescription": "تأكد من الاتصال ثم أعد المحاولة، أو أضف عملة يدوياً.",
+    "noItemsTitle": "لا توجد عملات مضافة بعد",
+    "noItemsDescription": "ابدأ بإضافة عملات التشغيل المعتمدة وحدود الأجرة والشحن.",
+    "noFilterMatchesTitle": "لا توجد عملات مطابقة للبحث أو الفلتر",
+    "noFilterMatchesDescription": "جرّب تغيير كلمة البحث أو إعادة ضبط شرائح التصفية."
+  },
+  "validation": {
+    "codeRequired": "يرجى إدخال الرمز الدولي للعملة.",
+    "codeFormat": "يجب أن يتكوّن الرمز الدولي من 3 أحرف لاتينية كبيرة فقط.",
+    "nameArRequired": "يرجى إدخال اسم العملة بالعربية.",
+    "nameEnRequired": "يرجى إدخال اسم العملة بالإنجليزية.",
+    "symbolArRequired": "يرجى إدخال رمز العرض بالعربية.",
+    "symbolEnRequired": "يرجى إدخال رمز العرض بالإنجليزية.",
+    "decimalsRange": "عدد المنازل العشرية يجب أن يكون بين 0 و4.",
+    "minFreightPositive": "الحد الأدنى لأجرة النقل يجب أن يكون رقماً أكبر من صفر.",
+    "minTopupPositive": "الحد الأدنى لشحن المحفظة يجب أن يكون رقماً أكبر من صفر.",
+    "lastFreightProtected": "لا يمكن تعطيل أو إيقاف آخر عملة نشطة ومسموحة لأجرة النقل.",
+    "auditReasonRequired": "يرجى كتابة سبب التدقيق المالي.",
+    "auditReasonMinLength": "سبب التدقيق المالي يجب ألا يقل عن 5 أحرف واضحة.",
+    "sortOrderInvalid": "ترتيب العرض يجب أن يكون عدداً صحيحاً غير سالب."
+  },
+  "toasts": {
+    "created": "تمت إضافة العملة «{{name}}» وتحديث إصدار المزامنة.",
+    "updated": "تم حفظ تعديلات العملة «{{name}}» بنجاح.",
+    "toggledActive": "تم تفعيل العملة «{{name}}» بنجاح.",
+    "toggledInactive": "تم تعطيل العملة «{{name}}» وتوثيق السبب في سجل التدقيق.",
+    "reordered": "تم تحديث ترتيب العملات وإصدار المزامنة."
+  }
+}

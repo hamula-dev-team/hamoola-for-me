@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -895,6 +892,1716 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An unexpected error occurred. Please try again.'**
   String get errorUnknown;
+
+  /// Header title on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'My Shipments'**
+  String get screenShipmentsTitle;
+
+  /// Header subtitle on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and track all your shipments'**
+  String get screenShipmentsSubtitle;
+
+  /// Primary CTA button to create a new shipment.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Request Shipment'**
+  String get screenShipmentsRequestBtn;
+
+  /// Accessibility label for search button on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Search shipments'**
+  String get screenShipmentsSearchSemantics;
+
+  /// Title on the amber Drafts Portal card.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipment Drafts'**
+  String get screenShipmentsDraftsPortalTitle;
+
+  /// Subtitle showing unpublished drafts count on Drafts Portal card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unpublished drafts'**
+  String screenShipmentsDraftsPortalCount(int count);
+
+  /// All status filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String screenShipmentsFilterAll(int count);
+
+  /// In market status filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'In Market ({count})'**
+  String screenShipmentsFilterInMarket(int count);
+
+  /// Awaiting escrow status filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting Escrow ({count})'**
+  String screenShipmentsFilterAwaitingEscrow(int count);
+
+  /// Preparing status filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing ({count})'**
+  String screenShipmentsFilterPreparing(int count);
+
+  /// In transit status filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'In Transit ({count})'**
+  String screenShipmentsFilterInTransit(int count);
+
+  /// Completed status filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed ({count})'**
+  String screenShipmentsFilterCompleted(int count);
+
+  /// Search placeholder on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by cargo or shipment number...'**
+  String get screenShipmentsSearchHint;
+
+  /// Shipment card header title.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipment #{number}'**
+  String screenShipmentsCardTitle(String number);
+
+  /// Distance pill label.
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km'**
+  String screenShipmentsDistanceLabel(int km);
+
+  /// Weight summary in tons.
+  ///
+  /// In en, this message translates to:
+  /// **'{weight} Ton'**
+  String screenShipmentsWeightTonsLabel(String weight);
+
+  /// Status pill for in market shipments.
+  ///
+  /// In en, this message translates to:
+  /// **'In Market'**
+  String get screenShipmentsStatusInMarket;
+
+  /// Status pill for awaiting escrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting Escrow'**
+  String get screenShipmentsStatusAwaitingEscrow;
+
+  /// Status pill for preparing shipments.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get screenShipmentsStatusPreparing;
+
+  /// Status pill for in transit.
+  ///
+  /// In en, this message translates to:
+  /// **'In Transit'**
+  String get screenShipmentsStatusInTransit;
+
+  /// Status pill for completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get screenShipmentsStatusCompleted;
+
+  /// Contextual banner for offers count.
+  ///
+  /// In en, this message translates to:
+  /// **'● {count} new price offers'**
+  String screenShipmentsBannerNewOffers(int count);
+
+  /// Contextual banner for escrow timer.
+  ///
+  /// In en, this message translates to:
+  /// **'⏱ Remaining to confirm escrow: {time}h'**
+  String screenShipmentsBannerEscrowTimer(String time);
+
+  /// Contextual banner for preparing state.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver assigned · Heading to load'**
+  String get screenShipmentsBannerPreparing;
+
+  /// Contextual banner for transit progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Truck en route - remaining: {km} km'**
+  String screenShipmentsBannerTransitRemaining(int km);
+
+  /// Action button on awaiting offers card.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Offers'**
+  String get screenShipmentsActionReviewOffers;
+
+  /// Action button on awaiting escrow card.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Escrow'**
+  String get screenShipmentsActionConfirmEscrow;
+
+  /// Action button on in-transit card.
+  ///
+  /// In en, this message translates to:
+  /// **'Track Trip'**
+  String get screenShipmentsActionTrackTrip;
+
+  /// Action button on completed card.
+  ///
+  /// In en, this message translates to:
+  /// **'View Details'**
+  String get screenShipmentsActionViewDetails;
+
+  /// Feedback when tapping a shipment card action.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened preview for shipment #{number}'**
+  String screenShipmentsActionPreviewMessage(String number);
+
+  /// Empty state title when filter or search yields no results.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching shipments'**
+  String get screenShipmentsEmptyFilteredTitle;
+
+  /// Empty state subtitle when filter or search yields no results.
+  ///
+  /// In en, this message translates to:
+  /// **'Try changing the status filter or search query'**
+  String get screenShipmentsEmptyFilteredSubtitle;
+
+  /// Button to reset active shipment filters and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Filter'**
+  String get screenShipmentsResetFilterBtn;
+
+  /// Empty state title when user has zero shipments.
+  ///
+  /// In en, this message translates to:
+  /// **'No shipments yet'**
+  String get screenShipmentsEmptyAllTitle;
+
+  /// Empty state subtitle when user has zero shipments.
+  ///
+  /// In en, this message translates to:
+  /// **'Start by requesting your first shipment to receive carrier offers'**
+  String get screenShipmentsEmptyAllSubtitle;
+
+  /// Error state title on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load shipments'**
+  String get screenShipmentsErrorTitle;
+
+  /// Error state subtitle on MyShipmentsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'A connection error occurred. Please try again.'**
+  String get screenShipmentsErrorSubtitle;
+
+  /// Retry action button on error state.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get screenShipmentsRetryBtn;
+
+  /// Offline banner shown when connectivity is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline · You can continue working on local drafts'**
+  String get screenShipmentsOfflineBanner;
+
+  /// AppBar title on ShipmentDraftsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipment Drafts'**
+  String get screenDraftsTitle;
+
+  /// Subtitle under Shipment Drafts AppBar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and edit unpublished drafts'**
+  String get screenDraftsSubtitle;
+
+  /// Search hint on ShipmentDraftsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by cargo name or shipment number...'**
+  String get screenDraftsSearchHint;
+
+  /// Accessibility label for filter icon button on drafts screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter drafts'**
+  String get screenDraftsFilterSemantics;
+
+  /// Draft filter chip All.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get screenDraftsFilterAll;
+
+  /// Draft filter chip Saved Locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Locally'**
+  String get screenDraftsFilterSavedLocally;
+
+  /// Draft filter chip Official Drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Drafts'**
+  String get screenDraftsFilterOfficialDrafts;
+
+  /// Draft filter chip Pending Edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Edits'**
+  String get screenDraftsFilterPendingEdits;
+
+  /// Button to reset draft filter and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get screenDraftsResetFilterBtn;
+
+  /// Title when no drafts match active filter or search.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching drafts'**
+  String get screenDraftsNoMatchTitle;
+
+  /// Subtitle when no drafts match active filter or search.
+  ///
+  /// In en, this message translates to:
+  /// **'Try changing the filter or search query'**
+  String get screenDraftsNoMatchSubtitle;
+
+  /// Soft error banner when offline on drafts screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Local drafts available'**
+  String get screenDraftsOfflineBanner;
+
+  /// Error card title when official drafts fail to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to connect to server'**
+  String get screenDraftsServerErrorTitle;
+
+  /// Section title for local unsent drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Locally ({count})'**
+  String screenDraftsLocalSectionTitle(int count);
+
+  /// Section title for official drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Drafts'**
+  String get screenDraftsOfficialSectionTitle;
+
+  /// Badge on local-only draft card.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Locally'**
+  String get screenDraftsLocalBadge;
+
+  /// Badge on official draft card.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Draft'**
+  String get screenDraftsOfficialBadge;
+
+  /// Badge on official draft with local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Edits'**
+  String get screenDraftsUnsentEditsBadge;
+
+  /// Alert badge when official draft cargo category was disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Disabled'**
+  String get screenDraftsCategoryDisabledBadge;
+
+  /// Title for a local draft without cargo details.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Draft'**
+  String get screenDraftsEmptyDraftTitle;
+
+  /// Fallback city label when destination or origin is unset.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get screenDraftsCityUnspecified;
+
+  /// Route summary line on draft cards.
+  ///
+  /// In en, this message translates to:
+  /// **'{origin} → {destination}'**
+  String screenDraftsRouteSummary(String origin, String destination);
+
+  /// Timestamp label for local draft edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Last edited: {time}'**
+  String screenDraftsLastLocalEdit(String time);
+
+  /// Timestamp and version label for official draft saves.
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved: {time} · Version {version}'**
+  String screenDraftsLastOfficialSave(String time, int version);
+
+  /// Relative time label for edits under 1 minute.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get screenDraftsTimeJustNow;
+
+  /// Relative time label in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m ago'**
+  String screenDraftsTimeMinutesAgo(int minutes);
+
+  /// Relative time label in hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h ago'**
+  String screenDraftsTimeHoursAgo(int hours);
+
+  /// Relative time label for edits from yesterday or earlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get screenDraftsTimeYesterday;
+
+  /// Version label on official draft card.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String screenDraftsVersionLabel(int version);
+
+  /// Title on bottom sheet when tapping an official draft with pending local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Local Edits'**
+  String get screenDraftPendingSheetTitle;
+
+  /// Concise button to resume editing local changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Editing'**
+  String get screenDraftPendingContinueEditBtn;
+
+  /// Concise button to view/adopt system copy.
+  ///
+  /// In en, this message translates to:
+  /// **'System Copy'**
+  String get screenDraftPendingSystemCopyBtn;
+
+  /// Concise button to discard local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Edits'**
+  String get screenDraftPendingDiscardBtn;
+
+  /// Button to resume local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Draft'**
+  String get screenDraftsResumeBtn;
+
+  /// Button to open official draft.
+  ///
+  /// In en, this message translates to:
+  /// **'View Draft'**
+  String get screenDraftsOpenBtn;
+
+  /// Button to delete a draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get screenDraftsDeleteBtn;
+
+  /// Delete confirmation dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete draft?'**
+  String get screenDraftsDeleteConfirmTitle;
+
+  /// Delete confirmation dialog body.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft will be permanently removed and cannot be recovered.'**
+  String get screenDraftsDeleteConfirmBody;
+
+  /// Delete confirmation body for official system drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft will be permanently deleted from the system and cannot be recovered.'**
+  String get screenDraftsDeleteOfficialConfirmBody;
+
+  /// Confirmation message after deleting a draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft deleted successfully'**
+  String get screenDraftsDeleteSuccessToast;
+
+  /// Confirm delete button.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get screenDraftsDeleteConfirmBtn;
+
+  /// Cancel delete button.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get screenDraftsCancelBtn;
+
+  /// Title on confirmation sheet when tapping a local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume Local Draft'**
+  String get screenDraftsLocalActionTitle;
+
+  /// Body on confirmation sheet when tapping a local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft is stored only on your device and has not been submitted yet.'**
+  String get screenDraftsLocalActionBody;
+
+  /// Action button to restore a local draft into editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Draft'**
+  String get screenDraftsRestoreBtn;
+
+  /// Action button to discard and delete a local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard & Delete'**
+  String get screenDraftsDiscardDeleteBtn;
+
+  /// Title on conflict sheet when opening an official draft with unsent local changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Local Edits Found'**
+  String get screenDraftsConflictTitle;
+
+  /// Body explaining pending local edits conflict resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'This official draft has unsent changes stored on your device. How would you like to proceed?'**
+  String get screenDraftsConflictBody;
+
+  /// Keep local changes and open editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Local Edits'**
+  String get screenDraftsRestoreLocalEditsBtn;
+
+  /// Discard local changes and open clean official version.
+  ///
+  /// In en, this message translates to:
+  /// **'Adopt Server Version'**
+  String get screenDraftsAdoptServerBtn;
+
+  /// Discard local edits and remain on drafts screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Local Edits'**
+  String get screenDraftsDiscardLocalBtn;
+
+  /// Feedback after discarding pending local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending local edits discarded'**
+  String get screenDraftsDiscardLocalToast;
+
+  /// Pagination Previous button.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get screenDraftsPrevPageBtn;
+
+  /// Pagination Next button.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get screenDraftsNextPageBtn;
+
+  /// Pagination indicator label.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {current} of {total}'**
+  String screenDraftsPageIndicator(int current, int total);
+
+  /// Empty drafts screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'No drafts yet'**
+  String get screenDraftsEmptyTitle;
+
+  /// Empty drafts screen subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can save any shipment request as a draft to complete and publish later'**
+  String get screenDraftsEmptySubtitle;
+
+  /// Primary CTA in empty drafts state.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Create New Draft'**
+  String get screenDraftsCreateNewBtn;
+
+  /// Fallback title for empty draft card.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipment in progress'**
+  String get screenDraftsUntitledCargo;
+
+  /// AppBar title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft Details'**
+  String get screenDraftDetailsTitle;
+
+  /// AppBar title on DraftDetailsScreen when shipment number exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft #{number}'**
+  String screenDraftDetailsNumberTitle(String number);
+
+  /// AppBar title on EditDraftScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Draft'**
+  String get screenEditDraftTitle;
+
+  /// Concise Save action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get screenDraftActionSave;
+
+  /// Concise Edit action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get screenDraftActionEdit;
+
+  /// Concise Delete action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get screenDraftActionDelete;
+
+  /// Concise Publish action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get screenDraftActionPublish;
+
+  /// Concise Cancel action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get screenDraftActionCancel;
+
+  /// Concise Next action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get screenDraftActionNext;
+
+  /// Concise Previous action button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get screenDraftActionPrevious;
+
+  /// Status card heading for local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'● Saved Locally · Version {version}'**
+  String screenDraftDetailsLocalStatus(int version);
+
+  /// Status card subtitle for local draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved: {time} · Not published to market yet'**
+  String screenDraftDetailsLocalSubtitle(String time);
+
+  /// Status card heading for official draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Draft · Version {version}'**
+  String screenDraftDetailsOfficialStatus(int version);
+
+  /// Status card subtitle for official draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved: {time}'**
+  String screenDraftDetailsOfficialSubtitle(String time);
+
+  /// Amber banner when official draft has unsent local changes.
+  ///
+  /// In en, this message translates to:
+  /// **'There are unsaved local edits not synced to the server'**
+  String get screenDraftDetailsPendingBanner;
+
+  /// Amber warning when draft cargo category is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This category has been disabled by administration; please select an alternative category before publishing'**
+  String get screenDraftDetailsDisabledCategoryBanner;
+
+  /// Auto-save indicator when changes are saved locally.
+  ///
+  /// In en, this message translates to:
+  /// **'● Saved Locally'**
+  String get screenEditDraftSavedLocallyStatus;
+
+  /// Auto-save indicator when there are unsaved changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get screenEditDraftUnsavedChangesStatus;
+
+  /// Summary card 1 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo Details'**
+  String get screenDraftDetailsCargoTitle;
+
+  /// Placeholder when cargo details are empty in draft details.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo details have not been entered yet'**
+  String get screenDraftDetailsCargoEmpty;
+
+  /// Category line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Category: {category}'**
+  String screenDraftDetailsCategoryLine(String category);
+
+  /// Items summary line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity: {items}'**
+  String screenDraftDetailsItemsSummaryLine(String items);
+
+  /// Weight line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Weight: {weight}'**
+  String screenDraftDetailsTotalWeightLine(String weight);
+
+  /// Declared cargo value line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Declared Value: {value}'**
+  String screenDraftDetailsDeclaredValueLine(String value);
+
+  /// Summary card 2 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Route & Contacts'**
+  String get screenDraftDetailsRouteTitle;
+
+  /// Origin address line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Location: {location}'**
+  String screenDraftDetailsOriginLabel(String location);
+
+  /// Destination address line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Unloading Location: {location}'**
+  String screenDraftDetailsDestLabel(String location);
+
+  /// Distance summary line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated Distance: {km} km'**
+  String screenDraftDetailsApproxDistance(int km);
+
+  /// Summary card 3 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations & Pricing'**
+  String get screenDraftDetailsOpsTitle;
+
+  /// Loading schedule line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Date: {date}'**
+  String screenDraftDetailsLoadingScheduleLine(String date);
+
+  /// Pricing and currency line on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing: {mode} · {currency}'**
+  String screenDraftDetailsPricingSummaryLine(String mode, String currency);
+
+  /// Summary card 4 title on DraftDetailsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments ({count})'**
+  String screenDraftDetailsAttachmentsTitle(int count);
+
+  /// Placeholder when draft has zero attachments.
+  ///
+  /// In en, this message translates to:
+  /// **'No attachments'**
+  String get screenDraftDetailsAttachmentsEmpty;
+
+  /// Feedback when draft passes publish readiness validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft is ready for publishing'**
+  String get screenDraftDetailsPublishReadyToast;
+
+  /// Feedback when trying to publish an incomplete draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Please complete required fields via Edit before publishing'**
+  String get screenDraftDetailsPublishIncompleteError;
+
+  /// Title when requested draft could not be located.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft not found'**
+  String get screenDraftDetailsNotFoundTitle;
+
+  /// Title of delete confirmation bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Draft'**
+  String get screenDraftDeleteSheetTitle;
+
+  /// Body warning of delete confirmation bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to permanently delete this draft? This action cannot be undone.'**
+  String get screenDraftDeleteSheetBody;
+
+  /// Title of version conflict bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft Revision Conflict'**
+  String get screenDraftConflictSheetTitle;
+
+  /// Body of version conflict bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft was updated on the server from another session. Choose whether to update your copy or keep your edits.'**
+  String get screenDraftConflictSheetBody;
+
+  /// Button to update draft with latest server version.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Copy'**
+  String get screenDraftConflictRefreshBtn;
+
+  /// Button to keep local edits and force save.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep My Edits'**
+  String get screenDraftConflictKeepMineBtn;
+
+  /// Toast after refreshing draft from server copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft updated to latest server copy'**
+  String get screenDraftConflictUpdatedToast;
+
+  /// AppBar title on CreateShipmentScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'New Shipment Request'**
+  String get screenCreateShipmentTitle;
+
+  /// AppBar title when viewing official draft in read-only mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft Preview'**
+  String get screenCreateShipmentPreviewTitle;
+
+  /// Action button to switch from read-only preview to edit mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Draft'**
+  String get screenCreateShipmentEditDraftBtn;
+
+  /// Status strip label when draft is opened in read-only preview mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only preview mode'**
+  String get screenCreateShipmentReadOnlyBanner;
+
+  /// Top AppBar Save as Draft action button.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as Draft'**
+  String get screenCreateShipmentSaveDraftBtn;
+
+  /// Auto-save status strip text when saved locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally'**
+  String get screenCreateShipmentSavedLocally;
+
+  /// Auto-save status strip text while saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving locally...'**
+  String get screenCreateShipmentSavingLocally;
+
+  /// Feedback after saving draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved successfully'**
+  String get screenCreateShipmentDraftSavedToast;
+
+  /// Step 1 tab label.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Cargo'**
+  String get screenCreateShipmentStepCargo;
+
+  /// Step 2 tab label.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Locations'**
+  String get screenCreateShipmentStepLocations;
+
+  /// Step 3 tab label.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Operations'**
+  String get screenCreateShipmentStepOperations;
+
+  /// Step 4 tab label.
+  ///
+  /// In en, this message translates to:
+  /// **'4. Attachments'**
+  String get screenCreateShipmentStepAttachments;
+
+  /// Bottom bar Previous button.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get screenCreateShipmentPrevBtn;
+
+  /// Bottom bar Cancel button on Step 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get screenCreateShipmentCancelBtn;
+
+  /// Bottom bar Next button on Step 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: Locations'**
+  String get screenCreateShipmentNextLocationsBtn;
+
+  /// Bottom bar Next button on Step 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to Operations'**
+  String get screenCreateShipmentNextOperationsBtn;
+
+  /// Bottom bar Next button on Step 3.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: Attachments'**
+  String get screenCreateShipmentNextAttachmentsBtn;
+
+  /// Bottom bar final Save & Review button on Step 4.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Review Shipment'**
+  String get screenCreateShipmentSaveReviewBtn;
+
+  /// Confirmation snackbar when all steps validate.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipment saved and ready for review'**
+  String get screenCreateShipmentReadySuccess;
+
+  /// Step 1 category card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo Category'**
+  String get screenCreateShipmentCargoCategoryTitle;
+
+  /// Cargo category option.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & Beverages'**
+  String get screenCreateShipmentCategoryFood;
+
+  /// Cargo category option.
+  ///
+  /// In en, this message translates to:
+  /// **'Construction Materials'**
+  String get screenCreateShipmentCategoryConstruction;
+
+  /// Cargo category option.
+  ///
+  /// In en, this message translates to:
+  /// **'General Commercial Goods'**
+  String get screenCreateShipmentCategoryCommercial;
+
+  /// Cargo category option.
+  ///
+  /// In en, this message translates to:
+  /// **'Equipment & Machinery'**
+  String get screenCreateShipmentCategoryEquipment;
+
+  /// Cargo category option.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get screenCreateShipmentCategoryOther;
+
+  /// Step 1 cargo details card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo Details & Items'**
+  String get screenCreateShipmentCargoDetailsTitle;
+
+  /// Cargo description input label.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get screenCreateShipmentDescriptionLabel;
+
+  /// Cargo description input hint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Bottled water and packaged juices on pallets'**
+  String get screenCreateShipmentDescriptionHint;
+
+  /// Button to add a cargo item.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Add Another Item'**
+  String get screenCreateShipmentAddItemBtn;
+
+  /// Modal title to add item.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Cargo Item'**
+  String get screenCreateShipmentItemSheetTitle;
+
+  /// Modal title to edit item.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Cargo Item'**
+  String get screenCreateShipmentItemEditSheetTitle;
+
+  /// Item name field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Item Name'**
+  String get screenCreateShipmentItemNameLabel;
+
+  /// Item name field hint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Bottled water (cases)'**
+  String get screenCreateShipmentItemNameHint;
+
+  /// Item quantity field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity'**
+  String get screenCreateShipmentItemQtyLabel;
+
+  /// Item unit selector label.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity Unit'**
+  String get screenCreateShipmentItemUnitLabel;
+
+  /// Save cargo item button.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Item'**
+  String get screenCreateShipmentItemSaveBtn;
+
+  /// Carton quantity unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Carton'**
+  String get screenCreateShipmentUnitCarton;
+
+  /// Pallet quantity unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Pallet'**
+  String get screenCreateShipmentUnitPallet;
+
+  /// Bag quantity unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Bag'**
+  String get screenCreateShipmentUnitBag;
+
+  /// Barrel quantity unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Barrel'**
+  String get screenCreateShipmentUnitBarrel;
+
+  /// Piece quantity unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Piece'**
+  String get screenCreateShipmentUnitPiece;
+
+  /// Other quantity unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get screenCreateShipmentUnitOther;
+
+  /// Step 1 weight card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Weight & Mode'**
+  String get screenCreateShipmentTotalWeightTitle;
+
+  /// Total weight field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get screenCreateShipmentWeightLabel;
+
+  /// Total weight field hint.
+  ///
+  /// In en, this message translates to:
+  /// **'18.5'**
+  String get screenCreateShipmentWeightHint;
+
+  /// Weight unit Ton.
+  ///
+  /// In en, this message translates to:
+  /// **'Ton'**
+  String get screenCreateShipmentWeightUnitTon;
+
+  /// Weight unit Kg.
+  ///
+  /// In en, this message translates to:
+  /// **'Kg'**
+  String get screenCreateShipmentWeightUnitKg;
+
+  /// Estimated weight toggle pill.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated Weight'**
+  String get screenCreateShipmentWeightEstimated;
+
+  /// Exact weight toggle pill.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact Weight (Scale)'**
+  String get screenCreateShipmentWeightExact;
+
+  /// Location search bar placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search city, governorate, or area...'**
+  String get screenCreateShipmentLocationSearchHint;
+
+  /// Toggle chip to assign quick city to origin.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as Loading Point'**
+  String get screenCreateShipmentAssignOriginChip;
+
+  /// Toggle chip to assign quick city to destination.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as Unloading Point'**
+  String get screenCreateShipmentAssignDestChip;
+
+  /// Distance badge on interactive map.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance: ~{km} km'**
+  String screenCreateShipmentMapDistance(int km);
+
+  /// Floating map button to use current location.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Current Location'**
+  String get screenCreateShipmentLocateMeBtn;
+
+  /// Toast when tapping locate me.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading point updated to your current location'**
+  String get screenCreateShipmentLocateMeToast;
+
+  /// Origin location card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Location (Origin)'**
+  String get screenCreateShipmentOriginTitle;
+
+  /// Destination location card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Unloading Location (Destination)'**
+  String get screenCreateShipmentDestTitle;
+
+  /// Placeholder on empty location card.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to set detailed address and contact'**
+  String get screenCreateShipmentAddressPlaceholder;
+
+  /// Contact summary line inside location card.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact: {name} · {phone}'**
+  String screenCreateShipmentContactLabel(String name, String phone);
+
+  /// Button to add intermediate stop.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Add Extra Stop'**
+  String get screenCreateShipmentAddStopBtn;
+
+  /// Title of extra stop card.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra Stop #{index}'**
+  String screenCreateShipmentExtraStopTitle(int index);
+
+  /// Bottom sheet title for editing a stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Location Details'**
+  String get screenCreateShipmentEditLocationTitle;
+
+  /// City selector label in location sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get screenCreateShipmentCityLabel;
+
+  /// Address field label in location sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed Address & Landmark'**
+  String get screenCreateShipmentAddressLabel;
+
+  /// Contact name field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Person Name'**
+  String get screenCreateShipmentContactNameLabel;
+
+  /// Contact phone field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile Number'**
+  String get screenCreateShipmentContactPhoneLabel;
+
+  /// Save button inside location sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Location'**
+  String get screenCreateShipmentSaveLocationBtn;
+
+  /// Step 3 truck specs card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Required Truck Specifications'**
+  String get screenCreateShipmentTruckSpecsTitle;
+
+  /// Truck type dropdown label.
+  ///
+  /// In en, this message translates to:
+  /// **'Truck Type'**
+  String get screenCreateShipmentTruckTypeLabel;
+
+  /// Light utility truck option.
+  ///
+  /// In en, this message translates to:
+  /// **'Utility Truck (Light)'**
+  String get screenCreateShipmentTruckPickup;
+
+  /// Dyna truck option.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Truck (Dyna)'**
+  String get screenCreateShipmentTruckDyna;
+
+  /// Medium lorry truck option.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium Truck (Lorry)'**
+  String get screenCreateShipmentTruckMedium;
+
+  /// Heavy six-wheel truck option.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy Truck'**
+  String get screenCreateShipmentTruckHeavy;
+
+  /// Tractor trailer option.
+  ///
+  /// In en, this message translates to:
+  /// **'Tractor Trailer'**
+  String get screenCreateShipmentTruckTrailer;
+
+  /// Other truck option.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get screenCreateShipmentTruckOther;
+
+  /// Conditional trailer dropdown label.
+  ///
+  /// In en, this message translates to:
+  /// **'Trailer / Body Type'**
+  String get screenCreateShipmentTrailerTypeLabel;
+
+  /// Conditional body dropdown label.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching Body Type'**
+  String get screenCreateShipmentBodyTypeLabel;
+
+  /// Custom vehicle text input label.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Vehicle Description'**
+  String get screenCreateShipmentCustomVehicleLabel;
+
+  /// Custom vehicle text input hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the required vehicle...'**
+  String get screenCreateShipmentCustomVehicleHint;
+
+  /// Trailer body option.
+  ///
+  /// In en, this message translates to:
+  /// **'13.6m Open Flatbed'**
+  String get screenCreateShipmentBodyFlatbed;
+
+  /// Trailer body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Refrigerated (Reefer)'**
+  String get screenCreateShipmentBodyReefer;
+
+  /// Trailer body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Curtain Sider'**
+  String get screenCreateShipmentBodyCurtain;
+
+  /// Trailer body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Tipper / Dump'**
+  String get screenCreateShipmentBodyTipper;
+
+  /// Trailer body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Tanker'**
+  String get screenCreateShipmentBodyTanker;
+
+  /// Trailer body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowbed'**
+  String get screenCreateShipmentBodyLowbed;
+
+  /// Body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed Box'**
+  String get screenCreateShipmentBodyClosedBox;
+
+  /// Body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Box'**
+  String get screenCreateShipmentBodyOpenBox;
+
+  /// Body option.
+  ///
+  /// In en, this message translates to:
+  /// **'Refrigerated'**
+  String get screenCreateShipmentBodyRefrigerated;
+
+  /// Alternative vehicle checkbox label.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow carriers to propose an alternative vehicle'**
+  String get screenCreateShipmentAllowAltVehicle;
+
+  /// Step 3 schedule card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule & Delivery'**
+  String get screenCreateShipmentScheduleTitle;
+
+  /// Loading date/time field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Date & Time'**
+  String get screenCreateShipmentLoadingDateLabel;
+
+  /// Delivery deadline field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery Deadline'**
+  String get screenCreateShipmentDeliveryDateLabel;
+
+  /// Step 3 pricing card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing Mode & Currency'**
+  String get screenCreateShipmentPricingTitle;
+
+  /// Currency dropdown label.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get screenCreateShipmentCurrencyLabel;
+
+  /// YER currency option.
+  ///
+  /// In en, this message translates to:
+  /// **'Yemeni Rial (YER)'**
+  String get screenCreateShipmentCurrencyYer;
+
+  /// SAR currency option.
+  ///
+  /// In en, this message translates to:
+  /// **'Saudi Riyal (SAR)'**
+  String get screenCreateShipmentCurrencySar;
+
+  /// USD currency option.
+  ///
+  /// In en, this message translates to:
+  /// **'US Dollar (USD)'**
+  String get screenCreateShipmentCurrencyUsd;
+
+  /// Pricing mode dropdown label.
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing Mode'**
+  String get screenCreateShipmentPricingModeLabel;
+
+  /// Open bidding option.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Bidding Marketplace'**
+  String get screenCreateShipmentPricingOpenBidding;
+
+  /// Fixed price option.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Price'**
+  String get screenCreateShipmentPricingFixedPrice;
+
+  /// Declared cargo value input label.
+  ///
+  /// In en, this message translates to:
+  /// **'Declared Cargo Value (Optional)'**
+  String get screenCreateShipmentDeclaredValueLabel;
+
+  /// Declared cargo value input hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter estimated value'**
+  String get screenCreateShipmentDeclaredValueHint;
+
+  /// Non-blocking verification banner message in Step 4.
+  ///
+  /// In en, this message translates to:
+  /// **'Publishing to the marketplace requires completing account verification'**
+  String get screenCreateShipmentVerifyBannerText;
+
+  /// Verify Now action button in Step 4 banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify Now'**
+  String get screenCreateShipmentVerifyNowBtn;
+
+  /// Step 4 cargo photos card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo Photos - Required'**
+  String get screenCreateShipmentPhotosTitle;
+
+  /// Step 4 photo constraints helper.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 4 photos · JPG, PNG formats up to 5 MB'**
+  String get screenCreateShipmentPhotosHint;
+
+  /// Dashed tile button to add photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Photo'**
+  String get screenCreateShipmentAddPhotoBtn;
+
+  /// Photo thumbnail label.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo Photo #{index}'**
+  String screenCreateShipmentPhotoSampleName(int index);
+
+  /// Step 4 documents card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Supporting Documents - Optional'**
+  String get screenCreateShipmentDocsTitle;
+
+  /// Dropzone title.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach document (manifest, invoice, loading permit...)'**
+  String get screenCreateShipmentDocsDropzoneTitle;
+
+  /// Supporting documents constraints helper.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, JPG formats up to 10 MB'**
+  String get screenCreateShipmentDocsHint;
+
+  /// Attached document sample filename.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipment_Manifest_{index}.pdf'**
+  String screenCreateShipmentDocSampleName(int index);
+
+  /// Readiness checklist card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Readiness Summary'**
+  String get screenCreateShipmentReadinessTitle;
+
+  /// Checklist row when cargo step is complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo details completed'**
+  String get screenCreateShipmentReadinessCargoOk;
+
+  /// Checklist row when cargo step is incomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Cargo details not completed yet'**
+  String get screenCreateShipmentReadinessCargoPending;
+
+  /// Checklist row when route step is complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading & unloading route selected'**
+  String get screenCreateShipmentReadinessRouteOk;
+
+  /// Checklist row when route step is incomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Route stops not completed yet'**
+  String get screenCreateShipmentReadinessRoutePending;
+
+  /// Checklist row when operations step is complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Truck specifications completed'**
+  String get screenCreateShipmentReadinessTruckOk;
+
+  /// Checklist row when operations step is incomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Truck specifications not completed yet'**
+  String get screenCreateShipmentReadinessTruckPending;
+
+  /// Sequential validation error for cargo category.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a cargo category'**
+  String get errorCreateShipmentSelectCategory;
+
+  /// Sequential validation error for cargo description/items.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a cargo description or add at least one item'**
+  String get errorCreateShipmentCargoDetails;
+
+  /// Sequential validation error for total weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid total weight greater than zero'**
+  String get errorCreateShipmentWeight;
+
+  /// Sequential validation error for origin stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select the loading location'**
+  String get errorCreateShipmentOriginStop;
+
+  /// Sequential validation error for destination stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select the unloading location'**
+  String get errorCreateShipmentDestStop;
+
+  /// Sequential validation error for truck type.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select the required truck type'**
+  String get errorCreateShipmentTruckType;
+
+  /// Sequential validation error for trailer/body type.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select the matching trailer or body type'**
+  String get errorCreateShipmentTrailerOrBody;
+
+  /// Sequential validation error for custom vehicle description.
+  ///
+  /// In en, this message translates to:
+  /// **'Please describe the custom vehicle'**
+  String get errorCreateShipmentCustomVehicle;
+
+  /// Sequential validation error for loading date.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the loading date and time'**
+  String get errorCreateShipmentLoadingDate;
+
+  /// Sequential validation error for delivery deadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the delivery deadline'**
+  String get errorCreateShipmentDeliveryDate;
+
+  /// Sequential validation error for cargo photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Please attach at least one cargo photo'**
+  String get errorCreateShipmentPhotos;
+
+  /// Label for the governorate/region dropdown inside the location stop modal.
+  ///
+  /// In en, this message translates to:
+  /// **'Governorate / Region'**
+  String get screenCreateShipmentRegionLabel;
+
+  /// Label for the optional sub-city district dropdown inside the location stop modal.
+  ///
+  /// In en, this message translates to:
+  /// **'District / Zone (Optional)'**
+  String get screenCreateShipmentDistrictLabel;
+
+  /// Option representing no specific district selection.
+  ///
+  /// In en, this message translates to:
+  /// **'No specific district'**
+  String get screenCreateShipmentNoDistrictOption;
+
+  /// Input label shown when the user selects Other City or Other District.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom City / District Name'**
+  String get screenCreateShipmentCustomLocationLabel;
+
+  /// Hint text for custom location name when Other is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter exact town, port, or industrial zone name'**
+  String get screenCreateShipmentCustomLocationHint;
+
+  /// Country dropdown label in location stop picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get screenCreateShipmentCountryLabel;
+
+  /// Toggle label switching between cities/settlements and logistics hubs.
+  ///
+  /// In en, this message translates to:
+  /// **'Location Scope'**
+  String get screenCreateShipmentLocationKindLabel;
+
+  /// Option label for cities and settlements.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities & Settlements'**
+  String get screenCreateShipmentLocationKindCities;
+
+  /// Option label for major logistics hubs (ports, border crossings, industrial zones).
+  ///
+  /// In en, this message translates to:
+  /// **'Major Logistics Hubs'**
+  String get screenCreateShipmentLocationKindHubs;
+
+  /// Dropdown label for selecting a logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Logistics Hub (Port / Crossing / Industrial Zone)'**
+  String get screenCreateShipmentLogisticsHubLabel;
+
+  /// Badge label for a seaport/dry port logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get screenCreateShipmentHubPortBadge;
+
+  /// Badge label for a border crossing logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Border Crossing'**
+  String get screenCreateShipmentHubBorderBadge;
+
+  /// Badge label for an industrial zone logistics hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Industrial Zone'**
+  String get screenCreateShipmentHubIndustrialBadge;
+
+  /// Toast shown when GPS permission is denied or unavailable on locate-me tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Default city applied because device GPS permission is unavailable'**
+  String get screenCreateShipmentLocateFallbackToast;
 }
 
 class _AppLocalizationsDelegate

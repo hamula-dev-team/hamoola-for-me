@@ -1,0 +1,128 @@
+import { createApiClient } from '../../../shared/api/httpClient.ts';
+import type {
+  PayoutRequestDto,
+  WalletTopUpRequestDto,
+} from '../types/topupsPayouts.types.ts';
+
+const requestFinanceQueueJson = createApiClient('/api/v1/admin/finance');
+
+export const topupsPayoutsApi = {
+  listTopUps(): Promise<WalletTopUpRequestDto[]> {
+    return requestFinanceQueueJson<WalletTopUpRequestDto[]>('/topups');
+  },
+
+  approveTopUp(
+    topupRequestId: string,
+    payload: { requestVersion: number; reviewNotes?: string },
+  ): Promise<WalletTopUpRequestDto> {
+    return requestFinanceQueueJson<WalletTopUpRequestDto>(
+      `/topups/${encodeURIComponent(topupRequestId)}/approve`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requestVersion: payload.requestVersion,
+          reviewNotes: payload.reviewNotes?.trim() || null,
+        }),
+      },
+    );
+  },
+
+  rejectTopUp(
+    topupRequestId: string,
+    payload: { requestVersion: number; reviewNotes: string },
+  ): Promise<WalletTopUpRequestDto> {
+    return requestFinanceQueueJson<WalletTopUpRequestDto>(
+      `/topups/${encodeURIComponent(topupRequestId)}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requestVersion: payload.requestVersion,
+          reviewNotes: payload.reviewNotes.trim(),
+        }),
+      },
+    );
+  },
+
+  listPayouts(): Promise<PayoutRequestDto[]> {
+    return requestFinanceQueueJson<PayoutRequestDto[]>('/payouts');
+  },
+
+  holdPayoutForProcessing(
+    payoutRequestId: string,
+    payload: {
+      requestVersion: number;
+      platformFinancialAccountId: string;
+      reviewNotes?: string;
+    },
+  ): Promise<PayoutRequestDto> {
+    return requestFinanceQueueJson<PayoutRequestDto>(
+      `/payouts/${encodeURIComponent(payoutRequestId)}/hold-for-processing`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requestVersion: payload.requestVersion,
+          platformFinancialAccountId: payload.platformFinancialAccountId,
+          reviewNotes: payload.reviewNotes?.trim() || null,
+        }),
+      },
+    );
+  },
+
+  disbursePayout(
+    payoutRequestId: string,
+    payload: {
+      requestVersion: number;
+      platformFinancialAccountId: string;
+      externalPayoutReference: string;
+      payoutReceiptAttachmentKey?: string;
+      reviewNotes?: string;
+    },
+  ): Promise<PayoutRequestDto> {
+    return requestFinanceQueueJson<PayoutRequestDto>(
+      `/payouts/${encodeURIComponent(payoutRequestId)}/disburse`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requestVersion: payload.requestVersion,
+          platformFinancialAccountId: payload.platformFinancialAccountId,
+          externalPayoutReference: payload.externalPayoutReference.trim(),
+          payoutReceiptAttachmentKey:
+            payload.payoutReceiptAttachmentKey?.trim() || null,
+          reviewNotes: payload.reviewNotes?.trim() || null,
+        }),
+      },
+    );
+  },
+
+  rejectPayout(
+    payoutRequestId: string,
+    payload: { requestVersion: number; reviewNotes: string },
+  ): Promise<PayoutRequestDto> {
+    return requestFinanceQueueJson<PayoutRequestDto>(
+      `/payouts/${encodeURIComponent(payoutRequestId)}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requestVersion: payload.requestVersion,
+          reviewNotes: payload.reviewNotes.trim(),
+        }),
+      },
+    );
+  },
+
+  failPayout(
+    payoutRequestId: string,
+    payload: { requestVersion: number; reviewNotes: string },
+  ): Promise<PayoutRequestDto> {
+    return requestFinanceQueueJson<PayoutRequestDto>(
+      `/payouts/${encodeURIComponent(payoutRequestId)}/fail`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          requestVersion: payload.requestVersion,
+          reviewNotes: payload.reviewNotes.trim(),
+        }),
+      },
+    );
+  },
+};

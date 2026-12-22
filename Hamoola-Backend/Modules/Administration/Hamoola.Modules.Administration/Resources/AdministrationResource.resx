@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Administration.Geography.Cities.InvalidCoordinates" xml:space="preserve">
+    <value>City coordinates must stay within latitude [-90, 90] and longitude [-180, 180].</value>
+  </data>
+  <data name="Administration.Geography.Cities.InvalidRadius" xml:space="preserve">
+    <value>Geofence radius in kilometers must be greater than zero.</value>
+  </data>
+  <data name="Administration.Geography.Cities.NotFound" xml:space="preserve">
+    <value>The requested city was not found.</value>
+  </data>
+  <data name="Administration.Geography.Cities.OtherOptionProtected" xml:space="preserve">
+    <value>The protected "Other City / District" fallback option cannot be modified or deactivated.</value>
+  </data>
+  <data name="Administration.Geography.Cities.RegionRequired" xml:space="preserve">
+    <value>Please select the parent region/governorate.</value>
+  </data>
+  <data name="Administration.Geography.Cities.RequiredNames" xml:space="preserve">
+    <value>City Arabic and English names are required.</value>
+  </data>
+  <data name="Administration.Geography.Countries.DuplicateIso" xml:space="preserve">
+    <value>Country ISO code (ISO-2 or ISO-3) is already registered.</value>
+  </data>
+  <data name="Administration.Geography.Countries.DuplicateIsoOther" xml:space="preserve">
+    <value>Country ISO code (ISO-2 or ISO-3) is already assigned to another country.</value>
+  </data>
+  <data name="Administration.Geography.Countries.InvalidIso" xml:space="preserve">
+    <value>ISO-2 (2 uppercase letters) and ISO-3 (3 uppercase letters) codes are required.</value>
+  </data>
+  <data name="Administration.Geography.Countries.NotFound" xml:space="preserve">
+    <value>The requested country was not found.</value>
+  </data>
+  <data name="Administration.Geography.Countries.RequiredFields" xml:space="preserve">
+    <value>Dial code, Arabic name, and English name are required.</value>
+  </data>
+  <data name="Administration.Geography.Districts.CityRequired" xml:space="preserve">
+    <value>Please select the parent city.</value>
+  </data>
+  <data name="Administration.Geography.Districts.CoordinatePairRequired" xml:space="preserve">
+    <value>Both latitude and longitude must be provided together or left empty.</value>
+  </data>
+  <data name="Administration.Geography.Districts.InvalidCoordinates" xml:space="preserve">
+    <value>District coordinates must stay within latitude [-90, 90] and longitude [-180, 180].</value>
+  </data>
+  <data name="Administration.Geography.Districts.InvalidRadius" xml:space="preserve">
+    <value>District geofence radius in kilometers must be greater than zero when provided.</value>
+  </data>
+  <data name="Administration.Geography.Districts.NotFound" xml:space="preserve">
+    <value>The requested district was not found.</value>
+  </data>
+  <data name="Administration.Geography.Districts.OtherOptionProtected" xml:space="preserve">
+    <value>The protected "Other District" fallback option cannot be modified or deactivated.</value>
+  </data>
+  <data name="Administration.Geography.Districts.RequiredNames" xml:space="preserve">
+    <value>District Arabic and English names are required.</value>
+  </data>
+  <data name="Administration.Geography.LevelNotImplemented" xml:space="preserve">
+    <value>The requested geography catalog level is not recognized.</value>
+  </data>
+  <data name="Administration.Geography.Regions.CountryRequired" xml:space="preserve">
+    <value>Please select the parent country.</value>
+  </data>
+  <data name="Administration.Geography.Regions.NotFound" xml:space="preserve">
+    <value>The requested region/governorate was not found.</value>
+  </data>
+  <data name="Administration.Geography.Regions.RequiredNames" xml:space="preserve">
+    <value>Region Arabic and English names are required.</value>
+  </data>
+  <data name="Administration.Geography.Reorder.EmptyList" xml:space="preserve">
+    <value>The reorder ID list cannot be empty.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.CodeRequired" xml:space="preserve">
+    <value>Catalog code is required.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.CodeFormat" xml:space="preserve">
+    <value>Catalog code must contain only uppercase English letters, digits, and underscores (_).</value>
+  </data>
+  <data name="Administration.CargoCatalogs.DuplicateCode" xml:space="preserve">
+    <value>An entry with this catalog code already exists.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.RequiredNames" xml:space="preserve">
+    <value>Arabic and English names are required.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.IconRequired" xml:space="preserve">
+    <value>Please select an icon key for this catalog item.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SymbolsRequired" xml:space="preserve">
+    <value>Arabic and English unit symbols are required.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.InvalidUnitCategory" xml:space="preserve">
+    <value>Measurement unit category must be either Weight or Volume.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.ConversionPositive" xml:space="preserve">
+    <value>Conversion factor to base unit must be greater than zero.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.InvalidSortOrder" xml:space="preserve">
+    <value>Display sort order must be zero or a positive integer.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.ProtectedOtherLocked" xml:space="preserve">
+    <value>The protected "Other" fallback row cannot be deactivated.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.ProtectedBaseUnitLocked" xml:space="preserve">
+    <value>Base measurement units (KG and CBM) cannot be deactivated or altered away from 1.000000.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.LastIndividualProtected" xml:space="preserve">
+    <value>At least one active option visible to individual shippers must remain active.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.CargoNotFound" xml:space="preserve">
+    <value>The requested cargo category was not found.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.UnitNotFound" xml:space="preserve">
+    <value>The requested measurement unit was not found.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.PackagingNotFound" xml:space="preserve">
+    <value>The requested packaging unit was not found.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.DocumentNotFound" xml:space="preserve">
+    <value>The requested freight document type was not found.</value>
+  </data>
+  <data name="Administration.Vehicles.InvalidImageUrl" xml:space="preserve">
+    <value>Vehicle image URL must be a valid HTTP/HTTPS link or local relative asset path.</value>
+  </data>
+  <data name="Administration.Vehicles.InvalidStructuralCategory" xml:space="preserve">
+    <value>Truck structural category must be Rigid or Articulated.</value>
+  </data>
+  <data name="Administration.Vehicles.InvalidPayloadRange" xml:space="preserve">
+    <value>Default minimum payload must be non-negative and maximum payload cannot be less than minimum.</value>
+  </data>
+  <data name="Administration.Vehicles.InvalidAxleCount" xml:space="preserve">
+    <value>Axle count must be a positive integer when provided.</value>
+  </data>
+  <data name="Administration.Vehicles.InvalidMaxPayload" xml:space="preserve">
+    <value>Maximum payload capacity in tons must be greater than zero.</value>
+  </data>
+  <data name="Administration.Vehicles.InvalidTrailerLength" xml:space="preserve">
+    <value>Trailer length in feet must be greater than zero when provided.</value>
+  </data>
+  <data name="Administration.Vehicles.TruckNotFound" xml:space="preserve">
+    <value>The requested truck type was not found.</value>
+  </data>
+  <data name="Administration.Vehicles.BodyNotFound" xml:space="preserve">
+    <value>The requested cargo body type was not found.</value>
+  </data>
+  <data name="Administration.Vehicles.TrailerNotFound" xml:space="preserve">
+    <value>The requested trailer type was not found.</value>
+  </data>
+  <data name="Administration.Vehicles.HandlingNotFound" xml:space="preserve">
+    <value>The requested handling requirement was not found.</value>
+  </data>
+  <data name="Administration.Vehicles.PresetNotFound" xml:space="preserve">
+    <value>The requested vehicle preset was not found.</value>
+  </data>
+  <data name="Administration.Vehicles.CustomTruckCannotPreset" xml:space="preserve">
+    <value>Protected Custom/OTHER truck types cannot be paired into quick presets.</value>
+  </data>
+  <data name="Administration.Vehicles.RigidPresetRequiresBodyOnly" xml:space="preserve">
+    <value>Rigid truck presets must pair with a Body Type and must not assign a Trailer Type.</value>
+  </data>
+  <data name="Administration.Vehicles.ArticulatedPresetRequiresTrailerOnly" xml:space="preserve">
+    <value>Articulated tractor presets must pair with a Trailer Type and must not assign a Body Type.</value>
+  </data>
+  <data name="Administration.Currencies.CodeRequired" xml:space="preserve">
+    <value>Currency code is required.</value>
+  </data>
+  <data name="Administration.Currencies.CodeFormat" xml:space="preserve">
+    <value>Currency code must be exactly 3 uppercase Latin letters (e.g. SAR).</value>
+  </data>
+  <data name="Administration.Currencies.DuplicateCode" xml:space="preserve">
+    <value>A currency with this ISO code already exists.</value>
+  </data>
+  <data name="Administration.Currencies.NotFound" xml:space="preserve">
+    <value>The requested currency was not found.</value>
+  </data>
+  <data name="Administration.Currencies.ImmutableCode" xml:space="preserve">
+    <value>Currency code cannot be changed after creation.</value>
+  </data>
+  <data name="Administration.Currencies.ImmutableDecimals" xml:space="preserve">
+    <value>Decimal precision cannot be changed after creation to protect ledger balances.</value>
+  </data>
+  <data name="Administration.Currencies.DecimalsRange" xml:space="preserve">
+    <value>Decimal places must be an integer between 0 and 4.</value>
+  </data>
+  <data name="Administration.Currencies.RequiredNames" xml:space="preserve">
+    <value>Both Arabic and English currency names are required.</value>
+  </data>
+  <data name="Administration.Currencies.RequiredSymbols" xml:space="preserve">
+    <value>Both Arabic and English currency symbols are required.</value>
+  </data>
+  <data name="Administration.Currencies.MinFreightPositive" xml:space="preserve">
+    <value>Minimum freight amount must be greater than zero.</value>
+  </data>
+  <data name="Administration.Currencies.MinTopupPositive" xml:space="preserve">
+    <value>Minimum wallet top-up amount must be greater than zero.</value>
+  </data>
+  <data name="Administration.Currencies.InvalidSortOrder" xml:space="preserve">
+    <value>Sort order must be a non-negative integer.</value>
+  </data>
+  <data name="Administration.Currencies.LastFreightProtected" xml:space="preserve">
+    <value>Cannot deactivate or disable the last active freight-allowed currency.</value>
+  </data>
+  <data name="Administration.Currencies.AuditReasonRequired" xml:space="preserve">
+    <value>A financial audit reason is required for this change.</value>
+  </data>
+  <data name="Administration.Currencies.AuditReasonMinLength" xml:space="preserve">
+    <value>Financial audit reason must be at least 5 characters.</value>
+  </data>
+  <data name="Administration.Geography.Countries.SecondaryLabelPair" xml:space="preserve">
+    <value>Both Arabic and English secondary administrative level labels must be provided together or omitted together.</value>
+  </data>
+  <data name="Administration.Geography.InvalidGovernanceValue" xml:space="preserve">
+    <value>The provided classification, data source, or verification status value is not supported.</value>
+  </data>
+  <data name="Administration.Geography.InvalidTimeZoneId" xml:space="preserve">
+    <value>Enter a valid IANA time-zone identifier, such as Asia/Riyadh.</value>
+  </data>
+  <data name="Administration.Geography.Regions.ParentWithChildrenLocked" xml:space="preserve">
+    <value>Cannot move a parent Level-1 region that already has child regions to Level 2 or another country.</value>
+  </data>
+  <data name="Administration.Geography.Regions.SelfParentInvalid" xml:space="preserve">
+    <value>A region cannot reference itself as its own parent.</value>
+  </data>
+  <data name="Administration.Geography.Regions.ParentNotFound" xml:space="preserve">
+    <value>The specified parent region was not found.</value>
+  </data>
+  <data name="Administration.Geography.Regions.ParentCrossCountry" xml:space="preserve">
+    <value>The parent region must belong to the same country.</value>
+  </data>
+  <data name="Administration.Geography.Regions.MaxTwoLevels" xml:space="preserve">
+    <value>Only two administrative hierarchy levels are supported; parent region must be Level 1.</value>
+  </data>
+  <data name="Administration.Geography.Spatial.CrossCountryConflict" xml:space="preserve">
+    <value>Coordinates fall inside another country's authoritative boundaries.</value>
+  </data>
+  <data name="Administration.Geography.Spatial.OutsideCountry" xml:space="preserve">
+    <value>Coordinates fall outside the assigned country's boundaries beyond allowed tolerance.</value>
+  </data>
+  <data name="Administration.Geography.Spatial.NoCountryBoundary" xml:space="preserve">
+    <value>Country boundaries are not loaded yet; record marked for manual review.</value>
+  </data>
+  <data name="Administration.Geography.Spatial.CoastalOrBorderReview" xml:space="preserve">
+    <value>Location lies near the coastal or border edge outside the mainland polygon; marked for supervisor review.</value>
+  </data>
+  <data name="Administration.Geography.Spatial.OutsideAssignedRegion" xml:space="preserve">
+    <value>Coordinates lie inside the country but outside the assigned governorate/region polygon; marked for supervisor review.</value>
+  </data>
+  <data name="Administration.Geography.Hubs.NotFound" xml:space="preserve">
+    <value>The requested logistics hub was not found.</value>
+  </data>
+  <data name="Administration.Geography.Hubs.CityRegionMismatch" xml:space="preserve">
+    <value>The selected city does not belong to the specified administrative region.</value>
+  </data>
+  <data name="Administration.Geography.Hubs.CannotLinkOtherCity" xml:space="preserve">
+    <value>A public logistics hub cannot be linked to a fallback 'Other City' row.</value>
+  </data>
+  <data name="Administration.Geography.Hubs.InvalidKind" xml:space="preserve">
+    <value>Logistics hub kind must be Port, BorderCrossing, or IndustrialZone.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.InvalidPayload" xml:space="preserve">
+    <value>Boundary payload must contain a valid GeoJSON geometry with Approximate or Exact quality.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.BatchMetadataRequired" xml:space="preserve">
+    <value>Boundary import batch source name, version, license code, and attribution text are required.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.DirectOverwriteDisabled" xml:space="preserve">
+    <value>Direct boundary overwrites are disabled. Fetch boundaries as a draft, review differences, and approve explicitly in the Maps and Boundaries Center.</value>
+  </data>
+  <data name="Administration.Geography.Suggestions.NotFound" xml:space="preserve">
+    <value>The requested custom location suggestion was not found.</value>
+  </data>
+  <data name="Administration.Geography.Suggestions.AlreadyResolved" xml:space="preserve">
+    <value>This custom location suggestion has already been promoted, merged, or archived.</value>
+  </data>
+  <data name="Administration.Geography.Suggestions.ReasonRequired" xml:space="preserve">
+    <value>A clear reason is required when archiving a custom location suggestion.</value>
+  </data>
+  <data name="Administration.Geography.Sources.RuleNotFound" xml:space="preserve">
+    <value>The requested geographic source coverage rule was not found.</value>
+  </data>
+  <data name="Administration.Geography.Sources.CommercialProhibited" xml:space="preserve">
+    <value>This geographic data source does not permit commercial use and is blocked from active assignments or live boundaries.</value>
+  </data>
+  <data name="Administration.Geography.Sources.OdbLPrimaryBlocked" xml:space="preserve">
+    <value>Share-Alike (ODbL) sources cannot be marked as Primary for live administrative boundaries; keep them in Comparison mode.</value>
+  </data>
+  <data name="Administration.Geography.Sources.RuleConflict" xml:space="preserve">
+    <value>Another active source is already designated as Primary for this country and scope.</value>
+  </data>
+  <data name="Administration.Geography.Sources.AdapterUnavailable" xml:space="preserve">
+    <value>No automated fetch adapter is configured for the selected geographic source.</value>
+  </data>
+  <data name="Administration.Geography.Sources.ExternalFetchFailed" xml:space="preserve">
+    <value>Failed to retrieve boundary data from the external source. Existing live boundaries were left untouched.</value>
+  </data>
+  <data name="Administration.Geography.Sources.ExternalPayloadInvalid" xml:space="preserve">
+    <value>The downloaded external file did not contain valid polygon boundary features.</value>
+  </data>
+  <data name="Administration.Geography.Sources.ExternalResourceMissing" xml:space="preserve">
+    <value>No matching boundary file was found in the selected external dataset.</value>
+  </data>
+  <data name="Administration.Geography.Sources.OdbLComparisonOnly" xml:space="preserve">
+    <value>This dataset is designated for visual comparison only under ODbL policy and cannot overwrite live approved boundaries.</value>
+  </data>
+  <data name="Administration.Geography.Sources.LegalReviewRequired" xml:space="preserve">
+    <value>This dataset requires legal license review confirmation before it can be promoted to live production boundaries.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.BatchNotFound" xml:space="preserve">
+    <value>The requested boundary draft batch was not found.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.RevisionNotFound" xml:space="preserve">
+    <value>The requested boundary revision was not found.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.NoEntitiesMatched" xml:space="preserve">
+    <value>None of the downloaded polygons matched existing countries or regions in the catalog.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.ReasonRequired" xml:space="preserve">
+    <value>A clear audit reason of at least 5 characters is required for boundary approval, rejection, or restoration.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.BatchNotReviewable" xml:space="preserve">
+    <value>This boundary batch is no longer pending review.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.NoDraftsToApprove" xml:space="preserve">
+    <value>There are no valid pending draft units selected for approval in this batch.</value>
+  </data>
+  <data name="Administration.Geography.Boundaries.RevisionNotRestorable" xml:space="preserve">
+    <value>Only preserved historical superseded revisions with intact geometry can be restored.</value>
+  </data>
+  <data name="Administration.Governance.InvalidPolicyTab" xml:space="preserve">
+    <value>The requested governance policy tab is invalid.</value>
+  </data>
+  <data name="Administration.Governance.NamesRequired" xml:space="preserve">
+    <value>Both Arabic and English names are required.</value>
+  </data>
+  <data name="Administration.Governance.DefaultRequiresAllowed" xml:space="preserve">
+    <value>A policy option cannot be marked as default while disabled for that actor.</value>
+  </data>
+  <data name="Administration.Governance.PolicyNotFound" xml:space="preserve">
+    <value>The requested governance policy record was not found.</value>
+  </data>
+  <data name="Administration.Governance.AuditReasonRequired" xml:space="preserve">
+    <value>An audit reason of at least 5 characters is required for sensitive governance updates.</value>
+  </data>
+  <data name="Administration.Governance.LastActivePolicyLocked" xml:space="preserve">
+    <value>At least one active option must remain enabled for each actor category.</value>
+  </data>
+  <data name="Administration.Governance.InvalidCommissionRate" xml:space="preserve">
+    <value>Commission rates must be between 0 and 1 (0% to 100%).</value>
+  </data>
+  <data name="Administration.Governance.InvalidOverrideLimit" xml:space="preserve">
+    <value>Role override limits must be positive integers when specified.</value>
+  </data>
+  <data name="Administration.Governance.OutboundForbidsTransportPartners" xml:space="preserve">
+    <value>Outbound partner loads cannot target TransportPartnersOnly.</value>
+  </data>
+  <data name="Administration.Governance.PrivateNetworkPartnersOnly" xml:space="preserve">
+    <value>Private network distribution scopes are strictly restricted to Transport Partners.</value>
+  </data>
+  <data name="Administration.Governance.ShipperCapabilityLocked" xml:space="preserve">
+    <value>Shipper roles cannot be granted private network, bidding, or instant-book carrier capabilities.</value>
+  </data>
+  <data name="Administration.Governance.DriverCapabilityLocked" xml:space="preserve">
+    <value>Independent drivers cannot be granted load creation or private network publishing capabilities.</value>
+  </data>
+  <data name="Administration.Governance.SettingsNotInitialized" xml:space="preserve">
+    <value>Active SystemSettings baseline could not be found.</value>
+  </data>
+  <data name="Administration.Governance.NoSettingsChanged" xml:space="preserve">
+    <value>No setting values changed compared to the active version.</value>
+  </data>
+  <data name="Administration.Governance.InvalidSettingsRange" xml:space="preserve">
+    <value>One or more SystemSettings values violate platform min/max constraints.</value>
+  </data>
+</root>

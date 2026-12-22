@@ -1,0 +1,88 @@
+{
+  "select": {
+    "searchPlaceholder": "Search options",
+    "noResults": "No matching results"
+  },
+  "brand": {
+    "name": "Hamoola",
+    "subtitle": "Carrier Portal",
+    "pageTitle": "Hamoola — Carrier Portal"
+  },
+  "language": {
+    "toggleLabel": "عربي / EN",
+    "toggleAriaLabel": "Switch language between Arabic and English"
+  },
+  "theme": {
+    "lightLabel": "Light",
+    "darkLabel": "Dark",
+    "toggleAriaLabel": "Toggle light and dark theme"
+  },
+  "accounts": {
+    "switchLabel": "Carrier Account (Dev)",
+    "roleBadge": "Transport Partner",
+    "partnerAlpha": "Carrier Partner A",
+    "partnerBeta": "Carrier Partner B"
+  },
+  "shell": {
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "pinSidebar": "Pin sidebar",
+    "unpinSidebar": "Unpin sidebar",
+    "plannedBadge": "Soon",
+    "plannedTitle": "Coming Next",
+    "plannedDescription": "This section will roll out in the next phase.",
+    "backToMarketplace": "Back to Marketplace Loads",
+    "navAriaLabel": "Carrier navigation",
+    "breadcrumbAriaLabel": "Breadcrumb",
+    "quickSearchPlaceholder": "Quick jump...",
+    "quickSearchTitle": "Quick Jump",
+    "quickSearchInputPlaceholder": "Search pages...",
+    "quickSearchEmpty": "No matching pages found.",
+    "marketplaceReadyTitle": "Marketplace Workspace Ready",
+    "marketplaceReadyDescription": "The PartnerWeb shell is initialized. Next batches will wire spatial load search, load inspection, and bid submission/revision/withdrawal.",
+    "myBidsReadyTitle": "My Bids Workspace",
+    "myBidsReadyDescription": "Submitted offers, revision history timelines, and revise/withdraw actions will appear here once bidding clients are wired."
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "groupGeneral": "Global Navigation",
+    "groupPageContext": "Current Page Actions",
+    "quickJump": "Open Quick Jump",
+    "focusSearch": "Focus search input",
+    "closeTopLayer": "Close active overlay or dropdown",
+    "openHelp": "Show keyboard shortcuts",
+    "hintNavigate": "navigate",
+    "hintSelect": "open",
+    "hintHelp": "shortcuts"
+  },
+  "nav": {
+    "groups": {
+      "marketplace": "Marketplace & Bids",
+      "operations": "Fleet & Account"
+    },
+    "items": {
+      "marketplaceLoads": "Marketplace Loads",
+      "myBids": "My Bids",
+      "fleet": "Fleet & Drivers",
+      "outboundLoads": "Client Loads",
+      "wallet": "Wallet"
+    }
+  },
+  "actions": {
+    "open": "Open",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "retry": "Retry",
+    "refresh": "Refresh"
+  },
+  "errors": {
+    "apiUnavailable": "Unable to reach Hamoola right now. Please try again shortly.",
+    "conflict": "This bid or publishing cycle changed from another session. Refresh before retrying.",
+    "forbidden": "Your account is not permitted to perform this action.",
+    "unauthorized": "Please sign in to continue.",
+    "notFound": "Requested record was not found.",
+    "validation": "Please review the highlighted details.",
+    "serverError": "Unexpected server error occurred."
+  }
+}

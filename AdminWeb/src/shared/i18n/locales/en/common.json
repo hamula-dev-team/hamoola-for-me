@@ -1,12 +1,105 @@
 {
+  "select": {
+    "searchPlaceholder": "Search options",
+    "noResults": "No matching results"
+  },
   "brand": {
     "name": "Hamoula",
-    "subtitle": "Operations & Control",
-    "pageTitle": "Hamoula — Operations & Control"
+    "subtitle": "Admin Portal",
+    "pageTitle": "Hamoula — Admin & Operations Portal"
   },
   "language": {
     "toggleLabel": "عربي / EN",
     "toggleAriaLabel": "Switch language between Arabic and English"
+  },
+  "theme": {
+    "lightLabel": "Light",
+    "darkLabel": "Dark",
+    "toggleAriaLabel": "Toggle between Light and Dark theme"
+  },
+  "roles": {
+    "SuperAdmin": "Super Admin",
+    "Admin": "Operations Admin",
+    "FinanceAdmin": "Finance Admin",
+    "switchRoleLabel": "Preview Role"
+  },
+  "shell": {
+    "openMenu": "Open navigation sidebar",
+    "closeMenu": "Close navigation sidebar",
+    "pinSidebar": "Pin sidebar",
+    "unpinSidebar": "Unpin sidebar",
+    "quickSearchPlaceholder": "Quick jump...",
+    "quickSearchTitle": "Quick Jump",
+    "quickSearchInputPlaceholder": "Search screens...",
+    "quickSearchEmpty": "No matching screens found.",
+    "shortcutHint": "Ctrl+K",
+    "plannedBadge": "Soon",
+    "teammateScopeBadge": "Accounts Team",
+    "advancedBadge": "Advanced",
+    "navAriaLabel": "Main navigation",
+    "breadcrumbAriaLabel": "Breadcrumb",
+    "noAccessTitle": "Restricted Access",
+    "noAccessDescription": "This section is outside the active role permissions.",
+    "backToCatalogs": "Back to Cargo & Documents",
+    "plannedPageTitle": "Coming Soon",
+    "plannedPageDescription": "This section will be available in an upcoming release.",
+    "signOut": "Sign Out"
+  },
+  "nav": {
+    "groups": {
+      "catalogs": "Operations & Data",
+      "governance": "Governance",
+      "marketplace": "Loads & Market",
+      "finance": "Finance",
+      "accounts": "Accounts"
+    },
+    "items": {
+      "dashboard": "Dashboard",
+      "geography": "Geography & Locations",
+      "geographyDirectory": "Geographic Directory",
+      "geographySuggestions": "Location Suggestions",
+      "geographyReadiness": "Coverage & Readiness",
+      "geographyTools": "Geographic Tools",
+      "cargoSpecs": "Cargo & Documents",
+      "vehiclesHandling": "Trucks & Handling",
+      "policiesRoles": "Market Policies",
+      "systemSettings": "System Settings",
+      "loadsMarketplace": "Load Operations",
+      "currencies": "Currencies & Limits",
+      "providersAccounts": "Banks & Wallets",
+      "topupsPayouts": "Top-Ups & Payouts",
+      "ledgerSagas": "Ledger & Reversals",
+      "verificationQueue": "Verification"
+    }
+  },
+  "actions": {
+    "save": "Save Changes",
+    "create": "Create Item",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "edit": "Edit",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "resetFilters": "Reset Filters",
+    "refresh": "Refresh Data",
+    "discard": "Discard Changes",
+    "keepEditing": "Keep Editing"
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "groupGeneral": "Global Navigation",
+    "groupPageContext": "Current Page Actions",
+    "quickJump": "Open Quick Jump",
+    "focusSearch": "Focus primary search input",
+    "closeTopLayer": "Close active overlay or dropdown",
+    "openHelp": "Show keyboard shortcuts",
+    "saveForm": "Save open form",
+    "mapFullscreen": "Toggle active map fullscreen",
+    "mapMode": "Cycle active map style",
+    "hintNavigate": "navigate",
+    "hintSelect": "open",
+    "hintHelp": "shortcuts"
   },
   "validation": {
     "common": {
@@ -16,22 +109,23 @@
   "errors": {
     "network": {
       "offline": "No internet connection. Please check your network and try again.",
-      "timeout": "The request timed out. Please try again."
+      "timeout": "The request timed out. Please try again.",
+      "apiUnavailable": "Service temporarily unavailable."
     },
     "http": {
       "unauthorized": "Your session has expired. Please sign in again.",
       "forbidden": "You do not have permission to perform this action.",
       "notFound": "The requested resource could not be found.",
-      "conflict": "A data conflict occurred. Please refresh and try again.",
+      "conflict": "Data conflict detected (concurrent edit). Please refresh and try again.",
       "serverError": "A server error occurred. Please try again shortly."
     },
     "unknown": "An unexpected error occurred. Please try again."
   },
   "screens": {
     "VerificationQueueScreen": {
-      "title": "Verification Center (KYC / KYB)",
-      "subtitle": "Signed in successfully. This view is ready for driver, shipper, and carrier verification queues.",
-      "statusBadge": "Status: Ready for Queue Integration",
+      "title": "Account Verification",
+      "subtitle": "Managed within the Accounts team scope.",
+      "statusBadge": "Accounts Team",
       "signOutButton": "Sign Out"
     }
   }

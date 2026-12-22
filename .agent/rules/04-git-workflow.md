@@ -1,22 +1,24 @@
 ---
-trigger: always_on
+trigger: model_decision
+description: Apply whenever staging, committing, branching, or merging in hamoola-for-me or Hamoula-Load-Lifecycle.
 ---
 
 # SYSTEM RULES: Hamoola Multi-Project Branching, Umbrella Integration & Scoped Merge Protocol
 
-Every Git operation inside the **Hamoola (`hamoola-for-me`)** monorepo MUST respect the distinction between **Full-Repository Integration Trunks** (`main`, `dev`, `integration`) and **Project-Scoped Branches** (the 7 project branches and their sub-branches).
+Every Git operation across **`hamoola-for-me/`** and **`Hamoula-Load-Lifecycle/`** MUST respect repository boundaries, **Full-Repository Integration Trunks**, and **Project-Scoped Branches** (always passing `-C "<repo-path>"` when operating from `d:\HamoolaProject`).
 
 ---
 
-## 1. CANONICAL BRANCH TIERS
+## 1. CANONICAL REPOSITORIES & BRANCH TIERS
 
-### Tier A: Full-Repository Umbrella Branches (Span All 7 Projects)
+### Repository A: `hamoola-for-me/`
+
+#### Tier A: Full-Repository Umbrella Branches (Span All 7 Apps + `.agent/`)
 - **`main`**: Protected final production trunk (guarded by `00-main-branch-gate.md`).
-- **`dev` / `integration`**: Active full-repository integration branch created directly from `main`.
-  - Acts as a working mirror of `main` across the entire monorepo.
-  - **Allowed:** Merging any or all of the 7 project branches (`backend`, `admin-web`, `main-web`, `partner-web`, `shipper-web`, `driver-app`, `shipper-app`) into `dev` to test full-system integration, as well as cross-project repository tasks when explicitly requested on `dev`.
+- **`dev` / `integration`**: Active full-repository integration branch created from `main`.
+  - Allowed: merging project branches into `dev`, and cross-project or `.agent/` repository governance updates.
 
-### Tier B: Project-Scoped Branches (Strictly Isolated to One Directory)
+#### Tier B: Project-Scoped Branches (Strictly Isolated to One Directory)
 | Project Directory | Root Project Branch | Sub-Branch Naming Pattern | Commit Scope |
 | :--- | :--- | :--- | :--- |
 | `Hamoola-Backend/` | `backend` | `backend/<feature-or-fix>` | `backend` (or `backend-identity`, `backend-users`, `backend-admin`) |
@@ -27,38 +29,38 @@ Every Git operation inside the **Hamoola (`hamoola-for-me`)** monorepo MUST resp
 | `DriverApp/` | `driver-app` | `driver-app/<feature-or-fix>` | `driver-app` |
 | `ShipperApp/` | `shipper-app` | `shipper-app/<feature-or-fix>` | `shipper-app` |
 
+### Repository B: `Hamoula-Load-Lifecycle/`
+- **`main`**: Protected canonical documentation baseline (guarded by `00-main-branch-gate.md`).
+- **`docs/<topic>`**: Scoped documentation branches for lifecycle specs and `database-design/` updates.
+
 ---
 
-## 2. AUTOMATIC TARGET & LINEAGE DISCOVERY ENGINE
+## 2. TARGET & LINEAGE DISCOVERY
 
-Whenever the user instructs you to commit or merge changes into `<target-branch>` (or merge `<source-branch>` into `<target-branch>`):
-
-1. **Check If `<target-branch>` Is a Full-Repository Umbrella Branch (`dev`, `integration`, or `main`):**
-   - If merging `<source-branch>` into `dev` or `main`:
-     - Discover which project `<source-branch>` belongs to (via prefix or Git history).
-     - If `<source-branch>` is a project branch, integrate its project directory into `<target-branch>` cleanly.
-     - If merging `dev` into `main` (after user confirmation on `main`), perform a full integration merge (`git merge --no-ff dev`).
-2. **Check If `<target-branch>` Is a Project-Scoped Branch:**
-   - **By Prefix:** Branches starting with `backend`, `admin-web`, `main-web`, `partner-web`, `shipper-web`, `driver-app`, or `shipper-app` bind immediately to that project's directory and parent branch.
-   - **By Git Lineage:** For unprefixed custom branch names, inspect `git log main..<branch> --name-only` and `git merge-base` against the 7 root project branches to infer the parent project branch.
-   - **By Working Tree (New Unprefixed Branch):** If uncommitted edits exist in only one project directory, bind the new branch to that project; if multiple projects have uncommitted edits, ask the user which project the new branch belongs to.
+Whenever committing or merging into `<target-branch>` in `hamoola-for-me/`:
+1. **Umbrella Branch (`dev`, `integration`, `main`):**
+   - Integrating a project branch merges only its scoped project changes cleanly.
+   - Merging `dev` into `main` (after user confirmation) uses `git -C "hamoola-for-me" merge --no-ff dev`.
+2. **Project-Scoped Branch:**
+   - **By Prefix:** `backend*`, `admin-web*`, `main-web*`, `partner-web*`, `shipper-web*`, `driver-app*`, `shipper-app*` bind strictly to their corresponding project directory.
+   - **By Git Lineage / Working Tree:** Inspect `git log main..<branch> --name-only` or uncommitted paths; if multiple project directories have edits and target scope is ambiguous, ask the user before staging.
 
 ---
 
 ## 3. STRICT DIRECTORY ISOLATION FOR PROJECT BRANCHES
 
-When committing or merging into any **Tier B (Project-Scoped)** branch:
-1. **BANNED:** Do not run `git add .`, `git add -A`, or `git add *`.
-2. **MANDATORY:** Stage **only** the target project's folder (`git add <TargetProjectDirectory>/`) and verify via `git diff --cached --name-only` that zero files outside `<TargetProjectDirectory>/` are staged.
+When committing on any **Tier B (Project-Scoped)** branch:
+1. **BANNED:** Never run `git add .`, `git add -A`, or `git add *`.
+2. **MANDATORY:** Stage **only** the target directory (`git -C "hamoola-for-me" add <TargetProjectDirectory>/`) and verify via `git -C "hamoola-for-me" diff --cached --name-only` that zero unrelated directories are staged.
 3. Leave uncommitted edits in all other project directories untouched in the working tree.
 
 ---
 
 ## 4. SAFETY GATE & MANDATORY REPORT
 
-- Exclude build artifacts and secrets (`bin/`, `obj/`, `node_modules/`, `dist/`, `build/`, `.dart_tool/`, `.env`).
-- Never force-push or rewrite history unless explicitly requested.
+- Exclude build artifacts, caches, and secrets (`bin/`, `obj/`, `node_modules/`, `dist/`, `build/`, `.dart_tool/`, `.env`, `*.user`, `*.suo`).
+- Never force-push or rewrite history unless explicitly requested by the user.
 - After every Git operation, report:
-  1. Target branch and tier (`Umbrella Branch` vs `Project-Scoped Branch`).
+  1. Repository, target branch, and tier (`Umbrella` vs `Project-Scoped`).
   2. Exact list of committed/merged files.
-  3. Any remaining uncommitted edits preserved in other project folders.
+  3. Any remaining uncommitted edits preserved in other directories.

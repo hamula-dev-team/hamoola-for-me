@@ -11,11 +11,20 @@ enum ShipperAccountStatus {
 class ShipperSessionController extends ChangeNotifier {
   ShipperAccountStatus _accountStatus = ShipperAccountStatus.unverified;
   String? _shipperName;
+  String _accountId = 'shipper-default-account';
 
   ShipperAccountStatus get accountStatus => _accountStatus;
   String? get shipperName => _shipperName;
+  String get accountId => _accountId;
 
   bool get isActive => _accountStatus == ShipperAccountStatus.active;
+
+  void setAccountId(String accountId) {
+    final trimmed = accountId.trim();
+    if (trimmed.isEmpty || _accountId == trimmed) return;
+    _accountId = trimmed;
+    notifyListeners();
+  }
 
   void setPendingShipperName(String name) {
     final trimmed = name.trim();
@@ -40,6 +49,7 @@ class ShipperSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Resets auth/verification state without deleting local SQLite drafts (DB-PH01-012).
   void resetSession() {
     _accountStatus = ShipperAccountStatus.unverified;
     _shipperName = null;

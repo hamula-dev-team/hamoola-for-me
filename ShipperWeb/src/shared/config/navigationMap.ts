@@ -1,0 +1,76 @@
+import type { ShipperProfileType } from '../auth/shipperSessionContext.ts';
+import type { AppIconName } from '../components/icons/iconNames.ts';
+
+export interface ShipperNavItem {
+  id: string;
+  path: string;
+  labelKey: string;
+  icon: AppIconName;
+  profiles: readonly ShipperProfileType[];
+  implemented: boolean;
+  badge?: 'planned';
+}
+
+export interface ShipperNavGroup {
+  id: string;
+  labelKey: string;
+  items: ShipperNavItem[];
+}
+
+export const SHIPPER_NAVIGATION_GROUPS: ShipperNavGroup[] = [
+  {
+    id: 'loads',
+    labelKey: 'nav.groups.loads',
+    items: [
+      {
+        id: 'drafts',
+        path: '/loads/drafts',
+        labelKey: 'nav.items.drafts',
+        icon: 'fileText',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+      {
+        id: 'new-load',
+        path: '/loads/new',
+        labelKey: 'nav.items.newLoad',
+        icon: 'plus',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+      {
+        id: 'active-loads',
+        path: '/loads/active',
+        labelKey: 'nav.items.activeLoads',
+        icon: 'truck',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+    ],
+  },
+  {
+    id: 'workspace',
+    labelKey: 'nav.groups.workspace',
+    items: [
+      {
+        id: 'saved-locations',
+        path: '/saved-locations',
+        labelKey: 'nav.items.savedLocations',
+        icon: 'mapPin',
+        profiles: ['Individual', 'Commercial'],
+        implemented: false,
+        badge: 'planned',
+      },
+      {
+        id: 'wallet',
+        path: '/wallet',
+        labelKey: 'nav.items.wallet',
+        icon: 'wallet',
+        profiles: ['Individual', 'Commercial'],
+        implemented: false,
+        badge: 'planned',
+      },
+    ],
+  },
+];
+

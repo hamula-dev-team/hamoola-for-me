@@ -1,0 +1,182 @@
+using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.Administration.Application.Abstractions;
+using Hamoola.Modules.Administration.Application.Features.Geography.Shared;
+using Hamoola.Modules.Administration.Domain.Common;
+using Hamoola.Modules.Administration.Domain.Geography;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.Administration.Application.Features.Geography.Suggestions;
+
+/// <summary>
+/// Implements <see cref="ICustomLocationSuggestionIngestion"/> to reliably deduplicate and aggregate
+/// custom location suggestions dispatched by <c>TransportRequests</c> Outbox workers.
+/// </summary>
+internal sealed class CustomLocationSuggestionIngestionService(
+    IAdministrationDbContext db,
+    ISpatialValidationQuery spatialQuery) : ICustomLocationSuggestionIngestion
+{
+    private const double GeoDedupRadiusMeters = 10_000.0;
+
+    public async Task<Result<CustomLocationSuggestionIngestionResult>> IngestAsync(
+        CustomLocationSuggestedEvent payload,
+        CancellationToken ct = default)
+    {
+        if (payload.SourceLoadLocationId == Guid.Empty
+            || payload.CountryId == Guid.Empty
+            || payload.ParentRegionId == Guid.Empty
+            || string.IsNullOrWhiteSpace(payload.EnteredName)
+            || !GeographyGovernanceConstants.SuggestionTargetLevels.Contains(payload.TargetLevel))
+        {
+            return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
+        }
+
+        if (payload.TargetLevel == "District" && !payload.ParentCityId.HasValue)
+        {
+            return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                new DomainError("Administration.Geography.Districts.CityRequired", ErrorKind.Validation));
+        }
+
+        if (payload.TargetLevel == "City" && payload.ParentCityId.HasValue)
+        {
+            return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
+        }
+
+        var normalizedName = SearchTextNormalizer.Normalize(payload.EnteredName, string.Empty);
+        var lockKey = $"{payload.CountryId:N}|{payload.ParentRegionId:N}|{payload.ParentCityId?.ToString("N") ?? "none"}|{payload.TargetLevel}|{normalizedName}";
+
+        CustomLocationSuggestionIngestionResult? outcome = null;
+
+        await spatialQuery.ExecuteInTransactionAsync(lockKey, async innerCt =>
+        {
+            // 1. Source idempotency check: same (SourceLoadLocationId, TargetLevel) counted at most once
+            var existingSource = await db.CustomLocationSuggestionSources
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    src => src.SourceLoadLocationId == payload.SourceLoadLocationId
+                        && src.TargetLevel == payload.TargetLevel,
+                    innerCt);
+
+            if (existingSource is not null)
+            {
+                var tracked = await db.CustomLocationSuggestions
+                    .AsNoTracking()
+                    .FirstAsync(s => s.SuggestionId == existingSource.SuggestionId, innerCt);
+
+                outcome = new CustomLocationSuggestionIngestionResult(
+                    tracked.SuggestionId,
+                    DeduplicatedExisting: true,
+                    AlreadyResolved: tracked.Status != "Pending",
+                    OccurrenceCount: tracked.OccurrenceCount);
+                return;
+            }
+
+            var hasCoords = payload.SampleLatitude.HasValue && payload.SampleLongitude.HasValue;
+
+            // 2. Check if already resolved (Promoted/Merged) in same scope to avoid re-opening resolved items
+            var alreadyResolved = await db.CustomLocationSuggestions
+                .AsNoTracking()
+                .Where(s => s.CountryId == payload.CountryId
+                         && s.ParentRegionId == payload.ParentRegionId
+                         && s.ParentCityId == payload.ParentCityId
+                         && s.TargetLevel == payload.TargetLevel
+                         && s.NormalizedEnteredName == normalizedName
+                         && (s.Status == "Promoted" || s.Status == "Merged"))
+                .FirstOrDefaultAsync(innerCt);
+
+            if (alreadyResolved is not null)
+            {
+                outcome = new CustomLocationSuggestionIngestionResult(
+                    alreadyResolved.SuggestionId,
+                    DeduplicatedExisting: true,
+                    AlreadyResolved: true,
+                    OccurrenceCount: alreadyResolved.OccurrenceCount);
+                return;
+            }
+
+            // 3. Find matching Pending suggestion (GEO proximity OR NONE normalized match; District merges across buckets)
+            CustomLocationSuggestion? targetSuggestion = null;
+            if (hasCoords)
+            {
+                var matchId = await spatialQuery.FindMatchingGeoSuggestionAsync(
+                    payload.CountryId,
+                    payload.ParentRegionId,
+                    payload.ParentCityId,
+                    payload.TargetLevel,
+                    normalizedName,
+                    payload.SampleLatitude!.Value,
+                    payload.SampleLongitude!.Value,
+                    GeoDedupRadiusMeters,
+                    innerCt);
+
+                if (matchId.HasValue)
+                {
+                    targetSuggestion = await db.CustomLocationSuggestions
+                        .FirstOrDefaultAsync(s => s.SuggestionId == matchId.Value, innerCt);
+                }
+
+                if (targetSuggestion is null && payload.TargetLevel == "District")
+                {
+                    targetSuggestion = await db.CustomLocationSuggestions
+                        .FirstOrDefaultAsync(s =>
+                            s.CountryId == payload.CountryId
+                            && s.ParentRegionId == payload.ParentRegionId
+                            && s.ParentCityId == payload.ParentCityId
+                            && s.TargetLevel == "District"
+                            && s.NormalizedEnteredName == normalizedName
+                            && s.Status == "Pending",
+                            innerCt);
+                }
+            }
+            else
+            {
+                targetSuggestion = await db.CustomLocationSuggestions
+                    .FirstOrDefaultAsync(s =>
+                        s.CountryId == payload.CountryId
+                        && s.ParentRegionId == payload.ParentRegionId
+                        && s.ParentCityId == payload.ParentCityId
+                        && s.TargetLevel == payload.TargetLevel
+                        && s.NormalizedEnteredName == normalizedName
+                        && s.Status == "Pending"
+                        && (s.CoordBucket == "NONE" || s.TargetLevel == "District"),
+                        innerCt);
+            }
+
+            if (targetSuggestion is not null)
+            {
+                targetSuggestion.RecordOccurrence(payload.SampleLatitude, payload.SampleLongitude, payload.OccurredAtUtc);
+            }
+            else
+            {
+                targetSuggestion = CustomLocationSuggestion.CreatePending(
+                    payload.CountryId,
+                    payload.ParentRegionId,
+                    payload.ParentCityId,
+                    payload.TargetLevel,
+                    payload.EnteredName,
+                    payload.SampleLatitude,
+                    payload.SampleLongitude,
+                    payload.OccurredAtUtc);
+                db.CustomLocationSuggestions.Add(targetSuggestion);
+            }
+
+            db.CustomLocationSuggestionSources.Add(CustomLocationSuggestionSource.Create(
+                payload.SourceLoadLocationId,
+                payload.TargetLevel,
+                targetSuggestion.SuggestionId,
+                payload.OccurredAtUtc));
+
+            await db.SaveChangesAsync(innerCt);
+
+            outcome = new CustomLocationSuggestionIngestionResult(
+                targetSuggestion.SuggestionId,
+                DeduplicatedExisting: targetSuggestion.OccurrenceCount > 1,
+                AlreadyResolved: false,
+                OccurrenceCount: targetSuggestion.OccurrenceCount);
+        }, ct);
+
+        return Result<CustomLocationSuggestionIngestionResult>.Success(outcome!);
+    }
+}

@@ -1,0 +1,132 @@
+{
+  "pageTitle": "Market Policies",
+  "fixedBadge": "12 system rules (edit & toggle only)",
+  "syncLabel": "Synced",
+  "tabs": {
+    "audience": "Publishing Audience",
+    "distribution": "Distribution Scope",
+    "pricing": "Pricing Modes",
+    "actors": "Actor Roles & Commissions"
+  },
+  "kpi": {
+    "audienceActive": "Active Audience Policies",
+    "audienceActiveSub": "{{total}} rules: {{names}}",
+    "distributionActive": "Distribution Scopes",
+    "distributionActiveSub": "Private network restricted to partners",
+    "pricingActive": "Pricing Modes",
+    "pricingActiveSub": "Open bidding • Instant book",
+    "actorsActive": "Active Roles & Commissions",
+    "actorsActiveSub": "Launch commission rate: {{rate}}%"
+  },
+  "filters": {
+    "ariaLabel": "Filter marketplace and actor policies",
+    "searchPlaceholder": "Search by name or code...",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "columns": {
+    "order": "Order",
+    "policyAudience": "Audience Option",
+    "policyDistribution": "Distribution Scope",
+    "policyPricing": "Pricing Mode",
+    "individualShipper": "Individual Shipper",
+    "commercialShipper": "Commercial Shipper",
+    "outboundPartner": "Partner (Outbound)",
+    "actorRole": "Actor Role",
+    "ownerCommission": "Owner Commission",
+    "providerCommission": "Provider Commission",
+    "capabilities": "Core Capabilities",
+    "overrides": "Quota Overrides",
+    "status": "Status",
+    "actions": "Actions",
+    "dragAria": "Drag to reorder"
+  },
+  "badges": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "allowedDefault": "Allowed • Default",
+    "allowedOnly": "Allowed",
+    "notAllowed": "Disabled",
+    "systemLocked": "System Locked",
+    "lastActorOption": "Last active actor option",
+    "globalDefault": "Global default",
+    "loadsCap": "{{count}} loads",
+    "bidsCap": "{{count}} bids"
+  },
+  "capabilities": {
+    "canCreateAndPublishLoads": "Create & Publish Loads",
+    "canUsePrivateNetwork": "Use Private Network",
+    "canPlaceBids": "Place Bids",
+    "canInstantBook": "Instant Book Loads",
+    "canRequestReversal": "Request Award Reversal",
+    "canTopupWallet": "Top Up Wallet",
+    "canWithdrawPayout": "Withdraw Payouts"
+  },
+  "drawer": {
+    "closeAria": "Close policy editor",
+    "editPolicyTitle": "Edit Policy: {{name}}",
+    "editActorTitle": "Edit Actor Role: {{name}}",
+    "immutablePolicyCodeNote": "Policy code is hardcoded to marketplace engine logic and cannot change.",
+    "systemLockedHint": "Locked by database invariant and cannot be enabled for this role.",
+    "defaultAutoAllowedHint": "Setting an option as default automatically marks it as allowed.",
+    "commissionSectionTitle": "Operational Commission Rates",
+    "commissionUnitHint": "Enter percentage (0% to 100%) — 0% for initial launch.",
+    "capabilitiesSectionTitle": "Role Operation Capabilities",
+    "overridesSectionTitle": "Optional Quota Overrides (blank = global default)",
+    "auditBoxTitle": "Governance Change Reason",
+    "auditBoxSubtitle": "Commission rates, capabilities, or actor visibility changed; provide a clear reason for audit."
+  },
+  "fields": {
+    "code": "Fixed Code",
+    "nameAr": "Display Name (Arabic)",
+    "nameEn": "Display Name (English)",
+    "descriptionAr": "Short Description (Arabic, optional)",
+    "descriptionEn": "Short Description (English, optional)",
+    "allowedFor": "Allowed for actor",
+    "isDefaultFor": "Default selection",
+    "individualGroup": "Individual Shipper",
+    "commercialGroup": "Commercial Shipper",
+    "outboundGroup": "Transport Partner (Outbound)",
+    "ownerCommissionPercent": "Load Owner Commission (%)",
+    "providerCommissionPercent": "Provider Commission (%)",
+    "maxPublishedLoadsOverride": "Max Published Loads Override",
+    "maxPendingBidsOverride": "Max Pending Bids Override",
+    "sortOrder": "Sort Order",
+    "isActive": "Policy Active",
+    "auditReason": "Audit Reason",
+    "auditReasonPlaceholder": "e.g. Enabled 2% carrier commission or updated shipper default"
+  },
+  "confirm": {
+    "deactivateTitle": "Confirm Deactivation: \"{{name}}\"",
+    "deactivateDescription": "This policy option will be hidden from new publishing flows without affecting active loads.",
+    "auditLabel": "Deactivation Reason (at least 5 characters)",
+    "auditPlaceholder": "Explain why this policy or role is being deactivated...",
+    "unsavedTitle": "Unsaved Changes",
+    "unsavedDescription": "You have unsaved changes in the policy editor. Discard changes or continue editing?"
+  },
+  "empty": {
+    "noBackendTitle": "Unable to Load Data",
+    "noBackendDescription": "Check your connection and retry.",
+    "noFilterMatchesTitle": "No policies match your search or filter",
+    "noFilterMatchesDescription": "Try changing your search query or resetting filter chips."
+  },
+  "validation": {
+    "nameArRequired": "Please enter the Arabic display name.",
+    "nameEnRequired": "Please enter the English display name.",
+    "commissionRange": "Commission percentage must be a number between 0 and 100.",
+    "overridePositive": "Quota override must be a positive integer (>= 1) or left blank.",
+    "lastActiveForIndividualLocked": "Cannot disable the last active option available to Individual Shippers.",
+    "lastActiveForCommercialLocked": "Cannot disable the last active option available to Commercial Shippers.",
+    "lastActiveForOutboundLocked": "Cannot disable the last active option available to Outbound Partners.",
+    "auditReasonRequired": "Please write a reason for this governance change.",
+    "auditReasonMinLength": "Please enter a clear reason of at least 5 characters.",
+    "sortOrderInvalid": "Sort order must be a non-negative integer."
+  },
+  "toasts": {
+    "updated": "Saved updates for \"{{name}}\" and refreshed policy sync.",
+    "toggledActive": "\"{{name}}\" activated.",
+    "toggledInactive": "\"{{name}}\" deactivated and recorded.",
+    "reordered": "Display order updated."
+  }
+}

@@ -2,52 +2,37 @@
 trigger: always_on
 ---
 
-# CRITICAL RULE: MANDATORY `main` BRANCH GATE ON EVERY MESSAGE
+# CRITICAL RULE: MANDATORY `main` BRANCH GATE (`hamoola-for-me` & `Hamoula-Load-Lifecycle`)
 
-This rule overrides all other instructions and applies to **every single user message** in the **Hamoola (`hamoola-for-me`)** workspace.
-
-## 1. Mandatory Check Before ANY Addition, Modification, or Deletion
-Whenever a user message requires or implies **any file creation, code modification, file deletion, or repository change**:
-1. **STOP BEFORE CALLING ANY FILE OR MUTATION TOOL.** Do **NOT** call any file-writing, file-editing, file-deleting, or code-generation tool yet.
-2. **Check the active branch first** by running:
-   `git branch --show-current`
-
-## 2. Mandatory Stop & Ask Protocol When on `main`
-If the active branch is `main`:
-1. **DO NOT** create, modify, or delete any file or folder.
-2. Retrieve all existing local branches by running:
-   `git branch --format="%(refname:short)"`
-3. Stop immediately and send **only** this exact message in Arabic listing all existing branches, then wait for the user's decision:
-
-> **نحن الآن في فرع `main`، وطلبك يتضمن إضافة أو تعديل أو حذف.**
-> **هل تريد تنفيذ ذلك على فرع `main` أم الانتقال إلى فرع آخر؟**
->
-> **الفروع الموجودة حالياً:**
-> - `<branch-1>`
-> - `<branch-2>`
-> - ...
-
-## 3. Resuming After User Decision
-- **If the user chooses an existing branch:** Run `git checkout <chosen-branch>` first, verify `git branch --show-current` is no longer `main`, and then execute the requested additions, edits, or deletions.
-- **If the user requests a new branch:** Infer the appropriate parent project branch (from `.agent/rules/04-git-workflow.md`), run `git checkout -b <new-branch> <parent-branch>`, and then execute the task.
-- **If the user explicitly approves working on `main`:** Proceed with the requested changes on `main` (and if committing directly to `main` was explicitly approved, prefix the commit command with `ALLOW_MAIN_COMMIT=1`).
-- **Scope:** This gate applies per user request whenever the active branch is `main`. Even if you were allowed on `main` in an earlier turn, you must still ask again on any new message if `git branch --show-current` is `main`.
+All file-creation, code-modification, deletion, and repository gates live in [`.agent/rules/00-main-branch-gate.md`](./.agent/rules/00-main-branch-gate.md). Always check `git -C "<target-repo>" branch --show-current` before any mutation.
 
 ---
 
-## 4. Workspace Rules Index (`.agent/rules/`)
+## Workspace Governance Index
 
-| Rule File | Trigger | Scope |
-| :--- | :--- | :--- |
-| `.agent/rules/00-main-branch-gate.md` | `always_on` | Mandatory `main` branch protection gate across the workspace |
-| `.agent/rules/00-workspace-boundaries.md` | `always_on` | Strict isolation & boundaries across the 7 Hamoola applications |
-| `.agent/rules/01-backend-architecture.md` | `glob` (`Hamoola-Backend/**/*.cs, Hamoola-Backend/**/*.csproj`) | Clean Architecture & Modular Monolith rules for `Hamoola-Backend` |
-| `.agent/rules/02-web-architecture.md` | `glob` (`AdminWeb/**/*, MainWeb/**/*, PartnerWeb/**/*, ShipperWeb/**/*`) | Feature-Based Modular architecture for Web portals (`MainWeb` defers to `06-mainweb-architecture.md`) |
-| `.agent/rules/03-mobile-architecture.md` | `glob` (`DriverApp/**/*.dart, ShipperApp/**/*.dart, ...`) | Feature-First Flutter architecture for `DriverApp` & `ShipperApp` |
-| `.agent/rules/04-git-workflow.md` | `always_on` | Multi-project branching, umbrella integration & scoped merge protocol |
-| `.agent/rules/05-localization-and-rtl.md` | `always_on` | Zero-hardcoded-copy, error catalog & `AR`/`EN` (`RTL`/`LTR`) standard |
-| `.agent/rules/06-mainweb-architecture.md` | `glob` (`MainWeb/**`) | Dedicated `MainWeb` public corporate website & portal gateway architecture |
-| `.agent/rules/07-dependency-and-installation-gate.md` | `always_on` | Mandatory version compatibility check & installation approval gate |
-| `.agent/rules/08-icons-and-responsive-ui.md` | `always_on` | Local custom vector icons & platform-adaptive responsive UI standard |
-| `.agent/rules/09-sequential-validation-and-feedback.md` | `always_on` | Sequential single-error validation & focus-dismissal UX standard |
-| `.agent/rules/10-postgres-efcore-governance.md` | `always_on` | Hybrid PostgreSQL 18 + EF Core governance across all modules |
+### A. `.agent/rules/`
+* `.agent/rules/00-main-branch-gate.md` (`always_on`) — Mandatory `main` branch protection across `hamoola-for-me` & `Hamoula-Load-Lifecycle`.
+* `.agent/rules/00-workspace-boundaries.md` (`always_on`) — App isolation, team ownership (`Mustafa`/`Shehab`), naming parity & pre-handoff gate.
+* `.agent/rules/04-git-workflow.md` (`always_on`) — Multi-project branching, doc repo branching & directory-isolated staging.
+* `.agent/rules/07-dependency-and-installation-gate.md` (`always_on`) — Version compatibility check & 5-item Arabic approval gate before installs.
+* `.agent/rules/01-backend-architecture.md` (`glob`: `Hamoola-Backend`) — Modular Monolith, Clean Architecture, security, uploads & test DB isolation.
+* `.agent/rules/02-web-architecture.md` (`glob`: `*Web`) — Feature-Based Modular React+TS, security & risk-tiered Web verification gates.
+* `.agent/rules/03-mobile-architecture.md` (`glob`: `DriverApp`, `ShipperApp`) — Feature-First Flutter (`ChangeNotifier`, `go_router`, `http`, `sqflite`, `maplibre_gl`).
+* `.agent/rules/05-localization-and-rtl.md` (`glob`: Codebases) — Zero-hardcoded-copy, `.resx`/`.json`/`.arb` catalogs & `AR`/`EN` (`RTL`/`LTR`).
+* `.agent/rules/06-mainweb-architecture.md` (`glob`: `MainWeb`) — Standalone public corporate website & `ShipperWeb`/`PartnerWeb` gateway.
+* `.agent/rules/08-icons-and-responsive-ui.md` (`glob`: `*Web`, `*App`) — 3-tier local `AppIcon` vectors, dynamic theme coloring & responsive layouts.
+* `.agent/rules/09-sequential-validation-and-feedback.md` (`glob`: `*Web`, `*App`) — Action-triggered single-error inline validation & immediate focus-dismissal.
+* `.agent/rules/10-hybrid-postgresql-efcore-governance.md` (`glob`: Backend, SQL, DB docs) — Hybrid PostgreSQL 18 + EF Core workflow, test DB isolation & handoff manifest.
+* `.agent/rules/11-ui-design-standards.md` (`glob`: `*Web`, `*App`, Guides) — UI craft gates, clean operational copy, Admin settings layout & risk-based `Nano Banana`.
+* `.agent/rules/12-toast-notifications.md` (`glob`: `*Web`) — Direction-aware floating toast notifications & `@theme inline` tones.
+* `.agent/rules/13-session-connectivity-and-nonblocking-ui.md` *(reserved for `track/shehab` on `dev` merge)* — Centralized session/refresh governance, connectivity handling & non-blocking UI exits.
+* `.agent/rules/14-github-mcp-research-governance.md` (`model_decision`) — GitHub MCP reference research governance before major architectural phases.
+* `.agent/rules/15-session-hygiene-rtl-and-team-sync.md` (`always_on`) — RTL bullet-list formatting, Mandatory Compact Gate & read-only Shehab sync protocol.
+* `.agent/rules/16-keyboard-shortcuts.md` (`glob`: `*Web`) — Physical-key (`event.code`) Web shortcuts, LIFO `Escape` stack & `Ctrl/Cmd+K`.
+
+### B. `.agent/skills/` & Canonical Design Sources of Truth
+* `.agent/skills/hamoola-db-spec/SKILL.md` — Database-First 8-section table blueprint & 5-platform visibility matrix.
+* `.agent/skills/hamoola-ui-design-system/SKILL.md` — 6-portal UI/UX implementation playbook (`@theme inline`, Flutter themes, MapLibre, roles).
+* `DESIGN_GUIDELINES.md` — Single Source of Truth (`v2.0`) for palettes, portal accents, `@theme inline` tokens, `Cairo` & `PH01–PH09`.
+* `BACKEND_DESIGN_GUIDELINES.md` — Canonical .NET 10 + PostgreSQL 18 Modular Monolith engineering manual.
+* `FRONTEND_DESIGN_GUIDELINES.md` — Canonical React + Flutter Clean Modular engineering manual.

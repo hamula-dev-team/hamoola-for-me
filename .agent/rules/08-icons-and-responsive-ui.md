@@ -1,35 +1,29 @@
 ---
-trigger: always_on
+trigger: glob
+globs: "**/AdminWeb/**/*, **/MainWeb/**/*, **/PartnerWeb/**/*, **/ShipperWeb/**/*, **/DriverApp/**/*.dart, **/ShipperApp/**/*.dart"
 ---
 
 # SYSTEM RULES: Hamoola Local Vector Icons & Platform-Adaptive Responsive UI
 
-This rule applies workspace-wide (`always_on`) across all Web (`AdminWeb`, `MainWeb`, `PartnerWeb`, `ShipperWeb`) and Mobile (`DriverApp`, `ShipperApp`) applications in **Hamoola (`hamoola-for-me`)**.
+This rule applies across all Web (`AdminWeb`, `MainWeb`, `PartnerWeb`, `ShipperWeb`) and Mobile (`DriverApp`, `ShipperApp`) applications in **Hamoola (`hamoola-for-me`)**.
 
 ---
 
-## 1. Rule A — Local Custom Vector Icons Only (Per-App Isolated Resources)
-- All UI icons across all Web and Mobile applications **MUST** be locally authored vector assets (`CustomPainter` / vector `Path` widgets in Flutter, or local SVG components in React) stored exclusively inside each application's own local resources/assets directory (100% standalone per app; **no** shared cross-project icon folders, complying with `00-workspace-boundaries.md`).
-- Third-party icon font or icon-pack libraries (e.g., `lucide-react`, `react-icons`, `font_awesome_flutter`, or generic icon-font packs) **MUST NOT** be used for app UI icons.
+## 1. Three-Tier Hybrid Visual Assets & Local Custom Vector Icons (Per-App Isolated)
+- **Tier 1 — UI Controls & Live Map Markers (Local `AppIcon` Only):** All functional UI icons (navigation, search, filters, actions, validation, state indicators) and live `MapLibre` top-down vehicle markers **MUST** be locally authored vector assets (`CustomPainter` / vector `Path` in Flutter; local SVG components in React) inside each app's own local resources/assets directory (zero cross-app sharing per `00-workspace-boundaries.md`).
+- **Tier 2 — Official Brand Marks & National Flags (Full-Color Fidelity):** Yemeni/regional bank & e-wallet logos (e.g., Kuraimi, Jawali, OneCash, Jeeb, Floosak), partner emblems, and national flags (`YE`, `SA`, `AE`) **MUST** render with authentic multi-color fidelity (clean `SVG` or high-DPI transparent `WebP/PNG` assets, never monochrome-tinted).
+- **Tier 3 — Vehicle & Cargo Showcase Renders (`WebP` + Local Fallback):** Fleet showcase cards (`VehiclePresets`, `TruckTypes`, `BodyTypes`, `TrailerTypes`) and highlighted cargo cards in `ShipperApp`, `ShipperWeb`, and `AdminWeb` inspector previews may use unified studio side-profile transparent `WebP` renders (`< 40KB`), paired with dynamic `media_url` and a mandatory local `AppIcon` fallback (`fallback_icon_key`) for compact `16px–24px` table rows or offline resilience.
+- **Forbidden:** Third-party UI icon-pack libraries (`lucide-react`, `react-icons`, `font_awesome_flutter`, generic icon fonts) MUST NOT be used for app UI icons.
 
-## 2. Rule B — Dynamic Design-System Coloring
-- Every UI icon must accept dynamic color injection (`color` parameter in Flutter / `currentColor` or `color` prop in React / Design System theme tokens) so it adapts automatically to the target platform's color palette, interactive states (default, active, disabled, error), and light/dark surfaces.
-- Hardcoded icon colors inside icon paths are strictly prohibited, **except** for multi-color official brand marks or national flags where exact multi-tone fidelity is explicitly required.
+## 2. Dynamic Design-System Coloring
+- Every Tier 1 UI icon must accept dynamic color injection (`color` in Flutter / `currentColor` or `color` prop in React) so it adapts to active theme tokens, interactive states, and Light/Dark modes.
+- Hardcoded icon colors inside Tier 1 paths are prohibited; reserve fixed multi-color fidelity strictly for Tier 2 brand marks/flags and Tier 3 studio renders.
 
-## 3. Rule C — Semantic Naming & Multi-Size Registry
-- Every icon must be registered under a clear, typed semantic name (e.g., `AppIconName` enum in Flutter / typed named icon registry in React) and rendered through a unified icon component (`AppIcon`).
-- `AppIcon` must support standardized size tokens cleanly without distortion:
-  - `xs`: `14`
-  - `sm`: `16`
-  - `md`: `20`
-  - `lg`: `24`
-  - `xl`: `32`
-  - `2xl`: `48`
-  - Plus an optional custom explicit size override (`customSize`).
+## 3. Semantic Registry & Standardized `AppIcon` Sizes
+- Register every icon under a typed semantic name (`AppIconName` enum in Flutter / typed icon registry in React) and render exclusively via `<AppIcon>` / `AppIcon` supporting:
+  - `xs`: `14` | `sm`: `16` | `md`: `20` | `lg`: `24` | `xl`: `32` | `2xl`: `48` (+ optional `customSize` override).
 
-## 4. Rule D — Platform-Adaptive & Flexible Responsive Layouts
-- Every screen must adapt fluidly to its target platform (Mobile Android/iOS vs. Web Desktop/Tablet/Mobile) and across all device screen sizes, aspect ratios, text scale factors, and orientations.
-- Mobile and Web screens must use:
-  - `SafeArea` and keyboard-aware scrollable viewports (`SingleChildScrollView` / `CustomScrollView` respecting `MediaQuery.viewInsets` on mobile).
-  - `LayoutBuilder` / responsive breakpoints and max-width content constraints on tablets and desktop viewports.
-  - Flexible layout primitives (`Expanded`, `Flexible`, `Wrap`, CSS Grid/Flexbox with logical properties) rather than rigid fixed pixel heights or unguarded `Row`/`Column` widths, ensuring `RenderFlex` overflows, text clipping, or layout breakage never occur on any device (down to `320px` compact viewports).
+## 4. Platform-Adaptive & Responsive Layouts
+- Adapt fluidly across Mobile (`Android`/`iOS`) and Web (`Desktop`/`Tablet`/`Mobile`) viewports, orientations, and text scales:
+  - **Mobile:** `SafeArea`, keyboard-aware scrollables (`SingleChildScrollView` / `CustomScrollView` with `MediaQuery.viewInsets`), `LayoutBuilder`, `Expanded`/`Flexible`/`Wrap`—zero `RenderFlex` overflows down to `320px` compact widths.
+  - **Web:** Responsive CSS Grid/Flexbox with logical properties (`05-localization-and-rtl.md`) and zero horizontal overflow at `1440px` and `390px`.
