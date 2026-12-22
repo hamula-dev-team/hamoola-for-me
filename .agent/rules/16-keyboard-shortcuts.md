@@ -3,7 +3,7 @@ trigger: glob
 globs: "**/AdminWeb/**/*, **/MainWeb/**/*, **/PartnerWeb/**/*, **/ShipperWeb/**/*"
 ---
 
-# SYSTEM RULES: Context-Aware Web Keyboard Shortcuts & Layered Dismissal (`Rule 13`)
+# SYSTEM RULES: Context-Aware Web Keyboard Shortcuts & Layered Dismissal (`Rule 16`)
 
 This rule governs keyboard interactions, Escape layer management, and shortcut discoverability across Hamoola's operational web portals (`AdminWeb`, `ShipperWeb`, and `PartnerWeb`).
 

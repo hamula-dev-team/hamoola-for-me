@@ -10,12 +10,12 @@
 1. **Governance & Quality Enforcement:** [`.agent/rules/11-ui-design-standards.md`](./.agent/rules/11-ui-design-standards.md), [`.agent/rules/05-localization-and-rtl.md`](./.agent/rules/05-localization-and-rtl.md), [`.agent/rules/08-icons-and-responsive-ui.md`](./.agent/rules/08-icons-and-responsive-ui.md), and [`.agent/rules/09-sequential-validation-and-feedback.md`](./.agent/rules/09-sequential-validation-and-feedback.md).
 2. **Canonical Brand & Token Spec (`This Document`):** Single source of truth for palette, typography, logo, surfaces, motion, media boundaries, and `PH01–PH09` state semantics.
 3. **Portal Implementation Playbook:** [`.agent/skills/hamoola-ui-design-system/SKILL.md`](./.agent/skills/hamoola-ui-design-system/SKILL.md) (Tailwind v4 `@theme inline`, Flutter `ThemeExtension`, MapLibre telemetry, role isolation).
-4. **Advisory Pattern Lookup (`ui-ux-pro-max`):** Use `C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py` strictly as an **advisory lookup** for layout density, chart choice, and accessibility ergonomics. **Never** run `--persist` to create a competing `MASTER.md`, and **never** override Hamoola tokens, `Cairo` font, RTL rules, or local `AppIcon` assets.
+4. **Advisory Pattern Lookup (`ui-ux-pro-max`):** Use `~/.agents/skills/ui-ux-pro-max/scripts/search.py` strictly as an **advisory lookup** for layout density, chart choice, and accessibility ergonomics. **Never** run `--persist` to create a competing `MASTER.md`, and **never** override Hamoola tokens, `Cairo` font, RTL rules, or local `AppIcon` assets.
 
 ```powershell
-python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "accessibility loading empty" --domain ux
-python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "real-time comparison" --domain chart
-python "C:\Users\Mostafa Tonin\.agents\skills\ui-ux-pro-max\scripts\search.py" "table filter form modal" --stack react
+python "~/.agents/skills/ui-ux-pro-max/scripts/search.py" "accessibility loading empty" --domain ux
+python "~/.agents/skills/ui-ux-pro-max/scripts/search.py" "real-time comparison" --domain chart
+python "~/.agents/skills/ui-ux-pro-max/scripts/search.py" "table filter form modal" --stack react
 ```
 
 ---

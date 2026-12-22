@@ -47,3 +47,21 @@
   * **`AdminWeb` Toast:** اعتماد `ToastProvider` العام (مسار شهاب) ملوّناً بـ Tokens `@theme inline`.
   * **`ShipperWeb` مسار الشحنات:** تحويل `/shipments` إلى مسارات `features/loads/` الكاملة (`/loads/drafts`, `/loads/new`, `/loads/active`) مع الإبقاء على مسارات الهوية والملف (`/login`, `/register`, `/dashboard`, `/verify-identity`, `/upgrade-business`, `/profile/*`).
   * **دمج `i18n`:** دمج جميع ملفات Namespaces من الفرعين داخل `src/shared/i18n/index.ts` مع تثبيت الحفظ في `localStorage` ومزامنة `languageChanged`.
+
+## 4. تطبيقات الموبايل (`ShipperApp`, `DriverApp`) و`MainWeb`
+* **`MainWeb`:** متطابق 100% بين المسارين (`tree SHA 08922286...`) — صفر تعارض.
+* **`ShipperApp`:** صفر تصادم في مجلدات الميزات (`features/auth`, `features/home`, `features/verification` في `track/shehab` مقابل `features/shipments` أوفلاين + خريطة + SQLite في `track/mustafa`). التداخل محصور في 6 ملفات نواة مشتركة فقط عند الدمج:
+  * `shipper_theme.dart` (ترقية إلى ألوان `v2.0` مع دعم التبديل الليلي).
+  * `app_router.dart` و`home_shell_screen.dart` (ضم مسارات `features/shipments` داخل قشرة الملاحة المحمية بالجلسة).
+  * `shipper_session_controller.dart` و`app_icon_*` وملفات الترجمة `app_ar.arb`/`app_en.arb`.
+* **`DriverApp`:** مسار شهاب يملك `features/auth` و`features/home`، ومسار مصطفى عدّل 4 ملفات فقط؛ التداخل محصور في `driver_theme.dart` و`widget_test.dart` (مع ملفَي تسجيل إضافات Linux).
+
+## 5. القواعد والمهارات وأدلة التصميم الجذرية (`.agent/rules/`, `.agent/skills/`, `DESIGN_GUIDELINES.md`)
+* **معيار التصميم الموحّد (`DESIGN_GUIDELINES.md`):** مسار شهاب ما زال على `v1` (`#4338CA` / `#0F4C81`)، بينما مسار مصطفى رقّى الدليل و`11-ui-design-standards.md` و`hamoola-ui-design-system/SKILL.md` إلى **`v2.0 — Sovereign Industrial Freight`** (`#3B2878`, `#0F5C6E`, `#EF7800`, `@theme inline`, `AppIcon`, `SearchableSelect`, الحوارات المتمركزة، ومعيار MapLibre العربي)، كما تمت إزالة المسار الشخصي من `DESIGN_GUIDELINES.md` ليصبح `~/.agents/skills/...`.
+* **إضافات نظيفة في `track/mustafa`:** `FRONTEND_DESIGN_GUIDELINES.md` و`.agent/skills/hamoola-db-spec/` و`docs/PROGRESS_ARCHIVE.md` بلا أي تصادم مع مسار شهاب.
+* **ترقيم القواعد بلا تصادم:**
+  * حجز الرقم `13` لقاعدة شهاب `13-session-connectivity-and-nonblocking-ui.md` (معيار أساسي وممتاز لمنع حجب الإغلاق/الهروب وفصل `401` عن انقطاع الاتصال وتدوير Refresh Token الهجين).
+  * إعادة ترقيم اختصارات الويب لدينا إلى `16-keyboard-shortcuts.md` مع تحديث مراجعها في `GEMINI.md` و`hamoola-ui-design-system/SKILL.md`.
+  * الإبقاء على `14-github-mcp-research-governance.md` و`15-session-hygiene-rtl-and-team-sync.md`.
+* **تنبيه تنظيف على `track/shehab`:** ملف `.agent/rules/01-backend-architecture.md` على `track/shehab` يحتوي تكراراً ثلاثياً لنفس النص (`16.5KB` مقابل `5.2KB`) — يُنصح بتنظيفه لتوفير التوكنز.
+* **ملف `GEMINI.md`:** اعتماد النسخة الخفيفة الموحّدة في `track/mustafa` المفهرسة للقواعد `00`–`16` والمهارات وأدلة التصميم دون تكرار نص `00-main-branch-gate.md`.
