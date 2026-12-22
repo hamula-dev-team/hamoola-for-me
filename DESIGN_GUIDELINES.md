@@ -156,16 +156,25 @@ Cargo packaging, document types and measurement units use centered dialogs. Geog
 
 ## 10. PartnerWeb Marketplace Search & Map
 
-> **Status: UX direction accepted; API semantics and implementation remain pending.** This records the accepted search, map, and media presentation direction only. It does not authorize PH02/PH04 lifecycle changes or implement a new PH03 search contract.
+> **Status: First marketplace redesign slice implemented.** Search uses approved PH03 visibility and safe projections; this work does not change PH02/PH04 lifecycle behavior.
+
+### PartnerWeb delivery update — existing-contract presentation slice
+
+- Approved for implementation: improve the existing marketplace result and detail presentation using the current safe summary/detail projections, without changing the search or offer API contracts.
+- Implemented: make the route the primary card content; show available catalog cargo category and truck type; label an `OpenBidding` amount as an indicative budget; and explain that fixed-price loads are read-only while booking is unavailable.
+- Existing-contract presentation slice: route-first cards/details, cargo and truck labels, indicative-budget labeling, and fixed-price read-only notice.
+- Implemented in the current slice: origin-local pickup-date overlap filtering using an optional managed IANA timezone on the origin hub (preferred) or city; unknown zones are excluded from date-filtered results. Proximity accepts only `25`, `50`, `100`, `250`, or `500` km around a selected public city center, with no default radius. The PartnerWeb map uses OpenFreeMap through MapLibre and shows approximate city/hub centers for the current result page.
+- AdminWeb can manage optional IANA timezone IDs for cities and hubs. Existing geography rows are intentionally left unset pending catalog stewardship.
+- Existing advanced search filters and their current API semantics remain in place; this slice does not add cargo-category, public-number, or catalog-radius server filters.
 
 ### Scope and confirmed constraints
 
 - This experience is for a `TransportPartner` discovering inbound shipper loads in PartnerWeb. DriverApp, ShipperWeb, fleet management, identity/permissions, and load lifecycle changes are outside this design scope.
 - Preserve the backend's actor, audience, distribution-phase, publication, and deadline checks. The UI must not decide bid eligibility on its own.
 - Before the load is `Awarded` and 100% escrow is confirmed, show only approved catalog-based geography and safe market fields. Keep exact coordinates, detailed addresses, contact details, and free-text location/item descriptions out of the market response and map. The market continues to use the existing safe public projection.
-- Remove manual latitude/longitude from the carrier search. The previously approved `radiusCityId` direction resolves proximity from a known city in the backend; arbitrary client coordinates must not be used for radius search.
+- Remove manual latitude/longitude from the carrier search. `radiusCityId` resolves proximity from a verified city center in the backend; arbitrary client coordinates are not accepted by the public endpoint.
 - Until PH04's booking route exists, fixed-price loads remain discoverable and read-only. Show a clear localized notice that booking is unavailable in this phase. Do not add a booking action or implement PH04 as part of this redesign.
-- A selected pickup period matches a load when it overlaps the load's pickup window, interpreted in the pickup location's time zone. The current search API has no date filter; its contract must be extended before the UI exposes this filter.
+- A selected pickup date matches a load when its UTC pickup window overlaps that origin-local calendar day. The hub's IANA zone takes precedence, with the origin city as fallback. Unknown-zone rows are excluded when the date filter is active.
 
 ### Accepted search and result experience
 
@@ -197,20 +206,18 @@ Cargo packaging, document types and measurement units use centered dialogs. Geog
 
 ### API and privacy decisions still open
 
-- Replace `nearLatitude`/`nearLongitude` with a server-resolved `radiusCityId` and bounded, server-owned radius choices. Assess exact result-count exposure for proximity searches to reduce location inference.
+- Review exact result-count exposure for proximity searches to reduce location inference.
 - Define exact backend semantics for the one-field search: public load number matching, selected cargo matching, multi-selection behavior, and whether a selected place matches an origin, destination, or either. Selected suggestions must map to supported catalog identifiers; never implement this as filtering the current result page in the browser.
-- The current endpoint supports region/city/district/hub, truck type, pricing mode, currency, and coordinate-based origin radius. It does not yet support catalog-based `radiusCityId`, cargo-category search/filtering, public-number search, or an “either route end” place filter. These are API/query changes, not UI-only adjustments.
-- Keep pickup-date search out of the UI until the pickup site's canonical time zone is resolved and DST/day-boundary behavior is part of the contract. Do not substitute browser time or a fixed UTC offset.
-- Agree the server-owned radius choices and assess the result-count disclosure from proximity searches. The city-center reference is a public catalog point; the load's exact origin point remains internal to search and must not be returned.
+- The endpoint supports catalog-based `radiusCityId` and server-owned radii of 25, 50, 100, 250, and 500 km. Cargo-category search/filtering, public-number search, and an “either route end” place filter remain deferred.
+- The city-center reference is a public catalog point; the load's exact origin point remains internal to search and is never returned.
 - The current public route-stop response has safe display labels but no catalog IDs for intermediate stops. A future map of every route stop needs a safe reference contract; until then, use endpoint city/hub markers and keep intermediate stops textual.
 - No instant-book endpoint is currently exposed by Marketplace. Fixed-price loads remain discoverable and read-only in this stage.
 
 ### Suggested delivery slices (each ends with its own commit)
 
-1. **Search contract:** define structured suggestion and filter semantics, city-centered proximity, and exact server pagination; test role/audience/privacy behavior. Do not add a date filter until its time-zone source is approved.
-2. **PartnerWeb search:** build the single catalog-backed input, grouped suggestions and route scope, advanced filter panel, chips, URL preservation, and localized loading/empty/error states. Remove the manual coordinate inputs only when the replacement contract is ready.
-3. **Map mode:** add MapLibre under the dependency gate, choose/configure an OSM-derived tile provider with visible attribution and a supported switching path, and synchronize only the safe displayed result page. Keep viewport search and truck routing deferred.
-4. **Acceptance:** verify Arabic/English, keyboard and narrow/wide layouts, URL/back behavior, pagination truthfulness, audience isolation, and safe approximate markers. Commit this slice after its checks pass.
+1. Implemented: city-centered proximity and pickup-date contracts, timezone catalog fields, PartnerWeb filter controls and safe page map.
+2. Deferred: public-number/cargo suggestions, route-end “either” matching, and any broader live-map or routing behavior.
+3. Acceptance remains focused on bilingual UI, browser URL/back behavior, pagination truthfulness, audience isolation, and safe approximate markers.
 
 ### Research references
 

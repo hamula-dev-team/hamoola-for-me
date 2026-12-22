@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -21,6 +21,8 @@ import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { MarketplaceFilterBar } from '../components/MarketplaceFilterBar.tsx';
 import { MarketplaceLoadCard } from '../components/MarketplaceLoadCard.tsx';
 import { SubmitBidModal } from '../components/SubmitBidModal.tsx';
+
+const MarketplaceMapView = lazy(() => import('../components/MarketplaceMapView.tsx').then((module) => ({ default: module.MarketplaceMapView })));
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
 import type {
   MarketplaceLoadSummaryDto,
@@ -67,6 +69,7 @@ export function MarketplaceLoadsPage() {
   );
   const [biddingLoad, setBiddingLoad] =
     useState<MarketplaceLoadSummaryDto | null>(null);
+  const [resultsView, setResultsView] = useState<'list' | 'map'>('list');
 
   const actor = useMemo(
     () => ({
@@ -155,6 +158,29 @@ export function MarketplaceLoadsPage() {
 
   const currentPage = meta?.page ?? committedFilters.page ?? 1;
   const totalCount = meta?.totalCount ?? items.length;
+
+  const activeFilterChips = useMemo(() => {
+    if (!catalogs) return [] as Array<{ key: keyof MarketplaceSearchFilters; label: string }>;
+    const cityName = (id: string | undefined) => catalogs.cities.find((item) => item.cityId === id)?.[lang === 'en' ? 'nameEn' : 'nameAr'];
+    const hubName = (id: string | undefined) => catalogs.logisticsHubs.find((item) => item.hubId === id)?.[lang === 'en' ? 'nameEn' : 'nameAr'];
+    const regionName = (id: string | undefined) => catalogs.regions.find((item) => item.regionId === id)?.[lang === 'en' ? 'nameEn' : 'nameAr'];
+    const chips: Array<{ key: keyof MarketplaceSearchFilters; label: string }> = [];
+    if (committedFilters.originHubId) chips.push({ key: 'originHubId', label: `${t('marketplace:search.filters.pickupLocation')}: ${hubName(committedFilters.originHubId) ?? '—'}` });
+    else if (committedFilters.originCityId) chips.push({ key: 'originCityId', label: `${t('marketplace:search.filters.pickupLocation')}: ${cityName(committedFilters.originCityId) ?? '—'}` });
+    else if (committedFilters.originRegionId) chips.push({ key: 'originRegionId', label: `${t('marketplace:search.filters.pickupLocation')}: ${regionName(committedFilters.originRegionId) ?? '—'}` });
+    if (committedFilters.destinationHubId) chips.push({ key: 'destinationHubId', label: `${t('marketplace:search.filters.deliveryLocation')}: ${hubName(committedFilters.destinationHubId) ?? '—'}` });
+    else if (committedFilters.destinationCityId) chips.push({ key: 'destinationCityId', label: `${t('marketplace:search.filters.deliveryLocation')}: ${cityName(committedFilters.destinationCityId) ?? '—'}` });
+    else if (committedFilters.destinationRegionId) chips.push({ key: 'destinationRegionId', label: `${t('marketplace:search.filters.deliveryLocation')}: ${regionName(committedFilters.destinationRegionId) ?? '—'}` });
+    if (committedFilters.truckTypeId) {
+      const truck = catalogs.trucks.find((item) => item.truckTypeId === committedFilters.truckTypeId);
+      chips.push({ key: 'truckTypeId', label: `${t('marketplace:search.filters.truckType')}: ${truck ? (lang === 'en' ? truck.nameEn : truck.nameAr) : '—'}` });
+    }
+    if (committedFilters.pricingMode) chips.push({ key: 'pricingMode', label: `${t('marketplace:search.filters.pricingMode')}: ${t(`marketplace:search.pricingModes.${committedFilters.pricingMode}`)}` });
+    if (committedFilters.currency) chips.push({ key: 'currency', label: `${t('marketplace:search.filters.currency')}: ${committedFilters.currency}` });
+    if (committedFilters.pickupDate) chips.push({ key: 'pickupDate', label: `${t('marketplace:search.filters.pickupDate')}: ${committedFilters.pickupDate}` });
+    if (committedFilters.radiusCityId && committedFilters.radiusKm) chips.push({ key: 'radiusCityId', label: `${t('marketplace:search.filters.radiusKm')}: ${cityName(committedFilters.radiusCityId) ?? '—'} · ${committedFilters.radiusKm} ${t('marketplace:search.filters.km')}` });
+    return chips;
+  }, [catalogs, committedFilters, lang, t]);
 
   const handleResetFilters = () => {
     setLoading(true);
@@ -247,6 +273,26 @@ export function MarketplaceLoadsPage() {
           onReset={handleResetFilters}
         />
 
+        {activeFilterChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" aria-label={t('marketplace:search.appliedFilters')}>
+            {activeFilterChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                aria-label={t('marketplace:search.removeFilter', { filter: chip.label })}
+                onClick={() => {
+                  setLoading(true);
+                  applyUrlFilters({ ...committedFilters, [chip.key]: undefined, ...(chip.key === 'radiusCityId' ? { radiusKm: undefined } : {}), page: 1 });
+                }}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-primary-border bg-primary-soft px-3 text-[11.5px] font-semibold text-primary-text hover:bg-primary/15"
+              >
+                <span>{chip.label}</span><AppIcon name="close" size="xs" />
+              </button>
+            ))}
+            <button type="button" onClick={handleResetFilters} className="min-h-[32px] px-2 text-[11.5px] font-bold text-ink-muted underline underline-offset-2 hover:text-primary-text">{t('marketplace:search.clearAll')}</button>
+          </div>
+        )}
+
         {loading && items.length === 0 ? (
           <div className="space-y-3">
             {[1, 2, 3].map((row) => (
@@ -280,22 +326,48 @@ export function MarketplaceLoadsPage() {
           />
         ) : (
           <>
-            <div className="space-y-3">
-              {items.map((load) => (
-                <MarketplaceLoadCard
-                  key={load.publishingCycleId}
-                  load={load}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line-subtle bg-surface px-3.5 py-3">
+              <p className="text-[13px] font-semibold text-ink-muted">{t('marketplace:search.resultsHeading', { count: items.length })}</p>
+              <div role="group" aria-label={t('marketplace:search.viewMode')} className="inline-flex rounded-[10px] border border-line-subtle bg-surface-subtle p-1">
+                <button type="button" aria-pressed={resultsView === 'list'} onClick={() => setResultsView('list')} className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-bold ${resultsView === 'list' ? 'bg-surface text-primary-text shadow-sm' : 'text-ink-muted'}`}>
+                  <AppIcon name="fileText" size="xs" />{t('marketplace:search.listView')}
+                </button>
+                <button type="button" aria-pressed={resultsView === 'map'} onClick={() => setResultsView('map')} className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-bold ${resultsView === 'map' ? 'bg-surface text-primary-text shadow-sm' : 'text-ink-muted'}`}>
+                  <AppIcon name="mapPin" size="xs" />{t('marketplace:search.mapView')}
+                </button>
+              </div>
+            </div>
+
+            {resultsView === 'list' ? (
+              <div className="space-y-3">
+                {items.map((load) => (
+                  <MarketplaceLoadCard
+                    key={load.publishingCycleId}
+                    load={load}
+                    lang={lang}
+                    onInspect={(selectedLoad) => {
+                      const query = serializeMarketplaceSearchFilters(committedFilters);
+                      navigate(`/marketplace/loads/${encodeURIComponent(selectedLoad.publishingCycleId)}${query ? `?${query}` : ''}`);
+                    }}
+                    onBid={setBiddingLoad}
+                  />
+                ))}
+              </div>
+            ) : (
+              <Suspense fallback={<div className="h-[360px] animate-pulse rounded-[16px] border border-line-subtle bg-surface-subtle sm:h-[480px]" />}>
+                <MarketplaceMapView
+                  items={items}
+                  catalogs={catalogs}
                   lang={lang}
+                  page={currentPage}
                   onInspect={(selectedLoad) => {
                     const query = serializeMarketplaceSearchFilters(committedFilters);
-                    navigate(
-                      `/marketplace/loads/${encodeURIComponent(selectedLoad.publishingCycleId)}${query ? `?${query}` : ''}`,
-                    );
+                    navigate(`/marketplace/loads/${encodeURIComponent(selectedLoad.publishingCycleId)}${query ? `?${query}` : ''}`);
                   }}
                   onBid={setBiddingLoad}
                 />
-              ))}
-            </div>
+              </Suspense>
+            )}
 
             <footer className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line-subtle bg-surface px-4 py-3">
               <p className="text-[13px] font-semibold text-ink-muted">

@@ -83,45 +83,66 @@ export function MarketplaceLoadCard({
           </div>
         </div>
 
-        <div className="text-end">
+        <div className="min-w-[140px] text-end">
           {hasFixedAmount ? (
-            <p
-              dir="ltr"
-              className="text-[18px] font-extrabold text-primary-text tabular-nums"
-            >
-              {formatMoneyAmount(
-                load.freightPriceAmount,
-                load.loadCurrency,
-                lang,
-              )}
-            </p>
+            <>
+              <p className="text-[11.5px] font-semibold text-ink-muted">
+                {load.pricingMode === 'OpenBidding'
+                  ? t('search.card.indicativeBudget')
+                  : t('search.card.fixedPrice')}
+              </p>
+              <p dir="ltr" className="mt-0.5 text-[18px] font-extrabold text-primary-text tabular-nums">
+                {formatMoneyAmount(load.freightPriceAmount, load.loadCurrency, lang)}
+              </p>
+            </>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-copper-border bg-copper-soft px-3 py-1 text-[12px] font-bold text-copper">
               <AppIcon name="coins" size="xs" />
-              <span>{t('search.card.openBiddingPrice')}</span>
+              <span>
+                {load.pricingMode === 'OpenBidding'
+                  ? t('search.card.openBiddingPrice')
+                  : t('search.card.priceUnavailable')}
+              </span>
             </span>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-[14px] border border-primary-border/60 bg-primary-soft/50 p-3.5 sm:gap-4 sm:p-4">
         <div className="min-w-0">
           <p className="text-[11.5px] font-semibold text-ink-muted">
             {t('search.card.originLabel')}
           </p>
-          <p className="mt-0.5 truncate text-[14px] font-bold text-ink">
+          <p className="mt-1 truncate text-[15px] font-extrabold text-ink sm:text-[16px]">
             {originLabel}
           </p>
         </div>
+
+        <AppIcon name="chevronRight" size="sm" className="text-primary-text rtl:rotate-180" />
 
         <div className="min-w-0">
           <p className="text-[11.5px] font-semibold text-ink-muted">
             {t('search.card.destinationLabel')}
           </p>
-          <p className="mt-0.5 truncate text-[14px] font-bold text-ink">
+          <p className="mt-1 truncate text-[15px] font-extrabold text-ink sm:text-[16px]">
             {destLabel}
           </p>
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {load.cargoCategory?.[lang] && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-ink-secondary">
+            <AppIcon name="packageBox" size="xs" />
+            {load.cargoCategory[lang]}
+          </span>
+        )}
+        {load.truckType?.[lang] && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-ink-secondary">
+            <AppIcon name="truck" size="xs" />
+            {load.truckType[lang]}
+          </span>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-3">
@@ -190,6 +211,13 @@ export function MarketplaceLoadCard({
           )}
         </div>
       </div>
+
+      {load.pricingMode === 'FixedPriceInstantBook' && (
+        <p className="flex items-start gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-2.5 text-[12px] font-semibold text-info-strong">
+          <AppIcon name="info" size="xs" className="mt-0.5 shrink-0" />
+          <span>{t('search.card.bookingUnavailable')}</span>
+        </p>
+      )}
     </article>
   );
 }

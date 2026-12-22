@@ -43,6 +43,7 @@ export interface SyncCityItemDto {
   isOtherOption: boolean;
   sortOrder: number;
   settlementKind: string;
+  timeZoneId?: string | null;
 }
 
 export interface SyncDistrictItemDto {
@@ -71,6 +72,7 @@ export interface SyncLogisticsHubItemDto {
   centerLongitude: number;
   geofenceRadiusKm: number;
   sortOrder: number;
+  timeZoneId?: string | null;
 }
 
 export interface GeographySyncResponseDto {

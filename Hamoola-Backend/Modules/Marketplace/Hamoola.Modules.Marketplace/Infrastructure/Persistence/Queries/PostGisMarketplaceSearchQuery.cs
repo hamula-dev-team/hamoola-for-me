@@ -109,6 +109,26 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             query = query.Where(x => x.cycle.PricingMode == mode);
         }
 
+        if (filters.PickupDate is DateOnly pickupDate)
+        {
+            var localDayStart = DateTime.SpecifyKind(pickupDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+            var localDayEnd = DateTime.SpecifyKind(pickupDate.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+            var pickupCyclesOnLocalDay = db.Database.SqlQuery<Guid>($"""
+                SELECT cycle.publishing_cycle_id AS "Value"
+                FROM marketplace.load_publishing_cycles AS cycle
+                INNER JOIN marketplace.load_publishing_snapshots AS snap
+                    ON cycle.publishing_cycle_id = snap.publishing_cycle_id
+                LEFT JOIN administration.logistics_hubs AS hub
+                    ON hub.hub_id = snap.origin_logistics_hub_id
+                LEFT JOIN administration.cities AS city
+                    ON city.city_id = COALESCE(snap.origin_city_id, hub.city_id)
+                WHERE COALESCE(hub.time_zone_id, city.time_zone_id) IS NOT NULL
+                  AND (snap.pickup_window_start_utc AT TIME ZONE COALESCE(hub.time_zone_id, city.time_zone_id)) < ({localDayEnd} AT TIME ZONE 'UTC')
+                  AND (snap.pickup_window_end_utc AT TIME ZONE COALESCE(hub.time_zone_id, city.time_zone_id)) > ({localDayStart} AT TIME ZONE 'UTC')
+                """);
+            query = query.Where(x => pickupCyclesOnLocalDay.Contains(x.cycle.PublishingCycleId));
+        }
+
         if (filters.NearLatitude.HasValue && filters.NearLongitude.HasValue)
         {
             var radiusMeters = (double)(filters.RadiusKm ?? 50m) * 1000.0;

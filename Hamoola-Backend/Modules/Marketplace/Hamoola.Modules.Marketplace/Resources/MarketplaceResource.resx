@@ -34,7 +34,16 @@
     <value>Search coordinates must be within valid latitude [-90, 90] and longitude [-180, 180] bounds.</value>
   </data>
   <data name="Marketplace.Search.InvalidRadiusKm" xml:space="preserve">
-    <value>Search radius in kilometers must be greater than 0 and at most 500.</value>
+    <value>Choose an available search radius: 25, 50, 100, 250, or 500 km.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityRequired" xml:space="preserve">
+    <value>A reference city and search radius must be supplied together.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityInvalid" xml:space="preserve">
+    <value>The reference city is not valid for proximity search.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidPickupDate" xml:space="preserve">
+    <value>Pickup date is invalid. Use YYYY-MM-DD.</value>
   </data>
   <data name="Marketplace.Search.FleetDriverForbidden" xml:space="preserve">
     <value>Fleet drivers cannot browse the open marketplace; assigned jobs appear exclusively in the jobs queue.</value>

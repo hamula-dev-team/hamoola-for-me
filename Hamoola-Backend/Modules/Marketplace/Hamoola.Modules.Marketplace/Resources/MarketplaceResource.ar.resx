@@ -34,7 +34,16 @@
     <value>إحداثيات البحث يجب أن تكون ضمن النطاق الجغرافي الصحيح.</value>
   </data>
   <data name="Marketplace.Search.InvalidRadiusKm" xml:space="preserve">
-    <value>نصف قطر البحث بالكيلومتر يجب أن يكون أكبر من صفر ولا يتجاوز 500 كم.</value>
+    <value>اختر أحد نطاقات البحث المتاحة: 25 أو 50 أو 100 أو 250 أو 500 كم.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityRequired" xml:space="preserve">
+    <value>يجب تحديد مدينة مرجعية ونطاق بحث معاً.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityInvalid" xml:space="preserve">
+    <value>المدينة المرجعية غير صالحة للبحث الجغرافي.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidPickupDate" xml:space="preserve">
+    <value>صيغة موعد التحميل غير صالحة. استخدم YYYY-MM-DD.</value>
   </data>
   <data name="Marketplace.Search.FleetDriverForbidden" xml:space="preserve">
     <value>لا يُسمح لسائق الأسطول بتصفح السوق المفتوح؛ تظهر له المهام المسندة حصرياً عبر قائمة المهام.</value>

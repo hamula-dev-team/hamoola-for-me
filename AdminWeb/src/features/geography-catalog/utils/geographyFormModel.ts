@@ -35,6 +35,7 @@ export interface UnifiedGeoFieldsState {
   secondaryRegionLabelAr: string;
   secondaryRegionLabelEn: string;
   settlementKind: SettlementKind;
+  timeZoneId: string;
   localUnitKind: LocalUnitKind;
   hubKind: LogisticsHubKind;
   hubCityId: string;
@@ -71,6 +72,7 @@ export function buildInitialGeoFields(
     secondaryRegionLabelAr: '',
     secondaryRegionLabelEn: '',
     settlementKind: 'City',
+    timeZoneId: '',
     localUnitKind: 'Neighborhood',
     hubKind: 'Port',
     hubCityId: '',
@@ -112,6 +114,7 @@ export function buildInitialGeoFields(
     return {
       ...defaults,
       settlementKind: city.settlementKind ?? 'City',
+      timeZoneId: city.timeZoneId ?? '',
       nameAr: city.nameAr,
       nameEn: city.nameEn,
       centerLatitude: String(city.centerLatitude),
@@ -126,6 +129,7 @@ export function buildInitialGeoFields(
     return {
       ...defaults,
       hubKind: hub.hubKind,
+      timeZoneId: hub.timeZoneId ?? '',
       hubCityId: hub.cityId ?? '',
       nameAr: hub.nameAr,
       nameEn: hub.nameEn,
@@ -215,6 +219,7 @@ export function buildValidatedGeoPayload(params: {
       centerLongitude: form.centerLongitude.trim(),
       geofenceRadiusKm: form.geofenceRadiusKm.trim(),
       sortOrder: form.sortOrder,
+      timeZoneId: form.timeZoneId.trim() || null,
     };
     const error = validateCitySequential(payload);
     if (error) return { error };
@@ -237,6 +242,7 @@ export function buildValidatedGeoPayload(params: {
       centerLongitude: form.centerLongitude.trim(),
       geofenceRadiusKm: form.geofenceRadiusKm.trim(),
       sortOrder: form.sortOrder,
+      timeZoneId: form.timeZoneId.trim() || null,
     };
     const error = validateLogisticsHubSequential(payload);
     if (error) return { error };

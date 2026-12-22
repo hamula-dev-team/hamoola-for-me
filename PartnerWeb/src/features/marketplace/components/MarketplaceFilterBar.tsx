@@ -13,7 +13,7 @@ import type {
 } from '../utils/marketplaceFormatting.ts';
 
 type GeoFieldError = {
-  field: 'nearLatitude' | 'nearLongitude' | 'radiusKm';
+  field: 'radiusCityId' | 'radiusKm';
   messageKey: string;
 } | null;
 
@@ -61,12 +61,6 @@ export function MarketplaceFilterBar({
     return own;
   };
 
-  const originCities = useMemo(() => {
-    const all = catalogs?.cities ?? [];
-    if (!draft.originRegionId) return all;
-    return all.filter((c) => c.regionId === draft.originRegionId);
-  }, [catalogs, draft.originRegionId]);
-
   const originDistricts = useMemo(() => {
     if (!draft.originCityId) return [];
     return (catalogs?.districts ?? []).filter(
@@ -101,48 +95,60 @@ export function MarketplaceFilterBar({
     return all.filter((h) => h.regionId === draft.destinationRegionId);
   }, [catalogs, draft.destinationCityId, draft.destinationRegionId]);
 
+  const routeSelection = (side: 'origin' | 'destination') => {
+    const hubId = side === 'origin' ? draft.originHubId : draft.destinationHubId;
+    const cityId = side === 'origin' ? draft.originCityId : draft.destinationCityId;
+    const regionId = side === 'origin' ? draft.originRegionId : draft.destinationRegionId;
+    return hubId ? `hub:${hubId}` : cityId ? `city:${cityId}` : regionId ? `region:${regionId}` : '';
+  };
+
+  const applyRouteSelection = (side: 'origin' | 'destination', token: string) => {
+    const [kind, id] = token.split(':');
+    const next = { ...draft };
+    if (side === 'origin') {
+      next.originRegionId = kind === 'region' ? id : '';
+      next.originCityId = kind === 'city' ? id : '';
+      next.originDistrictId = '';
+      next.originHubId = kind === 'hub' ? id : '';
+    } else {
+      next.destinationRegionId = kind === 'region' ? id : '';
+      next.destinationCityId = kind === 'city' ? id : '';
+      next.destinationDistrictId = '';
+      next.destinationHubId = kind === 'hub' ? id : '';
+    }
+    onChangeDraft(next);
+  };
+
+  const routeChoices = useMemo(() => {
+    const regionsById = new Map(regions.map((region) => [region.regionId, region]));
+    const labelForRegion = (regionId: string) => {
+      const region = regionsById.get(regionId);
+      return region ? (lang === 'en' ? region.nameEn : region.nameAr) : '';
+    };
+    return [
+      ...(catalogs?.regions ?? []).map((region) => ({
+        token: `region:${region.regionId}`,
+        label: `${lang === 'en' ? region.nameEn : region.nameAr} · ${t('search.filters.regionKind')}`,
+      })),
+      ...(catalogs?.cities ?? []).filter((city) => !city.isOtherOption).map((city) => ({
+        token: `city:${city.cityId}`,
+        label: `${lang === 'en' ? city.nameEn : city.nameAr} · ${labelForRegion(city.regionId)}`,
+      })),
+      ...(catalogs?.logisticsHubs ?? []).map((hub) => ({
+        token: `hub:${hub.hubId}`,
+        label: `${lang === 'en' ? hub.nameEn : hub.nameAr} · ${labelForRegion(hub.regionId)}`,
+      })),
+    ];
+  }, [catalogs, lang, regions, t]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const latText = draft.nearLatitude.trim();
-    const lngText = draft.nearLongitude.trim();
     const radText = draft.radiusKm.trim();
-
-    if ((latText.length > 0) !== (lngText.length > 0)) {
-      setGeoError({
-        field: latText.length === 0 ? 'nearLatitude' : 'nearLongitude',
-        messageKey: 'search.validation.coordinatePairRequired',
-      });
-      return;
-    }
-
-    let nearLatitude: number | undefined;
-    let nearLongitude: number | undefined;
+    const radiusCityId = draft.radiusCityId || undefined;
     let radiusKm: number | undefined;
-
-    if (latText.length > 0 && lngText.length > 0) {
-      const parsedLat = Number(latText);
-      const parsedLng = Number(lngText);
-      if (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90) {
-        setGeoError({
-          field: 'nearLatitude',
-          messageKey: 'search.validation.invalidLatitude',
-        });
-        return;
-      }
-      if (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180) {
-        setGeoError({
-          field: 'nearLongitude',
-          messageKey: 'search.validation.invalidLongitude',
-        });
-        return;
-      }
-      nearLatitude = parsedLat;
-      nearLongitude = parsedLng;
-    }
-
     if (radText.length > 0) {
       const parsedRad = Number(radText);
-      if (!Number.isFinite(parsedRad) || parsedRad <= 0 || parsedRad > 500) {
+      if (![25, 50, 100, 250, 500].includes(parsedRad)) {
         setGeoError({
           field: 'radiusKm',
           messageKey: 'search.validation.invalidRadius',
@@ -150,6 +156,10 @@ export function MarketplaceFilterBar({
         return;
       }
       radiusKm = parsedRad;
+    }
+    if (Boolean(radiusCityId) !== (radiusKm !== undefined)) {
+      setGeoError({ field: radiusCityId ? 'radiusKm' : 'radiusCityId', messageKey: 'search.validation.radiusPairRequired' });
+      return;
     }
 
     setGeoError(null);
@@ -163,10 +173,10 @@ export function MarketplaceFilterBar({
       destinationDistrictId: draft.destinationDistrictId || undefined,
       destinationHubId: draft.destinationHubId || undefined,
       pricingMode: draft.pricingMode || undefined,
+      pickupDate: draft.pickupDate || undefined,
       truckTypeId: draft.truckTypeId || undefined,
       currency: draft.currency || undefined,
-      nearLatitude,
-      nearLongitude,
+      radiusCityId,
       radiusKm,
       page: 1,
       pageSize: 20,
@@ -200,66 +210,61 @@ export function MarketplaceFilterBar({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div>
-          <label
-            htmlFor="filter-origin-region"
-            className="mb-1 block text-[12px] font-semibold text-ink-secondary"
-          >
-            {t('search.filters.originRegion')}
-          </label>
-          <SearchableSelect
-            id="filter-origin-region"
-            value={draft.originRegionId}
-            onValueChange={(value) =>
-              onChangeDraft({
-                ...draft,
-                originRegionId: value,
-                originCityId: '',
-                originDistrictId: '',
-                originHubId: '',
-              })
-            }
-            className="partner-input px-3 text-[13.5px]"
-          >
-            <option value="">{t('search.filters.allRegions')}</option>
-            {regions.map((r) => (
-              <option key={r.regionId} value={r.regionId}>
-                {formatRegionLabel(r.regionId)}
-              </option>
-            ))}
+          <label htmlFor="filter-route-origin" className="mb-1 block text-[12px] font-bold text-ink-secondary">{t('search.filters.pickupLocation')}</label>
+          <SearchableSelect id="filter-route-origin" value={routeSelection('origin')} onValueChange={(value) => applyRouteSelection('origin', value)} className="partner-input px-3 text-[13.5px]">
+            <option value="">{t('search.filters.allLocations')}</option>
+            {routeChoices.map((choice) => <option key={choice.token} value={choice.token}>{choice.label}</option>)}
           </SearchableSelect>
         </div>
-
+        <button
+          type="button"
+          aria-label={t('search.filters.swapRoute')}
+          title={t('search.filters.swapRoute')}
+          onClick={() => onChangeDraft({
+            ...draft,
+            originRegionId: draft.destinationRegionId,
+            originCityId: draft.destinationCityId,
+            originDistrictId: draft.destinationDistrictId,
+            originHubId: draft.destinationHubId,
+            destinationRegionId: draft.originRegionId,
+            destinationCityId: draft.originCityId,
+            destinationDistrictId: draft.originDistrictId,
+            destinationHubId: draft.originHubId,
+          })}
+          className="partner-btn-press inline-flex min-h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface text-primary-text hover:border-primary"
+        ><AppIcon name="refresh" size="sm" /></button>
         <div>
-          <label
-            htmlFor="filter-origin-city"
-            className="mb-1 block text-[12px] font-semibold text-ink-secondary"
-          >
-            {t('search.filters.originCity')}
-          </label>
-          <SearchableSelect
-            id="filter-origin-city"
-            value={draft.originCityId}
-            onValueChange={(value) =>
-              onChangeDraft({
-                ...draft,
-                originCityId: value,
-                originDistrictId: '',
-                originHubId: '',
-              })
-            }
-            className="partner-input px-3 text-[13.5px]"
-          >
-            <option value="">{t('search.filters.allCities')}</option>
-            {originCities.map((c) => (
-              <option key={c.cityId} value={c.cityId}>
-                {lang === 'en' ? c.nameEn : c.nameAr}
-              </option>
-            ))}
+          <label htmlFor="filter-route-destination" className="mb-1 block text-[12px] font-bold text-ink-secondary">{t('search.filters.deliveryLocation')}</label>
+          <SearchableSelect id="filter-route-destination" value={routeSelection('destination')} onValueChange={(value) => applyRouteSelection('destination', value)} className="partner-input px-3 text-[13.5px]">
+            <option value="">{t('search.filters.allLocations')}</option>
+            {routeChoices.map((choice) => <option key={choice.token} value={choice.token}>{choice.label}</option>)}
           </SearchableSelect>
         </div>
+      </div>
 
+      <div className="mt-3 max-w-sm">
+          <label
+            htmlFor="filter-pickup-date"
+            className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+          >
+            {t('search.filters.pickupDate')}
+          </label>
+          <input
+            id="filter-pickup-date"
+            type="date"
+            lang={lang === 'ar' ? 'ar-SA' : 'en-GB'}
+            value={draft.pickupDate}
+            onChange={(event) => onChangeDraft({ ...draft, pickupDate: event.target.value })}
+            className="partner-input px-3 text-[13.5px]"
+          />
+      </div>
+      <details className="group rounded-[12px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5">
+        <summary className="cursor-pointer list-none text-[12.5px] font-bold text-ink-secondary marker:hidden">
+          <span className="inline-flex items-center gap-2"><AppIcon name="sliders" size="xs" />{t('search.filters.moreFilters')}<AppIcon name="chevronDown" size="xs" className="transition-transform group-open:rotate-180" /></span>
+        </summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 border-t border-line-subtle pt-3 sm:grid-cols-2 lg:grid-cols-3">
         {draft.originCityId && originDistricts.length > 0 && (
           <div>
             <label
@@ -494,70 +499,23 @@ export function MarketplaceFilterBar({
             ))}
           </SearchableSelect>
         </div>
-      </div>
+        </div>
+      </details>
 
       {showGeo && (
-        <div className="mt-3 grid grid-cols-1 gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-3 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-3 sm:grid-cols-2">
           <div>
             <label
-              htmlFor="filter-near-lat"
+              htmlFor="filter-radius-city"
               className="mb-1 block text-[12px] font-semibold text-ink-secondary"
             >
-              {t('search.filters.nearLatitude')}
+              {t('search.filters.radiusCity')}
             </label>
-            <input
-              id="filter-near-lat"
-              type="number"
-              step="any"
-              dir="ltr"
-              value={draft.nearLatitude}
-              onFocus={() => setGeoError(null)}
-              onChange={(e) => {
-                setGeoError(null);
-                onChangeDraft({ ...draft, nearLatitude: e.target.value });
-              }}
-              placeholder="15.3694"
-              className={`partner-input px-3 text-[13.5px] tabular-nums ${
-                geoError?.field === 'nearLatitude' ? 'partner-input--error' : ''
-              }`}
-            />
-            {geoError?.field === 'nearLatitude' && (
-              <p className="mt-1 text-[12px] font-semibold text-danger-strong">
-                {t(geoError.messageKey)}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="filter-near-lng"
-              className="mb-1 block text-[12px] font-semibold text-ink-secondary"
-            >
-              {t('search.filters.nearLongitude')}
-            </label>
-            <input
-              id="filter-near-lng"
-              type="number"
-              step="any"
-              dir="ltr"
-              value={draft.nearLongitude}
-              onFocus={() => setGeoError(null)}
-              onChange={(e) => {
-                setGeoError(null);
-                onChangeDraft({ ...draft, nearLongitude: e.target.value });
-              }}
-              placeholder="44.1910"
-              className={`partner-input px-3 text-[13.5px] tabular-nums ${
-                geoError?.field === 'nearLongitude'
-                  ? 'partner-input--error'
-                  : ''
-              }`}
-            />
-            {geoError?.field === 'nearLongitude' && (
-              <p className="mt-1 text-[12px] font-semibold text-danger-strong">
-                {t(geoError.messageKey)}
-              </p>
-            )}
+            <SearchableSelect id="filter-radius-city" value={draft.radiusCityId} onValueChange={(value) => { setGeoError(null); onChangeDraft({ ...draft, radiusCityId: value }); }} className={`partner-input px-3 text-[13.5px] ${geoError?.field === 'radiusCityId' ? 'partner-input--error' : ''}`}>
+              <option value="">{t('search.filters.chooseRadiusCity')}</option>
+              {(catalogs?.cities ?? []).filter((city) => !city.isOtherOption).map((city) => <option key={city.cityId} value={city.cityId}>{lang === 'en' ? city.nameEn : city.nameAr}</option>)}
+            </SearchableSelect>
+            {geoError?.field === 'radiusCityId' && <p className="mt-1 text-[12px] font-semibold text-danger-strong">{t(geoError.messageKey)}</p>}
           </div>
 
           <div>
@@ -567,22 +525,12 @@ export function MarketplaceFilterBar({
             >
               {t('search.filters.radiusKm')}
             </label>
-            <input
+            <SearchableSelect
               id="filter-radius-km"
-              type="number"
-              step="any"
-              dir="ltr"
               value={draft.radiusKm}
-              onFocus={() => setGeoError(null)}
-              onChange={(e) => {
-                setGeoError(null);
-                onChangeDraft({ ...draft, radiusKm: e.target.value });
-              }}
-              placeholder="50"
-              className={`partner-input px-3 text-[13.5px] tabular-nums ${
-                geoError?.field === 'radiusKm' ? 'partner-input--error' : ''
-              }`}
-            />
+              onValueChange={(value) => { setGeoError(null); onChangeDraft({ ...draft, radiusKm: value }); }}
+              className={`partner-input px-3 text-[13.5px] ${geoError?.field === 'radiusKm' ? 'partner-input--error' : ''}`}
+            ><option value="">{t('search.filters.chooseRadius')}</option>{[25, 50, 100, 250, 500].map((km) => <option key={km} value={String(km)}>{km} {t('search.filters.km')}</option>)}</SearchableSelect>
             {geoError?.field === 'radiusKm' && (
               <p className="mt-1 text-[12px] font-semibold text-danger-strong">
                 {t(geoError.messageKey)}

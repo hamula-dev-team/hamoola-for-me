@@ -324,6 +324,7 @@
     "duplicateWarning": "Duplicate warning: a similar location already exists in this country ({{name}}).",
     "advancedCoordsFields": "Advanced settings",
     "englishFallbackHint": "Auto-filled from map — edit manually only if English name is missing.",
+    "timeZoneIdHint": "Optional. Enter an IANA ID such as Asia/Riyadh; it defines local pickup-date search.",
     "isoImmutableNote": "Country ISO codes are locked after creation because payment and reporting workflows link to them.",
     "protectedOtherNote": "Protected system row: deactivation is disabled to preserve OTHER selection in mobile apps.",
     "autoOtherHint": "Creating a new region or city automatically seeds its protected OTHER row in the backend."
@@ -344,6 +345,7 @@
     "customLabelOption": "Custom (Manual Entry)",
     "noSecondaryLevelOption": "None (Single-level country)",
     "settlementKind": "Settlement Classification",
+    "timeZoneId": "Time Zone (IANA)",
     "localUnitKind": "Local Unit Classification",
     "hubKind": "Logistics Hub Type",
     "linkedCityOptional": "Linked City (Optional)",

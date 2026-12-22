@@ -222,6 +222,9 @@
   <data name="Administration.Geography.InvalidGovernanceValue" xml:space="preserve">
     <value>قيمة التصنيف أو مصدر البيانات أو حالة التحقق المدخلة غير معتمدة.</value>
   </data>
+  <data name="Administration.Geography.InvalidTimeZoneId" xml:space="preserve">
+    <value>أدخل معرف منطقة زمنية صالحاً بصيغة IANA، مثل Asia/Riyadh.</value>
+  </data>
   <data name="Administration.Geography.Regions.ParentWithChildrenLocked" xml:space="preserve">
     <value>لا يمكن تحويل منطقة رئيسية لديها تقسيمات فرعية إلى المستوى الثاني أو نقلها لدولة أخرى.</value>
   </data>

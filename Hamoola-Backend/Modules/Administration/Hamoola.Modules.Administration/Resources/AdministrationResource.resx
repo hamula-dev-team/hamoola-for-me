@@ -222,6 +222,9 @@
   <data name="Administration.Geography.InvalidGovernanceValue" xml:space="preserve">
     <value>The provided classification, data source, or verification status value is not supported.</value>
   </data>
+  <data name="Administration.Geography.InvalidTimeZoneId" xml:space="preserve">
+    <value>Enter a valid IANA time-zone identifier, such as Asia/Riyadh.</value>
+  </data>
   <data name="Administration.Geography.Regions.ParentWithChildrenLocked" xml:space="preserve">
     <value>Cannot move a parent Level-1 region that already has child regions to Level 2 or another country.</value>
   </data>

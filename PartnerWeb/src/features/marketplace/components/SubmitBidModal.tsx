@@ -59,6 +59,7 @@ export function SubmitBidModal({
   const [driverNotes, setDriverNotes] = useState('');
   const [idempotencyKey] = useState(createIdempotencyKey);
   const [submitting, setSubmitting] = useState(false);
+  const [reviewStep, setReviewStep] = useState(false);
   const [formError, setFormError] = useState<BidFormError>(null);
 
   const open = Boolean(load);
@@ -73,6 +74,27 @@ export function SubmitBidModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!reviewStep) {
+      const numericAmount = Number(offeredAmount.trim());
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+        setFormError({
+          field: 'offeredAmount',
+          message: t('marketplace:bidding.validation.amountRequired'),
+        });
+        return;
+      }
+      if ((proposedBodyTypeId || proposedTrailerTypeId) && !proposedTruckTypeId) {
+        setFormError({
+          field: 'proposedTruckTypeId',
+          message: t('marketplace:bidding.validation.truckRequiredForAttachment'),
+        });
+        return;
+      }
+      setFormError(null);
+      setReviewStep(true);
+      return;
+    }
+
     const numericAmount = Number(offeredAmount.trim());
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setFormError({
@@ -145,7 +167,7 @@ export function SubmitBidModal({
         <header className="flex items-center justify-between gap-3 border-b border-line-subtle px-5 py-4">
           <div className="min-w-0">
             <h2 className="text-[16.5px] font-bold text-ink">
-              {t('marketplace:bidding.submitTitle')}
+              {t(reviewStep ? 'marketplace:bidding.reviewTitle' : 'marketplace:bidding.submitTitle')}
             </h2>
             <p className="mt-0.5 text-[12.5px] font-semibold text-ink-muted">
               {t('marketplace:bidding.loadNumber')}:{' '}
@@ -181,6 +203,32 @@ export function SubmitBidModal({
             </div>
           )}
 
+          {reviewStep ? (
+            <section aria-live="polite" className="space-y-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[12px] font-semibold text-ink-muted">{t('marketplace:search.card.originLabel')} → {t('marketplace:search.card.destinationLabel')}</span>
+                <span className="truncate text-[13px] font-bold text-ink">
+                  {lang === 'en' ? load.originDisplayEn : load.originDisplayAr} → {lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-line-subtle pt-3">
+                <span className="text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.offeredAmount')}</span>
+                <span dir="ltr" className="font-mono text-[16px] font-extrabold text-primary-text tabular-nums">{offeredAmount} {load.loadCurrency}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.truckType')}</span>
+                <span className="text-[13px] font-semibold text-ink">{catalogs?.trucks.find((item) => item.truckTypeId === proposedTruckTypeId)?.[lang === 'en' ? 'nameEn' : 'nameAr'] ?? t('marketplace:bidding.keepUnspecified')}</span>
+              </div>
+              {driverNotes.trim() && (
+                <div className="border-t border-line-subtle pt-3">
+                  <p className="text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.driverNotes')}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-[13px] text-ink">{driverNotes.trim()}</p>
+                </div>
+              )}
+              <p className="pt-1 text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.reviewHint')}</p>
+            </section>
+          ) : (
+          <>
           <div>
             <label
               htmlFor="submit-bid-amount"
@@ -349,8 +397,15 @@ export function SubmitBidModal({
               className="partner-input min-h-[84px] px-3.5 py-2.5 text-[13.5px]"
             />
           </div>
+          </>
+          )}
 
           <footer className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line-subtle pt-4">
+            {reviewStep && (
+              <button type="button" disabled={submitting} onClick={() => setReviewStep(false)} className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[12px] border border-line bg-surface px-4 text-[13.5px] font-semibold text-ink-secondary hover:border-primary/50 hover:text-ink disabled:opacity-50">
+                {t('marketplace:bidding.editBid')}
+              </button>
+            )}
             <button
               type="button"
               disabled={submitting}
@@ -369,7 +424,7 @@ export function SubmitBidModal({
               <span>
                 {submitting
                   ? t('marketplace:bidding.submitting')
-                  : t('marketplace:bidding.submitAction')}
+                  : t(reviewStep ? 'marketplace:bidding.confirmSubmitAction' : 'marketplace:bidding.reviewAction')}
               </span>
             </button>
           </footer>

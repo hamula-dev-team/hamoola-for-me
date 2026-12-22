@@ -216,6 +216,13 @@ export function MarketplaceLoadDetailsPage() {
               <span>{t('marketplace:details.privacyNotice')}</span>
             </div>
 
+            {load.pricingMode === 'FixedPriceInstantBook' && (
+              <div className="flex items-start gap-2.5 rounded-[12px] border border-info-border bg-info-soft p-3.5 text-[13px] font-semibold text-info-strong">
+                <AppIcon name="info" size="sm" className="mt-0.5 shrink-0" />
+                <span>{t('marketplace:search.card.bookingUnavailable')}</span>
+              </div>
+            )}
+
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
               <div className="space-y-4">
                 <section className="partner-surface-card space-y-3 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
@@ -258,10 +265,10 @@ export function MarketplaceLoadDetailsPage() {
               <section className="partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
                 <h2 className="text-[15px] font-bold text-ink">{t('marketplace:details.summaryHeading')}</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                  <SummaryValue label={t('marketplace:search.filters.pricingMode')}>
+                  <SummaryValue label={t(typeof load.freightPriceAmount === 'number' ? (load.pricingMode === 'OpenBidding' ? 'marketplace:search.card.indicativeBudget' : 'marketplace:search.card.fixedPrice') : 'marketplace:search.filters.pricingMode')}>
                     {typeof load.freightPriceAmount === 'number'
                       ? formatMoneyAmount(load.freightPriceAmount, load.loadCurrency, lang)
-                      : t('marketplace:search.card.openBiddingPrice')}
+                      : t(load.pricingMode === 'OpenBidding' ? 'marketplace:search.card.openBiddingPrice' : 'marketplace:search.card.priceUnavailable')}
                   </SummaryValue>
                   <SummaryValue label={t('marketplace:details.itemWeight')}>
                     <span dir="ltr" className="tabular-nums">{formatNumeric(load.estimatedTotalWeightKg, lang, 0)} {t('marketplace:search.card.weightUnit')}</span>

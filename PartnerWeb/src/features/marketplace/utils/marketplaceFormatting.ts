@@ -15,10 +15,10 @@ export interface MarketplaceFilterDraft {
   destinationDistrictId: string;
   destinationHubId: string;
   pricingMode: '' | MarketplacePricingMode;
+  pickupDate: string;
   truckTypeId: string;
   currency: string;
-  nearLatitude: string;
-  nearLongitude: string;
+  radiusCityId: string;
   radiusKm: string;
 }
 
@@ -32,10 +32,10 @@ export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   destinationDistrictId: '',
   destinationHubId: '',
   pricingMode: '',
+  pickupDate: '',
   truckTypeId: '',
   currency: '',
-  nearLatitude: '',
-  nearLongitude: '',
+  radiusCityId: '',
   radiusKm: '',
 };
 
@@ -52,10 +52,10 @@ export function marketplaceFilterDraftFromFilters(
     destinationDistrictId: filters.destinationDistrictId ?? '',
     destinationHubId: filters.destinationHubId ?? '',
     pricingMode: filters.pricingMode ?? '',
+    pickupDate: filters.pickupDate ?? '',
     truckTypeId: filters.truckTypeId ?? '',
     currency: filters.currency ?? '',
-    nearLatitude: filters.nearLatitude === undefined ? '' : String(filters.nearLatitude),
-    nearLongitude: filters.nearLongitude === undefined ? '' : String(filters.nearLongitude),
+    radiusCityId: filters.radiusCityId ?? '',
     radiusKm: filters.radiusKm === undefined ? '' : String(filters.radiusKm),
   };
 }

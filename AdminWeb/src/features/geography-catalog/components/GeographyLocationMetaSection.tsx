@@ -201,6 +201,26 @@ export function GeographyLocationMetaSection({
           className={`admin-input px-3.5 text-[14px] ${errorFor('nameEn') ? 'admin-input--error' : ''}`}
         />
       </FormFieldShell>
+
+      {(level === 'cities' || level === 'logistics-hubs') && !isProtectedOther && (
+        <FormFieldShell
+          id="geo-time-zone-id"
+          label={t('fields.timeZoneId')}
+          hint={t('drawer.timeZoneIdHint')}
+        >
+          <input
+            id="geo-time-zone-id"
+            name="timeZoneId"
+            type="text"
+            dir="ltr"
+            maxLength={100}
+            value={form.timeZoneId}
+            placeholder="Asia/Riyadh"
+            onChange={(e) => updateField('timeZoneId', e.target.value)}
+            className="admin-input px-3.5 text-[14px]"
+          />
+        </FormFieldShell>
+      )}
     </div>
   );
 }

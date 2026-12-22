@@ -34,18 +34,7 @@ export function serializeMarketplaceSearchFilters(
   if (filters.destinationHubId) {
     params.set('destinationHubId', filters.destinationHubId);
   }
-  if (
-    typeof filters.nearLatitude === 'number' &&
-    Number.isFinite(filters.nearLatitude)
-  ) {
-    params.set('nearLatitude', String(filters.nearLatitude));
-  }
-  if (
-    typeof filters.nearLongitude === 'number' &&
-    Number.isFinite(filters.nearLongitude)
-  ) {
-    params.set('nearLongitude', String(filters.nearLongitude));
-  }
+  if (filters.radiusCityId) params.set('radiusCityId', filters.radiusCityId);
   if (
     typeof filters.radiusKm === 'number' &&
     Number.isFinite(filters.radiusKm)
@@ -55,6 +44,7 @@ export function serializeMarketplaceSearchFilters(
   if (filters.currency) params.set('currency', filters.currency);
   if (filters.truckTypeId) params.set('truckTypeId', filters.truckTypeId);
   if (filters.pricingMode) params.set('pricingMode', filters.pricingMode);
+  if (filters.pickupDate) params.set('pickupDate', filters.pickupDate);
   if (typeof filters.page === 'number' && filters.page > 1) {
     params.set('page', String(filters.page));
   }
@@ -84,12 +74,12 @@ export function parseMarketplaceSearchFilters(query: string): MarketplaceSearchF
     destinationCityId: readText('destinationCityId'),
     destinationDistrictId: readText('destinationDistrictId'),
     destinationHubId: readText('destinationHubId'),
-    nearLatitude: readNumber('nearLatitude'),
-    nearLongitude: readNumber('nearLongitude'),
+    radiusCityId: readText('radiusCityId'),
     radiusKm: readNumber('radiusKm'),
     currency: readText('currency'),
     truckTypeId: readText('truckTypeId'),
     pricingMode: readText('pricingMode') as MarketplaceSearchFilters['pricingMode'],
+    pickupDate: readText('pickupDate'),
     page: Math.max(1, Math.floor(readNumber('page') ?? 1)),
     pageSize: Math.min(100, Math.max(1, Math.floor(readNumber('pageSize') ?? 20))),
   };

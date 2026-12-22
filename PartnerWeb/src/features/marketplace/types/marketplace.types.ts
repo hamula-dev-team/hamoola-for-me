@@ -25,12 +25,12 @@ export interface MarketplaceSearchFilters {
   destinationCityId?: string;
   destinationDistrictId?: string;
   destinationHubId?: string;
-  nearLatitude?: number;
-  nearLongitude?: number;
+  radiusCityId?: string;
   radiusKm?: number;
   currency?: string;
   truckTypeId?: string;
   pricingMode?: MarketplacePricingMode | '';
+  pickupDate?: string;
   page?: number;
   pageSize?: number;
 }

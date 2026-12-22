@@ -909,6 +909,16 @@ public sealed class TransportRequestsAndMarketplaceTests
         var districtLoad = Assert.Single(districtItems);
         Assert.Equal(districtLoadId, districtLoad.LoadId);
 
+        var (dateItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+            new MarketplaceSearchFilters(
+                PageSize: 100,
+                PickupDate: DateOnly.FromDateTime(FixedNowUtc.UtcDateTime.AddDays(1))),
+            null,
+            null,
+            new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
+            CancellationToken.None);
+        Assert.Empty(dateItems);
+
         await mktTx.RollbackAsync();
     }
 }

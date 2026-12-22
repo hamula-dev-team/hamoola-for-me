@@ -72,7 +72,8 @@ public sealed record CityDto(
     string DataSource = "Manual",
     string VerificationStatus = "NeedsReview",
     string? VerificationNotes = null,
-    string? SpatialWarning = null);
+    string? SpatialWarning = null,
+    string? TimeZoneId = null);
 
 /// <summary>Sub-city district or sector catalog item with optional GIS override.</summary>
 public sealed record DistrictDto(
@@ -110,7 +111,8 @@ public sealed record LogisticsHubDto(
     string VerificationStatus,
     string? VerificationNotes,
     string RowVersion,
-    string? SpatialWarning = null);
+    string? SpatialWarning = null,
+    string? TimeZoneId = null);
 
 /// <summary>Aggregated custom location suggestion awaiting supervisor review in AdminWeb.</summary>
 public sealed record CustomLocationSuggestionDto(
@@ -204,7 +206,8 @@ public sealed record CityUpsertRequest(
     string? SettlementKind = null,
     string? DataSource = null,
     string? VerificationStatus = null,
-    string? VerificationNotes = null);
+    string? VerificationNotes = null,
+    string? TimeZoneId = null);
 
 public sealed record DistrictUpsertRequest(
     Guid CityId,
@@ -233,7 +236,8 @@ public sealed record LogisticsHubUpsertRequest(
     string? RowVersion = null,
     string? DataSource = null,
     string? VerificationStatus = null,
-    string? VerificationNotes = null);
+    string? VerificationNotes = null,
+    string? TimeZoneId = null);
 
 public sealed record SpatialValidatePreviewRequest(
     Guid CountryId,
@@ -349,7 +353,8 @@ public sealed record SyncCityItemDto(
     decimal GeofenceRadiusKm,
     bool IsOtherOption,
     int SortOrder,
-    string SettlementKind = "City");
+    string SettlementKind = "City",
+    string? TimeZoneId = null);
 
 public sealed record SyncDistrictItemDto(
     Guid DistrictId,
@@ -375,4 +380,5 @@ public sealed record SyncLogisticsHubItemDto(
     decimal CenterLatitude,
     decimal CenterLongitude,
     decimal GeofenceRadiusKm,
-    int SortOrder);
+    int SortOrder,
+    string? TimeZoneId = null);

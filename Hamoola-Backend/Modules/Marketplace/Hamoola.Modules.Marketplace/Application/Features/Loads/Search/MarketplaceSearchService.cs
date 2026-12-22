@@ -22,7 +22,9 @@ public sealed record MarketplaceSearchFilters(
     Guid? TruckTypeId = null,
     string? PricingMode = null,
     int? Page = 1,
-    int? PageSize = 20);
+    int? PageSize = 20,
+    DateOnly? PickupDate = null,
+    Guid? RadiusCityId = null);
 
 public sealed record MarketplaceLoadSummaryDto(
     Guid PublishingCycleId,
@@ -66,6 +68,7 @@ internal sealed class MarketplaceSearchService(
 {
     private static readonly string[] IndependentDriverAudiences = ["AllProviders", "IndependentDriversOnly"];
     private static readonly string[] TransportPartnerAudiences = ["AllProviders", "TransportPartnersOnly"];
+    private static readonly decimal[] SupportedRadiusKm = [25m, 50m, 100m, 250m, 500m];
 
     public async Task<Result<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)>> SearchAsync(
         MarketplaceSearchFilters filters,
@@ -101,10 +104,32 @@ internal sealed class MarketplaceSearchService(
                 new DomainError("Marketplace.Search.InvalidCoordinates", ErrorKind.Validation));
         }
 
-        if (filters.RadiusKm.HasValue && filters.RadiusKm.Value is <= 0m or > 500m)
+        if (filters.RadiusKm.HasValue && !SupportedRadiusKm.Contains(filters.RadiusKm.Value))
         {
             return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
                 new DomainError("Marketplace.Search.InvalidRadiusKm", ErrorKind.Validation));
+        }
+
+        if (filters.RadiusKm.HasValue != filters.RadiusCityId.HasValue)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));
+        }
+
+        if (filters.RadiusCityId is Guid radiusCityId)
+        {
+            var radiusCity = await geoReader.GetVerifiedCityAsync(radiusCityId, ct);
+            if (radiusCity is null || radiusCity.IsOtherOption)
+            {
+                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                    new DomainError("Marketplace.Search.RadiusCityInvalid", ErrorKind.Validation));
+            }
+
+            filters = filters with
+            {
+                NearLatitude = radiusCity.CenterLatitude,
+                NearLongitude = radiusCity.CenterLongitude,
+            };
         }
 
         IReadOnlyList<Guid>? expandedOrigin = null;

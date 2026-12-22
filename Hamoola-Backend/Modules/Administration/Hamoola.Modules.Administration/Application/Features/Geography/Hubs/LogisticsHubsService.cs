@@ -131,7 +131,8 @@ internal sealed class LogisticsHubsService(
             nowUtc,
             dataSource: string.IsNullOrWhiteSpace(request.DataSource) ? "Manual" : request.DataSource,
             verificationStatus: verificationStatus,
-            verificationNotes: request.VerificationNotes);
+            verificationNotes: request.VerificationNotes,
+            timeZoneId: request.TimeZoneId);
 
         db.LogisticsHubs.Add(hub);
         await mutationSupport.BumpVersionAndAuditAsync(
@@ -150,6 +151,7 @@ internal sealed class LogisticsHubsService(
                 hub.NameEn,
                 hub.CenterLatitude,
                 hub.CenterLongitude,
+                hub.TimeZoneId,
                 hub.VerificationStatus,
             },
             nowUtc,
@@ -247,7 +249,8 @@ internal sealed class LogisticsHubsService(
             nowUtc,
             request.DataSource,
             verificationStatus,
-            request.VerificationNotes);
+            request.VerificationNotes,
+            request.TimeZoneId);
 
         await mutationSupport.BumpVersionAndAuditAsync(
             CatalogKey,
@@ -265,6 +268,7 @@ internal sealed class LogisticsHubsService(
                 hub.NameEn,
                 hub.CenterLatitude,
                 hub.CenterLongitude,
+                hub.TimeZoneId,
                 hub.VerificationStatus,
                 hub.SortOrder,
             },
@@ -328,7 +332,8 @@ internal sealed class LogisticsHubsService(
         hub.VerificationStatus,
         hub.VerificationNotes,
         hub.RowVersion.ToString(),
-        spatialWarning);
+        spatialWarning,
+        hub.TimeZoneId);
 
     private static DomainError? ValidateInput(LogisticsHubUpsertRequest request)
     {
@@ -355,6 +360,11 @@ internal sealed class LogisticsHubsService(
         if (request.GeofenceRadiusKm <= 0m)
         {
             return new DomainError("Administration.Geography.Cities.InvalidRadius", ErrorKind.Unprocessable);
+        }
+
+        if (!IanaTimeZoneId.IsValid(request.TimeZoneId))
+        {
+            return new DomainError("Administration.Geography.InvalidTimeZoneId", ErrorKind.Validation);
         }
 
         if (!string.IsNullOrWhiteSpace(request.DataSource)

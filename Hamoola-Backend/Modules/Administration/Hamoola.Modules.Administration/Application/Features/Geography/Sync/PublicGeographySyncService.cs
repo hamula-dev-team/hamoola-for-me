@@ -123,7 +123,8 @@ internal sealed class PublicGeographySyncService(
                     c.GeofenceRadiusKm,
                     c.IsOtherOption,
                     c.SortOrder,
-                    c.SettlementKind))
+                    c.SettlementKind,
+                    c.TimeZoneId))
                 .ToListAsync(ct);
         }
 
@@ -170,7 +171,8 @@ internal sealed class PublicGeographySyncService(
                     h.CenterLatitude,
                     h.CenterLongitude,
                     h.GeofenceRadiusKm,
-                    h.SortOrder))
+                    h.SortOrder,
+                    h.TimeZoneId))
                 .ToListAsync(ct);
         }
 

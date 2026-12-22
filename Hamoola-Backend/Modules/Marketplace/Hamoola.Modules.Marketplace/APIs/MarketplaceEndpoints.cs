@@ -4,6 +4,7 @@ using Hamoola.BuildingBlocks.Resources;
 using Hamoola.Modules.Marketplace.Application.Features.Bidding;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Resources;
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -28,12 +29,12 @@ internal static class MarketplaceEndpoints
             Guid? destinationCityId,
             Guid? destinationDistrictId,
             Guid? destinationHubId,
-            decimal? nearLatitude,
-            decimal? nearLongitude,
             decimal? radiusKm,
+            Guid? radiusCityId,
             string? currency,
             Guid? truckTypeId,
             string? pricingMode,
+            string? pickupDate,
             int? page,
             int? pageSize,
             MarketplaceSearchService svc,
@@ -42,23 +43,38 @@ internal static class MarketplaceEndpoints
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
+            DateOnly? parsedPickupDate = null;
+            if (!string.IsNullOrWhiteSpace(pickupDate))
+            {
+                if (!DateOnly.TryParseExact(pickupDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                {
+                    var invalidDateTraceId = EndpointResultMapper.ResolveTraceId(http);
+                    return Results.BadRequest(ApiResponse<object>.Fail(
+                        "Marketplace.Search.InvalidPickupDate",
+                        loc["Marketplace.Search.InvalidPickupDate"].Value,
+                        traceId: invalidDateTraceId));
+                }
+
+                parsedPickupDate = date;
+            }
+
             var filters = new MarketplaceSearchFilters(
-                originRegionId,
-                originCityId,
-                originDistrictId,
-                originHubId,
-                destinationRegionId,
-                destinationCityId,
-                destinationDistrictId,
-                destinationHubId,
-                nearLatitude,
-                nearLongitude,
-                radiusKm,
-                currency,
-                truckTypeId,
-                pricingMode,
-                page,
-                pageSize);
+                OriginRegionId: originRegionId,
+                OriginCityId: originCityId,
+                OriginDistrictId: originDistrictId,
+                OriginHubId: originHubId,
+                DestinationRegionId: destinationRegionId,
+                DestinationCityId: destinationCityId,
+                DestinationDistrictId: destinationDistrictId,
+                DestinationHubId: destinationHubId,
+                RadiusKm: radiusKm,
+                Currency: currency,
+                TruckTypeId: truckTypeId,
+                PricingMode: pricingMode,
+                Page: page,
+                PageSize: pageSize,
+                PickupDate: parsedPickupDate,
+                RadiusCityId: radiusCityId);
 
             var result = await svc.SearchAsync(filters, ct);
             if (!result.IsSuccess)
@@ -75,7 +91,7 @@ internal static class MarketplaceEndpoints
             return Results.Ok(ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>.Ok(items, meta: meta, traceId: traceId));
         })
         .WithName("SearchMarketplaceLoads")
-        .WithSummary("Searches active published Marketplace loads with audience/phase visibility, region/city/district/hub filters, and ST_DWithin geospatial proximity.")
+        .WithSummary("Searches visible published Marketplace loads with route, equipment, pricing, local pickup date, and city-centered proximity filters.")
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status200OK)
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status400BadRequest)
         .Produces<ApiResponse<IReadOnlyList<MarketplaceLoadSummaryDto>>>(StatusCodes.Status401Unauthorized)

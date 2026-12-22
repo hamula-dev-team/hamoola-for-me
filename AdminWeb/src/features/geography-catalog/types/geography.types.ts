@@ -95,6 +95,7 @@ export interface CityDto {
   districtsCount: number;
   rowVersion?: string;
   settlementKind: SettlementKind;
+  timeZoneId: string | null;
   dataSource: string;
   verificationStatus: VerificationStatus;
   verificationNotes?: string | null;
@@ -135,6 +136,7 @@ export interface LogisticsHubDto {
   dataSource: string;
   verificationStatus: VerificationStatus;
   verificationNotes?: string | null;
+  timeZoneId?: string | null;
   rowVersion?: string;
   spatialWarning?: string | null;
 }
@@ -299,6 +301,7 @@ export interface CityFormInput {
   geofenceRadiusKm: string;
   sortOrder: number;
   settlementKind?: SettlementKind | null;
+  timeZoneId?: string | null;
   dataSource?: string | null;
   verificationStatus?: VerificationStatus | null;
   verificationNotes?: string | null;
@@ -328,6 +331,7 @@ export interface LogisticsHubFormInput {
   centerLongitude: string;
   geofenceRadiusKm: string;
   sortOrder: number;
+  timeZoneId?: string | null;
   dataSource?: string | null;
   verificationStatus?: VerificationStatus | null;
   verificationNotes?: string | null;

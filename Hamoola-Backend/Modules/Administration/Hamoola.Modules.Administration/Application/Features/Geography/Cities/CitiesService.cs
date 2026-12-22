@@ -77,7 +77,9 @@ internal sealed class CitiesService(
                 c.SettlementKind,
                 c.DataSource,
                 c.VerificationStatus,
-                c.VerificationNotes))
+                c.VerificationNotes,
+                null,
+                c.TimeZoneId))
             .ToListAsync(ct);
 
         return Result<IReadOnlyList<CityDto>>.Success(items);
@@ -137,7 +139,8 @@ internal sealed class CitiesService(
             settlementKind: settlementKind,
             dataSource: string.IsNullOrWhiteSpace(request.DataSource) ? "Manual" : request.DataSource,
             verificationStatus: verificationStatus,
-            verificationNotes: request.VerificationNotes);
+            verificationNotes: request.VerificationNotes,
+            timeZoneId: request.TimeZoneId);
 
         db.Cities.Add(city);
         await mutationSupport.BumpVersionAndAuditAsync(
@@ -156,6 +159,7 @@ internal sealed class CitiesService(
                 city.CenterLatitude,
                 city.CenterLongitude,
                 city.GeofenceRadiusKm,
+                city.TimeZoneId,
                 city.DataSource,
                 city.VerificationStatus,
             },
@@ -252,7 +256,8 @@ internal sealed class CitiesService(
             settlementKind,
             request.DataSource,
             verificationStatus,
-            request.VerificationNotes);
+            request.VerificationNotes,
+            request.TimeZoneId);
 
         await mutationSupport.BumpVersionAndAuditAsync(
             CatalogKey,
@@ -270,6 +275,7 @@ internal sealed class CitiesService(
                 city.CenterLatitude,
                 city.CenterLongitude,
                 city.GeofenceRadiusKm,
+                city.TimeZoneId,
                 city.VerificationStatus,
                 city.SortOrder,
             },
@@ -308,7 +314,8 @@ internal sealed class CitiesService(
         city.DataSource,
         city.VerificationStatus,
         city.VerificationNotes,
-        spatialWarning);
+        spatialWarning,
+        city.TimeZoneId);
 
     private static DomainError? ValidateInput(CityUpsertRequest request)
     {
@@ -330,6 +337,11 @@ internal sealed class CitiesService(
         if (request.GeofenceRadiusKm <= 0m)
         {
             return new DomainError("Administration.Geography.Cities.InvalidRadius", ErrorKind.Unprocessable);
+        }
+
+        if (!IanaTimeZoneId.IsValid(request.TimeZoneId))
+        {
+            return new DomainError("Administration.Geography.InvalidTimeZoneId", ErrorKind.Validation);
         }
 
         if (!string.IsNullOrWhiteSpace(request.SettlementKind)

@@ -13,6 +13,7 @@ public sealed class LogisticsHub
     public Guid HubId { get; private set; }
     public Guid RegionId { get; private set; }
     public Guid? CityId { get; private set; }
+    public string? TimeZoneId { get; private set; }
     public string HubKind { get; private set; } = "Port";
     public string NameAr { get; private set; } = string.Empty;
     public string NameEn { get; private set; } = string.Empty;
@@ -42,7 +43,8 @@ public sealed class LogisticsHub
         DateTimeOffset nowUtc,
         string dataSource = "Manual",
         string verificationStatus = "NeedsReview",
-        string? verificationNotes = null)
+        string? verificationNotes = null,
+        string? timeZoneId = null)
     {
         var cleanAr = nameAr.Trim();
         var cleanEn = nameEn.Trim();
@@ -52,6 +54,7 @@ public sealed class LogisticsHub
             HubId = Guid.CreateVersion7(),
             RegionId = regionId,
             CityId = cityId,
+            TimeZoneId = NormalizeTimeZoneId(timeZoneId),
             HubKind = hubKind.Trim(),
             NameAr = cleanAr,
             NameEn = cleanEn,
@@ -82,13 +85,15 @@ public sealed class LogisticsHub
         DateTimeOffset nowUtc,
         string? dataSource = null,
         string? verificationStatus = null,
-        string? verificationNotes = null)
+        string? verificationNotes = null,
+        string? timeZoneId = null)
     {
         var cleanAr = nameAr.Trim();
         var cleanEn = nameEn.Trim();
 
         RegionId = regionId;
         CityId = cityId;
+        TimeZoneId = NormalizeTimeZoneId(timeZoneId);
         HubKind = hubKind.Trim();
         NameAr = cleanAr;
         NameEn = cleanEn;
@@ -108,6 +113,9 @@ public sealed class LogisticsHub
         SortOrder = sortOrder;
         UpdatedAtUtc = nowUtc;
     }
+
+    private static string? NormalizeTimeZoneId(string? timeZoneId)
+        => string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId.Trim();
 
     public void SetVerification(string verificationStatus, string? verificationNotes, DateTimeOffset nowUtc)
     {

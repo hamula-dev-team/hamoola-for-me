@@ -10,6 +10,7 @@ public sealed class City
     public Guid CityId { get; private set; }
     public Guid RegionId { get; private set; }
     public string SettlementKind { get; private set; } = "City";
+    public string? TimeZoneId { get; private set; }
     public string NameAr { get; private set; } = string.Empty;
     public string NameEn { get; private set; } = string.Empty;
     public string NormalizedSearchText { get; private set; } = string.Empty;
@@ -39,7 +40,8 @@ public sealed class City
         string settlementKind = "City",
         string dataSource = "Manual",
         string verificationStatus = "NeedsReview",
-        string? verificationNotes = null)
+        string? verificationNotes = null,
+        string? timeZoneId = null)
     {
         var cleanAr = nameAr.Trim();
         var cleanEn = nameEn.Trim();
@@ -49,6 +51,7 @@ public sealed class City
             CityId = Guid.CreateVersion7(),
             RegionId = regionId,
             SettlementKind = settlementKind.Trim(),
+            TimeZoneId = NormalizeTimeZoneId(timeZoneId),
             NameAr = cleanAr,
             NameEn = cleanEn,
             NormalizedSearchText = SearchTextNormalizer.Normalize(cleanAr, cleanEn),
@@ -78,7 +81,8 @@ public sealed class City
         string? settlementKind = null,
         string? dataSource = null,
         string? verificationStatus = null,
-        string? verificationNotes = null)
+        string? verificationNotes = null,
+        string? timeZoneId = null)
     {
         var cleanAr = nameAr.Trim();
         var cleanEn = nameEn.Trim();
@@ -87,6 +91,7 @@ public sealed class City
         if (!string.IsNullOrWhiteSpace(settlementKind))
         {
             SettlementKind = settlementKind.Trim();
+        TimeZoneId = NormalizeTimeZoneId(timeZoneId);
         }
         NameAr = cleanAr;
         NameEn = cleanEn;
@@ -106,6 +111,9 @@ public sealed class City
         SortOrder = sortOrder;
         UpdatedAtUtc = nowUtc;
     }
+
+    private static string? NormalizeTimeZoneId(string? timeZoneId)
+        => string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId.Trim();
 
     public void SetVerification(string verificationStatus, string? verificationNotes, DateTimeOffset nowUtc)
     {

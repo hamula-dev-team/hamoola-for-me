@@ -14,6 +14,7 @@ internal sealed class LogisticsHubConfiguration : IEntityTypeConfiguration<Logis
         builder.Property(x => x.HubId).HasColumnName("hub_id").ValueGeneratedNever();
         builder.Property(x => x.RegionId).HasColumnName("region_id").IsRequired();
         builder.Property(x => x.CityId).HasColumnName("city_id");
+        builder.Property(x => x.TimeZoneId).HasColumnName("time_zone_id").HasMaxLength(100);
         builder.Property(x => x.HubKind).HasColumnName("hub_kind").IsRequired();
         builder.Property(x => x.NameAr).HasColumnName("name_ar").IsRequired();
         builder.Property(x => x.NameEn).HasColumnName("name_en").IsRequired();
