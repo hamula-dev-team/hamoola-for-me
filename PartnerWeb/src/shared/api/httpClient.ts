@@ -36,7 +36,7 @@ interface ApiEnvelope<T> {
 export interface PartnerActorHeadersContext {
   actorUserId: string;
   partnerAccountId: string;
-  accountType: 'TransportPartner';
+  accountType: 'TransportPartner' | 'TRANSPORT_PARTNER';
   actorRole: 'PartnerDispatcher';
 }
 
@@ -52,7 +52,7 @@ function buildDevHeaders(
     ? {
         'X-Dev-Actor-Id': actor.actorUserId,
         'X-Dev-Account-Id': actor.partnerAccountId,
-        'X-Dev-Account-Type': actor.accountType,
+        'X-Dev-Account-Type': 'TRANSPORT_PARTNER',
         'X-Dev-Actor-Role': actor.actorRole,
       }
     : {};

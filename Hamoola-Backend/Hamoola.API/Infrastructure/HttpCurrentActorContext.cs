@@ -60,7 +60,8 @@ internal sealed class HttpCurrentActorContext(
         get
         {
             var context = httpContextAccessor.HttpContext;
-            var claimVal = context?.User.FindFirstValue("account_id");
+            var claimVal = context?.User.FindFirstValue("account_id")
+                ?? context?.User.FindFirstValue("portal_account_id");
             if (Guid.TryParse(claimVal, out var parsed)) return parsed;
 
             if (hostEnvironment.IsDevelopment() && context is not null)
@@ -84,6 +85,42 @@ internal sealed class HttpCurrentActorContext(
             if (hostEnvironment.IsDevelopment() && context is not null)
             {
                 var header = context.Request.Headers["X-Dev-Account-Type"].FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(header)) return header.Trim();
+            }
+
+            return null;
+        }
+    }
+
+    public string? VerificationStatus
+    {
+        get
+        {
+            var context = httpContextAccessor.HttpContext;
+            var claimVal = context?.User.FindFirstValue("verification_status");
+            if (!string.IsNullOrWhiteSpace(claimVal)) return claimVal.Trim();
+
+            if (hostEnvironment.IsDevelopment() && context is not null)
+            {
+                var header = context.Request.Headers["X-Dev-Verification-Status"].FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(header)) return header.Trim();
+            }
+
+            return null;
+        }
+    }
+
+    public string? TokenPurpose
+    {
+        get
+        {
+            var context = httpContextAccessor.HttpContext;
+            var claimVal = context?.User.FindFirstValue("token_purpose");
+            if (!string.IsNullOrWhiteSpace(claimVal)) return claimVal.Trim();
+
+            if (hostEnvironment.IsDevelopment() && context is not null)
+            {
+                var header = context.Request.Headers["X-Dev-Token-Purpose"].FirstOrDefault();
                 if (!string.IsNullOrWhiteSpace(header)) return header.Trim();
             }
 

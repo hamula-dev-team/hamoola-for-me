@@ -29,12 +29,24 @@ interface ApiEnvelope<T> {
 export interface RequestActorContext {
   actorUserId: string;
   ownerAccountId: string;
-  profileType?: 'Individual' | 'Commercial';
+  profileType?:
+    | 'Individual'
+    | 'Commercial'
+    | 'SHIPPER_INDIVIDUAL'
+    | 'SHIPPER_BUSINESS';
 }
 
 function resolveLanguageHeader(): string {
   const lang = document.documentElement.lang?.toLowerCase();
   return lang === 'en' ? 'en' : 'ar';
+}
+
+function normalizeAccountTypeHeader(
+  profileType: NonNullable<RequestActorContext['profileType']>,
+): 'SHIPPER_INDIVIDUAL' | 'SHIPPER_BUSINESS' {
+  return profileType === 'Individual' || profileType === 'SHIPPER_INDIVIDUAL'
+    ? 'SHIPPER_INDIVIDUAL'
+    : 'SHIPPER_BUSINESS';
 }
 
 function buildDevHeaders(actor?: RequestActorContext): Record<string, string> {
@@ -43,7 +55,13 @@ function buildDevHeaders(actor?: RequestActorContext): Record<string, string> {
         'X-Dev-Actor-Id': actor.actorUserId,
         'X-Dev-Account-Id': actor.ownerAccountId,
         'X-Dev-Actor-Role': 'ShipperOwner',
-        ...(actor.profileType ? { 'X-Dev-Account-Type': actor.profileType } : {}),
+        ...(actor.profileType
+          ? {
+              'X-Dev-Account-Type': normalizeAccountTypeHeader(
+                actor.profileType,
+              ),
+            }
+          : {}),
       }
     : {};
 }

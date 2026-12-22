@@ -11,7 +11,10 @@ public interface ICurrentActorContext
     Guid? AccountId { get; }
     string ActorRole { get; }
     string? AccountType => null;
+    string? VerificationStatus => null;
+    string? TokenPurpose => null;
     bool IsInAnyRole(params string[] allowedRoles);
+    bool IsInRole(params string[] roles) => IsInAnyRole(roles);
 }
 
 public static class HamoolaActorRoles
