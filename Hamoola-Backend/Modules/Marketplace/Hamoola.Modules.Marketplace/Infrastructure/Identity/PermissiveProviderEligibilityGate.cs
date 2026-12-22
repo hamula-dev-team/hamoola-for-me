@@ -7,9 +7,10 @@ namespace Hamoola.Modules.Marketplace.Infrastructure.Identity;
 /// Default pluggable provider eligibility gate registered via <c>TryAddScoped</c>;
 /// superseded automatically once teammate Shehab's Identity/TransportResources module registers its live checker.
 /// </summary>
-internal sealed class PermissiveProviderEligibilityGate : IProviderEligibilityGate
+internal sealed class PermissiveProviderEligibilityGate(
+    INetworkMembershipReader networkMembershipReader) : IProviderEligibilityGate
 {
-    public Task<Result<ProviderBidEligibilityDto>> EnsureCanSubmitBidAsync(
+    public async Task<Result<ProviderBidEligibilityDto>> EnsureCanSubmitBidAsync(
         Guid actorUserId,
         Guid bidderAccountId,
         string bidderType,
@@ -18,6 +19,11 @@ internal sealed class PermissiveProviderEligibilityGate : IProviderEligibilityGa
         string currentDistributionPhase,
         Guid? networkOwnerAccountId,
         CancellationToken ct = default)
-        => Task.FromResult(Result<ProviderBidEligibilityDto>.Success(
-            new ProviderBidEligibilityDto(IsNetworkMemberAtSubmission: currentDistributionPhase == "PrivateNetwork")));
+    {
+        var isNetworkMember = networkOwnerAccountId.HasValue
+            && await networkMembershipReader.IsNetworkMemberAsync(bidderAccountId, networkOwnerAccountId.Value, ct);
+
+        return Result<ProviderBidEligibilityDto>.Success(
+            new ProviderBidEligibilityDto(IsNetworkMemberAtSubmission: isNetworkMember));
+    }
 }

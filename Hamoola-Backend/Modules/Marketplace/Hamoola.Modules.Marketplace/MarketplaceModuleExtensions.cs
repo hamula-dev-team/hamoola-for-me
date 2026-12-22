@@ -40,6 +40,7 @@ public static class MarketplaceModuleExtensions
         services.AddScoped<IMarketplaceDbContext>(sp =>
             sp.GetRequiredService<MarketplaceDbContext>());
         services.TryAddScoped<IAccountDisplayReader, FallbackAccountDisplayReader>();
+        services.TryAddScoped<INetworkMembershipReader, FailClosedNetworkMembershipReader>();
         services.TryAddScoped<IProviderEligibilityGate, PermissiveProviderEligibilityGate>();
         services.AddScoped<ILoadPublishingCoordinator, MarketplacePublishingCoordinator>();
         services.AddScoped<IMarketplaceCycleManagementGateway, MarketplaceCycleManagementGateway>();

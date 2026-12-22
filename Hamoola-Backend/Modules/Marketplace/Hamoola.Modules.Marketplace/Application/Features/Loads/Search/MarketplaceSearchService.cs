@@ -64,6 +64,7 @@ internal sealed class MarketplaceSearchService(
     ICurrentActorContext actor,
     IGeographyReferenceReader geoReader,
     IMarketplaceSearchQuery searchQuery,
+    INetworkMembershipReader networkMembershipReader,
     TimeProvider timeProvider)
 {
     private static readonly string[] IndependentDriverAudiences = ["AllProviders", "IndependentDriversOnly"];
@@ -86,7 +87,7 @@ internal sealed class MarketplaceSearchService(
                 new DomainError("Marketplace.Search.FleetDriverForbidden", ErrorKind.Forbidden));
         }
 
-        var visibilityResult = ResolveVisibility(timeProvider.GetUtcNow());
+        var visibilityResult = await ResolveVisibilityAsync(timeProvider.GetUtcNow(), ct);
         if (!visibilityResult.IsSuccess)
         {
             return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(visibilityResult.Error!);
@@ -169,7 +170,7 @@ internal sealed class MarketplaceSearchService(
                 new DomainError("Marketplace.Search.FleetDriverForbidden", ErrorKind.Forbidden));
         }
 
-        var visibilityResult = ResolveVisibility(timeProvider.GetUtcNow());
+        var visibilityResult = await ResolveVisibilityAsync(timeProvider.GetUtcNow(), ct);
         if (!visibilityResult.IsSuccess)
         {
             return Result<MarketplaceLoadSummaryDto>.Failure(visibilityResult.Error!);
@@ -185,7 +186,9 @@ internal sealed class MarketplaceSearchService(
             : Result<MarketplaceLoadSummaryDto>.Success(load);
     }
 
-    private Result<MarketplaceSearchVisibilityContext> ResolveVisibility(DateTimeOffset nowUtc)
+    private async Task<Result<MarketplaceSearchVisibilityContext>> ResolveVisibilityAsync(
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
     {
         if (actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin, HamoolaActorRoles.FinanceAdmin))
         {
@@ -195,22 +198,28 @@ internal sealed class MarketplaceSearchService(
 
         if (actor.IsInAnyRole(HamoolaActorRoles.IndependentDriver))
         {
+            var providerAccountId = actor.AccountId ?? actor.ActorUserId!.Value;
+            var memberNetworkOwnerIds = await networkMembershipReader.GetMemberNetworkOwnerIdsAsync(providerAccountId, ct);
             return Result<MarketplaceSearchVisibilityContext>.Success(
                 new MarketplaceSearchVisibilityContext(
                     IndependentDriverAudiences,
                     IncludeAllDistributionPhases: false,
                     nowUtc,
-                    actor.AccountId));
+                    actor.AccountId,
+                    memberNetworkOwnerIds));
         }
 
         if (actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher))
         {
+            var providerAccountId = actor.AccountId ?? actor.ActorUserId!.Value;
+            var memberNetworkOwnerIds = await networkMembershipReader.GetMemberNetworkOwnerIdsAsync(providerAccountId, ct);
             return Result<MarketplaceSearchVisibilityContext>.Success(
                 new MarketplaceSearchVisibilityContext(
                     TransportPartnerAudiences,
                     IncludeAllDistributionPhases: false,
                     nowUtc,
-                    actor.AccountId));
+                    actor.AccountId,
+                    memberNetworkOwnerIds));
         }
 
         return Result<MarketplaceSearchVisibilityContext>.Failure(
