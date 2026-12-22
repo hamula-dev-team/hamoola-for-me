@@ -65,3 +65,15 @@
   * الإبقاء على `14-github-mcp-research-governance.md` و`15-session-hygiene-rtl-and-team-sync.md`.
 * **تنبيه تنظيف على `track/shehab`:** ملف `.agent/rules/01-backend-architecture.md` على `track/shehab` يحتوي تكراراً ثلاثياً لنفس النص (`16.5KB` مقابل `5.2KB`) — يُنصح بتنظيفه لتوفير التوكنز.
 * **ملف `GEMINI.md`:** اعتماد النسخة الخفيفة الموحّدة في `track/mustafa` المفهرسة للقواعد `00`–`16` والمهارات وأدلة التصميم دون تكرار نص `00-main-branch-gate.md`.
+
+## 6. حوكمة الإصدارات الموحّدة عبر المشاريع الـ 7 (`Directory.Packages.props` + `Rule 07`)
+* **`Hamoola-Backend` (`global.json` + `Directory.Packages.props` + `xunit.v3`):**
+  * تم إضافة `Hamoola-Backend/global.json` (`SDK 10.0.202` مع `latestFeature` و`Microsoft.Testing.Platform`) وإنشاء `Hamoola-Backend/Directory.Packages.props` لتثبيت إصدارات جميع حزم `.NET 10` للمسارين في ملف مركزي واحد (`Npgsql 10.0.0`, `NetTopologySuite 10.0.0`, `EFCore.NamingConventions 10.0.1`, `Dapper 2.1.100`, `BCrypt.Net-Next 4.0.3`, `JwtBearer 10.0.0`, `Swashbuckle 11.0.1`, `libphonenumber-csharp 9.0.43`, `xunit.v3 4.0.4`, `Microsoft.NET.Test.Sdk 18.13.0`, `xunit.runner.visualstudio 4.0.2`).
+  * تمت ترقية `Hamoola.UnitTests` و`Hamoola.ArchitectureTests` في `track/mustafa` إلى **`xunit.v3` (`4.0.4`)** حتى تتطابق 100% مع اختبارات `track/shehab` بدون أي تعارض عند الدمج.
+  * **إجراء لحظة الدمج في `dev`:** حذف سمة `Version="..."` من وسوم `<PackageReference />` في المشاريع الخمسة القادمة من `track/shehab` (`Identity`, `Staff`, `Profiles`, `Verification`, `IntegrationTests`) لتخضع جميع المشاريع الـ 12 لـ `Directory.Packages.props` دون خطأ `NU1008`.
+* **بوابات الويب الـ 4 (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb`):**
+  * إصدارات النواة متطابقة 100% (`React ^19.3.1`, `React Router ^7.18.7`, `TypeScript ~7.0.2`, `Vite ^8.4.0`, `Tailwind ^4.3.5`, `i18next ^27.2.12`, `oxlint ^1.94.0`).
+  * تمت إزالة `"lucide-react": "^1.90.0"` غير المستخدمة من ملفات `package.json` الأربعة التزاماً بـ `Rule 08` (`AppIcon`).
+* **تطبيقا الموبايل (`ShipperApp`, `DriverApp`):**
+  * اعتماد **`maplibre_gl: 0.28.1`** كمعيار خرائط وحيد وحذف `flutter_map` غير المستخدم من `ShipperApp/pubspec.yaml` عند الدمج.
+  * يوجد محركا SQLite في `ShipperApp` بين المسارين (`sqflite 2.4.2+1` في `core/storage/database/` لمسودات الشحنات مقابل `drift 2.36.0` في `core/database/` للهوية): يُحافظ على عزلهما المؤقت أثناء تجميد الموبايل، ثم يُحسم التوحيد على محرك واحد فقط قبل فك تجميد الموبايل.

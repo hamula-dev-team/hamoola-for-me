@@ -36,7 +36,7 @@ public sealed class BoundaryGovernancePostGisTests : IAsyncLifetime
     private const string PolyV1 = "{\"type\":\"MultiPolygon\",\"coordinates\":[[[[60.0,10.0],[61.0,10.0],[61.0,11.0],[60.0,11.0],[60.0,10.0]]]]}";
     private const string PolyV2Shifted = "{\"type\":\"MultiPolygon\",\"coordinates\":[[[[60.0,10.0],[60.7,10.0],[60.7,11.0],[60.0,11.0],[60.0,10.0]]]]}";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await using var conn = new NpgsqlConnection(ConnStr);
         await conn.OpenAsync();
@@ -77,7 +77,7 @@ public sealed class BoundaryGovernancePostGisTests : IAsyncLifetime
         await cmd.ExecuteNonQueryAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await using var conn = new NpgsqlConnection(ConnStr);
         await conn.OpenAsync();
