@@ -737,6 +737,9 @@ class _RedirectMockAuthRepository implements AuthRepository {
   bool closed = false;
 
   @override
+  Future<void> syncCountries({String languageCode = 'ar'}) async {}
+
+  @override
   void close() {
     closed = true;
   }

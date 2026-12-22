@@ -57,6 +57,11 @@ class _LoginScreenState extends State<LoginScreen> {
     _controller = LoginController();
     _registerLinkRecognizer = TapGestureRecognizer()..onTap = _navigateToRegister;
     unawaited(_hydrateRememberedPhone());
+    unawaited(
+      widget.authRepository.syncCountries(
+        languageCode: widget.localeController.locale.languageCode,
+      ),
+    );
   }
 
   Future<void> _hydrateRememberedPhone() async {
@@ -329,27 +334,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) => _handleSubmit(),
                             textDirection: TextDirection.ltr,
-                            textAlign: TextAlign.start,
+                            textAlign: Directionality.of(context) == TextDirection.rtl
+                                ? TextAlign.right
+                                : TextAlign.left,
                             style: Theme.of(context).textTheme.bodyLarge,
                             decoration: InputDecoration(
                               labelText: l10n.screenLoginPasswordLabel,
                               hintText: l10n.screenLoginPasswordHint,
                               errorText: passwordError,
-                              prefixIcon: const Padding(
-                                padding: EdgeInsetsDirectional.only(
-                                  start: 14,
-                                  end: 10,
-                                ),
-                                child: AppIcon(
-                                  AppIconName.lock,
-                                  size: AppIconSize.md,
-                                  color: ShipperColors.textSecondary,
-                                ),
-                              ),
-                              prefixIconConstraints: const BoxConstraints(
-                                minWidth: 44,
-                                minHeight: 44,
-                              ),
                               suffixIcon: Semantics(
                                 button: true,
                                 label: _controller.obscurePassword

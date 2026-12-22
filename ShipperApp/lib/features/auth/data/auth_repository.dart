@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shipper_app/core/config/app_api_config.dart';
 import 'package:shipper_app/core/network/auth_http_client.dart';
 import 'package:shipper_app/core/utils/command.dart';
+import 'package:shipper_app/features/auth/domain/country_code_option.dart';
 import 'package:shipper_app/l10n/generated/app_localizations.dart';
 
 /// Dynamic OTP and password limits driven by backend system settings (/settings).
@@ -184,6 +185,8 @@ class UserSessionItem {
 
 /// Repository contract for Shipper Identity onboarding, authentication, and password reset.
 abstract interface class AuthRepository {
+  Future<void> syncCountries({String languageCode = 'ar'});
+
   Future<ApiResult<PublicAuthPolicy>> fetchAuthPolicy({
     required String languageCode,
   });
@@ -323,6 +326,33 @@ class HttpAuthRepository implements AuthRepository {
   final http.Client _client;
   final bool _ownsClient;
   final Duration _timeout;
+
+  @override
+  Future<void> syncCountries({String languageCode = 'ar'}) async {
+    try {
+      final response = await _client
+          .get(
+            AppApiConfig.countriesUri(),
+            headers: <String, String>{
+              'Accept-Language': languageCode,
+            },
+          )
+          .timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) return;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return;
+      final data = decoded['data'];
+      if (data is! List) return;
+      final items = data
+          .whereType<Map<String, dynamic>>()
+          .map(CountryCodeOption.fromJson)
+          .where((c) => c.dialCode.isNotEmpty)
+          .toList(growable: false);
+      CountryCodeOption.setSupported(items);
+    } catch (_) {
+      // Keep placeholder/cached list on transient offline errors.
+    }
+  }
 
   @override
   void close() {

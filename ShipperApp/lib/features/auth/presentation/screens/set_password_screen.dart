@@ -373,27 +373,14 @@ class _PasswordField extends StatelessWidget {
       obscureText: obscureText,
       textInputAction: textInputAction,
       textDirection: TextDirection.ltr,
-      textAlign: TextAlign.start,
+      textAlign: Directionality.of(context) == TextDirection.rtl
+          ? TextAlign.right
+          : TextAlign.left,
       style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
         errorText: errorText,
-        prefixIcon: const Padding(
-          padding: EdgeInsetsDirectional.only(
-            start: 14,
-            end: 10,
-          ),
-          child: AppIcon(
-            AppIconName.lock,
-            size: AppIconSize.md,
-            color: ShipperColors.textSecondary,
-          ),
-        ),
-        prefixIconConstraints: const BoxConstraints(
-          minWidth: 44,
-          minHeight: 44,
-        ),
         suffixIcon: Semantics(
           button: true,
           label: obscureText ? showSemanticsLabel : hideSemanticsLabel,

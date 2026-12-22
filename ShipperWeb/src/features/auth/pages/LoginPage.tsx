@@ -84,6 +84,8 @@ export function LoginPage() {
     const phoneErrorKey = validatePhoneNumber(
       phoneNumber,
       selectedCountry.dialCode,
+      selectedCountry.minLength,
+      selectedCountry.maxLength,
     );
     if (phoneErrorKey) {
       showError('phone', phoneErrorKey);
@@ -282,13 +284,9 @@ export function LoginPage() {
                   : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
               ].join(' ')}
             >
-              <AppIcon
-                name="lock"
-                size="sm"
-                className="shrink-0 text-[#64748B] dark:text-[#94A3B8]"
-              />
               <input
                 id="login-password"
+                dir="ltr"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onFocus={clearError}
@@ -297,7 +295,7 @@ export function LoginPage() {
                   setPassword(e.target.value);
                 }}
                 placeholder={t('screens.LoginScreen.passwordPlaceholder')}
-                className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
+                className="hamoola-ltr-input h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
               />
               <button
                 type="button"

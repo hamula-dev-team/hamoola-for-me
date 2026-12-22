@@ -90,13 +90,9 @@ export function PasswordSetupFields({
               : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
           ].join(' ')}
         >
-          <AppIcon
-            name="lock"
-            size="sm"
-            className="shrink-0 text-[#64748B] dark:text-[#94A3B8]"
-          />
           <input
             id="password"
+            dir="ltr"
             type={showPassword ? 'text' : 'password'}
             value={password}
             onFocus={onInteract}
@@ -105,7 +101,7 @@ export function PasswordSetupFields({
               onChangePassword(e.target.value);
             }}
             placeholder={t('screens.RegisterScreen.step3.passwordPlaceholder')}
-            className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
+            className="hamoola-ltr-input h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
           />
           <button
             type="button"
@@ -146,13 +142,9 @@ export function PasswordSetupFields({
               : 'border-[#CBD5E1] focus-within:border-[#0F4C81] focus-within:ring-2 focus-within:ring-[#0F4C81]/15 dark:border-[#334155] dark:focus-within:border-[#60A5FA]',
           ].join(' ')}
         >
-          <AppIcon
-            name="lock"
-            size="sm"
-            className="shrink-0 text-[#64748B] dark:text-[#94A3B8]"
-          />
           <input
             id="confirmPassword"
+            dir="ltr"
             type={showConfirm ? 'text' : 'password'}
             value={confirmPassword}
             onFocus={onInteract}
@@ -163,7 +155,7 @@ export function PasswordSetupFields({
             placeholder={t(
               'screens.RegisterScreen.step3.confirmPasswordPlaceholder',
             )}
-            className="h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
+            className="hamoola-ltr-input h-12 w-full bg-transparent px-2.5 text-[14px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
           />
           <button
             type="button"

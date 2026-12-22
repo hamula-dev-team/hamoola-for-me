@@ -8,12 +8,27 @@ class CountryCodeOption {
     required this.dialCode,
     required this.iconName,
     required this.maxLength,
+    this.minLength = 8,
+    this.countryNameAr,
+    this.countryNameEn,
   });
 
   final String isoCode;
   final String dialCode;
   final AppIconName iconName;
+  final int minLength;
   final int maxLength;
+  final String? countryNameAr;
+  final String? countryNameEn;
+
+  String displayName(String languageCode, AppLocalizations l10n) {
+    final isEn = languageCode.toLowerCase().startsWith('en');
+    final dbName = isEn ? countryNameEn : countryNameAr;
+    if (dbName != null && dbName.trim().isNotEmpty) {
+      return dbName.trim();
+    }
+    return localizedName(l10n);
+  }
 
   String localizedName(AppLocalizations l10n) {
     return switch (isoCode) {
@@ -21,7 +36,7 @@ class CountryCodeOption {
       'SA' => l10n.screenLoginCountrySaudi,
       'AE' => l10n.screenLoginCountryUae,
       'OM' => l10n.screenLoginCountryOman,
-      _ => l10n.screenLoginCountryYemen,
+      _ => isoCode,
     };
   }
 
@@ -29,28 +44,39 @@ class CountryCodeOption {
     isoCode: 'YE',
     dialCode: '+967',
     iconName: AppIconName.flagYemen,
+    minLength: 9,
     maxLength: 9,
+    countryNameAr: 'اليمن',
+    countryNameEn: 'Yemen',
   );
 
-  static const List<CountryCodeOption> supported = [
-    yemen,
-    CountryCodeOption(
-      isoCode: 'SA',
-      dialCode: '+966',
-      iconName: AppIconName.flagSaudi,
-      maxLength: 9,
-    ),
-    CountryCodeOption(
-      isoCode: 'AE',
-      dialCode: '+971',
-      iconName: AppIconName.flagUae,
-      maxLength: 9,
-    ),
-    CountryCodeOption(
-      isoCode: 'OM',
-      dialCode: '+968',
-      iconName: AppIconName.flagOman,
-      maxLength: 8,
-    ),
-  ];
+  static List<CountryCodeOption> _supported = <CountryCodeOption>[yemen];
+
+  static List<CountryCodeOption> get supported => _supported;
+
+  static void setSupported(List<CountryCodeOption> items) {
+    if (items.isNotEmpty) {
+      _supported = List<CountryCodeOption>.unmodifiable(items);
+    }
+  }
+
+  factory CountryCodeOption.fromJson(Map<String, dynamic> json) {
+    final iso = (json['code'] as String? ?? 'YE').trim().toUpperCase();
+    final icon = switch (iso) {
+      'YE' => AppIconName.flagYemen,
+      'SA' => AppIconName.flagSaudi,
+      'AE' => AppIconName.flagUae,
+      'OM' => AppIconName.flagOman,
+      _ => AppIconName.phoneTollFree,
+    };
+    return CountryCodeOption(
+      isoCode: iso,
+      dialCode: (json['dialCode'] as String? ?? '+967').trim(),
+      iconName: icon,
+      minLength: (json['phoneMinLength'] as num?)?.toInt() ?? 8,
+      maxLength: (json['phoneMaxLength'] as num?)?.toInt() ?? 12,
+      countryNameAr: json['countryNameAr'] as String?,
+      countryNameEn: json['countryNameEn'] as String?,
+    );
+  }
 }

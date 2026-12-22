@@ -70,6 +70,9 @@ class _NoopIdentityAuthTransport implements IdentityAuthTransport {
 class _Phase1MockAuthRepository implements AuthRepository {
   _Phase1MockAuthRepository({this.otpLength = 4, this.passwordMinLength = 10});
 
+  @override
+  Future<void> syncCountries({String languageCode = 'ar'}) async {}
+
   final int otpLength;
   final int passwordMinLength;
 

@@ -15,6 +15,7 @@ import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/features/auth/domain/country_code_option.dart';
 import 'package:shipper_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/register_screen.dart';
 import 'package:shipper_app/features/home/presentation/widgets/account_verification_banner.dart';
@@ -26,6 +27,22 @@ import 'package:shipper_app/features/verification/presentation/screens/verify_id
 import 'package:shipper_app/main.dart';
 
 class _FakeAuthRepository implements AuthRepository {
+  @override
+  Future<void> syncCountries({String languageCode = 'ar'}) async {
+    CountryCodeOption.setSupported(const [
+      CountryCodeOption.yemen,
+      CountryCodeOption(
+        isoCode: 'SA',
+        dialCode: '+966',
+        iconName: AppIconName.flagSaudi,
+        minLength: 9,
+        maxLength: 9,
+        countryNameAr: 'السعودية',
+        countryNameEn: 'Saudi Arabia',
+      ),
+    ]);
+  }
+
   String _firstName = 'شهاب';
   String _lastName = 'الحميري';
   String _countryCode = '+967';

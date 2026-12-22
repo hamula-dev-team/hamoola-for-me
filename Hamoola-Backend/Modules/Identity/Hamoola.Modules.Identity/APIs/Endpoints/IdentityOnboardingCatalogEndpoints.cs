@@ -56,8 +56,22 @@ internal static class IdentityOnboardingCatalogEndpoints
             var result = await handler.HandleAsync(includeInactive ?? false, cancellationToken);
             return result.ToHttpResult(IdentityErrors.NationalitiesListSuccess, localizer, sharedLocalizer, httpContext);
         })
+        .AllowAnonymous()
         .WithSummary("Lists supported Arab nationalities.")
         .WithDescription("Returns active Arab nationalities (or all when includeInactive=true) for KYC dropdowns.");
+
+        group.MapGet("/countries", async (
+            GetNationalitiesHandler handler,
+            IStringLocalizer<IdentityResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.GetCountriesAsync(cancellationToken);
+            return result.ToHttpResult(IdentityErrors.NationalitiesListSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .AllowAnonymous()
+        .WithSummary("Lists active countries with international dial codes and mobile length bounds.");
 
         group.MapGet("/nationalities/{code}", async (
             string code,

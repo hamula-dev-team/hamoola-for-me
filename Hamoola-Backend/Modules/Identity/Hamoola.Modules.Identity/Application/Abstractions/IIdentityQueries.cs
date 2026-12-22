@@ -13,5 +13,6 @@ public interface IIdentityQueries
     Task<IReadOnlyList<PortalDto>> GetPortalsAsync(bool includeInactive, CancellationToken cancellationToken);
     Task<ActiveTermsDto?> GetActiveTermsByRoleAsync(UserRole targetRole, CancellationToken cancellationToken);
     Task<IReadOnlyList<NationalityDto>> GetNationalitiesAsync(bool includeInactive, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CountryCatalogDto>> GetCountriesAsync(CancellationToken cancellationToken);
     Task<NationalityDto?> GetNationalityByCodeAsync(string code, CancellationToken cancellationToken);
 }

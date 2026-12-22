@@ -64,6 +64,7 @@ abstract final class AppApiConfig {
         '$baseUrl/api/v1/identity/nationalities'
         '${includeInactive ? '?includeInactive=true' : ''}',
       );
+  static Uri countriesUri() => Uri.parse('$baseUrl/api/v1/identity/countries');
   static Uri verificationPersonalIdMeUri() =>
       Uri.parse('$baseUrl/api/v1/verification/personal-id/me');
   static Uri verificationPersonalIdSubmitUri() =>

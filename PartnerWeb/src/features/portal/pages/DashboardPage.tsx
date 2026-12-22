@@ -1,0 +1,96 @@
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { usePartnerSession } from '../../../shared/session/partnerSession.ts';
+import { PartnerShellLayout } from '../components/PartnerShellLayout.tsx';
+
+function statusLabelKey(status: string | undefined): string {
+  switch (status) {
+    case 'VERIFIED':
+      return 'portal:screens.PartnerShell.statusVerified';
+    case 'UNDER_REVIEW':
+      return 'portal:screens.PartnerShell.statusUnderReview';
+    case 'REJECTED':
+      return 'portal:screens.PartnerShell.statusRejected';
+    default:
+      return 'portal:screens.PartnerShell.statusUnverified';
+  }
+}
+
+export function DashboardPage() {
+  const { t } = useTranslation(['portal', 'common']);
+  const { user } = usePartnerSession();
+
+  return (
+    <PartnerShellLayout>
+      <div className="space-y-6">
+        <header>
+          <h1 className="text-[22px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+            {t('portal:screens.DashboardScreen.title')}
+          </h1>
+          <p className="mt-1 text-[14px] text-[#64748B] dark:text-[#94A3B8]">
+            {t('portal:screens.DashboardScreen.subtitle')}
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xs dark:border-[#293548] dark:bg-[#131C31]">
+            <h2 className="text-[16px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+              {t('portal:screens.DashboardScreen.accountSummaryTitle')}
+            </h2>
+
+            <dl className="mt-4 space-y-3 text-[13px]">
+              <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] pb-2.5 dark:border-[#293548]">
+                <dt className="text-[#64748B] dark:text-[#94A3B8]">
+                  {t('portal:screens.DashboardScreen.accountTypeLabel')}
+                </dt>
+                <dd className="font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                  {t('portal:screens.DashboardScreen.accountTypePartner')}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] pb-2.5 dark:border-[#293548]">
+                <dt className="text-[#64748B] dark:text-[#94A3B8]">
+                  {t('portal:screens.DashboardScreen.phoneLabel')}
+                </dt>
+                <dd dir="ltr" className="font-bold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+                  {user ? `${user.countryCode} ${user.phoneNumber}` : '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-[#64748B] dark:text-[#94A3B8]">
+                  {t('portal:screens.DashboardScreen.verificationLabel')}
+                </dt>
+                <dd className="rounded-full bg-[#EFF6FF] px-3 py-0.5 text-[12px] font-bold text-[#0F4C81] dark:bg-[#172554] dark:text-[#38BDF8]">
+                  {t(statusLabelKey(user?.verificationStatus))}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xs dark:border-[#293548] dark:bg-[#131C31]">
+            <div>
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#0F4C81] dark:bg-[#172554] dark:text-[#38BDF8]">
+                <AppIcon name="shield-check" size="md" />
+              </div>
+              <h2 className="mt-4 text-[16px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+                {t('portal:screens.DashboardScreen.securityCardTitle')}
+              </h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                {t('portal:screens.DashboardScreen.securityCardBody')}
+              </p>
+            </div>
+
+            <div className="mt-5">
+              <Link
+                to="/account/security"
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-[#0F4C81] px-5 text-[13px] font-bold text-white hover:bg-[#0B3B64]"
+              >
+                {t('portal:screens.DashboardScreen.securityCardBtn')}
+              </Link>
+            </div>
+          </section>
+        </div>
+      </div>
+    </PartnerShellLayout>
+  );
+}

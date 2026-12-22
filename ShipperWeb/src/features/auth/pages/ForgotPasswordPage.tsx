@@ -128,7 +128,12 @@ export function ForgotPasswordPage() {
     event.preventDefault();
     if (isSubmitting) return;
 
-    const phoneErr = validatePhoneNumber(phoneNumber, selectedCountry.dialCode);
+    const phoneErr = validatePhoneNumber(
+      phoneNumber,
+      selectedCountry.dialCode,
+      selectedCountry.minLength,
+      selectedCountry.maxLength,
+    );
     if (phoneErr) {
       showError('phone', phoneErr);
       return;

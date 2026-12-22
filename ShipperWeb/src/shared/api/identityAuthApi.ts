@@ -2,6 +2,18 @@ import { requestShipperApi, type ShipperApiResult } from './httpClient.ts';
 
 export const SHIPPER_PORTAL_CODE = 'SHIPPER_WEB' as const;
 
+export interface CountryCatalogItem {
+  code: string;
+  dialCode: string;
+  countryNameAr: string;
+  countryNameEn: string;
+  nationalityNameAr: string;
+  nationalityNameEn: string;
+  phoneMinLength: number;
+  phoneMaxLength: number;
+  displayOrder: number;
+}
+
 export interface ActiveTermsPayload {
   id: string;
   targetRole: string;
@@ -102,6 +114,18 @@ export interface AuthSessionPayload {
   tokenType: string;
   expiresAt: string;
   user: ServerAuthenticatedShipperDto;
+}
+
+export function fetchCountriesCatalogApi(
+  language: string,
+): Promise<ShipperApiResult<CountryCatalogItem[]>> {
+  return requestShipperApi<CountryCatalogItem[]>(
+    '/api/v1/identity/countries',
+    {
+      method: 'GET',
+      language,
+    },
+  );
 }
 
 export function fetchPublicAuthPolicyApi(

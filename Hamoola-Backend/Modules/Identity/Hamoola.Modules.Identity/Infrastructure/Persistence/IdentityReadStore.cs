@@ -96,8 +96,30 @@ internal sealed class IdentityReadStore(
         }
 
         return await query
-            .OrderBy(x => x.Code)
+            .OrderBy(x => x.DisplayOrder)
+            .ThenBy(x => x.Code)
             .Select(x => new NationalityDto(x.Code, x.NameAr, x.NameEn, x.IsActive))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<CountryCatalogDto>> GetCountriesAsync(
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.Set<ArabNationality>()
+            .AsNoTracking()
+            .Where(x => x.IsActive && x.DialCode != null)
+            .OrderBy(x => x.DisplayOrder)
+            .ThenBy(x => x.Code)
+            .Select(x => new CountryCatalogDto(
+                x.Code,
+                x.DialCode!,
+                x.CountryNameAr ?? x.NameAr,
+                x.CountryNameEn ?? x.NameEn,
+                x.NameAr,
+                x.NameEn,
+                x.PhoneMinLength,
+                x.PhoneMaxLength,
+                x.DisplayOrder))
             .ToListAsync(cancellationToken);
     }
 

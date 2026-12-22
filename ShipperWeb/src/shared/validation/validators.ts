@@ -1,43 +1,28 @@
 import type { AppIconName } from '../components/icons/AppIcon.tsx';
 
 export interface CountryOption {
-  isoCode: 'YE' | 'SA' | 'AE' | 'OM';
-  dialCode: '+967' | '+966' | '+971' | '+968';
-  flagIcon: AppIconName;
+  isoCode: string;
+  dialCode: string;
+  countryNameAr: string;
+  countryNameEn: string;
+  flagIcon?: AppIconName;
+  minLength: number;
   maxLength: number;
   placeholder: string;
 }
 
-export const SUPPORTED_COUNTRIES: CountryOption[] = [
-  {
-    isoCode: 'YE',
-    dialCode: '+967',
-    flagIcon: 'flagYe',
-    maxLength: 9,
-    placeholder: '770 000 000',
-  },
-  {
-    isoCode: 'SA',
-    dialCode: '+966',
-    flagIcon: 'flagSa',
-    maxLength: 9,
-    placeholder: '50 000 0000',
-  },
-  {
-    isoCode: 'AE',
-    dialCode: '+971',
-    flagIcon: 'flagAe',
-    maxLength: 9,
-    placeholder: '50 000 0000',
-  },
-  {
-    isoCode: 'OM',
-    dialCode: '+968',
-    flagIcon: 'flagOm',
-    maxLength: 8,
-    placeholder: '9000 0000',
-  },
-];
+export const DEFAULT_COUNTRY_PLACEHOLDER: CountryOption = {
+  isoCode: 'YE',
+  dialCode: '+967',
+  countryNameAr: 'اليمن',
+  countryNameEn: 'Yemen',
+  flagIcon: 'flagYe',
+  minLength: 9,
+  maxLength: 9,
+  placeholder: '770 000 000',
+};
+
+export const SUPPORTED_COUNTRIES: CountryOption[] = [DEFAULT_COUNTRY_PLACEHOLDER];
 
 export const ARAB_NATIONALITY_CODES = [
   'YE',
@@ -94,6 +79,8 @@ export function validateIdentityName(value: string): string | null {
 export function validatePhoneNumber(
   rawPhone: string,
   dialCode: CountryOption['dialCode'],
+  minLength = 8,
+  maxLength = 12,
 ): string | null {
   const digits = normalizePhoneDigits(rawPhone);
   if (!digits) return 'validation.phone.required';
@@ -102,10 +89,12 @@ export function validatePhoneNumber(
       ? null
       : 'validation.phone.invalidYemen';
   }
-  if (dialCode === '+968') {
-    return /^[0-9]{8}$/.test(digits) ? null : 'validation.phone.invalidOman';
+  if (digits.length < minLength || digits.length > maxLength) {
+    return minLength === 8 && maxLength === 8
+      ? 'validation.phone.invalidOman'
+      : 'validation.phone.invalidNineDigits';
   }
-  return /^[0-9]{9}$/.test(digits) ? null : 'validation.phone.invalidNineDigits';
+  return null;
 }
 
 export interface PasswordRulesEvaluation {

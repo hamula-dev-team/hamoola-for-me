@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { CountryFlagIcon } from '../../../shared/components/icons/CountryFlagIcon.tsx';
 import {
   type CountryOption,
   normalizePhoneDigits,
-  SUPPORTED_COUNTRIES,
 } from '../../../shared/validation/validators.ts';
+import { useCountriesCatalog } from '../hooks/useCountriesCatalog.ts';
 
 interface CountryPhoneFieldProps {
   id: string;
@@ -30,7 +31,9 @@ export function CountryPhoneField({
   onFocusPhone,
   inputRef,
 }: CountryPhoneFieldProps) {
-  const { t } = useTranslation('common');
+  const { i18n } = useTranslation('common');
+  const countries = useCountriesCatalog(i18n.language);
+  const isEn = i18n.language.toLowerCase().startsWith('en');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -80,7 +83,7 @@ export function CountryPhoneField({
             }}
             className="flex h-12 cursor-pointer items-center gap-2 px-3 text-[13px] font-bold text-[#0F172A] hover:bg-slate-50 dark:text-[#F1F5F9] dark:hover:bg-[#293548]"
           >
-            <AppIcon name={selectedCountry.flagIcon} customSize={22} />
+            <CountryFlagIcon isoCode={selectedCountry.isoCode} size={22} />
             <span className="tabular-nums">{selectedCountry.dialCode}</span>
             <AppIcon
               name="chevronDown"
@@ -90,8 +93,8 @@ export function CountryPhoneField({
           </button>
 
           {dropdownOpen && (
-            <div className="absolute start-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-[#E2E8F0] bg-white p-1 shadow-lg dark:border-[#334155] dark:bg-[#131C31]">
-              {SUPPORTED_COUNTRIES.map((country) => (
+            <div className="absolute start-0 top-full z-30 mt-1.5 max-h-64 w-56 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-1 shadow-lg dark:border-[#334155] dark:bg-[#131C31]">
+              {countries.map((country) => (
                 <button
                   key={country.isoCode}
                   type="button"
@@ -107,8 +110,10 @@ export function CountryPhoneField({
                   ].join(' ')}
                 >
                   <span className="flex items-center gap-2">
-                    <AppIcon name={country.flagIcon} customSize={20} />
-                    <span>{t(`countries.${country.isoCode}`)}</span>
+                    <CountryFlagIcon isoCode={country.isoCode} size={20} />
+                    <span>
+                      {isEn ? country.countryNameEn : country.countryNameAr}
+                    </span>
                   </span>
                   <span className="text-[12px] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
                     {country.dialCode}
@@ -119,7 +124,7 @@ export function CountryPhoneField({
           )}
         </div>
 
-        {/* Numeric Phone Input (always LTR) */}
+        {/* Numeric Phone Input (LTR digits, reading-direction aligned) */}
         <input
           ref={inputRef}
           id={id}
@@ -130,12 +135,8 @@ export function CountryPhoneField({
           onFocus={onFocusPhone}
           onChange={(e) => handleDigitsChange(e.target.value)}
           placeholder={selectedCountry.placeholder}
-          className="h-12 w-full bg-transparent px-3 text-start text-[14.5px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none tabular-nums dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
+          className="hamoola-ltr-input h-12 w-full bg-transparent px-3 text-[14.5px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none tabular-nums dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
         />
-
-        <span className="pe-3 text-[#94A3B8] dark:text-[#64748B]">
-          <AppIcon name="phone" size="sm" />
-        </span>
       </div>
 
       {errorText && (

@@ -1,0 +1,25 @@
+{
+  "screens": {
+    "PartnerShell": {
+      "navDashboard": "Dashboard",
+      "navSecurity": "Security & Sessions",
+      "customerCodeLabel": "Customer Code",
+      "statusUnverified": "Unverified",
+      "statusUnderReview": "Under Review",
+      "statusVerified": "Verified",
+      "statusRejected": "Rejected"
+    },
+    "DashboardScreen": {
+      "title": "Welcome to Transport Partner Portal",
+      "subtitle": "Your identity account is active. Manage your active devices, sessions, and security settings from the sidebar.",
+      "securityCardTitle": "Security & Sessions",
+      "securityCardBody": "Manage active devices, primary device protection, password, or account deletion.",
+      "securityCardBtn": "Open Security Settings",
+      "accountSummaryTitle": "Partner Account Summary",
+      "accountTypeLabel": "Account Type",
+      "accountTypePartner": "Transport Partner",
+      "phoneLabel": "Mobile Number",
+      "verificationLabel": "Verification Status"
+    }
+  }
+}

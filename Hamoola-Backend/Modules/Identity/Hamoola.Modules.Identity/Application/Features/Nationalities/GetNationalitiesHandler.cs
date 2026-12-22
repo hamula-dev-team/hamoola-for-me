@@ -7,6 +7,18 @@ namespace Hamoola.Modules.Identity.Application.Features.Nationalities;
 /// <summary>Bilingual Arab nationality reference item.</summary>
 public sealed record NationalityDto(string Code, string NameAr, string NameEn, bool IsActive);
 
+/// <summary>Bilingual supported country and mobile dial-code catalog item.</summary>
+public sealed record CountryCatalogDto(
+    string Code,
+    string DialCode,
+    string CountryNameAr,
+    string CountryNameEn,
+    string NationalityNameAr,
+    string NationalityNameEn,
+    int PhoneMinLength,
+    int PhoneMaxLength,
+    int DisplayOrder);
+
 public sealed class GetNationalitiesHandler(IIdentityQueries queries)
 {
     public async Task<Result<IReadOnlyList<NationalityDto>>> HandleAsync(
@@ -14,6 +26,13 @@ public sealed class GetNationalitiesHandler(IIdentityQueries queries)
         CancellationToken cancellationToken)
     {
         var items = await queries.GetNationalitiesAsync(includeInactive, cancellationToken);
+        return Result.Success(items);
+    }
+
+    public async Task<Result<IReadOnlyList<CountryCatalogDto>>> GetCountriesAsync(
+        CancellationToken cancellationToken)
+    {
+        var items = await queries.GetCountriesAsync(cancellationToken);
         return Result.Success(items);
     }
 

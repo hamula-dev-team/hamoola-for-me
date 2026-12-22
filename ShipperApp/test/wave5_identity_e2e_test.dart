@@ -15,6 +15,9 @@ import 'package:shipper_app/features/auth/presentation/screens/sessions_screen.d
 import 'package:shipper_app/main.dart';
 
 class _Wave5AuthFake implements AuthRepository {
+  @override
+  Future<void> syncCountries({String languageCode = 'ar'}) async {}
+
   Failure<IdentityAuthEnvelope>? nextLoginFailure;
   bool changePasswordCalled = false;
   bool revokeSessionCalled = false;

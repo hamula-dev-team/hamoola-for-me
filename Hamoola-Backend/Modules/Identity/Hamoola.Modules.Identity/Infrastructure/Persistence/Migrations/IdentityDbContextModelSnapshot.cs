@@ -100,6 +100,27 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnName("code")
                         .IsFixedLength();
 
+                    b.Property<string>("CountryNameAr")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("country_name_ar");
+
+                    b.Property<string>("CountryNameEn")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("country_name_en");
+
+                    b.Property<string>("DialCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("dial_code");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(100)
+                        .HasColumnName("display_order");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -118,8 +139,25 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name_en");
 
+                    b.Property<int>("PhoneMaxLength")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(12)
+                        .HasColumnName("phone_max_length");
+
+                    b.Property<int>("PhoneMinLength")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(8)
+                        .HasColumnName("phone_min_length");
+
                     b.HasKey("Code")
                         .HasName("pk_nationalities");
+
+                    b.HasIndex("DialCode")
+                        .IsUnique()
+                        .HasDatabaseName("uq_arab_nationalities_dial_code")
+                        .HasFilter("dial_code IS NOT NULL");
 
                     b.HasIndex("NameAr")
                         .IsUnique()
@@ -132,6 +170,10 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                     b.ToTable("nationalities", "identity", t =>
                         {
                             t.HasCheckConstraint("chk_arab_nationalities_code_format", "code ~ '^[A-Z]{2}$'");
+
+                            t.HasCheckConstraint("chk_arab_nationalities_dial_code_format", "dial_code IS NULL OR dial_code ~ '^\\+[0-9]{1,4}$'");
+
+                            t.HasCheckConstraint("chk_arab_nationalities_phone_length", "phone_min_length >= 6 AND phone_max_length >= phone_min_length AND phone_max_length <= 15");
                         });
                 });
 

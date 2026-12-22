@@ -71,6 +71,11 @@ class _RegisterScreenState extends State<RegisterScreen>
     _termsLinkRecognizer = TapGestureRecognizer()..onTap = _openTermsModal;
     _loginLinkRecognizer = TapGestureRecognizer()..onTap = _navigateToLogin;
     unawaited(_prefetchActiveTerms());
+    unawaited(
+      widget.authRepository.syncCountries(
+        languageCode: widget.localeController.locale.languageCode,
+      ),
+    );
   }
 
   Future<ActiveTermsVersion?> _prefetchActiveTerms() async {

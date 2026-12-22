@@ -193,6 +193,8 @@ export function RegisterPage() {
     const phoneErrKey = validatePhoneNumber(
       phoneNumber,
       selectedCountry.dialCode,
+      selectedCountry.minLength,
+      selectedCountry.maxLength,
     );
     if (phoneErrKey) {
       showError('phone', phoneErrKey);

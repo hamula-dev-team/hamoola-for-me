@@ -68,6 +68,17 @@ html.dark {
   select {
     font-family: inherit;
   }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+    -webkit-text-fill-color: currentColor !important;
+    caret-color: currentColor;
+    transition: background-color 999999s ease-in-out 0s;
+  }
 }
 
 @keyframes hamoola-fade-slide-in {
@@ -79,6 +90,14 @@ html.dark {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+[dir='rtl'] .hamoola-ltr-input {
+  text-align: right;
+}
+
+[dir='ltr'] .hamoola-ltr-input {
+  text-align: left;
 }
 
 @keyframes hamoola-pulse-halo {
