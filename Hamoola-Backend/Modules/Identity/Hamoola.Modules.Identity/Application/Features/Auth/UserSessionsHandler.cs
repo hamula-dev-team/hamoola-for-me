@@ -1,0 +1,162 @@
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
+using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Domain;
+
+namespace Hamoola.Modules.Identity.Application.Features.Auth;
+
+public sealed record UserSessionDto(
+    Guid TokenFamilyId,
+    string ClientPlatform,
+    string? DeviceId,
+    string? ClientIp,
+    string? UserAgent,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt,
+    bool IsPrimaryDevice,
+    bool IsCurrentSession);
+
+public sealed record SetPrimaryDeviceCommand(
+    Guid UserId,
+    string CurrentPassword,
+    string? DeviceId);
+
+/// <summary>Manages active device sessions, secondary session revocation, and primary device assignment.</summary>
+public sealed class UserSessionsHandler(
+    IAuthRepository authRepository,
+    IIdentityRefreshTokenRepository refreshTokenRepository,
+    IPasswordHashingService passwordHashingService,
+    TimeProvider timeProvider)
+{
+    public async Task<Result<IReadOnlyList<UserSessionDto>>> ListAsync(
+        Guid userId,
+        string? currentRefreshToken,
+        CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty)
+        {
+            return Result.Failure<IReadOnlyList<UserSessionDto>>(DomainError.Unauthorized(IdentityErrors.AuthMeUnauthorized));
+        }
+
+        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure<IReadOnlyList<UserSessionDto>>(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var sessions = await refreshTokenRepository.ListActiveSessionsAsync(userId, now, cancellationToken);
+        Guid? currentFamilyId = null;
+        if (!string.IsNullOrWhiteSpace(currentRefreshToken))
+        {
+            currentFamilyId = await refreshTokenRepository.ResolveFamilyIdByTokenHashAsync(
+                RefreshTokenCrypto.HashToken(currentRefreshToken),
+                cancellationToken);
+        }
+
+        var items = sessions.Select(s => new UserSessionDto(
+            s.TokenFamilyId,
+            s.ClientPlatform,
+            s.DeviceId,
+            s.ClientIp,
+            s.UserAgent,
+            s.CreatedAt,
+            s.ExpiresAt,
+            !string.IsNullOrWhiteSpace(user.PrimaryDeviceId) &&
+            string.Equals(s.DeviceId, user.PrimaryDeviceId, StringComparison.Ordinal),
+            currentFamilyId.HasValue && s.TokenFamilyId == currentFamilyId.Value))
+            .ToList();
+
+        return Result.Success<IReadOnlyList<UserSessionDto>>(items);
+    }
+
+    public async Task<Result> RevokeSecondaryAsync(
+        Guid userId,
+        Guid tokenFamilyId,
+        CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty || tokenFamilyId == Guid.Empty)
+        {
+            return Result.Failure(DomainError.NotFound(IdentityErrors.AuthSessionNotFound));
+        }
+
+        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
+        }
+
+        var status = await refreshTokenRepository.RevokeSecondarySessionByFamilyAsync(
+            userId,
+            tokenFamilyId,
+            user.PrimaryDeviceId,
+            "USER_SESSION_REVOKED",
+            timeProvider.GetUtcNow(),
+            cancellationToken);
+
+        return status switch
+        {
+            RevokeSecondarySessionStatus.Succeeded => Result.Success(),
+            RevokeSecondarySessionStatus.IsPrimaryProtected => Result.Failure(
+                DomainError.Conflict(IdentityErrors.AuthSessionCannotRevokePrimary)),
+            _ => Result.Failure(DomainError.NotFound(IdentityErrors.AuthSessionNotFound))
+        };
+    }
+
+    public async Task<Result> RevokeAllSecondaryAsync(
+        Guid userId,
+        string? currentRefreshToken,
+        CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty)
+        {
+            return Result.Failure(DomainError.Unauthorized(IdentityErrors.AuthMeUnauthorized));
+        }
+
+        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
+        }
+
+        Guid? currentFamilyId = null;
+        if (!string.IsNullOrWhiteSpace(currentRefreshToken))
+        {
+            currentFamilyId = await refreshTokenRepository.ResolveFamilyIdByTokenHashAsync(
+                RefreshTokenCrypto.HashToken(currentRefreshToken),
+                cancellationToken);
+        }
+
+        await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
+            userId,
+            currentFamilyId,
+            user.PrimaryDeviceId,
+            "USER_SESSION_REVOKED",
+            timeProvider.GetUtcNow(),
+            cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> SetPrimaryDeviceAsync(
+        SetPrimaryDeviceCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (command.UserId == Guid.Empty || string.IsNullOrWhiteSpace(command.CurrentPassword))
+        {
+            return Result.Failure(DomainError.Validation(IdentityErrors.AuthSessionSetPrimaryInvalidInput));
+        }
+
+        if (string.IsNullOrWhiteSpace(command.DeviceId))
+        {
+            return Result.Failure(DomainError.Validation(IdentityErrors.AuthSessionSetPrimaryDeviceMissing));
+        }
+
+        return await authRepository.AssignPrimaryDeviceAsync(
+            command.UserId,
+            command.DeviceId,
+            user => passwordHashingService.VerifyPassword(user, command.CurrentPassword, out _),
+            timeProvider.GetUtcNow(),
+            cancellationToken);
+    }
+}

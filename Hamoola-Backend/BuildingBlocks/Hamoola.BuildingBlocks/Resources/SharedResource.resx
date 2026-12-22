@@ -19,18 +19,42 @@
     <value>Authentication is required to access this resource.</value>
   </data>
   <data name="Common.Concurrency.Conflict" xml:space="preserve">
-    <value>This record was modified by another session. Refresh and try again.</value>
+    <value>The record was modified by another operation. Please refresh and try again.</value>
   </data>
   <data name="Common.Concurrency.InvalidToken" xml:space="preserve">
-    <value>The concurrency token (rowVersion) is invalid.</value>
+    <value>The provided concurrency token is invalid.</value>
+  </data>
+  <data name="Common.Conflict" xml:space="preserve">
+    <value>The request conflicts with the current resource state.</value>
+  </data>
+  <data name="Common.Forbidden" xml:space="preserve">
+    <value>You do not have permission to perform this action.</value>
   </data>
   <data name="Common.NotFound" xml:space="preserve">
     <value>The requested resource was not found.</value>
   </data>
+  <data name="Common.ServiceUnavailable" xml:space="preserve">
+    <value>The service is temporarily unavailable. Please try again shortly.</value>
+  </data>
+  <data name="Common.Success" xml:space="preserve">
+    <value>Operation completed successfully.</value>
+  </data>
+  <data name="Common.TooManyRequests" xml:space="preserve">
+    <value>Too many requests. Please wait before trying again.</value>
+  </data>
+  <data name="Common.Unauthorized" xml:space="preserve">
+    <value>Authentication is required to access this resource.</value>
+  </data>
   <data name="Common.UnexpectedError" xml:space="preserve">
-    <value>An unexpected error occurred while processing your request.</value>
+    <value>An unexpected error occurred. Please try again later.</value>
   </data>
   <data name="Common.ValidationFailed" xml:space="preserve">
-    <value>One or more input fields failed validation.</value>
+    <value>The request failed validation.</value>
+  </data>
+  <data name="Common.Account.AccessDenied" xml:space="preserve">
+    <value>This account is not allowed to perform this operation.</value>
+  </data>
+  <data name="Common.Account.VerificationRequired" xml:space="preserve">
+    <value>Account verification must be completed before performing this operation.</value>
   </data>
 </root>

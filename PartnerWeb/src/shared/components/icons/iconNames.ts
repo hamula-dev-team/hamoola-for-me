@@ -28,7 +28,31 @@ export type AppIconName =
   | 'crosshair'
   | 'pinLocked'
   | 'pinUnlocked'
-  | 'user';
+  | 'user'
+  | 'sm'
+  | 'md'
+  | 'lg'
+  | 'xl'
+  | '2xl'
+  | 'shield-check'
+  | 'shield-alert'
+  | 'key-round'
+  | 'eye'
+  | 'eye-off'
+  | 'phone'
+  | 'building'
+  | 'globe'
+  | 'arrow-back'
+  | 'arrow-forward'
+  | 'check-circle'
+  | 'alert-triangle'
+  | 'x'
+  | 'log-out'
+  | 'laptop'
+  | 'smartphone'
+  | 'layout-dashboard'
+  | 'file-text'
+  | 'wifi-off';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
@@ -40,3 +64,5 @@ export const APP_ICON_SIZES: Record<AppIconSize, number> = {
   xl: 32,
   '2xl': 48,
 };
+
+export const APP_ICON_SIZE_PX = APP_ICON_SIZES;

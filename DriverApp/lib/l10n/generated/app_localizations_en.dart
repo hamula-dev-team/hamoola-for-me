@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -18,13 +19,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenLoginLanguageSwitch => 'عربي / EN';
 
   @override
-  String get screenLoginLanguageSwitchSemantics => 'Switch language between Arabic and English';
+  String get screenLoginLanguageSwitchSemantics =>
+      'Switch language between Arabic and English';
 
   @override
   String get screenLoginHeroTitle => 'Welcome back to Hamoula';
 
   @override
-  String get screenLoginHeroSubtitle => 'Sign in to start your trips and manage transport orders';
+  String get screenLoginHeroSubtitle =>
+      'Sign in to start your trips and manage transport orders';
 
   @override
   String get screenLoginPhoneLabel => 'Mobile Number';
@@ -69,7 +72,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenLoginSubmitBtn => 'Sign In';
 
   @override
-  String get screenLoginValidationReadyMessage => 'Credentials verified. Proceeding to sign in.';
+  String get screenLoginValidationReadyMessage =>
+      'Credentials verified. Proceeding to sign in.';
 
   @override
   String get screenLoginRegisterPrompt => 'Don\'t have an account? ';
@@ -87,7 +91,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenLoginSupportWhatsapp => 'WhatsApp';
 
   @override
-  String get screenLoginSupportLaunchFailed => 'Unable to open the support channel on this device.';
+  String get screenLoginSupportLaunchFailed =>
+      'Unable to open the support channel on this device.';
 
   @override
   String get screenRegisterHeroTitle => 'Welcome to Hamoula';
@@ -96,7 +101,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenRegisterHeroSubtitle => 'Create your driver account now';
 
   @override
-  String get screenRegisterIdentitySectionTitle => 'Enter your name as shown on your ID';
+  String get screenRegisterIdentitySectionTitle =>
+      'Enter your name as shown on your ID';
 
   @override
   String get screenRegisterFirstNameLabel => 'First Name';
@@ -129,13 +135,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenRegisterTermsLink => 'Terms & Conditions';
 
   @override
-  String get screenRegisterTermsToggleSemantics => 'Agree to Terms and Conditions';
+  String get screenRegisterTermsToggleSemantics =>
+      'Agree to Terms and Conditions';
 
   @override
   String get screenRegisterTermsModalTitle => 'Terms & Conditions';
 
   @override
-  String get screenRegisterTermsModalBody => 'By creating a Hamoula Driver account, you confirm that your personal identity details, driving credentials, and mobile number are accurate and belong to you. Transport assignments, trip execution, and carrier settlements are subject to Hamoula verification, road safety standards, and platform policies.';
+  String get screenRegisterTermsModalBody =>
+      'By creating a Hamoula Driver account, you confirm that your personal identity details, driving credentials, and mobile number are accurate and belong to you. Transport assignments, trip execution, and carrier settlements are subject to Hamoula verification, road safety standards, and platform policies.';
 
   @override
   String get screenRegisterTermsModalAcceptBtn => 'Agree & Close';
@@ -147,7 +155,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenRegisterSubmitBtn => 'Create Account';
 
   @override
-  String get screenRegisterValidationReadyMessage => 'All details are valid. Proceeding to create your driver account.';
+  String get screenRegisterValidationReadyMessage =>
+      'All details are valid. Proceeding to create your driver account.';
 
   @override
   String get screenRegisterLoginPrompt => 'Already have an account? ';
@@ -162,7 +171,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenOtpPasswordResetHeading => 'Reset Password';
 
   @override
-  String get screenOtpSubtitle => 'Enter the 6-digit verification code sent to your number';
+  String get screenOtpSubtitle =>
+      'Enter the 6-digit verification code sent to your number';
 
   @override
   String screenOtpResendCountdown(String time) {
@@ -182,7 +192,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenOtpPasswordResetCta => 'Verify & Continue';
 
   @override
-  String get screenOtpIncompleteError => 'Please enter the complete 6-digit verification code';
+  String get screenOtpIncompleteError =>
+      'Please enter the complete 6-digit verification code';
 
   @override
   String screenOtpDigitSemantics(int index) {
@@ -193,7 +204,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenSetPasswordCreateHeading => 'Set Password';
 
   @override
-  String get screenSetPasswordCreateSubtitle => 'Create a strong password to protect your Hamoula account';
+  String get screenSetPasswordCreateSubtitle =>
+      'Create a strong password to protect your Hamoula account';
 
   @override
   String get screenSetPasswordCreateCta => 'Save & Continue';
@@ -202,7 +214,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenSetPasswordResetHeading => 'Set New Password';
 
   @override
-  String get screenSetPasswordResetSubtitle => 'Enter your new account password and confirm it to continue';
+  String get screenSetPasswordResetSubtitle =>
+      'Enter your new account password and confirm it to continue';
 
   @override
   String get screenSetPasswordResetCta => 'Save New Password';
@@ -220,10 +233,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenSetPasswordConfirmHint => 'Re-enter your password';
 
   @override
-  String get screenSetPasswordHelper => '• At least 8 characters (letters and numbers)';
+  String get screenSetPasswordHelper =>
+      '• At least 8 characters (letters and numbers)';
 
   @override
-  String get screenSetPasswordResetSuccess => 'Your new password has been saved. Please sign in.';
+  String get screenSetPasswordResetSuccess =>
+      'Your new password has been saved. Please sign in.';
 
   @override
   String get screenHomePlaceholderTitle => 'Driver Home';
@@ -244,7 +259,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenHomeUnverifiedTitle => 'Your account is not verified yet';
 
   @override
-  String get screenHomeUnverifiedBody => 'Complete your identity and driver\'s license details to receive transport orders and start your trips.';
+  String get screenHomeUnverifiedBody =>
+      'Complete your identity and driver\'s license details to receive transport orders and start your trips.';
 
   @override
   String get screenHomeUnverifiedBtn => 'Verify Your Account Now';
@@ -253,7 +269,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenHomeUnderReviewTitle => 'Verification Request Under Review';
 
   @override
-  String get screenHomeUnderReviewBody => 'Your identity and driver\'s license details are currently under review. We will notify you once activated.';
+  String get screenHomeUnderReviewBody =>
+      'Your identity and driver\'s license details are currently under review. We will notify you once activated.';
 
   @override
   String get screenHomeActionAvailableOrders => 'Available Orders';
@@ -268,16 +285,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenHomeEmptyTitle => 'No trips currently';
 
   @override
-  String get screenHomeEmptySubtitle => 'Your latest trips and their statuses will appear here';
+  String get screenHomeEmptySubtitle =>
+      'Your latest trips and their statuses will appear here';
 
   @override
   String get screenHomeUnverifiedGuardTitle => 'Account Verification Required';
 
   @override
-  String get screenHomeUnverifiedGuardBody => 'Please complete your identity and driver\'s license verification first to browse and accept transport orders.';
+  String get screenHomeUnverifiedGuardBody =>
+      'Please complete your identity and driver\'s license verification first to browse and accept transport orders.';
 
   @override
-  String get screenHomeUnverifiedGuardUnderReviewBody => 'Your verification request is currently under review. You can accept transport orders once approved.';
+  String get screenHomeUnverifiedGuardUnderReviewBody =>
+      'Your verification request is currently under review. You can accept transport orders once approved.';
 
   @override
   String get screenHomeUnverifiedGuardVerifyBtn => 'Verify Now';
@@ -286,7 +306,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenHomeUnverifiedGuardLaterBtn => 'Later';
 
   @override
-  String get screenHomeVerifiedOrdersReady => 'Opening available transport orders.';
+  String get screenHomeVerifiedOrdersReady =>
+      'Opening available transport orders.';
 
   @override
   String get navTabHome => 'Home';
@@ -301,7 +322,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navTabAccount => 'My Account';
 
   @override
-  String get screenTripsEmptySubtitle => 'Your active and completed trips will appear here once started.';
+  String get screenTripsEmptySubtitle =>
+      'Your active and completed trips will appear here once started.';
 
   @override
   String get screenWalletBalanceLabel => 'Available Balance';
@@ -310,7 +332,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenWalletBalanceZero => '0.00 YER';
 
   @override
-  String get screenWalletEmptySubtitle => 'Your trip earnings and financial transactions will appear here.';
+  String get screenWalletEmptySubtitle =>
+      'Your trip earnings and financial transactions will appear here.';
 
   @override
   String get screenAccountLanguageLabel => 'App Language';
@@ -334,7 +357,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenVerifyDriverTitle => 'Driver Verification';
 
   @override
-  String get screenVerifyDriverSubtitle => 'Select your driver type and complete uploading your identity and license details to activate transport orders.';
+  String get screenVerifyDriverSubtitle =>
+      'Select your driver type and complete uploading your identity and license details to activate transport orders.';
 
   @override
   String get screenVerifyDriverBackBtn => 'Back to Home';
@@ -343,7 +367,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenPasswordResetTitle => 'Reset Password';
 
   @override
-  String get screenPasswordResetSubtitle => 'We will send a verification code (OTP) to reset your password.';
+  String get screenPasswordResetSubtitle =>
+      'We will send a verification code (OTP) to reset your password.';
 
   @override
   String screenPasswordResetPhonePreview(String phone) {
@@ -351,7 +376,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get screenPasswordResetNoPhoneHint => 'Enter your registered mobile number to receive an OTP.';
+  String get screenPasswordResetNoPhoneHint =>
+      'Enter your registered mobile number to receive an OTP.';
 
   @override
   String get screenPasswordResetBackToLoginBtn => 'Back to Sign In';
@@ -366,50 +392,97 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorValidationNameTooShort => 'Enter at least 2 characters.';
 
   @override
-  String get errorValidationTermsRequired => 'Please agree to the Terms & Conditions to continue.';
+  String get errorValidationTermsRequired =>
+      'Please agree to the Terms & Conditions to continue.';
 
   @override
-  String get errorValidationYemenPhoneInvalid => 'Enter a valid 9-digit Yemeni number starting with 70, 71, 73, 77, or 78.';
+  String get errorValidationYemenPhoneInvalid =>
+      'Enter a valid 9-digit Yemeni number starting with 70, 71, 73, 77, or 78.';
 
   @override
-  String get errorValidationPhoneInvalid => 'Enter a valid mobile number (8 to 12 digits).';
+  String get errorValidationPhoneInvalid =>
+      'Enter a valid mobile number (8 to 12 digits).';
 
   @override
   String get errorValidationPasswordRequired => 'Please enter your password.';
 
   @override
-  String get errorValidationPasswordTooShort => 'Password must be at least 6 characters.';
+  String get errorValidationPasswordTooShort =>
+      'Password must be at least 6 characters.';
 
   @override
-  String get errorValidationPasswordStrength => 'Password must be at least 8 characters and include letters and numbers.';
+  String get errorValidationPasswordStrength =>
+      'Password must be at least 8 characters and include letters and numbers.';
 
   @override
-  String get errorValidationConfirmPasswordRequired => 'Please confirm your password.';
+  String get errorValidationConfirmPasswordRequired =>
+      'Please confirm your password.';
 
   @override
   String get errorValidationPasswordsDoNotMatch => 'Passwords do not match.';
 
   @override
-  String get errorNetworkOffline => 'No internet connection. Please check your network and try again.';
+  String get errorNetworkOffline =>
+      'No internet connection. Please check your network and try again.';
 
   @override
   String get errorNetworkTimeout => 'The request timed out. Please try again.';
 
   @override
-  String get errorHttpUnauthorized => 'Your session has expired. Please sign in again.';
+  String get errorHttpUnauthorized =>
+      'Your session has expired. Please sign in again.';
 
   @override
-  String get errorHttpForbidden => 'You do not have permission to perform this action.';
+  String get errorHttpForbidden =>
+      'You do not have permission to perform this action.';
 
   @override
   String get errorHttpNotFound => 'The requested resource could not be found.';
 
   @override
-  String get errorHttpConflict => 'A data conflict occurred. Please refresh and try again.';
+  String get errorHttpConflict =>
+      'A data conflict occurred. Please refresh and try again.';
 
   @override
-  String get errorHttpServerError => 'A server error occurred. Please try again shortly.';
+  String get errorHttpServerError =>
+      'A server error occurred. Please try again shortly.';
 
   @override
   String get errorUnknown => 'An unexpected error occurred. Please try again.';
+
+  @override
+  String get bannerConnectivityOfflineTitle => 'No internet connection';
+
+  @override
+  String get bannerConnectivityOfflineSubtitle =>
+      'Your work stays saved. Updates will resume once connected.';
+
+  @override
+  String get bannerConnectivityRestoredMessage =>
+      'Internet connection restored.';
+
+  @override
+  String get reauthSheetTitle => 'Session Expired';
+
+  @override
+  String get reauthSheetSubtitle =>
+      'Enter your password to verify your identity and continue without losing your current work.';
+
+  @override
+  String get reauthSheetPhoneLabel => 'Registered Mobile Number';
+
+  @override
+  String get reauthSheetPasswordLabel => 'Password';
+
+  @override
+  String get reauthSheetPasswordHint => 'Enter your password';
+
+  @override
+  String get reauthSheetVerifyBtn => 'Verify & Continue';
+
+  @override
+  String get reauthSheetSignOutBtn => 'Sign Out';
+
+  @override
+  String get reauthSheetSuccessMessage => 'Session restored successfully.';
 }

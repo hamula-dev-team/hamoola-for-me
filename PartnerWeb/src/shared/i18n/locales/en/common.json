@@ -1,12 +1,88 @@
 {
+  "brand": {
+    "name": "Hamoola",
+    "portalName": "Transport Partner Portal",
+    "subtitle": "Carrier Portal",
+    "pageTitle": "Hamoola — Carrier Portal"
+  },
+  "actions": {
+    "save": "Save",
+    "saved": "Saved successfully",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "back": "Back",
+    "continue": "Continue",
+    "logout": "Sign Out",
+    "toggleTheme": "Toggle theme",
+    "toggleLanguage": "العربية",
+    "open": "Open",
+    "retry": "Retry",
+    "refresh": "Refresh"
+  },
+  "session": {
+    "loading": "Verifying your session...",
+    "offlineBanner": "You are currently offline. Background sync is paused without signing you out.",
+    "reconnected": "Internet connection restored.",
+    "reauthTitle": "Session Expired",
+    "reauthSubtitle": "Enter your password to renew your session without losing your active work.",
+    "reauthPasswordLabel": "Password",
+    "reauthSubmitBtn": "Verify & Continue",
+    "reauthSignOutBtn": "Sign Out"
+  },
+  "validation": {
+    "common": {
+      "required": "This field is required"
+    },
+    "name": {
+      "firstRequired": "Please enter your first name",
+      "secondRequired": "Please enter your second name",
+      "thirdRequired": "Please enter your third name",
+      "lastRequired": "Please enter your last name"
+    },
+    "nationality": {
+      "required": "Please select your nationality"
+    },
+    "phone": {
+      "required": "Please enter your phone number",
+      "invalidFormat": "Invalid phone number format"
+    },
+    "password": {
+      "required": "Please enter your password",
+      "minLength": "Password must be at least {{min}} characters",
+      "mismatch": "Passwords do not match"
+    },
+    "otp": {
+      "required": "Please enter the full verification code"
+    },
+    "terms": {
+      "required": "Please accept the terms and conditions first"
+    }
+  },
+  "errors": {
+    "network": {
+      "offline": "No internet connection. Please check your network.",
+      "timeout": "Request timed out. Please try again."
+    },
+    "http": {
+      "unauthorized": "Your session expired or credentials are invalid.",
+      "forbidden": "You do not have permission for this action.",
+      "notFound": "Requested resource was not found.",
+      "conflict": "Data was modified elsewhere. Please refresh and try again.",
+      "serverError": "A server error occurred. Please try again later."
+    },
+    "unknown": "An unexpected error occurred. Please try again.",
+    "apiUnavailable": "Unable to reach Hamoola right now. Please try again shortly.",
+    "conflict": "This bid or publishing cycle changed from another session. Refresh before retrying.",
+    "forbidden": "Your account is not permitted to perform this action.",
+    "unauthorized": "Please sign in to continue.",
+    "notFound": "Requested record was not found.",
+    "validation": "Please review the highlighted details.",
+    "serverError": "Unexpected server error occurred."
+  },
   "select": {
     "searchPlaceholder": "Search options",
     "noResults": "No matching results"
-  },
-  "brand": {
-    "name": "Hamoola",
-    "subtitle": "Carrier Portal",
-    "pageTitle": "Hamoola — Carrier Portal"
   },
   "language": {
     "toggleLabel": "عربي / EN",
@@ -58,31 +134,17 @@
   "nav": {
     "groups": {
       "marketplace": "Marketplace & Bids",
-      "operations": "Fleet & Account"
+      "operations": "Fleet & Account",
+      "account": "Account & Security"
     },
     "items": {
       "marketplaceLoads": "Marketplace Loads",
       "myBids": "My Bids",
       "fleet": "Fleet & Drivers",
       "outboundLoads": "Client Loads",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "dashboard": "Account Dashboard",
+      "accountSecurity": "Security & Sessions"
     }
-  },
-  "actions": {
-    "open": "Open",
-    "cancel": "Cancel",
-    "confirm": "Confirm",
-    "close": "Close",
-    "retry": "Retry",
-    "refresh": "Refresh"
-  },
-  "errors": {
-    "apiUnavailable": "Unable to reach Hamoola right now. Please try again shortly.",
-    "conflict": "This bid or publishing cycle changed from another session. Refresh before retrying.",
-    "forbidden": "Your account is not permitted to perform this action.",
-    "unauthorized": "Please sign in to continue.",
-    "notFound": "Requested record was not found.",
-    "validation": "Please review the highlighted details.",
-    "serverError": "Unexpected server error occurred."
   }
 }

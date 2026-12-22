@@ -10,10 +10,12 @@ enum SetPasswordField {
 
 /// State controller for [SetPasswordScreen] enforcing Rule 09 sequential validation.
 class SetPasswordController extends ChangeNotifier {
-  SetPasswordController() {
+  SetPasswordController({this.minLength = 8}) {
     passwordFocusNode.addListener(_onPasswordFocus);
     confirmPasswordFocusNode.addListener(_onConfirmPasswordFocus);
   }
+
+  int minLength;
 
   final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController =
@@ -71,7 +73,10 @@ class SetPasswordController extends ChangeNotifier {
     final checks = <(SetPasswordField, ValidationErrorKey?)>[
       (
         SetPasswordField.password,
-        FormValidators.validateStrongPassword(passwordController.text),
+        FormValidators.validateStrongPassword(
+          passwordController.text,
+          minLength: minLength,
+        ),
       ),
       (
         SetPasswordField.confirmPassword,

@@ -1,0 +1,498 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Identity.Auth.Login.AccountBanned" xml:space="preserve">
+    <value>This user account has been locked or banned. Please contact support.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountLocked" xml:space="preserve">
+    <value>Sign-in is temporarily locked after repeated failed attempts. Please try again in {0} minutes.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountSuspended" xml:space="preserve">
+    <value>This portal account is currently suspended or revoked. Please contact support.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidCredentials" xml:space="preserve">
+    <value>Invalid mobile number or password.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid portal code, mobile number, and password.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidPhone" xml:space="preserve">
+    <value>The mobile phone number format is invalid for the selected country code.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidPortal" xml:space="preserve">
+    <value>The specified portal is inactive or does not support sign-in.</value>
+  </data>
+  <data name="Identity.Auth.Login.RegistrationIncomplete" xml:space="preserve">
+    <value>Account activation or password setup is incomplete. Please complete registration first.</value>
+  </data>
+  <data name="Identity.Auth.Login.Success" xml:space="preserve">
+    <value>Signed in successfully.</value>
+  </data>
+  <data name="Identity.Auth.Login.WrongPortal" xml:space="preserve">
+    <value>This account belongs to a different portal. Please sign in through the matching portal.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountBanned" xml:space="preserve">
+    <value>This user account has been locked or banned.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountNotFound" xml:space="preserve">
+    <value>The account linked to this access token could not be found.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountSuspended" xml:space="preserve">
+    <value>This portal account is currently suspended or revoked.</value>
+  </data>
+  <data name="Identity.Auth.Me.Success" xml:space="preserve">
+    <value>Current account profile loaded successfully.</value>
+  </data>
+  <data name="Identity.Auth.Me.Unauthorized" xml:space="preserve">
+    <value>Access token is missing, invalid, or expired. Please sign in again.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.Success" xml:space="preserve">
+    <value>Session refreshed successfully.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.InvalidToken" xml:space="preserve">
+    <value>Your session has expired or been revoked. Please sign in again.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountInactive" xml:space="preserve">
+    <value>This account is no longer active or authorized to refresh sessions.</value>
+  </data>
+  <data name="Identity.Auth.Logout.Success" xml:space="preserve">
+    <value>Signed out successfully.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.AlreadySet" xml:space="preserve">
+    <value>A password has already been set for this account. Please sign in directly.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid setup token, password, and password confirmation.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.InvalidToken" xml:space="preserve">
+    <value>The password setup token is invalid or expired. Please verify your mobile number again.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.PasswordMismatch" xml:space="preserve">
+    <value>Password and confirmation password do not match.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.Success" xml:space="preserve">
+    <value>Password set and account activated successfully.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.TokenAlreadyUsed" xml:space="preserve">
+    <value>This password setup token has already been used. Please sign in directly.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.WeakPassword" xml:space="preserve">
+    <value>Password must be at least {0} characters long and include uppercase, lowercase, and numeric characters.</value>
+  </data>
+  <data name="Identity.Otp.Resend.AlreadyCompleted" xml:space="preserve">
+    <value>This account has already completed registration; please sign in directly.</value>
+  </data>
+  <data name="Identity.Otp.Resend.CooldownActive" xml:space="preserve">
+    <value>Please wait {0} seconds before requesting a new verification code.</value>
+  </data>
+  <data name="Identity.Otp.Resend.DeliveryFailed" xml:space="preserve">
+    <value>Unable to dispatch the verification SMS right now. Please try again shortly.</value>
+  </data>
+  <data name="Identity.Otp.Resend.InvalidInput" xml:space="preserve">
+    <value>OTP resend request parameters are missing or invalid.</value>
+  </data>
+  <data name="Identity.Otp.Resend.InvalidPhone" xml:space="preserve">
+    <value>The mobile phone number format is invalid for the selected country code.</value>
+  </data>
+  <data name="Identity.Otp.Resend.InvalidPortal" xml:space="preserve">
+    <value>The specified portal is inactive or does not support phone verification.</value>
+  </data>
+  <data name="Identity.Otp.Resend.RateLimitExceeded" xml:space="preserve">
+    <value>Hourly SMS limit reached ({0} requests per hour). Please try again later.</value>
+  </data>
+  <data name="Identity.Otp.Resend.Success" xml:space="preserve">
+    <value>Verification code resent successfully.</value>
+  </data>
+  <data name="Identity.Otp.Resend.UserNotFound" xml:space="preserve">
+    <value>No matching account was found for the provided mobile number and portal.</value>
+  </data>
+  <data name="Identity.Otp.Verify.ChallengeNotFound" xml:space="preserve">
+    <value>No active verification challenge was found for this number. Please request a new code.</value>
+  </data>
+  <data name="Identity.Otp.Verify.Expired" xml:space="preserve">
+    <value>The verification code has expired. Please request a new code.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidCode" xml:space="preserve">
+    <value>Incorrect verification code. Remaining attempts: {0}.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidInput" xml:space="preserve">
+    <value>The entered verification code is incomplete or has an invalid format.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidPhone" xml:space="preserve">
+    <value>The mobile phone number format is invalid for the selected country code.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidPortal" xml:space="preserve">
+    <value>The specified portal is inactive or does not support phone verification.</value>
+  </data>
+  <data name="Identity.Otp.Verify.MaxAttemptsExceeded" xml:space="preserve">
+    <value>Maximum incorrect verification attempts exceeded. Please request a new code.</value>
+  </data>
+  <data name="Identity.Otp.Verify.Success" xml:space="preserve">
+    <value>Mobile number verified successfully. You may now set your password.</value>
+  </data>
+  <data name="Identity.Portals.List.Success" xml:space="preserve">
+    <value>Available portals loaded successfully.</value>
+  </data>
+  <data name="Identity.Registration.Start.AlreadyRegistered" xml:space="preserve">
+    <value>This mobile number is already registered; please sign in with your mobile number and password.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid portal code and terms version.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidNames" xml:space="preserve">
+    <value>All four full-name parts are required and each must be at least 2 characters.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidPhone" xml:space="preserve">
+    <value>The mobile phone number format is invalid for the selected country code.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidPortal" xml:space="preserve">
+    <value>The specified portal is inactive or does not support phone onboarding.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidTerms" xml:space="preserve">
+    <value>The selected terms version is invalid or does not match the portal role.</value>
+  </data>
+  <data name="Identity.Registration.Start.PendingRegistrationActive" xml:space="preserve">
+    <value>An active verification code is pending for this number; please wait until it expires before switching roles.</value>
+  </data>
+  <data name="Identity.Registration.Start.PhoneBelongsToDifferentRole" xml:space="preserve">
+    <value>This mobile number is already registered under a different role.</value>
+  </data>
+  <data name="Identity.Registration.Start.Success" xml:space="preserve">
+    <value>Registration details saved and verification code sent successfully.</value>
+  </data>
+  <data name="Identity.Terms.GetActive.InvalidRole" xml:space="preserve">
+    <value>The requested target role is invalid (allowed: SHIPPER, DRIVER, PARTNER).</value>
+  </data>
+  <data name="Identity.Terms.GetActive.NotFound" xml:space="preserve">
+    <value>No active terms and conditions version was found for this role.</value>
+  </data>
+  <data name="Identity.Terms.GetActive.Success" xml:space="preserve">
+    <value>Active terms and conditions loaded successfully.</value>
+  </data>
+  <data name="Identity.Nationalities.List.Success" xml:space="preserve">
+    <value>Approved nationalities loaded successfully.</value>
+  </data>
+  <data name="Identity.Nationalities.GetByCode.Success" xml:space="preserve">
+    <value>Nationality loaded successfully.</value>
+  </data>
+  <data name="Identity.Nationalities.GetByCode.NotFound" xml:space="preserve">
+    <value>The requested nationality code was not found.</value>
+  </data>
+  <data name="Identity.Auth.Policy.Success" xml:space="preserve">
+    <value>Authentication policy loaded successfully.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.Success" xml:space="preserve">
+    <value>Verification code sent to your mobile number for password reset.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.InvalidInput" xml:space="preserve">
+    <value>Please select a valid portal and enter your mobile number.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.InvalidPortal" xml:space="preserve">
+    <value>The selected portal is inactive or does not support password recovery.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.InvalidPhone" xml:space="preserve">
+    <value>Invalid mobile number format for the selected country.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.UserNotFound" xml:space="preserve">
+    <value>No active registered account was found for this mobile number.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountInactive" xml:space="preserve">
+    <value>Your account is currently suspended or disabled; contact support for assistance.</value>
+  </data>
+  <data name="Identity.PasswordReset.VerifyOtp.Success" xml:space="preserve">
+    <value>Verification code confirmed; you can now set a new password.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.Success" xml:space="preserve">
+    <value>Your password has been updated and all previous sessions have been signed out.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.InvalidInput" xml:space="preserve">
+    <value>Reset token, new password, and confirmation are all required.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.PasswordMismatch" xml:space="preserve">
+    <value>New password and confirmation password do not match.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.WeakPassword" xml:space="preserve">
+    <value>Password must be at least {0} characters long and include uppercase, lowercase letters, and a digit.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.InvalidToken" xml:space="preserve">
+    <value>The password reset token is invalid or expired.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.TokenAlreadyUsed" xml:space="preserve">
+    <value>This password reset link or token has already been used.</value>
+  </data>
+  <data name="Identity.Otp.DefaultSmsBrand" xml:space="preserve">
+    <value>Hamoola</value>
+  </data>
+  <data name="Identity.Otp.DefaultSmsTemplate" xml:space="preserve">
+    <value>{brand} verification code: {code} (valid {minutes}m)</value>
+  </data>
+  <data name="Identity.Registration.Start.AccountBanned" xml:space="preserve">
+    <value>This account is currently unavailable. Please contact support for assistance.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountPendingDeletion" xml:space="preserve">
+    <value>Your account deletion request is pending administrative review.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountDeleted" xml:space="preserve">
+    <value>This account is no longer active. You may create a new account.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountRevoked" xml:space="preserve">
+    <value>Access to this portal is no longer available. Please contact support.</value>
+  </data>
+  <data name="Identity.Auth.Login.DeviceOtpRequired" xml:space="preserve">
+    <value>A verification code has been sent to confirm this new device.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountLocked" xml:space="preserve">
+    <value>This account is temporarily unavailable. Please try again later.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountPendingDeletion" xml:space="preserve">
+    <value>Your account deletion request is pending administrative review.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountDeleted" xml:space="preserve">
+    <value>This account is no longer active.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountRevoked" xml:space="preserve">
+    <value>Access to this portal is no longer available.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountLocked" xml:space="preserve">
+    <value>Your session cannot be renewed because the account is temporarily locked.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountBanned" xml:space="preserve">
+    <value>Your session cannot be renewed because the account is unavailable.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountPendingDeletion" xml:space="preserve">
+    <value>Your account deletion request is pending administrative review.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountDeleted" xml:space="preserve">
+    <value>This account is no longer active.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountSuspended" xml:space="preserve">
+    <value>Access to this portal is currently suspended.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountRevoked" xml:space="preserve">
+    <value>Access to this portal is no longer available.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountLocked" xml:space="preserve">
+    <value>Password reset is unavailable while the account is administratively locked.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountBanned" xml:space="preserve">
+    <value>This account is unavailable. Please contact support for assistance.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountPendingDeletion" xml:space="preserve">
+    <value>Password reset is unavailable while an account deletion request is pending.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountDeleted" xml:space="preserve">
+    <value>This account is no longer active. You may create a new account.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountSuspended" xml:space="preserve">
+    <value>Password reset is unavailable while portal access is suspended.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountRevoked" xml:space="preserve">
+    <value>Access to this portal is no longer available.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.Success" xml:space="preserve">
+    <value>Your password has been updated and other sessions have been signed out.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.InvalidInput" xml:space="preserve">
+    <value>Current password, new password, and confirmation are all required.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.InvalidCurrentPassword" xml:space="preserve">
+    <value>The current password is incorrect.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.PasswordMismatch" xml:space="preserve">
+    <value>New password and confirmation password do not match.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.WeakPassword" xml:space="preserve">
+    <value>Password must be at least {0} characters long and include uppercase, lowercase letters, and a digit.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.List.Success" xml:space="preserve">
+    <value>Active sessions loaded successfully.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.Revoke.Success" xml:space="preserve">
+    <value>Session terminated successfully.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.RevokeOthers.Success" xml:space="preserve">
+    <value>All secondary sessions have been terminated.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.NotFound" xml:space="preserve">
+    <value>The requested active session was not found.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.CannotRevokePrimary" xml:space="preserve">
+    <value>The primary device session cannot be terminated from the sessions list.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.Success" xml:space="preserve">
+    <value>This device is now assigned as your primary device.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.InvalidInput" xml:space="preserve">
+    <value>Current password is required to assign a new primary device.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.InvalidCurrentPassword" xml:space="preserve">
+    <value>The current password is incorrect.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.DeviceMissing" xml:space="preserve">
+    <value>Device identifier is required to assign the primary device.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.Success" xml:space="preserve">
+    <value>Your account deletion request has been submitted for administrative review.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.InvalidInput" xml:space="preserve">
+    <value>Current password is required to confirm account deletion.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.InvalidCurrentPassword" xml:space="preserve">
+    <value>The current password is incorrect.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.AlreadyPending" xml:space="preserve">
+    <value>An account deletion request is already pending review.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Cancel.Success" xml:space="preserve">
+    <value>Your account deletion request has been cancelled and your account is active again.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Cancel.NotPending" xml:space="preserve">
+    <value>There is no pending account deletion request to cancel.</value>
+  </data>
+  <data name="Identity.Admin.Users.List.Success" xml:space="preserve">
+    <value>Identity users directory loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Users.Detail.Success" xml:space="preserve">
+    <value>User identity profile loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Users.NotFound" xml:space="preserve">
+    <value>The requested identity user was not found.</value>
+  </data>
+  <data name="Identity.Admin.Users.ReasonRequired" xml:space="preserve">
+    <value>An audit reason is required for this administrative action.</value>
+  </data>
+  <data name="Identity.Admin.Users.Lock.Success" xml:space="preserve">
+    <value>User account has been locked and active sessions revoked.</value>
+  </data>
+  <data name="Identity.Admin.Users.Unlock.Success" xml:space="preserve">
+    <value>User account lock has been lifted.</value>
+  </data>
+  <data name="Identity.Admin.Users.ResetLockout.Success" xml:space="preserve">
+    <value>Failed login lockout has been reset.</value>
+  </data>
+  <data name="Identity.Admin.Users.ResetLockout.InvalidState" xml:space="preserve">
+    <value>Login lockout reset is only allowed when global status is ACTIVE.</value>
+  </data>
+  <data name="Identity.Admin.Users.Ban.Success" xml:space="preserve">
+    <value>User account has been permanently banned.</value>
+  </data>
+  <data name="Identity.Admin.Users.Unban.Success" xml:space="preserve">
+    <value>User account ban has been lifted.</value>
+  </data>
+  <data name="Identity.Admin.Users.ChangePhone.Success" xml:space="preserve">
+    <value>User phone number updated and active sessions revoked.</value>
+  </data>
+  <data name="Identity.Admin.Users.ChangePhone.Conflict" xml:space="preserve">
+    <value>The new phone number is already registered to another active user.</value>
+  </data>
+  <data name="Identity.Admin.Users.ChangePhone.BlockedState" xml:space="preserve">
+    <value>Phone number cannot be changed for banned or deleted accounts.</value>
+  </data>
+  <data name="Identity.Admin.Users.Language.Success" xml:space="preserve">
+    <value>User preferred language updated successfully.</value>
+  </data>
+  <data name="Identity.Admin.Users.Language.Invalid" xml:space="preserve">
+    <value>Preferred language must be either 'ar' or 'en'.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.NotFound" xml:space="preserve">
+    <value>The requested portal account was not found.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Suspend.Success" xml:space="preserve">
+    <value>Portal account access suspended and portal sessions revoked.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Unsuspend.Success" xml:space="preserve">
+    <value>Portal account suspension lifted.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Revoke.Success" xml:space="preserve">
+    <value>Portal account access revoked.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Restore.Success" xml:space="preserve">
+    <value>Portal account access restored.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Restore.BlockedDeleted" xml:space="preserve">
+    <value>Portal access cannot be restored for a permanently deleted user.</value>
+  </data>
+  <data name="Identity.Admin.Sessions.List.Success" xml:space="preserve">
+    <value>User sessions loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Sessions.Revoke.Success" xml:space="preserve">
+    <value>User session revoked successfully.</value>
+  </data>
+  <data name="Identity.Admin.Sessions.RevokeAll.Success" xml:space="preserve">
+    <value>All active user sessions have been revoked.</value>
+  </data>
+  <data name="Identity.Admin.Otp.Logs.Success" xml:space="preserve">
+    <value>OTP diagnostics loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Otp.ResetRateLimit.Success" xml:space="preserve">
+    <value>Hourly OTP rate limit has been reset for this user.</value>
+  </data>
+  <data name="Identity.Admin.TermsAcceptances.List.Success" xml:space="preserve">
+    <value>Terms acceptance history loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.List.Success" xml:space="preserve">
+    <value>Account deletion requests loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.NotFound" xml:space="preserve">
+    <value>The requested account deletion record was not found.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.AlreadyReviewed" xml:space="preserve">
+    <value>This account deletion request has already been reviewed.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.Reject.Success" xml:space="preserve">
+    <value>Account deletion request rejected and user restored to active status.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.Approve.Success" xml:space="preserve">
+    <value>Account deletion approved, user anonymized, and sessions revoked.</value>
+  </data>
+  <data name="Identity.Admin.Portals.List.Success" xml:space="preserve">
+    <value>Transactional portals loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Portals.NotFound" xml:space="preserve">
+    <value>The requested portal was not found.</value>
+  </data>
+  <data name="Identity.Admin.Portals.CannotDisableAdmin" xml:space="preserve">
+    <value>The ADMIN_WEB portal cannot be disabled.</value>
+  </data>
+  <data name="Identity.Admin.Portals.Toggle.Success" xml:space="preserve">
+    <value>Portal availability updated successfully.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.List.Success" xml:space="preserve">
+    <value>Supported nationalities loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.NotFound" xml:space="preserve">
+    <value>The requested nationality was not found.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Conflict" xml:space="preserve">
+    <value>A nationality with this code already exists.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Create.Success" xml:space="preserve">
+    <value>Nationality created successfully.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Update.Success" xml:space="preserve">
+    <value>Nationality updated successfully.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Toggle.Success" xml:space="preserve">
+    <value>Nationality availability updated successfully.</value>
+  </data>
+  <data name="Identity.Admin.Terms.List.Success" xml:space="preserve">
+    <value>Terms and conditions versions loaded successfully.</value>
+  </data>
+  <data name="Identity.Admin.Terms.Publish.Success" xml:space="preserve">
+    <value>New terms version published and activated successfully.</value>
+  </data>
+  <data name="Identity.Admin.Terms.Conflict" xml:space="preserve">
+    <value>A terms version with this code already exists for the target role.</value>
+  </data>
+</root>

@@ -55,11 +55,16 @@ class HomeTabView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final shipperName = sessionController.shipperName?.trim().isNotEmpty == true
-        ? sessionController.shipperName!.trim()
-        : l10n.screenHomeDefaultShipperName;
 
-    return LayoutBuilder(
+    return ListenableBuilder(
+      listenable: sessionController,
+      builder: (context, _) {
+        final resolvedDisplayName = sessionController.displayFirstAndLastName;
+        final shipperName = resolvedDisplayName.isNotEmpty
+            ? resolvedDisplayName
+            : l10n.screenHomeDefaultShipperName;
+
+        return LayoutBuilder(
       builder: (context, constraints) {
         final horizontalPadding = constraints.maxWidth < 360 ? 16.0 : 20.0;
 
@@ -249,6 +254,8 @@ class HomeTabView extends StatelessWidget {
             ),
           ),
         );
+      },
+    );
       },
     );
   }

@@ -30,7 +30,7 @@ This rule applies workspace-wide (`always_on`) across all **Hamoola (`hamoola-fo
   * i18n, GIS & PWA: `i18next` `^27.2.12`, `react-i18next` `^18.0.3`, `maplibre-gl` `^6.22.0`, `workbox-window` `^7.4.1`, `vite-plugin-pwa` `^2.0.0`.
   * Linting & Testing: `oxlint` `^1.94.0`, `vitest` `^4.1.12`, `@testing-library/react` `^16.3.3`, `@testing-library/jest-dom` `^6.9.1`, `jsdom` `^29.1.1`, `@playwright/test` `^1.66.1`, `@types/node` `^26.6.6`, `@types/react` `^19.3.0`, `@types/react-dom` `^19.3.0`.
 * **Mobile Apps (`ShipperApp`, `DriverApp`):**
-  * Core & Network: `go_router` `^14.8.1`, `flutter_svg` `^2.0.17`, `intl` `^0.20.2`, `http` `^1.2.2`, `url_launcher` `^6.3.2`, `firebase_core` `^4.15.0`, `shared_preferences` `^2.5.5`, `flutter_secure_storage` `11.1.1`, `connectivity_plus` `7.3.2`, `flutter_lints` `^6.0.0`.
+  * Core & Network: `go_router` `^14.8.1`, `flutter_svg` `^2.0.17`, `intl` `^0.20.2`, `http` `^1.2.2`, `url_launcher` `^6.3.2`, `firebase_core` `^4.15.0`, `shared_preferences` `^2.5.5`, `flutter_secure_storage` `11.1.1`, `connectivity_plus` `7.3.1` (`7.3.2` in `DriverApp` where `geolocator` is not installed; `7.3.1` required alongside `geolocator` `14.2.0` due to Linux `dbus` transitive constraint), `flutter_lints` `^6.0.0`.
   * Maps & Location: `maplibre_gl` `0.28.1`, `geolocator` `14.2.0` (`flutter_map` is legacy-only in `DriverApp` until migrated to `maplibre_gl`; never add `flutter_map`).
   * Local SQLite & Media: `sqflite` `2.4.2+1` (`sqflite_common_ffi` `2.4.0+3`) and `drift` `2.36.0` (`drift_flutter` `0.3.1`, `build_runner` `^2.17.2`) — keep isolated while mobile is frozen and converge onto a single SQLite engine before unfreezing mobile work; media: `image_picker` `1.2.1`, `flutter_image_compress` `2.4.0`.
 

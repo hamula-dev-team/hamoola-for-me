@@ -13,7 +13,9 @@ class VerifyDriverPlaceholderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
+    return PopScope(
+      canPop: true,
+      child: Scaffold(
       backgroundColor: DriverColors.background,
       body: SafeArea(
         child: Center(
@@ -72,6 +74,7 @@ class VerifyDriverPlaceholderScreen extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

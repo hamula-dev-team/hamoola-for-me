@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <UserSecretsId>6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\Modules\Staff\Hamoola.Modules.Staff\Hamoola.Modules.Staff.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\Hamoola.Modules.Identity\Hamoola.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\Modules\Profiles\Hamoola.Modules.Profiles\Hamoola.Modules.Profiles.csproj" />
+    <ProjectReference Include="..\..\Modules\Verification\Hamoola.Modules.Verification\Hamoola.Modules.Verification.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+</Project>

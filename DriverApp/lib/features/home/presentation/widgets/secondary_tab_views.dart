@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -208,7 +210,7 @@ class AccountTabView extends StatelessWidget {
           const SizedBox(height: 20),
           OutlinedButton(
             onPressed: () {
-              sessionController.resetSession();
+              unawaited(sessionController.signOut());
               context.go('/login');
             },
             style: OutlinedButton.styleFrom(

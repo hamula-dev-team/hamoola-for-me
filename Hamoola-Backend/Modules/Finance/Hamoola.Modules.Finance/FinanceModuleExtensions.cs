@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.Modules.Finance.APIs;
@@ -23,8 +24,8 @@ public static class FinanceModuleExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? configuration["Database:ConnectionString"];
+        var connectionString = DatabaseConnectionResolver.Resolve(configuration)
+            ?? throw new InvalidOperationException("Database:ConnectionString (or ConnectionStrings:DefaultConnection) must be configured.");
 
         services.AddDbContext<FinanceDbContext>(options =>
         {

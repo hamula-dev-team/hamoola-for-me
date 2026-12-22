@@ -327,7 +327,7 @@
   "@screenHomeGreetingPrefix": {
     "description": "Greeting prefix shown before the shipper name in HomeScreen top bar."
   },
-  "screenHomeDefaultShipperName": "Ahmed Mohammed",
+  "screenHomeDefaultShipperName": "Shipper Partner",
   "@screenHomeDefaultShipperName": {
     "description": "Default shipper name displayed in HomeScreen greeting when none is set."
   },
@@ -1911,5 +1911,574 @@
   "screenCreateShipmentLocateFallbackToast": "Default city applied because device GPS permission is unavailable",
   "@screenCreateShipmentLocateFallbackToast": {
     "description": "Toast shown when GPS permission is denied or unavailable on locate-me tap."
+  },
+  "screenHomeShellNavHome": "Home",
+  "@screenHomeShellNavHome": {
+    "description": "Bottom navigation label on HomeShellScreen for the Home tab."
+  },
+  "screenHomeShellNavShipments": "My Shipments",
+  "@screenHomeShellNavShipments": {
+    "description": "Bottom navigation label on HomeShellScreen for the My Shipments tab."
+  },
+  "screenHomeShellNavWallet": "Wallet",
+  "@screenHomeShellNavWallet": {
+    "description": "Bottom navigation label on HomeShellScreen for the Wallet tab."
+  },
+  "screenHomeShellNavAccount": "My Account",
+  "@screenHomeShellNavAccount": {
+    "description": "Bottom navigation label on HomeShellScreen and AccountTabView for the My Account tab."
+  },
+  "screenAccountRoleShipper": "Shipper",
+  "@screenAccountRoleShipper": {
+    "description": "Shipper role badge shown under the user name on AccountTabView."
+  },
+  "screenAccountPhoneLabel": "Phone Number",
+  "@screenAccountPhoneLabel": {
+    "description": "Label above the registered phone number on AccountTabView."
+  },
+  "screenAccountPhoneCopied": "Phone number copied",
+  "@screenAccountPhoneCopied": {
+    "description": "Toast feedback shown when copying the phone number on AccountTabView."
+  },
+  "screenAccountSectionInfo": "Account Info",
+  "@screenAccountSectionInfo": {
+    "description": "Section title above account data rows on AccountTabView."
+  },
+  "screenAccountShipperProfile": "Shipper Profile",
+  "@screenAccountShipperProfile": {
+    "description": "Row label opening Shipper identity verification screen on AccountTabView."
+  },
+  "screenAccountAddressLocation": "Address & Location",
+  "@screenAccountAddressLocation": {
+    "description": "Row label for shipper address and location on AccountTabView."
+  },
+  "screenAccountSectionOps": "Hamoula Operations",
+  "@screenAccountSectionOps": {
+    "description": "Section title above My Loads and My Wallet rows on AccountTabView."
+  },
+  "screenAccountMyLoads": "My Loads",
+  "@screenAccountMyLoads": {
+    "description": "Row label opening shipper loads on AccountTabView."
+  },
+  "screenAccountMyWallet": "My Wallet",
+  "@screenAccountMyWallet": {
+    "description": "Row label opening shipper wallet on AccountTabView."
+  },
+  "screenAccountPrivacyTitle": "Privacy & Security",
+  "@screenAccountPrivacyTitle": {
+    "description": "Accordion header for Privacy & Security card on AccountTabView."
+  },
+  "screenAccountChangePassword": "Change Password",
+  "@screenAccountChangePassword": {
+    "description": "Row label to change password on AccountTabView."
+  },
+  "screenAccountBiometricLogin": "Use biometric sign-in",
+  "@screenAccountBiometricLogin": {
+    "description": "Switch row label for biometric login on AccountTabView."
+  },
+  "screenAccountBiometricPayment": "Use biometric payment approval",
+  "@screenAccountBiometricPayment": {
+    "description": "Switch row label for biometric payment approval on AccountTabView."
+  },
+  "screenAccountTerms": "Terms & Conditions",
+  "@screenAccountTerms": {
+    "description": "Row label opening Terms & Conditions on AccountTabView."
+  },
+  "screenAccountPrivacyPolicy": "Privacy Policy",
+  "@screenAccountPrivacyPolicy": {
+    "description": "Row label opening Privacy Policy on AccountTabView."
+  },
+  "screenAccountSupportTitle": "Support & Help",
+  "@screenAccountSupportTitle": {
+    "description": "Accordion header for Support & Help card on AccountTabView."
+  },
+  "screenAccountCustomerService": "Customer Support",
+  "@screenAccountCustomerService": {
+    "description": "Row label for customer support chat/desk on AccountTabView."
+  },
+  "screenAccountSocialMedia": "Social Channels",
+  "@screenAccountSocialMedia": {
+    "description": "Row label for social channels on AccountTabView."
+  },
+  "screenAccountTollFree": "Toll-Free Support",
+  "@screenAccountTollFree": {
+    "description": "Row label for toll-free phone support on AccountTabView."
+  },
+  "screenAccountServicePoints": "Service Points",
+  "@screenAccountServicePoints": {
+    "description": "Row label for service points on AccountTabView."
+  },
+  "screenAccountCustomization": "App Preferences",
+  "@screenAccountCustomization": {
+    "description": "Accordion row for app customization and language switching on AccountTabView."
+  },
+  "screenAccountShareApp": "Share Hamoula App",
+  "@screenAccountShareApp": {
+    "description": "Row label to share Hamoula app on AccountTabView."
+  },
+  "screenAccountFeatureSoon": "This feature will be available shortly.",
+  "@screenAccountFeatureSoon": {
+    "description": "Informative feedback for upcoming secondary account options."
+  },
+  "screenAccountPrivacyPolicyBody": "Hamoula protects your personal identity records and verification images under strict confidentiality. Uploaded documents are used solely for identity verification and never exposed publicly.",
+  "@screenAccountPrivacyPolicyBody": {
+    "description": "Privacy Policy dialog summary body opened from AccountTabView."
+  },
+  "screenVerifyAccountTitle": "Account Verification",
+  "@screenVerifyAccountTitle": {
+    "description": "Top AppBar title on VerifyIdentityScreen."
+  },
+  "screenVerifySectionHeading": "Personal Identity Details",
+  "@screenVerifySectionHeading": {
+    "description": "Main page heading on VerifyIdentityScreen."
+  },
+  "screenVerifyFullNameCardTitle": "Full Name",
+  "@screenVerifyFullNameCardTitle": {
+    "description": "Card title for the 4-part name fields on VerifyIdentityScreen."
+  },
+  "screenVerifyIdCardSectionTitle": "National ID Details",
+  "@screenVerifyIdCardSectionTitle": {
+    "description": "Card title for card details fields on VerifyIdentityScreen."
+  },
+  "screenVerifyDocTypeLabel": "Document Type",
+  "@screenVerifyDocTypeLabel": {
+    "description": "Read-only document type label on VerifyIdentityScreen."
+  },
+  "screenVerifyDocTypeValue": "National ID",
+  "@screenVerifyDocTypeValue": {
+    "description": "Fixed National ID document type value on VerifyIdentityScreen."
+  },
+  "screenVerifyNationalityLabel": "Nationality",
+  "@screenVerifyNationalityLabel": {
+    "description": "Nationality picker label on VerifyIdentityScreen."
+  },
+  "screenVerifyNationalityPlaceholder": "Select Nationality",
+  "@screenVerifyNationalityPlaceholder": {
+    "description": "Nationality picker placeholder on VerifyIdentityScreen."
+  },
+  "screenVerifyIdNumberHint": "National ID Number",
+  "@screenVerifyIdNumberHint": {
+    "description": "Input hint for National ID number on VerifyIdentityScreen."
+  },
+  "screenVerifyIssuingAuthorityHint": "Issuing Authority",
+  "@screenVerifyIssuingAuthorityHint": {
+    "description": "Input hint for ID issuing authority on VerifyIdentityScreen."
+  },
+  "screenVerifyIssueDateLabel": "Issue Date",
+  "@screenVerifyIssueDateLabel": {
+    "description": "Date picker label for ID issue date on VerifyIdentityScreen."
+  },
+  "screenVerifyExpiryDateLabel": "Expiry Date",
+  "@screenVerifyExpiryDateLabel": {
+    "description": "Date picker label for ID expiry date on VerifyIdentityScreen."
+  },
+  "screenVerifyPlaceOfBirthHint": "Place of Birth",
+  "@screenVerifyPlaceOfBirthHint": {
+    "description": "Input hint for place of birth on VerifyIdentityScreen."
+  },
+  "screenVerifyBirthDateLabel": "Date of Birth",
+  "@screenVerifyBirthDateLabel": {
+    "description": "Date picker label for date of birth on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotosSectionTitle": "National ID Photos",
+  "@screenVerifyPhotosSectionTitle": {
+    "description": "Section title above the 3 ID upload cards on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoFrontTitle": "ID Card Front Photo",
+  "@screenVerifyPhotoFrontTitle": {
+    "description": "Front ID card photo slot title on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoFrontHint": "Capture a clear front photo of your ID card",
+  "@screenVerifyPhotoFrontHint": {
+    "description": "Front ID card photo slot subtitle on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoBackTitle": "ID Card Back Photo",
+  "@screenVerifyPhotoBackTitle": {
+    "description": "Back ID card photo slot title on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoBackHint": "Capture a clear back photo of your ID card",
+  "@screenVerifyPhotoBackHint": {
+    "description": "Back ID card photo slot subtitle on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoSelfieTitle": "Selfie with ID Card",
+  "@screenVerifyPhotoSelfieTitle": {
+    "description": "Selfie with ID card photo slot title on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoSelfieHint": "Take a clear photo of your face while holding the ID card",
+  "@screenVerifyPhotoSelfieHint": {
+    "description": "Selfie with ID card photo slot subtitle on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoAttachedLabel": "Photo selected — tap to replace",
+  "@screenVerifyPhotoAttachedLabel": {
+    "description": "Status subtitle when a photo is selected in the current VerifyIdentityScreen draft."
+  },
+  "screenVerifyPhotoSourceTitle": "Choose Photo Source",
+  "@screenVerifyPhotoSourceTitle": {
+    "description": "Bottom sheet title asking whether to capture ID photo from camera or gallery on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoSourceCamera": "Take Photo with Camera",
+  "@screenVerifyPhotoSourceCamera": {
+    "description": "Option to capture a document photo using the camera on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoSourceGallery": "Choose from Gallery",
+  "@screenVerifyPhotoSourceGallery": {
+    "description": "Option to pick a document photo from the photo gallery on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoPickError": "Could not process the selected photo. Please choose a valid image and try again.",
+  "@screenVerifyPhotoPickError": {
+    "description": "Error shown when picking or compressing an identity photo fails on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoProcessingLabel": "Optimizing photo...",
+  "@screenVerifyPhotoProcessingLabel": {
+    "description": "Loading label shown while compressing an identity photo on VerifyIdentityScreen."
+  },
+  "screenVerifyLockedUnderReviewBanner": "Your verification request is currently under review and cannot be edited until review completes.",
+  "@screenVerifyLockedUnderReviewBanner": {
+    "description": "Banner shown on VerifyIdentityScreen when an active verification request is locked under review."
+  },
+  "screenVerifyApprovedBanner": "Your personal identity has been approved and your account is verified.",
+  "@screenVerifyApprovedBanner": {
+    "description": "Banner shown on VerifyIdentityScreen when identity verification is already approved."
+  },
+  "screenVerifyRejectedBannerTitle": "Updates Required",
+  "@screenVerifyRejectedBannerTitle": {
+    "description": "Header title for the rejection reason banner on VerifyIdentityScreen."
+  },
+  "screenVerifySubmitBtn": "Submit",
+  "@screenVerifySubmitBtn": {
+    "description": "Primary CTA button text on VerifyIdentityScreen."
+  },
+  "screenVerifySubmittedToast": "Identity verification submitted for review.",
+  "@screenVerifySubmittedToast": {
+    "description": "Success message after submitting identity verification on VerifyIdentityScreen."
+  },
+  "screenVerifyPhotoRequiredError": "Please attach this photo to continue.",
+  "@screenVerifyPhotoRequiredError": {
+    "description": "Sequential validation error when an ID photo slot is missing on VerifyIdentityScreen."
+  },
+  "screenVerifyNationalityYemen": "Yemen",
+  "@screenVerifyNationalityYemen": {
+    "description": "Nationality option Yemen on VerifyIdentityScreen."
+  },
+  "screenVerifyNationalitySaudi": "Saudi Arabia",
+  "@screenVerifyNationalitySaudi": {
+    "description": "Nationality option Saudi Arabia on VerifyIdentityScreen."
+  },
+  "screenVerifyNationalityUae": "United Arab Emirates",
+  "@screenVerifyNationalityUae": {
+    "description": "Nationality option UAE on VerifyIdentityScreen."
+  },
+  "screenVerifyNationalityOman": "Oman",
+  "@screenVerifyNationalityOman": {
+    "description": "Nationality option Oman on VerifyIdentityScreen."
+  },
+  "screenConnectivityBannerOfflineTitle": "No internet connection",
+  "@screenConnectivityBannerOfflineTitle": {
+    "description": "Banner title shown in ConnectivityBanner when device loses connectivity."
+  },
+  "screenConnectivityBannerOfflineSubtitle": "Your work stays saved. Updates will resume once connected.",
+  "@screenConnectivityBannerOfflineSubtitle": {
+    "description": "Banner subtitle in ConnectivityBanner explaining saved work stays safe while offline."
+  },
+  "screenConnectivityBannerRestoredMessage": "Internet connection restored.",
+  "@screenConnectivityBannerRestoredMessage": {
+    "description": "Feedback shown by ConnectivityBanner when network connectivity returns."
+  },
+  "screenReauthSheetTitle": "Session Expired",
+  "@screenReauthSheetTitle": {
+    "description": "Title of SessionExpiredReauthSheet when session cannot refresh silently."
+  },
+  "screenReauthSheetSubtitle": "Enter your password to verify your identity and continue without losing your current work.",
+  "@screenReauthSheetSubtitle": {
+    "description": "Subtitle inside SessionExpiredReauthSheet."
+  },
+  "screenReauthSheetPhoneLabel": "Registered Mobile Number",
+  "@screenReauthSheetPhoneLabel": {
+    "description": "Read-only label displaying the user phone number inside SessionExpiredReauthSheet."
+  },
+  "screenReauthSheetPasswordLabel": "Password",
+  "@screenReauthSheetPasswordLabel": {
+    "description": "Password field label inside SessionExpiredReauthSheet."
+  },
+  "screenReauthSheetPasswordHint": "Enter your password",
+  "@screenReauthSheetPasswordHint": {
+    "description": "Password placeholder hint inside SessionExpiredReauthSheet."
+  },
+  "screenReauthSheetVerifyBtn": "Verify & Continue",
+  "@screenReauthSheetVerifyBtn": {
+    "description": "Primary confirm CTA inside SessionExpiredReauthSheet."
+  },
+  "screenReauthSheetSignOutBtn": "Sign Out",
+  "@screenReauthSheetSignOutBtn": {
+    "description": "Secondary non-blocking sign out button inside SessionExpiredReauthSheet."
+  },
+  "screenReauthSheetSuccessMessage": "Session restored successfully.",
+  "@screenReauthSheetSuccessMessage": {
+    "description": "Success message shown after SessionExpiredReauthSheet re-authentication completes."
+  },
+  "screenLoginSessionExpiredNotice": "Your session has expired. Please sign in again to continue.",
+  "@screenLoginSessionExpiredNotice": {
+    "description": "Notice banner displayed on LoginScreen when redirected with reason=session_expired."
+  },
+  "screenPasswordResetSendOtpBtn": "Send Verification Code",
+  "@screenPasswordResetSendOtpBtn": {
+    "description": "Primary CTA button on PasswordResetScreen starting OTP dispatch."
+  },
+  "screenOtpDevPreviewHint": "Development verification code: {code}",
+  "@screenOtpDevPreviewHint": {
+    "description": "Hint banner shown only when backend settings return a DEV_PREVIEW code.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "screenOtpSubtitleDynamic": "Enter the {count}-digit verification code sent to your mobile number",
+  "@screenOtpSubtitleDynamic": {
+    "description": "Dynamic-length OTP instruction subtitle on OtpVerificationScreen.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenOtpIncompleteErrorDynamic": "Please enter the complete {count}-digit verification code",
+  "@screenOtpIncompleteErrorDynamic": {
+    "description": "Dynamic-length validation error when OTP boxes are incomplete.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "screenAccountCustomerCodeLabel": "Customer Code",
+  "@screenAccountCustomerCodeLabel": {
+    "description": "Label for unified customer code in AccountTabView hero card."
+  },
+  "screenAccountCustomerCodeCopied": "Customer code copied",
+  "@screenAccountCustomerCodeCopied": {
+    "description": "Confirmation message after copying unified customer code."
+  },
+  "screenRegisterTermsLoadingError": "Unable to load active terms right now; please check your connection and try again.",
+  "@screenRegisterTermsLoadingError": {
+    "description": "Error shown when active terms version cannot be fetched from backend."
+  },
+  "errorValidationPasswordMinLengthDynamic": "Password must be at least {min} characters and include uppercase, lowercase letters, and a digit.",
+  "@errorValidationPasswordMinLengthDynamic": {
+    "description": "Dynamic minimum password length error driven by backend system settings.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "screenOtpDeviceTitle": "Verify New Device",
+  "@screenOtpDeviceTitle": {
+    "description": "Title on OtpVerificationScreen when verifying a new device login challenge."
+  },
+  "screenOtpDeviceSubtitle": "A sign-in from a new device was detected. Enter the verification code sent to your phone.",
+  "@screenOtpDeviceSubtitle": {
+    "description": "Subtitle on OtpVerificationScreen when verifying a new device login challenge."
+  },
+  "screenAccountSessionsMenu": "Active Sessions & Devices",
+  "@screenAccountSessionsMenu": {
+    "description": "Menu row label on AccountTabView opening SessionsScreen."
+  },
+  "screenAccountDeleteMenu": "Delete Account",
+  "@screenAccountDeleteMenu": {
+    "description": "Menu row label on AccountTabView opening AccountDeletionScreen."
+  },
+  "screenSecurityBlockBackToLogin": "Back to Sign In",
+  "@screenSecurityBlockBackToLogin": {
+    "description": "Button label on SecurityBlockScreen returning to LoginScreen."
+  },
+  "screenSecurityBlockForgotPassword": "Forgot Password?",
+  "@screenSecurityBlockForgotPassword": {
+    "description": "Action button on SecurityBlockScreen for locked accounts."
+  },
+  "screenSecurityBlockCreateAccount": "Create New Account",
+  "@screenSecurityBlockCreateAccount": {
+    "description": "Action button on SecurityBlockScreen for deleted accounts."
+  },
+  "screenSecurityBlockLockedTitle": "Sign-In Temporarily Restricted",
+  "@screenSecurityBlockLockedTitle": {
+    "description": "Title on SecurityBlockScreen when account is locked."
+  },
+  "screenSecurityBlockLockedSubtitle": "Sign-in attempts have been temporarily paused for security. Please try again later or reset your password.",
+  "@screenSecurityBlockLockedSubtitle": {
+    "description": "Subtitle on SecurityBlockScreen when account is locked."
+  },
+  "screenSecurityBlockLockedCountdown": "Time remaining: {minutes} min",
+  "@screenSecurityBlockLockedCountdown": {
+    "description": "Countdown badge on SecurityBlockScreen when lockedUntil is known.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "screenSecurityBlockBannedTitle": "Account Restricted",
+  "@screenSecurityBlockBannedTitle": {
+    "description": "Title on SecurityBlockScreen when account is banned."
+  },
+  "screenSecurityBlockBannedSubtitle": "Access to this account has been restricted. Please contact support for assistance.",
+  "@screenSecurityBlockBannedSubtitle": {
+    "description": "Subtitle on SecurityBlockScreen when account is banned."
+  },
+  "screenSecurityBlockSuspendedTitle": "Portal Access Suspended",
+  "@screenSecurityBlockSuspendedTitle": {
+    "description": "Title on SecurityBlockScreen when portal account is suspended."
+  },
+  "screenSecurityBlockSuspendedSubtitle": "Access to this portal is temporarily suspended. Please contact support.",
+  "@screenSecurityBlockSuspendedSubtitle": {
+    "description": "Subtitle on SecurityBlockScreen when portal account is suspended."
+  },
+  "screenSecurityBlockRevokedTitle": "Portal Access Revoked",
+  "@screenSecurityBlockRevokedTitle": {
+    "description": "Title on SecurityBlockScreen when portal account is revoked."
+  },
+  "screenSecurityBlockRevokedSubtitle": "This account is no longer authorized to access this portal.",
+  "@screenSecurityBlockRevokedSubtitle": {
+    "description": "Subtitle on SecurityBlockScreen when portal account is revoked."
+  },
+  "screenSecurityBlockDeletedTitle": "Account Inactive",
+  "@screenSecurityBlockDeletedTitle": {
+    "description": "Title on SecurityBlockScreen when account is deleted."
+  },
+  "screenSecurityBlockDeletedSubtitle": "This account is no longer available for sign-in. You can create a new account anytime.",
+  "@screenSecurityBlockDeletedSubtitle": {
+    "description": "Subtitle on SecurityBlockScreen when account is deleted."
+  },
+  "screenPendingDeletionBadge": "Pending Deletion",
+  "@screenPendingDeletionBadge": {
+    "description": "Status pill on PendingDeletionScreen."
+  },
+  "screenPendingDeletionTitle": "Account Deletion Under Review",
+  "@screenPendingDeletionTitle": {
+    "description": "Title on PendingDeletionScreen."
+  },
+  "screenPendingDeletionSubtitle": "Your account deletion request has been received and is under administrative review. You may cancel the request to restore access immediately.",
+  "@screenPendingDeletionSubtitle": {
+    "description": "Subtitle on PendingDeletionScreen."
+  },
+  "screenPendingDeletionCancelBtn": "Cancel Deletion & Restore Account",
+  "@screenPendingDeletionCancelBtn": {
+    "description": "Primary button on PendingDeletionScreen."
+  },
+  "screenPendingDeletionSignOutBtn": "Sign Out",
+  "@screenPendingDeletionSignOutBtn": {
+    "description": "Sign out button on PendingDeletionScreen."
+  },
+  "screenChangePasswordTitle": "Change Password",
+  "@screenChangePasswordTitle": {
+    "description": "Title on ChangePasswordScreen."
+  },
+  "screenChangePasswordSubtitle": "Use a strong password to protect your account.",
+  "@screenChangePasswordSubtitle": {
+    "description": "Subtitle on ChangePasswordScreen."
+  },
+  "screenChangePasswordCurrentLabel": "Current Password",
+  "@screenChangePasswordCurrentLabel": {
+    "description": "Field label for current password on ChangePasswordScreen."
+  },
+  "screenChangePasswordNewLabel": "New Password",
+  "@screenChangePasswordNewLabel": {
+    "description": "Field label for new password on ChangePasswordScreen."
+  },
+  "screenChangePasswordConfirmLabel": "Confirm New Password",
+  "@screenChangePasswordConfirmLabel": {
+    "description": "Field label for confirming new password on ChangePasswordScreen."
+  },
+  "screenChangePasswordSubmitBtn": "Save New Password",
+  "@screenChangePasswordSubmitBtn": {
+    "description": "Submit button on ChangePasswordScreen."
+  },
+  "screenChangePasswordSuccess": "Your password has been updated.",
+  "@screenChangePasswordSuccess": {
+    "description": "Success message after changing password on ChangePasswordScreen."
+  },
+  "screenSessionsTitle": "Active Sessions & Devices",
+  "@screenSessionsTitle": {
+    "description": "Title on SessionsScreen."
+  },
+  "screenSessionsSubtitle": "Your primary device is protected and cannot be revoked directly; you may promote this device to primary.",
+  "@screenSessionsSubtitle": {
+    "description": "Subtitle on SessionsScreen."
+  },
+  "screenSessionsEmpty": "No active sessions found.",
+  "@screenSessionsEmpty": {
+    "description": "Empty state on SessionsScreen."
+  },
+  "screenSessionsPrimaryBadge": "Primary Device",
+  "@screenSessionsPrimaryBadge": {
+    "description": "Badge on SessionsScreen for the primary device."
+  },
+  "screenSessionsSecondaryBadge": "Secondary Device",
+  "@screenSessionsSecondaryBadge": {
+    "description": "Badge on SessionsScreen for a secondary device."
+  },
+  "screenSessionsCurrentBadge": "Current Session",
+  "@screenSessionsCurrentBadge": {
+    "description": "Badge on SessionsScreen for the active device session."
+  },
+  "screenSessionsRevokeBtn": "Revoke Session",
+  "@screenSessionsRevokeBtn": {
+    "description": "Action button on SessionsScreen to revoke a secondary session."
+  },
+  "screenSessionsRevokeOthersBtn": "Revoke All Secondary Sessions",
+  "@screenSessionsRevokeOthersBtn": {
+    "description": "Action button on SessionsScreen to revoke all secondary sessions."
+  },
+  "screenSessionsPromoteBtn": "Set This Device as Primary",
+  "@screenSessionsPromoteBtn": {
+    "description": "Action button on SessionsScreen to promote the current device to primary."
+  },
+  "screenSessionsPromoteTitle": "Set Primary Device",
+  "@screenSessionsPromoteTitle": {
+    "description": "Dialog title on SessionsScreen for primary device promotion."
+  },
+  "screenSessionsPromoteSubtitle": "Enter your current password to promote this device as your primary device.",
+  "@screenSessionsPromoteSubtitle": {
+    "description": "Dialog subtitle on SessionsScreen for primary device promotion."
+  },
+  "screenSessionsCancelBtn": "Cancel",
+  "@screenSessionsCancelBtn": {
+    "description": "Cancel button in SessionsScreen dialog."
+  },
+  "screenSessionsConfirmBtn": "Confirm",
+  "@screenSessionsConfirmBtn": {
+    "description": "Confirm button in SessionsScreen dialog."
+  },
+  "screenAccountDeletionTitle": "Request Account Deletion",
+  "@screenAccountDeletionTitle": {
+    "description": "Title on AccountDeletionScreen."
+  },
+  "screenAccountDeletionWarning": "Operations will be paused immediately upon submission pending admin review until cancelled or permanently approved.",
+  "@screenAccountDeletionWarning": {
+    "description": "Warning banner on AccountDeletionScreen."
+  },
+  "screenAccountDeletionReasonLabel": "Deletion Reason (Optional)",
+  "@screenAccountDeletionReasonLabel": {
+    "description": "Optional reason label on AccountDeletionScreen."
+  },
+  "screenAccountDeletionReasonHint": "Share your reason if you wish...",
+  "@screenAccountDeletionReasonHint": {
+    "description": "Optional reason placeholder on AccountDeletionScreen."
+  },
+  "screenAccountDeletionPasswordLabel": "Confirm Current Password",
+  "@screenAccountDeletionPasswordLabel": {
+    "description": "Password confirmation label on AccountDeletionScreen."
+  },
+  "screenAccountDeletionSubmitBtn": "Submit Deletion Request",
+  "@screenAccountDeletionSubmitBtn": {
+    "description": "Submit button on AccountDeletionScreen."
+  },
+  "screenAccountDeletionSuccess": "Your account deletion request has been submitted.",
+  "@screenAccountDeletionSuccess": {
+    "description": "Success message after submitting account deletion request."
+  },
+  "errorValidationActionSuccessFallback": "Action completed successfully.",
+  "@errorValidationActionSuccessFallback": {
+    "description": "Fallback success feedback when server message is empty."
   }
 }

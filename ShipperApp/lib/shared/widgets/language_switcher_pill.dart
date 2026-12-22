@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 
-/// Pill-shaped language switcher button (`عربي / EN`).
+/// Pill-shaped language switcher button (`Arabic / EN`).
 class LanguageSwitcherPill extends StatelessWidget {
   const LanguageSwitcherPill({
     super.key,

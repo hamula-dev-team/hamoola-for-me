@@ -1,6 +1,18 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 :root {
+  --partner-tint: #EFF6FF;
+  --partner-tint-border: #BFDBFE;
+  --partner-border: var(--partner-border-subtle);
+  --partner-border-input: var(--partner-border-default);
+  --partner-navy: var(--partner-text-primary);
+  --partner-body: var(--partner-text-body);
+  --partner-muted: var(--partner-text-muted);
+  --partner-amber: var(--partner-warning);
+  --partner-amber-bg: var(--partner-warning-bg);
+  --partner-amber-text: var(--partner-warning-strong);
+  --partner-error: var(--partner-danger);
   --partner-primary: #0F5C6E;
   --partner-primary-hover: #0B4654;
   --partner-primary-deep: #083540;
@@ -56,7 +68,19 @@
   --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+html.dark {
+  --partner-tint: #172554;
+  --partner-tint-border: #1E40AF;
+  --partner-border: var(--partner-border-subtle);
+  --partner-border-input: var(--partner-border-default);
+  --partner-navy: var(--partner-text-primary);
+  --partner-body: var(--partner-text-body);
+  --partner-muted: var(--partner-text-muted);
+  --partner-amber: var(--partner-warning);
+  --partner-amber-bg: var(--partner-warning-bg);
+  --partner-amber-text: var(--partner-warning-strong);
+  --partner-error: var(--partner-danger);
   --partner-primary: #14B8A6;
   --partner-primary-hover: #0D9488;
   --partner-primary-deep: #2DD4BF;
@@ -348,4 +372,46 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@layer base {
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+    -webkit-text-fill-color: currentColor !important;
+    caret-color: currentColor;
+    transition: background-color 999999s ease-in-out 0s;
+  }
+}
+
+@keyframes hamoola-fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hamoola-alert-enter {
+  animation: hamoola-fade-slide-in 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hamoola-alert-enter {
+    animation: none;
+  }
+}
+
+[dir='rtl'] .hamoola-ltr-input {
+  text-align: right;
+}
+
+[dir='ltr'] .hamoola-ltr-input {
+  text-align: left;
 }

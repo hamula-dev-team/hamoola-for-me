@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './shared/theme/useTheme.ts';
+import './shared/i18n/index.ts';
 import { App } from './app/App.tsx';
 
 createRoot(document.getElementById('root')!).render(

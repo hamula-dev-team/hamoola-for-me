@@ -306,20 +306,6 @@ class _DriverPasswordField extends StatelessWidget {
         labelText: labelText,
         hintText: hintText,
         errorText: errorText,
-        prefixIcon: const Padding(
-          padding: EdgeInsetsDirectional.only(
-            start: 14,
-            end: 10,
-          ),
-          child: AppIcon(
-            AppIconName.lock,
-            size: AppIconSize.md,
-          ),
-        ),
-        prefixIconConstraints: const BoxConstraints(
-          minWidth: 44,
-          minHeight: 44,
-        ),
         suffixIcon: Semantics(
           button: true,
           label: obscureText ? showSemanticsLabel : hideSemanticsLabel,

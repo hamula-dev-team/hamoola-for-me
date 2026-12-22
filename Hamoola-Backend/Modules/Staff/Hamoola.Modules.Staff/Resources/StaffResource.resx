@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Staff.AuditLogs.List.Success" xml:space="preserve">
+    <value>Administrative audit logs retrieved successfully.</value>
+  </data>
+  <data name="Staff.Auth.Login.AccountInactive" xml:space="preserve">
+    <value>This staff account is currently suspended, on leave, or terminated.</value>
+  </data>
+  <data name="Staff.Auth.Login.AccountLocked" xml:space="preserve">
+    <value>Sign-in is temporarily locked after repeated failed attempts. Try again in {0} minutes.</value>
+  </data>
+  <data name="Staff.Auth.Login.InvalidCredentials" xml:space="preserve">
+    <value>Invalid email address or password.</value>
+  </data>
+  <data name="Staff.Auth.Login.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid corporate email and password.</value>
+  </data>
+  <data name="Staff.Auth.Login.NoActivePermissions" xml:space="preserve">
+    <value>No active administrative role or permissions are assigned to this account.</value>
+  </data>
+  <data name="Staff.Auth.Login.Success" xml:space="preserve">
+    <value>Staff signed in to the administration portal successfully.</value>
+  </data>
+  <data name="Staff.Auth.Me.AccountInactive" xml:space="preserve">
+    <value>This staff account is no longer active.</value>
+  </data>
+  <data name="Staff.Auth.Me.NoActivePermissions" xml:space="preserve">
+    <value>All administrative permissions for this account have been revoked.</value>
+  </data>
+  <data name="Staff.Auth.Me.Success" xml:space="preserve">
+    <value>Current staff profile and effective permissions loaded successfully.</value>
+  </data>
+  <data name="Staff.Auth.Me.Unauthorized" xml:space="preserve">
+    <value>Your administration session is missing, invalid, or expired. Please sign in again.</value>
+  </data>
+  <data name="Staff.Auth.Refresh.Success" xml:space="preserve">
+    <value>Administration session refreshed successfully.</value>
+  </data>
+  <data name="Staff.Auth.Refresh.InvalidToken" xml:space="preserve">
+    <value>Your administration session has expired or been revoked. Please sign in again.</value>
+  </data>
+  <data name="Staff.Auth.Refresh.AccountInactive" xml:space="preserve">
+    <value>This staff account is no longer active or authorized to refresh sessions.</value>
+  </data>
+  <data name="Staff.Auth.Logout.Success" xml:space="preserve">
+    <value>Signed out from the administration portal successfully.</value>
+  </data>
+  <data name="Staff.Departments.List.Success" xml:space="preserve">
+    <value>Administrative departments loaded successfully.</value>
+  </data>
+  <data name="Staff.Permissions.List.Success" xml:space="preserve">
+    <value>Permissions and dependency catalog loaded successfully.</value>
+  </data>
+  <data name="Staff.Roles.List.Success" xml:space="preserve">
+    <value>Administrative roles loaded successfully.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentCorePermissionLocked" xml:space="preserve">
+    <value>Core governance permissions cannot be removed from the Super Administrator role.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentCreate.Success" xml:space="preserve">
+    <value>Administrative department and default role created successfully.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentDuplicate" xml:space="preserve">
+    <value>A department or role with the same code or name already exists.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentInvalidInput" xml:space="preserve">
+    <value>Please provide valid Arabic and English names for the department and its default role.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentNotFound" xml:space="preserve">
+    <value>The requested administrative department was not found.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentProtectedLocked" xml:space="preserve">
+    <value>The Executive Management department must remain active.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentUpdate.Success" xml:space="preserve">
+    <value>Department settings and permissions updated successfully.</value>
+  </data>
+  <data name="Staff.Rbac.ExecutivePermissionIsolated" xml:space="preserve">
+    <value>Administrative permissions belong strictly to the Administration (EXECUTIVE) department and cannot be assigned to other departments or external roles.</value>
+  </data>
+  <data name="Staff.Rbac.RoleCreate.Success" xml:space="preserve">
+    <value>Approved department role created successfully.</value>
+  </data>
+  <data name="Staff.Rbac.RoleDuplicate" xml:space="preserve">
+    <value>A role with the same code or name already exists.</value>
+  </data>
+  <data name="Staff.Rbac.RoleInvalidInput" xml:space="preserve">
+    <value>Please provide valid Arabic and English names and an active owning department for the role.</value>
+  </data>
+  <data name="Staff.Rbac.RoleNotFound" xml:space="preserve">
+    <value>The requested administrative role was not found.</value>
+  </data>
+  <data name="Staff.Rbac.RoleProtectedLocked" xml:space="preserve">
+    <value>Protected system roles (SUPER_ADMIN and ADMIN) cannot be moved across departments or deactivated.</value>
+  </data>
+  <data name="Staff.Rbac.RoleUpdate.Success" xml:space="preserve">
+    <value>Role details and approved permissions updated successfully.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionCoreProtected" xml:space="preserve">
+    <value>Core governance permissions must remain active to prevent system lockout.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionInvalidInput" xml:space="preserve">
+    <value>Please provide valid Arabic and English permission names and an active owning department.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionNotFound" xml:space="preserve">
+    <value>The requested permission was not found.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionUpdate.Success" xml:space="preserve">
+    <value>Permission updated successfully.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.AlreadyTerminated" xml:space="preserve">
+    <value>Cannot reopen or modify a terminated staff record; create a new staff record instead.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.AuditReasonRequired" xml:space="preserve">
+    <value>Please provide a clear audit reason of at least 3 characters.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.CannotDeactivateLastSuperAdmin" xml:space="preserve">
+    <value>Cannot deactivate or pause the last active SUPER_ADMIN account.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.CannotSelfDeactivate" xml:space="preserve">
+    <value>You cannot suspend, deactivate, or terminate your own account.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.ConcurrencyConflict" xml:space="preserve">
+    <value>This staff member was modified in another session; please refresh and retry.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.Forbidden" xml:space="preserve">
+    <value>You do not have permission to change administrative staff employment status.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.HierarchyForbidden" xml:space="preserve">
+    <value>You cannot modify the employment status of an account at or above your administrative level.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid staff ID, target employment status, and expected update timestamp.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.NotFound" xml:space="preserve">
+    <value>The requested administrative staff member was not found.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.ProtectedAccountLocked" xml:space="preserve">
+    <value>The protected system account must always remain ACTIVE.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.StatusReasonRequired" xml:space="preserve">
+    <value>A clear status reason is required when suspending or terminating an employee.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.StatusUnchanged" xml:space="preserve">
+    <value>The staff member is already in the selected employment status.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.Success" xml:space="preserve">
+    <value>Administrative staff employment status updated successfully.</value>
+  </data>
+  <data name="Staff.Staff.Create.AtLeastOneRoleRequired" xml:space="preserve">
+    <value>At least one active administrative role must be assigned.</value>
+  </data>
+  <data name="Staff.Staff.Create.AuditReasonRequired" xml:space="preserve">
+    <value>Please provide a clear audit reason of at least 3 characters.</value>
+  </data>
+  <data name="Staff.Staff.Create.DepartmentNotFoundOrInactive" xml:space="preserve">
+    <value>The selected administrative department was not found or is inactive.</value>
+  </data>
+  <data name="Staff.Staff.Create.DirectPermissionDepartmentMismatch" xml:space="preserve">
+    <value>Direct permissions must belong to the staff member's assigned department.</value>
+  </data>
+  <data name="Staff.Staff.Create.EmailAlreadyExists" xml:space="preserve">
+    <value>A staff member with this corporate email already exists.</value>
+  </data>
+  <data name="Staff.Staff.Create.Forbidden" xml:space="preserve">
+    <value>You do not have permission to create administrative staff.</value>
+  </data>
+  <data name="Staff.Staff.Create.HierarchyForbidden" xml:space="preserve">
+    <value>Only the Super Administrator can create executive or administrator-level accounts.</value>
+  </data>
+  <data name="Staff.Staff.Create.RoleDepartmentMismatch" xml:space="preserve">
+    <value>The selected approved role does not belong to the chosen department.</value>
+  </data>
+  <data name="Staff.Staff.Create.SuperAdminSingletonLocked" xml:space="preserve">
+    <value>Only one Super Administrator account can exist in the platform; creating another is strictly forbidden.</value>
+  </data>
+  <data name="Staff.Staff.Create.InvalidInput" xml:space="preserve">
+    <value>Please provide valid Arabic and English names, email, and department.</value>
+  </data>
+  <data name="Staff.Staff.Create.InvalidOrInactivePermission" xml:space="preserve">
+    <value>One or more selected direct permissions are invalid or inactive.</value>
+  </data>
+  <data name="Staff.Staff.Create.InvalidOrInactiveRole" xml:space="preserve">
+    <value>One or more selected administrative roles are invalid or inactive.</value>
+  </data>
+  <data name="Staff.Staff.Create.Success" xml:space="preserve">
+    <value>Administrative staff member created and provisioned successfully.</value>
+  </data>
+  <data name="Staff.Staff.Create.WeakPassword" xml:space="preserve">
+    <value>Initial password must be at least {0} characters long.</value>
+  </data>
+  <data name="Staff.Staff.GetById.NotFound" xml:space="preserve">
+    <value>The requested administrative staff member was not found.</value>
+  </data>
+  <data name="Staff.Staff.GetById.Success" xml:space="preserve">
+    <value>Administrative staff profile loaded successfully.</value>
+  </data>
+  <data name="Staff.Staff.List.Success" xml:space="preserve">
+    <value>Administrative staff directory loaded successfully.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.AuditReasonRequired" xml:space="preserve">
+    <value>Please provide a clear audit reason of at least 3 characters.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.ConcurrencyConflict" xml:space="preserve">
+    <value>This staff member was modified in another session; please refresh and retry.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.Forbidden" xml:space="preserve">
+    <value>You do not have permission to reset administrative staff passwords.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.HierarchyForbidden" xml:space="preserve">
+    <value>You cannot reset the password of an account at or above your administrative level.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid staff ID and expected update timestamp.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.NotFound" xml:space="preserve">
+    <value>The requested administrative staff member was not found.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.ProtectedAccountSelfOnly" xml:space="preserve">
+    <value>Only the protected system account holder can reset its own password.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.Success" xml:space="preserve">
+    <value>Staff password reset and any login lock cleared successfully.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.TerminatedStaff" xml:space="preserve">
+    <value>Cannot reset the password of a terminated staff member.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.WeakPassword" xml:space="preserve">
+    <value>The new password must be at least {0} characters long.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.AccountNotLocked" xml:space="preserve">
+    <value>This staff account is neither locked nor holding failed login attempts.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.AuditReasonRequired" xml:space="preserve">
+    <value>Please provide a clear audit reason of at least 3 characters.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.ConcurrencyConflict" xml:space="preserve">
+    <value>This staff member was modified in another session; please refresh and retry.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.Forbidden" xml:space="preserve">
+    <value>You do not have permission to unlock administrative staff accounts.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.HierarchyForbidden" xml:space="preserve">
+    <value>You cannot unlock an account at or above your administrative level.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid staff ID and expected update timestamp.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.NotFound" xml:space="preserve">
+    <value>The requested administrative staff member was not found.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.Success" xml:space="preserve">
+    <value>Staff account unlocked and failed login attempts cleared successfully.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.TerminatedStaff" xml:space="preserve">
+    <value>Cannot unlock a terminated staff member account.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.AtLeastOneRoleRequired" xml:space="preserve">
+    <value>At least one active administrative role must be assigned.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.AuditReasonRequired" xml:space="preserve">
+    <value>Please provide a clear audit reason of at least 3 characters.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.CannotRevokeLastSuperAdmin" xml:space="preserve">
+    <value>The SUPER_ADMIN role cannot be revoked from the last active SUPER_ADMIN.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.CannotSelfGrantAccess" xml:space="preserve">
+    <value>You cannot grant new roles or direct permissions to your own account.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.CannotSelfRevokeSuperAdmin" xml:space="preserve">
+    <value>You cannot revoke the SUPER_ADMIN role from your own account.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.ConcurrencyConflict" xml:space="preserve">
+    <value>This staff member's access was modified in another session; please refresh and retry.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.DepartmentNotFoundOrInactive" xml:space="preserve">
+    <value>The selected administrative department was not found or is inactive.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.DirectPermissionDepartmentMismatch" xml:space="preserve">
+    <value>Direct permissions must belong to the staff member's target department.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.Forbidden" xml:space="preserve">
+    <value>You do not have permission to modify administrative staff access.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.HierarchyForbidden" xml:space="preserve">
+    <value>You cannot modify access for an account at or above your administrative level.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.RoleDepartmentMismatch" xml:space="preserve">
+    <value>The selected approved role does not belong to the target department.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.SuperAdminGrantLocked" xml:space="preserve">
+    <value>Permissions granted or restricted by the Super Administrator cannot be modified by an Administrator.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InactiveStaff" xml:space="preserve">
+    <value>Roles and direct permissions cannot be modified for a suspended or terminated staff member.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InvalidInput" xml:space="preserve">
+    <value>Please provide a valid staff ID, target department, and expected update timestamp.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InvalidOrInactivePermission" xml:space="preserve">
+    <value>One or more selected direct permissions are invalid or inactive.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InvalidOrInactiveRole" xml:space="preserve">
+    <value>One or more selected administrative roles are invalid or inactive.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.NotFound" xml:space="preserve">
+    <value>The requested administrative staff member was not found.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.ProtectedDepartmentLocked" xml:space="preserve">
+    <value>The protected system account must remain in the EXECUTIVE department.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.ProtectedSuperAdminRequired" xml:space="preserve">
+    <value>The SUPER_ADMIN role cannot be revoked from the protected system account.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.Success" xml:space="preserve">
+    <value>Administrative staff department, roles, and direct permissions updated successfully.</value>
+  </data>
+  <data name="Staff.SystemSettings.GetByKey.NotFound" xml:space="preserve">
+    <value>The requested system setting key was not found.</value>
+  </data>
+  <data name="Staff.SystemSettings.GetByKey.Success" xml:space="preserve">
+    <value>System setting details loaded successfully.</value>
+  </data>
+  <data name="Staff.SystemSettings.List.Success" xml:space="preserve">
+    <value>System settings loaded successfully.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.ConcurrencyConflict" xml:space="preserve">
+    <value>This setting was modified by another staff member. Refresh and try again.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.Forbidden" xml:space="preserve">
+    <value>You do not have permission to manage system settings.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.InvalidValue" xml:space="preserve">
+    <value>The provided value does not match the required setting type.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.NotFound" xml:space="preserve">
+    <value>The requested system setting key was not found.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.OutOfBounds" xml:space="preserve">
+    <value>The provided value must be within the allowed range ({0} to {1}).</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.ReadOnlySetting" xml:space="preserve">
+    <value>This setting is read-only and cannot be modified.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.Success" xml:space="preserve">
+    <value>System setting updated and audited successfully.</value>
+  </data>
+</root>

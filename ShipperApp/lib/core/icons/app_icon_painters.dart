@@ -109,6 +109,30 @@ class AppVectorIconPainter extends CustomPainter {
         _paintCloudOff(canvas, size);
       case AppIconName.cloudSystem:
         _paintCloudSystem(canvas, size);
+      case AppIconName.chevronUp:
+        _paintChevronUp(canvas, size);
+      case AppIconName.copy:
+        _paintCopy(canvas, size);
+      case AppIconName.archive:
+        _paintArchive(canvas, size);
+      case AppIconName.keyRound:
+        _paintKeyRound(canvas, size);
+      case AppIconName.fingerprint:
+        _paintFingerprint(canvas, size);
+      case AppIconName.fileText:
+        _paintFileText(canvas, size);
+      case AppIconName.headphones:
+        _paintHeadphones(canvas, size);
+      case AppIconName.messageSquare:
+        _paintMessageSquare(canvas, size);
+      case AppIconName.share:
+        _paintShare(canvas, size);
+      case AppIconName.phoneCall:
+        _paintPhoneCall(canvas, size);
+      case AppIconName.palette:
+        _paintPalette(canvas, size);
+      case AppIconName.logOut:
+        _paintLogOut(canvas, size);
     }
   }
 
@@ -1414,6 +1438,239 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.drawLine(const Offset(3.4, 3.6), const Offset(20.6, 20.4), p);
     canvas.restore();
   }
+
+
+  void _paintChevronUp(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    final path = Path()
+      ..moveTo(6, 15)
+      ..lineTo(12, 9)
+      ..lineTo(18, 15);
+    canvas.drawPath(path, p);
+    canvas.restore();
+  }
+
+
+  void _paintCopy(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(8.5, 8.5, 12, 12),
+        const Radius.circular(2.2),
+      ),
+      p,
+    );
+    final back = Path()
+      ..moveTo(5.5, 15.5)
+      ..lineTo(4.8, 15.5)
+      ..quadraticBezierTo(3.5, 15.5, 3.5, 14.2)
+      ..lineTo(3.5, 4.8)
+      ..quadraticBezierTo(3.5, 3.5, 4.8, 3.5)
+      ..lineTo(14.2, 3.5)
+      ..quadraticBezierTo(15.5, 3.5, 15.5, 4.8)
+      ..lineTo(15.5, 5.5);
+    canvas.drawPath(back, p);
+    canvas.restore();
+  }
+
+
+  void _paintArchive(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(2.5, 3.5, 19, 4.5),
+        const Radius.circular(1.3),
+      ),
+      p,
+    );
+    final body = Path()
+      ..moveTo(4, 8)
+      ..lineTo(4, 18.5)
+      ..quadraticBezierTo(4, 20, 5.5, 20)
+      ..lineTo(18.5, 20)
+      ..quadraticBezierTo(20, 20, 20, 18.5)
+      ..lineTo(20, 8);
+    canvas.drawPath(body, p);
+    canvas.drawLine(const Offset(10, 12), const Offset(14, 12), p);
+    canvas.restore();
+  }
+
+
+  void _paintKeyRound(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    canvas.drawCircle(const Offset(8, 15.5), 4.2, p);
+    final stem = Path()
+      ..moveTo(11.1, 12.6)
+      ..lineTo(20, 4)
+      ..moveTo(17.5, 6.5)
+      ..lineTo(19.8, 8.8)
+      ..moveTo(15.2, 8.8)
+      ..lineTo(17.2, 10.8);
+    canvas.drawPath(stem, p);
+    canvas.restore();
+  }
+
+
+  void _paintFingerprint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.65);
+    canvas.drawArc(const Rect.fromLTWH(4, 4, 16, 16), -2.5, 3.3, false, p);
+    canvas.drawArc(const Rect.fromLTWH(7, 7, 10, 11), -2.6, 4.1, false, p);
+    canvas.drawArc(const Rect.fromLTWH(9.8, 9.8, 4.4, 7.2), -2.2, 3.9, false, p);
+    canvas.drawLine(const Offset(12, 12.5), const Offset(12, 18.5), p);
+    canvas.restore();
+  }
+
+
+  void _paintFileText(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    final page = Path()
+      ..moveTo(6, 3)
+      ..lineTo(14.5, 3)
+      ..lineTo(19, 7.5)
+      ..lineTo(19, 19.5)
+      ..quadraticBezierTo(19, 21, 17.5, 21)
+      ..lineTo(6, 21)
+      ..quadraticBezierTo(4.5, 21, 4.5, 19.5)
+      ..lineTo(4.5, 4.5)
+      ..quadraticBezierTo(4.5, 3, 6, 3)
+      ..close();
+    canvas.drawPath(page, p);
+    canvas.drawLine(const Offset(8.5, 11.5), const Offset(15.5, 11.5), p);
+    canvas.drawLine(const Offset(8.5, 15.5), const Offset(13.5, 15.5), p);
+    canvas.restore();
+  }
+
+
+  void _paintHeadphones(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    canvas.drawArc(const Rect.fromLTWH(3.5, 4, 17, 15), 3.14159, 3.14159, false, p);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 13, 3.5, 6.5), const Radius.circular(1.4)),
+      p,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(17, 13, 3.5, 6.5), const Radius.circular(1.4)),
+      p,
+    );
+    canvas.restore();
+  }
+
+
+  void _paintMessageSquare(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    final bubble = Path()
+      ..moveTo(4.5, 4.5)
+      ..lineTo(19.5, 4.5)
+      ..quadraticBezierTo(21, 4.5, 21, 6)
+      ..lineTo(21, 15.5)
+      ..quadraticBezierTo(21, 17, 19.5, 17)
+      ..lineTo(8, 17)
+      ..lineTo(3.5, 20.8)
+      ..lineTo(3.5, 6)
+      ..quadraticBezierTo(3.5, 4.5, 4.5, 4.5)
+      ..close();
+    canvas.drawPath(bubble, p);
+    canvas.drawLine(const Offset(8, 9.5), const Offset(16, 9.5), p);
+    canvas.drawLine(const Offset(8, 12.8), const Offset(13, 12.8), p);
+    canvas.restore();
+  }
+
+
+  void _paintShare(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    canvas.drawCircle(const Offset(18, 5.5), 2.5, p);
+    canvas.drawCircle(const Offset(6, 12), 2.5, p);
+    canvas.drawCircle(const Offset(18, 18.5), 2.5, p);
+    canvas.drawLine(const Offset(8.3, 10.8), const Offset(15.7, 6.7), p);
+    canvas.drawLine(const Offset(8.3, 13.2), const Offset(15.7, 17.3), p);
+    canvas.restore();
+  }
+
+
+  void _paintPhoneCall(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    final phone = Path()
+      ..moveTo(5.5, 4)
+      ..lineTo(9, 4)
+      ..lineTo(10.5, 8)
+      ..lineTo(8.3, 9.7)
+      ..quadraticBezierTo(10.1, 13.5, 14.3, 15.7)
+      ..lineTo(16, 13.5)
+      ..lineTo(20, 15)
+      ..lineTo(20, 18.5)
+      ..quadraticBezierTo(20, 20.5, 17.5, 20.2)
+      ..quadraticBezierTo(7.5, 19.2, 4, 6.5)
+      ..quadraticBezierTo(3.8, 4, 5.5, 4);
+    canvas.drawPath(phone, p);
+    canvas.drawArc(const Rect.fromLTWH(13.5, 3.5, 7, 7), -1.57, 1.57, false, p);
+    canvas.restore();
+  }
+
+
+  void _paintPalette(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    final shape = Path()
+      ..moveTo(12, 3)
+      ..arcToPoint(const Offset(21, 12), radius: const Radius.circular(9))
+      ..quadraticBezierTo(21, 14.5, 18.2, 14.5)
+      ..lineTo(16.2, 14.5)
+      ..quadraticBezierTo(14.5, 14.5, 14.5, 16.2)
+      ..quadraticBezierTo(14.5, 21, 11.8, 21)
+      ..arcToPoint(const Offset(12, 3), radius: const Radius.circular(9));
+    canvas.drawPath(shape, p);
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(const Offset(8, 10), 1.1, fill);
+    canvas.drawCircle(const Offset(11.5, 7.5), 1.1, fill);
+    canvas.drawCircle(const Offset(15.5, 9), 1.1, fill);
+    canvas.restore();
+  }
+
+
+  void _paintLogOut(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint();
+    final door = Path()
+      ..moveTo(9, 20.5)
+      ..lineTo(5.5, 20.5)
+      ..quadraticBezierTo(4, 20.5, 4, 19)
+      ..lineTo(4, 5)
+      ..quadraticBezierTo(4, 3.5, 5.5, 3.5)
+      ..lineTo(9, 3.5);
+    canvas.drawPath(door, p);
+    canvas.drawLine(const Offset(9, 12), const Offset(20, 12), p);
+    final arrow = Path()
+      ..moveTo(15.5, 7.5)
+      ..lineTo(20, 12)
+      ..lineTo(15.5, 16.5);
+    canvas.drawPath(arrow, p);
+    canvas.restore();
+  }
+
 
   @override
   bool shouldRepaint(covariant AppVectorIconPainter oldDelegate) {

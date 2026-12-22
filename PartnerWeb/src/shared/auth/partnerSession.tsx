@@ -44,11 +44,22 @@ function resolveAccountId(key: PartnerDevAccountKey): string {
   return DEV_PARTNER_PRESETS[key].accountId;
 }
 
+export interface PartnerActorOverride {
+  actorUserId: string;
+  partnerAccountId: string;
+}
+
 /**
- * Isolated TransportPartner session provider using deterministic DEV actor headers
- * aligned with Hamoola.BuildingBlocks ICurrentActorContext without touching Identity.
+ * Partner Marketplace actor controller projecting the authenticated Identity user & portal account
+ * when signed in, with deterministic test presets for isolated Vitest component runs.
  */
-export function PartnerSessionProvider({ children }: { children: ReactNode }) {
+export function PartnerSessionProvider({
+  authenticatedActor,
+  children,
+}: {
+  authenticatedActor?: PartnerActorOverride | null;
+  children: ReactNode;
+}) {
   const [accountKey, setAccountKeyState] = useState<PartnerDevAccountKey>(
     readInitialAccountKey,
   );
@@ -68,8 +79,9 @@ export function PartnerSessionProvider({ children }: { children: ReactNode }) {
     <PartnerSessionContext.Provider
       value={{
         accountKey,
-        actorUserId: preset.actorUserId,
-        partnerAccountId: resolveAccountId(accountKey),
+        actorUserId: authenticatedActor?.actorUserId ?? preset.actorUserId,
+        partnerAccountId:
+          authenticatedActor?.partnerAccountId ?? resolveAccountId(accountKey),
         accountType: 'TransportPartner',
         actorRole: 'PartnerDispatcher',
         setAccountKey,

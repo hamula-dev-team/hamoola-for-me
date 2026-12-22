@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.TransportRequests.APIs;
@@ -26,8 +27,8 @@ public static class TransportRequestsModuleExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? configuration["Database:ConnectionString"];
+        var connectionString = DatabaseConnectionResolver.Resolve(configuration)
+            ?? throw new InvalidOperationException("Database:ConnectionString (or ConnectionStrings:DefaultConnection) must be configured.");
 
         services.AddDbContext<TransportRequestsDbContext>(options =>
         {

@@ -1,4 +1,6 @@
 namespace Hamoola.BuildingBlocks.Resources;
 
-/// <summary>Marker type for shared cross-module localization resources (.resx).</summary>
+/// <summary>
+/// Marker class for cross-module shared <c>.resx</c> localization resources (<c>SharedResource.resx</c> / <c>SharedResource.ar.resx</c>).
+/// </summary>
 public sealed class SharedResource;

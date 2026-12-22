@@ -1,11 +1,13 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import arAdmin from './locales/ar/admin.json';
 import arAuth from './locales/ar/auth.json';
 import arCatalogs from './locales/ar/catalogs.json';
 import arCommon from './locales/ar/common.json';
 import arCurrencies from './locales/ar/currencies.json';
 import arGeography from './locales/ar/geography.json';
+import arIdentity from './locales/ar/identity.json';
 import arLedgerSagas from './locales/ar/ledgerSagas.json';
 import arLoadsMarketplace from './locales/ar/loadsMarketplace.json';
 import arPolicies from './locales/ar/policies.json';
@@ -13,11 +15,13 @@ import arProviders from './locales/ar/providers.json';
 import arSettings from './locales/ar/settings.json';
 import arTopupsPayouts from './locales/ar/topupsPayouts.json';
 import arVehicles from './locales/ar/vehicles.json';
+import enAdmin from './locales/en/admin.json';
 import enAuth from './locales/en/auth.json';
 import enCatalogs from './locales/en/catalogs.json';
 import enCommon from './locales/en/common.json';
 import enCurrencies from './locales/en/currencies.json';
 import enGeography from './locales/en/geography.json';
+import enIdentity from './locales/en/identity.json';
 import enLedgerSagas from './locales/en/ledgerSagas.json';
 import enLoadsMarketplace from './locales/en/loadsMarketplace.json';
 import enPolicies from './locales/en/policies.json';
@@ -58,6 +62,8 @@ void i18n.use(initReactI18next).init({
     ar: {
       common: arCommon,
       auth: arAuth,
+      admin: arAdmin,
+      identity: arIdentity,
       catalogs: arCatalogs,
       currencies: arCurrencies,
       geography: arGeography,
@@ -72,6 +78,8 @@ void i18n.use(initReactI18next).init({
     en: {
       common: enCommon,
       auth: enAuth,
+      admin: enAdmin,
+      identity: enIdentity,
       catalogs: enCatalogs,
       currencies: enCurrencies,
       geography: enGeography,
@@ -90,6 +98,8 @@ void i18n.use(initReactI18next).init({
   ns: [
     'common',
     'auth',
+    'admin',
+    'identity',
     'catalogs',
     'currencies',
     'geography',

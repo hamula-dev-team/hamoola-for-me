@@ -25,7 +25,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/10-hybrid-postgresql-efcore-governance.md` (`glob`: Backend, SQL, DB docs) — Hybrid PostgreSQL 18 + EF Core workflow, test DB isolation & handoff manifest.
 * `.agent/rules/11-ui-design-standards.md` (`glob`: `*Web`, `*App`, Guides) — UI craft gates, clean operational copy, Admin settings layout & risk-based `Nano Banana`.
 * `.agent/rules/12-toast-notifications.md` (`glob`: `*Web`) — Direction-aware floating toast notifications & `@theme inline` tones.
-* `.agent/rules/13-session-connectivity-and-nonblocking-ui.md` *(reserved for `track/shehab` on `dev` merge)* — Centralized session/refresh governance, connectivity handling & non-blocking UI exits.
+* `.agent/rules/13-session-connectivity-and-nonblocking-ui.md` (`always_on`) — Centralized session/refresh governance, connectivity handling & non-blocking UI exits.
 * `.agent/rules/14-github-mcp-research-governance.md` (`model_decision`) — GitHub MCP reference research governance before major architectural phases.
 * `.agent/rules/15-session-hygiene-rtl-and-team-sync.md` (`always_on`) — RTL bullet-list formatting, Mandatory Compact Gate & read-only Shehab sync protocol.
 * `.agent/rules/16-keyboard-shortcuts.md` (`glob`: `*Web`) — Physical-key (`event.code`) Web shortcuts, LIFO `Escape` stack & `Ctrl/Cmd+K`.

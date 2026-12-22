@@ -46,6 +46,18 @@ enum AppIconName {
   warningTriangle,
   cloudOff,
   cloudSystem,
+  chevronUp,
+  copy,
+  archive,
+  keyRound,
+  fingerprint,
+  fileText,
+  headphones,
+  messageSquare,
+  share,
+  phoneCall,
+  palette,
+  logOut,
 }
 
 /// Standardized icon dimension tokens.

@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.Modules.Marketplace.APIs;
@@ -24,8 +25,8 @@ public static class MarketplaceModuleExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? configuration["Database:ConnectionString"];
+        var connectionString = DatabaseConnectionResolver.Resolve(configuration)
+            ?? throw new InvalidOperationException("Database:ConnectionString (or ConnectionStrings:DefaultConnection) must be configured.");
 
         services.AddDbContext<MarketplaceDbContext>(options =>
         {
