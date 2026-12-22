@@ -1,22 +1,18 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DepartmentCode, PermissionCode } from '../../../shared/admin/types.ts';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import type { DepartmentCode } from '../../../shared/admin/types.ts';
+import { useActiveWorkScope } from '../../../shared/auth/sessionManager.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
 import {
   type StaffDepartmentCatalogDto,
   type StaffDetailDto,
   type StaffPermissionCatalogDto,
-  type StaffPermissionDependencyDto,
   type StaffRoleCatalogDto,
   createAdminStaffApi,
 } from '../api/staffApi.ts';
-import {
-  buildPermissionNameMap,
-  resolveApiErrorMessage,
-  summarizeDepartmentRoleAccess,
-} from '../domain/staffAccess.ts';
-import { DepartmentAccessPreview } from './DepartmentAccessPreview.tsx';
-import { DepartmentExtraPermissionsSection } from './DepartmentExtraPermissionsSection.tsx';
+import { resolveApiErrorMessage } from '../domain/staffAccess.ts';
 import {
   type StaffFormField,
   type StaffValidationError,
@@ -29,7 +25,6 @@ interface AddStaffDrawerProps {
   departments: StaffDepartmentCatalogDto[];
   roles: StaffRoleCatalogDto[];
   permissions: StaffPermissionCatalogDto[];
-  dependencies: StaffPermissionDependencyDto[];
   initialDepartmentCode?: DepartmentCode;
   onClose: () => void;
   onUnauthorized: () => void;
@@ -41,34 +36,54 @@ export function AddStaffDrawer({
   accessToken,
   departments,
   roles,
-  permissions,
-  dependencies,
+  permissions: _permissions,
   initialDepartmentCode,
   onClose,
   onUnauthorized,
   onCreated,
 }: AddStaffDrawerProps) {
   const { t, i18n } = useTranslation(['admin', 'common']);
+  useActiveWorkScope(isOpen, 'add-staff-drawer');
+  const { currentStaff } = useAdminStore();
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const isAr = !i18n.language.startsWith('en');
 
-  const activeDepartments = useMemo(() => departments.filter((d) => d.isActive), [departments]);
+  const activeDepartments = useMemo(
+    () =>
+      departments.filter(
+        (d) => d.isActive && (isSuperAdmin || d.code !== 'EXECUTIVE'),
+      ),
+    [departments, isSuperAdmin],
+  );
 
   const [fullNameAr, setFullNameAr] = useState('');
   const [fullNameEn, setFullNameEn] = useState('');
-  const [jobTitleAr, setJobTitleAr] = useState('');
-  const [jobTitleEn, setJobTitleEn] = useState('');
   const [email, setEmail] = useState('');
   const [initialPassword, setInitialPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [emailInputUnlocked, setEmailInputUnlocked] = useState(false);
+  const [passwordInputUnlocked, setPasswordInputUnlocked] = useState(false);
   const [departmentCode, setDepartmentCode] = useState<DepartmentCode>(
     () => initialDepartmentCode ?? activeDepartments[0]?.code ?? 'VERIFICATION',
   );
-  const [directPermissionCodes, setDirectPermissionCodes] = useState<PermissionCode[]>([]);
+  const [roleCode, setRoleCode] = useState<string>(() => {
+    const initDept = initialDepartmentCode ?? activeDepartments[0]?.code ?? 'VERIFICATION';
+    const matching = roles.filter(
+      (r) => r.isActive && r.departmentCode === initDept && r.code !== 'SUPER_ADMIN',
+    );
+    const deptObj = activeDepartments.find((d) => d.code === initDept);
+    if (deptObj && matching.some((r) => r.code === deptObj.defaultRoleCode)) {
+      return deptObj.defaultRoleCode;
+    }
+    return matching[0]?.code ?? '';
+  });
   const [auditReason, setAuditReason] = useState('');
 
   const [activeError, setActiveError] = useState<StaffValidationError | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEscapeKey(isOpen && !isSubmitting, onClose);
 
   const fieldRefs = useRef<Partial<Record<StaffFormField, HTMLElement | null>>>({});
   const registerRef = (field: StaffFormField) => (el: HTMLElement | null) => {
@@ -80,23 +95,26 @@ export function AddStaffDrawer({
     [activeDepartments, departmentCode],
   );
 
-  const accessSummary = useMemo(
+  const departmentRoles = useMemo(
     () =>
-      summarizeDepartmentRoleAccess({
-        departmentCode,
-        departments: activeDepartments,
-        roles,
-        permissions,
-        dependencies,
-        directPermissionCodes,
-      }),
-    [activeDepartments, departmentCode, dependencies, directPermissionCodes, permissions, roles],
+      roles.filter(
+        (r) => r.isActive && r.departmentCode === departmentCode && r.code !== 'SUPER_ADMIN',
+      ),
+    [departmentCode, roles],
   );
 
-  const permissionNameMap = useMemo(
-    () => buildPermissionNameMap(permissions, isAr),
-    [isAr, permissions],
-  );
+  const effectiveRoleCode = useMemo(() => {
+    if (roleCode && departmentRoles.some((r) => r.code === roleCode)) {
+      return roleCode;
+    }
+    if (
+      selectedDepartment &&
+      departmentRoles.some((r) => r.code === selectedDepartment.defaultRoleCode)
+    ) {
+      return selectedDepartment.defaultRoleCode;
+    }
+    return departmentRoles[0]?.code ?? '';
+  }, [departmentRoles, roleCode, selectedDepartment]);
 
   if (!isOpen) {
     return null;
@@ -109,27 +127,16 @@ export function AddStaffDrawer({
 
   const handleDepartmentChange = (nextDept: DepartmentCode) => {
     setDepartmentCode(nextDept);
-    // Keep only non-inherited extra permissions belonging strictly to the newly selected department.
-    const nextSummary = summarizeDepartmentRoleAccess({
-      departmentCode: nextDept,
-      departments: activeDepartments,
-      roles,
-      permissions,
-      dependencies,
-      directPermissionCodes: [],
-    });
-    const allowedExtraCodes = new Set(
-      nextSummary.availableExtraPermissions.map((p) => p.code),
+    const nextMatchingRoles = roles.filter(
+      (r) => r.isActive && r.departmentCode === nextDept && r.code !== 'SUPER_ADMIN',
     );
-    setDirectPermissionCodes((prev) => prev.filter((code) => allowedExtraCodes.has(code)));
+    const nextDeptObj = activeDepartments.find((d) => d.code === nextDept);
+    const nextRole =
+      nextDeptObj && nextMatchingRoles.some((r) => r.code === nextDeptObj.defaultRoleCode)
+        ? nextDeptObj.defaultRoleCode
+        : nextMatchingRoles[0]?.code ?? '';
+    setRoleCode(nextRole);
     clearErrorIfMatching('departmentCode');
-  };
-
-  const toggleDirectPermission = (code: PermissionCode) => {
-    setDirectPermissionCodes((prev) =>
-      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
-    );
-    setServerError(null);
   };
 
   const scrollToField = (field: StaffFormField) => {
@@ -146,8 +153,6 @@ export function AddStaffDrawer({
     const validation = validateCreateStaffSequential({
       fullNameAr,
       fullNameEn,
-      jobTitleAr,
-      jobTitleEn,
       email,
       departmentCode,
       initialPassword,
@@ -166,12 +171,11 @@ export function AddStaffDrawer({
     const res = await createAdminStaffApi(accessToken, i18n.language, {
       fullNameAr: fullNameAr.trim(),
       fullNameEn: fullNameEn.trim(),
-      jobTitleAr: jobTitleAr.trim(),
-      jobTitleEn: jobTitleEn.trim(),
       email: email.trim(),
       departmentCode,
+      roleCode: effectiveRoleCode || undefined,
       initialPassword,
-      directPermissionCodes,
+      directPermissionCodes: [],
       auditReason: auditReason.trim(),
     });
 
@@ -233,7 +237,7 @@ export function AddStaffDrawer({
         </header>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} noValidate className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <form onSubmit={handleSubmit} noValidate autoComplete="off" className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {serverError && (
             <div
               role="alert"
@@ -288,50 +292,6 @@ export function AddStaffDrawer({
             </div>
           </div>
 
-          {/* Arabic + English Job Titles */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="staff-create-title-ar" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
-                {t('admin:staff.createDrawer.jobTitleArLabel')}
-              </label>
-              <input
-                ref={registerRef('jobTitleAr')}
-                id="staff-create-title-ar"
-                type="text"
-                value={jobTitleAr}
-                onFocus={() => clearErrorIfMatching('jobTitleAr')}
-                onChange={(e) => {
-                  setJobTitleAr(e.target.value);
-                  clearErrorIfMatching('jobTitleAr');
-                }}
-                placeholder={t('admin:staff.createDrawer.jobTitleArPlaceholder')}
-                className="admin-input min-h-[44px]"
-              />
-              {renderFieldError('jobTitleAr')}
-            </div>
-
-            <div>
-              <label htmlFor="staff-create-title-en" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
-                {t('admin:staff.createDrawer.jobTitleEnLabel')}
-              </label>
-              <input
-                ref={registerRef('jobTitleEn')}
-                id="staff-create-title-en"
-                type="text"
-                dir="ltr"
-                value={jobTitleEn}
-                onFocus={() => clearErrorIfMatching('jobTitleEn')}
-                onChange={(e) => {
-                  setJobTitleEn(e.target.value);
-                  clearErrorIfMatching('jobTitleEn');
-                }}
-                placeholder={t('admin:staff.createDrawer.jobTitleEnPlaceholder')}
-                className="admin-input min-h-[44px]"
-              />
-              {renderFieldError('jobTitleEn')}
-            </div>
-          </div>
-
           {/* Email + Department */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -341,10 +301,19 @@ export function AddStaffDrawer({
               <input
                 ref={registerRef('email')}
                 id="staff-create-email"
+                name="staff-create-email-field"
                 type="email"
                 dir="ltr"
+                autoComplete="off"
+                readOnly={!emailInputUnlocked}
+                data-lpignore="true"
+                data-1p-ignore="true"
                 value={email}
-                onFocus={() => clearErrorIfMatching('email')}
+                onPointerDown={() => setEmailInputUnlocked(true)}
+                onFocus={() => {
+                  setEmailInputUnlocked(true);
+                  clearErrorIfMatching('email');
+                }}
                 onChange={(e) => {
                   setEmail(e.target.value);
                   clearErrorIfMatching('email');
@@ -386,10 +355,19 @@ export function AddStaffDrawer({
               <input
                 ref={registerRef('initialPassword')}
                 id="staff-create-password"
+                name="staff-create-password-field"
                 type={showPassword ? 'text' : 'password'}
                 dir="ltr"
+                autoComplete="new-password"
+                readOnly={!passwordInputUnlocked}
+                data-lpignore="true"
+                data-1p-ignore="true"
                 value={initialPassword}
-                onFocus={() => clearErrorIfMatching('initialPassword')}
+                onPointerDown={() => setPasswordInputUnlocked(true)}
+                onFocus={() => {
+                  setPasswordInputUnlocked(true);
+                  clearErrorIfMatching('initialPassword');
+                }}
                 onChange={(e) => {
                   setInitialPassword(e.target.value);
                   clearErrorIfMatching('initialPassword');
@@ -413,28 +391,33 @@ export function AddStaffDrawer({
             {renderFieldError('initialPassword')}
           </div>
 
-          {/* Automatic Department Role + Included Permissions Preview */}
-          <DepartmentAccessPreview
-            departmentCode={departmentCode}
-            departments={activeDepartments}
-            roleName={
-              selectedDepartment
-                ? isAr
-                  ? selectedDepartment.defaultRoleNameAr
-                  : selectedDepartment.defaultRoleNameEn
-                : '—'
-            }
-            includedPermissions={accessSummary.includedPermissions}
-            singleColumn
-          />
-
-          {/* Optional Direct Permissions Scoped Strictly to Selected Department */}
-          <DepartmentExtraPermissionsSection
-            summary={accessSummary}
-            directPermissionCodes={directPermissionCodes}
-            permissionNameMap={permissionNameMap}
-            onTogglePermission={toggleDirectPermission}
-          />
+          {/* Approved Role Selector inside Department */}
+          <div>
+            <label htmlFor="staff-create-role" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+              {t('admin:staff.createDrawer.roleSelectLabel')}
+            </label>
+            {departmentRoles.length > 0 ? (
+              <select
+                id="staff-create-role"
+                value={effectiveRoleCode}
+                onChange={(e) => {
+                  setRoleCode(e.target.value);
+                  setServerError(null);
+                }}
+                className="admin-input min-h-[44px]"
+              >
+                {departmentRoles.map((role) => (
+                  <option key={role.code} value={role.code}>
+                    {isAr ? role.nameAr : role.nameEn}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <p className="rounded-[12px] border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-2.5 text-[12.5px] font-bold text-[#92400E]">
+                {t('admin:staff.createDrawer.noRolesForDepartment')}
+              </p>
+            )}
+          </div>
 
           {/* Audit Reason */}
           <div>

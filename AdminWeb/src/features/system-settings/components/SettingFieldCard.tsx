@@ -3,15 +3,19 @@ import { useTranslation } from 'react-i18next';
 import type { SystemSettingItemDto } from '../../../shared/api/systemSettingsApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
+  HEX_COLOR_PATTERN,
   SMS_TEMPLATE_TOKENS,
   type SettingValidationError,
   type TemplatePreviewContext,
   displayTemplateToRaw,
   formatSettingDisplayValue,
+  isHexColorSettingKey,
   isSmsTemplateKey,
   rawTemplateToDisplay,
   renderTemplateLivePreview,
 } from '../domain/settingsValidation.ts';
+
+const QUEUE_COLOR_PRESETS = ['#10B981', '#F59E0B', '#EF4444', '#4338CA', '#0EA5E9'] as const;
 
 interface SettingFieldCardProps {
   setting: SystemSettingItemDto;
@@ -54,7 +58,10 @@ export function SettingFieldCard({
   const isDeliveryProvider = setting.key === 'identity.otp.delivery_provider';
   const isTemplate = isSmsTemplateKey(setting.key);
   const isGatewayUrl = setting.key === 'identity.sms_gateway.base_url';
-  const isWideField = isTemplate || isGatewayUrl;
+  const isColorSetting = isHexColorSettingKey(setting.key);
+  const normalizedHexColor = HEX_COLOR_PATTERN.test(draftValue.trim())
+    ? draftValue.trim().toUpperCase()
+    : '#4338CA';
   const isNumeric = setting.valueType === 'INTEGER' || setting.valueType === 'DECIMAL';
 
   const defaultDisplay = formatSettingDisplayValue(
@@ -100,196 +107,353 @@ export function SettingFieldCard({
     });
   };
 
-  return (
-    <div
-      ref={(el) => registerRef(setting.key, el)}
-      className={[
-        'flex flex-col justify-between rounded-[16px] border bg-[#FFFFFF] p-4 transition-colors duration-150 sm:p-5',
-        isWideField ? 'md:col-span-2' : '',
-        hasError
-          ? 'border-[#DC2626]'
-          : isDirty
-            ? 'border-[#4338CA]/60'
-            : 'border-[#E2E8F0]',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <div>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <label
-                htmlFor={inputId}
-                className="text-[14.5px] font-bold leading-snug text-[#0F172A]"
-              >
-                {label}
-              </label>
-              {isDirty && (
-                <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11px] font-bold text-[#4338CA]">
-                  {t('admin:systemSettings.badges.modified')}
-                </span>
-              )}
-              {!setting.isEditable && (
-                <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-semibold text-[#64748B]">
-                  {t('admin:systemSettings.badges.protected')}
-                </span>
-              )}
-            </div>
-            {description && (
-              <p className="mt-1 text-[12.5px] leading-relaxed text-[#64748B]">
-                {description}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-3.5">
-          {setting.valueType === 'BOOLEAN' ? (
-            <div className="flex min-h-[46px] items-center justify-between rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
-              <span className="text-[13px] font-semibold text-[#0F172A]">
-                {draftValue === 'true'
-                  ? t('admin:systemSettings.boolean.enabled')
-                  : t('admin:systemSettings.boolean.disabled')}
-              </span>
-              <button
-                id={inputId}
-                type="button"
-                role="switch"
-                aria-checked={draftValue === 'true'}
-                aria-label={label}
-                disabled={isReadOnly}
-                onClick={() => {
-                  onFocusField(setting.key);
-                  onChange(setting.key, draftValue === 'true' ? 'false' : 'true');
-                }}
-                className={[
-                  'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60',
-                  draftValue === 'true' ? 'bg-[#4338CA]' : 'bg-[#CBD5E1]',
-                ].join(' ')}
-              >
-                <span
-                  className={[
-                    'inline-block h-6 w-6 rounded-full bg-[#FFFFFF] transition-transform duration-150',
-                    draftValue === 'true'
-                      ? 'ltr:translate-x-5 rtl:-translate-x-5'
-                      : 'translate-x-0',
-                  ].join(' ')}
-                />
-              </button>
-            </div>
-          ) : isDeliveryProvider ? (
-            <select
-              id={inputId}
-              value={draftValue}
-              disabled={isReadOnly}
-              aria-invalid={hasError}
-              aria-describedby={hasError ? errorId : undefined}
-              onFocus={() => onFocusField(setting.key)}
-              onChange={(e) => onChange(setting.key, e.target.value)}
+  const renderControl = () => {
+    if (setting.valueType === 'BOOLEAN') {
+      return (
+        <div className="flex min-h-[42px] items-center justify-between gap-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
+          <span className="text-[13px] font-semibold text-[#0F172A]">
+            {draftValue === 'true'
+              ? t('admin:systemSettings.boolean.enabled')
+              : t('admin:systemSettings.boolean.disabled')}
+          </span>
+          <button
+            id={inputId}
+            type="button"
+            role="switch"
+            aria-checked={draftValue === 'true'}
+            aria-label={label}
+            disabled={isReadOnly}
+            onClick={() => {
+              onFocusField(setting.key);
+              onChange(setting.key, draftValue === 'true' ? 'false' : 'true');
+            }}
+            className={[
+              'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60',
+              draftValue === 'true' ? 'bg-[#4338CA]' : 'bg-[#CBD5E1]',
+            ].join(' ')}
+          >
+            <span
               className={[
-                'admin-input min-h-[46px] cursor-pointer px-3.5 text-[13.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-60',
-                hasError ? 'admin-input--error' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            >
-              <option value="ANDROID_SMS_GATEWAY">
-                {t('admin:systemSettings.providers.androidSmsGateway')}
-              </option>
-              <option value="DEV_PREVIEW">
-                {t('admin:systemSettings.providers.devPreview')}
-              </option>
-            </select>
-          ) : isTemplate ? (
-            <div className="space-y-2.5">
-              <textarea
-                ref={textareaRef}
-                id={inputId}
-                rows={2}
-                dir={setting.key.endsWith('_en') ? 'ltr' : 'rtl'}
-                value={templateDisplayValue}
-                disabled={isReadOnly}
-                aria-invalid={hasError}
-                aria-describedby={hasError ? errorId : undefined}
-                onFocus={() => onFocusField(setting.key)}
-                onChange={(e) =>
-                  onChange(setting.key, displayTemplateToRaw(e.target.value))
-                }
-                className={[
-                  'admin-input min-h-[72px] px-3.5 py-2.5 text-[13.5px] font-medium leading-relaxed disabled:cursor-not-allowed disabled:opacity-60',
-                  hasError ? 'admin-input--error' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-
-              {livePreviewText && (
-                <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[12px]">
-                  <span className="shrink-0 font-bold text-[#64748B]">
-                    {t('admin:systemSettings.templateTokens.previewLabel')}:
-                  </span>
-                  <span
-                    dir={setting.key.endsWith('_en') ? 'ltr' : 'rtl'}
-                    className="font-semibold text-[#0F172A]"
-                  >
-                    {livePreviewText}
-                  </span>
-                </div>
-              )}
-            </div>
-          ) : isNumeric ? (
-            <div
-              className={[
-                'flex min-h-[46px] items-stretch overflow-hidden rounded-[12px] border bg-[#FFFFFF] transition-colors focus-within:border-[#4338CA] focus-within:ring-2 focus-within:ring-[#4338CA]/20',
-                hasError ? 'border-[#DC2626]' : 'border-[#CBD5E1]',
+                'inline-block h-5 w-5 rounded-full bg-[#FFFFFF] transition-transform duration-150',
+                draftValue === 'true'
+                  ? 'ltr:translate-x-5 rtl:-translate-x-5'
+                  : 'translate-x-0',
               ].join(' ')}
+            />
+          </button>
+        </div>
+      );
+    }
+
+    if (isDeliveryProvider) {
+      return (
+        <select
+          id={inputId}
+          value={draftValue}
+          disabled={isReadOnly}
+          aria-invalid={hasError}
+          aria-describedby={hasError ? errorId : undefined}
+          onFocus={() => onFocusField(setting.key)}
+          onChange={(e) => onChange(setting.key, e.target.value)}
+          className={[
+            'admin-input min-h-[42px] cursor-pointer px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-60',
+            hasError ? 'admin-input--error' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          <option value="ANDROID_SMS_GATEWAY">
+            {t('admin:systemSettings.providers.androidSmsGateway')}
+          </option>
+          <option value="DEV_PREVIEW">
+            {t('admin:systemSettings.providers.devPreview')}
+          </option>
+        </select>
+      );
+    }
+
+    if (isNumeric) {
+      return (
+        <div
+          className={[
+            'flex min-h-[42px] items-stretch overflow-hidden rounded-[10px] border bg-[#FFFFFF] transition-colors focus-within:border-[#4338CA] focus-within:ring-2 focus-within:ring-[#4338CA]/20',
+            hasError ? 'border-[#DC2626]' : 'border-[#CBD5E1]',
+          ].join(' ')}
+        >
+          <input
+            id={inputId}
+            type="text"
+            inputMode={setting.valueType === 'INTEGER' ? 'numeric' : 'decimal'}
+            dir="ltr"
+            value={draftValue}
+            disabled={isReadOnly}
+            aria-invalid={hasError}
+            aria-describedby={hasError ? errorId : undefined}
+            onFocus={() => onFocusField(setting.key)}
+            onChange={(e) => onChange(setting.key, e.target.value)}
+            className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-start font-mono text-[14px] font-bold tabular-nums text-[#0F172A] outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          />
+          {unit && (
+            <span className="flex shrink-0 items-center border-s border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[12px] font-bold text-[#64748B]">
+              {unit}
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    if (isColorSetting) {
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <label
+              className="relative flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF]"
+              title={t('admin:systemSettings.colorPicker.chooseColor')}
             >
-              <input
-                id={inputId}
-                type="text"
-                inputMode={setting.valueType === 'INTEGER' ? 'numeric' : 'decimal'}
-                dir="ltr"
-                value={draftValue}
-                disabled={isReadOnly}
-                aria-invalid={hasError}
-                aria-describedby={hasError ? errorId : undefined}
-                onFocus={() => onFocusField(setting.key)}
-                onChange={(e) => onChange(setting.key, e.target.value)}
-                className="min-h-[44px] min-w-0 flex-1 bg-transparent px-3.5 text-start font-mono text-[14.5px] font-bold tabular-nums text-[#0F172A] outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              <span
+                className="h-6 w-6 rounded-[6px] border border-black/10"
+                style={{ backgroundColor: normalizedHexColor }}
               />
-              {unit && (
-                <span className="flex shrink-0 items-center border-s border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[12px] font-bold text-[#64748B]">
-                  {unit}
-                </span>
-              )}
-            </div>
-          ) : (
+              <input
+                type="color"
+                aria-label={label}
+                value={normalizedHexColor}
+                disabled={isReadOnly}
+                onFocus={() => onFocusField(setting.key)}
+                onChange={(e) => onChange(setting.key, e.target.value.toUpperCase())}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+              />
+            </label>
+
             <input
               id={inputId}
-              type={isGatewayUrl ? 'url' : 'text'}
-              dir={isGatewayUrl || setting.key.endsWith('_en') ? 'ltr' : undefined}
+              type="text"
+              dir="ltr"
+              maxLength={7}
               value={draftValue}
               disabled={isReadOnly}
               aria-invalid={hasError}
               aria-describedby={hasError ? errorId : undefined}
               onFocus={() => onFocusField(setting.key)}
-              onChange={(e) => onChange(setting.key, e.target.value)}
+              onChange={(e) => onChange(setting.key, e.target.value.toUpperCase())}
               className={[
-                'admin-input min-h-[46px] px-3.5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-60',
-                isGatewayUrl ? 'font-mono text-[13.5px]' : '',
+                'admin-input min-h-[42px] flex-1 px-3 font-mono text-[13.5px] font-bold uppercase tabular-nums disabled:cursor-not-allowed disabled:opacity-60',
                 hasError ? 'admin-input--error' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
             />
+          </div>
+
+          {!isReadOnly && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {QUEUE_COLOR_PRESETS.map((hex) => {
+                const isSelected = normalizedHexColor === hex;
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={hex}
+                    title={hex}
+                    onClick={() => {
+                      onFocusField(setting.key);
+                      onChange(setting.key, hex);
+                    }}
+                    className={[
+                      'h-5 w-5 cursor-pointer rounded-full border-2 transition-transform hover:scale-110',
+                      isSelected
+                        ? 'border-[#0F172A] ring-2 ring-[#4338CA]/30'
+                        : 'border-[#FFFFFF]',
+                    ].join(' ')}
+                    style={{ backgroundColor: hex }}
+                  />
+                );
+              })}
+            </div>
           )}
         </div>
-      </div>
+      );
+    }
 
-      <div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#64748B]">
+    return (
+      <input
+        id={inputId}
+        type={isGatewayUrl ? 'url' : 'text'}
+        dir={isGatewayUrl || setting.key.endsWith('_en') ? 'ltr' : undefined}
+        value={draftValue}
+        disabled={isReadOnly}
+        aria-invalid={hasError}
+        aria-describedby={hasError ? errorId : undefined}
+        onFocus={() => onFocusField(setting.key)}
+        onChange={(e) => onChange(setting.key, e.target.value)}
+        className={[
+          'admin-input min-h-[42px] px-3 text-[13.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-60',
+          isGatewayUrl ? 'font-mono text-[12.5px]' : '',
+          hasError ? 'admin-input--error' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      />
+    );
+  };
+
+  if (isTemplate) {
+    return (
+      <div
+        ref={(el) => registerRef(setting.key, el)}
+        className={[
+          'space-y-3 px-4 py-4 transition-colors sm:px-5',
+          hasError ? 'bg-[#FEF2F2]' : isDirty ? 'bg-[#EEF2FF]' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                htmlFor={inputId}
+                className="text-[14px] font-bold text-[#0F172A]"
+              >
+                {label}
+              </label>
+              {isDirty && (
+                <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-bold text-[#4338CA]">
+                  {t('admin:systemSettings.badges.modified')}
+                </span>
+              )}
+            </div>
+            {description && (
+              <p className="mt-0.5 text-[12.5px] text-[#64748B]">
+                {description}
+              </p>
+            )}
+          </div>
+
+          {!isReadOnly && differsFromDefault && (
+            <button
+              type="button"
+              onClick={() => {
+                onFocusField(setting.key);
+                onResetToDefault(setting);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-[11.5px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
+            >
+              <AppIcon name="rotateCcw" size="xs" />
+              <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
+            </button>
+          )}
+        </div>
+
+        <textarea
+          ref={textareaRef}
+          id={inputId}
+          rows={2}
+          dir={setting.key.endsWith('_en') ? 'ltr' : 'rtl'}
+          value={templateDisplayValue}
+          disabled={isReadOnly}
+          aria-invalid={hasError}
+          aria-describedby={hasError ? errorId : undefined}
+          onFocus={() => onFocusField(setting.key)}
+          onChange={(e) =>
+            onChange(setting.key, displayTemplateToRaw(e.target.value))
+          }
+          className={[
+            'admin-input min-h-[68px] w-full px-3.5 py-2.5 text-[13.5px] font-medium leading-relaxed disabled:cursor-not-allowed disabled:opacity-60',
+            hasError ? 'admin-input--error' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        />
+
+        {livePreviewText && (
+          <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[12px]">
+            <span className="shrink-0 font-bold text-[#64748B]">
+              {t('admin:systemSettings.templateTokens.previewLabel')}:
+            </span>
+            <span
+              dir={setting.key.endsWith('_en') ? 'ltr' : 'rtl'}
+              className="font-semibold text-[#0F172A]"
+            >
+              {livePreviewText}
+            </span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+          <span className="font-semibold text-[#64748B]">
+            {t('admin:systemSettings.templateTokens.title')}:
+          </span>
+          {SMS_TEMPLATE_TOKENS.map((item) => {
+            const tagText = templateUsesArabicTags ? item.tagAr : item.tagEn;
+            return (
+              <button
+                key={item.rawToken}
+                type="button"
+                disabled={isReadOnly}
+                onClick={() => handleInsertTemplateTag(tagText)}
+                className={[
+                  'inline-flex min-h-[30px] cursor-pointer items-center rounded-[8px] border px-2.5 py-0.5 text-[11.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                  item.required
+                    ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4338CA] hover:bg-[#E0E7FF]'
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]',
+                ].join(' ')}
+              >
+                <span>{t(item.labelKey)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {hasError && error && (
+          <p id={errorId} role="alert" className="text-[12.5px] font-semibold text-[#DC2626]">
+            {error.messageArgs
+              ? t(error.messageKey, error.messageArgs)
+              : t(error.messageKey)}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={(el) => registerRef(setting.key, el)}
+      className={[
+        'px-4 py-3.5 transition-colors sm:px-5',
+        hasError ? 'bg-[#FEF2F2]' : isDirty ? 'bg-[#EEF2FF]' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor={inputId}
+              className="text-[14px] font-bold leading-snug text-[#0F172A]"
+            >
+              {label}
+            </label>
+            {isDirty && (
+              <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-bold text-[#4338CA]">
+                {t('admin:systemSettings.badges.modified')}
+              </span>
+            )}
+            {!setting.isEditable && (
+              <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#64748B]">
+                {t('admin:systemSettings.badges.protected')}
+              </span>
+            )}
+          </div>
+
+          {description && (
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#64748B]">
+              {description}
+            </p>
+          )}
+
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[#64748B]">
             {isNumeric &&
               setting.minNumericValue !== null &&
               setting.maxNumericValue !== null && (
@@ -300,79 +464,51 @@ export function SettingFieldCard({
                   </span>
                 </span>
               )}
-            {isTemplate && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-[#64748B]">
-                  {t('admin:systemSettings.templateTokens.title')}:
-                </span>
-                {SMS_TEMPLATE_TOKENS.map((item) => {
-                  const tagText = templateUsesArabicTags ? item.tagAr : item.tagEn;
-                  return (
-                    <button
-                      key={item.rawToken}
-                      type="button"
-                      disabled={isReadOnly}
-                      onClick={() => handleInsertTemplateTag(tagText)}
-                      className={[
-                        'inline-flex min-h-[32px] cursor-pointer items-center rounded-[8px] border px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60',
-                        item.required
-                          ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4338CA] hover:bg-[#E0E7FF]'
-                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]',
-                      ].join(' ')}
-                    >
-                      <span>{t(item.labelKey)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {!isTemplate && (
-              <span>
-                {t('admin:systemSettings.hints.defaultValue')}:{' '}
-                <span
-                  dir={defaultDisplay.isNumericOrCode ? 'ltr' : undefined}
-                  className={
-                    defaultDisplay.isNumericOrCode
-                      ? 'font-mono font-semibold tabular-nums text-[#475569]'
-                      : 'font-semibold text-[#475569]'
-                  }
-                >
-                  {defaultDisplay.text}
-                </span>
-              </span>
-            )}
-
-            {!isReadOnly && differsFromDefault && (
-              <button
-                type="button"
-                onClick={() => {
-                  onFocusField(setting.key);
-                  onResetToDefault(setting);
-                }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[11.5px] font-bold text-[#475569] transition-colors hover:border-[#CBD5E1] hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]"
+            <span>
+              {t('admin:systemSettings.hints.defaultValue')}:{' '}
+              <span
+                dir={defaultDisplay.isNumericOrCode ? 'ltr' : undefined}
+                className={
+                  defaultDisplay.isNumericOrCode
+                    ? 'font-mono font-semibold tabular-nums text-[#475569]'
+                    : 'font-semibold text-[#475569]'
+                }
               >
-                <AppIcon name="rotateCcw" size="xs" />
-                <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
-              </button>
-            )}
+                {defaultDisplay.text}
+              </span>
+            </span>
           </div>
         </div>
 
-        {hasError && error && (
-          <p
-            id={errorId}
-            role="alert"
-            className="mt-2.5 text-[12.5px] font-semibold text-[#DC2626]"
-          >
-            {error.messageArgs
-              ? t(error.messageKey, error.messageArgs)
-              : t(error.messageKey)}
-          </p>
-        )}
+        <div className="flex w-full shrink-0 flex-col items-stretch gap-1.5 sm:w-[250px] sm:items-end">
+          <div className="w-full">{renderControl()}</div>
+          {!isReadOnly && differsFromDefault && (
+            <button
+              type="button"
+              onClick={() => {
+                onFocusField(setting.key);
+                onResetToDefault(setting);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 self-end text-[11.5px] font-bold text-[#4338CA] hover:underline"
+            >
+              <AppIcon name="rotateCcw" size="xs" />
+              <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {hasError && error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-2 text-[12.5px] font-semibold text-[#DC2626]"
+        >
+          {error.messageArgs
+            ? t(error.messageKey, error.messageArgs)
+            : t(error.messageKey)}
+        </p>
+      )}
     </div>
   );
 }

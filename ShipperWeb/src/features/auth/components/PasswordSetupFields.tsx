@@ -6,6 +6,7 @@ import { evaluatePasswordRules } from '../../../shared/validation/validators.ts'
 interface PasswordSetupFieldsProps {
   password: string;
   confirmPassword: string;
+  minLength?: number;
   passwordErrorText: string | null;
   confirmErrorText: string | null;
   onChangePassword: (value: string) => void;
@@ -16,6 +17,7 @@ interface PasswordSetupFieldsProps {
 export function PasswordSetupFields({
   password,
   confirmPassword,
+  minLength = 8,
   passwordErrorText,
   confirmErrorText,
   onChangePassword,
@@ -26,7 +28,8 @@ export function PasswordSetupFields({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  const rules = evaluatePasswordRules(password, confirmPassword);
+  const effectiveMinLength = Math.max(6, minLength);
+  const rules = evaluatePasswordRules(password, confirmPassword, effectiveMinLength);
 
   const strengthLabelKey = `screens.RegisterScreen.step3.strengthLevels.${rules.strength}`;
   const strengthTextColor =
@@ -55,7 +58,9 @@ export function PasswordSetupFields({
   const ruleItems = [
     {
       passed: rules.hasMinLength,
-      label: t('screens.RegisterScreen.step3.rules.minLength'),
+      label: t('screens.RegisterScreen.step3.rules.minLengthDynamic', {
+        min: effectiveMinLength,
+      }),
     },
     {
       passed: rules.hasLettersAndNumbers,

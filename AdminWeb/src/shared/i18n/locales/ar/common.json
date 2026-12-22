@@ -31,6 +31,29 @@
     },
     "unknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
   },
+  "toast": {
+    "dismissAria": "إغلاق الإشعار"
+  },
+  "connectivity": {
+    "offlineBanner": "انقطع الاتصال بالإنترنت — ستتوقف المزامنة مؤقتاً ولن تُفقد تعديلاتك.",
+    "offlineToast": "لا يوجد اتصال بالإنترنت حالياً.",
+    "restoredToast": "تمت استعادة الاتصال بالإنترنت."
+  },
+  "session": {
+    "expiredRedirectNotice": "انتهت صلاحية جلستك؛ يرجى تسجيل الدخول للمتابعة.",
+    "reauth": {
+      "title": "انتهت صلاحية الجلسة",
+      "subtitle": "أعد إدخال كلمة المرور لمتابعة عملك دون فقدان التعديلات المفتوحة.",
+      "emailLabel": "البريد الوظيفي",
+      "passwordLabel": "كلمة المرور",
+      "passwordPlaceholder": "أدخل كلمة المرور...",
+      "passwordRequired": "يرجى إدخال كلمة المرور للمتابعة.",
+      "confirmButton": "تأكيد ومتابعة العمل",
+      "signOutButton": "تسجيل الخروج",
+      "showPasswordAria": "إظهار كلمة المرور",
+      "hidePasswordAria": "إخفاء كلمة المرور"
+    }
+  },
   "screens": {
     "VerificationQueueScreen": {
       "title": "مركز التوثيق والمراجعة (KYC / KYB)",

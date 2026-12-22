@@ -7,7 +7,9 @@ import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/core/validation/form_validators.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/domain/set_password_args.dart';
 import 'package:shipper_app/features/auth/presentation/controllers/set_password_controller.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.dart';
@@ -19,11 +21,13 @@ class SetPasswordScreen extends StatefulWidget {
     super.key,
     required this.localeController,
     required this.sessionController,
+    required this.authRepository,
     required this.args,
   });
 
   final LocaleController localeController;
   final ShipperSessionController sessionController;
+  final AuthRepository authRepository;
   final SetPasswordArgs args;
 
   @override
@@ -36,11 +40,14 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
   };
 
   late final SetPasswordController _controller;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = SetPasswordController();
+    _controller = SetPasswordController(
+      minLength: widget.args.passwordMinLength,
+    );
   }
 
   @override
@@ -62,7 +69,8 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isValid = _controller.submit();
@@ -72,30 +80,88 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
       return;
     }
 
-    if (!mounted) return;
-    if (widget.args.purpose == PasswordPurpose.createAccount) {
-      widget.sessionController.completeAccountCreation(
-        shipperName: widget.args.shipperName,
-      );
-      context.go('/home');
-      return;
-    }
+    if (!isValid || !mounted) return;
+    setState(() => _isSubmitting = true);
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ShipperColors.success,
-          content: Text(context.l10n.screenSetPasswordResetSuccess),
-        ),
+    try {
+      final lang = widget.localeController.locale.languageCode;
+      final password = _controller.passwordController.text;
+      final confirmPassword = _controller.confirmPasswordController.text;
+
+      if (widget.args.purpose == PasswordPurpose.createAccount) {
+        final result = await widget.authRepository.setPassword(
+          setupToken: widget.args.setupToken,
+          password: password,
+          confirmPassword: confirmPassword,
+          languageCode: lang,
+          deviceId: widget.sessionController.deviceId,
+        );
+        if (!mounted) return;
+
+        switch (result) {
+          case final Failure failure:
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  backgroundColor: ShipperColors.error,
+                  content: Text(resolveAuthFailureMessage(context.l10n, failure)),
+                ),
+              );
+            return;
+          case Ok(value: final envelope):
+            await widget.sessionController.applyAuthenticatedEnvelope(envelope);
+            if (!mounted) return;
+            context.go('/home');
+            return;
+        }
+      }
+
+      final resetResult = await widget.authRepository.resetForgotPassword(
+        setupToken: widget.args.setupToken,
+        password: password,
+        confirmPassword: confirmPassword,
+        languageCode: lang,
       );
-    context.go('/login');
+      if (!mounted) return;
+
+      switch (resetResult) {
+        case Failure<void>():
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                backgroundColor: ShipperColors.error,
+                content: Text(
+                  resolveAuthFailureMessage(context.l10n, resetResult),
+                ),
+              ),
+            );
+          return;
+        case Ok<void>():
+          await widget.sessionController
+              .rememberFormattedPhone(widget.args.formattedPhone);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                backgroundColor: ShipperColors.success,
+                content: Text(context.l10n.screenSetPasswordResetSuccess),
+              ),
+            );
+          context.go('/login');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
     final isCreateAccount =
         widget.args.purpose == PasswordPurpose.createAccount;
 
@@ -136,12 +202,14 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                           FormValidators.resolveValidationError(
                         l10n,
                         _controller.errorKeyFor(SetPasswordField.password),
+                        passwordMinLength: _controller.minLength,
                       );
                       final confirmError =
                           FormValidators.resolveValidationError(
                         l10n,
                         _controller
                             .errorKeyFor(SetPasswordField.confirmPassword),
+                        passwordMinLength: _controller.minLength,
                       );
 
                       return Column(
@@ -190,7 +258,6 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                             hintText: l10n.screenSetPasswordHint,
                             errorText: passwordError,
                             obscureText: _controller.obscurePassword,
-                            isRtl: isRtl,
                             textInputAction: TextInputAction.next,
                             showSemanticsLabel:
                                 l10n.screenLoginPasswordShowSemantics,
@@ -211,7 +278,6 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                             hintText: l10n.screenSetPasswordConfirmHint,
                             errorText: confirmError,
                             obscureText: _controller.obscureConfirmPassword,
-                            isRtl: isRtl,
                             textInputAction: TextInputAction.done,
                             showSemanticsLabel:
                                 l10n.screenLoginPasswordShowSemantics,
@@ -237,8 +303,17 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                           ),
                           const SizedBox(height: 24),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(ctaText),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(ctaText),
                           ),
                           const SizedBox(height: 28),
                           const SupportSection(),
@@ -264,7 +339,6 @@ class _PasswordField extends StatelessWidget {
     required this.labelText,
     required this.hintText,
     required this.obscureText,
-    required this.isRtl,
     required this.textInputAction,
     required this.showSemanticsLabel,
     required this.hideSemanticsLabel,
@@ -281,7 +355,6 @@ class _PasswordField extends StatelessWidget {
   final String hintText;
   final String? errorText;
   final bool obscureText;
-  final bool isRtl;
   final TextInputAction textInputAction;
   final String showSemanticsLabel;
   final String hideSemanticsLabel;
@@ -300,7 +373,7 @@ class _PasswordField extends StatelessWidget {
       obscureText: obscureText,
       textInputAction: textInputAction,
       textDirection: TextDirection.ltr,
-      textAlign: isRtl ? TextAlign.right : TextAlign.left,
+      textAlign: TextAlign.start,
       style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(
         labelText: labelText,

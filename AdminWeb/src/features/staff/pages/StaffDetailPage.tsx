@@ -2,13 +2,17 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import {
+  notifyTerminalAdminUnauthorized,
+  useActiveWorkScope,
+} from '../../../shared/auth/sessionManager.ts';
 import type { DepartmentCode, PermissionCode } from '../../../shared/admin/types.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useToast } from '../../../shared/toast/toastContext.ts';
 import {
   type StaffDepartmentCatalogDto,
   type StaffDetailDto,
   type StaffPermissionCatalogDto,
-  type StaffPermissionDependencyDto,
   type StaffRoleCatalogDto,
   fetchDepartmentsCatalogApi,
   fetchPermissionsCatalogApi,
@@ -16,18 +20,14 @@ import {
   fetchStaffDetailApi,
   updateAdminStaffAccessApi,
 } from '../api/staffApi.ts';
-import { DepartmentAccessPreview } from '../components/DepartmentAccessPreview.tsx';
-import { DepartmentExtraPermissionsSection } from '../components/DepartmentExtraPermissionsSection.tsx';
+import { PermissionSwitchboard } from '../components/PermissionSwitchboard.tsx';
 import {
   type LifecycleModalKind,
   StaffLifecycleModals,
 } from '../components/StaffLifecycleModals.tsx';
 import {
   STAFF_STATUS_BADGE_STYLES,
-  buildPermissionNameMap,
-  formatAdminTimestamp,
   resolveApiErrorMessage,
-  summarizeDepartmentRoleAccess,
 } from '../domain/staffAccess.ts';
 import {
   type StaffFormField,
@@ -35,39 +35,39 @@ import {
   validateUpdateAccessSequential,
 } from '../schemas/staffValidation.ts';
 
-const GRANT_SOURCE_STYLES: Record<string, string> = {
-  ROLE: 'bg-[#F1F5F9] text-[#334155]',
-  DIRECT: 'bg-[#EEF2FF] text-[#4338CA]',
-  DEPENDENCY: 'bg-[#FEF3C7] text-[#92400E]',
-};
-
+/**
+ * Stripped-down Staff Profile & Direct Permission Switchboard (/staff/:staffId).
+ * Removed: terminated notice banner, lastLogin field, verbose 4-box role wall, and permission auditReason input.
+ */
 export function StaffDetailPage() {
   const { staffId } = useParams<{ staffId: string }>();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation(['admin', 'common']);
-  const { accessToken, currentStaff, hasPermission, signOut } = useAdminStore();
+  const { showToast } = useToast();
+  const { accessToken, currentStaff, hasPermission } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
-  const canManage = hasPermission('administration.staff.manage');
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
+  const canManage = hasPermission('staff.manage');
+  const canManageRbac = hasPermission('rbac.manage');
 
   const [detail, setDetail] = useState<StaffDetailDto | null>(null);
   const [departments, setDepartments] = useState<StaffDepartmentCatalogDto[]>([]);
   const [roles, setRoles] = useState<StaffRoleCatalogDto[]>([]);
   const [permissions, setPermissions] = useState<StaffPermissionCatalogDto[]>([]);
-  const [dependencies, setDependencies] = useState<StaffPermissionDependencyDto[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLocked, setIsLocked] = useState(false);
 
   const [draftDepartment, setDraftDepartment] = useState<DepartmentCode>('EXECUTIVE');
+  const [draftRoleCode, setDraftRoleCode] = useState<string>('');
   const [draftDirectPerms, setDraftDirectPerms] = useState<PermissionCode[]>([]);
-  const [auditReason, setAuditReason] = useState('');
+  const [draftDeniedPerms, setDraftDeniedPerms] = useState<PermissionCode[]>([]);
 
   const [activeError, setActiveError] = useState<StaffValidationError | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [modalKind, setModalKind] = useState<LifecycleModalKind>(null);
+  useActiveWorkScope(Boolean(modalKind), 'staff-detail-work');
 
   const fieldRefs = useRef<Partial<Record<StaffFormField, HTMLElement | null>>>({});
   const registerRef = (field: StaffFormField) => (el: HTMLElement | null) => {
@@ -78,14 +78,14 @@ export function StaffDetailPage() {
     setDetail(next);
     setIsLocked(Boolean(next.lockedUntil && new Date(next.lockedUntil).getTime() > Date.now()));
     setDraftDepartment(next.departmentCode);
+    setDraftRoleCode(next.activeRoles[0]?.roleCode ?? '');
     setDraftDirectPerms(
       next.activeDirectAndDependencyGrants
         .filter((g) => g.grantSource === 'DIRECT')
         .map((g) => g.permissionCode),
     );
-    setAuditReason('');
+    setDraftDeniedPerms(next.deniedPermissionCodes ?? []);
     setActiveError(null);
-    setSaveError(null);
   }, []);
 
   const fetchAllData = useCallback(async () => {
@@ -109,7 +109,7 @@ export function StaffDetailPage() {
         rolesRes.status === 401 ||
         permsRes.status === 401
       ) {
-        signOut();
+        notifyTerminalAdminUnauthorized();
         return;
       }
 
@@ -117,7 +117,6 @@ export function StaffDetailPage() {
       if (rolesRes.ok && rolesRes.data) setRoles(rolesRes.data);
       if (permsRes.ok && permsRes.data) {
         setPermissions(permsRes.data.permissions);
-        setDependencies(permsRes.data.dependencies);
       }
 
       if (detailRes.ok && detailRes.data) {
@@ -130,7 +129,7 @@ export function StaffDetailPage() {
 
       setIsLoading(false);
     },
-    [signOut, syncDraftsFromDetail, t],
+    [syncDraftsFromDetail, t],
   );
 
   const loadData = useCallback(async () => {
@@ -153,36 +152,60 @@ export function StaffDetailPage() {
     };
   }, [applyFetchResults, fetchAllData]);
 
-  const activeDepartments = useMemo(() => departments.filter((d) => d.isActive), [departments]);
-  const selectedDraftDepartment = useMemo(
-    () => activeDepartments.find((d) => d.code === draftDepartment) ?? null,
-    [activeDepartments, draftDepartment],
-  );
-
-  const accessSummary = useMemo(
+  const activeDepartments = useMemo(
     () =>
-      summarizeDepartmentRoleAccess({
-        departmentCode: draftDepartment,
-        departments: activeDepartments,
-        roles,
-        permissions,
-        dependencies,
-        directPermissionCodes: draftDirectPerms,
-        overrideRoleCodes: detail?.isSystemProtected
-          ? detail.activeRoles.map((r) => r.roleCode)
-          : undefined,
-      }),
-    [activeDepartments, dependencies, detail, draftDepartment, draftDirectPerms, permissions, roles],
+      departments.filter(
+        (d) => d.isActive && (isSuperAdmin || d.code !== 'EXECUTIVE'),
+      ),
+    [departments, isSuperAdmin],
   );
 
-  const permissionNameMap = useMemo(
-    () => buildPermissionNameMap(permissions, isAr),
-    [isAr, permissions],
+  const availableDepartmentRoles = useMemo(
+    () =>
+      roles.filter(
+        (r) =>
+          r.isActive &&
+          r.departmentCode === draftDepartment &&
+          r.code !== 'SUPER_ADMIN',
+      ),
+    [draftDepartment, roles],
   );
+
+  const effectiveRoleCode = useMemo(() => {
+    if (detail?.isSystemProtected) {
+      return 'SUPER_ADMIN';
+    }
+    if (draftRoleCode && availableDepartmentRoles.some((r) => r.code === draftRoleCode)) {
+      return draftRoleCode;
+    }
+    const dept = activeDepartments.find((d) => d.code === draftDepartment);
+    if (dept && availableDepartmentRoles.some((r) => r.code === dept.defaultRoleCode)) {
+      return dept.defaultRoleCode;
+    }
+    return availableDepartmentRoles[0]?.code ?? '';
+  }, [activeDepartments, availableDepartmentRoles, detail?.isSystemProtected, draftDepartment, draftRoleCode]);
+
+  const roleIncludedSet = useMemo(() => {
+    const set = new Set<PermissionCode>();
+    if (!detail) return set;
+    const roleCodes = detail.isSystemProtected
+      ? detail.activeRoles.map((r) => r.roleCode)
+      : effectiveRoleCode
+        ? [effectiveRoleCode]
+        : [];
+
+    for (const rCode of roleCodes) {
+      const role = roles.find((r) => r.code === rCode && r.isActive);
+      if (role) {
+        for (const p of role.permissionCodes) set.add(p);
+      }
+    }
+    return set;
+  }, [detail, effectiveRoleCode, roles]);
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1120px] py-12 text-center text-[14px] font-semibold text-[#64748B]">
+      <div className="mx-auto max-w-[1040px] py-12 text-center text-[14px] font-semibold text-[#64748B]">
         {t('admin:staff.detail.loading')}
       </div>
     );
@@ -217,55 +240,31 @@ export function StaffDetailPage() {
   }
 
   const displayName = isAr ? detail.fullNameAr : detail.fullNameEn;
-  const displayJobTitle = isAr ? detail.jobTitleAr : detail.jobTitleEn;
   const displayDeptName = isAr ? detail.departmentNameAr : detail.departmentNameEn;
   const isTerminated = detail.employmentStatus === 'TERMINATED';
   const isSuspended = detail.employmentStatus === 'SUSPENDED';
-  const canEditAccess = canManage && !isTerminated && !isSuspended;
+  const canEditAccess = (canManageRbac || canManage) && !isTerminated && !isSuspended;
   const canUnlock = canManage && !isTerminated && (isLocked || detail.failedLoginAttempts > 0);
   const canResetPassword =
     canManage && !isTerminated && (!detail.isSystemProtected || currentStaff.id === detail.id);
   const canChangeStatus = canManage && !isTerminated && !detail.isSystemProtected;
-  const isDepartmentTransferring = draftDepartment !== detail.departmentCode;
 
-  const clearErrorIfMatching = (field: StaffFormField) => {
-    setSaveError(null);
-    setSaveSuccess(false);
-    setActiveError((prev) => (prev?.field === field ? null : prev));
-  };
+  const handleTogglePermission = (code: PermissionCode) => {
+    const fromRole = roleIncludedSet.has(code);
+    const currentlyDenied = draftDeniedPerms.includes(code);
+    const currentlyExtra = draftDirectPerms.includes(code);
+    const isCurrentlyOn = (fromRole && !currentlyDenied) || currentlyExtra;
 
-  const handleDepartmentChange = (nextDept: DepartmentCode) => {
-    if (detail.isSystemProtected && nextDept !== 'EXECUTIVE') {
-      return;
-    }
-    setDraftDepartment(nextDept);
-    const nextSummary = summarizeDepartmentRoleAccess({
-      departmentCode: nextDept,
-      departments: activeDepartments,
-      roles,
-      permissions,
-      dependencies,
-      directPermissionCodes: [],
-    });
-    const allowedExtraCodes = new Set(
-      nextSummary.availableExtraPermissions.map((p) => p.code),
-    );
-    setDraftDirectPerms((prev) => prev.filter((code) => allowedExtraCodes.has(code)));
-    clearErrorIfMatching('departmentCode');
-  };
-
-  const toggleDirectPermission = (code: PermissionCode) => {
-    setDraftDirectPerms((prev) =>
-      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
-    );
-    setSaveError(null);
-    setSaveSuccess(false);
-  };
-
-  const scrollToField = (field: StaffFormField) => {
-    const el = fieldRefs.current[field];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (isCurrentlyOn) {
+      setDraftDirectPerms((prev) => prev.filter((c) => c !== code));
+      if (fromRole) {
+        setDraftDeniedPerms((prev) => (prev.includes(code) ? prev : [...prev, code]));
+      }
+    } else {
+      setDraftDeniedPerms((prev) => prev.filter((c) => c !== code));
+      if (!fromRole) {
+        setDraftDirectPerms((prev) => (prev.includes(code) ? prev : [...prev, code]));
+      }
     }
   };
 
@@ -273,58 +272,64 @@ export function StaffDetailPage() {
     e.preventDefault();
     if (!accessToken || !canEditAccess) return;
 
-    setSaveError(null);
-    setSaveSuccess(false);
-
     const validation = validateUpdateAccessSequential({
       departmentCode: draftDepartment,
-      auditReason,
     });
 
     if (validation) {
       setActiveError(validation);
-      scrollToField(validation.field);
+      fieldRefs.current[validation.field]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
     setActiveError(null);
     setIsSaving(true);
 
+    const allowedPermSet = new Set(
+      permissions
+        .filter((p) => {
+          if (draftDepartment !== 'EXECUTIVE' && p.departmentCode === 'EXECUTIVE') return false;
+          if (!isSuperAdmin && p.departmentCode !== draftDepartment) return false;
+          return true;
+        })
+        .map((p) => p.code),
+    );
+
+    const payloadDirectPerms = draftDirectPerms.filter((p) => allowedPermSet.has(p));
+    const payloadDeniedPerms = draftDeniedPerms.filter((p) => allowedPermSet.has(p));
+
     const res = await updateAdminStaffAccessApi(accessToken, i18n.language, detail.id, {
       departmentCode: draftDepartment,
-      directPermissionCodes: draftDirectPerms,
+      roleCodes: detail.isSystemProtected
+        ? ['SUPER_ADMIN']
+        : effectiveRoleCode
+          ? [effectiveRoleCode]
+          : undefined,
+      directPermissionCodes: payloadDirectPerms,
+      deniedPermissionCodes: payloadDeniedPerms,
       expectedUpdatedAt: detail.updatedAt,
-      auditReason: auditReason.trim(),
+      rowVersion: detail.rowVersion ?? undefined,
+      auditReason: null,
     });
 
     setIsSaving(false);
 
     if (res.status === 401) {
-      signOut();
+      notifyTerminalAdminUnauthorized();
       return;
     }
 
     if (res.ok && res.data) {
       syncDraftsFromDetail(res.data);
-      setSaveSuccess(true);
+      showToast(t('admin:staff.detail.saveSuccessBanner'), 'success');
       return;
     }
 
-    setSaveError(resolveApiErrorMessage(res, (k) => t(k)));
-  };
-
-  const renderFieldError = (field: StaffFormField) => {
-    if (activeError?.field !== field) return null;
-    return (
-      <p role="alert" className="mt-1.5 text-[12.5px] font-bold text-[#DC2626]">
-        {t(activeError.messageKey, activeError.messageParams ?? {})}
-      </p>
-    );
+    showToast(resolveApiErrorMessage(res, (k) => t(k)), 'error');
   };
 
   return (
-    <div className="mx-auto max-w-[1120px] space-y-5">
-      {/* Top Breadcrumb & Back Action */}
+    <div className="mx-auto max-w-[1040px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[12px] font-semibold text-[#64748B]">
           {t('admin:staff.detail.breadcrumb')}
@@ -333,7 +338,7 @@ export function StaffDetailPage() {
           <button
             type="button"
             onClick={() => void loadData()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
           >
             <AppIcon name="refreshCw" size="sm" />
             <span>{t('admin:staff.actions.refreshProfile')}</span>
@@ -341,7 +346,7 @@ export function StaffDetailPage() {
           <button
             type="button"
             onClick={() => navigate('/staff')}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
           >
             <AppIcon name="arrowLeft" size="sm" flipInRtl />
             <span>{t('admin:staff.actions.backToDirectory')}</span>
@@ -349,19 +354,19 @@ export function StaffDetailPage() {
         </div>
       </div>
 
-      {/* Staff Summary & Lifecycle Header Card */}
-      <section className="rounded-[18px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-5">
-          <div className="flex min-w-0 items-start gap-4">
+      {/* Compact Identity Header Card (No lastLogin, no verbose status banners) */}
+      <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+          <div className="flex min-w-0 items-start gap-3.5">
             <div
               aria-hidden="true"
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[20px] font-bold text-[#4338CA]"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[18px] font-bold text-[#4338CA]"
             >
               {displayName.trim().slice(0, 1)}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[20px] font-bold text-[#0F172A] sm:text-[22px]">
+                <h1 className="text-[19px] font-bold text-[#0F172A] sm:text-[21px]">
                   {displayName}
                 </h1>
                 <span
@@ -375,17 +380,7 @@ export function StaffDetailPage() {
                 >
                   {t(`admin:staff.statuses.${detail.employmentStatus}`)}
                 </span>
-                {detail.isSystemProtected && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-3 py-0.5 text-[12px] font-bold text-[#92400E]">
-                    <AppIcon name="lock" size="xs" />
-                    <span>{t('admin:staff.protectedBadge')}</span>
-                  </span>
-                )}
               </div>
-              <p className="mt-1 text-[14px] font-semibold text-[#475569]">{displayJobTitle}</p>
-              <p dir="ltr" className="mt-0.5 text-start font-mono text-[13px] text-[#64748B]">
-                {detail.email}
-              </p>
             </div>
           </div>
 
@@ -395,7 +390,7 @@ export function StaffDetailPage() {
                 type="button"
                 disabled={!canChangeStatus}
                 onClick={() => setModalKind('status')}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <AppIcon name="shield" size="sm" />
                 <span>{t('admin:staff.actions.changeStatus')}</span>
@@ -405,7 +400,7 @@ export function StaffDetailPage() {
                 type="button"
                 disabled={!canResetPassword}
                 onClick={() => setModalKind('resetPassword')}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <AppIcon name="key" size="sm" />
                 <span>{t('admin:staff.actions.resetPassword')}</span>
@@ -415,7 +410,7 @@ export function StaffDetailPage() {
                 <button
                   type="button"
                   onClick={() => setModalKind('unlock')}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#D97706] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#B45309]"
+                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#D97706] px-3.5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#B45309]"
                 >
                   <AppIcon name="unlock" size="sm" />
                   <span>{t('admin:staff.actions.unlockAccount')}</span>
@@ -425,13 +420,20 @@ export function StaffDetailPage() {
           )}
         </div>
 
-        {/* Metadata Strip */}
-        <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-[12px] bg-[#F8FAFC] px-3.5 py-2.5">
             <dt className="text-[11.5px] font-semibold text-[#64748B]">
               {t('admin:staff.detail.meta.department')}
             </dt>
             <dd className="mt-0.5 text-[13.5px] font-bold text-[#0F172A]">{displayDeptName}</dd>
+          </div>
+          <div className="rounded-[12px] bg-[#F8FAFC] px-3.5 py-2.5">
+            <dt className="text-[11.5px] font-semibold text-[#64748B]">
+              {t('admin:myProfile.fields.email')}
+            </dt>
+            <dd dir="ltr" className="mt-0.5 truncate text-start font-mono text-[13px] font-bold text-[#0F172A]">
+              {detail.email}
+            </dd>
           </div>
           <div className="rounded-[12px] bg-[#F8FAFC] px-3.5 py-2.5">
             <dt className="text-[11.5px] font-semibold text-[#64748B]">
@@ -441,296 +443,134 @@ export function StaffDetailPage() {
               {detail.hiredAt}
             </dd>
           </div>
-          <div className="rounded-[12px] bg-[#F8FAFC] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-semibold text-[#64748B]">
-              {t('admin:staff.detail.meta.lastLogin')}
-            </dt>
-            <dd dir={detail.lastLoginAt ? 'ltr' : undefined} className="mt-0.5 text-start font-mono text-[12.5px] font-bold tabular-nums text-[#0F172A]">
-              {formatAdminTimestamp(detail.lastLoginAt, i18n.language) ??
-                t('admin:staff.detail.meta.neverLoggedIn')}
-            </dd>
-          </div>
-          <div className="rounded-[12px] bg-[#F8FAFC] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-semibold text-[#64748B]">
-              {t('admin:staff.detail.meta.lockState')}
-            </dt>
-            <dd className="mt-0.5 text-[13.5px] font-bold text-[#0F172A]">
-              {isLocked
-                ? t('admin:staff.detail.meta.locked')
-                : t('admin:staff.detail.meta.unlocked')}
-            </dd>
-          </div>
         </dl>
-
-        {detail.statusReason && (
-          <div className="mt-3 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[13px] text-[#334155]">
-            <span className="font-bold text-[#0F172A]">
-              {t('admin:staff.detail.meta.statusReason')}:{' '}
-            </span>
-            <span>{detail.statusReason}</span>
-          </div>
-        )}
       </section>
 
-      {/* Lifecycle / Protection Notices */}
-      {detail.isSystemProtected && (
-        <div className="flex items-start gap-2.5 rounded-[14px] border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-[13px] font-semibold text-[#92400E]">
-          <AppIcon name="shield" size="sm" className="mt-0.5 shrink-0" />
-          <p>{t('admin:staff.detail.protectedNotice')}</p>
-        </div>
-      )}
-
-      {isSuspended && (
-        <div className="flex items-start gap-2.5 rounded-[14px] border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-[13px] font-semibold text-[#92400E]">
-          <AppIcon name="shieldWarning" size="sm" className="mt-0.5 shrink-0" />
-          <p>{t('admin:staff.detail.suspendedFreezeNotice')}</p>
-        </div>
-      )}
-
-      {isTerminated && (
-        <div className="flex items-start gap-2.5 rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-bold text-[#B91C1C]">
-          <AppIcon name="shieldWarning" size="sm" className="mt-0.5 shrink-0" />
-          <p>{t('admin:staff.detail.terminatedNotice')}</p>
-        </div>
-      )}
-
-      {(isLocked || detail.failedLoginAttempts > 0) && (
-        <div className="flex items-start gap-2.5 rounded-[14px] border border-[#FDBA74] bg-[#FFF7ED] px-4 py-3 text-[13px] font-bold text-[#9A3412]">
-          <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
-          <p>
-            {isLocked
-              ? t('admin:staff.detail.lockedBanner', {
-                  count: detail.failedLoginAttempts,
-                  until: formatAdminTimestamp(detail.lockedUntil, i18n.language) ?? '',
-                })
-              : t('admin:staff.detail.failedAttemptsBanner', {
-                  count: detail.failedLoginAttempts,
-                })}
-          </p>
-        </div>
-      )}
-
-      {saveSuccess && (
-        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-[13.5px] font-bold text-[#15803D]">
-          <div className="flex items-center gap-2">
-            <AppIcon name="checkCircle" size="sm" />
-            <span>{t('admin:staff.detail.saveSuccessBanner')}</span>
+      {detail.isSystemProtected ? (
+        <section className="rounded-[16px] border border-[#C7D2FE] bg-[#EEF2FF] p-5">
+          <div className="flex items-start gap-3">
+            <AppIcon name="shield" size="md" className="mt-0.5 shrink-0 text-[#4338CA]" />
+            <div className="space-y-1">
+              <h2 className="text-[15.5px] font-bold text-[#0F172A]">
+                {t('admin:staff.detail.protectedRoleHint')}
+              </h2>
+              <p className="text-[13px] font-semibold text-[#475569]">
+                {t('admin:staff.detail.protectedNotice')}
+              </p>
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* Main Clean Governance Workspace */}
-      <div className="space-y-5">
-        {/* Card 1: Department, Automatic Role & Department-Scoped Direct Permissions */}
+        </section>
+      ) : (
         <form
           onSubmit={handleSaveAccess}
           noValidate
-          className="space-y-5 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6"
+          className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5"
         >
-          <div>
-            <h2 className="text-[17px] font-bold text-[#0F172A]">
-              {t('admin:staff.detail.accessSectionTitle')}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
+            <h2 className="text-[16px] font-bold text-[#0F172A]">
+              {t('admin:staff.switchboard.title')}
             </h2>
-            <p className="mt-0.5 text-[13px] text-[#64748B]">
-              {t('admin:staff.detail.accessSectionSubtitle')}
-            </p>
-          </div>
 
-          {saveError && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-bold text-[#B91C1C]"
-            >
-              <div className="flex items-start gap-2">
-                <AppIcon name="shieldWarning" size="sm" className="mt-0.5 shrink-0" />
-                <span>{saveError}</span>
-              </div>
+            {canEditAccess && (
               <button
-                type="button"
-                onClick={() => void loadData()}
-                className="cursor-pointer rounded-[8px] border border-[#FCA5A5] bg-[#FFFFFF] px-3 py-1 text-[12px] font-bold text-[#991B1B]"
+                type="submit"
+                disabled={isSaving}
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#3730A3] disabled:opacity-60"
               >
-                {t('admin:staff.actions.refreshProfile')}
+                <AppIcon name="save" size="sm" />
+                <span>
+                  {isSaving
+                    ? t('admin:staff.actions.saving')
+                    : t('admin:staff.switchboard.saveBtn')}
+                </span>
               </button>
-            </div>
-          )}
-
-          {/* Department Selector */}
-          <div className="max-w-[420px]">
-            <label htmlFor="staff-detail-dept" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
-              {t('admin:staff.createDrawer.departmentLabel')}
-            </label>
-            <select
-              ref={registerRef('departmentCode')}
-              id="staff-detail-dept"
-              disabled={!canEditAccess || detail.isSystemProtected}
-              value={draftDepartment}
-              onFocus={() => clearErrorIfMatching('departmentCode')}
-              onChange={(e) => handleDepartmentChange(e.target.value as DepartmentCode)}
-              className="admin-input min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {activeDepartments.map((dept) => (
-                <option key={dept.code} value={dept.code}>
-                  {isAr ? dept.nameAr : dept.nameEn}
-                </option>
-              ))}
-            </select>
-            {renderFieldError('departmentCode')}
-
-            {isDepartmentTransferring && (
-              <p className="mt-2 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-[12.5px] font-semibold text-[#92400E]">
-                {t('admin:staff.detail.departmentTransferNotice')}
-              </p>
             )}
           </div>
 
-          {/* Automatic Department Role + Included Permissions Preview */}
-          <DepartmentAccessPreview
-            departmentCode={draftDepartment}
-            departments={activeDepartments}
-            isProtectedRole={detail.isSystemProtected}
-            roleName={
-              detail.isSystemProtected
-                ? detail.activeRoles[0]
-                  ? isAr
-                    ? detail.activeRoles[0].roleNameAr
-                    : detail.activeRoles[0].roleNameEn
-                  : '—'
-                : selectedDraftDepartment
-                  ? isAr
-                    ? selectedDraftDepartment.defaultRoleNameAr
-                    : selectedDraftDepartment.defaultRoleNameEn
-                  : detail.activeRoles[0]
-                    ? isAr
-                      ? detail.activeRoles[0].roleNameAr
-                      : detail.activeRoles[0].roleNameEn
-                    : '—'
-            }
-            includedPermissions={accessSummary.includedPermissions}
-          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="staff-detail-dept" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+                {t('admin:staff.createDrawer.departmentLabel')}
+              </label>
+              <select
+                ref={registerRef('departmentCode')}
+                id="staff-detail-dept"
+                disabled={!canEditAccess}
+                value={draftDepartment}
+                onChange={(e) => {
+                  const nextDept = e.target.value as DepartmentCode;
+                  setDraftDepartment(nextDept);
+                  const nextRoles = roles.filter(
+                    (r) => r.isActive && r.departmentCode === nextDept && r.code !== 'SUPER_ADMIN',
+                  );
+                  const nextDeptObj = activeDepartments.find((d) => d.code === nextDept);
+                  const nextRole =
+                    nextDeptObj && nextRoles.some((r) => r.code === nextDeptObj.defaultRoleCode)
+                      ? nextDeptObj.defaultRoleCode
+                      : nextRoles[0]?.code ?? '';
+                  setDraftRoleCode(nextRole);
+                  if (nextDept !== 'EXECUTIVE') {
+                    const execCodes = new Set(
+                      permissions.filter((p) => p.departmentCode === 'EXECUTIVE').map((p) => p.code),
+                    );
+                    setDraftDirectPerms((prev) => prev.filter((c) => !execCodes.has(c)));
+                    setDraftDeniedPerms((prev) => prev.filter((c) => !execCodes.has(c)));
+                  }
+                  setActiveError(null);
+                }}
+                className="admin-input min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {activeDepartments.map((dept) => (
+                  <option key={dept.code} value={dept.code}>
+                    {isAr ? dept.nameAr : dept.nameEn}
+                  </option>
+                ))}
+              </select>
+              {activeError?.field === 'departmentCode' && (
+                <p role="alert" className="mt-1.5 text-[12.5px] font-bold text-[#DC2626]">
+                  {t(activeError.messageKey, activeError.messageParams ?? {})}
+                </p>
+              )}
+            </div>
 
-          {/* Department-Scoped Direct Permissions */}
-          <DepartmentExtraPermissionsSection
-            summary={accessSummary}
-            directPermissionCodes={draftDirectPerms}
-            permissionNameMap={permissionNameMap}
-            onTogglePermission={toggleDirectPermission}
-            disabled={!canEditAccess}
-            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-          />
-
-          {canEditAccess && (
-            <>
-              <div>
-                <label htmlFor="staff-detail-reason" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
-                  {t('admin:staff.modals.auditReasonLabel')}
-                </label>
-                <textarea
-                  ref={registerRef('auditReason')}
-                  id="staff-detail-reason"
-                  rows={2}
-                  value={auditReason}
-                  onFocus={() => clearErrorIfMatching('auditReason')}
-                  onChange={(e) => {
-                    setAuditReason(e.target.value);
-                    clearErrorIfMatching('auditReason');
-                  }}
-                  placeholder={t('admin:staff.modals.auditReasonPlaceholder')}
-                  className="admin-input min-h-[70px] py-2.5"
-                />
-                {renderFieldError('auditReason')}
-              </div>
-
-              <div className="flex justify-end border-t border-[#E2E8F0] pt-4">
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13.5px] font-bold text-[#FFFFFF] hover:bg-[#3730A3] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <AppIcon name="save" size="sm" />
-                  <span>
-                    {isSaving
-                      ? t('admin:staff.actions.saving')
-                      : t('admin:staff.actions.saveAccess')}
-                  </span>
-                </button>
-              </div>
-            </>
-          )}
-        </form>
-
-        {/* Card 2: Clean 3-Column Effective Permissions Table (Zero Raw Programming Codes) */}
-        <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
-            <h2 className="text-[17px] font-bold text-[#0F172A]">
-              {t('admin:staff.detail.effectiveSectionTitle')}
-            </h2>
-            <span className="rounded-full bg-[#EEF2FF] px-3 py-0.5 text-[12px] font-bold tabular-nums text-[#4338CA]">
-              {t('admin:staff.detail.effectiveCountBadge', {
-                count: detail.effectivePermissions.length,
-              })}
-            </span>
+            <div>
+              <label htmlFor="staff-detail-role" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+                {t('admin:staff.createDrawer.roleSelectLabel')}
+              </label>
+              <select
+                id="staff-detail-role"
+                disabled={!canEditAccess || availableDepartmentRoles.length === 0}
+                value={effectiveRoleCode}
+                onChange={(e) => {
+                  setDraftRoleCode(e.target.value);
+                  setActiveError(null);
+                }}
+                className="admin-input min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {availableDepartmentRoles.map((role) => (
+                  <option key={role.code} value={role.code}>
+                    {isAr ? role.nameAr : role.nameEn}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          {detail.effectivePermissions.length > 0 ? (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse text-start text-[13.5px]">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] text-[#64748B]">
-                    <th className="py-2.5 pe-4 text-start text-[12px] font-medium">
-                      {t('admin:staff.detail.table.permission')}
-                    </th>
-                    <th className="py-2.5 px-4 text-start text-[12px] font-medium">
-                      {t('admin:staff.detail.table.source')}
-                    </th>
-                    <th className="py-2.5 ps-4 text-start text-[12px] font-medium">
-                      {t('admin:staff.detail.table.relatedTo')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {detail.effectivePermissions.map((perm) => {
-                    const grantMeta = detail.activeDirectAndDependencyGrants.find(
-                      (g) =>
-                        g.permissionCode === perm.permissionCode &&
-                        g.grantSource === 'DEPENDENCY',
-                    );
-                    const badgeStyle = GRANT_SOURCE_STYLES[perm.grantSource] ?? GRANT_SOURCE_STYLES.ROLE;
-                    const parentHumanName = grantMeta?.sourcePermissionCode
-                      ? (permissionNameMap[grantMeta.sourcePermissionCode] ??
-                        grantMeta.sourcePermissionCode)
-                      : null;
-
-                    return (
-                      <tr key={`${perm.permissionCode}-${perm.grantSource}`}>
-                        <td className="py-2.5 pe-4 font-bold text-[#0F172A]">
-                          {isAr ? perm.permissionNameAr : perm.permissionNameEn}
-                        </td>
-                        <td className="py-2.5 px-4">
-                          <span
-                            className={`inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${badgeStyle}`}
-                          >
-                            {t(`admin:staff.detail.sources.${perm.grantSource}`)}
-                          </span>
-                        </td>
-                        <td className="py-2.5 ps-4 text-[12.5px] text-[#64748B]">
-                          {parentHumanName
-                            ? t('admin:staff.detail.dependencyFrom', { source: parentHumanName })
-                            : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="py-6 text-center text-[13px] font-medium text-[#64748B]">
-              —
-            </p>
-          )}
-        </section>
-      </div>
+          <PermissionSwitchboard
+            permissions={permissions}
+            roleIncludedCodes={roleIncludedSet}
+            directAllowCodes={draftDirectPerms}
+            deniedCodes={draftDeniedPerms}
+            superAdminLockedCodes={detail.superAdminLockedPermissionCodes ?? []}
+            targetDepartmentCode={draftDepartment}
+            viewerIsSuperAdmin={isSuperAdmin}
+            mode="employee"
+            disabled={!canEditAccess}
+            onToggle={handleTogglePermission}
+            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+          />
+        </form>
+      )}
 
       {accessToken && modalKind && (
         <StaffLifecycleModals
@@ -739,11 +579,11 @@ export function StaffDetailPage() {
           staff={detail}
           accessToken={accessToken}
           onClose={() => setModalKind(null)}
-          onUnauthorized={signOut}
+          onUnauthorized={notifyTerminalAdminUnauthorized}
           onUpdated={(updated) => {
             setModalKind(null);
             syncDraftsFromDetail(updated);
-            setSaveSuccess(true);
+            showToast(t('admin:staff.detail.saveSuccessBanner'), 'success');
           }}
         />
       )}

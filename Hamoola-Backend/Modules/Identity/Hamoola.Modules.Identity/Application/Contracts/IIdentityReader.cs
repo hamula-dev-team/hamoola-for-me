@@ -1,7 +1,9 @@
 namespace Hamoola.Modules.Identity.Application.Contracts;
 
+/// <summary>Minimal verified/unverified identity user projection shared across modules.</summary>
 public sealed record IdentityUserSummary(
     Guid UserId,
+    string CustomerCode,
     string CountryCode,
     string PhoneNumber,
     string PrimaryRole,
@@ -13,6 +15,7 @@ public sealed record IdentityUserSummary(
     bool IsPhoneVerified,
     string PreferredLanguage);
 
+/// <summary>Portal account lifecycle and verification summary projection shared across modules.</summary>
 public sealed record IdentityPortalAccountSummary(
     Guid PortalAccountId,
     Guid UserId,
@@ -28,6 +31,10 @@ public sealed record IdentityPortalAccountSummary(
 public interface IIdentityReader
 {
     Task<IdentityUserSummary?> GetUserSummaryAsync(Guid userId, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<Guid, IdentityUserSummary>> GetUserSummariesByIdsAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken);
     Task<IdentityPortalAccountSummary?> GetPortalAccountSummaryAsync(Guid portalAccountId, CancellationToken cancellationToken);
     Task<bool> IsActiveTransactionalPortalAsync(string portalCode, CancellationToken cancellationToken);
+    Task<bool> IsActiveNationalityAsync(string nationalityCode, CancellationToken cancellationToken);
 }

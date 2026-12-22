@@ -1,7 +1,12 @@
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import {
+  ADMIN_EXPIRED_NOTICE_KEY,
+  ADMIN_RETURN_TO_STORAGE_KEY,
+} from '../../../shared/auth/sessionManager.ts';
+import { useToast } from '../../../shared/toast/toastContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../../../shared/components/LanguageSwitcherPill.tsx';
 import { ThemeToggleIconButton } from '../../../shared/components/ThemeToggleIconButton.tsx';
@@ -15,7 +20,30 @@ import {
 export function AdminLoginPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { showToast } = useToast();
   const { loginWithCredentials } = useAdminStore();
+  const noticeShownRef = useRef(false);
+
+  useEffect(() => {
+    if (noticeShownRef.current) return;
+    let flagSet = false;
+    try {
+      flagSet = window.sessionStorage.getItem(ADMIN_EXPIRED_NOTICE_KEY) === '1';
+      window.sessionStorage.removeItem(ADMIN_EXPIRED_NOTICE_KEY);
+    } catch {
+      flagSet = false;
+    }
+    if (flagSet || searchParams.get('reason') === 'session_expired') {
+      noticeShownRef.current = true;
+      showToast(t('common:session.expiredRedirectNotice'), 'warning');
+      if (searchParams.has('reason')) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('reason');
+        setSearchParams(nextParams, { replace: true });
+      }
+    }
+  }, [searchParams, setSearchParams, showToast, t]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,7 +84,20 @@ export function AdminLoginPage() {
     try {
       const result = await loginWithCredentials(email, password, i18n.language);
       if (result.ok) {
-        navigate('/dashboard', { replace: true });
+        let targetPath = '/dashboard';
+        const queryReturn = searchParams.get('returnTo');
+        let storedReturn: string | null = null;
+        try {
+          storedReturn = window.sessionStorage.getItem(ADMIN_RETURN_TO_STORAGE_KEY);
+          window.sessionStorage.removeItem(ADMIN_RETURN_TO_STORAGE_KEY);
+        } catch {
+          // ignore storage errors
+        }
+        const candidate = queryReturn || storedReturn;
+        if (candidate && candidate.startsWith('/') && !candidate.startsWith('/login')) {
+          targetPath = candidate;
+        }
+        navigate(targetPath, { replace: true });
         return;
       }
 

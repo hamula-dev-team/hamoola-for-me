@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +9,9 @@ import 'package:shipper_app/core/icons/app_icon_name.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/core/validation/form_validators.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/domain/otp_verification_args.dart';
 import 'package:shipper_app/features/auth/presentation/controllers/register_controller.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.dart';
@@ -21,9 +25,11 @@ class RegisterScreen extends StatefulWidget {
   const RegisterScreen({
     super.key,
     required this.localeController,
+    required this.authRepository,
   });
 
   final LocaleController localeController;
+  final AuthRepository authRepository;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -42,6 +48,8 @@ class _RegisterScreenState extends State<RegisterScreen>
   late final TapGestureRecognizer _loginLinkRecognizer;
   int _lastHandledShakeTick = 0;
   int _otpRequestCounter = 0;
+  ActiveTermsVersion? _activeTerms;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -62,6 +70,20 @@ class _RegisterScreenState extends State<RegisterScreen>
     );
     _termsLinkRecognizer = TapGestureRecognizer()..onTap = _openTermsModal;
     _loginLinkRecognizer = TapGestureRecognizer()..onTap = _navigateToLogin;
+    unawaited(_prefetchActiveTerms());
+  }
+
+  Future<ActiveTermsVersion?> _prefetchActiveTerms() async {
+    if (_activeTerms != null) return _activeTerms;
+    final res = await widget.authRepository.fetchActiveTerms(
+      targetRole: 'SHIPPER',
+      languageCode: widget.localeController.locale.languageCode,
+    );
+    if (res is Ok<ActiveTermsVersion>) {
+      _activeTerms = res.value;
+      return res.value;
+    }
+    return null;
   }
 
   @override
@@ -73,10 +95,16 @@ class _RegisterScreenState extends State<RegisterScreen>
     super.dispose();
   }
 
-  void _openTermsModal() {
-    showTermsConditionsModal(
+  Future<void> _openTermsModal() async {
+    final terms = await _prefetchActiveTerms();
+    if (!mounted) return;
+    final lang = widget.localeController.locale.languageCode;
+    await showTermsConditionsModal(
       context: context,
       onAccept: _controller.acceptTermsFromModal,
+      titleOverride: terms?.localizedTitle(lang),
+      bodyOverride: terms?.localizedContent(lang),
+      versionCode: terms?.versionCode,
     );
   }
 
@@ -107,7 +135,8 @@ class _RegisterScreenState extends State<RegisterScreen>
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     // Clear active input focus so tapping back into an alerted field fires focus dismissal.
     FocusManager.instance.primaryFocus?.unfocus();
 
@@ -123,27 +152,89 @@ class _RegisterScreenState extends State<RegisterScreen>
       return;
     }
 
-    if (isValid && mounted) {
-      final formattedPhone = formatDisplayPhoneNumber(
-        dialCode: _controller.selectedCountry.dialCode,
-        rawDigits: _controller.phoneController.text,
+    if (!isValid || !mounted) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      final lang = widget.localeController.locale.languageCode;
+      final terms = await _prefetchActiveTerms();
+      if (!mounted) return;
+      if (terms == null) {
+        _showErrorBanner(context.l10n.screenRegisterTermsLoadingError);
+        return;
+      }
+
+      final firstName = _controller.firstNameController.text.trim();
+      final secondName = _controller.secondNameController.text.trim();
+      final thirdName = _controller.thirdNameController.text.trim();
+      final lastName = _controller.lastNameController.text.trim();
+      final rawDigits = _controller.phoneController.text.replaceAll(RegExp(r'\s+'), '');
+
+      final result = await widget.authRepository.startRegistration(
+        firstName: firstName,
+        secondName: secondName,
+        thirdName: thirdName,
+        lastName: lastName,
+        countryCode: _controller.selectedCountry.dialCode,
+        phoneNumber: rawDigits,
+        termsVersionId: terms.id,
+        languageCode: lang,
       );
-      final shipperName = [
-        _controller.firstNameController.text.trim(),
-        _controller.secondNameController.text.trim(),
-      ].where((part) => part.isNotEmpty).join(' ');
-      final requestId =
-          '${DateTime.now().microsecondsSinceEpoch}-${++_otpRequestCounter}';
-      context.push(
-        '/otp',
-        extra: OtpVerificationArgs(
-          purpose: OtpPurpose.registration,
-          formattedPhone: formattedPhone,
-          requestId: requestId,
-          shipperName: shipperName,
+      if (!mounted) return;
+
+      switch (result) {
+        case Failure<OtpChallengeResult>():
+          _showErrorBanner(resolveAuthFailureMessage(context.l10n, result));
+          return;
+        case Ok<OtpChallengeResult>(value: final challenge):
+          final formattedPhone = formatDisplayPhoneNumber(
+            dialCode: challenge.countryCode,
+            rawDigits: challenge.phoneNumber,
+          );
+          final shipperName = [
+            firstName,
+            lastName,
+          ].where((part) => part.isNotEmpty).join(' ');
+          final requestId =
+              '${DateTime.now().microsecondsSinceEpoch}-${++_otpRequestCounter}';
+          await context.push(
+            '/otp',
+            extra: OtpVerificationArgs(
+              purpose: OtpPurpose.registration,
+              formattedPhone: formattedPhone,
+              requestId: requestId,
+              countryCode: challenge.countryCode,
+              rawPhoneNumber: challenge.phoneNumber,
+              otpLength: challenge.otpLength,
+              resendCooldownSeconds: challenge.resendCooldownSeconds,
+              otpExpiresInSeconds: challenge.otpExpiresInSeconds,
+              deliveryProvider: challenge.deliveryProvider,
+              devPreviewCode: challenge.devPreviewCode,
+              shipperName: shipperName,
+              firstName: firstName,
+              secondName: secondName,
+              thirdName: thirdName,
+              lastName: lastName,
+            ),
+          );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  void _showErrorBanner(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: ShipperColors.error,
+          content: Text(message),
         ),
       );
-    }
   }
 
   @override
@@ -261,8 +352,17 @@ class _RegisterScreenState extends State<RegisterScreen>
                           ),
                           const SizedBox(height: 22),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(l10n.screenRegisterSubmitBtn),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(l10n.screenRegisterSubmitBtn),
                           ),
                           const SizedBox(height: 16),
                           Center(

@@ -21,12 +21,17 @@ export interface UploadedDocMeta {
   mimeType: string;
   sizeBytes: number;
   previewUrl?: string;
+  file?: File;
+  requestId?: string;
+  isPreserved?: boolean;
 }
 
 export interface IdentityRecordState {
   status: DocumentLifecycleStatus;
   rejectionReason: string | null;
   verifiedAt: string | null;
+  isLockedForReview: boolean;
+  canEdit: boolean;
   firstName: string;
   secondName: string;
   thirdName: string;
@@ -55,15 +60,21 @@ export interface ShipperSessionUser {
   id: string;
   portalAccountId: string;
   portalCode: string;
+  customerCode: string | null;
   firstName: string;
   secondName: string;
   thirdName: string;
   lastName: string;
   countryCode: CountryOption['dialCode'] | string;
   phoneNumber: string;
+  globalStatus: string;
   accountType: 'SHIPPER_INDIVIDUAL' | 'SHIPPER_BUSINESS';
   verificationStatus: AccountVerificationStatus;
   rejectionReason: string | null;
+  verificationRequestId: string | null;
+  verificationAttemptNumber: number;
+  verificationSubmittedAt: string | null;
+  verificationReviewedAt: string | null;
   identity: IdentityRecordState;
   company: CompanyRecordState;
 }
@@ -92,6 +103,7 @@ export interface SubmitCompanyInput {
 
 export interface LoginActionResult {
   ok: boolean;
+  errorCode?: string;
   errorMessage?: string;
   errorKey?: string;
 }
@@ -101,14 +113,16 @@ export interface ShipperSessionContextValue {
   accessToken: string | null;
   isBootstrapping: boolean;
   isAuthenticated: boolean;
+  reauthRequired: boolean;
   loginWithPhone: (
     countryCode: CountryOption['dialCode'],
     phoneNumber: string,
     password: string,
   ) => Promise<LoginActionResult>;
+  reauthenticateSession: (password: string) => Promise<LoginActionResult>;
   establishSessionFromAuth: (payload: AuthSessionPayload) => void;
   refreshSession: () => Promise<boolean>;
-  submitIdentityVerification: (input: SubmitIdentityInput) => void;
+  submitIdentityVerification: (input: SubmitIdentityInput) => Promise<LoginActionResult>;
   submitCompanyUpgrade: (input: SubmitCompanyInput) => void;
   signOut: () => void;
 }

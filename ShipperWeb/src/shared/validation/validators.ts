@@ -118,9 +118,12 @@ export interface PasswordRulesEvaluation {
 export function evaluatePasswordRules(
   password: string,
   confirmPassword: string,
+  minLength = 8,
 ): PasswordRulesEvaluation {
+  const effectiveMin = Math.max(6, minLength);
   const hasNoEdgeSpaces = password.trim().length === password.length;
-  const hasMinLength = password.length >= 8 && password.length <= 128 && hasNoEdgeSpaces;
+  const hasMinLength =
+    password.length >= effectiveMin && password.length <= 128 && hasNoEdgeSpaces;
   const hasUpper = /[A-Z]/.test(password);
   const hasLower = /[a-z]/.test(password);
   const hasDigit = /\d/.test(password);
@@ -128,7 +131,7 @@ export function evaluatePasswordRules(
   const matchesConfirm = password.length > 0 && password === confirmPassword;
 
   let strength: 'weak' | 'medium' | 'strong' = 'weak';
-  if (hasMinLength && hasLettersAndNumbers && password.length >= 10) {
+  if (hasMinLength && hasLettersAndNumbers && password.length >= Math.max(10, effectiveMin + 2)) {
     strength = 'strong';
   } else if (
     (hasMinLength && (hasUpper || hasLower) && hasDigit) ||
@@ -145,10 +148,11 @@ export function evaluatePasswordRules(
   };
 }
 
-export function validatePassword(value: string): string | null {
+export function validatePassword(value: string, minLength = 8): string | null {
+  const effectiveMin = Math.max(6, minLength);
   if (!value) return 'validation.password.required';
-  if (value.trim().length !== value.length || value.length < 8 || value.length > 128) {
-    return 'validation.password.tooShort';
+  if (value.trim().length !== value.length || value.length < effectiveMin || value.length > 128) {
+    return 'validation.password.tooShortDynamic';
   }
   if (!/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/\d/.test(value)) {
     return 'validation.password.lettersAndNumbers';

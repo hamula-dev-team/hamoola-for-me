@@ -6,7 +6,6 @@ import type { DepartmentAccessSummary } from '../domain/staffAccess.ts';
 interface DepartmentExtraPermissionsSectionProps {
   summary: DepartmentAccessSummary;
   directPermissionCodes: readonly PermissionCode[];
-  permissionNameMap: Readonly<Record<string, string>>;
   onTogglePermission: (code: PermissionCode) => void;
   disabled?: boolean;
   columnsClassName?: string;
@@ -20,7 +19,6 @@ interface DepartmentExtraPermissionsSectionProps {
 export function DepartmentExtraPermissionsSection({
   summary,
   directPermissionCodes,
-  permissionNameMap,
   onTogglePermission,
   disabled = false,
   columnsClassName = 'grid-cols-1',
@@ -125,24 +123,6 @@ export function DepartmentExtraPermissionsSection({
         </p>
       )}
 
-      {summary.autoImpliedExtras.length > 0 && (
-        <div className="mt-3 rounded-[10px] border border-[#C7D2FE] bg-[#EEF2FF] px-3.5 py-2.5">
-          <p className="text-[12px] font-bold text-[#312E81]">
-            {t('staff.createDrawer.autoImpliedNote')}
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {summary.autoImpliedExtras.map((dep) => (
-              <span
-                key={`${dep.permissionCode}->${dep.requiredPermissionCode}`}
-                className="rounded-full border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-0.5 text-[12px] font-bold text-[#4338CA]"
-              >
-                {permissionNameMap[dep.requiredPermissionCode] ?? dep.requiredPermissionCode}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Pre-Submit Effective Access Breakdown Strip */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#E2E8F0] pt-2.5 text-[12px] font-semibold text-[#64748B]">
         <span>
@@ -155,12 +135,6 @@ export function DepartmentExtraPermissionsSection({
           {t('staff.createDrawer.summaryExtraCount')}:{' '}
           <strong dir="ltr" className="tabular-nums text-[#4338CA]">
             {directActiveCount}
-          </strong>
-        </span>
-        <span>
-          {t('staff.createDrawer.summaryAutoCount')}:{' '}
-          <strong dir="ltr" className="tabular-nums text-[#0F172A]">
-            {summary.autoImpliedExtras.length}
           </strong>
         </span>
       </div>

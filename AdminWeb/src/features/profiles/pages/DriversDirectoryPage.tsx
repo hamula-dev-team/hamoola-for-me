@@ -1,15 +1,8 @@
-import {
-  Building2,
-  ExternalLink,
-  Search,
-  ShieldCheck,
-  Truck,
-  User,
-} from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
   ApprovedDocumentsGrid,
   ExpiryDateCell,
@@ -21,13 +14,12 @@ import {
 } from '../components/ProfileComplianceWidgets.tsx';
 import {
   type ExpiryFilter,
-  formatAssignmentType,
   formatProfileValue,
   worstExpiryHealth,
 } from '../domain/complianceExpiry.ts';
 
 type DriverTypeFilter = 'ALL' | 'INDEPENDENT' | 'FLEET';
-type DriverDetailTab = 'PROFILE' | 'VEHICLES' | 'DOCUMENTS' | 'HISTORY';
+type DriverDetailTab = 'PROFILE' | 'DOCUMENTS' | 'HISTORY';
 
 export function DriversDirectoryPage() {
   const { t, i18n } = useTranslation('admin');
@@ -38,9 +30,7 @@ export function DriversDirectoryPage() {
     identities,
     partners,
     companies,
-    vehicles,
     affiliations,
-    assignments,
   } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
 
@@ -65,28 +55,16 @@ export function DriversDirectoryPage() {
             {t('profiles.common.notFound')}
           </p>
           <Link
-            to="/drivers"
+            to="/users"
             className="mt-4 inline-block rounded-[10px] bg-[#4338CA] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
           >
-            {t('profiles.drivers.backToList')}
+            {t('profiles.common.backToUsersList')}
           </Link>
         </div>
       );
     }
 
     const isIndependent = driver.driverType === 'INDEPENDENT';
-    const ownedVehicles = isIndependent
-      ? vehicles.filter(
-          (v) => v.ownerKind === 'DRIVER_INDEPENDENT' && v.ownerId === driver.id,
-        )
-      : [];
-
-    const driverAssignments = assignments.filter((a) => a.driverId === driver.id);
-    const activeAssignment = driverAssignments.find((a) => a.status === 'ACTIVE');
-    const activeVehicle = activeAssignment
-      ? vehicles.find((v) => v.id === activeAssignment.vehicleId)
-      : undefined;
-
     const driverAffiliations = !isIndependent
       ? affiliations.filter((a) => a.driverId === driver.id)
       : [];
@@ -106,14 +84,12 @@ export function DriversDirectoryPage() {
     const availableTabs: Array<[DriverDetailTab, string]> = isIndependent
       ? [
           ['PROFILE', t('profiles.drivers.tabs.independentProfile')],
-          ['VEHICLES', t('profiles.drivers.tabs.ownedVehicles')],
           ['DOCUMENTS', t('profiles.drivers.tabs.documents')],
-          ['HISTORY', t('profiles.drivers.tabs.assignmentsHistory')],
         ]
       : [
           ['PROFILE', t('profiles.drivers.tabs.fleetProfile')],
           ['DOCUMENTS', t('profiles.drivers.tabs.documents')],
-          ['HISTORY', t('profiles.drivers.tabs.affiliationsAndAssignments')],
+          ['HISTORY', t('fleet.affiliationsTitle')],
         ];
 
     const safeTab = availableTabs.some(([k]) => k === activeTab)
@@ -127,8 +103,8 @@ export function DriversDirectoryPage() {
         <ProfileHeaderShell
           kind="DRIVER"
           profileId={driver.id}
-          backTo="/drivers"
-          backLabel={t('profiles.drivers.backToList')}
+          backTo="/users"
+          backLabel={t('profiles.common.backToUsersList')}
           title={identity.fullNameAr}
           subtitle={`${identity.phone} • ${driver.licenseNumber}`}
           roleBadge={formatProfileValue(driver.driverType, isAr)}
@@ -136,107 +112,52 @@ export function DriversDirectoryPage() {
           statusReason={driver.statusReason}
           approvedAt={driver.approvedAt}
           approvedByStaffCode={driver.approvedByStaffCode}
-          extraBadges={
-            activeVehicle ? (
-              <Link
-                to={`/vehicles/${activeVehicle.id}`}
-                className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11.5px] font-bold text-[#15803D] hover:bg-[#BBF7D0]"
-              >
-                <Truck className="h-3.5 w-3.5" />
-                <span>
-                  {t('profiles.drivers.drivingNowBadge')}:{' '}
-                  {activeVehicle.plateNumber}
-                </span>
-              </Link>
-            ) : undefined
-          }
         />
 
-        {/* Fleet Driver Top Relationship Links (Parent Partner + Assigned Vehicle — Read-Only Oversight) */}
+        {/* Fleet Driver Top Relationship Link (Parent Partner) */}
         {!isIndependent && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EEF2FF] text-[#4338CA]">
-                  <Building2 className="h-5 w-5" />
-                </span>
-                <div>
-                  <div className="text-[11.5px] font-semibold text-[#64748B]">
-                    {t('profiles.drivers.affiliatedPartnerLabel')}
-                  </div>
-                  {parentPartner && parentCompany ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14px] font-bold text-[#0F172A]">
-                        {parentCompany.enterpriseName}
-                      </span>
-                      <span
-                        dir="ltr"
-                        className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[11px] font-bold text-[#475569] tabular-nums"
-                      >
-                        {parentPartner.companyCode}
-                      </span>
-                      {currentAffiliation && (
-                        <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#B45309]">
-                          {formatProfileValue(currentAffiliation.status, isAr)}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-[13px] font-bold text-[#64748B]">
-                      {t('profiles.drivers.noPartnerAffiliated')}
-                    </div>
-                  )}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EEF2FF] text-[#4338CA]">
+                <AppIcon name="building" size="md" />
+              </span>
+              <div>
+                <div className="text-[11.5px] font-semibold text-[#64748B]">
+                  {t('profiles.drivers.affiliatedPartnerLabel')}
                 </div>
-              </div>
-              {parentPartner && (
-                <Link
-                  to={`/partners/${parentPartner.id}`}
-                  className="inline-flex items-center gap-1 rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
-                >
-                  <span>{t('profiles.drivers.openPartnerBtn')}</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#DCFCE7] text-[#15803D]">
-                  <Truck className="h-5 w-5" />
-                </span>
-                <div>
-                  <div className="text-[11.5px] font-semibold text-[#64748B]">
-                    {t('profiles.drivers.assignedVehicleLabel')}
+                {parentPartner && parentCompany ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[14px] font-bold text-[#0F172A]">
+                      {parentCompany.enterpriseName}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[11px] font-bold text-[#475569] tabular-nums"
+                    >
+                      {parentPartner.companyCode}
+                    </span>
+                    {currentAffiliation && (
+                      <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#B45309]">
+                        {formatProfileValue(currentAffiliation.status, isAr)}
+                      </span>
+                    )}
                   </div>
-                  {activeVehicle ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        dir="ltr"
-                        className="text-[14px] font-bold text-[#0F172A] tabular-nums"
-                      >
-                        {activeVehicle.plateNumber}
-                      </span>
-                      <span className="text-[12px] font-semibold text-[#64748B]">
-                        • {formatProfileValue(activeVehicle.transportUnitType, isAr)}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="text-[13px] font-bold text-[#64748B]">
-                      {t('profiles.drivers.noVehicleAssigned')}
-                    </div>
-                  )}
-                </div>
+                ) : (
+                  <div className="text-[13px] font-bold text-[#64748B]">
+                    {t('profiles.drivers.noPartnerAffiliated')}
+                  </div>
+                )}
               </div>
-              {activeVehicle && (
-                <Link
-                  to={`/vehicles/${activeVehicle.id}`}
-                  className="inline-flex items-center gap-1 rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
-                >
-                  <span>{t('profiles.common.openVehicleBtn')}</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-              )}
             </div>
+            {parentPartner && (
+              <Link
+                to={`/partners/${parentPartner.id}`}
+                className="inline-flex items-center gap-1 rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
+              >
+                <span>{t('profiles.drivers.openPartnerBtn')}</span>
+                <AppIcon name="externalLink" size="xs" />
+              </Link>
+            )}
           </div>
         )}
 
@@ -262,7 +183,7 @@ export function DriversDirectoryPage() {
           <div className="space-y-4">
             <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
               <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
-                <User className="h-4.5 w-4.5 text-[#4338CA]" />
+                <AppIcon name="user" size="sm" className="text-[#4338CA]" />
                 <h2 className="text-[15px] font-bold text-[#0F172A]">
                   {t('profiles.shippers.personalIdentityTitle')}
                 </h2>
@@ -310,7 +231,7 @@ export function DriversDirectoryPage() {
 
             <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
               <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
-                <ShieldCheck className="h-4.5 w-4.5 text-[#4338CA]" />
+                <AppIcon name="shield" size="sm" className="text-[#4338CA]" />
                 <h2 className="text-[15px] font-bold text-[#0F172A]">
                   {t('profiles.drivers.licenseSectionTitle')}
                 </h2>
@@ -351,107 +272,6 @@ export function DriversDirectoryPage() {
           </div>
         )}
 
-        {safeTab === 'VEHICLES' && isIndependent && (
-          <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[15px] font-bold text-[#0F172A]">
-                {t('profiles.drivers.tabs.ownedVehicles')} ({ownedVehicles.length})
-              </h2>
-              <span className="text-[12px] font-medium text-[#64748B]">
-                {t('profiles.drivers.multiVehicleRuleNote')}
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] border-collapse text-start text-[13px]">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.vehicles.colPlate')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.vehicles.colUnitBody')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.vehicles.colDrivingState')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.common.expiryCol')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('queue.statusCol')}
-                    </th>
-                    <th className="py-3 text-end font-bold">
-                      {t('queue.actionCol')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {ownedVehicles.map((veh) => {
-                    const isDrivingNow = activeVehicle?.id === veh.id;
-                    return (
-                      <tr key={veh.id} className="hover:bg-[#F8FAFC]">
-                        <td
-                          dir="ltr"
-                          className="py-3.5 pe-3 font-bold text-[#0F172A] tabular-nums"
-                        >
-                          {veh.plateNumber}
-                        </td>
-                        <td className="py-3.5 pe-3 text-[#475569]">
-                          {formatProfileValue(veh.transportUnitType, isAr)} •{' '}
-                          {formatProfileValue(veh.bodyType, isAr)} (
-                          {veh.maxLoadTons} T)
-                        </td>
-                        <td className="py-3.5 pe-3">
-                          {isDrivingNow ? (
-                            <span className="inline-block rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11.5px] font-bold text-[#15803D]">
-                              {t('profiles.drivers.drivingNowBadge')}
-                            </span>
-                          ) : (
-                            <span className="inline-block rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#475569]">
-                              {t('profiles.drivers.standbyVehicleBadge')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 pe-3">
-                          <ExpiryDateCell
-                            date={veh.registrationExpiryDate}
-                            isAr={isAr}
-                          />
-                        </td>
-                        <td className="py-3.5 pe-3">
-                          <OperationalStatusBadge
-                            status={veh.operationalStatus}
-                            isAr={isAr}
-                          />
-                        </td>
-                        <td className="py-3.5 text-end">
-                          <Link
-                            to={`/vehicles/${veh.id}`}
-                            className="inline-block rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
-                          >
-                            {t('profiles.common.openVehicleBtn')}
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {ownedVehicles.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="py-6 text-center text-[13px] text-[#94A3B8]"
-                      >
-                        {t('profiles.drivers.noOwnedVehicles')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-
         {safeTab === 'DOCUMENTS' && (
           <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
             <h2 className="mb-4 text-[15px] font-bold text-[#0F172A]">
@@ -466,94 +286,43 @@ export function DriversDirectoryPage() {
           </section>
         )}
 
-        {safeTab === 'HISTORY' && (
-          <div className="space-y-4">
-            {!isIndependent && (
-              <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-                <h2 className="mb-3 text-[15px] font-bold text-[#0F172A]">
-                  {t('fleet.affiliationsTitle')}
-                </h2>
-                <div className="space-y-2">
-                  {driverAffiliations.map((aff) => (
-                    <div
-                      key={aff.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#F1F5F9] bg-[#F8FAFC] p-3"
+        {safeTab === 'HISTORY' && !isIndependent && (
+          <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
+            <h2 className="mb-3 text-[15px] font-bold text-[#0F172A]">
+              {t('fleet.affiliationsTitle')}
+            </h2>
+            <div className="space-y-2">
+              {driverAffiliations.map((aff) => (
+                <div
+                  key={aff.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#F1F5F9] bg-[#F8FAFC] p-3"
+                >
+                  <div>
+                    <Link
+                      to={`/partners/${aff.partnerId}`}
+                      className="text-[13.5px] font-bold text-[#4338CA] hover:underline"
                     >
-                      <div>
-                        <Link
-                          to={`/partners/${aff.partnerId}`}
-                          className="text-[13.5px] font-bold text-[#4338CA] hover:underline"
-                        >
-                          {aff.partnerName}
-                        </Link>
-                        <div className="text-[12px] text-[#64748B]">
-                          {formatProfileValue(`${aff.initiatedBy}_INITIATED`, isAr)} •{' '}
-                          <span dir="ltr" className="tabular-nums">
-                            {aff.updatedAt}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
-                        {formatProfileValue(aff.status, isAr)}
+                      {aff.partnerName}
+                    </Link>
+                    <div className="text-[12px] text-[#64748B]">
+                      {formatProfileValue(`${aff.initiatedBy}_INITIATED`, isAr)} •{' '}
+                      <span dir="ltr" className="tabular-nums">
+                        {aff.updatedAt}
                       </span>
                     </div>
-                  ))}
-                  {driverAffiliations.length === 0 && (
-                    <p className="text-[13px] text-[#94A3B8]">
-                      {t('profiles.drivers.noPartnerAffiliated')}
-                    </p>
-                  )}
-                </div>
-              </section>
-            )}
-
-            <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-              <h2 className="mb-3 text-[15px] font-bold text-[#0F172A]">
-                {t('fleet.assignmentsTitle')}
-              </h2>
-              <div className="space-y-2">
-                {driverAssignments.map((asg) => (
-                  <div
-                    key={asg.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#F1F5F9] bg-[#F8FAFC] p-3"
-                  >
-                    <div>
-                      <Link
-                        to={`/vehicles/${asg.vehicleId}`}
-                        dir="ltr"
-                        className="text-[13.5px] font-bold text-[#4338CA] hover:underline tabular-nums"
-                      >
-                        {asg.vehiclePlate}
-                      </Link>
-                      <span className="mx-2 text-[12px] text-[#64748B]">
-                        ({formatProfileValue(asg.unitType, isAr)})
-                      </span>
-                      <div className="text-[12px] text-[#64748B]">
-                        {formatAssignmentType(asg.assignmentType, isAr)} •{' '}
-                        <span dir="ltr" className="tabular-nums">
-                          {asg.assignedAt}
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${
-                        asg.status === 'ACTIVE'
-                          ? 'bg-[#DCFCE7] text-[#15803D]'
-                          : 'bg-[#F1F5F9] text-[#475569]'
-                      }`}
-                    >
-                      {formatProfileValue(asg.status, isAr)}
-                    </span>
                   </div>
-                ))}
-                {driverAssignments.length === 0 && (
-                  <p className="text-[13px] text-[#94A3B8]">
-                    {t('profiles.drivers.noVehicleAssigned')}
-                  </p>
-                )}
-              </div>
-            </section>
-          </div>
+                  <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
+                    {formatProfileValue(aff.status, isAr)}
+                  </span>
+                </div>
+              ))}
+              {driverAffiliations.length === 0 && (
+                <p className="text-[13px] text-[#94A3B8]">
+                  {t('profiles.drivers.noPartnerAffiliated')}
+                </p>
+              )}
+            </div>
+          </section>
         )}
       </div>
     );
@@ -567,12 +336,6 @@ export function DriversDirectoryPage() {
         identity?.idExpiryDate,
         d.licenseExpiryDate,
       ]);
-      const ownedCount =
-        d.driverType === 'INDEPENDENT'
-          ? vehicles.filter(
-              (v) => v.ownerKind === 'DRIVER_INDEPENDENT' && v.ownerId === d.id,
-            ).length
-          : 0;
       const activeAff =
         d.driverType === 'FLEET'
           ? affiliations.find(
@@ -581,16 +344,11 @@ export function DriversDirectoryPage() {
                 (a.status === 'ACTIVE' || a.status === 'PENDING'),
             )
           : undefined;
-      const activeAsg = assignments.find(
-        (a) => a.driverId === d.id && a.status === 'ACTIVE',
-      );
       return {
         driver: d,
         identity,
         health,
-        ownedCount,
         activeAff,
-        activeAsg,
       };
     })
     .filter((row) => typeFilter === 'ALL' || row.driver.driverType === typeFilter);
@@ -645,7 +403,7 @@ export function DriversDirectoryPage() {
 
       <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
         <div className="relative max-w-[380px]">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <AppIcon name="search" size="sm" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
           <input
             type="text"
             value={searchQuery}
@@ -659,22 +417,22 @@ export function DriversDirectoryPage() {
           <table className="w-full min-w-[820px] border-collapse text-start text-[13px]">
             <thead>
               <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.drivers.colDriver')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.drivers.colCategory')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.drivers.colLicense')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.drivers.colFleetScope')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.common.expiryCol')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('queue.statusCol')}
                 </th>
                 <th className="py-3 text-end font-bold">
@@ -689,22 +447,21 @@ export function DriversDirectoryPage() {
                   onClick={() => navigate(`/drivers/${row.driver.id}`)}
                   className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
                 >
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <div className="font-bold text-[#0F172A]">
                       {row.identity?.fullNameAr ?? row.driver.userId}
                     </div>
-                    <div
-                      dir="ltr"
-                      className={`text-[12px] text-[#64748B] tabular-nums ${
-                        isAr ? 'text-right' : 'text-left'
-                      }`}
-                    >
-                      {row.identity?.phone ?? ''}
-                    </div>
+                    {row.identity?.phone && (
+                      <div className="text-[12px] text-[#64748B]">
+                        <span dir="ltr" className="inline-block tabular-nums">
+                          {row.identity.phone}
+                        </span>
+                      </div>
+                    )}
                   </td>
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${
+                      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${
                         row.driver.driverType === 'INDEPENDENT'
                           ? 'bg-[#FFF7ED] text-[#C2410C]'
                           : 'bg-[#EEF2FF] text-[#4338CA]'
@@ -713,63 +470,45 @@ export function DriversDirectoryPage() {
                       {formatProfileValue(row.driver.driverType, isAr)}
                     </span>
                   </td>
-                  <td className="py-3.5 pe-3">
-                    <div
-                      dir="ltr"
-                      className="font-semibold text-[#0F172A] tabular-nums"
-                    >
-                      {row.driver.licenseNumber}
+                  <td className="py-3.5 pe-4 text-start">
+                    <div className="font-semibold text-[#0F172A]">
+                      <span
+                        dir="ltr"
+                        className="inline-block whitespace-nowrap tabular-nums"
+                      >
+                        {row.driver.licenseNumber}
+                      </span>
                     </div>
                     <div className="text-[12px] text-[#64748B]">
                       {formatProfileValue(row.driver.licenseCategory, isAr)}
                     </div>
                   </td>
-                  <td className="py-3.5 pe-3 text-[12.5px]">
+                  <td className="py-3.5 pe-4 text-start text-[12.5px]">
                     {row.driver.driverType === 'INDEPENDENT' ? (
-                      <div className="space-y-0.5">
-                        <div className="font-semibold text-[#0F172A] tabular-nums">
-                          {t('profiles.drivers.ownedVehiclesCount', {
-                            count: row.ownedCount,
-                          })}
-                        </div>
-                        {row.activeAsg && (
-                          <div className="text-[11.5px] font-bold text-[#15803D]">
-                            {t('profiles.drivers.drivingNowBadge')}:{' '}
-                            <span dir="ltr">{row.activeAsg.vehiclePlate}</span>
-                          </div>
-                        )}
-                      </div>
+                      <span className="font-semibold text-[#0F172A]">
+                        {formatProfileValue('INDEPENDENT', isAr)}
+                      </span>
                     ) : row.activeAff ? (
-                      <div className="space-y-0.5">
-                        <Link
-                          to={`/partners/${row.activeAff.partnerId}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="font-bold text-[#4338CA] hover:underline"
-                        >
-                          {row.activeAff.partnerName}
-                        </Link>
-                        {row.activeAsg && (
-                          <div
-                            dir="ltr"
-                            className="text-[11.5px] font-semibold text-[#64748B] tabular-nums"
-                          >
-                            {row.activeAsg.vehiclePlate}
-                          </div>
-                        )}
-                      </div>
+                      <Link
+                        to={`/partners/${row.activeAff.partnerId}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-bold text-[#4338CA] hover:underline"
+                      >
+                        {row.activeAff.partnerName}
+                      </Link>
                     ) : (
                       <span className="text-[#94A3B8]">
                         {t('profiles.drivers.noPartnerAffiliated')}
                       </span>
                     )}
                   </td>
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <ExpiryDateCell
                       date={row.driver.licenseExpiryDate}
                       isAr={isAr}
                     />
                   </td>
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <OperationalStatusBadge
                       status={row.driver.operationalStatus}
                       isAr={isAr}

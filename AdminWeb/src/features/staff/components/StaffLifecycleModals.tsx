@@ -2,6 +2,7 @@ import { type FormEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EmploymentStatus } from '../../../shared/admin/types.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
 import {
   type StaffDetailDto,
   changeAdminStaffStatusApi,
@@ -54,11 +55,15 @@ export function StaffLifecycleModals({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [newPasswordUnlocked, setNewPasswordUnlocked] = useState(false);
+  const [confirmPasswordUnlocked, setConfirmPasswordUnlocked] = useState(false);
   const [auditReason, setAuditReason] = useState('');
 
   const [activeError, setActiveError] = useState<StaffValidationError | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEscapeKey(Boolean(modalKind) && !isSubmitting, onClose);
 
   const fieldRefs = useRef<Partial<Record<StaffFormField, HTMLElement | null>>>({});
   const registerRef = (field: StaffFormField) => (el: HTMLElement | null) => {
@@ -112,6 +117,7 @@ export function StaffLifecycleModals({
         employmentStatus: targetStatus,
         statusReason: targetStatus === 'ACTIVE' ? null : statusReason.trim() || null,
         expectedUpdatedAt: staff.updatedAt,
+        rowVersion: staff.rowVersion ?? undefined,
         auditReason: auditReason.trim(),
       });
       setIsSubmitting(false);
@@ -145,6 +151,7 @@ export function StaffLifecycleModals({
       const res = await resetAdminStaffPasswordApi(accessToken, i18n.language, staff.id, {
         newPassword,
         expectedUpdatedAt: staff.updatedAt,
+        rowVersion: staff.rowVersion ?? undefined,
         auditReason: auditReason.trim(),
       });
       setIsSubmitting(false);
@@ -172,6 +179,7 @@ export function StaffLifecycleModals({
     setIsSubmitting(true);
     const res = await unlockAdminStaffApi(accessToken, i18n.language, staff.id, {
       expectedUpdatedAt: staff.updatedAt,
+      rowVersion: staff.rowVersion ?? undefined,
       auditReason: auditReason.trim(),
     });
     setIsSubmitting(false);
@@ -233,7 +241,7 @@ export function StaffLifecycleModals({
           </button>
         </header>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4 px-6 py-5">
+        <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-4 px-6 py-5">
           {serverError && (
             <div
               role="alert"
@@ -324,10 +332,19 @@ export function StaffLifecycleModals({
                   <input
                     ref={registerRef('newPassword')}
                     id="modal-new-password"
+                    name="staff-reset-new-password-field"
                     type={showNewPassword ? 'text' : 'password'}
                     dir="ltr"
+                    autoComplete="new-password"
+                    readOnly={!newPasswordUnlocked}
+                    data-lpignore="true"
+                    data-1p-ignore="true"
                     value={newPassword}
-                    onFocus={() => clearErrorIfMatching('newPassword')}
+                    onPointerDown={() => setNewPasswordUnlocked(true)}
+                    onFocus={() => {
+                      setNewPasswordUnlocked(true);
+                      clearErrorIfMatching('newPassword');
+                    }}
                     onChange={(e) => {
                       setNewPassword(e.target.value);
                       clearErrorIfMatching('newPassword');
@@ -358,10 +375,19 @@ export function StaffLifecycleModals({
                 <input
                   ref={registerRef('confirmPassword')}
                   id="modal-confirm-password"
+                  name="staff-reset-confirm-password-field"
                   type={showNewPassword ? 'text' : 'password'}
                   dir="ltr"
+                  autoComplete="new-password"
+                  readOnly={!confirmPasswordUnlocked}
+                  data-lpignore="true"
+                  data-1p-ignore="true"
                   value={confirmPassword}
-                  onFocus={() => clearErrorIfMatching('confirmPassword')}
+                  onPointerDown={() => setConfirmPasswordUnlocked(true)}
+                  onFocus={() => {
+                    setConfirmPasswordUnlocked(true);
+                    clearErrorIfMatching('confirmPassword');
+                  }}
                   onChange={(e) => {
                     setConfirmPassword(e.target.value);
                     clearErrorIfMatching('confirmPassword');

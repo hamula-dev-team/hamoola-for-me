@@ -1,0 +1,175 @@
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Domain;
+using Hamoola.Modules.Identity.Domain.Entities;
+using Hamoola.Modules.Identity.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.Identity.Infrastructure.Persistence;
+
+internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext) : IIdentitySessionAdminRepository
+{
+    public async Task<AdminPagedResult<AdminUserSessionItemDto>> ListUserSessionsAsync(
+        Guid userId,
+        string? filter,
+        int page,
+        int pageSize,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        var primaryDeviceId = await dbContext.Set<User>()
+            .AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => x.PrimaryDeviceId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var query = dbContext.Set<IdentityRefreshToken>()
+            .AsNoTracking()
+            .Where(x => x.UserId == userId);
+
+        if (string.Equals(filter, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(x => x.RevokedAt == null && x.ExpiresAt > nowUtc);
+        }
+        else if (string.Equals(filter, "REVOKED", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(x => x.RevokedAt != null || x.ExpiresAt <= nowUtc);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var rows = await (
+            from rt in query
+            join pa in dbContext.Set<UserPortalAccount>().AsNoTracking() on rt.PortalAccountId equals pa.Id
+            orderby rt.CreatedAt descending
+            select new AdminUserSessionItemDto(
+                rt.TokenFamilyId,
+                rt.ClientPlatform,
+                rt.DeviceId,
+                pa.PortalCode,
+                rt.ClientIp,
+                rt.CreatedAt,
+                rt.ExpiresAt,
+                rt.RevokedAt,
+                rt.RevokeReason,
+                primaryDeviceId != null && rt.DeviceId == primaryDeviceId))
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new AdminPagedResult<AdminUserSessionItemDto>(rows, page, pageSize, totalCount);
+    }
+
+    public async Task<Result> RevokeSessionAsync(Guid userId, Guid tokenFamilyId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE identity.refresh_tokens
+            SET revoked_at = {nowUtc},
+                revoke_reason = 'ADMIN_REVOKED'
+            WHERE user_id = {userId}
+              AND token_family_id = {tokenFamilyId}
+              AND revoked_at IS NULL
+            """,
+            cancellationToken);
+
+        return updated > 0
+            ? Result.Success()
+            : Result.Failure(DomainError.NotFound(IdentityErrors.AuthSessionNotFound));
+    }
+
+    public async Task<Result> RevokeAllSessionsAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE identity.refresh_tokens
+            SET revoked_at = {nowUtc},
+                revoke_reason = 'ADMIN_REVOKED'
+            WHERE user_id = {userId}
+              AND revoked_at IS NULL
+            """,
+            cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<AdminPagedResult<AdminOtpLogItemDto>> ListOtpLogsAsync(
+        Guid userId,
+        string? purpose,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.Set<OtpVerification>()
+            .AsNoTracking()
+            .Where(x => x.UserId == userId);
+
+        if (!string.IsNullOrWhiteSpace(purpose) && IdentityEnumCodec.TryParse<OtpPurpose>(purpose, out var parsedPurpose))
+        {
+            query = query.Where(x => x.Purpose == parsedPurpose);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new AdminOtpLogItemDto(
+                x.Id,
+                IdentityEnumCodec.ToDatabaseValue(x.Purpose),
+                x.PortalCode,
+                x.CountryCode,
+                x.PhoneNumber,
+                x.CreatedAt,
+                x.ExpiresAt,
+                x.AttemptCount,
+                x.VerifiedAt,
+                x.ConsumedAt))
+            .ToListAsync(cancellationToken);
+
+        return new AdminPagedResult<AdminOtpLogItemDto>(items, page, pageSize, totalCount);
+    }
+
+    public async Task<Result> ResetOtpRateLimitAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE identity.users
+            SET otp_rate_limit_reset_at = {nowUtc}
+            WHERE id = {userId}
+            """,
+            cancellationToken);
+
+        return updated > 0
+            ? Result.Success()
+            : Result.Failure(DomainError.NotFound(IdentityErrors.AdminUsersNotFound));
+    }
+
+    public async Task<AdminPagedResult<AdminUserTermsAcceptanceItemDto>> ListTermsAcceptancesAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query =
+            from uta in dbContext.Set<UserTermsAcceptance>().AsNoTracking()
+            join tv in dbContext.Set<TermsVersion>().AsNoTracking() on uta.TermsVersionId equals tv.Id
+            where uta.UserId == userId
+            orderby uta.AcceptedAt descending
+            select new AdminUserTermsAcceptanceItemDto(
+                tv.VersionCode,
+                tv.TitleAr,
+                tv.TitleEn,
+                IdentityEnumCodec.ToDatabaseValue(tv.TargetRole),
+                tv.IsActive,
+                uta.AcceptedAt);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new AdminPagedResult<AdminUserTermsAcceptanceItemDto>(items, page, pageSize, totalCount);
+    }
+}

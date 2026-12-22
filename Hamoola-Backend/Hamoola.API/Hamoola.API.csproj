@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
     <UserSecretsId>6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9</UserSecretsId>
   </PropertyGroup>
 
@@ -22,9 +24,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
-    <ProjectReference Include="..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
-    <ProjectReference Include="..\Modules\Catalog\Hamoola.Modules.Catalog\Hamoola.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\Staff\Hamoola.Modules.Staff\Hamoola.Modules.Staff.csproj" />
     <ProjectReference Include="..\Modules\Identity\Hamoola.Modules.Identity\Hamoola.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Profiles\Hamoola.Modules.Profiles\Hamoola.Modules.Profiles.csproj" />
+    <ProjectReference Include="..\Modules\Verification\Hamoola.Modules.Verification\Hamoola.Modules.Verification.csproj" />
   </ItemGroup>
 
   <ItemGroup>

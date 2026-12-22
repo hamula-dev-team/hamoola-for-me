@@ -546,5 +546,49 @@
   "errorUnknown": "An unexpected error occurred. Please try again.",
   "@errorUnknown": {
     "description": "Centralized fallback unknown error message."
+  },
+  "bannerConnectivityOfflineTitle": "No internet connection",
+  "@bannerConnectivityOfflineTitle": {
+    "description": "Banner title shown at top of DriverApp when device loses connectivity."
+  },
+  "bannerConnectivityOfflineSubtitle": "Your work stays saved. Updates will resume once connected.",
+  "@bannerConnectivityOfflineSubtitle": {
+    "description": "Banner subtitle explaining saved work stays safe while offline."
+  },
+  "bannerConnectivityRestoredMessage": "Internet connection restored.",
+  "@bannerConnectivityRestoredMessage": {
+    "description": "Feedback shown when network connectivity returns."
+  },
+  "reauthSheetTitle": "Session Expired",
+  "@reauthSheetTitle": {
+    "description": "Title of the in-context re-authentication modal sheet when session cannot refresh silently."
+  },
+  "reauthSheetSubtitle": "Enter your password to verify your identity and continue without losing your current work.",
+  "@reauthSheetSubtitle": {
+    "description": "Subtitle inside the in-context re-authentication modal sheet."
+  },
+  "reauthSheetPhoneLabel": "Registered Mobile Number",
+  "@reauthSheetPhoneLabel": {
+    "description": "Read-only label displaying the user phone number inside re-authentication modal."
+  },
+  "reauthSheetPasswordLabel": "Password",
+  "@reauthSheetPasswordLabel": {
+    "description": "Password field label inside the re-authentication modal."
+  },
+  "reauthSheetPasswordHint": "Enter your password",
+  "@reauthSheetPasswordHint": {
+    "description": "Password placeholder hint inside the re-authentication modal."
+  },
+  "reauthSheetVerifyBtn": "Verify & Continue",
+  "@reauthSheetVerifyBtn": {
+    "description": "Primary confirm CTA inside the re-authentication modal."
+  },
+  "reauthSheetSignOutBtn": "Sign Out",
+  "@reauthSheetSignOutBtn": {
+    "description": "Secondary non-blocking sign out button inside the re-authentication modal."
+  },
+  "reauthSheetSuccessMessage": "Session restored successfully.",
+  "@reauthSheetSuccessMessage": {
+    "description": "Success message shown after re-authentication completes."
   }
 }

@@ -58,13 +58,17 @@ internal sealed partial class PhoneNumberValidator : IPhoneNumberValidator
         return true;
     }
 
-    private static bool MatchesHamoolaCountryRule(string countryCode, string phoneNumber) => countryCode switch
+    private static readonly Dictionary<string, Regex> CountryPhoneRules = new(StringComparer.Ordinal)
     {
-        "+967" => YemenPhoneRegex().IsMatch(phoneNumber),
-        "+968" => EightDigitsRegex().IsMatch(phoneNumber),
-        "+966" or "+971" => NineDigitsRegex().IsMatch(phoneNumber),
-        _ => GenericPhoneRegex().IsMatch(phoneNumber)
+        ["+967"] = YemenPhoneRegex(),
+        ["+968"] = EightDigitsRegex(),
+        ["+966"] = NineDigitsRegex(),
+        ["+971"] = NineDigitsRegex()
     };
+
+    private static bool MatchesHamoolaCountryRule(string countryCode, string phoneNumber) =>
+        (CountryPhoneRules.TryGetValue(countryCode, out var rule) ? rule : GenericPhoneRegex())
+        .IsMatch(phoneNumber);
 
     [GeneratedRegex(@"^\+[0-9]{1,4}$")]
     private static partial Regex CountryCodeRegex();

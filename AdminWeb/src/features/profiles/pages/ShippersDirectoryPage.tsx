@@ -1,8 +1,8 @@
-import { Building2, ExternalLink, Search, User } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
   ApprovedDocumentsGrid,
   ExpiryDateCell,
@@ -25,8 +25,13 @@ export function ShippersDirectoryPage() {
   const { t, i18n } = useTranslation('admin');
   const { shipperId } = useParams<{ shipperId?: string }>();
   const navigate = useNavigate();
-  const { shippers, identities, companies, requests } = useAdminStore();
+  const { shippers, identities, companies, requests, refreshVerificationData } =
+    useAdminStore();
   const isAr = !i18n.language.startsWith('en');
+
+  useEffect(() => {
+    void refreshVerificationData();
+  }, [refreshVerificationData]);
 
   const [typeFilter, setTypeFilter] = useState<ShipperTypeFilter>('ALL');
   const [expiryFilter, setExpiryFilter] = useState<ExpiryFilter>('ALL');
@@ -53,10 +58,10 @@ export function ShippersDirectoryPage() {
             {t('profiles.common.notFound')}
           </p>
           <Link
-            to="/shippers"
+            to="/users"
             className="mt-4 inline-block rounded-[10px] bg-[#4338CA] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
           >
-            {t('profiles.shippers.backToList')}
+            {t('profiles.common.backToUsersList')}
           </Link>
         </div>
       );
@@ -86,8 +91,8 @@ export function ShippersDirectoryPage() {
         <ProfileHeaderShell
           kind="SHIPPER"
           profileId={shipper.id}
-          backTo="/shippers"
-          backLabel={t('profiles.shippers.backToList')}
+          backTo="/users"
+          backLabel={t('profiles.common.backToUsersList')}
           title={displayTitle}
           subtitle={`${identity.fullNameAr} • ${identity.phone}`}
           roleBadge={formatProfileValue(shipper.shipperType, isAr)}
@@ -126,7 +131,7 @@ export function ShippersDirectoryPage() {
             {shipper.shipperType === 'BUSINESS' && company && (
               <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
                 <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
-                  <Building2 className="h-4.5 w-4.5 text-[#4338CA]" />
+                  <AppIcon name="building" size="sm" className="text-[#4338CA]" />
                   <h2 className="text-[15px] font-bold text-[#0F172A]">
                     {t('profiles.shippers.companyCardTitle')}
                   </h2>
@@ -153,7 +158,7 @@ export function ShippersDirectoryPage() {
 
             <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
               <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
-                <User className="h-4.5 w-4.5 text-[#4338CA]" />
+                <AppIcon name="user" size="sm" className="text-[#4338CA]" />
                 <h2 className="text-[15px] font-bold text-[#0F172A]">
                   {shipper.shipperType === 'BUSINESS'
                     ? t('profiles.shippers.repIdentityTitle')
@@ -243,7 +248,7 @@ export function ShippersDirectoryPage() {
                       className="inline-flex items-center gap-1 text-[#4338CA] hover:underline"
                     >
                       <span>{t('profiles.shippers.pendingUpgradeLink')}</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <AppIcon name="externalLink" size="xs" />
                     </Link>
                   ) : (
                     t('profiles.common.none')
@@ -348,7 +353,7 @@ export function ShippersDirectoryPage() {
 
       <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
         <div className="relative max-w-[380px]">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <AppIcon name="search" size="sm" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
           <input
             type="text"
             value={searchQuery}
@@ -362,19 +367,19 @@ export function ShippersDirectoryPage() {
           <table className="w-full min-w-[780px] border-collapse text-start text-[13px]">
             <thead>
               <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.shippers.colName')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.shippers.colType')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.shippers.colIdentifier')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.common.expiryCol')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('queue.statusCol')}
                 </th>
                 <th className="py-3 text-end font-bold">
@@ -389,31 +394,44 @@ export function ShippersDirectoryPage() {
                   onClick={() => navigate(`/shippers/${row.shipper.id}`)}
                   className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
                 >
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <div className="font-bold text-[#0F172A]">
                       {row.displayTitle}
                     </div>
-                    <div className="text-[12px] text-[#64748B]">
-                      {row.shipper.shipperType === 'BUSINESS'
-                        ? `${row.identity?.fullNameAr ?? ''} • `
-                        : ''}
-                      <span dir="ltr" className="tabular-nums">
-                        {row.identity?.phone ?? ''}
-                      </span>
-                    </div>
+                    {(row.shipper.shipperType === 'BUSINESS' &&
+                      row.identity?.fullNameAr) ||
+                    row.identity?.phone ? (
+                      <div className="text-[12px] text-[#64748B]">
+                        {row.shipper.shipperType === 'BUSINESS'
+                          ? row.identity?.fullNameAr ?? ''
+                          : ''}
+                        {row.shipper.shipperType === 'BUSINESS' &&
+                        row.identity?.fullNameAr &&
+                        row.identity?.phone
+                          ? ' • '
+                          : ''}
+                        {row.identity?.phone && (
+                          <span dir="ltr" className="inline-block tabular-nums">
+                            {row.identity.phone}
+                          </span>
+                        )}
+                      </div>
+                    ) : null}
                   </td>
-                  <td className="py-3.5 pe-3">
-                    <span className="inline-block rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
+                  <td className="py-3.5 pe-4 text-start">
+                    <span className="inline-block whitespace-nowrap rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
                       {formatProfileValue(row.shipper.shipperType, isAr)}
                     </span>
                   </td>
-                  <td dir="ltr" className="py-3.5 pe-3 font-semibold text-[#0F172A] tabular-nums">
-                    {row.docCode}
+                  <td className="py-3.5 pe-4 text-start font-semibold text-[#0F172A]">
+                    <span dir="ltr" className="inline-block tabular-nums">
+                      {row.docCode}
+                    </span>
                   </td>
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <ExpiryDateCell date={row.primaryExpiry} isAr={isAr} />
                   </td>
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <OperationalStatusBadge
                       status={row.shipper.operationalStatus}
                       isAr={isAr}

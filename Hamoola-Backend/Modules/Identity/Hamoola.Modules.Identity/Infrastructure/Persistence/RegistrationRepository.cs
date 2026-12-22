@@ -27,7 +27,11 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
 
     public Task<User?> FindUserByPhoneAsync(string countryCode, string phoneNumber, CancellationToken cancellationToken)
         => dbContext.Set<User>()
-            .FirstOrDefaultAsync(x => x.CountryCode == countryCode && x.PhoneNumber == phoneNumber, cancellationToken);
+            .FirstOrDefaultAsync(
+                x => x.CountryCode == countryCode &&
+                     x.PhoneNumber == phoneNumber &&
+                     x.GlobalStatus != UserGlobalStatus.Deleted,
+                cancellationToken);
 
     public Task<UserPortalAccount?> GetPortalAccountByUserIdAsync(Guid userId, CancellationToken cancellationToken)
         => dbContext.Set<UserPortalAccount>()
@@ -98,10 +102,10 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
         bool isNewUser,
         CancellationToken cancellationToken)
     {
-        var ownsTx = dbContext.Database.CurrentTransaction is null;
-        var tx = ownsTx
+        await using var ownedTx = dbContext.Database.CurrentTransaction is null
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : dbContext.Database.CurrentTransaction!;
+            : null;
+        var tx = ownedTx ?? dbContext.Database.CurrentTransaction!;
 
         try
         {
@@ -124,16 +128,16 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            if (ownsTx)
+            if (ownedTx is not null)
             {
-                await tx.CommitAsync(cancellationToken);
+                await ownedTx.CommitAsync(cancellationToken);
             }
         }
         catch
         {
-            if (ownsTx)
+            if (ownedTx is not null)
             {
-                await tx.RollbackAsync(cancellationToken);
+                await ownedTx.RollbackAsync(cancellationToken);
             }
             throw;
         }
@@ -163,10 +167,9 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
         Func<Guid, string, string, bool> verifyHash,
         CancellationToken cancellationToken)
     {
-        var ownsTx = dbContext.Database.CurrentTransaction is null;
-        var tx = ownsTx
+        await using var ownedTx = dbContext.Database.CurrentTransaction is null
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : dbContext.Database.CurrentTransaction!;
+            : null;
 
         try
         {
@@ -189,19 +192,19 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
 
             if (otp is null)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new OtpVerificationOutcome(OtpVerificationStatusCode.NotFound);
             }
 
             if (otp.ExpiresAt < nowUtc)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new OtpVerificationOutcome(OtpVerificationStatusCode.Expired);
             }
 
             if (otp.AttemptCount >= maxAttempts)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new OtpVerificationOutcome(OtpVerificationStatusCode.MaxAttemptsExceeded);
             }
 
@@ -209,7 +212,7 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
             {
                 otp.IncrementAttempt();
                 await dbContext.SaveChangesAsync(cancellationToken);
-                if (ownsTx) await tx.CommitAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.CommitAsync(cancellationToken);
 
                 var remaining = Math.Max(0, maxAttempts - otp.AttemptCount);
                 return remaining == 0
@@ -219,7 +222,7 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
 
             if (otp.UserId is null)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new OtpVerificationOutcome(OtpVerificationStatusCode.NotFound);
             }
 
@@ -231,7 +234,7 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
 
             if (user is null || account is null)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new OtpVerificationOutcome(OtpVerificationStatusCode.NotFound);
             }
 
@@ -242,7 +245,7 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            if (ownsTx) await tx.CommitAsync(cancellationToken);
+            if (ownedTx is not null) await ownedTx.CommitAsync(cancellationToken);
 
             return new OtpVerificationOutcome(
                 OtpVerificationStatusCode.Verified,
@@ -254,9 +257,9 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
         }
         catch
         {
-            if (ownsTx)
+            if (ownedTx is not null)
             {
-                await tx.RollbackAsync(cancellationToken);
+                await ownedTx.RollbackAsync(cancellationToken);
             }
             throw;
         }

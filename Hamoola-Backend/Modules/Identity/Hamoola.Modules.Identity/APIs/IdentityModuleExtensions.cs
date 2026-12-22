@@ -1,10 +1,14 @@
 using Hamoola.BuildingBlocks;
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.APIs.Endpoints;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Application.Contracts;
+using Hamoola.Modules.Identity.Application.Features.Admin;
 using Hamoola.Modules.Identity.Application.Features.Auth;
+using Hamoola.Modules.Identity.Application.Features.Deletion;
+using Hamoola.Modules.Identity.Application.Features.Nationalities;
 using Hamoola.Modules.Identity.Application.Features.Portals;
 using Hamoola.Modules.Identity.Application.Features.Terms;
 using Hamoola.Modules.Identity.Infrastructure.Health;
@@ -30,7 +34,6 @@ public static class IdentityModuleExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddLocalizationResourceAssembly(typeof(IdentityModuleExtensions).Assembly);
         services.AddHttpClient(CompositeOtpDeliverySender.HttpClientName);
 
         services.AddOptions<OtpSecurityOptions>()
@@ -61,10 +64,17 @@ public static class IdentityModuleExtensions
         services.AddScoped<IdentityReadStore>();
         services.AddScoped<IIdentityQueries>(sp => sp.GetRequiredService<IdentityReadStore>());
         services.AddScoped<IIdentityReader>(sp => sp.GetRequiredService<IdentityReadStore>());
-        services.AddScoped<IUserIdentityCoordinator>(sp => sp.GetRequiredService<IdentityReadStore>());
+        services.AddScoped<IUserIdentityCoordinator, UserIdentityCoordinator>();
+        services.AddScoped<IPortalAccountReader, PortalAccountCrossModuleReader>();
 
         services.AddScoped<IRegistrationRepository, RegistrationRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IIdentityRefreshTokenRepository, IdentityRefreshTokenRepository>();
+        services.AddScoped<IAccountDeletionRepository, AccountDeletionRepository>();
+        services.AddScoped<IIdentityUserAdminRepository, IdentityUserAdminRepository>();
+        services.AddScoped<IIdentitySessionAdminRepository, IdentitySessionAdminRepository>();
+        services.AddScoped<IAccountDeletionAdminRepository, AccountDeletionAdminRepository>();
+        services.AddScoped<IIdentityCatalogAdminRepository, IdentityCatalogAdminRepository>();
         services.AddScoped<IOtpPolicyProvider, SystemSettingsOtpPolicyProvider>();
         services.AddScoped<IAuthPolicyProvider, SystemSettingsAuthPolicyProvider>();
         services.AddSingleton<IPhoneNumberValidator, PhoneNumberValidator>();
@@ -78,13 +88,27 @@ public static class IdentityModuleExtensions
 
         services.AddScoped<GetPortalsHandler>();
         services.AddScoped<GetActiveTermsHandler>();
+        services.AddScoped<GetNationalitiesHandler>();
         services.AddScoped<OtpChallengeDispatcher>();
         services.AddScoped<StartRegistrationHandler>();
         services.AddScoped<ResendOtpHandler>();
         services.AddScoped<VerifyOtpHandler>();
         services.AddScoped<SetPasswordHandler>();
         services.AddScoped<LoginHandler>();
+        services.AddScoped<RefreshTokenHandler>();
+        services.AddScoped<LogoutHandler>();
         services.AddScoped<GetCurrentUserHandler>();
+        services.AddScoped<GetPublicAuthPolicyHandler>();
+        services.AddScoped<ForgotPasswordStartHandler>();
+        services.AddScoped<ForgotPasswordResetHandler>();
+        services.AddScoped<VerifyDeviceOtpHandler>();
+        services.AddScoped<ChangePasswordHandler>();
+        services.AddScoped<UserSessionsHandler>();
+        services.AddScoped<RequestAccountDeletionHandler>();
+        services.AddScoped<CancelAccountDeletionHandler>();
+        services.AddScoped<AdminUserManagementHandler>();
+        services.AddScoped<AdminSessionAndSupportHandler>();
+        services.AddScoped<AdminDeletionAndCatalogHandler>();
 
         services.AddAuthorizationBuilder()
             .AddPolicy(
@@ -103,6 +127,8 @@ public static class IdentityModuleExtensions
     {
         endpoints.MapIdentityRoutes();
         endpoints.MapIdentityAuthRoutes();
+        endpoints.MapAccountDeletionRoutes();
+        endpoints.MapAdminIdentityRoutes();
         return endpoints;
     }
 }

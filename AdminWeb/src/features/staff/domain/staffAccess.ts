@@ -1,9 +1,9 @@
 import type { DepartmentCode, EmploymentStatus, PermissionCode } from '../../../shared/admin/types.ts';
-import type { AdminApiResult } from '../../../shared/api/httpClient.ts';
+export { resolveApiErrorMessage } from '../../../shared/api/errorMessages.ts';
+export { formatShortPersonName } from '../../../shared/utils/personName.ts';
 import type {
   StaffDepartmentCatalogDto,
   StaffPermissionCatalogDto,
-  StaffPermissionDependencyDto,
   StaffRoleCatalogDto,
 } from '../api/staffApi.ts';
 
@@ -25,38 +25,6 @@ export const STAFF_STATUS_BADGE_STYLES: Record<EmploymentStatus, string> = {
   TERMINATED: 'bg-[#FEE2E2] text-[#991B1B]',
 };
 
-/**
- * Computes transitive AUTO_IMPLIED dependency permissions derived from
- * currently selected direct permissions, excluding codes already selected directly.
- */
-export function resolveAutoImpliedPermissions(
-  directPermissionCodes: readonly PermissionCode[],
-  dependencies: readonly StaffPermissionDependencyDto[],
-): StaffPermissionDependencyDto[] {
-  const directSet = new Set<PermissionCode>(directPermissionCodes);
-  const visited = new Set<PermissionCode>(directPermissionCodes);
-  const implied: StaffPermissionDependencyDto[] = [];
-  const queue: PermissionCode[] = [...directPermissionCodes];
-
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    for (const dep of dependencies) {
-      if (dep.dependencyType !== 'AUTO_IMPLIED' || dep.permissionCode !== current) {
-        continue;
-      }
-      if (!visited.has(dep.requiredPermissionCode)) {
-        visited.add(dep.requiredPermissionCode);
-        queue.push(dep.requiredPermissionCode);
-        if (!directSet.has(dep.requiredPermissionCode)) {
-          implied.push(dep);
-        }
-      }
-    }
-  }
-
-  return implied;
-}
-
 export interface DepartmentPermissionStatusItem {
   permission: StaffPermissionCatalogDto;
   includedInRole: boolean;
@@ -68,21 +36,19 @@ export interface DepartmentAccessSummary {
   includedCodeSet: Set<PermissionCode>;
   departmentPermissions: DepartmentPermissionStatusItem[];
   availableExtraPermissions: StaffPermissionCatalogDto[];
-  autoImpliedExtras: StaffPermissionDependencyDto[];
   totalEffectiveCount: number;
 }
 
 /**
  * Resolves exact permissions inherited from a department's automatic role
  * (or protected override roles) and separates them cleanly from optional
- * department-scoped direct grants and transitive AUTO_IMPLIED extras.
+ * department-scoped direct grants.
  */
 export function summarizeDepartmentRoleAccess(input: {
   departmentCode: DepartmentCode;
   departments: readonly StaffDepartmentCatalogDto[];
   roles: readonly StaffRoleCatalogDto[];
   permissions: readonly StaffPermissionCatalogDto[];
-  dependencies: readonly StaffPermissionDependencyDto[];
   directPermissionCodes: readonly PermissionCode[];
   overrideRoleCodes?: readonly string[];
 }): DepartmentAccessSummary {
@@ -107,13 +73,6 @@ export function summarizeDepartmentRoleAccess(input: {
     }
   }
 
-  for (const dep of resolveAutoImpliedPermissions(
-    Array.from(includedCodeSet),
-    input.dependencies,
-  )) {
-    includedCodeSet.add(dep.requiredPermissionCode);
-  }
-
   const activePermissions = input.permissions.filter((p) => p.isActive);
   const includedPermissions = activePermissions
     .filter((p) => includedCodeSet.has(p.code))
@@ -134,17 +93,9 @@ export function summarizeDepartmentRoleAccess(input: {
     .filter((item) => !item.includedInRole)
     .map((item) => item.permission);
 
-  const autoImpliedExtras = resolveAutoImpliedPermissions(
-    input.directPermissionCodes,
-    input.dependencies,
-  ).filter((dep) => !includedCodeSet.has(dep.requiredPermissionCode));
-
   const effectiveSet = new Set<PermissionCode>(includedCodeSet);
   for (const code of input.directPermissionCodes) {
     effectiveSet.add(code);
-  }
-  for (const dep of autoImpliedExtras) {
-    effectiveSet.add(dep.requiredPermissionCode);
   }
 
   return {
@@ -153,22 +104,8 @@ export function summarizeDepartmentRoleAccess(input: {
     includedCodeSet,
     departmentPermissions,
     availableExtraPermissions,
-    autoImpliedExtras,
     totalEffectiveCount: effectiveSet.size,
   };
-}
-
-export function resolveApiErrorMessage<T>(
-  res: AdminApiResult<T>,
-  translate: (key: string) => string,
-): string {
-  if (res.message && res.message.trim().length > 0) {
-    return res.message;
-  }
-  if (res.fallbackKey) {
-    return translate(res.fallbackKey);
-  }
-  return translate('common:errors.unknown');
 }
 
 export function formatAdminTimestamp(isoValue: string | null, language: string): string | null {

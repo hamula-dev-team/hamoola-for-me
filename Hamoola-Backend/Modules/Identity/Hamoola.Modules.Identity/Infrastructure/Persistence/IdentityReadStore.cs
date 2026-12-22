@@ -1,6 +1,7 @@
 using Dapper;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Application.Contracts;
+using Hamoola.Modules.Identity.Application.Features.Nationalities;
 using Hamoola.Modules.Identity.Application.Features.Portals;
 using Hamoola.Modules.Identity.Application.Features.Terms;
 using Hamoola.Modules.Identity.Domain.Entities;
@@ -15,7 +16,7 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence;
 /// </summary>
 internal sealed class IdentityReadStore(
     IdentityDbContext dbContext,
-    NpgsqlDataSource dataSource) : IIdentityQueries, IIdentityReader, IUserIdentityCoordinator
+    NpgsqlDataSource dataSource) : IIdentityQueries, IIdentityReader
 {
     public async Task<IReadOnlyList<PortalDto>> GetPortalsAsync(
         bool includeInactive,
@@ -84,11 +85,39 @@ internal sealed class IdentityReadStore(
                 row.PublishedAt);
     }
 
+    public async Task<IReadOnlyList<NationalityDto>> GetNationalitiesAsync(
+        bool includeInactive,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.Set<ArabNationality>().AsNoTracking();
+        if (!includeInactive)
+        {
+            query = query.Where(x => x.IsActive);
+        }
+
+        return await query
+            .OrderBy(x => x.Code)
+            .Select(x => new NationalityDto(x.Code, x.NameAr, x.NameEn, x.IsActive))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<NationalityDto?> GetNationalityByCodeAsync(
+        string code,
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.Set<ArabNationality>()
+            .AsNoTracking()
+            .Where(x => x.Code == code)
+            .Select(x => new NationalityDto(x.Code, x.NameAr, x.NameEn, x.IsActive))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<IdentityUserSummary?> GetUserSummaryAsync(Guid userId, CancellationToken cancellationToken)
     {
         const string sql = """
             SELECT
                 id AS UserId,
+                customer_code AS CustomerCode,
                 country_code AS CountryCode,
                 phone_number AS PhoneNumber,
                 primary_role AS PrimaryRole,
@@ -106,6 +135,41 @@ internal sealed class IdentityReadStore(
         await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
         return await conn.QueryFirstOrDefaultAsync<IdentityUserSummary>(
             new CommandDefinition(sql, new { UserId = userId }, cancellationToken: cancellationToken));
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, IdentityUserSummary>> GetUserSummariesByIdsAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken)
+    {
+        if (userIds.Count == 0)
+        {
+            return new Dictionary<Guid, IdentityUserSummary>();
+        }
+
+        const string sql = """
+            SELECT
+                id AS UserId,
+                customer_code AS CustomerCode,
+                country_code AS CountryCode,
+                phone_number AS PhoneNumber,
+                primary_role AS PrimaryRole,
+                global_status AS GlobalStatus,
+                first_name AS FirstName,
+                second_name AS SecondName,
+                third_name AS ThirdName,
+                last_name AS LastName,
+                is_phone_verified AS IsPhoneVerified,
+                preferred_language AS PreferredLanguage
+            FROM identity.users
+            WHERE id = ANY(@UserIds);
+            """;
+
+        var distinctIds = userIds as Guid[] ?? userIds.Distinct().ToArray();
+        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rows = await conn.QueryAsync<IdentityUserSummary>(
+            new CommandDefinition(sql, new { UserIds = distinctIds }, cancellationToken: cancellationToken));
+
+        return rows.ToDictionary(static item => item.UserId);
     }
 
     public async Task<IdentityPortalAccountSummary?> GetPortalAccountSummaryAsync(
@@ -126,8 +190,32 @@ internal sealed class IdentityReadStore(
             """;
 
         await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await conn.QueryFirstOrDefaultAsync<IdentityPortalAccountSummary>(
+        var row = await conn.QueryFirstOrDefaultAsync<PortalAccountSummaryRow>(
             new CommandDefinition(sql, new { PortalAccountId = portalAccountId }, cancellationToken: cancellationToken));
+
+        return row is null
+            ? null
+            : new IdentityPortalAccountSummary(
+                row.PortalAccountId,
+                row.UserId,
+                row.PortalCode,
+                row.AccountType,
+                row.VerificationStatus,
+                row.AccountStatus,
+                row.VerifiedAt.HasValue
+                    ? new DateTimeOffset(DateTime.SpecifyKind(row.VerifiedAt.Value, DateTimeKind.Utc))
+                    : null);
+    }
+
+    private sealed class PortalAccountSummaryRow
+    {
+        public Guid PortalAccountId { get; init; }
+        public Guid UserId { get; init; }
+        public string PortalCode { get; init; } = string.Empty;
+        public string AccountType { get; init; } = string.Empty;
+        public string VerificationStatus { get; init; } = string.Empty;
+        public string AccountStatus { get; init; } = string.Empty;
+        public DateTime? VerifiedAt { get; init; }
     }
 
     public async Task<bool> IsActiveTransactionalPortalAsync(string portalCode, CancellationToken cancellationToken)
@@ -153,44 +241,24 @@ internal sealed class IdentityReadStore(
             new CommandDefinition(sql, new { Code = portalCode.Trim().ToUpperInvariant() }, cancellationToken: cancellationToken));
     }
 
-    public async Task SyncVerifiedFullNameAsync(
-        Guid userId,
-        string firstName,
-        string secondName,
-        string thirdName,
-        string lastName,
-        CancellationToken cancellationToken)
+    public async Task<bool> IsActiveNationalityAsync(string nationalityCode, CancellationToken cancellationToken)
     {
-        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var tx = await conn.BeginTransactionAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(nationalityCode))
+        {
+            return false;
+        }
 
-        await conn.ExecuteAsync(new CommandDefinition(
-            "SELECT set_config('hamoola.allow_verified_name_sync', 'on', true);",
-            transaction: tx,
-            cancellationToken: cancellationToken));
-
-        const string updateSql = """
-            UPDATE identity.users
-            SET first_name = @FirstName,
-                second_name = @SecondName,
-                third_name = @ThirdName,
-                last_name = @LastName
-            WHERE id = @UserId;
+        const string sql = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM identity.nationalities
+                WHERE code = @Code
+                  AND is_active = TRUE
+            );
             """;
 
-        await conn.ExecuteAsync(new CommandDefinition(
-            updateSql,
-            new
-            {
-                UserId = userId,
-                FirstName = firstName,
-                SecondName = secondName,
-                ThirdName = thirdName,
-                LastName = lastName
-            },
-            transaction: tx,
-            cancellationToken: cancellationToken));
-
-        await tx.CommitAsync(cancellationToken);
+        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await conn.ExecuteScalarAsync<bool>(
+            new CommandDefinition(sql, new { Code = nationalityCode.Trim().ToUpperInvariant() }, cancellationToken: cancellationToken));
     }
 }

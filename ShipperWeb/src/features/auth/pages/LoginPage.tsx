@@ -1,8 +1,14 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { verifyDeviceOtpApi } from '../../../shared/api/identityAuthApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import {
+  SHIPPER_EXPIRED_NOTICE_KEY,
+  SHIPPER_RETURN_TO_STORAGE_KEY,
+} from '../../../shared/session/sessionManager.ts';
 import { useShipperSession } from '../../../shared/session/shipperSession.ts';
+import { useToast } from '../../../shared/toast/toastContext.ts';
 import { useSequentialFormError } from '../../../shared/validation/useSequentialFormError.ts';
 import {
   type CountryOption,
@@ -11,14 +17,40 @@ import {
 } from '../../../shared/validation/validators.ts';
 import { AuthSplitShell } from '../components/AuthSplitShell.tsx';
 import { CountryPhoneField } from '../components/CountryPhoneField.tsx';
+import { OtpBoxesInput } from '../components/OtpBoxesInput.tsx';
 
-type LoginField = 'phone' | 'password';
+type LoginField = 'phone' | 'password' | 'deviceOtp';
 
 export function LoginPage() {
-  const { t } = useTranslation(['auth', 'common']);
+  const { t, i18n } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { loginWithPhone } = useShipperSession();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { showToast } = useToast();
+  const { loginWithPhone, establishSessionFromAuth } = useShipperSession();
+  const [deviceOtpStep, setDeviceOtpStep] = useState(false);
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [verifyingDeviceOtp, setVerifyingDeviceOtp] = useState(false);
+  const expiredToastShownRef = useRef(false);
+
+  useEffect(() => {
+    if (expiredToastShownRef.current) return;
+    let flagSet = false;
+    try {
+      flagSet = window.sessionStorage.getItem(SHIPPER_EXPIRED_NOTICE_KEY) === '1';
+      window.sessionStorage.removeItem(SHIPPER_EXPIRED_NOTICE_KEY);
+    } catch {
+      flagSet = false;
+    }
+    if (flagSet || searchParams.get('reason') === 'session_expired') {
+      expiredToastShownRef.current = true;
+      showToast(t('session.expiredRedirectNotice', { ns: 'common' }), 'warning');
+      if (searchParams.has('reason')) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('reason');
+        setSearchParams(nextParams, { replace: true });
+      }
+    }
+  }, [searchParams, setSearchParams, showToast, t]);
 
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(
     SUPPORTED_COUNTRIES[0],
@@ -72,15 +104,129 @@ export function LoginPage() {
         password,
       );
       if (!result.ok) {
+        if (result.errorCode === 'Identity.Auth.Login.DeviceOtpRequired') {
+          showToast(result.errorMessage || t('screens.VerifyDeviceOtpScreen.subtitle'), 'info');
+          setOtpDigits(['', '', '', '', '', '']);
+          setDeviceOtpStep(true);
+          return;
+        }
+        const blockMap: Record<string, string> = {
+          'Identity.Auth.Login.AccountLocked': 'locked',
+          'Identity.Auth.Login.AccountBanned': 'banned',
+          'Identity.Auth.Login.AccountSuspended': 'suspended',
+          'Identity.Auth.Login.AccountRevoked': 'revoked',
+          'Identity.Auth.Login.AccountDeleted': 'deleted',
+        };
+        const blockReason = result.errorCode ? blockMap[result.errorCode] : undefined;
+        if (blockReason) {
+          showToast(
+            result.errorMessage || (result.errorKey ? t(result.errorKey, { ns: 'common' }) : t('errors.unknown', { ns: 'common' })),
+            'error',
+          );
+          navigate(`/security-block?reason=${blockReason}`, { replace: true });
+          return;
+        }
         showApiError('password', result.errorMessage, result.errorKey);
         return;
       }
 
-      navigate('/dashboard', { replace: true });
+      let targetPath = '/dashboard';
+      const queryReturn = searchParams.get('returnTo');
+      let storedReturn: string | null = null;
+      try {
+        storedReturn = window.sessionStorage.getItem(SHIPPER_RETURN_TO_STORAGE_KEY);
+        window.sessionStorage.removeItem(SHIPPER_RETURN_TO_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      const candidate = queryReturn || storedReturn;
+      if (candidate && candidate.startsWith('/') && !candidate.startsWith('/login')) {
+        targetPath = candidate;
+      }
+      navigate(targetPath, { replace: true });
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const handleVerifyDeviceOtp = async (event: FormEvent) => {
+    event.preventDefault();
+    if (verifyingDeviceOtp) return;
+    const code = otpDigits.join('');
+    if (code.length < 6) {
+      showError('deviceOtp', 'validation.otp.incomplete');
+      return;
+    }
+    setVerifyingDeviceOtp(true);
+    try {
+      const res = await verifyDeviceOtpApi(
+        selectedCountry.dialCode,
+        phoneNumber,
+        code,
+        i18n.language,
+      );
+      if (!res.ok || !res.data) {
+        showToast(
+          res.message || (res.fallbackKey ? t(res.fallbackKey, { ns: 'common' }) : t('errors.unknown', { ns: 'common' })),
+          'error',
+        );
+        return;
+      }
+      establishSessionFromAuth(res.data);
+      navigate('/dashboard', { replace: true });
+    } finally {
+      setVerifyingDeviceOtp(false);
+    }
+  };
+
+  if (deviceOtpStep) {
+    return (
+      <AuthSplitShell>
+        <div className="space-y-6">
+          <header className="space-y-1.5 text-start">
+            <h1 className="text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              {t('screens.VerifyDeviceOtpScreen.title')}
+            </h1>
+            <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
+              {t('screens.VerifyDeviceOtpScreen.subtitle')}
+            </p>
+          </header>
+
+          <form onSubmit={handleVerifyDeviceOtp} noValidate className="space-y-5">
+            <div data-field-id="deviceOtp">
+              <OtpBoxesInput
+                digits={otpDigits}
+                hasError={activeError?.field === 'deviceOtp'}
+                onChangeDigits={setOtpDigits}
+                onInteract={clearError}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={verifyingDeviceOtp}
+              className="flex h-12 w-full items-center justify-center rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white transition-colors hover:bg-[#0D3F6B] disabled:opacity-60"
+            >
+              {verifyingDeviceOtp
+                ? t('screens.VerifyDeviceOtpScreen.submittingButton')
+                : t('screens.VerifyDeviceOtpScreen.submitButton')}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                clearError();
+                setDeviceOtpStep(false);
+              }}
+              className="flex h-11 w-full items-center justify-center rounded-xl border border-[#CBD5E1] text-[13px] font-bold text-[#0F172A] dark:border-[#334155] dark:text-[#F1F5F9]"
+            >
+              {t('screens.VerifyDeviceOtpScreen.backToLogin')}
+            </button>
+          </form>
+        </div>
+      </AuthSplitShell>
+    );
+  }
 
   return (
     <AuthSplitShell>
@@ -178,7 +324,13 @@ export function LoginPage() {
 
             <div className="flex justify-end pt-0.5">
               <Link
-                to="/forgot-password"
+                to={
+                  phoneNumber.trim()
+                    ? `/forgot-password?phone=${encodeURIComponent(
+                        `${selectedCountry.dialCode}${phoneNumber.replace(/\D/g, '')}`,
+                      )}`
+                    : '/forgot-password'
+                }
                 className="text-[13px] font-semibold text-[#0F4C81] hover:underline dark:text-[#60A5FA]"
               >
                 {t('screens.LoginScreen.forgotPasswordLink')}

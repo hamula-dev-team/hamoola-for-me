@@ -1,366 +1,721 @@
-import { ChevronDown, Filter, RotateCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import { resolveQueueVisualPolicy } from '../../../shared/admin/queueVisualPolicy.ts';
+import type { VerificationRequestItem } from '../../../shared/admin/types.ts';
+import { resolveApiErrorMessage } from '../../../shared/api/errorMessages.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useToast } from '../../../shared/toast/toastContext.ts';
+import { formatShortPersonName } from '../../../shared/utils/personName.ts';
 import { VerificationReviewDrawer } from '../components/VerificationReviewDrawer.tsx';
 import {
   type ApplicantCase,
+  formatRemainingCountdown,
+  getModuleTabTitle,
   groupRequestsIntoApplicantCases,
-  type VerificationWorkstream,
 } from '../domain/applicantCases.ts';
 
-type StatusFilter = 'SUBMITTED' | 'REJECTED';
-type WorkstreamFilter = 'ALL' | VerificationWorkstream;
-
-function FourPointStarIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-    </svg>
-  );
-}
-
-interface WorkstreamTableSectionProps {
-  variant: VerificationWorkstream;
-  items: ApplicantCase[];
-  isAr: boolean;
-  onOpenCase: (userId: string) => void;
-}
-
-function WorkstreamTableSection({
-  variant,
-  items,
-  isAr,
-  onOpenCase,
-}: WorkstreamTableSectionProps) {
-  const { t } = useTranslation('admin');
-  const isFirstTime = variant === 'FIRST_TIME';
-
-  const bannerStyles = isFirstTime
-    ? 'border-[#E0E7FF] bg-[#EEF2FF] text-[#4338CA]'
-    : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]';
-
-  const bannerText = isFirstTime
-    ? t('queue.sections.firstTimeBanner', { count: items.length })
-    : t('queue.sections.updatesBanner', { count: items.length });
-
-  const emptyText = isFirstTime
-    ? t('queue.sections.firstTimeEmpty')
-    : t('queue.sections.updatesEmpty');
-
-  return (
-    <div className="space-y-3">
-      <div
-        className={`flex items-center gap-2 rounded-[10px] border px-4 py-2.5 text-[14px] font-bold ${bannerStyles}`}
-      >
-        {isFirstTime ? (
-          <FourPointStarIcon className="h-4 w-4 shrink-0" />
-        ) : (
-          <RotateCw className="h-4 w-4 shrink-0" />
-        )}
-        <span className="tabular-nums">{bannerText}</span>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] table-fixed border-collapse text-start text-[13px]">
-          <thead>
-            <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-              <th className="w-[30%] py-3 pe-3 text-start font-bold">
-                {t('queue.applicantCol')}
-              </th>
-              <th className="w-[28%] py-3 pe-3 text-start font-bold">
-                {t('queue.typeDocCol')}
-              </th>
-              <th className="w-[15%] py-3 pe-3 text-start font-bold">
-                {t('queue.dateCol')}
-              </th>
-              <th className="w-[15%] py-3 pe-3 text-start font-bold">
-                {t('queue.statusCol')}
-              </th>
-              <th className="w-[12%] py-3 text-end font-bold">
-                {t('queue.actionCol')}
-              </th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-[#F1F5F9]">
-            {items.map((item) => {
-              const initialChar = item.displayName.trim().slice(0, 1) || '•';
-              const statusTone =
-                item.overallStatus === 'APPROVED'
-                  ? 'bg-[#DCFCE7] text-[#15803D]'
-                  : item.overallStatus === 'REJECTED'
-                    ? 'bg-[#FEE2E2] text-[#991B1B]'
-                    : 'bg-[#FEF3C7] text-[#92400E]';
-
-              return (
-                <tr
-                  key={item.userId}
-                  onClick={() => onOpenCase(item.userId)}
-                  className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
-                >
-                  <td className="py-3.5 pe-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[13px] font-bold text-[#475569]">
-                        {initialChar}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate font-bold text-[#0F172A]">
-                          {item.displayName}
-                        </div>
-                        <div
-                          dir="ltr"
-                          className={`tabular-nums text-[12px] text-[#64748B] ${
-                            isAr ? 'text-right' : 'text-left'
-                          }`}
-                        >
-                          {item.applicantPhone}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="py-3.5 pe-3">
-                    <div className="font-semibold text-[#0F172A]">
-                      {t(item.accountDocSummaryKey)}
-                    </div>
-                    {!isFirstTime && item.updatedDocumentLabelKey && (
-                      <span
-                        className={[
-                          'mt-1 inline-block rounded-[6px] px-2 py-0.5 text-[11px] font-bold',
-                          item.subBadgeTone === 'emerald'
-                            ? 'bg-[#DCFCE7] text-[#15803D]'
-                            : 'bg-[#FEF3C7] text-[#B45309]',
-                        ].join(' ')}
-                      >
-                        {t(item.updatedDocumentLabelKey)}
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="py-3.5 pe-3">
-                    <span
-                      dir="ltr"
-                      className={`inline-block w-full tabular-nums text-[12.5px] font-medium text-[#475569] ${
-                        isAr ? 'text-right' : 'text-left'
-                      }`}
-                    >
-                      {item.latestDate}
-                    </span>
-                  </td>
-
-                  <td className="py-3.5 pe-3">
-                    <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${statusTone}`}
-                    >
-                      {t(`queue.statusLabels.${item.overallStatus}`)}
-                    </span>
-                  </td>
-
-                  <td className="py-3.5 text-end">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenCase(item.userId);
-                      }}
-                      className={
-                        item.overallStatus === 'SUBMITTED'
-                          ? 'cursor-pointer rounded-[10px] bg-[#4338CA] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3]'
-                          : 'cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-1.5 text-[12.5px] font-bold text-[#475569] transition-colors hover:bg-[#F8FAFC]'
-                      }
-                    >
-                      {item.overallStatus === 'SUBMITTED'
-                        ? t('queue.openReviewBtn')
-                        : t('queue.viewAuditBtn')}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-
-            {items.length === 0 && (
-              <tr>
-                <td
-                  colSpan={5}
-                  className="py-6 text-center text-[13px] font-medium text-[#94A3B8]"
-                >
-                  {emptyText}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
+type QueueScopeTab = 'AVAILABLE' | 'IN_REVIEW' | 'REJECTED';
 
 export function VerificationQueuePage() {
   const { t, i18n } = useTranslation('admin');
+  const { showToast } = useToast();
   const { requestId } = useParams<{ requestId?: string }>();
   const navigate = useNavigate();
-  const { requests } = useAdminStore();
+  const {
+    requests,
+    queueSummary,
+    currentStaff,
+    hasPermission,
+    pickRequest,
+    returnRequestToQueue,
+    takeoverRequest,
+    refreshVerificationData,
+  } = useAdminStore();
+
   const isAr = !i18n.language.startsWith('en');
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
+  const canManage = isSuperAdmin || hasPermission('verification.manage');
+  const viewMode: 'OVERSIGHT' | 'OFFICER' | 'OBSERVER' = isSuperAdmin
+    ? 'OVERSIGHT'
+    : canManage
+      ? 'OFFICER'
+      : 'OBSERVER';
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('SUBMITTED');
-  const [workstreamFilter, setWorkstreamFilter] =
-    useState<WorkstreamFilter>('ALL');
+  const visualPolicy = useMemo(
+    () => resolveQueueVisualPolicy(queueSummary?.visualPolicy),
+    [queueSummary?.visualPolicy],
+  );
+  const indicatorsActive = visualPolicy.indicatorsEnabled;
+  const availableIndicatorOn = indicatorsActive && visualPolicy.availableEnabled;
+  const inReviewIndicatorOn = indicatorsActive && visualPolicy.inReviewEnabled;
+  const rejectedIndicatorOn = indicatorsActive && visualPolicy.rejectedEnabled;
 
-  const allCases = groupRequestsIntoApplicantCases(requests, isAr);
+  const [scopeTab, setScopeTab] = useState<QueueScopeTab>('AVAILABLE');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const expiredSyncTriggeredRef = useRef<Set<string>>(new Set());
 
-  const submittedCount = allCases.filter(
-    (c) => c.overallStatus === 'SUBMITTED',
-  ).length;
-  const rejectedCount = allCases.filter(
-    (c) => c.overallStatus === 'REJECTED',
-  ).length;
+  useEffect(() => {
+    void refreshVerificationData();
+  }, [refreshVerificationData]);
 
-  const statusFilteredCases = allCases.filter(
-    (c) => c.overallStatus === statusFilter,
+  useEffect(() => {
+    const expiredIds = requests
+      .filter(
+        (r) =>
+          r.status === 'SUBMITTED' &&
+          Boolean(r.assignmentExpiresAt) &&
+          new Date(r.assignmentExpiresAt!).getTime() <= nowMs,
+      )
+      .map((r) => `${r.id}:${r.assignmentVersion ?? 0}`);
+
+    const newlyExpired = expiredIds.filter(
+      (key) => !expiredSyncTriggeredRef.current.has(key),
+    );
+    if (newlyExpired.length > 0) {
+      newlyExpired.forEach((key) => expiredSyncTriggeredRef.current.add(key));
+      void refreshVerificationData();
+    }
+  }, [nowMs, refreshVerificationData, requests]);
+
+  const hasActiveTimers = useMemo(
+    () =>
+      requests.some(
+        (r) => r.status === 'SUBMITTED' && Boolean(r.assignmentExpiresAt),
+      ),
+    [requests],
   );
 
-  const firstTimeCases = statusFilteredCases.filter(
-    (c) => c.workstream === 'FIRST_TIME',
-  );
-  const updateCases = statusFilteredCases.filter(
-    (c) => c.workstream === 'UPDATE_OR_RESUBMIT',
+  useEffect(() => {
+    if (!hasActiveTimers) return;
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [hasActiveTimers]);
+
+  const availableRequests = useMemo(
+    () =>
+      requests.filter(
+        (r) =>
+          r.status === 'SUBMITTED' &&
+          !r.isAssignedToCaller &&
+          !r.isAssignedToOther,
+      ),
+    [requests],
   );
 
-  const activeCase = requestId
+  const myActiveRequests = useMemo(
+    () =>
+      viewMode === 'OFFICER'
+        ? requests.filter((r) => r.status === 'SUBMITTED' && r.isAssignedToCaller)
+        : [],
+    [requests, viewMode],
+  );
+
+  const inReviewByStaffRequests = useMemo(
+    () =>
+      viewMode === 'OVERSIGHT'
+        ? requests.filter(
+            (r) =>
+              r.status === 'SUBMITTED' &&
+              (isSuperAdmin
+                ? r.isAssignedToOther
+                : r.isAssignedToCaller || r.isAssignedToOther),
+          )
+        : [],
+    [isSuperAdmin, requests, viewMode],
+  );
+
+  const rejectedRequests = useMemo(
+    () =>
+      viewMode === 'OVERSIGHT'
+        ? requests.filter((r) => r.status === 'REJECTED')
+        : [],
+    [requests, viewMode],
+  );
+
+  const activeTab: QueueScopeTab = useMemo(() => {
+    if (viewMode !== 'OVERSIGHT') return 'AVAILABLE';
+    return scopeTab;
+  }, [scopeTab, viewMode]);
+
+  const allCases = useMemo(
+    () => groupRequestsIntoApplicantCases(requests, isAr),
+    [isAr, requests],
+  );
+
+  const activeCase: ApplicantCase | undefined = requestId
     ? allCases.find(
         (c) =>
           c.userId === requestId || c.modules.some((m) => m.id === requestId),
       )
     : undefined;
 
-  const toggleWorkstream = (target: VerificationWorkstream) => {
-    setWorkstreamFilter((curr) => (curr === target ? 'ALL' : target));
+  const handleStartOrResume = async (req: VerificationRequestItem) => {
+    if (req.isAssignedToCaller) {
+      navigate(`/verification-queue/${req.id}`);
+      return;
+    }
+
+    setBusyRequestId(req.id);
+    const res = await pickRequest(req.id);
+    setBusyRequestId(null);
+    if (!res.ok) {
+      showToast(resolveApiErrorMessage(res, (k) => t(k)), 'error');
+      return;
+    }
+    navigate(`/verification-queue/${req.id}`);
   };
+
+  const handleTakeover = async (req: VerificationRequestItem) => {
+    setBusyRequestId(req.id);
+    const res = await takeoverRequest(req.id);
+    setBusyRequestId(null);
+    if (!res.ok) {
+      showToast(resolveApiErrorMessage(res, (k) => t(k)), 'error');
+      return;
+    }
+    navigate(`/verification-queue/${req.id}`);
+  };
+
+  const handleUnlock = async (req: VerificationRequestItem) => {
+    setBusyRequestId(req.id);
+    const res = await returnRequestToQueue(req.id, {
+      assignmentVersion: req.assignmentVersion,
+    });
+    setBusyRequestId(null);
+    if (!res.ok) {
+      showToast(resolveApiErrorMessage(res, (k) => t(k)), 'error');
+      return;
+    }
+    showToast(t('queue.actions.unlockSuccessToast'), 'success');
+  };
+
+  const renderStandardRows = (
+    items: VerificationRequestItem[],
+    emptyKey: string,
+    mode: 'AVAILABLE' | 'MINE' | 'REJECTED',
+  ) => (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-start text-[13.5px]">
+        <thead>
+          <tr className="border-b border-[#E2E8F0] text-[12px] font-medium text-[#64748B]">
+            <th className="py-3 pe-4 text-start">
+              {t('queue.applicantCol')}
+            </th>
+            <th className="whitespace-nowrap py-3 pe-4 text-start">
+              {t('queue.typeDocCol')}
+            </th>
+            <th className="whitespace-nowrap py-3 pe-4 text-start">
+              {mode === 'MINE' ? t('queue.oversightCols.remaining') : t('queue.dateCol')}
+            </th>
+            <th className="whitespace-nowrap py-3 pe-4 text-start">
+              {t('queue.statusCol')}
+            </th>
+            <th className="whitespace-nowrap py-3 text-end">
+              {t('queue.actionCol')}
+            </th>
+          </tr>
+        </thead>
+
+        <tbody className="divide-y divide-[#F1F5F9]">
+          {items.map((item) => {
+            const initialChar = item.applicantName.trim().slice(0, 1) || '•';
+            const docTitle = getModuleTabTitle(item, isAr);
+            const countdown =
+              mode === 'MINE'
+                ? formatRemainingCountdown(item.assignmentExpiresAt, nowMs)
+                : null;
+            const isBusy = busyRequestId === item.id;
+
+            return (
+              <tr
+                key={item.id}
+                className="transition-colors hover:bg-[#F8FAFC]"
+              >
+                <td className="py-3.5 pe-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[13px] font-bold text-[#475569]">
+                      {initialChar}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate font-bold text-[#0F172A]">
+                        {item.applicantName}
+                      </div>
+                      <div className="text-start text-[12px] text-[#64748B]">
+                        <span dir="ltr" className="inline-block tabular-nums">
+                          {item.applicantPhone}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <td className="whitespace-nowrap py-3.5 pe-4">
+                  <div className="font-semibold text-[#0F172A]">{docTitle}</div>
+                </td>
+
+                <td className="whitespace-nowrap py-3.5 pe-4">
+                  {countdown ? (
+                    <span
+                      dir="ltr"
+                      className={[
+                        'inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 text-[12.5px] font-bold tabular-nums',
+                        countdown.isWarning
+                          ? 'bg-[#FEF3C7] text-[#B45309]'
+                          : 'bg-[#EEF2FF] text-[#4338CA]',
+                      ].join(' ')}
+                    >
+                      <AppIcon name="clock" size="xs" />
+                      <span>{countdown.formatted}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-block w-full text-start text-[12.5px] font-medium text-[#475569]">
+                      <span dir="ltr" className="inline-block tabular-nums">
+                        {(item.reviewedAt ?? item.submittedAt).slice(0, 10)}
+                      </span>
+                    </span>
+                  )}
+                </td>
+
+                <td className="whitespace-nowrap py-3.5 pe-4">
+                  <span
+                    className={[
+                      'inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold',
+                      item.status === 'REJECTED'
+                        ? 'bg-[#FEE2E2] text-[#991B1B]'
+                        : mode === 'MINE'
+                          ? 'bg-[#EEF2FF] text-[#4338CA]'
+                          : 'bg-[#FEF3C7] text-[#92400E]',
+                    ].join(' ')}
+                  >
+                    {mode === 'MINE'
+                      ? t('queue.badges.myActiveReview')
+                      : t(`queue.statusLabels.${item.status}`)}
+                  </span>
+                </td>
+
+                <td className="whitespace-nowrap py-3.5 text-end">
+                  <div className="inline-flex items-center justify-end gap-2">
+                    {viewMode === 'OBSERVER' || mode === 'REJECTED' ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/verification-queue/${item.id}`)}
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-1.5 text-[12.5px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
+                      >
+                        <AppIcon name="eye" size="xs" />
+                        <span>{t('queue.actions.inspectReadOnly')}</span>
+                      </button>
+                    ) : viewMode === 'OVERSIGHT' && mode === 'AVAILABLE' ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleTakeover(item)}
+                        className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[10px] bg-[#4338CA] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3] disabled:opacity-50"
+                      >
+                        {t('queue.actions.takeoverReview')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleStartOrResume(item)}
+                        className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[10px] bg-[#4338CA] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3] disabled:opacity-50"
+                      >
+                        {t('queue.actions.startReview')}
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+
+          {items.length === 0 && (
+            <tr>
+              <td
+                colSpan={5}
+                className="py-10 text-center text-[13px] font-medium text-[#94A3B8]"
+              >
+                {t(emptyKey)}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const renderOversightActiveRows = (items: VerificationRequestItem[]) => (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-start text-[13.5px]">
+        <thead>
+          <tr className="border-b border-[#E2E8F0] text-[12px] font-medium text-[#64748B]">
+            <th className="py-3 pe-4 text-start">
+              {t('queue.applicantCol')}
+            </th>
+            <th className="whitespace-nowrap py-3 pe-4 text-start">
+              {t('queue.typeDocCol')}
+            </th>
+            <th className="whitespace-nowrap py-3 pe-4 text-start">
+              {t('queue.oversightCols.reviewer')}
+            </th>
+            <th className="whitespace-nowrap py-3 pe-4 text-start">
+              {t('queue.oversightCols.remaining')}
+            </th>
+            <th className="whitespace-nowrap py-3 text-end">
+              {t('queue.oversightCols.action')}
+            </th>
+          </tr>
+        </thead>
+
+        <tbody className="divide-y divide-[#F1F5F9]">
+          {items.map((item) => {
+            const initialChar = item.applicantName.trim().slice(0, 1) || '•';
+            const docTitle = getModuleTabTitle(item, isAr);
+            const rawReviewerName = isAr
+              ? item.assignedStaffNameAr
+              : item.assignedStaffNameEn;
+            const reviewerName = rawReviewerName
+              ? formatShortPersonName(rawReviewerName)
+              : item.assignedStaffEmployeeCode || '—';
+            const countdown = formatRemainingCountdown(
+              item.assignmentExpiresAt,
+              nowMs,
+            );
+            const isBusy = busyRequestId === item.id;
+
+            return (
+              <tr
+                key={item.id}
+                onClick={() => navigate(`/verification-queue/${item.id}`)}
+                className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
+              >
+                <td className="py-3.5 pe-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[13px] font-bold text-[#475569]">
+                      {initialChar}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate font-bold text-[#0F172A]">
+                        {item.applicantName}
+                      </div>
+                      <div className="text-start text-[12px] text-[#64748B]">
+                        <span dir="ltr" className="inline-block tabular-nums">
+                          {item.applicantPhone}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <td className="py-3.5 pe-3">
+                  <span className="inline-block rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[12px] font-semibold text-[#334155]">
+                    {docTitle}
+                  </span>
+                </td>
+
+                <td className="py-3.5 pe-3">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#4338CA]" />
+                    <span className="truncate font-semibold text-[#0F172A]">
+                      {reviewerName}
+                    </span>
+                  </div>
+                </td>
+
+                <td className="py-3.5 pe-3">
+                  {countdown ? (
+                    <span
+                      dir="ltr"
+                      className={[
+                        'inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 text-[12.5px] font-bold tabular-nums',
+                        countdown.isWarning
+                          ? 'bg-[#FEF3C7] text-[#B45309]'
+                          : 'bg-[#F1F5F9] text-[#334155]',
+                      ].join(' ')}
+                    >
+                      <AppIcon name="clock" size="xs" />
+                      <span>{countdown.formatted}</span>
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+
+                <td
+                  className="whitespace-nowrap py-3.5 text-end"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="inline-flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleUnlock(item)}
+                      className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] border border-[#C7D2FE] bg-[#EEF2FF] px-3.5 py-1.5 text-[12px] font-bold text-[#4338CA] transition-colors hover:bg-[#E0E7FF] disabled:opacity-50"
+                    >
+                      {t('queue.actions.releaseLock')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleTakeover(item)}
+                      className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] bg-[#4338CA] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3] disabled:opacity-50"
+                    >
+                      {t('queue.actions.takeoverReview')}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+
+          {items.length === 0 && (
+            <tr>
+              <td
+                colSpan={5}
+                className="py-10 text-center text-[13px] font-medium text-[#94A3B8]"
+              >
+                {t('queue.emptyScopes.IN_REVIEW')}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const pageTitle =
+    viewMode === 'OVERSIGHT'
+      ? t('queue.oversightTitle')
+      : viewMode === 'OBSERVER'
+        ? t('queue.observerTitle')
+        : t('queue.title');
 
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
       className="space-y-5 rounded-[18px] bg-[#F8FAFC] p-1"
     >
-      {/* Top Header & Status Filter Bar */}
       <header className="flex flex-wrap items-center justify-between gap-4 px-1 pt-1">
         <div>
           <h1 className="text-[24px] font-bold text-[#0F172A] sm:text-[26px]">
-            {t('queue.title')}
+            {pageTitle}
           </h1>
-          <p className="mt-0.5 text-[13.5px] text-[#64748B]">
-            {t('queue.subtitle')}
-          </p>
+          {viewMode === 'OVERSIGHT' && (
+            <p className="mt-0.5 text-[13.5px] text-[#64748B]">
+              {t('queue.oversightSubtitle')}
+            </p>
+          )}
         </div>
 
-        <div className="relative inline-flex items-center">
-          <Filter className="pointer-events-none absolute start-3 h-4 w-4 text-[#64748B]" />
-          <select
-            id="queue-status-filter"
-            aria-label={t('queue.statusCol')}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="cursor-pointer appearance-none rounded-[12px] border border-[#E2E8F0] bg-[#FFFFFF] py-2.5 pe-9 ps-9 text-[13px] font-bold text-[#0F172A] shadow-xs outline-none tabular-nums focus:border-[#4338CA]"
-          >
-            <option value="SUBMITTED">
-              {t('queue.statusOptions.SUBMITTED', {
-                count: submittedCount,
-              })}
-            </option>
-            <option value="REJECTED">
-              {t('queue.statusOptions.REJECTED', {
-                count: rejectedCount,
-              })}
-            </option>
-          </select>
-          <ChevronDown className="pointer-events-none absolute end-3 h-4 w-4 text-[#64748B]" />
-        </div>
+        <button
+          type="button"
+          onClick={() => void refreshVerificationData()}
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
+        >
+          <AppIcon name="refreshCw" size="sm" />
+          <span>{t('staff.refreshBtn')}</span>
+        </button>
       </header>
 
-      {statusFilter === 'REJECTED' && (
-        <div className="rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-semibold text-[#991B1B]">
-          {t('queue.rejectedBucketHint')}
+      {/* Clean Adaptive Tabs Strictly Scoped by User Role */}
+      {viewMode === 'OFFICER' && myActiveRequests.length > 0 && (
+        <div className="space-y-2">
+          {myActiveRequests.map((activeReq) => {
+            const countdown = formatRemainingCountdown(
+              activeReq.assignmentExpiresAt,
+              nowMs,
+            );
+            return (
+              <div
+                key={activeReq.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[#4338CA] px-2.5 py-0.5 text-[11.5px] font-bold text-[#FFFFFF]">
+                    {inReviewIndicatorOn && (
+                      <span className="relative flex h-2 w-2 items-center justify-center">
+                        <span
+                          className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-85"
+                          style={{ backgroundColor: visualPolicy.inReviewColor }}
+                        />
+                        <span
+                          className="relative inline-flex h-2 w-2 rounded-full"
+                          style={{ backgroundColor: visualPolicy.inReviewColor }}
+                        />
+                      </span>
+                    )}
+                    <span>{t('queue.badges.myActiveReview')}</span>
+                  </span>
+                  <span className="text-[14px] font-bold text-[#0F172A]">
+                    {activeReq.applicantName}
+                  </span>
+                  <span className="text-[12.5px] font-semibold text-[#475569]">
+                    {getModuleTabTitle(activeReq, isAr)}
+                  </span>
+                  {countdown && (
+                    <span
+                      dir="ltr"
+                      className={[
+                        'inline-flex items-center gap-1 rounded-[8px] px-2.5 py-0.5 text-[12px] font-bold tabular-nums',
+                        countdown.isWarning
+                          ? 'bg-[#FEF3C7] text-[#B45309]'
+                          : 'bg-[#FFFFFF] text-[#4338CA]',
+                      ].join(' ')}
+                    >
+                      <AppIcon name="clock" size="xs" />
+                      <span>{countdown.formatted}</span>
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate(`/verification-queue/${activeReq.id}`)}
+                  className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[10px] bg-[#4338CA] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3]"
+                >
+                  {t('queue.actions.resumeReview')}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Dual Interactive Summary KPI Cards */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => toggleWorkstream('FIRST_TIME')}
-          className={[
-            'cursor-pointer rounded-[16px] border bg-[#FFFFFF] p-5 text-start shadow-xs transition-all',
-            workstreamFilter === 'FIRST_TIME'
-              ? 'border-[#4338CA] ring-2 ring-[#4338CA]/15'
-              : 'border-[#E2E8F0] hover:border-[#C7D2FE]',
-          ].join(' ')}
+      {viewMode === 'OVERSIGHT' && (
+        <nav
+          aria-label={pageTitle}
+          className="flex flex-wrap items-center gap-2 rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-1.5"
         >
-          <div className="flex items-center gap-2">
-            <FourPointStarIcon className="h-4.5 w-4.5 text-[#4338CA]" />
-            <span className="text-[14.5px] font-bold text-[#1E293B]">
-              {t('queue.kpi.firstTimeTitle')}
-            </span>
-          </div>
-          <div className="mt-2 text-[30px] font-bold leading-tight text-[#4338CA] tabular-nums">
-            {firstTimeCases.length}
-          </div>
-          <p className="mt-1 text-[13px] text-[#64748B]">
-            {t('queue.kpi.firstTimeSubtitle')}
-          </p>
-        </button>
+          {(
+            [
+              {
+                key: 'AVAILABLE' as const,
+                count: queueSummary?.availableCount ?? availableRequests.length,
+                showPulse: availableIndicatorOn,
+                pulseColor: visualPolicy.availableColor,
+              },
+              {
+                key: 'IN_REVIEW' as const,
+                count: queueSummary?.teamActiveCount ?? inReviewByStaffRequests.length,
+                showPulse: inReviewIndicatorOn,
+                pulseColor: visualPolicy.inReviewColor,
+              },
+              {
+                key: 'REJECTED' as const,
+                count: queueSummary?.rejectedCount ?? rejectedRequests.length,
+                showPulse: false,
+                pulseColor: null,
+              },
+            ] as const
+          ).map((tab) => {
+            const isTabActive = activeTab === tab.key;
+            const hasCount = tab.count > 0;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setScopeTab(tab.key);
+                }}
+                className={[
+                  'inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] px-4 py-2 text-[13px] font-bold tabular-nums transition-colors',
+                  isTabActive
+                    ? 'bg-[#4338CA] text-[#FFFFFF]'
+                    : 'text-[#475569] hover:bg-[#F8FAFC]',
+                ].join(' ')}
+              >
+                {tab.showPulse && tab.pulseColor && hasCount && (
+                  <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+                    <span
+                      className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                      style={{ backgroundColor: tab.pulseColor }}
+                    />
+                    <span
+                      className="relative inline-flex h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: tab.pulseColor }}
+                    />
+                  </span>
+                )}
+                <span>
+                  {t(`queue.scopeTabLabels.${tab.key}`)}
+                  {hasCount &&
+                    (tab.key === 'REJECTED' ? (
+                      <>
+                        {' '}
+                        (
+                        <span
+                          style={
+                            rejectedIndicatorOn
+                              ? { color: visualPolicy.rejectedColor }
+                              : undefined
+                          }
+                        >
+                          {tab.count}
+                        </span>
+                        )
+                      </>
+                    ) : (
+                      ` (${tab.count})`
+                    ))}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
-        <button
-          type="button"
-          onClick={() => toggleWorkstream('UPDATE_OR_RESUBMIT')}
-          className={[
-            'cursor-pointer rounded-[16px] border bg-[#FFFFFF] p-5 text-start shadow-xs transition-all',
-            workstreamFilter === 'UPDATE_OR_RESUBMIT'
-              ? 'border-[#D97706] ring-2 ring-[#D97706]/15'
-              : 'border-[#E2E8F0] hover:border-[#FDE68A]',
-          ].join(' ')}
-        >
-          <div className="flex items-center gap-2">
-            <RotateCw className="h-4.5 w-4.5 text-[#D97706]" />
-            <span className="text-[14.5px] font-bold text-[#1E293B]">
-              {t('queue.kpi.updatesTitle')}
-            </span>
+      <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+        {viewMode !== 'OVERSIGHT' && (
+          <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-[#4338CA]">
+                <AppIcon name="clipboardCheck" size="sm" />
+                {availableIndicatorOn && availableRequests.length > 0 && (
+                  <span className="absolute -top-1 -end-1 flex h-3 w-3 items-center justify-center">
+                    <span
+                      className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-80"
+                      style={{ backgroundColor: visualPolicy.availableColor }}
+                    />
+                    <span
+                      className="relative inline-flex h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: visualPolicy.availableColor }}
+                    />
+                  </span>
+                )}
+              </span>
+              <h2 className="text-[15px] font-bold text-[#0F172A] tabular-nums">
+                {t('queue.scopeTabLabels.AVAILABLE')}
+                {(queueSummary?.availableCount ?? availableRequests.length) > 0
+                  ? ` (${queueSummary?.availableCount ?? availableRequests.length})`
+                  : ''}
+              </h2>
+            </div>
           </div>
-          <div className="mt-2 text-[30px] font-bold leading-tight text-[#D97706] tabular-nums">
-            {updateCases.length}
-          </div>
-          <p className="mt-1 text-[13px] text-[#64748B]">
-            {t('queue.kpi.updatesSubtitle')}
-          </p>
-        </button>
-      </section>
-
-      {/* Unified Grouped Workstream Tables Container */}
-      <section className="space-y-7 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-        {(workstreamFilter === 'ALL' || workstreamFilter === 'FIRST_TIME') && (
-          <WorkstreamTableSection
-            variant="FIRST_TIME"
-            items={firstTimeCases}
-            isAr={isAr}
-            onOpenCase={(userId) => navigate(`/verification-queue/${userId}`)}
-          />
         )}
 
-        {(workstreamFilter === 'ALL' ||
-          workstreamFilter === 'UPDATE_OR_RESUBMIT') && (
-          <WorkstreamTableSection
-            variant="UPDATE_OR_RESUBMIT"
-            items={updateCases}
-            isAr={isAr}
-            onOpenCase={(userId) => navigate(`/verification-queue/${userId}`)}
-          />
-        )}
+        {activeTab === 'AVAILABLE' &&
+          renderStandardRows(
+            availableRequests,
+            'queue.emptyScopes.AVAILABLE',
+            'AVAILABLE',
+          )}
+
+        {activeTab === 'IN_REVIEW' &&
+          viewMode === 'OVERSIGHT' &&
+          renderOversightActiveRows(inReviewByStaffRequests)}
+
+        {activeTab === 'REJECTED' &&
+          viewMode === 'OVERSIGHT' &&
+          renderStandardRows(
+            rejectedRequests,
+            'queue.emptyScopes.REJECTED',
+            'REJECTED',
+          )}
       </section>
 
       {activeCase && (

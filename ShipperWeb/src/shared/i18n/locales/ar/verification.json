@@ -40,12 +40,45 @@
         "goToDocuments": "عرض ملفي ووثائقي"
       }
     },
+    "LifecycleStepper": {
+      "title": "مسار توثيق الهوية الوطنية",
+      "attemptBadge": "المحاولة #{{attempt}}",
+      "submittedAtLabel": "تاريخ الإرسال",
+      "reviewedAtLabel": "تاريخ المراجعة",
+      "steps": {
+        "submit": {
+          "title": "تقديم البيانات والمرفقات",
+          "descUnverified": "أكمل الحقول الـ 11 وأرفق الصور الـ 3",
+          "descSubmitted": "تم استلام الطلب وحفظ الوثائق"
+        },
+        "review": {
+          "title": "المراجعة والتدقيق",
+          "descIdle": "بانتظار إرسال الطلب",
+          "descActive": "قيد الفحص من فريق التوثيق",
+          "descDone": "تمت مطابقة الوثائق",
+          "descRejected": "يتطلب تعديل الملاحظات المذكورة"
+        },
+        "decision": {
+          "title": "الاعتماد وتفعيل الشحن",
+          "descPending": "يفتح إنشاء الشحنات فور الاعتماد",
+          "descApproved": "الحساب موثق وجاهز للشحن",
+          "descRejected": "أعد إرسال الطلب بعد التصحيح"
+        }
+      }
+    },
+    "Dropzone": {
+      "preservedBadge": "محفوظة على الخادم",
+      "newFileBadge": "ملف جديد جاهز للرفع"
+    },
     "VerifyIdentityScreen": {
       "breadcrumbParent": "ملفي ووثائقي",
       "title": "توثيق الحساب",
       "heading": "توثيق الهوية الوطنية",
       "subtitle": "يرجى مراجعة وتحديث بيانات هويتك الشخصية بدقة مطابقة للوثيقة الرسمية",
       "alreadyVerifiedNote": "تم اعتماد هويتك الوطنية مسبقاً ولا يمكن تعديل الحقول إلا عند فتح طلب تحديث من صفحة الوثائق.",
+      "underReviewNote": "طلب توثيق الهوية قيد المراجعة حالياً من قبل فريق التوثيق، ولا يمكن تعديله حتى انتهاء المراجعة.",
+      "rejectedBanner": "تم رفض طلب التوثيق السابق: {{reason}}",
+      "rejectedBannerFallback": "تم رفض طلب التوثيق السابق؛ يرجى مراجعة البيانات والمرفقات ثم إعادة الإرسال.",
       "cards": {
         "fullNameTitle": "الاسم الرباعي",
         "idDetailsTitle": "بيانات البطاقة",
@@ -85,6 +118,8 @@
         }
       },
       "submitButton": "إرسال طلب التوثيق للمراجعة",
+      "resubmitButton": "تحديث وإعادة إرسال الطلب",
+      "submittingButton": "جاري إرسال الطلب...",
       "submittedSuccess": "تم إرسال طلب توثيق الهوية بنجاح، وهو الآن قيد المراجعة."
     },
     "UpgradeBusinessScreen": {
@@ -123,8 +158,44 @@
       "submitButton": "إرسال طلب الترقية للمراجعة"
     },
     "ProfileDocumentsScreen": {
+      "breadcrumbParent": "بوابة الشاحن",
       "title": "ملفي ووثائقي",
       "subtitle": "حالة الوثائق والملف الشخصي المعتمدة والمستقلة",
+      "masterCardTitle": "بيانات الهوية الوطنية",
+      "expandCardAria": "فتح بيانات الهوية الوطنية",
+      "collapseCardAria": "طي بيانات الهوية الوطنية",
+      "rejectionReasonAria": "عرض سبب الرفض",
+      "sections": {
+        "textAndDatesTitle": "البيانات النصية والتواريخ",
+        "attachmentsTitle": "صور ومرفقات الهوية"
+      },
+      "fields": {
+        "firstName": "الاسم الأول",
+        "secondName": "الاسم الثاني",
+        "thirdName": "الاسم الثالث",
+        "lastName": "الاسم الرابع",
+        "documentType": "نوع الوثيقة",
+        "documentTypeFixedValue": "هوية وطنية",
+        "nationality": "الجنسية",
+        "nationalityPlaceholder": "اختر الجنسية",
+        "idNumber": "رقم الهوية",
+        "issuingAuthority": "جهة الإصدار",
+        "issueDate": "تاريخ الإصدار",
+        "expiryDate": "تاريخ الانتهاء",
+        "placeOfBirth": "مكان الميلاد",
+        "birthDate": "تاريخ الميلاد"
+      },
+      "attachments": {
+        "ID_FRONT": "الوجه الأمامي للبطاقة",
+        "ID_BACK": "الوجه الخلفي للبطاقة",
+        "SELFIE_WITH_ID": "سيلفي مع البطاقة",
+        "replace": "استبدال الصورة",
+        "viewImage": "عرض الصورة"
+      },
+      "noChangesToSubmit": "لم يتم إجراء أي تعديل على البيانات أو الصور.",
+      "changesSavedToast": "تم حفظ وإرسال التعديلات للمراجعة.",
+      "saveChangesButton": "حفظ التغييرات",
+      "savingChangesButton": "جاري الحفظ...",
       "statuses": {
         "NOT_SUBMITTED": "لم تُرفع بعد",
         "UNDER_REVIEW": "قيد المراجعة",
@@ -139,8 +210,12 @@
         "verifiedAtLabel": "تاريخ التحقق",
         "expiryLabel": "تاريخ الانتهاء",
         "stateLabel": "الحالة",
+        "rejectionReasonLabel": "سبب الرفض",
+        "attemptLabel": "رقم المحاولة",
         "validStateText": "معتمدة وصالحة",
         "startVerifyButton": "بدء توثيق الهوية",
+        "viewSubmittedButton": "معاينة الطلب المرسل",
+        "fixAndResubmitButton": "تعديل وإعادة إرسال الطلب",
         "updateButton": "تحديث الوثيقة"
       },
       "companyCard": {

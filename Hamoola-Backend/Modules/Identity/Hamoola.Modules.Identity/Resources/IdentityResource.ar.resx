@@ -1,0 +1,498 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Identity.Auth.Login.AccountBanned" xml:space="preserve">
+    <value>تم إيقاف أو حظر هذا الحساب؛ يرجى التواصل مع الإدارة.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountLocked" xml:space="preserve">
+    <value>تم قفل تسجيل الدخول مؤقتاً بسبب محاولات خاطئة متكررة؛ يرجى المحاولة بعد {0} دقيقة.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountSuspended" xml:space="preserve">
+    <value>حساب البوابة معلق أو ملغى حالياً؛ يرجى التواصل مع الإدارة.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidCredentials" xml:space="preserve">
+    <value>رقم الجوال أو كلمة المرور غير صحيحة.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidInput" xml:space="preserve">
+    <value>يرجى إدخال البوابة ورقم الجوال وكلمة المرور بشكل صحيح.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidPhone" xml:space="preserve">
+    <value>صيغة رقم الجوال غير صحيحة أو لا تطابق رمز الدولة المحدد.</value>
+  </data>
+  <data name="Identity.Auth.Login.InvalidPortal" xml:space="preserve">
+    <value>البوابة المحددة غير فعّالة أو لا تدعم تسجيل الدخول.</value>
+  </data>
+  <data name="Identity.Auth.Login.RegistrationIncomplete" xml:space="preserve">
+    <value>لم يكتمل تفعيل الحساب أو تعيين كلمة المرور بعد؛ يرجى إكمال التسجيل أولاً.</value>
+  </data>
+  <data name="Identity.Auth.Login.Success" xml:space="preserve">
+    <value>تم تسجيل الدخول بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Login.WrongPortal" xml:space="preserve">
+    <value>هذا الحساب غير مخصص لهذه البوابة؛ يرجى تسجيل الدخول من البوابة المناسبة لحسابك.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountBanned" xml:space="preserve">
+    <value>تم حظر أو تقييد هذا الحساب؛ تم إنهاء الجلسة.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountNotFound" xml:space="preserve">
+    <value>تعذر العثور على الحساب المرتبط برمز الدخول.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountSuspended" xml:space="preserve">
+    <value>حساب البوابة معلق أو ملغى حالياً؛ تم إنهاء الجلسة.</value>
+  </data>
+  <data name="Identity.Auth.Me.Success" xml:space="preserve">
+    <value>تم جلب بيانات الحساب الحالي بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Me.Unauthorized" xml:space="preserve">
+    <value>رمز الدخول غير صالح أو منتهي الصلاحية؛ يرجى تسجيل الدخول مجدداً.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.Success" xml:space="preserve">
+    <value>تم تجديد الجلسة بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.InvalidToken" xml:space="preserve">
+    <value>انتهت صلاحية الجلسة أو تم إبطالها؛ يرجى تسجيل الدخول مجدداً.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountInactive" xml:space="preserve">
+    <value>هذا الحساب لم يعد نشطاً لتجديد الجلسة.</value>
+  </data>
+  <data name="Identity.Auth.Logout.Success" xml:space="preserve">
+    <value>تم تسجيل الخروج بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.AlreadySet" xml:space="preserve">
+    <value>تم تعيين كلمة مرور لهذا الحساب مسبقاً؛ يرجى تسجيل الدخول مباشرة.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.InvalidInput" xml:space="preserve">
+    <value>يرجى إدخال رمز التفعيل وكلمة المرور وتأكيدها بشكل صحيح.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.InvalidToken" xml:space="preserve">
+    <value>رابط أو رمز تعيين كلمة المرور غير صالح أو منتهي الصلاحية؛ يرجى إعادة التحقق برمز جديد.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.PasswordMismatch" xml:space="preserve">
+    <value>كلمة المرور وتأكيد كلمة المرور غير متطابقتين.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.Success" xml:space="preserve">
+    <value>تم تعيين كلمة المرور وتفعيل حسابك بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.TokenAlreadyUsed" xml:space="preserve">
+    <value>تم استخدام رمز تعيين كلمة المرور هذا بالفعل؛ يرجى تسجيل الدخول مباشرة.</value>
+  </data>
+  <data name="Identity.Auth.SetPassword.WeakPassword" xml:space="preserve">
+    <value>يجب أن تتكون كلمة المرور من {0} أحرف على الأقل وتحتوي على حرف كبير وحرف صغير ورقم.</value>
+  </data>
+  <data name="Identity.Otp.Resend.AlreadyCompleted" xml:space="preserve">
+    <value>تم التحقق من الحساب وإكماله بالفعل؛ يرجى تسجيل الدخول مباشرة.</value>
+  </data>
+  <data name="Identity.Otp.Resend.CooldownActive" xml:space="preserve">
+    <value>يرجى الانتظار {0} ثانية قبل طلب رمز تحقق جديد.</value>
+  </data>
+  <data name="Identity.Otp.Resend.DeliveryFailed" xml:space="preserve">
+    <value>تعذر إرسال رسالة التحقق عبر بوابة الرسائل حالياً؛ يرجى المحاولة بعد قليل.</value>
+  </data>
+  <data name="Identity.Otp.Resend.InvalidInput" xml:space="preserve">
+    <value>بيانات طلب إعادة إرسال رمز التحقق غير مكتملة أو غير صالحة.</value>
+  </data>
+  <data name="Identity.Otp.Resend.InvalidPhone" xml:space="preserve">
+    <value>صيغة رقم الجوال غير صحيحة أو لا تطابق رمز الدولة المحدد.</value>
+  </data>
+  <data name="Identity.Otp.Resend.InvalidPortal" xml:space="preserve">
+    <value>البوابة المحددة غير فعّالة أو لا تدعم التحقق برقم الجوال.</value>
+  </data>
+  <data name="Identity.Otp.Resend.RateLimitExceeded" xml:space="preserve">
+    <value>تم الوصول للحد الأقصى ({0} رسائل في الساعة)؛ يرجى المحاولة لاحقاً.</value>
+  </data>
+  <data name="Identity.Otp.Resend.Success" xml:space="preserve">
+    <value>تم إعادة إرسال رمز التحقق إلى رقم جوالك بنجاح.</value>
+  </data>
+  <data name="Identity.Otp.Resend.UserNotFound" xml:space="preserve">
+    <value>لا يوجد حساب مطابق لرقم الجوال والبوابة المحددين.</value>
+  </data>
+  <data name="Identity.Otp.Verify.ChallengeNotFound" xml:space="preserve">
+    <value>لا يوجد رمز تحقق نشط لهذا الرقم؛ يرجى طلب رمز جديد.</value>
+  </data>
+  <data name="Identity.Otp.Verify.Expired" xml:space="preserve">
+    <value>انتهت صلاحية رمز التحقق؛ يرجى طلب رمز جديد.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidCode" xml:space="preserve">
+    <value>رمز التحقق غير صحيح؛ تبقى لك {0} محاولات.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidInput" xml:space="preserve">
+    <value>رمز التحقق المدخل غير مكتمل أو لا يطابق الطول المطلوب.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidPhone" xml:space="preserve">
+    <value>صيغة رقم الجوال غير صحيحة أو لا تطابق رمز الدولة المحدد.</value>
+  </data>
+  <data name="Identity.Otp.Verify.InvalidPortal" xml:space="preserve">
+    <value>البوابة المحددة غير فعّالة أو لا تدعم التحقق برقم الجوال.</value>
+  </data>
+  <data name="Identity.Otp.Verify.MaxAttemptsExceeded" xml:space="preserve">
+    <value>تم استنفاد الحد الأقصى لمحاولات التحقق الخاطئة؛ يرجى طلب رمز جديد.</value>
+  </data>
+  <data name="Identity.Otp.Verify.Success" xml:space="preserve">
+    <value>تم تأكيد رقم الجوال بنجاح؛ يمكنك الآن تعيين كلمة المرور.</value>
+  </data>
+  <data name="Identity.Portals.List.Success" xml:space="preserve">
+    <value>تم جلب قائمة البوابات المتاحة بنجاح.</value>
+  </data>
+  <data name="Identity.Registration.Start.AlreadyRegistered" xml:space="preserve">
+    <value>رقم الجوال مسجل ومفعّل بالفعل؛ يمكنك تسجيل الدخول بنفس الجوال وكلمة المرور.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidInput" xml:space="preserve">
+    <value>يرجى التأكد من إدخال البوابة ووثيقة الشروط والأحكام بشكل صحيح.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidNames" xml:space="preserve">
+    <value>يجب إدخال الاسم الرباعي كاملاً بحيث لا يقل كل اسم عن حرفين.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidPhone" xml:space="preserve">
+    <value>صيغة رقم الجوال غير صحيحة أو لا تطابق رمز الدولة المحدد.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidPortal" xml:space="preserve">
+    <value>البوابة المحددة غير فعّالة أو لا تدعم التسجيل برقم الجوال.</value>
+  </data>
+  <data name="Identity.Registration.Start.InvalidTerms" xml:space="preserve">
+    <value>وثيقة الشروط والأحكام غير صالحة أو لا تطابق نوع الحساب المطلوب.</value>
+  </data>
+  <data name="Identity.Registration.Start.PendingRegistrationActive" xml:space="preserve">
+    <value>يوجد طلب تحقق جارٍ حالياً لهذا الرقم؛ يرجى انتظار انتهاء صلاحية الرمز الحالي ثم المحاولة مجدداً.</value>
+  </data>
+  <data name="Identity.Registration.Start.PhoneBelongsToDifferentRole" xml:space="preserve">
+    <value>رقم الجوال مسجل مسبقاً بنوع حساب آخر ولا يمكن استخدامه في هذه البوابة.</value>
+  </data>
+  <data name="Identity.Registration.Start.Success" xml:space="preserve">
+    <value>تم تسجيل بياناتك وإرسال رمز التحقق إلى رقم جوالك بنجاح.</value>
+  </data>
+  <data name="Identity.Terms.GetActive.InvalidRole" xml:space="preserve">
+    <value>نوع الدور المطلوب غير صالح (القيم المسموحة: SHIPPER أو DRIVER أو PARTNER).</value>
+  </data>
+  <data name="Identity.Terms.GetActive.NotFound" xml:space="preserve">
+    <value>لا توجد وثيقة شروط وأحكام فعّالة لهذا الدور حالياً.</value>
+  </data>
+  <data name="Identity.Terms.GetActive.Success" xml:space="preserve">
+    <value>تم جلب نص الشروط والأحكام الفعّال بنجاح.</value>
+  </data>
+  <data name="Identity.Nationalities.List.Success" xml:space="preserve">
+    <value>تم جلب قائمة الجنسيات المعتمدة بنجاح.</value>
+  </data>
+  <data name="Identity.Nationalities.GetByCode.Success" xml:space="preserve">
+    <value>تم جلب بيانات الجنسية بنجاح.</value>
+  </data>
+  <data name="Identity.Nationalities.GetByCode.NotFound" xml:space="preserve">
+    <value>رمز الجنسية المطلوب غير موجود.</value>
+  </data>
+  <data name="Identity.Auth.Policy.Success" xml:space="preserve">
+    <value>تم جلب سياسات المصادقة المعتمدة بنجاح.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.Success" xml:space="preserve">
+    <value>تم إرسال رمز التحقق إلى رقم جوالك لإعادة تعيين كلمة المرور.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.InvalidInput" xml:space="preserve">
+    <value>يرجى تحديد البوابة وإدخال رقم الجوال بشكل صحيح.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.InvalidPortal" xml:space="preserve">
+    <value>البوابة المحددة غير فعّالة أو لا تدعم استعادة كلمة المرور.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.InvalidPhone" xml:space="preserve">
+    <value>صيغة رقم الجوال غير صحيحة للدولة المختارة.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.UserNotFound" xml:space="preserve">
+    <value>لا يوجد حساب مسجّل ومفعل لهذا الرقم؛ يرجى التحقق من رقم الجوال.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountInactive" xml:space="preserve">
+    <value>حسابك موقوف أو محظور حالياً؛ يرجى التواصل مع الدعم الفني.</value>
+  </data>
+  <data name="Identity.PasswordReset.VerifyOtp.Success" xml:space="preserve">
+    <value>تم تأكيد رمز التحقق بنجاح؛ يمكنك الآن تعيين كلمة مرور جديدة.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.Success" xml:space="preserve">
+    <value>تم تحديث كلمة المرور بنجاح وتسجيل الخروج من جميع الجلسات السابقة.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.InvalidInput" xml:space="preserve">
+    <value>رمز إعادة التعيين وكلمة المرور الجديدة وتأكيدها مطلوبة.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.PasswordMismatch" xml:space="preserve">
+    <value>كلمة المرور الجديدة وتأكيدها غير متطابقتين.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.WeakPassword" xml:space="preserve">
+    <value>يجب أن لا تقل كلمة المرور عن {0} أحرف وتحتوي على حرف كبير وصغير ورقم.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.InvalidToken" xml:space="preserve">
+    <value>رمز استعادة كلمة المرور غير صالح أو منتهي الصلاحية.</value>
+  </data>
+  <data name="Identity.PasswordReset.Reset.TokenAlreadyUsed" xml:space="preserve">
+    <value>تم استخدام رمز استعادة كلمة المرور هذا مسبقاً.</value>
+  </data>
+  <data name="Identity.Otp.DefaultSmsBrand" xml:space="preserve">
+    <value>حمولة</value>
+  </data>
+  <data name="Identity.Otp.DefaultSmsTemplate" xml:space="preserve">
+    <value>رمز التحقق في {brand}: {code} صالح لـ {minutes} دقائق</value>
+  </data>
+  <data name="Identity.Registration.Start.AccountBanned" xml:space="preserve">
+    <value>هذا الحساب غير متاح حالياً. يرجى التواصل مع الدعم الفني للمساعدة.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountPendingDeletion" xml:space="preserve">
+    <value>طلب حذف حسابك قيد مراجعة الإدارة حالياً.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountDeleted" xml:space="preserve">
+    <value>هذا الحساب غير نشط. يمكنك البدء بإنشاء حساب جديد.</value>
+  </data>
+  <data name="Identity.Auth.Login.AccountRevoked" xml:space="preserve">
+    <value>تعذّر إتمام الدخول لهذه البوابة حالياً. يرجى التواصل مع الدعم الفني للمساعدة.</value>
+  </data>
+  <data name="Identity.Auth.Login.DeviceOtpRequired" xml:space="preserve">
+    <value>تم إرسال رمز تحقق إلى هاتفك لتأكيد الدخول من هذا الجهاز.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountLocked" xml:space="preserve">
+    <value>تم إيقاف الدخول مؤقتاً لهذا الحساب.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountPendingDeletion" xml:space="preserve">
+    <value>طلب حذف حسابك قيد مراجعة الإدارة حالياً.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountDeleted" xml:space="preserve">
+    <value>هذا الحساب غير نشط.</value>
+  </data>
+  <data name="Identity.Auth.Me.AccountRevoked" xml:space="preserve">
+    <value>تعذّر الوصول لهذه البوابة حالياً.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountLocked" xml:space="preserve">
+    <value>تعذّر تجديد الجلسة بسبب إيقاف الحساب مؤقتاً.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountBanned" xml:space="preserve">
+    <value>تعذّر تجديد الجلسة لأن الحساب غير متاح حالياً.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountPendingDeletion" xml:space="preserve">
+    <value>طلب حذف حسابك قيد مراجعة الإدارة حالياً.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountDeleted" xml:space="preserve">
+    <value>هذا الحساب غير نشط.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountSuspended" xml:space="preserve">
+    <value>تم تعليق الدخول لهذه البوابة مؤقتاً.</value>
+  </data>
+  <data name="Identity.Auth.Refresh.AccountRevoked" xml:space="preserve">
+    <value>تعذّر الوصول لهذه البوابة حالياً.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountLocked" xml:space="preserve">
+    <value>استعادة كلمة المرور غير متاحة أثناء القفل الإداري للحساب.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountBanned" xml:space="preserve">
+    <value>هذا الحساب غير متاح حالياً. يرجى التواصل مع الدعم الفني للمساعدة.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountPendingDeletion" xml:space="preserve">
+    <value>استعادة كلمة المرور غير متاحة أثناء مراجعة طلب حذف الحساب.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountDeleted" xml:space="preserve">
+    <value>هذا الحساب غير نشط. يمكنك البدء بإنشاء حساب جديد.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountSuspended" xml:space="preserve">
+    <value>استعادة كلمة المرور غير متاحة أثناء تعليق دخول البوابة.</value>
+  </data>
+  <data name="Identity.PasswordReset.Start.AccountRevoked" xml:space="preserve">
+    <value>تعذّر الوصول لهذه البوابة حالياً.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.Success" xml:space="preserve">
+    <value>تم تحديث كلمة المرور بنجاح وتسجيل الخروج من جميع الأجهزة الأخرى.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.InvalidInput" xml:space="preserve">
+    <value>كلمة المرور الحالية وكلمة المرور الجديدة وتأكيدها مطلوبة.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.InvalidCurrentPassword" xml:space="preserve">
+    <value>كلمة المرور الحالية غير صحيحة.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.PasswordMismatch" xml:space="preserve">
+    <value>كلمة المرور الجديدة وتأكيدها غير متطابقتين.</value>
+  </data>
+  <data name="Identity.Auth.ChangePassword.WeakPassword" xml:space="preserve">
+    <value>يجب أن لا تقل كلمة المرور عن {0} أحرف وتحتوي على حرف كبير وصغير ورقم.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.List.Success" xml:space="preserve">
+    <value>تم تحميل الجلسات النشطة بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.Revoke.Success" xml:space="preserve">
+    <value>تم إنهاء الجلسة بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.RevokeOthers.Success" xml:space="preserve">
+    <value>تم إنهاء جميع الجلسات الثانوية بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.NotFound" xml:space="preserve">
+    <value>الجلسة المطلوبة غير موجودة أو منتهية.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.CannotRevokePrimary" xml:space="preserve">
+    <value>لا يمكن إنهاء جلسة الجهاز الرئيسي من قائمة الجلسات.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.Success" xml:space="preserve">
+    <value>تم تعيين هذا الجهاز كجهاز رئيسي لحسابك بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.InvalidInput" xml:space="preserve">
+    <value>كلمة المرور الحالية مطلوبة لتعيين جهاز رئيسي جديد.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.InvalidCurrentPassword" xml:space="preserve">
+    <value>كلمة المرور الحالية غير صحيحة.</value>
+  </data>
+  <data name="Identity.Auth.Sessions.SetPrimary.DeviceMissing" xml:space="preserve">
+    <value>معرّف الجهاز مطلوب لتعيين الجهاز الرئيسي.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.Success" xml:space="preserve">
+    <value>تم استلام طلب حذف حسابك وإحالته لمراجعة الإدارة.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.InvalidInput" xml:space="preserve">
+    <value>كلمة المرور الحالية مطلوبة لتأكيد طلب حذف الحساب.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.InvalidCurrentPassword" xml:space="preserve">
+    <value>كلمة المرور الحالية غير صحيحة.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Request.AlreadyPending" xml:space="preserve">
+    <value>يوجد طلب حذف حساب قيد المراجعة بالفعل.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Cancel.Success" xml:space="preserve">
+    <value>تم إلغاء طلب حذف الحساب وعاد حسابك نشطاً.</value>
+  </data>
+  <data name="Identity.Account.Deletion.Cancel.NotPending" xml:space="preserve">
+    <value>لا يوجد طلب حذف حساب قيد المراجعة لإلغائه.</value>
+  </data>
+  <data name="Identity.Admin.Users.List.Success" xml:space="preserve">
+    <value>تم تحميل دليل حسابات الهوية بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Users.Detail.Success" xml:space="preserve">
+    <value>تم تحميل ملف المستخدم بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Users.NotFound" xml:space="preserve">
+    <value>حساب المستخدم المطلوب غير موجود.</value>
+  </data>
+  <data name="Identity.Admin.Users.ReasonRequired" xml:space="preserve">
+    <value>سبب الإجراء إلزامي لتوثيق القرار في سجل التدقيق.</value>
+  </data>
+  <data name="Identity.Admin.Users.Lock.Success" xml:space="preserve">
+    <value>تم قفل حساب المستخدم مؤقتاً وإبطال جميع جلساته النشطة.</value>
+  </data>
+  <data name="Identity.Admin.Users.Unlock.Success" xml:space="preserve">
+    <value>تم فك القفل عن حساب المستخدم بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Users.ResetLockout.Success" xml:space="preserve">
+    <value>تم تصفير قفل محاولات الدخول الفوري بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Users.ResetLockout.InvalidState" xml:space="preserve">
+    <value>لا يمكن تصفير قفل المحاولات إلا عندما تكون الحالة الأمنية نشطة.</value>
+  </data>
+  <data name="Identity.Admin.Users.Ban.Success" xml:space="preserve">
+    <value>تم حظر حساب المستخدم نهائياً على مستوى المنصة.</value>
+  </data>
+  <data name="Identity.Admin.Users.Unban.Success" xml:space="preserve">
+    <value>تم فك الحظر عن حساب المستخدم بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Users.ChangePhone.Success" xml:space="preserve">
+    <value>تم تحديث رقم هاتف المستخدم وإبطال جميع جلساته النشطة.</value>
+  </data>
+  <data name="Identity.Admin.Users.ChangePhone.Conflict" xml:space="preserve">
+    <value>رقم الهاتف الجديد مسجل لمستخدم نشط آخر.</value>
+  </data>
+  <data name="Identity.Admin.Users.ChangePhone.BlockedState" xml:space="preserve">
+    <value>لا يمكن تعديل رقم الهاتف لحساب محظور أو محذوف.</value>
+  </data>
+  <data name="Identity.Admin.Users.Language.Success" xml:space="preserve">
+    <value>تم تحديث اللغة المفضلة للمستخدم بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Users.Language.Invalid" xml:space="preserve">
+    <value>اللغة المفضلة يجب أن تكون العربية أو الإنجليزية.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.NotFound" xml:space="preserve">
+    <value>حساب البوابة المطلوب غير موجود.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Suspend.Success" xml:space="preserve">
+    <value>تم تعليق دخول البوابة وإبطال جلساتها بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Unsuspend.Success" xml:space="preserve">
+    <value>تم رفع التعليق عن دخول البوابة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Revoke.Success" xml:space="preserve">
+    <value>تم سحب صلاحية البوابة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Restore.Success" xml:space="preserve">
+    <value>تمت استعادة صلاحية البوابة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Accounts.Restore.BlockedDeleted" xml:space="preserve">
+    <value>لا يمكن استعادة صلاحية البوابة لحساب محذوف نهائياً.</value>
+  </data>
+  <data name="Identity.Admin.Sessions.List.Success" xml:space="preserve">
+    <value>تم تحميل جلسات المستخدم بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Sessions.Revoke.Success" xml:space="preserve">
+    <value>تم إنهاء الجلسة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Sessions.RevokeAll.Success" xml:space="preserve">
+    <value>تم إنهاء جميع جلسات المستخدم النشطة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Otp.Logs.Success" xml:space="preserve">
+    <value>تم تحميل تشخيص رموز التحقق بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Otp.ResetRateLimit.Success" xml:space="preserve">
+    <value>تم فك حد الإرسال الساعي لرموز التحقق بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.TermsAcceptances.List.Success" xml:space="preserve">
+    <value>تم تحميل سجل موافقات الشروط بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.List.Success" xml:space="preserve">
+    <value>تم تحميل طلبات حذف الحسابات بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.NotFound" xml:space="preserve">
+    <value>طلب حذف الحساب المطلوب غير موجود.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.AlreadyReviewed" xml:space="preserve">
+    <value>تمت مراجعة طلب حذف الحساب هذا مسبقاً.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.Reject.Success" xml:space="preserve">
+    <value>تم رفض طلب الحذف وإعادة الحساب إلى الحالة النشطة.</value>
+  </data>
+  <data name="Identity.Admin.Deletion.Approve.Success" xml:space="preserve">
+    <value>تم اعتماد الحذف النهائي وتعمية البيانات وإبطال الجلسات.</value>
+  </data>
+  <data name="Identity.Admin.Portals.List.Success" xml:space="preserve">
+    <value>تم تحميل البوابات المعاملاتية بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Portals.NotFound" xml:space="preserve">
+    <value>البوابة المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Identity.Admin.Portals.CannotDisableAdmin" xml:space="preserve">
+    <value>لا يمكن تعطيل بوابة الإدارة ADMIN_WEB.</value>
+  </data>
+  <data name="Identity.Admin.Portals.Toggle.Success" xml:space="preserve">
+    <value>تم تحديث حالة البوابة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.List.Success" xml:space="preserve">
+    <value>تم تحميل الجنسيات العربية المدعومة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.NotFound" xml:space="preserve">
+    <value>الجنسية المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Conflict" xml:space="preserve">
+    <value>يوجد سجل جنسية بنفس الرمز مسبقاً.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Create.Success" xml:space="preserve">
+    <value>تمت إضافة الجنسية بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Update.Success" xml:space="preserve">
+    <value>تم تحديث بيانات الجنسية بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Nationalities.Toggle.Success" xml:space="preserve">
+    <value>تم تحديث حالة الجنسية بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Terms.List.Success" xml:space="preserve">
+    <value>تم تحميل نسخ الشروط والأحكام بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Terms.Publish.Success" xml:space="preserve">
+    <value>تم إصدار وتفعيل نسخة الشروط والأحكام الجديدة بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Terms.Conflict" xml:space="preserve">
+    <value>يوجد رقم نسخة مطابق لنفس الدور المستهدف مسبقاً.</value>
+  </data>
+</root>

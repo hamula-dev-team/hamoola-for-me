@@ -4,7 +4,6 @@ import {
   buildPermissionNameMap,
   formatAdminTimestamp,
   resolveApiErrorMessage,
-  resolveAutoImpliedPermissions,
   summarizeDepartmentRoleAccess,
 } from '../src/features/staff/domain/staffAccess.ts';
 import {
@@ -19,8 +18,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
   const base = {
     fullNameAr: '',
     fullNameEn: '',
-    jobTitleAr: '',
-    jobTitleEn: '',
     email: '',
     departmentCode: '',
     initialPassword: '',
@@ -39,27 +36,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
       ...base,
       fullNameAr: 'سالم باوزير',
       fullNameEn: 'Salem Bawazir',
-    })?.field,
-    'jobTitleAr',
-  );
-
-  assert.equal(
-    validateCreateStaffSequential({
-      ...base,
-      fullNameAr: 'سالم باوزير',
-      fullNameEn: 'Salem Bawazir',
-      jobTitleAr: 'مسؤول توثيق',
-    })?.field,
-    'jobTitleEn',
-  );
-
-  assert.equal(
-    validateCreateStaffSequential({
-      ...base,
-      fullNameAr: 'سالم باوزير',
-      fullNameEn: 'Salem Bawazir',
-      jobTitleAr: 'مسؤول توثيق',
-      jobTitleEn: 'Verification Officer',
       email: 'not-valid',
     })?.messageKey,
     'admin:staff.validation.emailInvalid',
@@ -70,8 +46,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
       ...base,
       fullNameAr: 'سالم باوزير',
       fullNameEn: 'Salem Bawazir',
-      jobTitleAr: 'مسؤول توثيق',
-      jobTitleEn: 'Verification Officer',
       email: 'salem@hamoola.com',
       departmentCode: 'VERIFICATION',
       initialPassword: 'short',
@@ -83,8 +57,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
     validateCreateStaffSequential({
       fullNameAr: 'سالم باوزير',
       fullNameEn: 'Salem Bawazir',
-      jobTitleAr: 'مسؤول توثيق',
-      jobTitleEn: 'Verification Officer',
       email: 'salem@hamoola.com',
       departmentCode: 'VERIFICATION',
       initialPassword: 'StrongPass#2026',
@@ -97,8 +69,6 @@ test('validateCreateStaffSequential enforces strict reading-order single-error c
     validateCreateStaffSequential({
       fullNameAr: 'سالم باوزير',
       fullNameEn: 'Salem Bawazir',
-      jobTitleAr: 'مسؤول توثيق',
-      jobTitleEn: 'Verification Officer',
       email: 'salem@hamoola.com',
       departmentCode: 'VERIFICATION',
       initialPassword: 'StrongPass#2026',
@@ -112,7 +82,6 @@ test('validateUpdateAccess, ChangeStatus, ResetPassword, Unlock enforce business
   assert.equal(
     validateUpdateAccessSequential({
       departmentCode: '',
-      auditReason: 'valid reason',
     })?.field,
     'departmentCode',
   );
@@ -120,9 +89,8 @@ test('validateUpdateAccess, ChangeStatus, ResetPassword, Unlock enforce business
   assert.equal(
     validateUpdateAccessSequential({
       departmentCode: 'COMPLIANCE',
-      auditReason: 'ab',
-    })?.field,
-    'auditReason',
+    }),
+    null,
   );
 
   // SUSPENDED & TERMINATED require statusReason; ACTIVE & ON_LEAVE do not
@@ -159,40 +127,6 @@ test('validateUpdateAccess, ChangeStatus, ResetPassword, Unlock enforce business
   );
 });
 
-test('resolveAutoImpliedPermissions resolves transitive chains without duplicating direct grants', () => {
-  const deps = [
-    {
-      permissionCode: 'verification.entities.status_manage',
-      requiredPermissionCode: 'verification.requests.view',
-      dependencyType: 'AUTO_IMPLIED',
-      rationaleAr: null,
-      rationaleEn: null,
-    },
-    {
-      permissionCode: 'verification.entities.status_manage',
-      requiredPermissionCode: 'fleet.assignments.view',
-      dependencyType: 'AUTO_IMPLIED',
-      rationaleAr: null,
-      rationaleEn: null,
-    },
-    {
-      permissionCode: 'fleet.assignments.view',
-      requiredPermissionCode: 'fleet.affiliations.view',
-      dependencyType: 'AUTO_IMPLIED',
-      rationaleAr: null,
-      rationaleEn: null,
-    },
-  ];
-
-  const resolved = resolveAutoImpliedPermissions(
-    ['verification.entities.status_manage', 'fleet.assignments.view'],
-    deps,
-  );
-
-  const resolvedCodes = resolved.map((d) => d.requiredPermissionCode);
-  assert.deepEqual(resolvedCodes, ['verification.requests.view', 'fleet.affiliations.view']);
-});
-
 test('resolveApiErrorMessage prefers backend localized message before HTTP fallback', () => {
   const translate = (k: string) => `translated:${k}`;
   assert.equal(
@@ -214,7 +148,7 @@ test('resolveApiErrorMessage prefers backend localized message before HTTP fallb
   const nameMap = buildPermissionNameMap(
     [
       {
-        code: 'verification.requests.view',
+        code: 'verification.view',
         departmentCode: 'VERIFICATION',
         nameAr: 'عرض طلبات التوثيق',
         nameEn: 'View verification requests',
@@ -225,7 +159,7 @@ test('resolveApiErrorMessage prefers backend localized message before HTTP fallb
     ],
     true,
   );
-  assert.equal(nameMap['verification.requests.view'], 'عرض طلبات التوثيق');
+  assert.equal(nameMap['verification.view'], 'عرض طلبات التوثيق');
 });
 
 test('summarizeDepartmentRoleAccess separates inherited role grants from extra department permissions', () => {
@@ -237,9 +171,9 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
       descriptionAr: null,
       descriptionEn: null,
       isActive: true,
-      defaultRoleCode: 'EXECUTIVE_SUPERVISOR',
-      defaultRoleNameAr: 'مشرف الإدارة العليا',
-      defaultRoleNameEn: 'Executive Supervisor',
+      defaultRoleCode: 'ADMIN',
+      defaultRoleNameAr: 'مدير إداري',
+      defaultRoleNameEn: 'System Administrator',
       staffCount: 1,
       activeStaffCount: 1,
     },
@@ -260,30 +194,34 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
 
   const roles = [
     {
-      code: 'EXECUTIVE_SUPERVISOR',
-      nameAr: 'مشرف الإدارة العليا',
-      nameEn: 'Executive Supervisor',
+      code: 'ADMIN',
+      departmentCode: 'EXECUTIVE' as const,
+      hierarchyLevel: 50,
+      nameAr: 'مدير إداري',
+      nameEn: 'System Administrator',
       descriptionAr: null,
       descriptionEn: null,
       isSystem: true,
       isActive: true,
-      permissionCodes: ['administration.staff.view', 'administration.settings.view'],
+      permissionCodes: ['staff.view', 'settings.view'] as const,
     },
     {
       code: 'VERIFICATION_OFFICER',
+      departmentCode: 'VERIFICATION' as const,
+      hierarchyLevel: 10,
       nameAr: 'مسؤول التدقيق',
       nameEn: 'Verification Officer',
       descriptionAr: null,
       descriptionEn: null,
       isSystem: true,
       isActive: true,
-      permissionCodes: ['verification.requests.view', 'verification.drivers.approve'],
+      permissionCodes: ['verification.view', 'verification.manage'] as const,
     },
   ];
 
   const permissions = [
     {
-      code: 'administration.staff.view' as const,
+      code: 'staff.view' as const,
       departmentCode: 'EXECUTIVE' as const,
       nameAr: 'عرض الموظفين',
       nameEn: 'View Staff',
@@ -292,7 +230,7 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
       isActive: true,
     },
     {
-      code: 'administration.staff.manage' as const,
+      code: 'staff.manage' as const,
       departmentCode: 'EXECUTIVE' as const,
       nameAr: 'إدارة الموظفين',
       nameEn: 'Manage Staff',
@@ -301,7 +239,7 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
       isActive: true,
     },
     {
-      code: 'administration.settings.view' as const,
+      code: 'settings.view' as const,
       departmentCode: 'EXECUTIVE' as const,
       nameAr: 'عرض الإعدادات',
       nameEn: 'View Settings',
@@ -310,7 +248,7 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
       isActive: true,
     },
     {
-      code: 'administration.settings.manage' as const,
+      code: 'settings.manage' as const,
       departmentCode: 'EXECUTIVE' as const,
       nameAr: 'تعديل الإعدادات',
       nameEn: 'Manage Settings',
@@ -319,7 +257,7 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
       isActive: true,
     },
     {
-      code: 'verification.requests.view' as const,
+      code: 'verification.view' as const,
       departmentCode: 'VERIFICATION' as const,
       nameAr: 'عرض طلبات التوثيق',
       nameEn: 'View Verification',
@@ -328,10 +266,10 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
       isActive: true,
     },
     {
-      code: 'verification.drivers.approve' as const,
+      code: 'verification.manage' as const,
       departmentCode: 'VERIFICATION' as const,
-      nameAr: 'اعتماد السائقين',
-      nameEn: 'Approve Drivers',
+      nameAr: 'اعتماد التوثيق',
+      nameEn: 'Approve Verification',
       descriptionAr: null,
       descriptionEn: null,
       isActive: true,
@@ -341,25 +279,23 @@ test('summarizeDepartmentRoleAccess separates inherited role grants from extra d
   const execSummary = summarizeDepartmentRoleAccess({
     departmentCode: 'EXECUTIVE',
     departments,
-    roles,
+    roles: roles.map((r) => ({ ...r, permissionCodes: [...r.permissionCodes] })),
     permissions,
-    dependencies: [],
-    directPermissionCodes: ['administration.staff.manage'],
+    directPermissionCodes: ['staff.manage'],
   });
 
   assert.equal(execSummary.includedPermissions.length, 2);
   assert.deepEqual(
     execSummary.availableExtraPermissions.map((p) => p.code),
-    ['administration.staff.manage', 'administration.settings.manage'],
+    ['staff.manage', 'settings.manage'],
   );
   assert.equal(execSummary.totalEffectiveCount, 3);
 
   const verifSummary = summarizeDepartmentRoleAccess({
     departmentCode: 'VERIFICATION',
     departments,
-    roles,
+    roles: roles.map((r) => ({ ...r, permissionCodes: [...r.permissionCodes] })),
     permissions,
-    dependencies: [],
     directPermissionCodes: [],
   });
 

@@ -1,5 +1,6 @@
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Domain;
 using Hamoola.Modules.Identity.Domain.Entities;
 using Hamoola.Modules.Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,40 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence;
 
 internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthRepository
 {
-    public async Task<SetPasswordPersistenceResult> CompleteRegistrationPasswordAsync(
+    public Task<SetPasswordPersistenceResult> CompleteRegistrationPasswordAsync(
+        Guid userId,
+        Guid portalAccountId,
+        Guid otpId,
+        Func<User, string> hashPassword,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+        => CompletePasswordActionAsync(
+            OtpPurpose.Registration,
+            userId,
+            portalAccountId,
+            otpId,
+            hashPassword,
+            nowUtc,
+            cancellationToken);
+
+    public Task<SetPasswordPersistenceResult> CompletePasswordResetAsync(
+        Guid userId,
+        Guid portalAccountId,
+        Guid otpId,
+        Func<User, string> hashPassword,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+        => CompletePasswordActionAsync(
+            OtpPurpose.PasswordReset,
+            userId,
+            portalAccountId,
+            otpId,
+            hashPassword,
+            nowUtc,
+            cancellationToken);
+
+    private async Task<SetPasswordPersistenceResult> CompletePasswordActionAsync(
+        OtpPurpose expectedPurpose,
         Guid userId,
         Guid portalAccountId,
         Guid otpId,
@@ -16,10 +50,9 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
-        var ownsTx = dbContext.Database.CurrentTransaction is null;
-        var tx = ownsTx
+        await using var ownedTx = dbContext.Database.CurrentTransaction is null
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : dbContext.Database.CurrentTransaction!;
+            : null;
 
         try
         {
@@ -34,15 +67,15 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
                     """)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (otp is null || otp.Purpose != OtpPurpose.Registration || !otp.VerifiedAt.HasValue)
+            if (otp is null || otp.Purpose != expectedPurpose || !otp.VerifiedAt.HasValue)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.InvalidChallenge);
             }
 
             if (otp.ConsumedAt.HasValue)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.TokenAlreadyUsed);
             }
 
@@ -54,34 +87,46 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
 
             if (user is null || account is null || !user.IsPhoneVerified)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.InvalidChallenge);
             }
 
-            if (user.HasPassword)
+            if (expectedPurpose == OtpPurpose.Registration && user.HasPassword)
             {
-                if (ownsTx) await tx.RollbackAsync(cancellationToken);
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
                 return new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.PasswordAlreadySet);
+            }
+
+            if (expectedPurpose == OtpPurpose.PasswordReset &&
+                (!user.HasPassword ||
+                 user.GlobalStatus != UserGlobalStatus.Active ||
+                 account.AccountStatus != PortalAccountStatus.Active))
+            {
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+                return new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.InvalidChallenge);
             }
 
             var passwordHash = hashPassword(user);
             otp.MarkConsumed(nowUtc);
             user.SetPasswordHash(passwordHash);
-            user.RecordSuccessfulLogin(nowUtc);
+            if (expectedPurpose == OtpPurpose.Registration)
+            {
+                user.RecordSuccessfulLogin(nowUtc);
+            }
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            if (ownsTx)
+            if (ownedTx is not null)
             {
-                await tx.CommitAsync(cancellationToken);
+                await ownedTx.CommitAsync(cancellationToken);
             }
 
             return new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.Completed, user, account);
         }
         catch
         {
-            if (ownsTx)
+            if (ownedTx is not null)
             {
-                await tx.RollbackAsync(cancellationToken);
+                await ownedTx.RollbackAsync(cancellationToken);
             }
             throw;
         }
@@ -93,17 +138,16 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
         Func<User?, UserPortalAccount?, LoginEvaluationOutcome<T>> evaluate,
         CancellationToken cancellationToken)
     {
-        var ownsTx = dbContext.Database.CurrentTransaction is null;
-        var tx = ownsTx
+        await using var ownedTx = dbContext.Database.CurrentTransaction is null
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : dbContext.Database.CurrentTransaction!;
+            : null;
 
         try
         {
             var user = await dbContext.Set<User>()
                 .FromSqlInterpolated(
                     $"""
-                    SELECT *
+                    SELECT *, xmin
                     FROM identity.users
                     WHERE country_code = {countryCode}
                       AND phone_number = {phoneNumber}
@@ -122,23 +166,23 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
             if (outcome.PersistChanges)
             {
                 await dbContext.SaveChangesAsync(cancellationToken);
-                if (ownsTx)
+                if (ownedTx is not null)
                 {
-                    await tx.CommitAsync(cancellationToken);
+                    await ownedTx.CommitAsync(cancellationToken);
                 }
             }
-            else if (ownsTx)
+            else if (ownedTx is not null)
             {
-                await tx.RollbackAsync(cancellationToken);
+                await ownedTx.RollbackAsync(cancellationToken);
             }
 
             return outcome.Result;
         }
         catch
         {
-            if (ownsTx)
+            if (ownedTx is not null)
             {
-                await tx.RollbackAsync(cancellationToken);
+                await ownedTx.RollbackAsync(cancellationToken);
             }
             throw;
         }
@@ -159,5 +203,137 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
                 .FirstOrDefaultAsync(x => x.UserId == userId, cancellationToken);
 
         return (user, account);
+    }
+
+    public async Task SetPrimaryDeviceIfUnsetAsync(
+        Guid userId,
+        string deviceId,
+        CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty || string.IsNullOrWhiteSpace(deviceId))
+        {
+            return;
+        }
+
+        var trimmed = deviceId.Trim();
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE identity.users
+            SET primary_device_id = {trimmed}
+            WHERE id = {userId}
+              AND primary_device_id IS NULL
+            """,
+            cancellationToken);
+
+        var trackedUser = dbContext.ChangeTracker.Entries<User>()
+            .FirstOrDefault(e => e.Entity.Id == userId);
+        if (trackedUser is not null)
+        {
+            await trackedUser.ReloadAsync(cancellationToken);
+        }
+    }
+
+    public async Task<Result> ChangePasswordAsync(
+        Guid userId,
+        Func<User, bool> verifyCurrentPassword,
+        Func<User, string> hashNewPassword,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var ownedTx = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        try
+        {
+            var user = await dbContext.Set<User>()
+                .FromSqlInterpolated(
+                    $"""
+                    SELECT *, xmin
+                    FROM identity.users
+                    WHERE id = {userId}
+                    FOR UPDATE
+                    """)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (user is null || user.GlobalStatus != UserGlobalStatus.Active)
+            {
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+                return Result.Failure(DomainError.Forbidden(IdentityErrors.AuthMeAccountNotFound));
+            }
+
+            if (!verifyCurrentPassword(user))
+            {
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+                return Result.Failure(DomainError.Unauthorized(IdentityErrors.AuthChangePasswordInvalidCurrentPassword));
+            }
+
+            user.SetPasswordHash(hashNewPassword(user));
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            if (ownedTx is not null)
+            {
+                await ownedTx.CommitAsync(cancellationToken);
+            }
+
+            return Result.Success();
+        }
+        catch
+        {
+            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<Result> AssignPrimaryDeviceAsync(
+        Guid userId,
+        string deviceId,
+        Func<User, bool> verifyCurrentPassword,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var ownedTx = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        try
+        {
+            var user = await dbContext.Set<User>()
+                .FromSqlInterpolated(
+                    $"""
+                    SELECT *, xmin
+                    FROM identity.users
+                    WHERE id = {userId}
+                    FOR UPDATE
+                    """)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (user is null || user.GlobalStatus != UserGlobalStatus.Active)
+            {
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+                return Result.Failure(DomainError.Forbidden(IdentityErrors.AuthMeAccountNotFound));
+            }
+
+            if (!verifyCurrentPassword(user))
+            {
+                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+                return Result.Failure(DomainError.Unauthorized(IdentityErrors.AuthSessionSetPrimaryInvalidCurrentPassword));
+            }
+
+            user.AssignPrimaryDevice(deviceId);
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            if (ownedTx is not null)
+            {
+                await ownedTx.CommitAsync(cancellationToken);
+            }
+
+            return Result.Success();
+        }
+        catch
+        {
+            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 }

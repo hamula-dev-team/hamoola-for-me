@@ -1,0 +1,290 @@
+{
+  "statuses": {
+    "global": {
+      "ACTIVE": "Active",
+      "LOCKED": "Locked",
+      "BANNED": "Banned",
+      "PENDING_DELETION": "Pending Deletion",
+      "DELETED": "Deleted"
+    },
+    "account": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "REVOKED": "Revoked"
+    },
+    "verification": {
+      "UNVERIFIED": "Unverified",
+      "UNDER_REVIEW": "Under Review",
+      "VERIFIED": "Verified",
+      "REJECTED": "Rejected"
+    },
+    "role": {
+      "SHIPPER": "Shipper",
+      "DRIVER": "Driver",
+      "PARTNER": "Transport Partner"
+    },
+    "deletion": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled by User"
+    },
+    "portalCategory": {
+      "TRANSACTIONAL": "Transactional Portal",
+      "ADMIN": "Admin Portal",
+      "PUBLIC": "Public Portal"
+    },
+    "otpPurpose": {
+      "REGISTRATION": "Registration",
+      "PASSWORD_RESET": "Password Reset",
+      "DEVICE_VERIFICATION": "New Device Verification"
+    }
+  },
+  "validation": {
+    "reasonRequired": "Please enter an audit reason before confirming this action.",
+    "countryCodeRequired": "Please select a country code.",
+    "phoneRequired": "Please enter the new phone number.",
+    "phoneInvalid": "The phone number format is invalid.",
+    "nationalityCodeRequired": "Please enter the 2-letter nationality code.",
+    "nationalityCodeInvalid": "Nationality code must be exactly 2 English letters.",
+    "nameArRequired": "Please enter the Arabic name.",
+    "nameEnRequired": "Please enter the English name.",
+    "targetRoleRequired": "Please select the target role.",
+    "versionCodeRequired": "Please enter the version code.",
+    "titleArRequired": "Please enter the Arabic title.",
+    "titleEnRequired": "Please enter the English title.",
+    "contentArRequired": "Please enter the Arabic terms content.",
+    "contentEnRequired": "Please enter the English terms content."
+  },
+  "screens": {
+    "IdentityUsersDirectoryScreen": {
+      "title": "Identity Accounts Directory",
+      "subtitle": "Monitor onboarding and verified users across all portals and manage account security states.",
+      "searchPlaceholder": "Search by name, phone number, or customer code...",
+      "allRoles": "All Roles",
+      "allStatuses": "All Statuses",
+      "refresh": "Refresh",
+      "loading": "Loading identity accounts...",
+      "emptyTitle": "No Matching Accounts",
+      "emptySubtitle": "Try adjusting your search query or active filters.",
+      "totalCount": "Total accounts: {{count}}",
+      "columns": {
+        "user": "User",
+        "phone": "Phone",
+        "roleAndPortal": "Role & Portal",
+        "globalStatus": "Global Status",
+        "accountAndVerification": "Account & KYC",
+        "lastLogin": "Last Login",
+        "actions": "Action"
+      },
+      "viewDetail": "View Profile",
+      "neverLoggedIn": "Never signed in",
+      "prevPage": "Previous",
+      "nextPage": "Next",
+      "pageInfo": "Page {{page}} of {{totalPages}}"
+    },
+    "IdentityUserDetailScreen": {
+      "backToDirectory": "Back to Identity Directory",
+      "loading": "Loading user profile...",
+      "notFound": "The requested user profile could not be found.",
+      "tabs": {
+        "overview": "Overview & User Portals",
+        "sessionsAndOtp": "Active Sessions & OTP",
+        "termsAcceptances": "Terms Acceptances"
+      },
+      "pendingDeletionBannerTitle": "Account deletion request under admin review — operations locked and data preserved",
+      "pendingDeletionBannerAction": "Review in Deletion Queue",
+      "deletedBannerTitle": "Account deletion approved and PII anonymized — all portals revoked and immutable",
+      "autoLockBannerTitle": "Account automatically locked due to repeated failed logins ({{count}} attempts)",
+      "autoLockUntil": "Locked until: {{date}}",
+      "resetLockoutBtn": "Reset Auto-Lock",
+      "profileCardTitle": "Core Identity & Security",
+      "fields": {
+        "customerCode": "Customer Code",
+        "phone": "Phone Number",
+        "email": "Email Address",
+        "primaryRole": "Primary Role",
+        "preferredLanguage": "Preferred Language",
+        "primaryDevice": "Primary Device",
+        "lastLogin": "Last Login",
+        "createdAt": "Created At",
+        "notProvided": "Not provided"
+      },
+      "actions": {
+        "lockUser": "Lock User",
+        "unlockUser": "Unlock User",
+        "banUser": "Ban User",
+        "unbanUser": "Unban User",
+        "changePhone": "Change Phone",
+        "languageAr": "العربية",
+        "languageEn": "English"
+      },
+      "portalsCardTitle": "Transactional User Portals",
+      "portalsEmpty": "No transactional portal accounts linked to this user.",
+      "portalActions": {
+        "suspend": "Suspend Portal",
+        "unsuspend": "Unsuspend Portal",
+        "revoke": "Revoke Portal",
+        "restore": "Restore Portal"
+      },
+      "sessionsCardTitle": "Active & Historical Sessions",
+      "sessionFilters": {
+        "all": "All",
+        "active": "Active Only",
+        "revoked": "Revoked"
+      },
+      "primaryDeviceBadge": "Primary Device",
+      "secondaryDeviceBadge": "Secondary Device",
+      "sessionActiveBadge": "Active",
+      "sessionRevokedBadge": "Revoked",
+      "sessionExpiredBadge": "Expired",
+      "revokeSessionBtn": "Revoke Session",
+      "revokeAllSessionsBtn": "Revoke All Active Sessions",
+      "sessionsEmpty": "No sessions recorded for this filter.",
+      "otpCardTitle": "OTP Diagnostic Logs",
+      "resetOtpRateLimitBtn": "Reset Hourly OTP Limit",
+      "otpEmpty": "No OTP logs recorded for this user.",
+      "otpColumns": {
+        "purpose": "Purpose",
+        "portal": "Portal",
+        "phone": "Phone",
+        "attempts": "Attempts",
+        "status": "Status",
+        "createdAt": "Sent At"
+      },
+      "otpStatus": {
+        "consumed": "Consumed",
+        "verified": "Verified",
+        "pending": "Pending"
+      },
+      "termsEmpty": "No terms acceptance records found.",
+      "termsActiveBadge": "Active Version",
+      "termsColumns": {
+        "version": "Version",
+        "title": "Title",
+        "role": "Role",
+        "acceptedAt": "Accepted At"
+      }
+    },
+    "AccountDeletionRequestsScreen": {
+      "title": "Account Deletion Requests",
+      "subtitle": "Review user-submitted deletion requests and approve permanent anonymization or reject.",
+      "tabs": {
+        "pending": "Pending Review",
+        "history": "History"
+      },
+      "loading": "Loading deletion requests...",
+      "emptyPending": "No pending account deletion requests.",
+      "emptyHistory": "No historical deletion reviews found.",
+      "columns": {
+        "user": "User",
+        "phone": "Phone",
+        "portal": "Portal",
+        "userReason": "User Reason",
+        "status": "Status",
+        "requestedAt": "Requested At",
+        "reviewedAt": "Reviewed At",
+        "adminReason": "Admin Note",
+        "actions": "Decision"
+      },
+      "approveBtn": "Approve & Anonymize",
+      "rejectBtn": "Reject Request"
+    },
+    "IdentityCatalogsScreen": {
+      "title": "Identity Settings & Catalogs",
+      "subtitle": "Manage transactional portals, supported Arab nationalities, and published terms versions.",
+      "tabs": {
+        "portals": "Transactional Portals",
+        "nationalities": "Supported Nationalities",
+        "terms": "Terms & Conditions"
+      },
+      "portals": {
+        "loading": "Loading portals...",
+        "active": "Active",
+        "inactive": "Inactive",
+        "adminProtected": "Protected (Cannot disable)",
+        "toggleBtn": "Toggle Status"
+      },
+      "nationalities": {
+        "loading": "Loading nationalities...",
+        "addBtn": "Add Nationality",
+        "editBtn": "Edit",
+        "toggleBtn": "Toggle Active",
+        "active": "Active",
+        "inactive": "Inactive",
+        "columns": {
+          "code": "Code",
+          "nameAr": "Arabic Name",
+          "nameEn": "English Name",
+          "status": "Status",
+          "actions": "Action"
+        }
+      },
+      "terms": {
+        "loading": "Loading terms versions...",
+        "publishBtn": "Publish New Version",
+        "allRoles": "All Roles",
+        "activeBadge": "Currently Active",
+        "archivedBadge": "Archived",
+        "columns": {
+          "role": "Role",
+          "version": "Version",
+          "title": "Title",
+          "status": "Status",
+          "publishedAt": "Published At"
+        }
+      }
+    },
+    "IdentityModals": {
+      "cancel": "Cancel",
+      "confirm": "Confirm Action",
+      "saving": "Processing...",
+      "reasonLabel": "Audit Reason (Required)",
+      "reasonPlaceholder": "Enter a clear administrative reason...",
+      "lockedUntilLabel": "Lock until (Optional — leave empty for indefinite lock)",
+      "titles": {
+        "lock": "Confirm User Lock",
+        "unlock": "Confirm User Unlock",
+        "resetLockout": "Reset Failed Login Lockout",
+        "ban": "Confirm Permanent User Ban",
+        "unban": "Confirm User Unban (SUPER_ADMIN)",
+        "suspendPortal": "Confirm Portal Suspension",
+        "unsuspendPortal": "Confirm Portal Unsuspension",
+        "revokePortal": "Confirm Portal Revocation",
+        "restorePortal": "Confirm Portal Restoration (SUPER_ADMIN)",
+        "revokeSession": "Revoke User Session",
+        "revokeAllSessions": "Revoke All Active Sessions",
+        "resetOtpRateLimit": "Reset Hourly OTP Rate Limit"
+      },
+      "changePhone": {
+        "title": "Change User Phone Number",
+        "warning": "Changing the phone number immediately revokes all active user sessions.",
+        "countryCodeLabel": "Country Code",
+        "phoneLabel": "New Phone Number"
+      },
+      "deletion": {
+        "approveTitle": "Approve Deletion & Anonymize PII",
+        "approveWarning": "Warning: This action is irreversible; user PII will be anonymized and all portals and sessions revoked.",
+        "rejectTitle": "Reject Deletion Request",
+        "noteLabel": "Admin Note (Optional for approval / Required for rejection)"
+      },
+      "nationality": {
+        "createTitle": "Add Supported Nationality",
+        "editTitle": "Edit Nationality",
+        "codeLabel": "Country Code (ISO-2)",
+        "nameArLabel": "Arabic Name",
+        "nameEnLabel": "English Name"
+      },
+      "publishTerms": {
+        "title": "Publish New Terms & Conditions Version",
+        "warning": "Publishing activates this version immediately and archives the prior version for the target role.",
+        "roleLabel": "Target Role",
+        "versionLabel": "Version Code",
+        "titleArLabel": "Arabic Title",
+        "titleEnLabel": "English Title",
+        "contentArLabel": "Arabic Content",
+        "contentEnLabel": "English Content"
+      }
+    }
+  }
+}

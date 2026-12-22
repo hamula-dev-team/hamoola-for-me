@@ -1,7 +1,7 @@
 namespace Hamoola.Modules.Identity.Application.Contracts;
 
 /// <summary>
-/// Cross-module coordination contract for verified user identity synchronization.
+/// Cross-module coordination contract for verified user identity and portal verification lifecycle synchronization.
 /// </summary>
 public interface IUserIdentityCoordinator
 {
@@ -11,5 +11,9 @@ public interface IUserIdentityCoordinator
         string secondName,
         string thirdName,
         string lastName,
+        CancellationToken cancellationToken);
+
+    Task MarkPortalAccountUnderReviewAsync(
+        Guid portalAccountId,
         CancellationToken cancellationToken);
 }

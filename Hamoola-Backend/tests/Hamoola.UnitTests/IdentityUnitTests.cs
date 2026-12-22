@@ -2,12 +2,12 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Reflection;
 using System.Text;
-using Hamoola.BuildingBlocks.Localization;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.APIs;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Application.Features.Auth;
+using Hamoola.Modules.Identity.Application.Features.Nationalities;
 using Hamoola.Modules.Identity.Application.Features.Portals;
 using Hamoola.Modules.Identity.Application.Features.Terms;
 using Hamoola.Modules.Identity.Domain;
@@ -44,28 +44,6 @@ public sealed class IdentityUnitTests
     {
         Assert.True(IdentityEnumCodec.TryParse<PortalAccountType>(raw, out var actual));
         Assert.Equal(expected, actual);
-    }
-
-    [Fact]
-    public void LocalizationCatalog_AllIdentityErrorKeys_ExistInArabicAndEnglish()
-    {
-        var catalog = new JsonLocalizationCatalog([new LocalizationResourceSource(typeof(IdentityModuleExtensions).Assembly)]);
-        var keys = typeof(IdentityErrors)
-            .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-            .Where(f => f.IsLiteral && !f.IsInitOnly && f.FieldType == typeof(string))
-            .Select(f => (string)f.GetRawConstantValue()!)
-            .ToList();
-
-        Assert.NotEmpty(keys);
-
-        foreach (var key in keys)
-        {
-            var ar = catalog.ResolveForCulture(key, "ar");
-            var en = catalog.ResolveForCulture(key, "en");
-
-            Assert.NotEqual(key, ar);
-            Assert.NotEqual(key, en);
-        }
     }
 
     [Theory]
@@ -121,14 +99,14 @@ public sealed class IdentityUnitTests
     [Fact]
     public void JwtSetupTokenIssuer_IssuedToken_ContainsRequiredSetupClaims()
     {
-        var issuer = new JwtSetupTokenIssuer(
-            Options.Create(new JwtOptions
-            {
-                Issuer = "hamoola-api",
-                Audience = "hamoola-clients",
-                SigningKey = "unit-test-jwt-signing-key-at-least-32-bytes!"
-            }),
-            TimeProvider.System);
+        var opts = Options.Create(new JwtOptions
+        {
+            Issuer = "hamoola-api",
+            Audience = "hamoola-clients",
+            SigningKey = "unit-test-jwt-signing-key-at-least-32-bytes!"
+        });
+        var jwtIssuer = new Hamoola.BuildingBlocks.Security.HamoolaJwtIssuer(opts, TimeProvider.System);
+        var issuer = new JwtSetupTokenIssuer(opts, jwtIssuer);
 
         var userId = Guid.CreateVersion7();
         var accountId = Guid.CreateVersion7();
@@ -144,7 +122,7 @@ public sealed class IdentityUnitTests
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(result.Token);
         Assert.Equal(userId.ToString("D"), jwt.Subject);
-        Assert.Equal(accountId.ToString("D"), jwt.Claims.First(c => c.Type == "portal_account_id").Value);
+        Assert.Equal(accountId.ToString("D"), jwt.Claims.First(c => c.Type == "account_id").Value);
         Assert.Equal(otpId.ToString("D"), jwt.Claims.First(c => c.Type == "otp_id").Value);
         Assert.Equal("PARTNER", jwt.Claims.First(c => c.Type == "role").Value);
         Assert.Equal("PARTNER_WEB", jwt.Claims.First(c => c.Type == "portal").Value);
@@ -166,15 +144,18 @@ public sealed class IdentityUnitTests
         var user = User.CreateUnverified("+967", "770123456", UserRole.Shipper, "أحمد", "محمد", "علي", "الحمادي", "ar", now);
         var account = UserPortalAccount.CreateInitial(user.Id, "SHIPPER_APP", PortalAccountType.ShipperIndividual, now);
 
-        var accessIssuer = new JwtAccessTokenIssuer(opts, TimeProvider.System);
-        var setupValidator = new JwtSetupTokenIssuer(opts, TimeProvider.System);
+        var jwtIssuer = new Hamoola.BuildingBlocks.Security.HamoolaJwtIssuer(opts, TimeProvider.System);
+        var accessIssuer = new JwtAccessTokenIssuer(jwtIssuer);
+        var setupValidator = new JwtSetupTokenIssuer(opts, jwtIssuer);
 
         var token = accessIssuer.IssueAccessToken(user, account, 60);
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token.Token);
 
         Assert.Equal(user.Id.ToString("D"), jwt.Subject);
-        Assert.Equal(account.Id.ToString("D"), jwt.Claims.First(c => c.Type == "portal_account_id").Value);
+        Assert.Equal(account.Id.ToString("D"), jwt.Claims.First(c => c.Type == "account_id").Value);
+        Assert.Equal("ShipperOwner", jwt.Claims.First(c => c.Type == "role").Value);
         Assert.Equal("SHIPPER_INDIVIDUAL", jwt.Claims.First(c => c.Type == "account_type").Value);
+        Assert.Equal("UNVERIFIED", jwt.Claims.First(c => c.Type == "verification_status").Value);
         Assert.Equal("access", jwt.Claims.First(c => c.Type == "token_purpose").Value);
         Assert.False(setupValidator.TryValidate(token.Token, out _));
     }
@@ -234,7 +215,8 @@ public sealed class IdentityUnitTests
             Audience = "hamoola-clients",
             SigningKey = "unit-test-jwt-signing-key-at-least-32-bytes!"
         });
-        var setupService = new JwtSetupTokenIssuer(opts, TimeProvider.System);
+        var jwtIssuer = new Hamoola.BuildingBlocks.Security.HamoolaJwtIssuer(opts, TimeProvider.System);
+        var setupService = new JwtSetupTokenIssuer(opts, jwtIssuer);
         var resetToken = setupService.IssuePasswordSetupToken(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -246,10 +228,11 @@ public sealed class IdentityUnitTests
 
         var handler = new SetPasswordHandler(
             new FakeAuthRepository(),
+            new FakeIdentityRefreshTokenRepository(),
             new FakeAuthPolicyProvider(),
             setupService,
             new AspNetPasswordHashingService(),
-            new JwtAccessTokenIssuer(opts, TimeProvider.System),
+            new JwtAccessTokenIssuer(jwtIssuer),
             TimeProvider.System);
 
         var result = await handler.HandleAsync(
@@ -258,6 +241,42 @@ public sealed class IdentityUnitTests
 
         Assert.True(result.IsFailure);
         Assert.Equal(IdentityErrors.AuthSetPasswordInvalidToken, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ForgotPasswordResetHandler_RegistrationPurposeToken_IsRejected()
+    {
+        var opts = Options.Create(new JwtOptions
+        {
+            Issuer = "hamoola-api",
+            Audience = "hamoola-clients",
+            SigningKey = "unit-test-jwt-signing-key-at-least-32-bytes!"
+        });
+        var regJwtIssuer = new Hamoola.BuildingBlocks.Security.HamoolaJwtIssuer(opts, TimeProvider.System);
+        var setupService = new JwtSetupTokenIssuer(opts, regJwtIssuer);
+        var regToken = setupService.IssuePasswordSetupToken(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            UserRole.Shipper,
+            "SHIPPER_APP",
+            OtpPurpose.Registration,
+            15);
+
+        var handler = new ForgotPasswordResetHandler(
+            new FakeAuthRepository(),
+            new FakeIdentityRefreshTokenRepository(),
+            new FakeAuthPolicyProvider(),
+            setupService,
+            new AspNetPasswordHashingService(),
+            TimeProvider.System);
+
+        var result = await handler.HandleAsync(
+            new ForgotPasswordResetCommand(regToken.Token, "StrongPass1", "StrongPass1"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(IdentityErrors.PasswordResetResetInvalidToken, result.Error.Code);
     }
 
     [Fact]
@@ -372,6 +391,17 @@ public sealed class IdentityUnitTests
         Assert.Equal(expected.Id, result.Value.Id);
     }
 
+    [Fact]
+    public async Task GetNationalitiesHandler_EmptyCode_ReturnsNotFoundError()
+    {
+        var handler = new GetNationalitiesHandler(new FakeIdentityQueries(null));
+
+        var result = await handler.GetByCodeAsync("   ", TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(IdentityErrors.NationalityGetByCodeNotFound, result.Error.Code);
+    }
+
     private sealed class FakeIdentityQueries(ActiveTermsDto? terms) : IIdentityQueries
     {
         public Task<IReadOnlyList<PortalDto>> GetPortalsAsync(bool includeInactive, CancellationToken cancellationToken)
@@ -379,6 +409,12 @@ public sealed class IdentityUnitTests
 
         public Task<ActiveTermsDto?> GetActiveTermsByRoleAsync(UserRole targetRole, CancellationToken cancellationToken)
             => Task.FromResult(terms);
+
+        public Task<IReadOnlyList<NationalityDto>> GetNationalitiesAsync(bool includeInactive, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<NationalityDto>>([]);
+
+        public Task<NationalityDto?> GetNationalityByCodeAsync(string code, CancellationToken cancellationToken)
+            => Task.FromResult<NationalityDto?>(null);
     }
 
     private sealed class RecordingHttpHandler : HttpMessageHandler
@@ -428,18 +464,125 @@ public sealed class IdentityUnitTests
             Func<User, string> hashPassword,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => throw new InvalidOperationException("Should not hit repository when token purpose is not REGISTRATION.");
+            => Task.FromResult(new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.InvalidChallenge));
+
+        public Task<SetPasswordPersistenceResult> CompletePasswordResetAsync(
+            Guid userId,
+            Guid portalAccountId,
+            Guid otpId,
+            Func<User, string> hashPassword,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new SetPasswordPersistenceResult(SetPasswordPersistenceStatus.InvalidChallenge));
 
         public Task<Result<T>> ExecuteLoginTransactionAsync<T>(
             string countryCode,
             string phoneNumber,
             Func<User?, UserPortalAccount?, LoginEvaluationOutcome<T>> evaluate,
             CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            => Task.FromResult(evaluate(null, null).Result);
 
         public Task<(User? User, UserPortalAccount? Account)> FindUserAndAccountReadOnlyAsync(
             Guid userId,
             CancellationToken cancellationToken)
-            => throw new NotSupportedException();
+            => Task.FromResult<(User?, UserPortalAccount?)>((null, null));
+
+        public Task SetPrimaryDeviceIfUnsetAsync(
+            Guid userId,
+            string deviceId,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<Result> ChangePasswordAsync(
+            Guid userId,
+            Func<User, bool> verifyCurrentPassword,
+            Func<User, string> hashNewPassword,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> AssignPrimaryDeviceAsync(
+            Guid userId,
+            string deviceId,
+            Func<User, bool> verifyCurrentPassword,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+    }
+
+    private sealed class FakeIdentityRefreshTokenRepository : IIdentityRefreshTokenRepository
+    {
+        public Task<IssuedIdentityRefreshToken> CreateAsync(
+            Guid userId,
+            Guid portalAccountId,
+            IdentityRefreshMetadata metadata,
+            DateTimeOffset expiresAt,
+            DateTimeOffset absoluteExpiresAt,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new IssuedIdentityRefreshToken("unused", expiresAt));
+
+        public Task<IdentityRefreshRotationResult> RotateAsync(
+            string tokenHash,
+            IdentityRefreshMetadata metadata,
+            DateTimeOffset newExpiresAt,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new IdentityRefreshRotationResult(IdentityRefreshRotationStatus.InvalidOrExpired));
+
+        public Task RevokeByTokenHashAsync(
+            string tokenHash,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task RevokeAllForUserAsync(
+            Guid userId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<IssuedIdentityRefreshToken> CreateWithCapAsync(
+            Guid userId,
+            Guid portalAccountId,
+            IdentityRefreshMetadata metadata,
+            DateTimeOffset expiresAt,
+            DateTimeOffset absoluteExpiresAt,
+            DateTimeOffset nowUtc,
+            int maxActiveSessions,
+            string? primaryDeviceId,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new IssuedIdentityRefreshToken("unused", expiresAt));
+
+        public Task<IReadOnlyList<ActiveUserSessionSnapshot>> ListActiveSessionsAsync(
+            Guid userId,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<ActiveUserSessionSnapshot>>(Array.Empty<ActiveUserSessionSnapshot>());
+
+        public Task<Guid?> ResolveFamilyIdByTokenHashAsync(
+            string tokenHash,
+            CancellationToken cancellationToken)
+            => Task.FromResult<Guid?>(null);
+
+        public Task<RevokeSecondarySessionStatus> RevokeSecondarySessionByFamilyAsync(
+            Guid userId,
+            Guid tokenFamilyId,
+            string? primaryDeviceId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(RevokeSecondarySessionStatus.Succeeded);
+
+        public Task RevokeAllSecondarySessionsAsync(
+            Guid userId,
+            Guid? exceptFamilyId,
+            string? primaryDeviceId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
     }
 }

@@ -1,32 +1,46 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuditLogsPage } from '../features/audit-logs/pages/AuditLogsPage.tsx';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuditLogsPage } from '../features/audit-logs/index.ts';
 import { AdminLoginPage } from '../features/auth/index.ts';
-import { AdminDashboardPage } from '../features/dashboard/pages/AdminDashboardPage.tsx';
-import { FleetOperationsPage } from '../features/fleet/pages/FleetOperationsPage.tsx';
-import { DriversDirectoryPage } from '../features/profiles/pages/DriversDirectoryPage.tsx';
-import { PartnersDirectoryPage } from '../features/profiles/pages/PartnersDirectoryPage.tsx';
-import { ShippersDirectoryPage } from '../features/profiles/pages/ShippersDirectoryPage.tsx';
-import { VehiclesDirectoryPage } from '../features/profiles/pages/VehiclesDirectoryPage.tsx';
-import { RolesMatrixPage } from '../features/roles/pages/RolesMatrixPage.tsx';
-import { DepartmentsStaffPage } from '../features/staff/pages/DepartmentsStaffPage.tsx';
-import { StaffDetailPage } from '../features/staff/pages/StaffDetailPage.tsx';
-import { SystemSettingsPage } from '../features/system-settings/pages/SystemSettingsPage.tsx';
+import { AdminDashboardPage } from '../features/dashboard/index.ts';
+import {
+  AccountDeletionRequestsPage,
+  IdentityCatalogsPage,
+  IdentityUserDetailPage,
+  IdentityUsersDirectoryPage,
+} from '../features/identity/index.ts';
+import {
+  DriversDirectoryPage,
+  PartnersDirectoryPage,
+  ShippersDirectoryPage,
+  UsersDirectoryPage,
+} from '../features/profiles/index.ts';
+import { DepartmentsRolesPage, PermissionsCatalogPage } from '../features/roles/index.ts';
+import {
+  DepartmentsStaffPage,
+  MyProfilePage,
+  StaffDetailPage,
+} from '../features/staff/index.ts';
+import { SystemSettingsPage } from '../features/system-settings/index.ts';
 import { VerificationQueuePage } from '../features/verification-queue/index.ts';
 import { useAdminStore } from '../shared/admin/adminStore.ts';
 import type { PermissionCode } from '../shared/admin/types.ts';
+import { ADMIN_EXPIRED_NOTICE_KEY } from '../shared/auth/sessionManager.ts';
 import { AdminShellLayout } from '../shared/components/AdminShellLayout.tsx';
 
 function ProtectedModule({
   anyPermission,
+  requireSuperAdmin = false,
   children,
 }: {
   anyPermission?: PermissionCode[];
+  requireSuperAdmin?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation('auth');
-  const { isAuthenticated, isAuthChecking, hasPermission } = useAdminStore();
+  const location = useLocation();
+  const { isAuthenticated, isAuthChecking, currentStaff, hasPermission } = useAdminStore();
 
   if (isAuthChecking) {
     return (
@@ -39,10 +53,26 @@ function ProtectedModule({
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const returnTo = `${location.pathname}${location.search}`;
+    let hasExpiredNotice = false;
+    try {
+      hasExpiredNotice = window.sessionStorage.getItem(ADMIN_EXPIRED_NOTICE_KEY) === '1';
+    } catch {
+      hasExpiredNotice = false;
+    }
+    if (returnTo && returnTo !== '/' && !returnTo.startsWith('/login')) {
+      const target = hasExpiredNotice
+        ? `/login?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`
+        : `/login?returnTo=${encodeURIComponent(returnTo)}`;
+      return <Navigate to={target} replace />;
+    }
+    return <Navigate to={hasExpiredNotice ? '/login?reason=session_expired' : '/login'} replace />;
   }
 
-  if (anyPermission && !anyPermission.some((p) => hasPermission(p))) {
+  if (requireSuperAdmin && !currentStaff.roles.includes('SUPER_ADMIN')) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  if (anyPermission && !currentStaff.roles.includes('SUPER_ADMIN') && !anyPermission.some((p) => hasPermission(p))) {
     return <Navigate to="/dashboard" replace />;
   }
   return <AdminShellLayout>{children}</AdminShellLayout>;
@@ -72,9 +102,17 @@ export function AppRouter() {
           }
         />
         <Route
+          path="/profile"
+          element={
+            <ProtectedModule>
+              <MyProfilePage />
+            </ProtectedModule>
+          }
+        />
+        <Route
           path="/verification-queue"
           element={
-            <ProtectedModule anyPermission={['verification.requests.view']}>
+            <ProtectedModule anyPermission={['verification.view']}>
               <VerificationQueuePage />
             </ProtectedModule>
           }
@@ -82,32 +120,30 @@ export function AppRouter() {
         <Route
           path="/verification-queue/:requestId"
           element={
-            <ProtectedModule anyPermission={['verification.requests.view']}>
+            <ProtectedModule anyPermission={['verification.view']}>
               <VerificationQueuePage />
             </ProtectedModule>
           }
         />
         <Route
-          path="/shippers"
+          path="/users"
           element={
             <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-              ]}
+              anyPermission={['profiles.manage', 'profiles.view']}
             >
-              <ShippersDirectoryPage />
+              <UsersDirectoryPage />
             </ProtectedModule>
           }
+        />
+        <Route
+          path="/shippers"
+          element={<Navigate to="/users?type=SHIPPERS" replace />}
         />
         <Route
           path="/shippers/:shipperId"
           element={
             <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-              ]}
+              anyPermission={['profiles.manage', 'profiles.view']}
             >
               <ShippersDirectoryPage />
             </ProtectedModule>
@@ -115,29 +151,13 @@ export function AppRouter() {
         />
         <Route
           path="/drivers"
-          element={
-            <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-                'fleet.affiliations.view',
-                'fleet.assignments.view',
-              ]}
-            >
-              <DriversDirectoryPage />
-            </ProtectedModule>
-          }
+          element={<Navigate to="/users?type=DRIVERS" replace />}
         />
         <Route
           path="/drivers/:driverId"
           element={
             <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-                'fleet.affiliations.view',
-                'fleet.assignments.view',
-              ]}
+              anyPermission={['profiles.manage', 'profiles.view']}
             >
               <DriversDirectoryPage />
             </ProtectedModule>
@@ -145,82 +165,26 @@ export function AppRouter() {
         />
         <Route
           path="/partners"
-          element={
-            <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-                'fleet.affiliations.view',
-              ]}
-            >
-              <PartnersDirectoryPage />
-            </ProtectedModule>
-          }
+          element={<Navigate to="/users?type=PARTNERS" replace />}
         />
         <Route
           path="/partners/:partnerId"
           element={
             <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-                'fleet.affiliations.view',
-              ]}
+              anyPermission={['profiles.manage', 'profiles.view']}
             >
               <PartnersDirectoryPage />
             </ProtectedModule>
           }
         />
         <Route
-          path="/vehicles"
-          element={
-            <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-                'fleet.assignments.view',
-              ]}
-            >
-              <VehiclesDirectoryPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/vehicles/:vehicleId"
-          element={
-            <ProtectedModule
-              anyPermission={[
-                'verification.entities.status_manage',
-                'verification.requests.view',
-                'fleet.assignments.view',
-              ]}
-            >
-              <VehiclesDirectoryPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
           path="/entities"
-          element={<Navigate to="/partners" replace />}
-        />
-        <Route
-          path="/fleet"
-          element={
-            <ProtectedModule
-              anyPermission={[
-                'fleet.affiliations.view',
-                'fleet.assignments.view',
-                'fleet.compatibilities.manage',
-              ]}
-            >
-              <FleetOperationsPage />
-            </ProtectedModule>
-          }
+          element={<Navigate to="/users" replace />}
         />
         <Route
           path="/staff"
           element={
-            <ProtectedModule anyPermission={['administration.staff.view']}>
+            <ProtectedModule anyPermission={['staff.view']}>
               <DepartmentsStaffPage />
             </ProtectedModule>
           }
@@ -228,16 +192,32 @@ export function AppRouter() {
         <Route
           path="/staff/:staffId"
           element={
-            <ProtectedModule anyPermission={['administration.staff.view']}>
+            <ProtectedModule anyPermission={['staff.view']}>
               <StaffDetailPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/departments"
+          element={
+            <ProtectedModule requireSuperAdmin anyPermission={['rbac.view', 'rbac.manage']}>
+              <DepartmentsRolesPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/permissions"
+          element={
+            <ProtectedModule requireSuperAdmin anyPermission={['rbac.view', 'rbac.manage']}>
+              <PermissionsCatalogPage />
             </ProtectedModule>
           }
         />
         <Route
           path="/roles"
           element={
-            <ProtectedModule anyPermission={['administration.roles.manage']}>
-              <RolesMatrixPage />
+            <ProtectedModule requireSuperAdmin anyPermission={['rbac.view', 'rbac.manage']}>
+              <Navigate to="/departments" replace />
             </ProtectedModule>
           }
         />
@@ -245,7 +225,7 @@ export function AppRouter() {
           path="/audit-logs"
           element={
             <ProtectedModule
-              anyPermission={['administration.audit_logs.view']}
+              anyPermission={['audit.view']}
             >
               <AuditLogsPage />
             </ProtectedModule>
@@ -255,9 +235,47 @@ export function AppRouter() {
           path="/system-settings"
           element={
             <ProtectedModule
-              anyPermission={['administration.settings.view']}
+              anyPermission={['settings.view']}
             >
               <SystemSettingsPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/identity/users"
+          element={
+            <ProtectedModule anyPermission={['identity.users.view']}>
+              <IdentityUsersDirectoryPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/identity/users/:userId"
+          element={
+            <ProtectedModule anyPermission={['identity.users.view']}>
+              <IdentityUserDetailPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/identity/deletion-requests"
+          element={
+            <ProtectedModule anyPermission={['identity.deletion.manage']}>
+              <AccountDeletionRequestsPage />
+            </ProtectedModule>
+          }
+        />
+        <Route
+          path="/identity/catalogs"
+          element={
+            <ProtectedModule
+              anyPermission={[
+                'identity.portals.manage',
+                'identity.catalogs.manage',
+                'identity.terms.manage',
+              ]}
+            >
+              <IdentityCatalogsPage />
             </ProtectedModule>
           }
         />

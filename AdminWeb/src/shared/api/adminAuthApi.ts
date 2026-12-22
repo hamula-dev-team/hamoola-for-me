@@ -7,8 +7,6 @@ export interface ServerAdminStaffProfile {
   email: string;
   fullNameAr: string;
   fullNameEn: string;
-  jobTitleAr: string;
-  jobTitleEn: string;
   departmentCode: DepartmentCode;
   employmentStatus: EmploymentStatus;
   isSystemProtected: boolean;
@@ -30,7 +28,7 @@ export function loginAdminStaffApi(
   password: string,
   language: string,
 ): Promise<AdminApiResult<ServerAdminLoginPayload>> {
-  return requestAdminApi<ServerAdminLoginPayload>('/api/v1/administration/auth/login', {
+  return requestAdminApi<ServerAdminLoginPayload>('/api/v1/staff/auth/login', {
     method: 'POST',
     language,
     body: { email, password },
@@ -41,9 +39,21 @@ export function fetchCurrentAdminStaffApi(
   token: string,
   language: string,
 ): Promise<AdminApiResult<ServerAdminStaffProfile>> {
-  return requestAdminApi<ServerAdminStaffProfile>('/api/v1/administration/auth/me', {
+  return requestAdminApi<ServerAdminStaffProfile>('/api/v1/staff/auth/me', {
     method: 'GET',
     language,
     token,
+  });
+}
+
+export function logoutAdminStaffApi(
+  language: string,
+  token?: string | null,
+): Promise<AdminApiResult<boolean>> {
+  return requestAdminApi<boolean>('/api/v1/staff/auth/logout', {
+    method: 'POST',
+    language,
+    token,
+    skipAuthRetry: true,
   });
 }

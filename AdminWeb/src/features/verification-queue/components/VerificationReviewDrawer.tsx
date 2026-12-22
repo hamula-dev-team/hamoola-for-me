@@ -1,29 +1,19 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  ExternalLink,
-  Lock,
-  Pencil,
-  X,
-  XCircle,
-} from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
-import type {
-  PermissionCode,
-  VerificationRequestItem,
-} from '../../../shared/admin/types.ts';
+import type { VerificationAttachment } from '../../../shared/admin/types.ts';
+import { resolveApiErrorMessage } from '../../../shared/api/errorMessages.ts';
+import { fetchAdminVerificationDocumentBlobUrlApi } from '../../../shared/api/verificationAdminApi.ts';
+import { useActiveWorkScope } from '../../../shared/auth/sessionManager.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
+  formatRemainingCountdown,
   type ApplicantCase,
   getModuleTabTitle,
 } from '../domain/applicantCases.ts';
 import {
   formatHumanValue,
-  formatStatusLabel,
   getVerificationStageSteps,
   getVerifiedFieldSpecs,
   type VerifiedFieldSpec,
@@ -34,52 +24,6 @@ import { DocumentViewerPane } from './DocumentViewerPane.tsx';
 interface VerificationReviewDrawerProps {
   applicantCase: ApplicantCase;
   onClose: () => void;
-}
-
-const QUICK_REJECT_REASONS_AR = [
-  'صورة غير واضحة',
-  'وثيقة منتهية الصلاحية',
-  'بيانات غير مطابقة',
-];
-
-const QUICK_REJECT_REASONS_EN = [
-  'Unclear document image',
-  'Expired document',
-  'Data mismatch with document',
-];
-
-function getRequiredApprovePerm(item: VerificationRequestItem): PermissionCode {
-  if (
-    item.requestType === 'DRIVER' ||
-    (item.requestType === 'PERSONAL_ID' && item.subRoleLabel === 'DRIVER')
-  ) {
-    return 'verification.drivers.approve';
-  }
-  if (item.requestType === 'VEHICLE') return 'verification.vehicles.approve';
-  if (
-    (item.requestType === 'COMPANY' &&
-      item.subRoleLabel === 'TRANSPORT_PARTNER') ||
-    (item.requestType === 'PERSONAL_ID' && item.subRoleLabel === 'PARTNER')
-  ) {
-    return 'verification.partners.approve';
-  }
-  return 'verification.shippers.approve';
-}
-
-function getModuleShortActionName(
-  item: VerificationRequestItem,
-  isAr: boolean,
-): string {
-  if (item.requestType === 'PERSONAL_ID') {
-    return isAr ? 'الهوية' : 'Identity';
-  }
-  if (item.requestType === 'DRIVER') {
-    return isAr ? 'الرخصة' : 'License';
-  }
-  if (item.requestType === 'COMPANY') {
-    return isAr ? 'المنشأة' : 'Company';
-  }
-  return isAr ? 'المركبة' : 'Vehicle';
 }
 
 function buildInitialCaseValues(
@@ -93,7 +37,8 @@ function buildInitialCaseValues(
       Object.assign(modVals, mod.verifiedProfile);
     } else {
       for (const f of specs) {
-        modVals[f.key] = mod.submittedDraft[f.key] ?? '';
+        modVals[f.key] =
+          mod.reviewDraftData?.[f.key] ?? mod.submittedDraft[f.key] ?? '';
       }
     }
     map[mod.id] = modVals;
@@ -105,25 +50,33 @@ function CaseStageContent({
   applicantCase,
   onClose,
 }: VerificationReviewDrawerProps) {
-  const { t, i18n } = useTranslation('admin');
+  const { t, i18n } = useTranslation(['admin', 'common']);
   const navigate = useNavigate();
   const {
+    accessToken,
+    currentStaff,
     hasPermission,
     approveRequest,
     rejectRequest,
+    pickRequest,
+    releaseVerificationRequestInBackground,
+    takeoverRequest,
+    refreshVerificationData,
+    pendingNotices,
     shippers,
     drivers,
     partners,
-    vehicles,
   } = useAdminStore();
+
+  useActiveWorkScope(true, 'verification-review-drawer');
   const isAr = !i18n.language.startsWith('en');
+  const canManageQueue = currentStaff.roles.includes('SUPER_ADMIN');
+
+  const canViewVerifiedProfiles =
+    hasPermission('profiles.view') || hasPermission('profiles.manage');
 
   const resolveApprovedProfileRoute = (): string | null => {
-    if (applicantCase.overallStatus !== 'APPROVED') return null;
-    if (applicantCase.primaryFilterType === 'VEHICLE') {
-      const veh = vehicles.find((v) => v.ownerUserId === applicantCase.userId);
-      return veh ? `/vehicles/${veh.id}` : '/vehicles';
-    }
+    if (!canViewVerifiedProfiles || applicantCase.overallStatus !== 'APPROVED') return null;
     if (applicantCase.primaryFilterType === 'DRIVER') {
       const drv = drivers.find((d) => d.userId === applicantCase.userId);
       return drv ? `/drivers/${drv.id}` : '/drivers';
@@ -145,15 +98,99 @@ function CaseStageContent({
   const [moduleIdx, setModuleIdx] = useState(
     initialModIdx >= 0 ? initialModIdx : 0,
   );
-  const [subStepIdx, setSubStepIdx] = useState(0);
   const [valuesByModule, setValuesByModule] = useState<
     Record<string, Record<string, string>>
   >(() => buildInitialCaseValues(applicantCase));
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showApproveConfirm, setShowApproveConfirm] = useState(false);
   const [showRejectBox, setShowRejectBox] = useState(false);
+  const expiredSyncRef = useRef<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectError, setRejectError] = useState<string | null>(null);
+
+  // Retain loaded attachments in memory strictly while this drawer tab remains open,
+  // even after Approve / Reject / Close clears DB attachments, and revoke on drawer close.
+  const [sessionSnapshotDocs, setSessionSnapshotDocs] = useState<
+    Record<string, VerificationAttachment[]>
+  >(() => {
+    const initial: Record<string, VerificationAttachment[]> = {};
+    for (const mod of applicantCase.modules) {
+      if (mod.documents.length > 0) {
+        initial[mod.id] = mod.documents;
+      }
+    }
+    return initial;
+  });
+  const [sessionBlobUrls, setSessionBlobUrls] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const preloadedKeysRef = useRef<Set<string>>(new Set());
+  const allocatedUrlsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    const urlsRef = allocatedUrlsRef;
+    return () => {
+      for (const url of urlsRef.current) {
+        URL.revokeObjectURL(url);
+      }
+      urlsRef.current = [];
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+
+    for (const mod of applicantCase.modules) {
+      if (mod.documents.length === 0) continue;
+      const cacheKey = `${mod.id}:${i18n.language}`;
+      if (preloadedKeysRef.current.has(cacheKey)) continue;
+      preloadedKeysRef.current.add(cacheKey);
+
+      const docsCopy = mod.documents;
+      void Promise.all(
+        docsCopy.map(async (doc) => {
+          const url = await fetchAdminVerificationDocumentBlobUrlApi(
+            accessToken,
+            mod.id,
+            doc.documentType,
+            i18n.language,
+          );
+          return [doc.documentType, url] as const;
+        }),
+      ).then((entries) => {
+        const urlsMap: Record<string, string> = {};
+        for (const [docType, url] of entries) {
+          if (url) {
+            if (!active) {
+              URL.revokeObjectURL(url);
+            } else {
+              allocatedUrlsRef.current.push(url);
+              urlsMap[docType] = url;
+            }
+          }
+        }
+        if (!active) return;
+
+        setSessionSnapshotDocs((prev) =>
+          prev[mod.id] ? prev : { ...prev, [mod.id]: docsCopy },
+        );
+        if (Object.keys(urlsMap).length > 0) {
+          setSessionBlobUrls((prev) => ({
+            ...prev,
+            [mod.id]: { ...(prev[mod.id] ?? {}), ...urlsMap },
+          }));
+        }
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, applicantCase.modules, i18n.language]);
 
   const safeModIdx = Math.min(
     moduleIdx,
@@ -161,8 +198,12 @@ function CaseStageContent({
   );
   const activeModule = applicantCase.modules[safeModIdx];
   const moduleSteps = getVerificationStageSteps(activeModule);
-  const safeSubIdx = Math.min(subStepIdx, Math.max(0, moduleSteps.length - 1));
-  const activeStep = moduleSteps[safeSubIdx];
+  const activeStep = moduleSteps[0];
+  const effectiveDocuments =
+    activeModule.documents.length > 0
+      ? activeModule.documents
+      : (sessionSnapshotDocs[activeModule.id] ?? []);
+  const showDocumentPane = effectiveDocuments.length > 0;
 
   const activeSpecs = getVerifiedFieldSpecs(activeModule);
   const activeSpecMap = new Map(activeSpecs.map((s) => [s.key, s]));
@@ -186,12 +227,119 @@ function CaseStageContent({
     personalIdModule !== undefined &&
     personalIdModule.status !== 'APPROVED';
 
-  const canApproveModule = hasPermission(getRequiredApprovePerm(activeModule));
-  const canRejectModule =
-    hasPermission('verification.requests.review') || canApproveModule;
+  const canApproveModule = hasPermission('verification.manage');
+  const canRejectModule = canApproveModule;
 
-  const isModuleReadOnly = activeModule.status !== 'SUBMITTED';
-  const shortModuleName = getModuleShortActionName(activeModule, isAr);
+  const isOwnedActiveReview =
+    activeModule.status === 'SUBMITTED' && activeModule.isAssignedToCaller;
+  const isModuleReadOnly = !isOwnedActiveReview;
+  const activeCountdown = formatRemainingCountdown(
+    activeModule.assignmentExpiresAt,
+    nowMs,
+  );
+  const shortModuleName = t(
+    `admin:queue.drawer.moduleNames.${activeModule.requestType}`,
+  );
+
+  useEffect(() => {
+    if (!activeModule.assignmentExpiresAt) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeModule.assignmentExpiresAt]);
+
+  useEffect(() => {
+    if (
+      activeModule.status === 'SUBMITTED' &&
+      activeModule.isAssignedToCaller &&
+      activeCountdown !== null &&
+      activeCountdown.remainingMs <= 0
+    ) {
+      const key = `${activeModule.id}:${activeModule.assignmentVersion ?? 0}`;
+      if (expiredSyncRef.current !== key) {
+        expiredSyncRef.current = key;
+        void refreshVerificationData();
+      }
+    }
+  }, [
+    activeCountdown,
+    activeModule.assignmentVersion,
+    activeModule.id,
+    activeModule.isAssignedToCaller,
+    activeModule.status,
+    refreshVerificationData,
+  ]);
+
+  useEffect(() => {
+    if (pendingNotices.some((n) => n.requestId === activeModule.id)) {
+      onClose();
+    }
+  }, [activeModule.id, onClose, pendingNotices]);
+
+  const handleVoluntaryClose = useCallback(() => {
+    if (activeModule.status === 'SUBMITTED' && activeModule.isAssignedToCaller) {
+      releaseVerificationRequestInBackground(activeModule.id, {
+        assignmentVersion: activeModule.assignmentVersion,
+        voluntaryClose: true,
+      });
+    }
+    onClose();
+  }, [
+    activeModule.assignmentVersion,
+    activeModule.id,
+    activeModule.isAssignedToCaller,
+    activeModule.status,
+    onClose,
+    releaseVerificationRequestInBackground,
+  ]);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showApproveConfirm) {
+          setShowApproveConfirm(false);
+          return;
+        }
+        handleVoluntaryClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [handleVoluntaryClose, showApproveConfirm]);
+
+  const handleReturnToQueue = () => {
+    if (activeModule.status === 'SUBMITTED') {
+      releaseVerificationRequestInBackground(activeModule.id, {
+        assignmentVersion: activeModule.assignmentVersion,
+      });
+    }
+    onClose();
+  };
+
+  const handlePickOrTakeoverInDrawer = async (isTakeover: boolean) => {
+    if (isSubmitting) return;
+    setFormError(null);
+    setIsSubmitting(true);
+    const res = isTakeover
+      ? await takeoverRequest(activeModule.id)
+      : await pickRequest(activeModule.id);
+    setIsSubmitting(false);
+    if (!res.ok || !res.item) {
+      setFormError(resolveApiErrorMessage(res, (k) => t(k)));
+      return;
+    }
+
+    const updatedItem = res.item;
+    setValuesByModule((prev) => {
+      const nextModVals: Record<string, string> = {};
+      for (const f of activeSpecs) {
+        nextModVals[f.key] =
+          updatedItem.reviewDraftData?.[f.key] ??
+          updatedItem.submittedDraft[f.key] ??
+          '';
+      }
+      return { ...prev, [updatedItem.id]: nextModVals };
+    });
+  };
 
   const editedCountInModule = activeSpecs.filter((f) => {
     if (f.locked) return false;
@@ -213,15 +361,14 @@ function CaseStageContent({
 
   const selectModule = (idx: number) => {
     setModuleIdx(idx);
-    setSubStepIdx(0);
     setFormError(null);
     setShowRejectBox(false);
     setRejectError(null);
   };
 
-  const handleApproveActiveModule = () => {
+  const handleRequestApproveConfirm = () => {
     setFormError(null);
-    if (activeModule.status !== 'SUBMITTED') return;
+    if (activeModule.status !== 'SUBMITTED' || isSubmitting) return;
 
     if (needsPersonalIdApproval) {
       setFormError(t('queue.personalIdGuardError'));
@@ -235,27 +382,27 @@ function CaseStageContent({
       isAr,
     );
     if (validationErr) {
-      // Jump directly to whichever sub-step contains the missing/invalid field
-      for (let i = 0; i < moduleSteps.length; i += 1) {
-        const missingInStep = moduleSteps[i].fieldKeys.some(
-          (k) => !(activeValues[k] ?? '').trim(),
-        );
-        if (missingInStep) {
-          setSubStepIdx(i);
-          break;
-        }
-      }
       setFormError(validationErr);
       return;
     }
 
-    const res = approveRequest(activeModule.id, activeValues);
+    setShowApproveConfirm(true);
+  };
+
+  const handleApproveActiveModule = async () => {
+    setShowApproveConfirm(false);
+    setFormError(null);
+    if (activeModule.status !== 'SUBMITTED' || isSubmitting) return;
+
+    setIsSubmitting(true);
+    const res = await approveRequest(
+      activeModule.id,
+      activeValues,
+      activeModule.assignmentVersion,
+    );
+    setIsSubmitting(false);
     if (!res.ok) {
-      setFormError(
-        res.error === 'personalIdRequiredFirst'
-          ? t('queue.personalIdGuardError')
-          : res.error ?? 'Error',
-      );
+      setFormError(resolveApiErrorMessage(res, (k) => t(k)));
       return;
     }
 
@@ -265,53 +412,75 @@ function CaseStageContent({
     );
     if (nextPendingIdx >= 0) {
       setModuleIdx(nextPendingIdx);
-      setSubStepIdx(0);
     }
   };
 
-  const handleConfirmRejectModule = (reasonOverride?: string) => {
+  const handleConfirmRejectModule = async (reasonOverride?: string) => {
+    if (isSubmitting) return;
     const clean = (reasonOverride ?? rejectReason).trim();
     if (!clean) {
       setRejectError(t('queue.rejectPlaceholder'));
       return;
     }
 
-    rejectRequest(activeModule.id, clean);
+    setIsSubmitting(true);
+    const res = await rejectRequest(
+      activeModule.id,
+      clean,
+      activeModule.assignmentVersion,
+    );
+    setIsSubmitting(false);
+    if (!res.ok) {
+      setRejectError(resolveApiErrorMessage(res, (k) => t(k)));
+      return;
+    }
+
     setShowRejectBox(false);
     setRejectReason('');
     setRejectError(null);
   };
 
-  const statusTone =
-    applicantCase.overallStatus === 'APPROVED'
-      ? 'bg-[#DCFCE7] text-[#15803D]'
-      : applicantCase.overallStatus === 'REJECTED'
-        ? 'bg-[#FEE2E2] text-[#B91C1C]'
-        : 'bg-[#FEF3C7] text-[#B45309]';
-
-  const quickReasons = isAr ? QUICK_REJECT_REASONS_AR : QUICK_REJECT_REASONS_EN;
+  const quickReasonsRaw = t('admin:queue.drawer.quickRejectReasons', {
+    returnObjects: true,
+  });
+  const quickReasons = Array.isArray(quickReasonsRaw)
+    ? quickReasonsRaw.map(String)
+    : [];
 
   return (
-    <div className="flex h-full max-h-[93vh] w-full max-w-[1280px] flex-col overflow-hidden rounded-[20px] border border-[#E2E8F0] bg-[#F4F6FA] shadow-2xl">
+    <div className="flex h-[100dvh] max-h-[calc(100dvh-12px)] w-full max-w-[1280px] flex-col overflow-hidden rounded-[14px] border border-[#E2E8F0] bg-[#F4F6FA] shadow-2xl sm:h-full sm:max-h-[93vh] sm:rounded-[20px]">
       {/* Header: Single User Name + Independent Module Tabs */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFFFFF] px-5 py-3.5 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-[16px] font-bold text-[#0F172A]">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
+          <h2 className="min-w-0 break-words text-[15px] font-bold text-[#0F172A] sm:text-[16px]">
             {applicantCase.displayName}
           </h2>
           <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
             {isAr ? applicantCase.roleSummaryAr : applicantCase.roleSummaryEn}
           </span>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${statusTone}`}
-          >
-            {formatStatusLabel(applicantCase.overallStatus, isAr)}
-          </span>
+          {activeCountdown && (
+            <span
+              dir="ltr"
+              className={[
+                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums',
+                activeCountdown.isWarning
+                  ? 'bg-[#FEF3C7] text-[#B45309]'
+                  : 'bg-[#F1F5F9] text-[#334155]',
+              ].join(' ')}
+            >
+              <AppIcon name="clock" size="xs" />
+              <span>
+                {t('queue.badges.remainingTime', {
+                  time: activeCountdown.formatted,
+                })}
+              </span>
+            </span>
+          )}
         </div>
 
         {/* Independent Module Tabs (Explicit decision per section) */}
         <nav
-          aria-label={isAr ? 'أقسام الملف' : 'Profile Sections'}
+          aria-label={t('admin:queue.drawer.sectionsAria')}
           className="flex flex-wrap items-center gap-2"
         >
           {applicantCase.modules.map((mod, mIdx) => {
@@ -336,8 +505,8 @@ function CaseStageContent({
                         : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]',
                 ].join(' ')}
               >
-                {isApprovedMod && <Check className="h-3.5 w-3.5" />}
-                {isRejectedMod && <X className="h-3.5 w-3.5" />}
+                {isApprovedMod && <AppIcon name="check" size="xs" />}
+                {isRejectedMod && <AppIcon name="x" size="xs" />}
                 <span>{getModuleTabTitle(mod, isAr)}</span>
                 {isNewUpdate && (
                   <span
@@ -348,36 +517,42 @@ function CaseStageContent({
                         : 'bg-[#EEF2FF] text-[#4338CA]',
                     ].join(' ')}
                   >
-                    {isAr ? 'تحديث' : 'Updated'}
+                    {t('admin:queue.drawer.updatedBadge')}
                   </span>
                 )}
               </button>
             );
           })}
         </nav>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] font-bold text-[#475569] transition-colors hover:bg-[#F8FAFC]"
-        >
-          <ArrowRight className="h-3.5 w-3.5" />
-          {isAr ? 'عودة للطلبات' : 'Back to Queue'}
-        </button>
       </header>
 
-      {/* Main Stage: 65% Document Stage + 35% Active Module Card */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-5 lg:grid-cols-12">
-        <div className="min-h-0 lg:col-span-8">
-          <DocumentViewerPane
-            key={`${activeModule.id}-${activeStep.id}`}
-            item={activeModule}
-            stepDocTypes={activeStep.docTypes}
-            isAr={isAr}
-          />
-        </div>
+      {/* Main Stage: 65% Document Stage + 35% Active Module Card (or centered data-only stage when attachments are hidden) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto p-2.5 sm:gap-4 sm:p-5 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:content-stretch lg:overflow-hidden">
+        {showDocumentPane && (
+          <div className="min-w-0 lg:col-span-8 lg:min-h-0 lg:h-full">
+            <DocumentViewerPane
+              key={`${activeModule.id}-${activeStep.id}`}
+              item={
+                activeModule.documents.length > 0
+                  ? activeModule
+                  : {
+                      ...activeModule,
+                      documents: effectiveDocuments,
+                    }
+              }
+              stepDocTypes={activeStep.docTypes}
+              preloadedUrls={sessionBlobUrls[activeModule.id]}
+            />
+          </div>
+        )}
 
-        <aside className="flex min-h-0 flex-col justify-between overflow-y-auto rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs lg:col-span-4">
+        <aside
+          className={
+            showDocumentPane
+              ? 'flex min-w-0 flex-col justify-between rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs sm:p-5 lg:col-span-4 lg:min-h-0 lg:overflow-y-auto'
+              : 'mx-auto flex min-w-0 w-full max-w-[820px] flex-col justify-between rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs sm:p-5 lg:col-span-12 lg:min-h-0 lg:overflow-y-auto'
+          }
+        >
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
               <div className="flex items-center gap-2">
@@ -387,45 +562,97 @@ function CaseStageContent({
                 {activeModule.status === 'SUBMITTED' &&
                   activeModule.attemptNumber > 1 && (
                     <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[10.5px] font-bold text-[#4338CA]">
-                      {isAr ? 'تحديث جديد' : 'New Update'}
+                      {t('admin:queue.drawer.newUpdateBadge')}
                     </span>
                   )}
               </div>
-
-              {moduleSteps.length > 1 && (
-                <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-bold text-[#475569]">
-                  {safeSubIdx + 1} / {moduleSteps.length}
-                </span>
-              )}
             </div>
 
             {activeModule.status === 'APPROVED' && (
               <div className="rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-[12px] font-semibold text-[#166534]">
-                {isAr
-                  ? `تم اعتماد ${shortModuleName} بتاريخ ${activeModule.reviewedAt ?? '—'}`
-                  : `Approved on ${activeModule.reviewedAt ?? '—'}`}
+                {t('admin:queue.drawer.approvedBanner', {
+                  module: shortModuleName,
+                  date: activeModule.reviewedAt ?? '—',
+                })}
               </div>
             )}
 
             {activeModule.status === 'REJECTED' && (
               <div className="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[12px] text-[#991B1B]">
                 <span className="font-bold">
-                  {isAr ? `تم رفض ${shortModuleName}: ` : 'Rejection reason: '}
+                  {t('admin:queue.drawer.rejectedPrefix', {
+                    module: shortModuleName,
+                  })}
                 </span>
                 {activeModule.rejectionReason}
               </div>
             )}
 
+            {activeModule.status === 'SUBMITTED' &&
+              !isOwnedActiveReview &&
+              activeModule.isAssignedToOther && (
+                <div className="space-y-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-[12px] text-[#334155]">
+                  <p className="font-semibold">
+                    {t('queue.banners.readOnlyTeamNotice', {
+                      reviewer: isAr
+                        ? activeModule.assignedStaffNameAr ||
+                          activeModule.assignedStaffEmployeeCode ||
+                          '—'
+                        : activeModule.assignedStaffNameEn ||
+                          activeModule.assignedStaffEmployeeCode ||
+                          '—',
+                    })}
+                  </p>
+                  {canManageQueue && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => void handleReturnToQueue()}
+                        className="cursor-pointer rounded-[8px] border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-1.5 text-[11.5px] font-bold text-[#4338CA] hover:bg-[#E0E7FF]"
+                      >
+                        {t('queue.actions.releaseLock')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => void handlePickOrTakeoverInDrawer(true)}
+                        className="cursor-pointer rounded-[8px] bg-[#4338CA] px-3 py-1.5 text-[11.5px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+                      >
+                        {t('queue.actions.takeoverReview')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+            {activeModule.status === 'SUBMITTED' &&
+              !isOwnedActiveReview &&
+              !activeModule.isAssignedToOther &&
+              (canManageQueue || canApproveModule) && (
+                <div className="space-y-2 rounded-[10px] border border-[#E0E7FF] bg-[#EEF2FF]/60 px-3.5 py-3 text-[12px] text-[#312E81]">
+                  <p className="font-semibold">
+                    {t('queue.banners.claimRequiredNotice')}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => void handlePickOrTakeoverInDrawer(canManageQueue)}
+                    className="cursor-pointer rounded-[8px] bg-[#4338CA] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+                  >
+                    {canManageQueue
+                      ? t('queue.actions.takeoverReview')
+                      : t('queue.actions.startReview')}
+                  </button>
+                </div>
+              )}
+
             {activeModule.status === 'SUBMITTED' && needsPersonalIdApproval && (
               <div className="space-y-2 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-[12px] text-[#92400E]">
                 <p className="font-semibold">
                   {personalIdModule?.status === 'REJECTED'
-                    ? isAr
-                      ? 'الهوية الشخصية مرفوضة — يمكنك معاينة هذا القسم أو رفضه أيضاً، ولا يُتاح الاعتماد إلا بعد اعتماد الهوية.'
-                      : 'Personal ID is rejected — you may inspect or also reject this section, while approval requires Personal ID first.'
-                    : isAr
-                      ? 'يجب اعتماد الهوية الشخصية أولاً قبل اعتماد هذا القسم.'
-                      : 'Personal ID must be approved first before approving this section.'}
+                    ? t('admin:queue.drawer.personalIdRejectedHint')
+                    : t('admin:queue.drawer.personalIdRequiredHint')}
                 </p>
                 {personalIdModuleIdx >= 0 && (
                   <button
@@ -433,23 +660,27 @@ function CaseStageContent({
                     onClick={() => selectModule(personalIdModuleIdx)}
                     className="cursor-pointer rounded-[8px] bg-[#D97706] px-2.5 py-1 text-[11.5px] font-bold text-[#FFFFFF] hover:bg-[#B45309]"
                   >
-                    {isAr
-                      ? 'الانتقال إلى قسم الهوية الشخصية'
-                      : 'Go to Personal ID'}
+                    {t('admin:queue.drawer.goToPersonalId')}
                   </button>
                 )}
               </div>
             )}
 
             {activeStep.visualCheckHintAr && (
-              <div className="rounded-[12px] border border-[#E0E7FF] bg-[#EEF2FF]/60 p-3.5 text-[12.5px] font-medium leading-relaxed text-[#312E81]">
+              <div className="rounded-[12px] border border-[#C7D2FE] bg-[#EEF2FF] p-3.5 text-[12.5px] font-medium leading-relaxed text-[#312E81]">
                 {isAr
                   ? activeStep.visualCheckHintAr
                   : activeStep.visualCheckHintEn}
               </div>
             )}
 
-            <div className="space-y-3.5">
+            <div
+              className={
+                showDocumentPane
+                  ? 'space-y-3.5'
+                  : 'grid grid-cols-1 gap-3.5 sm:grid-cols-2'
+              }
+            >
               {stepFields.map((field) => {
                 const submittedRaw = activeModule.submittedDraft[field.key] ?? '';
                 const currentValue = activeValues[field.key] ?? '';
@@ -471,7 +702,7 @@ function CaseStageContent({
                       </label>
                       {isEdited && (
                         <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10.5px] font-bold text-[#B45309]">
-                          {isAr ? 'مُعدّل' : 'Edited'}
+                          {t('admin:queue.drawer.editedFieldBadge')}
                         </span>
                       )}
                     </div>
@@ -520,7 +751,11 @@ function CaseStageContent({
                               : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] focus:border-[#4338CA] focus:bg-[#FFFFFF]',
                           ].join(' ')}
                         />
-                        <Pencil className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
+                        <AppIcon
+                          name="pencil"
+                          size="xs"
+                          className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#94A3B8]"
+                        />
                       </div>
                     )}
                   </div>
@@ -531,9 +766,7 @@ function CaseStageContent({
 
           {!isModuleReadOnly && stepFields.length > 0 && (
             <p className="mt-4 border-t border-[#F1F5F9] pt-3 text-[11.5px] leading-relaxed text-[#64748B]">
-              {isAr
-                ? 'انقر على أي حقل لتصحيح الأخطاء المطبعية فقط من واقع الوثيقة.'
-                : 'Click any field only to fix typos against the document.'}
+              {t('admin:queue.drawer.typoHint')}
             </p>
           )}
         </aside>
@@ -552,17 +785,16 @@ function CaseStageContent({
             <div className="space-y-2.5 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12.5px] font-bold text-[#991B1B]">
-                  {isAr
-                    ? `رفض قسم ${shortModuleName} — اختر السبب أو اكتبه:`
-                    : `Reject ${shortModuleName} — pick or write a reason:`}
+                  {t('admin:queue.drawer.rejectTitle', { module: shortModuleName })}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {quickReasons.map((qr) => (
                     <button
                       key={qr}
                       type="button"
-                      onClick={() => handleConfirmRejectModule(qr)}
-                      className="cursor-pointer rounded-full border border-[#FCA5A5] bg-[#FFFFFF] px-3 py-1 text-[11.5px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2]"
+                      disabled={isSubmitting}
+                      onClick={() => void handleConfirmRejectModule(qr)}
+                      className="cursor-pointer rounded-full border border-[#FCA5A5] bg-[#FFFFFF] px-3 py-1 text-[11.5px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2] disabled:opacity-50"
                     >
                       {qr}
                     </button>
@@ -575,12 +807,13 @@ function CaseStageContent({
                   id="reject-reason-input"
                   type="text"
                   value={rejectReason}
+                  onFocus={() => setRejectError(null)}
                   onChange={(e) => {
                     setRejectReason(e.target.value);
                     setRejectError(null);
                   }}
                   placeholder={t('queue.rejectPlaceholder')}
-                  className="min-w-[220px] flex-1 rounded-[10px] border border-[#FCA5A5] bg-[#FFFFFF] px-3 py-2 text-[13px] outline-none focus:border-[#DC2626]"
+                  className="w-full min-w-0 rounded-[10px] border border-[#FCA5A5] bg-[#FFFFFF] px-3 py-2 text-[13px] outline-none focus:border-[#DC2626] sm:w-auto sm:min-w-[220px] sm:flex-1"
                 />
                 <button
                   type="button"
@@ -594,14 +827,15 @@ function CaseStageContent({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleConfirmRejectModule()}
-                  className="cursor-pointer rounded-[9px] bg-[#DC2626] px-4 py-2 text-[12.5px] font-bold text-[#FFFFFF] hover:bg-[#B91C1C]"
+                  disabled={isSubmitting}
+                  onClick={() => void handleConfirmRejectModule()}
+                  className="cursor-pointer rounded-[9px] bg-[#DC2626] px-4 py-2 text-[12.5px] font-bold text-[#FFFFFF] hover:bg-[#B91C1C] disabled:opacity-50"
                 >
                   {t('queue.confirmReject')}
                 </button>
               </div>
               {rejectError && (
-                <p className="text-[12px] font-bold text-[#B91C1C]">
+                <p role="alert" className="text-[12px] font-bold text-[#B91C1C]">
                   {rejectError}
                 </p>
               )}
@@ -610,90 +844,61 @@ function CaseStageContent({
         </div>
       )}
 
-      {/* Footer: Scoped Sub-step Navigation + Explicit Decision on Active Module */}
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#FFFFFF] px-6 py-3.5">
-        <div className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-[#64748B]">
-          <span>
-            {getModuleTabTitle(activeModule, isAr)} —{' '}
-            {isAr ? activeStep.titleAr : activeStep.titleEn}
-          </span>
-          {moduleSteps.length > 1 && (
-            <div className="ms-2 inline-flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={safeSubIdx === 0}
-                onClick={() => {
-                  setFormError(null);
-                  setSubStepIdx((i) => Math.max(0, i - 1));
-                }}
-                className="cursor-pointer rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[12px] font-bold text-[#475569] hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {isAr ? 'السابق' : 'Prev'}
-              </button>
-              <button
-                type="button"
-                disabled={safeSubIdx >= moduleSteps.length - 1}
-                onClick={() => {
-                  setFormError(null);
-                  setSubStepIdx((i) =>
-                    Math.min(moduleSteps.length - 1, i + 1),
-                  );
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <span>{isAr ? 'الوثيقة التالية' : 'Next'}</span>
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-          {editedCountInModule > 0 && activeModule.status === 'SUBMITTED' && (
+      {/* Footer: Explicit Decision on Active Module */}
+      <footer className="flex shrink-0 flex-col gap-2 border-t border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2.5 sm:px-6 sm:py-3.5">
+        {editedCountInModule > 0 && activeModule.status === 'SUBMITTED' && (
+          <div className="flex items-center">
             <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11.5px] font-bold text-[#B45309]">
-              {isAr
-                ? `${editedCountInModule} حقول معدّلة`
-                : `${editedCountInModule} edited`}
+              {t('admin:queue.drawer.editedFieldsCount', {
+                count: editedCountInModule,
+              })}
             </span>
-          )}
-        </div>
+          </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          {activeModule.status === 'SUBMITTED' && !showRejectBox ? (
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:gap-3">
+          {isOwnedActiveReview && !showRejectBox ? (
             <>
+              <button
+                type="button"
+                onClick={handleVoluntaryClose}
+                className="cursor-pointer rounded-[10px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3]"
+              >
+                {t('queue.actions.closeDrawer')}
+              </button>
+
               {canRejectModule && (
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => setShowRejectBox(true)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#FCA5A5] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#FCA5A5] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] disabled:opacity-50"
                 >
-                  <XCircle className="h-4 w-4" />
-                  {isAr ? `رفض ${shortModuleName}` : `Reject ${shortModuleName}`}
+                  <AppIcon name="xCircle" size="sm" />
+                  <span>{t('queue.actions.reject')}</span>
                 </button>
               )}
 
               {canApproveModule ? (
                 <button
                   type="button"
-                  disabled={needsPersonalIdApproval}
-                  onClick={handleApproveActiveModule}
+                  disabled={needsPersonalIdApproval || isSubmitting}
+                  onClick={handleRequestApproveConfirm}
                   className={[
                     'inline-flex items-center gap-2 rounded-[10px] px-5 py-2 text-[13px] font-bold shadow-xs transition-colors',
-                    needsPersonalIdApproval
+                    needsPersonalIdApproval || isSubmitting
                       ? 'cursor-not-allowed bg-[#E2E8F0] text-[#64748B]'
                       : 'cursor-pointer bg-[#16A34A] text-[#FFFFFF] hover:bg-[#15803D]',
                   ].join(' ')}
                 >
-                  {needsPersonalIdApproval ? (
-                    <Lock className="h-4 w-4" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4" />
-                  )}
+                  <AppIcon
+                    name={needsPersonalIdApproval ? 'lock' : 'checkCircle'}
+                    size="sm"
+                  />
                   <span>
                     {needsPersonalIdApproval
-                      ? isAr
-                        ? 'اعتماد الهوية أولاً'
-                        : 'Approve ID First'
-                      : isAr
-                        ? `اعتماد ${shortModuleName}`
-                        : `Approve ${shortModuleName}`}
+                      ? t('admin:queue.drawer.approveIdFirst')
+                      : t('queue.actions.approve')}
                   </span>
                 </button>
               ) : (
@@ -702,31 +907,69 @@ function CaseStageContent({
                 </span>
               )}
             </>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
+          ) : !showRejectBox ? (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="cursor-pointer rounded-[10px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+              >
+                {t('queue.actions.closeDrawer')}
+              </button>
               {approvedProfileRoute && (
                 <button
                   type="button"
                   onClick={() => navigate(approvedProfileRoute)}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] bg-[#16A34A] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#15803D]"
                 >
-                  <ExternalLink className="h-4 w-4" />
-                  <span>
-                    {isAr ? 'فتح الملف المعتمد 360°' : 'Open 360° Profile'}
-                  </span>
+                  <AppIcon name="externalLink" size="sm" />
+                  <span>{t('admin:queue.drawer.openProfile360')}</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={onClose}
-                className="cursor-pointer rounded-[10px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
-              >
-                {isAr ? 'إغلاق' : 'Close'}
-              </button>
-            </div>
-          )}
+            </>
+          ) : null}
         </div>
       </footer>
+
+      {showApproveConfirm && (
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0F172A]/55 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="approve-confirm-title"
+        >
+          <div className="w-full max-w-md rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-2xl">
+            <h3
+              id="approve-confirm-title"
+              className="text-[17px] font-bold text-[#0F172A]"
+            >
+              {t('queue.confirmApprove.title')}
+            </h3>
+            <p className="mt-2 text-[13.5px] leading-relaxed font-medium text-[#475569]">
+              {t('queue.confirmApprove.message')}
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setShowApproveConfirm(false)}
+                className="min-h-[40px] cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
+              >
+                {t('queue.confirmApprove.cancelBtn')}
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => void handleApproveActiveModule()}
+                className="min-h-[40px] cursor-pointer rounded-[10px] bg-[#16A34A] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#15803D] disabled:opacity-50"
+              >
+                {t('queue.confirmApprove.confirmBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -735,19 +978,9 @@ export function VerificationReviewDrawer({
   applicantCase,
   onClose,
 }: VerificationReviewDrawerProps) {
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-2 backdrop-blur-[2px] sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-1.5 backdrop-blur-[2px] sm:p-5"
       role="dialog"
       aria-modal="true"
     >

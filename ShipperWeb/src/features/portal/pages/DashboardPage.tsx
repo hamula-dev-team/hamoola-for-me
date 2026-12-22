@@ -32,9 +32,19 @@ export function DashboardPage() {
     <ShipperShellLayout>
       <div className="space-y-6 text-start">
         <header className="space-y-1">
-          <h1 className="text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-            {t('screens.DashboardScreen.welcomeHeading', { name: fullName })}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              {t('screens.DashboardScreen.welcomeHeading', { name: fullName })}
+            </h1>
+            {user?.customerCode && (
+              <span
+                dir="ltr"
+                className="inline-flex items-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-0.5 text-[12px] font-bold text-[#0F4C81] tabular-nums dark:border-[#1E40AF] dark:bg-[#172554]/60 dark:text-[#93C5FD]"
+              >
+                {user.customerCode}
+              </span>
+            )}
+          </div>
           <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
             {t('screens.DashboardScreen.subtitle')}
           </p>
@@ -70,23 +80,39 @@ export function DashboardPage() {
               <span className="text-[13px] font-bold text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.DashboardScreen.cards.identityStatusTitle')}
               </span>
-              <AppIcon
-                name={
-                  user?.verificationStatus === 'VERIFIED'
-                    ? 'shieldCheck'
-                    : 'shieldAlert'
-                }
-                size="md"
-                className={
-                  user?.verificationStatus === 'VERIFIED'
-                    ? 'text-[#15803D] dark:text-[#4ADE80]'
-                    : 'text-[#F59E0B] dark:text-[#FBBF24]'
-                }
-              />
+              <span className="inline-flex items-center gap-1.5">
+                {user?.verificationStatus === 'UNDER_REVIEW' && (
+                  <span className="hamoola-pulse-dot h-2.5 w-2.5 rounded-full bg-[#0F4C81] dark:bg-[#60A5FA]" />
+                )}
+                <AppIcon
+                  name={
+                    user?.verificationStatus === 'VERIFIED'
+                      ? 'shieldCheck'
+                      : user?.verificationStatus === 'UNDER_REVIEW'
+                        ? 'clock'
+                        : 'shieldAlert'
+                  }
+                  size="md"
+                  className={
+                    user?.verificationStatus === 'VERIFIED'
+                      ? 'text-[#15803D] dark:text-[#4ADE80]'
+                      : user?.verificationStatus === 'UNDER_REVIEW'
+                        ? 'text-[#0F4C81] dark:text-[#60A5FA]'
+                        : user?.verificationStatus === 'REJECTED'
+                          ? 'text-[#DC2626] dark:text-[#F87171]'
+                          : 'text-[#F59E0B] dark:text-[#FBBF24]'
+                  }
+                />
+              </span>
             </div>
             <p className="mt-3 text-[20px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {verificationLabel}
             </p>
+            {user?.verificationStatus === 'REJECTED' && user.rejectionReason && (
+              <p className="mt-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1.5 text-[12px] font-semibold text-[#DC2626] dark:border-[#EF4444]/35 dark:bg-[#7F1D1D]/30 dark:text-[#FCA5A5]">
+                {user.rejectionReason}
+              </p>
+            )}
             <Link
               to={
                 user?.verificationStatus === 'UNVERIFIED' ||

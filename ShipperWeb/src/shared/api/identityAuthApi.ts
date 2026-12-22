@@ -57,12 +57,29 @@ export interface VerifyOtpPayload {
   role: string;
   setupToken: string;
   setupTokenExpiresAt: string;
+  passwordMinLength?: number;
+}
+
+export interface PublicAuthPolicyPayload {
+  otpLength: number;
+  otpExpiresInSeconds: number;
+  otpResendCooldownSeconds: number;
+  passwordMinLength: number;
+  maxFailedLoginAttempts: number;
+}
+
+export interface ForgotPasswordVerifyOtpPayload {
+  portalCode: string;
+  setupToken: string;
+  setupTokenExpiresAt: string;
+  passwordMinLength: number;
 }
 
 export interface ServerAuthenticatedShipperDto {
   userId: string;
   portalAccountId: string;
   portalCode: string;
+  customerCode?: string | null;
   accountType: 'SHIPPER_INDIVIDUAL' | 'SHIPPER_BUSINESS' | string;
   primaryRole: string;
   globalStatus: string;
@@ -85,6 +102,18 @@ export interface AuthSessionPayload {
   tokenType: string;
   expiresAt: string;
   user: ServerAuthenticatedShipperDto;
+}
+
+export function fetchPublicAuthPolicyApi(
+  language: string,
+): Promise<ShipperApiResult<PublicAuthPolicyPayload>> {
+  return requestShipperApi<PublicAuthPolicyPayload>(
+    '/api/v1/identity/auth/policy',
+    {
+      method: 'GET',
+      language,
+    },
+  );
 }
 
 export function fetchActiveShipperTermsApi(
@@ -199,5 +228,220 @@ export function fetchCurrentShipperApi(
     method: 'GET',
     language,
     token: accessToken,
+  });
+}
+
+export function logoutShipperApi(
+  language: string,
+  accessToken?: string | null,
+): Promise<ShipperApiResult<boolean>> {
+  return requestShipperApi<boolean>('/api/v1/identity/auth/logout', {
+    method: 'POST',
+    language,
+    token: accessToken,
+    skipAuthRetry: true,
+  });
+}
+
+export function startForgotPasswordApi(
+  countryCode: string,
+  phoneNumber: string,
+  language: string,
+): Promise<ShipperApiResult<ResendOtpPayload>> {
+  return requestShipperApi<ResendOtpPayload>(
+    '/api/v1/identity/auth/forgot-password/start',
+    {
+      method: 'POST',
+      language,
+      body: {
+        portalCode: SHIPPER_PORTAL_CODE,
+        countryCode,
+        phoneNumber,
+      },
+    },
+  );
+}
+
+export function resendForgotPasswordOtpApi(
+  countryCode: string,
+  phoneNumber: string,
+  language: string,
+): Promise<ShipperApiResult<ResendOtpPayload>> {
+  return requestShipperApi<ResendOtpPayload>(
+    '/api/v1/identity/auth/resend-otp',
+    {
+      method: 'POST',
+      language,
+      body: {
+        portalCode: SHIPPER_PORTAL_CODE,
+        countryCode,
+        phoneNumber,
+        purpose: 'PASSWORD_RESET',
+      },
+    },
+  );
+}
+
+export function verifyForgotPasswordOtpApi(
+  countryCode: string,
+  phoneNumber: string,
+  code: string,
+  language: string,
+): Promise<ShipperApiResult<ForgotPasswordVerifyOtpPayload>> {
+  return requestShipperApi<ForgotPasswordVerifyOtpPayload>(
+    '/api/v1/identity/auth/forgot-password/verify-otp',
+    {
+      method: 'POST',
+      language,
+      body: {
+        portalCode: SHIPPER_PORTAL_CODE,
+        countryCode,
+        phoneNumber,
+        code,
+      },
+    },
+  );
+}
+
+export interface UserSessionItemPayload {
+  tokenFamilyId: string;
+  clientPlatform: string;
+  deviceId: string | null;
+  clientIp: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  expiresAt: string;
+  isPrimaryDevice: boolean;
+  isCurrentSession: boolean;
+}
+
+export function resetForgotPasswordApi(
+  setupToken: string,
+  password: string,
+  confirmPassword: string,
+  language: string,
+): Promise<ShipperApiResult<boolean>> {
+  return requestShipperApi<boolean>(
+    '/api/v1/identity/auth/forgot-password/reset',
+    {
+      method: 'POST',
+      language,
+      body: {
+        setupToken,
+        password,
+        confirmPassword,
+      },
+    },
+  );
+}
+
+export function verifyDeviceOtpApi(
+  countryCode: string,
+  phoneNumber: string,
+  code: string,
+  language: string,
+): Promise<ShipperApiResult<AuthSessionPayload>> {
+  return requestShipperApi<AuthSessionPayload>(
+    '/api/v1/identity/auth/verify-device-otp',
+    {
+      method: 'POST',
+      language,
+      body: {
+        portalCode: SHIPPER_PORTAL_CODE,
+        countryCode,
+        phoneNumber,
+        code,
+      },
+    },
+  );
+}
+
+export function listMySessionsApi(
+  language: string,
+): Promise<ShipperApiResult<UserSessionItemPayload[]>> {
+  return requestShipperApi<UserSessionItemPayload[]>(
+    '/api/v1/identity/auth/sessions',
+    {
+      method: 'GET',
+      language,
+    },
+  );
+}
+
+export function revokeMySessionApi(
+  tokenFamilyId: string,
+  language: string,
+): Promise<ShipperApiResult<null>> {
+  return requestShipperApi<null>(
+    `/api/v1/identity/auth/sessions/${encodeURIComponent(tokenFamilyId)}`,
+    {
+      method: 'DELETE',
+      language,
+    },
+  );
+}
+
+export function revokeAllOtherSessionsApi(
+  language: string,
+): Promise<ShipperApiResult<null>> {
+  return requestShipperApi<null>('/api/v1/identity/auth/sessions', {
+    method: 'DELETE',
+    language,
+  });
+}
+
+export function setPrimaryDeviceApi(
+  currentPassword: string,
+  deviceId: string | null,
+  language: string,
+): Promise<ShipperApiResult<null>> {
+  return requestShipperApi<null>('/api/v1/identity/auth/primary-device', {
+    method: 'POST',
+    language,
+    body: {
+      currentPassword,
+      deviceId,
+    },
+  });
+}
+
+export function changePasswordApi(
+  currentPassword: string,
+  newPassword: string,
+  confirmNewPassword: string,
+  language: string,
+): Promise<ShipperApiResult<null>> {
+  return requestShipperApi<null>('/api/v1/identity/auth/change-password', {
+    method: 'POST',
+    language,
+    body: {
+      currentPassword,
+      newPassword,
+      confirmNewPassword,
+    },
+  });
+}
+
+export function requestAccountDeletionApi(
+  currentPassword: string,
+  reason: string | null,
+  language: string,
+): Promise<ShipperApiResult<null>> {
+  return requestShipperApi<null>('/api/v1/identity/account/deletion/request', {
+    method: 'POST',
+    language,
+    body: {
+      currentPassword,
+      reason,
+    },
+  });
+}
+
+export function cancelAccountDeletionApi(
+  language: string,
+): Promise<ShipperApiResult<null>> {
+  return requestShipperApi<null>('/api/v1/identity/account/deletion/cancel', {
+    method: 'POST',
+    language,
   });
 }

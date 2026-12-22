@@ -6,6 +6,7 @@ import {
   type UploadedDocMeta,
   useShipperSession,
 } from '../../../shared/session/shipperSession.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { useSequentialFormError } from '../../../shared/validation/useSequentialFormError.ts';
 import { todayIsoDate } from '../../../shared/validation/validators.ts';
 import { DocumentDropzone } from '../components/DocumentDropzone.tsx';
@@ -24,6 +25,7 @@ export function UpgradeBusinessPage() {
   const { t } = useTranslation(['verification', 'common']);
   const navigate = useNavigate();
   const { user, submitCompanyUpgrade } = useShipperSession();
+  useActiveWorkScope(Boolean(user), 'shipper-upgrade-business');
 
   const existing = user?.company;
   const canSubmitUpgrade = user?.verificationStatus === 'VERIFIED';

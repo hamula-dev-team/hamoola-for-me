@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   ForgotPasswordPage,
   LoginPage,
+  PendingDeletionPage,
   RegisterPage,
+  SecurityBlockPage,
 } from '../features/auth/index.ts';
 import {
+  AccountSecurityPage,
   DashboardPage,
   ProfileDocumentsPage,
   ShipmentsPage,
@@ -31,12 +34,38 @@ function SessionBootstrapScreen() {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isBootstrapping } = useShipperSession();
+  const location = useLocation();
+  const { user, isAuthenticated, isBootstrapping } = useShipperSession();
   if (isBootstrapping) {
     return <SessionBootstrapScreen />;
   }
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const returnTo = `${location.pathname}${location.search}`;
+    let hasExpiredNotice = false;
+    try {
+      hasExpiredNotice =
+        window.sessionStorage.getItem('hamoola_shipperweb_expired_notice') === '1';
+    } catch {
+      hasExpiredNotice = false;
+    }
+    if (returnTo && returnTo !== '/' && !returnTo.startsWith('/login')) {
+      const target = hasExpiredNotice
+        ? `/login?reason=session_expired&returnTo=${encodeURIComponent(returnTo)}`
+        : `/login?returnTo=${encodeURIComponent(returnTo)}`;
+      return <Navigate to={target} replace />;
+    }
+    return (
+      <Navigate
+        to={hasExpiredNotice ? '/login?reason=session_expired' : '/login'}
+        replace
+      />
+    );
+  }
+  if (user?.globalStatus === 'PENDING_DELETION' && location.pathname !== '/account/pending-deletion') {
+    return <Navigate to="/account/pending-deletion" replace />;
+  }
+  if (user?.globalStatus !== 'PENDING_DELETION' && location.pathname === '/account/pending-deletion') {
+    return <Navigate to="/dashboard" replace />;
   }
   return <>{children}</>;
 }
@@ -88,6 +117,31 @@ export function AppRouter() {
             <GuestOnly>
               <ForgotPasswordPage />
             </GuestOnly>
+          }
+        />
+        <Route
+          path="/security-block"
+          element={
+            <GuestOnly>
+              <SecurityBlockPage />
+            </GuestOnly>
+          }
+        />
+
+        <Route
+          path="/account/pending-deletion"
+          element={
+            <RequireAuth>
+              <PendingDeletionPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/profile/security"
+          element={
+            <RequireAuth>
+              <AccountSecurityPage />
+            </RequireAuth>
           }
         />
 

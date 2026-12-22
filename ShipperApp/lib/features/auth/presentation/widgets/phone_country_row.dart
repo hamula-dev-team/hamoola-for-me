@@ -35,7 +35,6 @@ class PhoneCountryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     final phoneField = TextField(
       key: phoneFieldKey,
@@ -45,7 +44,7 @@ class PhoneCountryRow extends StatelessWidget {
       keyboardType: TextInputType.phone,
       textInputAction: textInputAction,
       textDirection: TextDirection.ltr,
-      textAlign: isRtl ? TextAlign.right : TextAlign.left,
+      textAlign: TextAlign.start,
       style: Theme.of(context).textTheme.bodyLarge,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,

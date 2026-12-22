@@ -2,12 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import {
+  notifyTerminalAdminUnauthorized,
+  useActiveWorkScope,
+} from '../../../shared/auth/sessionManager.ts';
+import {
   type SystemSettingItemDto,
   fetchSystemSettingsApi,
   updateSystemSettingApi,
 } from '../../../shared/api/systemSettingsApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { AppIconName } from '../../../shared/components/icons/iconNames.ts';
+import { useToast } from '../../../shared/toast/toastContext.ts';
 import {
   AuditConfirmModal,
   type ModifiedSettingDiff,
@@ -20,40 +25,45 @@ import {
 } from '../domain/settingsValidation.ts';
 
 const PREFERRED_CATEGORY_ORDER = [
+  'IDENTITY_AUTH',
+  'STAFF_AUTH',
+  'VERIFICATION_QUEUE',
   'IDENTITY_OTP',
   'SMS_GATEWAY',
-  'IDENTITY_AUTH',
-  'ADMIN_AUTH',
 ];
 
 const CATEGORY_LABEL_KEYS: Record<string, string> = {
   IDENTITY_OTP: 'admin:systemSettings.categories.IDENTITY_OTP',
   SMS_GATEWAY: 'admin:systemSettings.categories.SMS_GATEWAY',
   IDENTITY_AUTH: 'admin:systemSettings.categories.IDENTITY_AUTH',
-  ADMIN_AUTH: 'admin:systemSettings.categories.ADMIN_AUTH',
+  STAFF_AUTH: 'admin:systemSettings.categories.STAFF_AUTH',
+  VERIFICATION_QUEUE: 'admin:systemSettings.categories.VERIFICATION_QUEUE',
 };
 
 const CATEGORY_ICONS: Record<string, AppIconName> = {
   IDENTITY_OTP: 'key',
   SMS_GATEWAY: 'messageSquare',
   IDENTITY_AUTH: 'shield',
-  ADMIN_AUTH: 'lock',
+  STAFF_AUTH: 'lock',
+  VERIFICATION_QUEUE: 'clipboardCheck',
 };
 
 export function SystemSettingsPage() {
   const { t, i18n } = useTranslation(['admin', 'common']);
-  const { accessToken, hasPermission, signOut } = useAdminStore();
-  const canManage = hasPermission('administration.settings.manage');
+  const { showToast } = useToast();
+  const { accessToken, hasPermission } = useAdminStore();
+  const canManage = hasPermission('settings.manage');
 
   const [settings, setSettings] = useState<SystemSettingItemDto[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [activeCategory, setActiveCategory] = useState<string>('IDENTITY_OTP');
+  const [activeCategory, setActiveCategory] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeError, setActiveError] = useState<SettingValidationError | null>(null);
-  const [saveSuccessCount, setSaveSuccessCount] = useState<number | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  useActiveWorkScope(isModalOpen, 'system-settings-modal');
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [modalServerError, setModalServerError] = useState<string | null>(null);
 
@@ -66,7 +76,7 @@ export function SystemSettingsPage() {
   const applyLoadedSettings = useCallback(
     (res: Awaited<ReturnType<typeof fetchSystemSettingsApi>>) => {
       if (res.status === 401) {
-        signOut();
+        notifyTerminalAdminUnauthorized();
         return;
       }
 
@@ -86,7 +96,7 @@ export function SystemSettingsPage() {
       }
       setIsLoading(false);
     },
-    [signOut, t],
+    [t],
   );
 
   const loadSettings = useCallback(async () => {
@@ -135,17 +145,12 @@ export function SystemSettingsPage() {
   }, [settings]);
 
   const currentCategoryCode = useMemo(() => {
+    if (activeCategory === 'ALL') return 'ALL';
     if (categories.some((c) => c.code === activeCategory)) {
       return activeCategory;
     }
-    return categories[0]?.code ?? 'IDENTITY_OTP';
+    return 'ALL';
   }, [categories, activeCategory]);
-
-  const activeItems = useMemo(
-    () =>
-      categories.find((c) => c.code === currentCategoryCode)?.items ?? [],
-    [categories, currentCategoryCode],
-  );
 
   const orderedSettings = useMemo(
     () => categories.flatMap((c) => c.items),
@@ -168,6 +173,33 @@ export function SystemSettingsPage() {
     [dirtyChanges],
   );
 
+  const visibleSections = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const targetCategories =
+      currentCategoryCode === 'ALL'
+        ? categories
+        : categories.filter((c) => c.code === currentCategoryCode);
+
+    return targetCategories
+      .map((cat) => {
+        const matchedItems = q
+          ? cat.items.filter(
+              (item) =>
+                item.nameAr.toLowerCase().includes(q) ||
+                item.nameEn.toLowerCase().includes(q) ||
+                (item.descriptionAr ?? '').toLowerCase().includes(q) ||
+                (item.descriptionEn ?? '').toLowerCase().includes(q) ||
+                item.key.toLowerCase().includes(q),
+            )
+          : cat.items;
+        return {
+          code: cat.code,
+          items: matchedItems,
+        };
+      })
+      .filter((cat) => cat.items.length > 0);
+  }, [categories, currentCategoryCode, searchQuery]);
+
   const templatePreviewContext = useMemo<TemplatePreviewContext>(() => {
     const codeLen = Number(drafts['identity.otp.code_length'] ?? 6);
     const expirySec = Number(drafts['identity.otp.expiry_seconds'] ?? 300);
@@ -180,7 +212,6 @@ export function SystemSettingsPage() {
   }, [drafts]);
 
   const handleFieldChange = useCallback((key: string, nextValue: string) => {
-    setSaveSuccessCount(null);
     setDrafts((prev) => ({ ...prev, [key]: nextValue }));
   }, []);
 
@@ -189,7 +220,6 @@ export function SystemSettingsPage() {
   }, []);
 
   const handleResetSingleToDefault = useCallback((item: SystemSettingItemDto) => {
-    setSaveSuccessCount(null);
     setDrafts((prev) => ({ ...prev, [item.key]: item.defaultValueText }));
   }, []);
 
@@ -200,7 +230,6 @@ export function SystemSettingsPage() {
     }
     setDrafts(reset);
     setActiveError(null);
-    setSaveSuccessCount(null);
   }, [settings]);
 
   const handleOpenReviewModal = useCallback(() => {
@@ -211,10 +240,15 @@ export function SystemSettingsPage() {
       drafts,
     );
     if (validationError) {
+      setSearchQuery('');
       const erroredSetting = orderedSettings.find(
         (s) => s.key === validationError.key,
       );
-      if (erroredSetting && erroredSetting.category !== currentCategoryCode) {
+      if (
+        erroredSetting &&
+        currentCategoryCode !== 'ALL' &&
+        erroredSetting.category !== currentCategoryCode
+      ) {
         setActiveCategory(erroredSetting.category);
       }
       setActiveError(validationError);
@@ -254,8 +288,7 @@ export function SystemSettingsPage() {
 
         if (res.status === 401) {
           setIsSaving(false);
-          setIsModalOpen(false);
-          signOut();
+          notifyTerminalAdminUnauthorized();
           return;
         }
 
@@ -282,21 +315,24 @@ export function SystemSettingsPage() {
 
       setIsSaving(false);
       setIsModalOpen(false);
-      setSaveSuccessCount(savedCount);
+      showToast(
+        t('admin:systemSettings.saveSuccessBanner', { count: savedCount }),
+        'success',
+      );
     },
-    [accessToken, dirtyChanges, i18n.language, loadSettings, signOut, t],
+    [accessToken, dirtyChanges, i18n.language, loadSettings, showToast, t],
   );
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-6 pb-8">
+    <div className="mx-auto max-w-[980px] space-y-5 pb-8">
       {/* Page Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-5">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
         <div>
           <p className="text-[12px] font-semibold text-[#64748B]">
             {t('admin:systemSettings.breadcrumb')}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[22px] font-bold leading-snug text-[#0F172A] sm:text-[26px]">
+            <h1 className="text-[22px] font-bold leading-snug text-[#0F172A] sm:text-[25px]">
               {t('admin:systemSettings.title')}
             </h1>
             <span
@@ -318,7 +354,7 @@ export function SystemSettingsPage() {
               </span>
             </span>
           </div>
-          <p className="mt-1 text-[13.5px] text-[#64748B]">
+          <p className="mt-1 text-[13px] text-[#64748B]">
             {t('admin:systemSettings.subtitle')}
           </p>
         </div>
@@ -327,56 +363,121 @@ export function SystemSettingsPage() {
           type="button"
           disabled={isLoading}
           onClick={() => void loadSettings()}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <AppIcon name="refreshCw" size="sm" />
           <span>{t('admin:systemSettings.actions.refresh')}</span>
         </button>
       </header>
 
-      {/* Post-save Confirmation Banner */}
-      {saveSuccessCount !== null && saveSuccessCount > 0 && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#BBF7D0] bg-[#DCFCE7] px-4 py-2.5 text-[13.5px] font-bold text-[#15803D]"
-        >
-          <div className="flex items-center gap-2">
-            <AppIcon name="checkCircle" size="md" />
-            <span>
-              {t('admin:systemSettings.saveSuccessBanner', {
-                count: saveSuccessCount,
-              })}
+      {/* Instant Search + Clean Horizontal Category Tabs */}
+      {!isLoading && !loadError && categories.length > 0 && (
+        <div className="space-y-3">
+          <div className="relative">
+            <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[#64748B]">
+              <AppIcon name="search" size="sm" />
             </span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('admin:systemSettings.searchPlaceholder')}
+              className="w-full rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 pe-10 ps-10 text-[13.5px] font-medium text-[#0F172A] outline-none transition-colors focus:border-[#4338CA]"
+            />
+            {searchQuery.trim().length > 0 && (
+              <button
+                type="button"
+                aria-label={t('admin:systemSettings.actions.dismiss')}
+                onClick={() => setSearchQuery('')}
+                className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+              >
+                <AppIcon name="x" size="xs" />
+              </button>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => setSaveSuccessCount(null)}
-            className="min-h-[44px] cursor-pointer rounded-[10px] px-3 py-1 text-[12px] font-bold hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+
+          <nav
+            aria-label={t('admin:systemSettings.categoriesNavLabel')}
+            className="flex flex-wrap items-center gap-2"
           >
-            {t('admin:systemSettings.actions.dismiss')}
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveCategory('ALL')}
+              className={[
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors',
+                currentCategoryCode === 'ALL'
+                  ? 'bg-[#4338CA] text-[#FFFFFF]'
+                  : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]',
+              ].join(' ')}
+            >
+              <span>{t('admin:systemSettings.allCategories')}</span>
+              <span
+                dir="ltr"
+                className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
+                  currentCategoryCode === 'ALL'
+                    ? 'bg-white/20 text-[#FFFFFF]'
+                    : 'bg-[#F1F5F9] text-[#475569]'
+                }`}
+              >
+                {orderedSettings.length}
+              </span>
+            </button>
+
+            {categories.map((cat) => {
+              const isActive = cat.code === currentCategoryCode;
+              const hasDirtyInCategory = cat.items.some((i) =>
+                dirtyKeySet.has(i.key),
+              );
+              const labelKey = CATEGORY_LABEL_KEYS[cat.code];
+              const title = labelKey ? t(labelKey) : cat.code;
+              const iconName = CATEGORY_ICONS[cat.code] ?? 'settings';
+
+              return (
+                <button
+                  key={cat.code}
+                  type="button"
+                  onClick={() => setActiveCategory(cat.code)}
+                  className={[
+                    'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors',
+                    isActive
+                      ? 'bg-[#4338CA] text-[#FFFFFF]'
+                      : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]',
+                  ].join(' ')}
+                >
+                  <AppIcon name={iconName} size="xs" />
+                  <span>{title}</span>
+                  {hasDirtyInCategory && (
+                    <span
+                      className={`h-2 w-2 rounded-full ${isActive ? 'bg-[#FFFFFF]' : 'bg-[#4338CA]'}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span
+                    dir="ltr"
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
+                      isActive
+                        ? 'bg-white/20 text-[#FFFFFF]'
+                        : 'bg-[#F1F5F9] text-[#475569]'
+                    }`}
+                  >
+                    {cat.items.length}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
       )}
 
-      {/* Loading Skeleton */}
+      {/* Content */}
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[254px_minmax(0,1fr)]">
-          <div className="space-y-2 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-            {[1, 2, 3, 4].map((idx) => (
-              <div
-                key={idx}
-                className="h-12 animate-pulse rounded-[12px] bg-[#F1F5F9]"
-              />
-            ))}
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {[1, 2, 3, 4].map((idx) => (
-              <div
-                key={idx}
-                className="h-40 animate-pulse rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF]"
-              />
-            ))}
-          </div>
+        <div className="space-y-4">
+          {[1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="h-32 animate-pulse rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF]"
+            />
+          ))}
         </div>
       ) : loadError ? (
         <div
@@ -390,7 +491,7 @@ export function SystemSettingsPage() {
           <button
             type="button"
             onClick={() => void loadSettings()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#DC2626] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#B91C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DC2626]"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#DC2626] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#B91C1C]"
           >
             <AppIcon name="refreshCw" size="sm" />
             <span>{t('admin:systemSettings.actions.retry')}</span>
@@ -398,11 +499,7 @@ export function SystemSettingsPage() {
         </div>
       ) : categories.length === 0 ? (
         <div className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
-          <AppIcon
-            name="settings"
-            size="xl"
-            className="mx-auto text-[#94A3B8]"
-          />
+          <AppIcon name="settings" size="xl" className="mx-auto text-[#94A3B8]" />
           <p className="mt-3 text-[15px] font-bold text-[#0F172A]">
             {t('admin:systemSettings.emptyTitle')}
           </p>
@@ -410,87 +507,67 @@ export function SystemSettingsPage() {
             {t('admin:systemSettings.emptySubtitle')}
           </p>
         </div>
+      ) : visibleSections.length === 0 ? (
+        <div className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
+          <AppIcon name="search" size="xl" className="mx-auto text-[#94A3B8]" />
+          <p className="mt-3 text-[15px] font-bold text-[#0F172A]">
+            {t('admin:systemSettings.noSearchResultsTitle')}
+          </p>
+          <p className="mt-1 text-[13px] text-[#64748B]">
+            {t('admin:systemSettings.noSearchResultsSubtitle')}
+          </p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[254px_minmax(0,1fr)]">
-          {/* Category Rail (~254px) */}
-          <nav
-            aria-label={t('admin:systemSettings.categoriesNavLabel')}
-            className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-2.5 lg:sticky lg:top-[84px]"
-          >
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:flex lg:flex-col">
-              {categories.map((cat) => {
-                const isActive = cat.code === currentCategoryCode;
-                const hasDirtyInCategory = cat.items.some((i) =>
-                  dirtyKeySet.has(i.key),
-                );
-                const labelKey = CATEGORY_LABEL_KEYS[cat.code];
-                const title = labelKey ? t(labelKey) : cat.code;
-                const iconName = CATEGORY_ICONS[cat.code] ?? 'settings';
+        <div className="space-y-5">
+          {visibleSections.map((section) => {
+            const labelKey = CATEGORY_LABEL_KEYS[section.code];
+            const sectionTitle = labelKey ? t(labelKey) : section.code;
+            const iconName = CATEGORY_ICONS[section.code] ?? 'settings';
 
-                return (
-                  <button
-                    key={cat.code}
-                    type="button"
-                    aria-current={isActive ? 'true' : undefined}
-                    onClick={() => setActiveCategory(cat.code)}
-                    className={[
-                      'flex min-h-[46px] shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
-                      isActive
-                        ? 'bg-[#EEF2FF] text-[#4338CA]'
-                        : 'text-[#0F172A] hover:bg-[#F8FAFC]',
-                    ].join(' ')}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
+            return (
+              <section
+                key={section.code}
+                className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] shadow-xs"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 sm:px-5">
+                  <div className="flex items-center gap-2 text-[#0F172A]">
+                    <span className="text-[#4338CA]">
                       <AppIcon name={iconName} size="sm" />
-                      <span className="truncate text-[13.5px] font-bold">
-                        {title}
-                      </span>
-                      {hasDirtyInCategory && (
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full bg-[#4338CA]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                    <span
-                      dir="ltr"
-                      className={[
-                        'rounded-full px-2 py-0.5 font-mono text-[11.5px] font-bold tabular-nums',
-                        isActive
-                          ? 'bg-[#4338CA] text-white'
-                          : 'bg-[#F1F5F9] text-[#475569]',
-                      ].join(' ')}
-                    >
-                      {cat.items.length}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
+                    <h2 className="text-[14.5px] font-bold">{sectionTitle}</h2>
+                  </div>
+                  <span
+                    dir="ltr"
+                    className="rounded-full bg-[#E2E8F0] px-2.5 py-0.5 font-mono text-[11.5px] font-bold tabular-nums text-[#475569]"
+                  >
+                    {section.items.length}
+                  </span>
+                </div>
 
-          {/* Responsive 2-Column Settings Grid */}
-          <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {activeItems.map((setting) => (
-              <SettingFieldCard
-                key={setting.key}
-                setting={setting}
-                draftValue={drafts[setting.key] ?? setting.valueText}
-                canManage={canManage}
-                isDirty={dirtyKeySet.has(setting.key)}
-                error={activeError}
-                templatePreviewContext={templatePreviewContext}
-                onChange={handleFieldChange}
-                onFocusField={handleFocusField}
-                onResetToDefault={handleResetSingleToDefault}
-                registerRef={registerCardRef}
-              />
-            ))}
-          </section>
+                <div className="divide-y divide-[#F1F5F9]">
+                  {section.items.map((setting) => (
+                    <SettingFieldCard
+                      key={setting.key}
+                      setting={setting}
+                      draftValue={drafts[setting.key] ?? setting.valueText}
+                      canManage={canManage}
+                      isDirty={dirtyKeySet.has(setting.key)}
+                      error={activeError}
+                      templatePreviewContext={templatePreviewContext}
+                      onChange={handleFieldChange}
+                      onFocusField={handleFocusField}
+                      onResetToDefault={handleResetSingleToDefault}
+                      registerRef={registerCardRef}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 
-      {/* Floating Sticky Save Bar scoped neatly inside workspace container */}
+      {/* Floating Sticky Save Bar */}
       {canManage && dirtyChanges.length > 0 && (
         <div className="sticky bottom-4 z-40">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#334155] bg-[#0F172A] px-4 py-3 text-white shadow-xl sm:px-5">
@@ -512,14 +589,14 @@ export function SystemSettingsPage() {
               <button
                 type="button"
                 onClick={handleDiscardAll}
-                className="min-h-[44px] cursor-pointer rounded-[10px] border border-[#475569] bg-transparent px-4 py-2 text-[13px] font-bold text-[#E2E8F0] transition-colors hover:bg-[#1E293B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="min-h-[42px] cursor-pointer rounded-[10px] border border-[#475569] bg-transparent px-4 py-2 text-[13px] font-bold text-[#E2E8F0] transition-colors hover:bg-[#1E293B]"
               >
                 {t('admin:systemSettings.actions.discardAll')}
               </button>
               <button
                 type="button"
                 onClick={handleOpenReviewModal}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#4338CA] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#3730A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#4338CA] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#3730A3]"
               >
                 <AppIcon name="save" size="sm" />
                 <span>{t('admin:systemSettings.actions.reviewAndSave')}</span>

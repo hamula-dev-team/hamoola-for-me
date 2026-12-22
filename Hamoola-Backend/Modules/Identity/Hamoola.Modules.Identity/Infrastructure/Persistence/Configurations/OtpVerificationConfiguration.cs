@@ -20,7 +20,7 @@ internal sealed class OtpVerificationConfiguration : IEntityTypeConfiguration<Ot
                 "(country_code = '+968' AND phone_number ~ '^[0-9]{8}$') OR " +
                 "(country_code IN ('+966', '+971') AND phone_number ~ '^[0-9]{9}$') OR " +
                 "(country_code NOT IN ('+967', '+968', '+966', '+971') AND phone_number ~ '^[0-9]{8,12}$')");
-            t.HasCheckConstraint("chk_otp_purpose", "purpose IN ('REGISTRATION', 'PASSWORD_RESET', 'PHONE_CHANGE')");
+            t.HasCheckConstraint("chk_otp_purpose", "purpose IN ('REGISTRATION', 'PASSWORD_RESET', 'PHONE_CHANGE', 'DEVICE_VERIFICATION')");
             t.HasCheckConstraint("chk_otp_verified_after_created", "verified_at IS NULL OR verified_at >= created_at");
             t.HasCheckConstraint("chk_otp_consumed_after_verified", "consumed_at IS NULL OR (verified_at IS NOT NULL AND consumed_at >= verified_at)");
         });

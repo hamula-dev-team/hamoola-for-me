@@ -6,6 +6,7 @@ namespace Hamoola.Modules.Identity.Application.Features.Auth;
 public sealed record AuthenticatedUserDto(
     Guid UserId,
     Guid PortalAccountId,
+    string CustomerCode,
     string PortalCode,
     string Role,
     string AccountType,
@@ -27,6 +28,7 @@ public sealed record AuthenticatedUserDto(
         => new(
             user.Id,
             account.Id,
+            user.CustomerCode,
             account.PortalCode,
             IdentityEnumCodec.ToDatabaseValue(user.PrimaryRole),
             IdentityEnumCodec.ToDatabaseValue(account.AccountType),
@@ -49,4 +51,6 @@ public sealed record AuthSessionResponse(
     string AccessToken,
     string TokenType,
     DateTimeOffset ExpiresAt,
-    AuthenticatedUserDto User);
+    AuthenticatedUserDto User,
+    string? RefreshToken = null,
+    DateTimeOffset? RefreshExpiresAt = null);

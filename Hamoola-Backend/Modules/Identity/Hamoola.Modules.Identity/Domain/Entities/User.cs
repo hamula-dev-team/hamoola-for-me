@@ -10,6 +10,7 @@ public sealed class User
     private User() { }
 
     public Guid Id { get; private set; }
+    public string CustomerCode { get; private set; } = string.Empty;
     public string CountryCode { get; private set; } = "+967";
     public string PhoneNumber { get; private set; } = string.Empty;
     public string? PasswordHash { get; private set; }
@@ -28,6 +29,9 @@ public sealed class User
     public short FailedLoginAttempts { get; private set; }
     public DateTimeOffset? LockedUntil { get; private set; }
     public DateTimeOffset? LastLoginAt { get; private set; }
+    public DateTimeOffset? OtpRateLimitResetAt { get; private set; }
+    public string? PrimaryDeviceId { get; private set; }
+    public uint RowVersion { get; private set; }
 
     public bool HasPassword => !string.IsNullOrWhiteSpace(PasswordHash);
     public string FullName => $"{FirstName} {SecondName} {ThirdName} {LastName}";
@@ -79,6 +83,88 @@ public sealed class User
     public void MarkPhoneVerified(DateTimeOffset now)
     {
         IsPhoneVerified = true;
+    }
+
+    public void AssignPrimaryDeviceIfUnset(string? deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(PrimaryDeviceId) && !string.IsNullOrWhiteSpace(deviceId))
+        {
+            PrimaryDeviceId = deviceId.Trim();
+        }
+    }
+
+    public void AssignPrimaryDevice(string deviceId)
+    {
+        PrimaryDeviceId = deviceId.Trim();
+    }
+
+    public void MarkPendingDeletion()
+    {
+        GlobalStatus = UserGlobalStatus.PendingDeletion;
+    }
+
+    public void CancelPendingDeletion()
+    {
+        GlobalStatus = UserGlobalStatus.Active;
+    }
+
+    public void LockAdmin(DateTimeOffset? lockedUntil)
+    {
+        GlobalStatus = UserGlobalStatus.Locked;
+        LockedUntil = lockedUntil;
+    }
+
+    public void UnlockAdmin()
+    {
+        GlobalStatus = UserGlobalStatus.Active;
+        LockedUntil = null;
+        FailedLoginAttempts = 0;
+    }
+
+    public void ResetLoginLockout()
+    {
+        LockedUntil = null;
+        FailedLoginAttempts = 0;
+    }
+
+    public void BanAdmin()
+    {
+        GlobalStatus = UserGlobalStatus.Banned;
+    }
+
+    public void UnbanAdmin()
+    {
+        GlobalStatus = UserGlobalStatus.Active;
+        LockedUntil = null;
+        FailedLoginAttempts = 0;
+    }
+
+    public void ChangePhoneAdmin(string countryCode, string phoneNumber)
+    {
+        CountryCode = countryCode.Trim();
+        PhoneNumber = phoneNumber.Trim();
+    }
+
+    public void SetPreferredLanguage(string language)
+    {
+        PreferredLanguage = NormalizeLanguage(language);
+    }
+
+    public void AnonymizeDeleted()
+    {
+        GlobalStatus = UserGlobalStatus.Deleted;
+        PasswordHash = null;
+        Email = null;
+        EmailVerifiedAt = null;
+        PrimaryDeviceId = null;
+        LockedUntil = null;
+        FailedLoginAttempts = 0;
+        FirstName = "DELETED";
+        SecondName = "DELETED";
+        ThirdName = "DELETED";
+        LastName = "DELETED";
+        CountryCode = "+000";
+        PhoneNumber = Id.ToString("N")[..12];
     }
 
     public bool CanAccessPortal(string portalCode)

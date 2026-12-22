@@ -50,4 +50,7 @@ If the active branch is `main`:
 | `.agent/rules/07-dependency-and-installation-gate.md` | `always_on` | Mandatory version compatibility check & installation approval gate |
 | `.agent/rules/08-icons-and-responsive-ui.md` | `always_on` | Local custom vector icons & platform-adaptive responsive UI standard |
 | `.agent/rules/09-sequential-validation-and-feedback.md` | `always_on` | Sequential single-error validation & focus-dismissal UX standard |
-| `.agent/rules/10-postgres-efcore-governance.md` | `always_on` | Hybrid PostgreSQL 18 + EF Core governance across all modules |
+| `.agent/rules/10-hybrid-postgresql-efcore-governance.md` | `always_on` | Hybrid PostgreSQL 18 + EF Core 10 governance across all modules |
+| `.agent/rules/11-ui-design-standards.md` | `glob` (`AdminWeb/**, MainWeb/**, PartnerWeb/**, ShipperWeb/**, DriverApp/**, ShipperApp/**`) | Unified UI/UX design precedence, surface discipline & role isolation |
+| `.agent/rules/12-toast-notifications.md` | `always_on` | Direction-aware floating toast notifications & dual-theme feedback |
+| `.agent/rules/13-session-connectivity-and-nonblocking-ui.md` | `always_on` | Centralized session/refresh governance, connectivity handling & non-blocking UI exits |

@@ -39,6 +39,8 @@ class AppVectorIconPainter extends CustomPainter {
         _paintBell(canvas, size);
       case AppIconName.shieldAlert:
         _paintShieldAlert(canvas, size);
+      case AppIconName.wifiOff:
+        _paintWifiOff(canvas, size);
       case AppIconName.packageSearch:
         _paintPackageSearch(canvas, size);
       case AppIconName.truckNav:
@@ -954,6 +956,45 @@ class AppVectorIconPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.8,
     );
+  }
+
+  void _paintWifiOff(Canvas canvas, Size size) {
+    final sx = size.width / 24.0;
+    final sy = size.height / 24.0;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Outer & middle disconnected signal arcs + slash
+    canvas.drawArc(
+      const Rect.fromLTWH(2.5, 5.0, 19.0, 14.0),
+      -2.45,
+      1.75,
+      false,
+      stroke,
+    );
+    canvas.drawArc(
+      const Rect.fromLTWH(6.0, 9.2, 12.0, 9.5),
+      -2.4,
+      1.65,
+      false,
+      stroke,
+    );
+    canvas.drawCircle(
+      const Offset(12.0, 18.4),
+      1.25,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawLine(const Offset(3.2, 3.2), const Offset(20.8, 20.8), stroke);
+    canvas.restore();
   }
 
   @override

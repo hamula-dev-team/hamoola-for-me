@@ -1,10 +1,11 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Hamoola.BuildingBlocks.Contracts;
-using Hamoola.BuildingBlocks.Localization;
+using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Resources;
 using Hamoola.BuildingBlocks.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -34,8 +35,8 @@ internal static class JwtAuthenticationExtensions
                     IssuerSigningKey = key,
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.FromSeconds(15),
-                    NameClaimType = JwtRegisteredClaimNames.Sub,
-                    RoleClaimType = "role"
+                    NameClaimType = HamoolaAuthConstants.SubjectClaim,
+                    RoleClaimType = HamoolaAuthConstants.RoleClaim
                 };
 
                 jwtBearerOptions.Events = new JwtBearerEvents
@@ -64,18 +65,14 @@ internal static class JwtAuthenticationExtensions
                         context.HandleResponse();
                         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
 
-                        var path = context.Request.Path.Value ?? string.Empty;
-                        var code = path.StartsWith("/api/v1/administration", StringComparison.OrdinalIgnoreCase)
-                            ? "Administration.Auth.Me.Unauthorized"
-                            : path.StartsWith("/api/v1/identity", StringComparison.OrdinalIgnoreCase)
-                                ? "Identity.Auth.Me.Unauthorized"
-                                : "Common.Unauthorized";
-
-                        var catalog = context.HttpContext.RequestServices.GetService<ILocalizationCatalog>();
-                        var message = catalog?.Resolve(code, fallbackCode: "Common.Unauthorized") ?? code;
+                        var localizer = context.HttpContext.RequestServices.GetService<IStringLocalizer<SharedResource>>();
+                        const string code = "Common.Auth.Unauthorized";
+                        var localized = localizer?[code];
+                        var message = localized is { ResourceNotFound: false } ? localized.Value : code;
+                        var traceId = EndpointResultMapper.ResolveTraceId(context.HttpContext);
 
                         await context.Response.WriteAsJsonAsync(
-                            ApiResponse.Fail(code, message),
+                            ApiResponse.Fail(code, message, traceId: traceId),
                             cancellationToken: context.HttpContext.RequestAborted);
                     },
                     OnForbidden = async context =>
@@ -86,12 +83,14 @@ internal static class JwtAuthenticationExtensions
                         }
 
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        var catalog = context.HttpContext.RequestServices.GetService<ILocalizationCatalog>();
-                        const string code = "Common.Forbidden";
-                        var message = catalog?.Resolve(code) ?? code;
+                        var localizer = context.HttpContext.RequestServices.GetService<IStringLocalizer<SharedResource>>();
+                        const string code = "Common.Auth.Forbidden";
+                        var localized = localizer?[code];
+                        var message = localized is { ResourceNotFound: false } ? localized.Value : code;
+                        var traceId = EndpointResultMapper.ResolveTraceId(context.HttpContext);
 
                         await context.Response.WriteAsJsonAsync(
-                            ApiResponse.Fail(code, message),
+                            ApiResponse.Fail(code, message, traceId: traceId),
                             cancellationToken: context.HttpContext.RequestAborted);
                     }
                 };

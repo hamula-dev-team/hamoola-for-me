@@ -3,8 +3,6 @@ import type { EmploymentStatus } from '../../../shared/admin/types.ts';
 export type StaffFormField =
   | 'fullNameAr'
   | 'fullNameEn'
-  | 'jobTitleAr'
-  | 'jobTitleEn'
   | 'email'
   | 'departmentCode'
   | 'initialPassword'
@@ -25,8 +23,6 @@ export const ADMIN_STAFF_PASSWORD_MIN_LENGTH = 10;
 export function validateCreateStaffSequential(input: {
   fullNameAr: string;
   fullNameEn: string;
-  jobTitleAr: string;
-  jobTitleEn: string;
   email: string;
   departmentCode: string;
   initialPassword: string;
@@ -37,12 +33,6 @@ export function validateCreateStaffSequential(input: {
   }
   if (!input.fullNameEn.trim()) {
     return { field: 'fullNameEn', messageKey: 'admin:staff.validation.fullNameEnRequired' };
-  }
-  if (!input.jobTitleAr.trim()) {
-    return { field: 'jobTitleAr', messageKey: 'admin:staff.validation.jobTitleArRequired' };
-  }
-  if (!input.jobTitleEn.trim()) {
-    return { field: 'jobTitleEn', messageKey: 'admin:staff.validation.jobTitleEnRequired' };
   }
   const email = input.email.trim();
   if (!email) {
@@ -69,13 +59,9 @@ export function validateCreateStaffSequential(input: {
 
 export function validateUpdateAccessSequential(input: {
   departmentCode: string;
-  auditReason: string;
 }): StaffValidationError | null {
   if (!input.departmentCode.trim()) {
     return { field: 'departmentCode', messageKey: 'admin:staff.validation.departmentRequired' };
-  }
-  if (input.auditReason.trim().length < 3) {
-    return { field: 'auditReason', messageKey: 'admin:staff.validation.auditReasonRequired' };
   }
   return null;
 }

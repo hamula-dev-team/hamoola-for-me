@@ -53,4 +53,12 @@ class CountryCodeOption {
       maxLength: 8,
     ),
   ];
+
+  static CountryCodeOption fromDialCode(String dialCode) {
+    final trimmed = dialCode.trim();
+    return supported.firstWhere(
+      (c) => c.dialCode == trimmed,
+      orElse: () => yemen,
+    );
+  }
 }

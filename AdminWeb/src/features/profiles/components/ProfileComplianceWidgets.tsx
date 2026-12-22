@@ -1,17 +1,4 @@
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  Ban,
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-  PauseCircle,
-  PlayCircle,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
@@ -20,6 +7,14 @@ import type {
   ProfileEntityKind,
   VerificationAttachment,
 } from '../../../shared/admin/types.ts';
+import { resolveApiErrorMessage } from '../../../shared/api/errorMessages.ts';
+import {
+  fetchAdminApprovedDocumentBlobUrlApi,
+  fetchAdminVerificationDocumentBlobUrlApi,
+} from '../../../shared/api/verificationAdminApi.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
+import { useToast } from '../../../shared/toast/toastContext.ts';
 import {
   type ExpiryFilter,
   type ExpiryHealth,
@@ -54,15 +49,15 @@ export function ExpiryDateCell({
 }) {
   const meta = getExpiryMeta(date, isAr);
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex flex-col items-start gap-1 text-start">
       <span
         dir="ltr"
-        className="text-[12.5px] font-semibold text-[#0F172A] tabular-nums"
+        className="inline-block text-[12.5px] font-semibold text-[#0F172A] tabular-nums"
       >
         {date || '—'}
       </span>
       <span
-        className={`inline-block rounded-[6px] px-2 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
+        className={`inline-block whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
       >
         {meta.label}
       </span>
@@ -130,7 +125,7 @@ export function ExpiryRadarBar({
       className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 shadow-xs"
     >
       <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#0F172A]">
-        <ShieldCheck className="h-4 w-4 text-[#4338CA]" />
+        <AppIcon name="shield" size="sm" className="text-[#4338CA]" />
         <span>{t('profiles.radar.title')}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -157,10 +152,9 @@ export function ExpiryRadarBar({
 
 export function OpenUpdateRequestBanner({
   userId,
-  isAr,
 }: {
   userId: string;
-  isAr: boolean;
+  isAr?: boolean;
 }) {
   const { t } = useTranslation('admin');
   const { requests } = useAdminStore();
@@ -182,7 +176,7 @@ export function OpenUpdateRequestBanner({
       }`}
     >
       <div className="flex items-center gap-2 text-[13px] font-bold">
-        <AlertTriangle className="h-4 w-4 shrink-0" />
+        <AppIcon name="shieldWarning" size="sm" className="shrink-0" />
         <span>
           {isRejected
             ? t('profiles.openRequestBannerRejected')
@@ -193,8 +187,8 @@ export function OpenUpdateRequestBanner({
         to={`/verification-queue/${openReq.userId}`}
         className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#4338CA] shadow-xs ring-1 ring-[#E2E8F0] hover:bg-[#EEF2FF]"
       >
-        <ExternalLink className="h-3.5 w-3.5" />
-        <span>{isAr ? 'فتح في مركز التوثيق' : 'Open in Verification Center'}</span>
+        <AppIcon name="externalLink" size="xs" />
+        <span>{t('profiles.widgets.openInVerificationCenter')}</span>
       </Link>
     </div>
   );
@@ -213,31 +207,48 @@ export function OperationalStatusModal({
   targetStatus: OperationalStatus;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation('admin');
+  const { t, i18n } = useTranslation(['admin', 'common']);
+  const { showToast } = useToast();
   const { previewStatusCascade, updateProfileStatus } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
 
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEscapeKey(!isSubmitting, onClose);
 
   const cascade = previewStatusCascade(kind, profileId, targetStatus);
   const needsReason = targetStatus !== 'ACTIVE';
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
     if (needsReason && !reason.trim()) {
-      setError(t('entities.statusReasonPlaceholder'));
+      setError(t('admin:entities.statusReasonPlaceholder'));
       return;
     }
-    updateProfileStatus(kind, profileId, targetStatus, reason);
-    onClose();
+
+    setError(null);
+    setIsSubmitting(true);
+    const res = await updateProfileStatus(kind, profileId, targetStatus, reason);
+    setIsSubmitting(false);
+
+    if (res.ok) {
+      onClose();
+      return;
+    }
+
+    const msg = resolveApiErrorMessage(res, (k) => t(k));
+    setError(msg);
+    showToast(msg, 'error');
   };
 
   const titleText =
     targetStatus === 'SUSPENDED'
-      ? t('profiles.statusModal.suspendTitle')
+      ? t('admin:profiles.statusModal.suspendTitle')
       : targetStatus === 'REVOKED'
-        ? t('profiles.statusModal.revokeTitle')
-        : t('profiles.statusModal.activateTitle');
+        ? t('admin:profiles.statusModal.revokeTitle')
+        : t('admin:profiles.statusModal.activateTitle');
 
   return (
     <div
@@ -258,19 +269,20 @@ export function OperationalStatusModal({
           </div>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="cursor-pointer rounded-[8px] p-1 text-[#64748B] hover:bg-[#F1F5F9]"
-            aria-label="Close"
+            className="cursor-pointer rounded-[8px] p-1 text-[#64748B] hover:bg-[#F1F5F9] disabled:opacity-40"
+            aria-label={t('admin:profiles.widgets.closeModal')}
           >
-            <X className="h-4 w-4" />
+            <AppIcon name="x" size="sm" />
           </button>
         </div>
 
-        {/* Cascade Impact Preview Banner matching hamoola triggers */}
+        {/* Cascade Impact Preview Banner matching backend rules */}
         <div className="mt-4 rounded-[12px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[12.5px] leading-relaxed text-[#92400E]">
           <div className="mb-1.5 flex items-center gap-1.5 font-bold">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" />
-            <span>{t('profiles.statusModal.cascadePreviewTitle')}</span>
+            <AppIcon name="shieldWarning" size="sm" className="shrink-0 text-[#D97706]" />
+            <span>{t('admin:profiles.statusModal.cascadePreviewTitle')}</span>
           </div>
           <p>{isAr ? cascade.summaryAr : cascade.summaryEn}</p>
         </div>
@@ -281,37 +293,43 @@ export function OperationalStatusModal({
               htmlFor="status-cascade-reason"
               className="mb-1.5 block text-[12.5px] font-bold text-[#0F172A]"
             >
-              {t('profiles.statusModal.reasonLabel')}
+              {t('admin:profiles.statusModal.reasonLabel')}
             </label>
             <textarea
               id="status-cascade-reason"
               rows={3}
               value={reason}
+              onFocus={() => setError(null)}
               onChange={(e) => {
                 setReason(e.target.value);
                 setError(null);
               }}
-              placeholder={t('entities.statusReasonPlaceholder')}
+              placeholder={t('admin:entities.statusReasonPlaceholder')}
               className="w-full rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#0F172A] outline-none focus:border-[#4338CA]"
             />
-            {error && (
-              <p className="mt-1 text-[12px] font-bold text-[#DC2626]">{error}</p>
-            )}
           </div>
+        )}
+
+        {error && (
+          <p role="alert" className="mt-2.5 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12px] font-bold text-[#DC2626]">
+            {error}
+          </p>
         )}
 
         <div className="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="cursor-pointer rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
+            className="cursor-pointer rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-50"
           >
-            {t('queue.cancel')}
+            {t('admin:queue.cancel')}
           </button>
           <button
             type="button"
-            onClick={handleSubmit}
-            className={`cursor-pointer rounded-[10px] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] ${
+            disabled={isSubmitting}
+            onClick={() => void handleSubmit()}
+            className={`cursor-pointer rounded-[10px] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] disabled:opacity-50 ${
               targetStatus === 'ACTIVE'
                 ? 'bg-[#16A34A] hover:bg-[#15803D]'
                 : targetStatus === 'SUSPENDED'
@@ -319,7 +337,7 @@ export function OperationalStatusModal({
                   : 'bg-[#DC2626] hover:bg-[#B91C1C]'
             }`}
           >
-            {t('profiles.statusModal.confirmAction')}
+            {t('admin:profiles.statusModal.confirmAction')}
           </button>
         </div>
       </div>
@@ -357,7 +375,7 @@ export function ProfileHeaderShell({
   const { t, i18n } = useTranslation('admin');
   const { hasPermission } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
-  const canManageStatus = hasPermission('verification.entities.status_manage');
+  const canManageStatus = hasPermission('profiles.manage');
 
   const [pendingTargetStatus, setPendingTargetStatus] =
     useState<OperationalStatus | null>(null);
@@ -369,11 +387,7 @@ export function ProfileHeaderShell({
           to={backTo}
           className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12.5px] font-bold text-[#475569] hover:bg-[#EEF2FF] hover:text-[#4338CA]"
         >
-          {isAr ? (
-            <ArrowRight className="h-3.5 w-3.5" />
-          ) : (
-            <ArrowLeft className="h-3.5 w-3.5" />
-          )}
+          <AppIcon name="arrowLeft" size="xs" flipInRtl />
           <span>{backLabel}</span>
         </Link>
 
@@ -409,7 +423,7 @@ export function ProfileHeaderShell({
           )}
           {statusReason && operationalStatus !== 'ACTIVE' && (
             <p className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#FEF2F2] px-3 py-1 text-[12px] font-semibold text-[#B91C1C]">
-              <AlertTriangle className="h-3.5 w-3.5" />
+              <AppIcon name="shieldWarning" size="xs" />
               <span>
                 {t('profiles.common.statusReasonLabel')}: {statusReason}
               </span>
@@ -425,7 +439,7 @@ export function ProfileHeaderShell({
                 onClick={() => setPendingTargetStatus('ACTIVE')}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] bg-[#16A34A] px-3.5 py-2 text-[12.5px] font-bold text-[#FFFFFF] hover:bg-[#15803D]"
               >
-                <PlayCircle className="h-4 w-4" />
+                <AppIcon name="playCircle" size="sm" />
                 <span>{t('entities.activateBtn')}</span>
               </button>
             )}
@@ -435,7 +449,7 @@ export function ProfileHeaderShell({
                 onClick={() => setPendingTargetStatus('SUSPENDED')}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2 text-[12.5px] font-bold text-[#B45309] hover:bg-[#FEF3C7]"
               >
-                <PauseCircle className="h-4 w-4" />
+                <AppIcon name="pauseCircle" size="sm" />
                 <span>{t('entities.suspendBtn')}</span>
               </button>
             )}
@@ -445,7 +459,7 @@ export function ProfileHeaderShell({
                 onClick={() => setPendingTargetStatus('REVOKED')}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 py-2 text-[12.5px] font-bold text-[#B91C1C] hover:bg-[#FEE2E2]"
               >
-                <Ban className="h-4 w-4" />
+                <AppIcon name="ban" size="sm" />
                 <span>{t('entities.revokeBtn')}</span>
               </button>
             )}
@@ -477,14 +491,67 @@ export function ApprovedDocumentsGrid({
   approvedByStaffCode: string;
   isAr: boolean;
 }) {
+  const { t, i18n } = useTranslation('admin');
+  const { accessToken } = useAdminStore();
   const [previewDoc, setPreviewDoc] = useState<VerificationAttachment | null>(
     null,
   );
+  useEscapeKey(Boolean(previewDoc), () => setPreviewDoc(null));
+  const [loadedPreview, setLoadedPreview] = useState<{
+    key: string;
+    url: string | null;
+  } | null>(null);
+
+  const previewKey =
+    previewDoc && accessToken && (previewDoc.isApprovedArchive || previewDoc.requestId)
+      ? `${previewDoc.isApprovedArchive ? previewDoc.id : previewDoc.requestId}:${previewDoc.documentType}:${i18n.language}`
+      : null;
+
+  useEffect(() => {
+    let active = true;
+    let createdUrl: string | null = null;
+    if (!previewKey || !previewDoc || !accessToken) {
+      return;
+    }
+
+    const loader = previewDoc.isApprovedArchive
+      ? fetchAdminApprovedDocumentBlobUrlApi(accessToken, previewDoc.id, i18n.language)
+      : previewDoc.requestId
+        ? fetchAdminVerificationDocumentBlobUrlApi(
+            accessToken,
+            previewDoc.requestId,
+            previewDoc.documentType,
+            i18n.language,
+          )
+        : Promise.resolve(null);
+
+    void loader.then((url) => {
+      if (!active) {
+        if (url) URL.revokeObjectURL(url);
+        return;
+      }
+      createdUrl = url;
+      setLoadedPreview({ key: previewKey, url });
+    });
+
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [
+    accessToken,
+    i18n.language,
+    previewDoc,
+    previewKey,
+  ]);
+
+  const activePreviewUrl =
+    previewKey && loadedPreview?.key === previewKey ? loadedPreview.url : null;
 
   if (documents.length === 0) {
     return (
       <div className="rounded-[12px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-[13px] font-medium text-[#64748B]">
-        {isAr ? 'لا توجد وثائق مرفقة لهذا القسم.' : 'No verified documents recorded.'}
+        {t('profiles.widgets.noVerifiedDocs')}
       </div>
     );
   }
@@ -501,7 +568,7 @@ export function ApprovedDocumentsGrid({
           >
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[#4338CA] ring-1 ring-[#E2E8F0]">
-                <FileText className="h-5 w-5" />
+                <AppIcon name="fileText" size="md" />
               </span>
               <div className="min-w-0">
                 <div className="truncate text-[13px] font-bold text-[#0F172A]">
@@ -511,11 +578,11 @@ export function ApprovedDocumentsGrid({
                   dir="ltr"
                   className="truncate text-[11.5px] font-medium text-[#64748B] tabular-nums"
                 >
-                  {doc.fileName} • {doc.sizeLabel}
+                  {(doc.mimeType.split('/')[1] || 'FILE').toUpperCase()} • {doc.sizeLabel}
                 </div>
               </div>
             </div>
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
+            <AppIcon name="checkCircle" size="sm" className="shrink-0 text-[#16A34A]" />
           </button>
         ))}
       </div>
@@ -535,28 +602,46 @@ export function ApprovedDocumentsGrid({
                 <h3 className="text-[16px] font-bold text-[#0F172A]">
                   {getDocTypeLabel(previewDoc.documentType, isAr)}
                 </h3>
-                <p dir="ltr" className="text-[12px] text-[#64748B]">
-                  {previewDoc.fileName} ({previewDoc.mimeType} • {previewDoc.sizeLabel})
+                <p dir="ltr" className="text-[12px] text-[#64748B] tabular-nums">
+                  {(previewDoc.mimeType.split('/')[1] || 'FILE').toUpperCase()} • {previewDoc.sizeLabel}
                 </p>
               </div>
               <button
                 type="button"
+                aria-label={t('profiles.widgets.closeModal')}
                 onClick={() => setPreviewDoc(null)}
                 className="cursor-pointer rounded-[8px] p-1 text-[#64748B] hover:bg-[#F1F5F9]"
               >
-                <X className="h-4 w-4" />
+                <AppIcon name="x" size="sm" />
               </button>
             </div>
 
-            <div className="mt-4 flex flex-col items-center justify-center rounded-[14px] border border-[#E2E8F0] bg-[#F8FAFC] p-8 text-center">
-              <FileText className="h-12 w-12 text-[#4338CA]" />
-              <p className="mt-3 text-[13.5px] font-bold text-[#0F172A]">
-                {getDocTypeLabel(previewDoc.documentType, isAr)}
-              </p>
-              <p className="mt-1 text-[12px] text-[#64748B]">
-                {isAr
-                  ? `وثيقة معتمدة رسمياً بتاريخ ${approvedAt} بواسطة ${approvedByStaffCode}`
-                  : `Officially verified on ${approvedAt} by ${approvedByStaffCode}`}
+            <div className="mt-4 flex flex-col items-center justify-center rounded-[14px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center">
+              {activePreviewUrl && previewDoc.mimeType === 'application/pdf' ? (
+                <iframe
+                  src={activePreviewUrl}
+                  title={getDocTypeLabel(previewDoc.documentType, isAr)}
+                  className="h-[380px] w-full rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF]"
+                />
+              ) : activePreviewUrl ? (
+                <img
+                  src={activePreviewUrl}
+                  alt={getDocTypeLabel(previewDoc.documentType, isAr)}
+                  className="max-h-[380px] w-auto max-w-full rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] object-contain"
+                />
+              ) : (
+                <div className="p-4">
+                  <AppIcon name="fileText" size="2xl" className="mx-auto text-[#4338CA]" />
+                  <p className="mt-3 text-[13.5px] font-bold text-[#0F172A]">
+                    {getDocTypeLabel(previewDoc.documentType, isAr)}
+                  </p>
+                </div>
+              )}
+              <p className="mt-3 text-[12px] text-[#64748B]">
+                {t('profiles.widgets.verifiedStamp', {
+                  date: approvedAt,
+                  staffCode: approvedByStaffCode,
+                })}
               </p>
             </div>
 
@@ -566,7 +651,7 @@ export function ApprovedDocumentsGrid({
                 onClick={() => setPreviewDoc(null)}
                 className="cursor-pointer rounded-[10px] bg-[#4338CA] px-4 py-2 text-[12.5px] font-bold text-[#FFFFFF]"
               >
-                {isAr ? 'إغلاق' : 'Close'}
+                {t('profiles.widgets.closeModal')}
               </button>
             </div>
           </div>

@@ -23,6 +23,225 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("seq_customer_code", "identity");
+
+            modelBuilder.Entity("Hamoola.Modules.Identity.Domain.Entities.AccountDeletionRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("AdminReason")
+                        .HasColumnType("text")
+                        .HasColumnName("admin_reason");
+
+                    b.Property<DateTimeOffset>("RequestedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByStaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_staff_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("PENDING")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("UserReason")
+                        .HasColumnType("text")
+                        .HasColumnName("user_reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_account_deletion_requests");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_account_deletion_requests_one_pending_per_user")
+                        .HasFilter("status = 'PENDING'");
+
+                    b.HasIndex("Status", "RequestedAtUtc")
+                        .HasDatabaseName("idx_account_deletion_requests_status_requested");
+
+                    b.ToTable("account_deletion_requests", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_account_deletion_requests_reviewed_after_requested", "reviewed_at_utc IS NULL OR reviewed_at_utc >= requested_at_utc");
+
+                            t.HasCheckConstraint("chk_account_deletion_requests_status", "status IN ('PENDING', 'CANCELLED', 'REJECTED', 'APPROVED')");
+                        });
+                });
+
+            modelBuilder.Entity("Hamoola.Modules.Identity.Domain.Entities.ArabNationality", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .HasColumnName("code")
+                        .IsFixedLength();
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
+
+                    b.HasKey("Code")
+                        .HasName("pk_nationalities");
+
+                    b.HasIndex("NameAr")
+                        .IsUnique()
+                        .HasDatabaseName("uq_arab_nationalities_name_ar");
+
+                    b.HasIndex("NameEn")
+                        .IsUnique()
+                        .HasDatabaseName("uq_arab_nationalities_name_en");
+
+                    b.ToTable("nationalities", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_arab_nationalities_code_format", "code ~ '^[A-Z]{2}$'");
+                        });
+                });
+
+            modelBuilder.Entity("Hamoola.Modules.Identity.Domain.Entities.IdentityRefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("AbsoluteExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("absolute_expires_at");
+
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_ip");
+
+                    b.Property<string>("ClientPlatform")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("WEB")
+                        .HasColumnName("client_platform");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("DeviceId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("device_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("PortalAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portal_account_id");
+
+                    b.Property<Guid?>("ReplacedByTokenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaced_by_token_id");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("revoke_reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("TokenFamilyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("token_family_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("user_agent");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_refresh_tokens");
+
+                    b.HasIndex("PortalAccountId")
+                        .HasDatabaseName("ix_refresh_tokens_portal_account_id");
+
+                    b.HasIndex("TokenFamilyId")
+                        .HasDatabaseName("idx_identity_refresh_tokens_family");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("uq_identity_refresh_tokens_hash");
+
+                    b.HasIndex("UserId", "ExpiresAt")
+                        .HasDatabaseName("idx_identity_refresh_tokens_active_user")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.ToTable("refresh_tokens", "identity", t =>
+                        {
+                            t.HasCheckConstraint("chk_identity_refresh_tokens_absolute_deadline", "absolute_expires_at > created_at AND expires_at <= absolute_expires_at");
+
+                            t.HasCheckConstraint("chk_identity_refresh_tokens_client_platform", "client_platform IN ('WEB', 'MOBILE', 'MOBILE_ANDROID', 'MOBILE_IOS')");
+
+                            t.HasCheckConstraint("chk_identity_refresh_tokens_expires_after_created", "expires_at > created_at");
+
+                            t.HasCheckConstraint("chk_identity_refresh_tokens_revoked_after_created", "revoked_at IS NULL OR revoked_at >= created_at");
+
+                            t.HasCheckConstraint("chk_identity_refresh_tokens_token_hash_non_empty", "length(btrim(token_hash)) = 64");
+                        });
+                });
+
             modelBuilder.Entity("Hamoola.Modules.Identity.Domain.Entities.OtpVerification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -119,7 +338,7 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("chk_otp_phone_number_format", "(country_code = '+967' AND phone_number ~ '^(70|71|73|77|78)[0-9]{7}$') OR (country_code = '+968' AND phone_number ~ '^[0-9]{8}$') OR (country_code IN ('+966', '+971') AND phone_number ~ '^[0-9]{9}$') OR (country_code NOT IN ('+967', '+968', '+966', '+971') AND phone_number ~ '^[0-9]{8,12}$')");
 
-                            t.HasCheckConstraint("chk_otp_purpose", "purpose IN ('REGISTRATION', 'PASSWORD_RESET', 'PHONE_CHANGE')");
+                            t.HasCheckConstraint("chk_otp_purpose", "purpose IN ('REGISTRATION', 'PASSWORD_RESET', 'PHONE_CHANGE', 'DEVICE_VERIFICATION')");
 
                             t.HasCheckConstraint("chk_otp_verified_after_created", "verified_at IS NULL OR verified_at >= created_at");
                         });
@@ -310,6 +529,14 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("CustomerCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("customer_code")
+                        .HasDefaultValueSql("'HML-CUS-' || lpad(nextval('identity.seq_customer_code')::text, 5, '0')");
+
                     b.Property<string>("Email")
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
@@ -359,6 +586,10 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
 
+                    b.Property<DateTimeOffset?>("OtpRateLimitResetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("otp_rate_limit_reset_at");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
@@ -377,11 +608,22 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("ar")
                         .HasColumnName("preferred_language");
 
+                    b.Property<string>("PrimaryDeviceId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("primary_device_id");
+
                     b.Property<string>("PrimaryRole")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("primary_role");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<string>("SecondName")
                         .IsRequired()
@@ -404,6 +646,10 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_users");
 
+                    b.HasIndex("CustomerCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_customer_code");
+
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("uq_users_email_lower")
@@ -411,11 +657,14 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CountryCode", "PhoneNumber")
                         .IsUnique()
-                        .HasDatabaseName("uq_users_country_phone");
+                        .HasDatabaseName("uq_users_country_phone")
+                        .HasFilter("global_status <> 'DELETED'");
 
                     b.ToTable("users", "identity", t =>
                         {
                             t.HasCheckConstraint("chk_users_country_code_format", "country_code ~ '^\\+[0-9]{1,4}$'");
+
+                            t.HasCheckConstraint("chk_users_customer_code_format", "customer_code ~ '^HML-CUS-[0-9]{5,}$'");
 
                             t.HasCheckConstraint("chk_users_email_format", "email IS NULL OR (email = btrim(lower(email)) AND length(email) >= 5 AND length(email) <= 254 AND email ~ '^[^@\\s]+@[^@\\s.]+\\.[^@\\s]+$')");
 
@@ -423,15 +672,15 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("chk_users_failed_login_attempts_non_negative", "failed_login_attempts >= 0");
 
-                            t.HasCheckConstraint("chk_users_global_status", "global_status IN ('ACTIVE', 'LOCKED', 'BANNED')");
+                            t.HasCheckConstraint("chk_users_global_status", "global_status IN ('ACTIVE', 'LOCKED', 'BANNED', 'PENDING_DELETION', 'DELETED')");
 
                             t.HasCheckConstraint("chk_users_last_login_after_created", "last_login_at IS NULL OR last_login_at >= created_at");
 
                             t.HasCheckConstraint("chk_users_locked_until_after_created", "locked_until IS NULL OR locked_until >= created_at");
 
-                            t.HasCheckConstraint("chk_users_names_non_empty", "length(btrim(first_name)) >= 2 AND length(btrim(second_name)) >= 2 AND length(btrim(third_name)) >= 2 AND length(btrim(last_name)) >= 2 AND first_name = btrim(first_name) AND second_name = btrim(second_name) AND third_name = btrim(third_name) AND last_name = btrim(last_name)");
+                            t.HasCheckConstraint("chk_users_names_non_empty", "global_status = 'DELETED' OR (length(btrim(first_name)) >= 2 AND length(btrim(second_name)) >= 2 AND length(btrim(third_name)) >= 2 AND length(btrim(last_name)) >= 2 AND first_name = btrim(first_name) AND second_name = btrim(second_name) AND third_name = btrim(third_name) AND last_name = btrim(last_name))");
 
-                            t.HasCheckConstraint("chk_users_phone_number_format", "(country_code = '+967' AND phone_number ~ '^(70|71|73|77|78)[0-9]{7}$') OR (country_code = '+968' AND phone_number ~ '^[0-9]{8}$') OR (country_code IN ('+966', '+971') AND phone_number ~ '^[0-9]{9}$') OR (country_code NOT IN ('+967', '+968', '+966', '+971') AND phone_number ~ '^[0-9]{8,12}$')");
+                            t.HasCheckConstraint("chk_users_phone_number_format", "global_status = 'DELETED' OR (country_code = '+967' AND phone_number ~ '^(70|71|73|77|78)[0-9]{7}$') OR (country_code = '+968' AND phone_number ~ '^[0-9]{8}$') OR (country_code IN ('+966', '+971') AND phone_number ~ '^[0-9]{9}$') OR (country_code NOT IN ('+967', '+968', '+966', '+971') AND phone_number ~ '^[0-9]{8,12}$')");
 
                             t.HasCheckConstraint("chk_users_preferred_language", "preferred_language IN ('ar', 'en')");
 
@@ -474,6 +723,12 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("portal_code");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -558,6 +813,35 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("uq_user_terms_acceptances_user_version");
 
                     b.ToTable("user_terms_acceptances", "identity");
+                });
+
+            modelBuilder.Entity("Hamoola.Modules.Identity.Domain.Entities.AccountDeletionRequest", b =>
+                {
+                    b.HasOne("Hamoola.Modules.Identity.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_account_deletion_requests_user");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Hamoola.Modules.Identity.Domain.Entities.IdentityRefreshToken", b =>
+                {
+                    b.HasOne("Hamoola.Modules.Identity.Domain.Entities.UserPortalAccount", null)
+                        .WithMany()
+                        .HasForeignKey("PortalAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_refresh_tokens_account");
+
+                    b.HasOne("Hamoola.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_refresh_tokens_user");
                 });
 
             modelBuilder.Entity("Hamoola.Modules.Identity.Domain.Entities.OtpVerification", b =>

@@ -31,6 +31,29 @@
     },
     "unknown": "An unexpected error occurred. Please try again."
   },
+  "toast": {
+    "dismissAria": "Dismiss notification"
+  },
+  "connectivity": {
+    "offlineBanner": "Internet connection lost — live sync is paused and your open edits stay safe.",
+    "offlineToast": "You are currently offline.",
+    "restoredToast": "Internet connection restored."
+  },
+  "session": {
+    "expiredRedirectNotice": "Your session has expired. Please sign in to continue.",
+    "reauth": {
+      "title": "Session Expired",
+      "subtitle": "Re-enter your password to continue without losing your open work.",
+      "emailLabel": "Work Email",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter password...",
+      "passwordRequired": "Please enter your password to continue.",
+      "confirmButton": "Verify & Continue",
+      "signOutButton": "Sign Out",
+      "showPasswordAria": "Show password",
+      "hidePasswordAria": "Hide password"
+    }
+  },
   "screens": {
     "VerificationQueueScreen": {
       "title": "Verification Center (KYC / KYB)",

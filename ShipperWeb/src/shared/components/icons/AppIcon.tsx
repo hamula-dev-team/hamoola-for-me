@@ -34,7 +34,15 @@ export type AppIconName =
   | 'helpCircle'
   | 'userCircle'
   | 'sun'
-  | 'moon';
+  | 'moon'
+  | 'idCard'
+  | 'documentLines'
+  | 'photoGallery'
+  | 'camera'
+  | 'alertCircle'
+  | 'idFrontPlaceholder'
+  | 'idBackPlaceholder'
+  | 'selfieWithIdPlaceholder';
 
 const SIZE_MAP: Record<AppIconSize, number> = {
   xs: 14,
@@ -51,6 +59,7 @@ export interface AppIconProps
   size?: AppIconSize;
   customSize?: number;
   color?: string;
+  strokeWidth?: number;
 }
 
 export function AppIcon({
@@ -58,10 +67,83 @@ export function AppIcon({
   size = 'md',
   customSize,
   color = 'currentColor',
+  strokeWidth = 1.85,
   className = '',
   ...rest
 }: AppIconProps) {
   const px = customSize ?? SIZE_MAP[size];
+
+  if (name === 'idFrontPlaceholder') {
+    return (
+      <svg
+        width={px}
+        height={Math.round(px * 0.64)}
+        viewBox="0 0 120 76"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={className}
+        {...rest}
+      >
+        <rect x="6" y="6" width="108" height="64" rx="8" />
+        <rect x="74" y="18" width="28" height="32" rx="4" />
+        <circle cx="88" cy="30" r="6" />
+        <path d="M79 47c2-5 5.5-7.5 9-7.5s7 2.5 9 7.5" />
+        <path d="M18 22h42M18 33h34M18 44h42M18 55h26" />
+      </svg>
+    );
+  }
+
+  if (name === 'idBackPlaceholder') {
+    return (
+      <svg
+        width={px}
+        height={Math.round(px * 0.64)}
+        viewBox="0 0 120 76"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={className}
+        {...rest}
+      >
+        <rect x="6" y="6" width="108" height="64" rx="8" />
+        <path d="M6 21h108" />
+        <rect x="76" y="34" width="26" height="22" rx="3" />
+        <path d="M18 36h44M18 46h36M18 56h28" />
+      </svg>
+    );
+  }
+
+  if (name === 'selfieWithIdPlaceholder') {
+    return (
+      <svg
+        width={px}
+        height={Math.round(px * 0.64)}
+        viewBox="0 0 120 76"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={className}
+        {...rest}
+      >
+        <circle cx="44" cy="24" r="12" />
+        <path d="M20 66c3-13 12-20 24-20s21 7 24 20" />
+        <rect x="64" y="34" width="44" height="28" rx="4" />
+        <circle cx="76" cy="46" r="4" />
+        <path d="M70 57c1.4-3.2 3.5-4.8 6-4.8s4.6 1.6 6 4.8" />
+        <path d="M87 43h14M87 50h14M87 57h9" />
+      </svg>
+    );
+  }
 
   if (name === 'shipperCubeBrand') {
     return (
@@ -167,7 +249,7 @@ export function AppIcon({
       viewBox="0 0 24 24"
       fill="none"
       stroke={color}
-      strokeWidth={1.85}
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -364,6 +446,46 @@ export function AppIcon({
 
       {name === 'moon' && (
         <path d="M20.2 14.4A8.2 8.2 0 0 1 9.6 3.8a8.4 8.4 0 1 0 10.6 10.6Z" />
+      )}
+
+      {name === 'idCard' && (
+        <>
+          <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+          <circle cx="8.5" cy="11.5" r="2.1" />
+          <path d="M5.5 16.5c.8-1.7 1.8-2.4 3-2.4s2.2.7 3 2.4" />
+          <path d="M14 10h4.5M14 13.5h4.5" />
+        </>
+      )}
+
+      {name === 'documentLines' && (
+        <>
+          <path d="M6.5 3.5h8L18.5 7.5v13a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 20.5V5a1.5 1.5 0 0 1 1.5-1.5Z" />
+          <path d="M14 3.5V8h4.5" />
+          <path d="M8.5 12h7M8.5 15.5h7M8.5 19h4.5" />
+        </>
+      )}
+
+      {name === 'photoGallery' && (
+        <>
+          <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+          <circle cx="8.5" cy="9.5" r="1.5" />
+          <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18" />
+        </>
+      )}
+
+      {name === 'camera' && (
+        <>
+          <path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z" />
+          <circle cx="12" cy="13" r="3.2" />
+        </>
+      )}
+
+      {name === 'alertCircle' && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v4.5" />
+          <path d="M12 16h.01" />
+        </>
       )}
     </svg>
   );

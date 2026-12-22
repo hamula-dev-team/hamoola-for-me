@@ -1,0 +1,67 @@
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
+using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Domain;
+using Hamoola.Modules.Identity.Domain.Entities;
+
+namespace Hamoola.Modules.Identity.Application.Features.Auth;
+
+public sealed record RefreshTokenCommand(
+    string? RefreshToken,
+    IdentityRefreshMetadata ClientMetadata);
+
+/// <summary>Rotates a valid external user refresh token and re-issues an access token with live verification claims.</summary>
+public sealed class RefreshTokenHandler(
+    IIdentityRefreshTokenRepository refreshTokenRepository,
+    IAuthPolicyProvider policyProvider,
+    IAccessTokenIssuer accessTokenIssuer,
+    TimeProvider timeProvider)
+{
+    public async Task<Result<AuthSessionResponse>> HandleAsync(
+        RefreshTokenCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(command.RefreshToken))
+        {
+            return Result.Failure<AuthSessionResponse>(DomainError.Unauthorized(IdentityErrors.AuthRefreshInvalidToken));
+        }
+
+        var policy = await policyProvider.GetPolicyAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var hash = RefreshTokenCrypto.HashToken(command.RefreshToken);
+        var rotation = await refreshTokenRepository.RotateAsync(
+            hash,
+            command.ClientMetadata,
+            now.AddDays(policy.RefreshTokenDays),
+            now,
+            cancellationToken);
+
+        return rotation.Status switch
+        {
+            IdentityRefreshRotationStatus.Succeeded when rotation.User is not null &&
+                                                       rotation.PortalAccount is not null &&
+                                                       rotation.NewRefreshToken is not null =>
+                BuildSuccessResponse(rotation.User, rotation.PortalAccount, rotation.NewRefreshToken, policy.AccessTokenMinutes),
+            IdentityRefreshRotationStatus.AccountInactive =>
+                Result.Failure<AuthSessionResponse>(UserAccessGuard.EvaluateRefreshFailure(rotation.User, rotation.PortalAccount, now)),
+            _ =>
+                Result.Failure<AuthSessionResponse>(DomainError.Unauthorized(IdentityErrors.AuthRefreshInvalidToken))
+        };
+    }
+
+    private Result<AuthSessionResponse> BuildSuccessResponse(
+        User user,
+        UserPortalAccount account,
+        IssuedIdentityRefreshToken refreshToken,
+        int accessTokenMinutes)
+    {
+        var accessToken = accessTokenIssuer.IssueAccessToken(user, account, accessTokenMinutes);
+        return Result.Success(new AuthSessionResponse(
+            accessToken.Token,
+            "Bearer",
+            accessToken.ExpiresAt,
+            AuthenticatedUserDto.FromEntities(user, account),
+            refreshToken.RawToken,
+            refreshToken.ExpiresAt));
+    }
+}

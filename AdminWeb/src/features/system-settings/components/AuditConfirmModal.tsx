@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SystemSettingItemDto } from '../../../shared/api/systemSettingsApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
 import {
   formatSettingDisplayValue,
   validateAuditReason,
@@ -36,6 +37,8 @@ export function AuditConfirmModal({
 
   const [reason, setReason] = useState('');
   const [reasonErrorKey, setReasonErrorKey] = useState<string | null>(null);
+
+  useEscapeKey(open && !isSaving, onClose);
 
   if (!open) {
     return null;

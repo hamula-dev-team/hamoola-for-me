@@ -1,33 +1,47 @@
 using System.Globalization;
-using System.Reflection;
-using Hamoola.BuildingBlocks.Localization;
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Security;
+using Hamoola.BuildingBlocks.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hamoola.BuildingBlocks;
 
 /// <summary>
-/// Registers shared infrastructure-agnostic BuildingBlocks primitives (localization, options, time).
+/// Registers shared infrastructure-agnostic BuildingBlocks primitives (localization, options, actor context, time, JWT issuer, file storage).
 /// </summary>
 public static class BuildingBlocksExtensions
 {
     private static readonly CultureInfo[] SupportedCultures =
     [
-        new("ar"),
-        new("en")
+        new("en"),
+        new("ar")
     ];
 
+    /// <summary>
+    /// Configures shared BuildingBlocks services, validated options, <c>en</c>/<c>ar</c> <c>.resx</c> localization, and <see cref="ICurrentActorContext"/>.
+    /// </summary>
     public static IServiceCollection AddBuildingBlocks(
         this IServiceCollection services,
         IConfiguration configuration)
     {
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<ILocalizationCatalog, JsonLocalizationCatalog>();
+        services.AddLocalization();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentActorContext, HttpCurrentActorContext>();
         services.AddSingleton<IHamoolaJwtIssuer, HamoolaJwtIssuer>();
+        services.AddSingleton<IFileStorageService, LocalDiskFileStorageService>();
+        services.TryAddSingleton<IVerificationQueueRealtimeNotifier, NullVerificationQueueRealtimeNotifier>();
+
+        services.AddOptions<FileStorageOptions>()
+            .Bind(configuration.GetSection(FileStorageOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
         services.AddOptions<DatabaseOptions>()
             .Bind(configuration.GetSection(DatabaseOptions.SectionName))
@@ -41,7 +55,7 @@ public static class BuildingBlocksExtensions
 
         services.Configure<RequestLocalizationOptions>(options =>
         {
-            options.DefaultRequestCulture = new RequestCulture("ar");
+            options.DefaultRequestCulture = new RequestCulture("en");
             options.SupportedCultures = SupportedCultures;
             options.SupportedUICultures = SupportedCultures;
             options.RequestCultureProviders =
@@ -50,14 +64,6 @@ public static class BuildingBlocksExtensions
             ];
         });
 
-        return services;
-    }
-
-    public static IServiceCollection AddLocalizationResourceAssembly(
-        this IServiceCollection services,
-        Assembly assembly)
-    {
-        services.AddSingleton(new LocalizationResourceSource(assembly));
         return services;
     }
 }

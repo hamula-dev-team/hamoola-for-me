@@ -99,6 +99,11 @@ export function renderTemplateLivePreview(
 }
 
 const HTTP_URL_PATTERN = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
+export const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+export function isHexColorSettingKey(key: string): boolean {
+  return key.startsWith('verification.queue.') && key.endsWith('_color');
+}
 
 export function validateDirtySettingsSequential(
   orderedSettings: SystemSettingItemDto[],
@@ -193,6 +198,13 @@ export function validateDirtySettingsSequential(
         messageKey: 'admin:systemSettings.validation.invalidUrl',
       };
     }
+
+    if (isHexColorSettingKey(setting.key) && !HEX_COLOR_PATTERN.test(trimmed)) {
+      return {
+        key: setting.key,
+        messageKey: 'admin:systemSettings.validation.invalidHexColor',
+      };
+    }
   }
 
   return null;
@@ -247,6 +259,7 @@ export function formatSettingDisplayValue(
       setting.valueType === 'INTEGER' ||
       setting.valueType === 'DECIMAL' ||
       setting.key === 'identity.sms_gateway.base_url' ||
+      isHexColorSettingKey(setting.key) ||
       setting.key.endsWith('_en'),
   };
 }

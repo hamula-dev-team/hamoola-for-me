@@ -12,7 +12,6 @@ const MODULE_ORDER: Record<VerificationRequestType, number> = {
   PERSONAL_ID: 1,
   DRIVER: 2,
   COMPANY: 2,
-  VEHICLE: 3,
 };
 
 export type VerificationWorkstream = 'FIRST_TIME' | 'UPDATE_OR_RESUBMIT';
@@ -29,7 +28,7 @@ export interface ApplicantCase {
   workstream: VerificationWorkstream;
   updatedDocumentLabelKey: string | null;
   subBadgeTone: WorkstreamBadgeTone | null;
-  overallStatus: 'SUBMITTED' | 'APPROVED' | 'REJECTED';
+  overallStatus: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   hasResubmittedUpdate: boolean;
   latestDate: string;
   modules: VerificationRequestItem[];
@@ -68,14 +67,7 @@ export function getModuleTabTitle(
   if (item.requestType === 'COMPANY') {
     return isAr ? 'بيانات المنشأة والترخيص' : 'Company & License';
   }
-  const plate = item.submittedDraft.plate_number;
-  return plate
-    ? isAr
-      ? `المركبة (${plate})`
-      : `Vehicle (${plate})`
-    : isAr
-      ? 'المركبة'
-      : 'Vehicle';
+  return item.requestType;
 }
 
 export function groupRequestsIntoApplicantCases(
@@ -105,7 +97,6 @@ export function groupRequestsIntoApplicantCases(
     const companyMod = modules.find((m) => m.requestType === 'COMPANY');
     const driverMod = modules.find((m) => m.requestType === 'DRIVER');
     const idMod = modules.find((m) => m.requestType === 'PERSONAL_ID');
-    const vehicleMods = modules.filter((m) => m.requestType === 'VEHICLE');
 
     const displayName =
       companyMod?.verifiedProfile?.enterprise_name ??
@@ -128,10 +119,6 @@ export function groupRequestsIntoApplicantCases(
       primaryFilterType = 'DRIVER';
       roleSummaryAr = formatHumanValue(driverMod.subRoleLabel, true);
       roleSummaryEn = formatHumanValue(driverMod.subRoleLabel, false);
-    } else if (vehicleMods.length > 0 && !idMod) {
-      primaryFilterType = 'VEHICLE';
-      roleSummaryAr = 'توثيق مركبة';
-      roleSummaryEn = 'Vehicle Verification';
     } else if (idMod) {
       primaryFilterType = 'PERSONAL_ID';
       roleSummaryAr =
@@ -146,26 +133,25 @@ export function groupRequestsIntoApplicantCases(
 
     const hasRejected = modules.some((m) => m.status === 'REJECTED');
     const hasSubmitted = modules.some((m) => m.status === 'SUBMITTED');
+    const hasApproved = modules.some((m) => m.status === 'APPROVED');
     const overallStatus: ApplicantCase['overallStatus'] = hasRejected
       ? 'REJECTED'
       : hasSubmitted
         ? 'SUBMITTED'
-        : 'APPROVED';
+        : hasApproved
+          ? 'APPROVED'
+          : 'CANCELLED';
 
     const hasResubmittedUpdate = modules.some(
       (m) => m.status === 'SUBMITTED' && m.attemptNumber > 1,
     );
 
-    const isVehicleAdditionOrUpdate =
-      vehicleMods.length > 0 && !companyMod && !driverMod;
     const isBusinessShipperUpgrade =
       companyMod?.subRoleLabel === 'BUSINESS_SHIPPER' &&
       idMod?.status === 'APPROVED';
     const hasAttemptGreaterThanOne = modules.some((m) => m.attemptNumber > 1);
     const isUpdateWorkstream =
-      isVehicleAdditionOrUpdate ||
-      isBusinessShipperUpgrade ||
-      hasAttemptGreaterThanOne;
+      isBusinessShipperUpgrade || hasAttemptGreaterThanOne;
 
     const workstream: VerificationWorkstream = isUpdateWorkstream
       ? 'UPDATE_OR_RESUBMIT'
@@ -182,8 +168,6 @@ export function groupRequestsIntoApplicantCases(
         driverMod.subRoleLabel === 'INDEPENDENT'
           ? 'queue.docSummaries.driverIndependent'
           : 'queue.docSummaries.driverFleet';
-    } else if (vehicleMods.length > 0) {
-      accountDocSummaryKey = 'queue.docSummaries.vehicleReg';
     }
 
     let updatedDocumentLabelKey: string | null = null;
@@ -193,23 +177,14 @@ export function groupRequestsIntoApplicantCases(
       if (isBusinessShipperUpgrade && companyMod?.attemptNumber === 1) {
         updatedDocumentLabelKey = 'queue.updatedBadges.upgradeBusinessShipper';
         subBadgeTone = 'emerald';
-      } else if (
-        isVehicleAdditionOrUpdate &&
-        vehicleMods.every((v) => v.attemptNumber === 1)
-      ) {
-        updatedDocumentLabelKey = 'queue.updatedBadges.addVehicle';
-        subBadgeTone = 'emerald';
       } else {
         subBadgeTone = 'amber';
         const targetUpdateMod =
           modules.find((m) => m.status === 'SUBMITTED' && m.attemptNumber > 1) ??
-          modules.find((m) => m.requestType === 'VEHICLE') ??
           modules.find((m) => m.attemptNumber > 1);
 
         if (targetUpdateMod?.requestType === 'COMPANY') {
           updatedDocumentLabelKey = 'queue.updatedBadges.cr';
-        } else if (targetUpdateMod?.requestType === 'VEHICLE') {
-          updatedDocumentLabelKey = 'queue.updatedBadges.vehicleReg';
         } else if (targetUpdateMod?.requestType === 'DRIVER') {
           updatedDocumentLabelKey = 'queue.updatedBadges.license';
         } else {
@@ -266,4 +241,22 @@ export function flattenCaseSteps(
   });
   void isAr;
   return flat;
+}
+
+export function formatRemainingCountdown(
+  expiresAtIso: string | null | undefined,
+  nowMs: number,
+): { formatted: string; remainingMs: number; isWarning: boolean } | null {
+  if (!expiresAtIso) return null;
+  const expiresMs = Date.parse(expiresAtIso);
+  if (Number.isNaN(expiresMs)) return null;
+  const remainingMs = Math.max(0, expiresMs - nowMs);
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return {
+    formatted: `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
+    remainingMs,
+    isWarning: remainingMs <= 5 * 60 * 1000,
+  };
 }

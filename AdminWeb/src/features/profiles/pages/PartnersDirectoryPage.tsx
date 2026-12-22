@@ -1,8 +1,8 @@
-import { Building2, Search, ShieldCheck, Truck, User, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
   ApprovedDocumentsGrid,
   ExpiryDateCell,
@@ -18,7 +18,7 @@ import {
   worstExpiryHealth,
 } from '../domain/complianceExpiry.ts';
 
-type PartnerDetailTab = 'COMPANY' | 'DRIVERS' | 'VEHICLES' | 'DOCUMENTS';
+type PartnerDetailTab = 'COMPANY' | 'DRIVERS' | 'DOCUMENTS';
 
 export function PartnersDirectoryPage() {
   const { t, i18n } = useTranslation('admin');
@@ -29,9 +29,7 @@ export function PartnersDirectoryPage() {
     companies,
     identities,
     drivers,
-    vehicles,
     affiliations,
-    assignments,
   } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
 
@@ -58,10 +56,10 @@ export function PartnersDirectoryPage() {
             {t('profiles.common.notFound')}
           </p>
           <Link
-            to="/partners"
+            to="/users"
             className="mt-4 inline-block rounded-[10px] bg-[#4338CA] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
           >
-            {t('profiles.partners.backToList')}
+            {t('profiles.common.backToUsersList')}
           </Link>
         </div>
       );
@@ -69,9 +67,6 @@ export function PartnersDirectoryPage() {
 
     const partnerAffiliations = affiliations.filter(
       (a) => a.partnerId === partner.id,
-    );
-    const partnerVehicles = vehicles.filter(
-      (v) => v.ownerKind === 'PARTNER' && v.ownerId === partner.id,
     );
 
     const allVerifiedDocs = [
@@ -86,10 +81,6 @@ export function PartnersDirectoryPage() {
         'DRIVERS',
         `${t('profiles.partners.tabs.affiliatedDrivers')} (${partnerAffiliations.length})`,
       ],
-      [
-        'VEHICLES',
-        `${t('profiles.partners.tabs.companyVehicles')} (${partnerVehicles.length})`,
-      ],
       ['DOCUMENTS', t('profiles.partners.tabs.documents')],
     ];
 
@@ -100,8 +91,8 @@ export function PartnersDirectoryPage() {
         <ProfileHeaderShell
           kind="PARTNER"
           profileId={partner.id}
-          backTo="/partners"
-          backLabel={t('profiles.partners.backToList')}
+          backTo="/users"
+          backLabel={t('profiles.common.backToUsersList')}
           title={company.enterpriseName}
           subtitle={`${repIdentity?.fullNameAr ?? ''} • ${repIdentity?.phone ?? ''}`}
           roleBadge={formatProfileValue('TRANSPORT_PARTNER', isAr)}
@@ -121,7 +112,7 @@ export function PartnersDirectoryPage() {
 
         {/* Read-Only Governance Boundary Notice */}
         <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E0E7FF] bg-[#EEF2FF]/60 px-4 py-2.5 text-[12.5px] font-semibold text-[#3730A3]">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-[#4338CA]" />
+          <AppIcon name="shield" size="sm" className="shrink-0 text-[#4338CA]" />
           <span>{t('profiles.partners.readOnlyOversightHint')}</span>
         </div>
 
@@ -147,7 +138,7 @@ export function PartnersDirectoryPage() {
           <div className="space-y-4">
             <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
               <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
-                <Building2 className="h-4.5 w-4.5 text-[#4338CA]" />
+                <AppIcon name="building" size="sm" className="text-[#4338CA]" />
                 <h2 className="text-[15px] font-bold text-[#0F172A]">
                   {t('profiles.partners.companySpecsTitle')}
                 </h2>
@@ -193,7 +184,7 @@ export function PartnersDirectoryPage() {
             {repIdentity && (
               <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
                 <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
-                  <User className="h-4.5 w-4.5 text-[#4338CA]" />
+                  <AppIcon name="user" size="sm" className="text-[#4338CA]" />
                   <h2 className="text-[15px] font-bold text-[#0F172A]">
                     {t('profiles.shippers.repIdentityTitle')}
                   </h2>
@@ -249,7 +240,7 @@ export function PartnersDirectoryPage() {
           <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Users className="h-4.5 w-4.5 text-[#4338CA]" />
+                <AppIcon name="users" size="sm" className="text-[#4338CA]" />
                 <h2 className="text-[15px] font-bold text-[#0F172A]">
                   {t('profiles.partners.tabs.affiliatedDrivers')}
                 </h2>
@@ -260,7 +251,7 @@ export function PartnersDirectoryPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-start text-[13px]">
+              <table className="w-full min-w-[680px] border-collapse text-start text-[13px]">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
                     <th className="py-3 pe-3 text-start font-bold">
@@ -271,9 +262,6 @@ export function PartnersDirectoryPage() {
                     </th>
                     <th className="py-3 pe-3 text-start font-bold">
                       {t('profiles.drivers.colLicense')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.drivers.assignedVehicleLabel')}
                     </th>
                     <th className="py-3 pe-3 text-start font-bold">
                       {t('profiles.common.expiryCol')}
@@ -289,11 +277,6 @@ export function PartnersDirectoryPage() {
                     const drvIdentity = drv
                       ? identities.find((i) => i.id === drv.identityId)
                       : undefined;
-                    const activeAsg = assignments.find(
-                      (asg) =>
-                        asg.driverId === aff.driverId &&
-                        asg.status === 'ACTIVE',
-                    );
                     const affBadge =
                       aff.status === 'ACTIVE'
                         ? 'bg-[#DCFCE7] text-[#15803D]'
@@ -303,32 +286,30 @@ export function PartnersDirectoryPage() {
 
                     return (
                       <tr key={aff.id} className="hover:bg-[#F8FAFC]">
-                        <td className="py-3.5 pe-3">
+                        <td className="py-3.5 pe-4 text-start">
                           <div className="font-bold text-[#0F172A]">
                             {drvIdentity?.fullNameAr ?? aff.driverName}
                           </div>
-                          <div
-                            dir="ltr"
-                            className={`text-[12px] text-[#64748B] tabular-nums ${
-                              isAr ? 'text-right' : 'text-left'
-                            }`}
-                          >
-                            {drvIdentity?.phone ?? ''}
-                          </div>
+                          {drvIdentity?.phone && (
+                            <div className="text-[12px] text-[#64748B]">
+                              <span dir="ltr" className="inline-block tabular-nums">
+                                {drvIdentity.phone}
+                              </span>
+                            </div>
+                          )}
                         </td>
-                        <td className="py-3.5 pe-3">
+                        <td className="py-3.5 pe-4 text-start">
                           <span
                             className={`inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${affBadge}`}
                           >
                             {formatProfileValue(aff.status, isAr)}
                           </span>
                         </td>
-                        <td className="py-3.5 pe-3">
-                          <div
-                            dir="ltr"
-                            className="font-semibold text-[#0F172A] tabular-nums"
-                          >
-                            {drv?.licenseNumber ?? '—'}
+                        <td className="py-3.5 pe-4 text-start">
+                          <div className="font-semibold text-[#0F172A]">
+                            <span dir="ltr" className="inline-block tabular-nums">
+                              {drv?.licenseNumber ?? '—'}
+                            </span>
                           </div>
                           <div className="text-[12px] text-[#64748B]">
                             {drv
@@ -336,22 +317,7 @@ export function PartnersDirectoryPage() {
                               : '—'}
                           </div>
                         </td>
-                        <td className="py-3.5 pe-3">
-                          {activeAsg ? (
-                            <Link
-                              to={`/vehicles/${activeAsg.vehicleId}`}
-                              dir="ltr"
-                              className="font-bold text-[#4338CA] hover:underline tabular-nums"
-                            >
-                              {activeAsg.vehiclePlate}
-                            </Link>
-                          ) : (
-                            <span className="text-[12px] text-[#94A3B8]">
-                              {t('profiles.drivers.noVehicleAssigned')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 pe-3">
+                        <td className="py-3.5 pe-4 text-start">
                           <ExpiryDateCell
                             date={drv?.licenseExpiryDate}
                             isAr={isAr}
@@ -371,119 +337,10 @@ export function PartnersDirectoryPage() {
                   {partnerAffiliations.length === 0 && (
                     <tr>
                       <td
-                        colSpan={6}
+                        colSpan={5}
                         className="py-6 text-center text-[13px] text-[#94A3B8]"
                       >
                         {t('profiles.partners.noAffiliatedDrivers')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-
-        {activeTab === 'VEHICLES' && (
-          <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Truck className="h-4.5 w-4.5 text-[#4338CA]" />
-                <h2 className="text-[15px] font-bold text-[#0F172A]">
-                  {t('profiles.partners.tabs.companyVehicles')}
-                </h2>
-              </div>
-              <span className="text-[12px] font-medium text-[#64748B]">
-                {t('profiles.partners.vehiclesOversightNote')}
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-start text-[13px]">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.vehicles.colPlate')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.vehicles.colUnitBody')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.vehicles.colAssignedDriver')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('profiles.common.expiryCol')}
-                    </th>
-                    <th className="py-3 pe-3 text-start font-bold">
-                      {t('queue.statusCol')}
-                    </th>
-                    <th className="py-3 text-end font-bold">
-                      {t('queue.actionCol')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {partnerVehicles.map((veh) => {
-                    const activeAsg = assignments.find(
-                      (a) => a.vehicleId === veh.id && a.status === 'ACTIVE',
-                    );
-                    return (
-                      <tr key={veh.id} className="hover:bg-[#F8FAFC]">
-                        <td
-                          dir="ltr"
-                          className="py-3.5 pe-3 font-bold text-[#0F172A] tabular-nums"
-                        >
-                          {veh.plateNumber}
-                        </td>
-                        <td className="py-3.5 pe-3 text-[#475569]">
-                          {formatProfileValue(veh.transportUnitType, isAr)} •{' '}
-                          {formatProfileValue(veh.bodyType, isAr)} (
-                          {veh.maxLoadTons} T)
-                        </td>
-                        <td className="py-3.5 pe-3">
-                          {activeAsg ? (
-                            <Link
-                              to={`/drivers/${activeAsg.driverId}`}
-                              className="font-bold text-[#4338CA] hover:underline"
-                            >
-                              {activeAsg.driverName}
-                            </Link>
-                          ) : (
-                            <span className="text-[12px] text-[#94A3B8]">
-                              {t('profiles.vehicles.unassigned')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 pe-3">
-                          <ExpiryDateCell
-                            date={veh.registrationExpiryDate}
-                            isAr={isAr}
-                          />
-                        </td>
-                        <td className="py-3.5 pe-3">
-                          <OperationalStatusBadge
-                            status={veh.operationalStatus}
-                            isAr={isAr}
-                          />
-                        </td>
-                        <td className="py-3.5 text-end">
-                          <Link
-                            to={`/vehicles/${veh.id}`}
-                            className="inline-block rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
-                          >
-                            {t('profiles.common.openVehicleBtn')}
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {partnerVehicles.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="py-6 text-center text-[13px] text-[#94A3B8]"
-                      >
-                        {t('profiles.partners.noVehicles')}
                       </td>
                     </tr>
                   )}
@@ -522,9 +379,6 @@ export function PartnersDirectoryPage() {
       repIdentity?.idExpiryDate,
     ]);
     const drvCount = affiliations.filter((a) => a.partnerId === p.id).length;
-    const vehCount = vehicles.filter(
-      (v) => v.ownerKind === 'PARTNER' && v.ownerId === p.id,
-    ).length;
 
     return {
       partner: p,
@@ -532,7 +386,6 @@ export function PartnersDirectoryPage() {
       repIdentity,
       health,
       drvCount,
-      vehCount,
     };
   });
 
@@ -570,7 +423,7 @@ export function PartnersDirectoryPage() {
 
       <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
         <div className="relative max-w-[380px]">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+          <AppIcon name="search" size="sm" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
           <input
             type="text"
             value={searchQuery}
@@ -584,22 +437,22 @@ export function PartnersDirectoryPage() {
           <table className="w-full min-w-[840px] border-collapse text-start text-[13px]">
             <thead>
               <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.partners.colPartner')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.fields.companyCode')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.fields.crNumber')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.partners.colFleetSize')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('profiles.fields.transportLicenseExpiry')}
                 </th>
-                <th className="py-3 pe-3 text-start font-bold">
+                <th className="py-3 pe-4 text-start font-bold">
                   {t('queue.statusCol')}
                 </th>
                 <th className="py-3 text-end font-bold">
@@ -614,56 +467,61 @@ export function PartnersDirectoryPage() {
                   onClick={() => navigate(`/partners/${row.partner.id}`)}
                   className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
                 >
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <div className="font-bold text-[#0F172A]">
                       {row.company?.enterpriseName ?? row.partner.id}
                     </div>
-                    <div className="text-[12px] text-[#64748B]">
-                      {row.repIdentity?.fullNameAr ?? ''} •{' '}
-                      <span dir="ltr" className="tabular-nums">
-                        {row.repIdentity?.phone ?? ''}
-                      </span>
-                    </div>
+                    {(row.repIdentity?.fullNameAr || row.repIdentity?.phone) && (
+                      <div className="text-[12px] text-[#64748B]">
+                        {row.repIdentity?.fullNameAr ?? ''}
+                        {row.repIdentity?.fullNameAr && row.repIdentity?.phone
+                          ? ' • '
+                          : ''}
+                        {row.repIdentity?.phone && (
+                          <span dir="ltr" className="inline-block tabular-nums">
+                            {row.repIdentity.phone}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </td>
-                  <td
-                    dir="ltr"
-                    className="py-3.5 pe-3 font-bold text-[#4338CA] tabular-nums"
-                  >
-                    {row.partner.companyCode}
-                  </td>
-                  <td className="py-3.5 pe-3">
-                    <div
+                  <td className="py-3.5 pe-4 text-start font-bold text-[#4338CA]">
+                    <span
                       dir="ltr"
-                      className="font-semibold text-[#0F172A] tabular-nums"
+                      className="inline-block whitespace-nowrap tabular-nums"
                     >
-                      {row.company?.commercialRegistrationNumber ?? '—'}
+                      {row.partner.companyCode}
+                    </span>
+                  </td>
+                  <td className="py-3.5 pe-4 text-start">
+                    <div className="font-semibold text-[#0F172A]">
+                      <span dir="ltr" className="inline-block tabular-nums">
+                        {row.company?.commercialRegistrationNumber ?? '—'}
+                      </span>
                     </div>
                     <div className="text-[11.5px] text-[#64748B]">
-                      TL:{' '}
-                      <span dir="ltr" className="tabular-nums">
-                        {row.partner.transportLicenseNumber}
+                      <span
+                        dir="ltr"
+                        className="inline-block whitespace-nowrap tabular-nums"
+                      >
+                        {`TL: ${row.partner.transportLicenseNumber}`}
                       </span>
                     </div>
                   </td>
-                  <td className="py-3.5 pe-3 text-[12.5px] font-semibold text-[#0F172A] tabular-nums">
+                  <td className="py-3.5 pe-4 text-start text-[12.5px] font-semibold text-[#0F172A] tabular-nums">
                     <div>
                       {t('profiles.partners.driversCount', {
                         count: row.drvCount,
                       })}
                     </div>
-                    <div className="text-[12px] text-[#64748B]">
-                      {t('profiles.partners.vehiclesCount', {
-                        count: row.vehCount,
-                      })}
-                    </div>
                   </td>
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <ExpiryDateCell
                       date={row.partner.transportLicenseExpiryDate}
                       isAr={isAr}
                     />
                   </td>
-                  <td className="py-3.5 pe-3">
+                  <td className="py-3.5 pe-4 text-start">
                     <OperationalStatusBadge
                       status={row.partner.operationalStatus}
                       isAr={isAr}

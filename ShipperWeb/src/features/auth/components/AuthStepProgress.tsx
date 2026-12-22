@@ -4,15 +4,28 @@ import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 
 interface AuthStepProgressProps {
   currentStep: 1 | 2 | 3;
+  stepLabels?: [string, string, string];
 }
 
-export function AuthStepProgress({ currentStep }: AuthStepProgressProps) {
+export function AuthStepProgress({
+  currentStep,
+  stepLabels,
+}: AuthStepProgressProps) {
   const { t } = useTranslation('auth');
 
   const steps: Array<{ num: 1 | 2 | 3; label: string }> = [
-    { num: 1, label: t('screens.RegisterScreen.steps.step1') },
-    { num: 2, label: t('screens.RegisterScreen.steps.step2') },
-    { num: 3, label: t('screens.RegisterScreen.steps.step3') },
+    {
+      num: 1,
+      label: stepLabels?.[0] ?? t('screens.RegisterScreen.steps.step1'),
+    },
+    {
+      num: 2,
+      label: stepLabels?.[1] ?? t('screens.RegisterScreen.steps.step2'),
+    },
+    {
+      num: 3,
+      label: stepLabels?.[2] ?? t('screens.RegisterScreen.steps.step3'),
+    },
   ];
 
   return (

@@ -74,12 +74,15 @@ abstract final class FormValidators {
     return null;
   }
 
-  static ValidationErrorKey? validateStrongPassword(String? value) {
+  static ValidationErrorKey? validateStrongPassword(
+    String? value, {
+    int minLength = 8,
+  }) {
     final password = value ?? '';
     if (password.trim().isEmpty) {
       return ValidationErrorKey.passwordRequired;
     }
-    if (password.length < 8 ||
+    if (password.length < minLength ||
         !_hasLetterRegex.hasMatch(password) ||
         !_hasDigitRegex.hasMatch(password)) {
       return ValidationErrorKey.passwordStrengthInvalid;
@@ -103,8 +106,9 @@ abstract final class FormValidators {
 
   static String? resolveValidationError(
     AppLocalizations l10n,
-    ValidationErrorKey? key,
-  ) {
+    ValidationErrorKey? key, {
+    int passwordMinLength = 8,
+  }) {
     if (key == null) return null;
     return switch (key) {
       ValidationErrorKey.fieldRequired => l10n.errorValidationFieldRequired,
@@ -119,7 +123,7 @@ abstract final class FormValidators {
       ValidationErrorKey.passwordTooShort =>
         l10n.errorValidationPasswordTooShort,
       ValidationErrorKey.passwordStrengthInvalid =>
-        l10n.errorValidationPasswordStrength,
+        l10n.errorValidationPasswordMinLengthDynamic(passwordMinLength),
       ValidationErrorKey.confirmPasswordRequired =>
         l10n.errorValidationConfirmPasswordRequired,
       ValidationErrorKey.passwordsDoNotMatch =>

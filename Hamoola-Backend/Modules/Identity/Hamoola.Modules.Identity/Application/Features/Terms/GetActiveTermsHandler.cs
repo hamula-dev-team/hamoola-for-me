@@ -24,14 +24,14 @@ public sealed class GetActiveTermsHandler(IIdentityQueries queries)
         if (!IdentityEnumCodec.TryParse<UserRole>(targetRole, out var role))
         {
             return Result.Failure<ActiveTermsDto>(
-                Error.Validation(IdentityErrors.TermsGetActiveInvalidRole));
+                DomainError.Validation(IdentityErrors.TermsGetActiveInvalidRole));
         }
 
         var terms = await queries.GetActiveTermsByRoleAsync(role, cancellationToken);
         if (terms is null)
         {
             return Result.Failure<ActiveTermsDto>(
-                Error.NotFound(IdentityErrors.TermsGetActiveNotFound));
+                DomainError.NotFound(IdentityErrors.TermsGetActiveNotFound));
         }
 
         return Result.Success(terms);

@@ -1,3 +1,4 @@
+using Hamoola.Modules.Identity.Application.Features.Nationalities;
 using Hamoola.Modules.Identity.Application.Features.Portals;
 using Hamoola.Modules.Identity.Application.Features.Terms;
 using Hamoola.Modules.Identity.Domain.Enums;
@@ -11,4 +12,6 @@ public interface IIdentityQueries
 {
     Task<IReadOnlyList<PortalDto>> GetPortalsAsync(bool includeInactive, CancellationToken cancellationToken);
     Task<ActiveTermsDto?> GetActiveTermsByRoleAsync(UserRole targetRole, CancellationToken cancellationToken);
+    Task<IReadOnlyList<NationalityDto>> GetNationalitiesAsync(bool includeInactive, CancellationToken cancellationToken);
+    Task<NationalityDto?> GetNationalityByCodeAsync(string code, CancellationToken cancellationToken);
 }

@@ -23,7 +23,7 @@ public sealed record OtpPolicy(
     int GatewayTimeoutSeconds);
 
 /// <summary>
-/// Provides live OTP configuration from <c>administration.system_settings</c>.
+/// Provides live OTP configuration from <c>settings.entries</c>.
 /// </summary>
 public interface IOtpPolicyProvider
 {

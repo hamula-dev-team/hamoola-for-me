@@ -4,33 +4,43 @@ export type DepartmentCode =
   | 'COMPLIANCE'
   | 'OPERATIONS'
   | 'CUSTOMER_SUPPORT'
-  | 'FINANCE';
+  | 'FINANCE'
+  | (string & {});
 
 export type RoleCode =
   | 'SUPER_ADMIN'
+  | 'ADMIN'
   | 'VERIFICATION_OFFICER'
   | 'COMPLIANCE_SUPERVISOR'
   | 'OPERATIONS_DISPATCHER'
   | 'SUPPORT_AGENT'
-  | 'FINANCE_AUDITOR';
+  | 'FINANCE_AUDITOR'
+  | (string & {});
 
 export type PermissionCode =
-  | 'administration.staff.view'
-  | 'administration.staff.manage'
-  | 'administration.roles.manage'
-  | 'administration.settings.view'
-  | 'administration.settings.manage'
-  | 'administration.audit_logs.view'
-  | 'verification.requests.view'
-  | 'verification.requests.review'
-  | 'verification.shippers.approve'
-  | 'verification.drivers.approve'
-  | 'verification.partners.approve'
-  | 'verification.vehicles.approve'
-  | 'verification.entities.status_manage'
-  | 'fleet.affiliations.view'
-  | 'fleet.assignments.view'
-  | 'fleet.compatibilities.manage';
+  | 'staff.view'
+  | 'staff.manage'
+  | 'rbac.view'
+  | 'rbac.manage'
+  | 'settings.view'
+  | 'settings.manage'
+  | 'audit.view'
+  | 'verification.view'
+  | 'verification.manage'
+  | 'profiles.view'
+  | 'profiles.manage'
+  | 'identity.users.view'
+  | 'identity.users.lock'
+  | 'identity.users.ban'
+  | 'identity.users.change_phone'
+  | 'identity.accounts.suspend'
+  | 'identity.accounts.revoke'
+  | 'identity.sessions.manage'
+  | 'identity.otp.support'
+  | 'identity.deletion.manage'
+  | 'identity.portals.manage'
+  | 'identity.catalogs.manage'
+  | 'identity.terms.manage';
 
 export type EmploymentStatus = 'ACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED';
 
@@ -61,21 +71,11 @@ export interface AdminRole {
   permissions: PermissionCode[];
 }
 
-export interface PermissionDependency {
-  permissionCode: PermissionCode;
-  requiredPermissionCode: PermissionCode;
-  dependencyType: 'AUTO_IMPLIED';
-  rationaleAr: string;
-  rationaleEn: string;
-}
-
 export interface AdminStaffMember {
   id: string;
   employeeCode: string;
   fullNameAr: string;
   fullNameEn: string;
-  jobTitleAr: string;
-  jobTitleEn: string;
   email: string;
   departmentCode: DepartmentCode;
   employmentStatus: EmploymentStatus;
@@ -91,22 +91,23 @@ export interface AdminStaffMember {
 
 export interface EffectivePermissionEntry {
   code: PermissionCode;
-  source: 'ROLE' | 'DIRECT' | 'AUTO_IMPLIED';
+  source: 'ROLE' | 'DIRECT';
   via?: string;
 }
 
 export type VerificationRequestType =
   | 'PERSONAL_ID'
   | 'DRIVER'
-  | 'COMPANY'
-  | 'VEHICLE';
+  | 'COMPANY';
 
 export interface VerificationAttachment {
   id: string;
+  requestId?: string;
   documentType: string;
   fileName: string;
   mimeType: string;
   sizeLabel: string;
+  isApprovedArchive?: boolean;
 }
 
 export interface VerificationFieldEdit {
@@ -122,15 +123,57 @@ export interface VerificationRequestItem {
   requestType: VerificationRequestType;
   subRoleLabel: string;
   attemptNumber: number;
-  status: 'SUBMITTED' | 'APPROVED' | 'REJECTED';
+  status: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   submittedAt: string;
   reviewedAt: string | null;
   reviewedByStaffCode: string | null;
   rejectionReason: string | null;
+  isAssignedToCaller: boolean;
+  isAssignedToOther: boolean;
+  assignedStaffId: string | null;
+  assignedStaffNameAr: string | null;
+  assignedStaffNameEn: string | null;
+  assignedStaffEmployeeCode: string | null;
+  assignedAt: string | null;
+  assignmentExpiresAt: string | null;
+  assignmentVersion: number | null;
+  hasSavedDraft: boolean;
+  reviewDraftData: Record<string, string> | null;
+  reviewDraftNotes: string | null;
   submittedDraft: Record<string, string>;
   verifiedProfile: Record<string, string> | null;
   officerEdits: Record<string, VerificationFieldEdit>;
   documents: VerificationAttachment[];
+}
+
+export interface AdminQueueNotice {
+  requestId: string;
+  requestType: 'PERSONAL_ID' | 'DRIVER' | 'COMPANY';
+  reasonCode: 'UNLOCKED_BY_ADMIN' | 'TAKEN_OVER_BY_ADMIN' | 'EXPIRED';
+  createdAt: string;
+  blockedUntil: string | null;
+}
+
+export interface AdminQueueVisualPolicy {
+  indicatorsEnabled: boolean;
+  availableEnabled: boolean;
+  availableColor: string;
+  inReviewEnabled: boolean;
+  inReviewColor: string;
+  rejectedEnabled: boolean;
+  rejectedColor: string;
+}
+
+export interface AdminVerificationQueueSummary {
+  availableCount: number;
+  myActiveCount: number;
+  teamActiveCount: number | null;
+  rejectedCount?: number;
+  reviewTimeoutMinutes: number;
+  maxActiveAssignmentsPerStaff: number;
+  cooldownMinutes?: number;
+  visualPolicy?: AdminQueueVisualPolicy | null;
+  pendingNotices?: AdminQueueNotice[];
 }
 
 export type OperationalStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
@@ -138,7 +181,7 @@ export type LicenseCategoryCode =
   | 'HEAVY_TRANSPORT'
   | 'PUBLIC_WORKS'
   | 'MEDIUM_TRANSPORT';
-export type ProfileEntityKind = 'SHIPPER' | 'DRIVER' | 'PARTNER' | 'VEHICLE';
+export type ProfileEntityKind = 'SHIPPER' | 'DRIVER' | 'PARTNER';
 
 export interface VerifiedEntityItem {
   id: string;
@@ -194,6 +237,7 @@ export interface VerifiedShipperProfile {
   id: string;
   portalAccountId: string;
   userId: string;
+  customerCode?: string | null;
   shipperType: 'INDIVIDUAL' | 'BUSINESS';
   identityId: string;
   companyId: string | null;
@@ -237,28 +281,8 @@ export interface VerifiedPartnerProfile {
   transportDocuments: VerificationAttachment[];
 }
 
-export interface VerifiedVehicleProfile {
-  id: string;
-  portalAccountId: string;
-  ownerUserId: string;
-  ownerKind: 'PARTNER' | 'DRIVER_INDEPENDENT';
-  ownerId: string;
-  sourceRequestId: string;
-  plateNumber: string;
-  transportUnitType: string;
-  bodyType: string;
-  maxLoadTons: string;
-  registrationExpiryDate: string;
-  operationalStatus: OperationalStatus;
-  approvedByStaffCode: string;
-  approvedAt: string;
-  statusReason: string | null;
-  documents: VerificationAttachment[];
-}
-
 export interface StatusCascadePreview {
   affectedAffiliationsCount: number;
-  affectedAssignmentsCount: number;
   summaryAr: string;
   summaryEn: string;
 }
@@ -278,26 +302,6 @@ export interface FleetAffiliationItem {
     | 'CANCELLED'
     | 'TERMINATED';
   updatedAt: string;
-}
-
-export interface FleetAssignmentItem {
-  id: string;
-  vehicleId: string;
-  driverId: string;
-  partnerId?: string | null;
-  vehiclePlate: string;
-  unitType: string;
-  driverName: string;
-  assignmentType: 'FLEET' | 'INDEPENDENT';
-  status: 'ACTIVE' | 'ENDED';
-  assignedAt: string;
-}
-
-export interface LicenseCompatibilityItem {
-  licenseCategory: LicenseCategoryCode;
-  transportUnitType: string;
-  isActive: boolean;
-  notesAr: string;
 }
 
 export interface AdminAuditLogItem {

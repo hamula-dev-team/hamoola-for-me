@@ -27,6 +27,18 @@ class HomeShellScreen extends StatefulWidget {
 class _HomeShellScreenState extends State<HomeShellScreen> {
   int _selectedIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    widget.sessionController.setActiveWork(true);
+  }
+
+  @override
+  void dispose() {
+    widget.sessionController.setActiveWork(false);
+    super.dispose();
+  }
+
   void _selectTab(int index) {
     if (_selectedIndex == index) return;
     setState(() {
@@ -38,16 +50,24 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final tabs = <({AppIconName icon, String label, bool matchDir})>[
-      (icon: AppIconName.homeNav, label: l10n.navTabHome, matchDir: false),
+      (
+        icon: AppIconName.homeNav,
+        label: l10n.screenHomeShellNavHome,
+        matchDir: false,
+      ),
       (
         icon: AppIconName.truckNav,
-        label: l10n.navTabShipments,
+        label: l10n.screenHomeShellNavShipments,
         matchDir: true,
       ),
-      (icon: AppIconName.walletNav, label: l10n.navTabWallet, matchDir: false),
+      (
+        icon: AppIconName.walletNav,
+        label: l10n.screenHomeShellNavWallet,
+        matchDir: false,
+      ),
       (
         icon: AppIconName.accountNav,
-        label: l10n.navTabAccount,
+        label: l10n.screenHomeShellNavAccount,
         matchDir: false,
       ),
     ];
@@ -55,7 +75,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     return ListenableBuilder(
       listenable: widget.sessionController,
       builder: (context, _) {
-        return Scaffold(
+        return PopScope(
+          canPop: true,
+          child: Scaffold(
           backgroundColor: ShipperColors.background,
           body: SafeArea(
             bottom: false,
@@ -71,6 +93,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 AccountTabView(
                   localeController: widget.localeController,
                   sessionController: widget.sessionController,
+                  onSelectTab: _selectTab,
                 ),
               ],
             ),
@@ -150,6 +173,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               ),
             ),
           ),
+        ),
         );
       },
     );

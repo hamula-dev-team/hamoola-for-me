@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Verification.AdminApprove.AssignmentConflict" xml:space="preserve">
+    <value>This request is currently assigned to another officer.</value>
+  </data>
+  <data name="Verification.AdminApprove.AssignmentStale" xml:space="preserve">
+    <value>The review timeout expired or the request was returned to the queue; please refresh and start review again.</value>
+  </data>
+  <data name="Verification.AdminApprove.DuplicateIdNumber" xml:space="preserve">
+    <value>This National ID number is already registered for another verified account.</value>
+  </data>
+  <data name="Verification.AdminApprove.Forbidden" xml:space="preserve">
+    <value>You do not have permission to approve this verification request type.</value>
+  </data>
+  <data name="Verification.AdminApprove.InvalidInput" xml:space="preserve">
+    <value>Submitted request ID or verified fields are invalid for approval.</value>
+  </data>
+  <data name="Verification.AdminApprove.InvalidStatus" xml:space="preserve">
+    <value>Only requests in SUBMITTED status can be approved.</value>
+  </data>
+  <data name="Verification.AdminApprove.Success" xml:space="preserve">
+    <value>Verification request approved and profile promoted successfully.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.AssignmentStale" xml:space="preserve">
+    <value>The assignment state changed for this request; please refresh and retry.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.Forbidden" xml:space="preserve">
+    <value>You do not have permission to close verification requests administratively.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.InvalidStatus" xml:space="preserve">
+    <value>Only submitted requests can be closed administratively.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.Success" xml:space="preserve">
+    <value>Verification request closed administratively.</value>
+  </data>
+  <data name="Verification.AdminQueue.Forbidden" xml:space="preserve">
+    <value>You do not have permission to view team reviews.</value>
+  </data>
+  <data name="Verification.AdminQueue.GetDetail.Success" xml:space="preserve">
+    <value>Verification request details retrieved successfully.</value>
+  </data>
+  <data name="Verification.AdminQueue.List.Success" xml:space="preserve">
+    <value>Verification requests retrieved successfully.</value>
+  </data>
+  <data name="Verification.AdminQueue.NoticeAck.Success" xml:space="preserve">
+    <value>Queue notice acknowledged successfully.</value>
+  </data>
+  <data name="Verification.AdminQueue.NotFound" xml:space="preserve">
+    <value>The requested verification request was not found.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.AlreadyAssigned" xml:space="preserve">
+    <value>This request is currently under review by another officer.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.CooldownActive" xml:space="preserve">
+    <value>This request is temporarily hidden from your queue following a supervisor action or review timeout.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.Forbidden" xml:space="preserve">
+    <value>You do not have permission to start verification reviews.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.InvalidStatus" xml:space="preserve">
+    <value>Only requests awaiting review can be picked.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.MaxActiveReached" xml:space="preserve">
+    <value>You have reached the maximum number of concurrent active reviews; finish or return your current request first.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.Success" xml:space="preserve">
+    <value>Verification review started successfully.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.AssignmentStale" xml:space="preserve">
+    <value>The assignment state changed for this request; please refresh the list.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.Forbidden" xml:space="preserve">
+    <value>You do not have permission to return this request to the queue.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.InvalidStatus" xml:space="preserve">
+    <value>Only submitted requests can be returned to the queue.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.Success" xml:space="preserve">
+    <value>Draft saved and request returned to the available queue.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.AssignmentStale" xml:space="preserve">
+    <value>The review window expired or the request was reassigned; please refresh and start the review again.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.InvalidData" xml:space="preserve">
+    <value>Submitted review draft payload is invalid.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.InvalidStatus" xml:space="preserve">
+    <value>Review drafts can only be saved for submitted requests.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.Success" xml:space="preserve">
+    <value>Review draft and internal notes saved successfully.</value>
+  </data>
+  <data name="Verification.AdminQueue.Summary.Success" xml:space="preserve">
+    <value>Verification queue summary retrieved successfully.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.Forbidden" xml:space="preserve">
+    <value>You do not have permission to take over team reviews.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.InvalidStatus" xml:space="preserve">
+    <value>Only submitted requests can be taken over.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.MaxActiveReached" xml:space="preserve">
+    <value>You have reached the maximum number of active reviews; finish or return your current request first.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.Success" xml:space="preserve">
+    <value>Verification review taken over successfully.</value>
+  </data>
+  <data name="Verification.AdminReject.AssignmentConflict" xml:space="preserve">
+    <value>This request is currently assigned to another officer.</value>
+  </data>
+  <data name="Verification.AdminReject.AssignmentStale" xml:space="preserve">
+    <value>The review timeout expired or the request was returned to the queue; please refresh and start review again.</value>
+  </data>
+  <data name="Verification.AdminReject.Forbidden" xml:space="preserve">
+    <value>You do not have permission to reject verification requests.</value>
+  </data>
+  <data name="Verification.AdminReject.InvalidStatus" xml:space="preserve">
+    <value>Only requests in SUBMITTED status can be rejected.</value>
+  </data>
+  <data name="Verification.AdminReject.ReasonRequired" xml:space="preserve">
+    <value>Please provide a clear rejection reason.</value>
+  </data>
+  <data name="Verification.AdminReject.Success" xml:space="preserve">
+    <value>Verification request rejected and recorded in audit logs successfully.</value>
+  </data>
+  <data name="Verification.Documents.Get.Forbidden" xml:space="preserve">
+    <value>You do not have permission to view this document.</value>
+  </data>
+  <data name="Verification.Documents.Get.NotFound" xml:space="preserve">
+    <value>Requested verification document was not found.</value>
+  </data>
+  <data name="Verification.PersonalId.GetMe.Success" xml:space="preserve">
+    <value>Personal identity verification status retrieved successfully.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.AccountNotActive" xml:space="preserve">
+    <value>Your portal account is not active and cannot submit a verification request.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.AlreadySubmitted" xml:space="preserve">
+    <value>You already have a personal identity verification request under review.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.AlreadyVerified" xml:space="preserve">
+    <value>Your personal identity is already verified and approved.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.DuplicateIdNumber" xml:space="preserve">
+    <value>This National ID number is already registered and verified for another account.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.ExpiredDocument" xml:space="preserve">
+    <value>Expired National ID documents cannot be submitted for verification.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidDates" xml:space="preserve">
+    <value>Inconsistent ID dates; issue date must follow date of birth and expiry date must follow issue date.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidDocumentPayload" xml:space="preserve">
+    <value>One of the uploaded files is invalid, exceeds 15 MB, or does not match allowed image/PDF formats.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidIdNumber" xml:space="preserve">
+    <value>Invalid National ID number format; only letters, digits, and hyphens are allowed.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidInput" xml:space="preserve">
+    <value>Please ensure all submitted personal identity verification details are valid.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidNames" xml:space="preserve">
+    <value>All four name parts are required and must be 2–50 characters each.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidNationality" xml:space="preserve">
+    <value>The selected nationality code is invalid or inactive.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.LockedForReview" xml:space="preserve">
+    <value>This verification request is currently under active review by administration and cannot be edited until the review finishes.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.MissingDocuments" xml:space="preserve">
+    <value>All required personal identity attachments (front, back, and selfie with ID) must be provided.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.Success" xml:space="preserve">
+    <value>Personal identity verification request submitted for review successfully.</value>
+  </data>
+</root>

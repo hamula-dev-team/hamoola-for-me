@@ -39,6 +39,7 @@ internal sealed class UserPortalAccountConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.VerifiedAt).HasColumnType("timestamp with time zone");
         builder.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").IsRequired();
         builder.Property(x => x.UpdatedAt).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").IsRequired();
+        builder.Property(x => x.RowVersion).HasColumnName("xmin").HasColumnType("xid").IsRowVersion();
 
         builder.HasIndex(x => x.UserId).IsUnique().HasDatabaseName("uq_user_portal_accounts_one_per_user");
 

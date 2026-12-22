@@ -11,6 +11,7 @@ enum AppIconName {
   lockShield,
   bell,
   shieldAlert,
+  wifiOff,
   packageSearch,
   truckNav,
   emptyBox,

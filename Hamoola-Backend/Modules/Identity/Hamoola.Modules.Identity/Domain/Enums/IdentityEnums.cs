@@ -11,7 +11,17 @@ public enum UserGlobalStatus
 {
     Active = 1,
     Locked = 2,
-    Banned = 3
+    Banned = 3,
+    PendingDeletion = 4,
+    Deleted = 5
+}
+
+public enum AccountDeletionRequestStatus
+{
+    Pending = 1,
+    Cancelled = 2,
+    Rejected = 3,
+    Approved = 4
 }
 
 public enum PortalCategory
@@ -57,7 +67,8 @@ public enum OtpPurpose
 {
     Registration = 1,
     PasswordReset = 2,
-    PhoneChange = 3
+    PhoneChange = 3,
+    DeviceVerification = 4
 }
 
 /// <summary>
@@ -74,7 +85,14 @@ public static class IdentityEnumCodec
         [typeof(UserGlobalStatus)] = BuildMap(
             (UserGlobalStatus.Active, "ACTIVE"),
             (UserGlobalStatus.Locked, "LOCKED"),
-            (UserGlobalStatus.Banned, "BANNED")),
+            (UserGlobalStatus.Banned, "BANNED"),
+            (UserGlobalStatus.PendingDeletion, "PENDING_DELETION"),
+            (UserGlobalStatus.Deleted, "DELETED")),
+        [typeof(AccountDeletionRequestStatus)] = BuildMap(
+            (AccountDeletionRequestStatus.Pending, "PENDING"),
+            (AccountDeletionRequestStatus.Cancelled, "CANCELLED"),
+            (AccountDeletionRequestStatus.Rejected, "REJECTED"),
+            (AccountDeletionRequestStatus.Approved, "APPROVED")),
         [typeof(PortalCategory)] = BuildMap(
             (PortalCategory.PublicInfo, "PUBLIC_INFO"),
             (PortalCategory.Transactional, "TRANSACTIONAL"),
@@ -102,7 +120,8 @@ public static class IdentityEnumCodec
         [typeof(OtpPurpose)] = BuildMap(
             (OtpPurpose.Registration, "REGISTRATION"),
             (OtpPurpose.PasswordReset, "PASSWORD_RESET"),
-            (OtpPurpose.PhoneChange, "PHONE_CHANGE"))
+            (OtpPurpose.PhoneChange, "PHONE_CHANGE"),
+            (OtpPurpose.DeviceVerification, "DEVICE_VERIFICATION"))
     };
 
     public static string ToDatabaseValue<TEnum>(TEnum value) where TEnum : struct, Enum

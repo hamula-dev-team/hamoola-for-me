@@ -17,6 +17,8 @@ export interface StaffDepartmentCatalogDto {
 
 export interface StaffRoleCatalogDto {
   code: string;
+  departmentCode: DepartmentCode;
+  hierarchyLevel: number;
   nameAr: string;
   nameEn: string;
   descriptionAr: string | null;
@@ -54,8 +56,6 @@ export interface StaffDirectoryItemDto {
   employeeCode: string;
   fullNameAr: string;
   fullNameEn: string;
-  jobTitleAr: string;
-  jobTitleEn: string;
   email: string;
   departmentCode: DepartmentCode;
   departmentNameAr: string;
@@ -65,6 +65,7 @@ export interface StaffDirectoryItemDto {
   hiredAt: string;
   lastLoginAt: string | null;
   activeRoleCodes: string[];
+  hierarchyLevel?: number;
 }
 
 export interface StaffRoleAssignmentDto {
@@ -92,6 +93,7 @@ export interface StaffPermissionAssignmentDto {
   grantedByNameAr: string | null;
   grantedByNameEn: string | null;
   grantedAt: string;
+  lockedBySuperAdmin?: boolean;
 }
 
 export interface StaffEffectivePermissionDto {
@@ -107,8 +109,6 @@ export interface StaffDetailDto {
   employeeCode: string;
   fullNameAr: string;
   fullNameEn: string;
-  jobTitleAr: string;
-  jobTitleEn: string;
   email: string;
   departmentCode: DepartmentCode;
   departmentNameAr: string;
@@ -130,15 +130,17 @@ export interface StaffDetailDto {
   activeRoles: StaffRoleAssignmentDto[];
   activeDirectAndDependencyGrants: StaffPermissionAssignmentDto[];
   effectivePermissions: StaffEffectivePermissionDto[];
+  rowVersion?: string | null;
+  deniedPermissionCodes?: PermissionCode[];
+  superAdminLockedPermissionCodes?: PermissionCode[];
 }
 
 export interface CreateAdminStaffRequestBody {
   fullNameAr: string;
   fullNameEn: string;
-  jobTitleAr: string;
-  jobTitleEn: string;
   email: string;
   departmentCode: DepartmentCode;
+  roleCode?: string | null;
   initialPassword: string;
   directPermissionCodes: PermissionCode[];
   auditReason: string;
@@ -146,26 +148,72 @@ export interface CreateAdminStaffRequestBody {
 
 export interface UpdateAdminStaffAccessRequestBody {
   departmentCode: DepartmentCode;
+  roleCodes?: string[];
   directPermissionCodes: PermissionCode[];
   expectedUpdatedAt: string;
-  auditReason: string;
+  rowVersion?: string | null;
+  auditReason?: string | null;
+  deniedPermissionCodes?: PermissionCode[];
+}
+
+export interface CreateRoleRequestBody {
+  code?: string | null;
+  departmentCode: DepartmentCode;
+  nameAr: string;
+  nameEn: string;
+  permissionCodes: PermissionCode[];
+}
+
+export interface UpdateRoleRequestBody {
+  nameAr: string;
+  nameEn: string;
+  isActive: boolean;
+  permissionCodes: PermissionCode[];
+}
+
+export interface CreateDepartmentRequestBody {
+  code?: string | null;
+  nameAr: string;
+  nameEn: string;
+  defaultRoleNameAr: string;
+  defaultRoleNameEn: string;
+  permissionCodes: PermissionCode[];
+}
+
+export interface UpdateDepartmentRequestBody {
+  nameAr: string;
+  nameEn: string;
+  isActive: boolean;
+  defaultRoleNameAr: string;
+  defaultRoleNameEn: string;
+  permissionCodes: PermissionCode[];
+}
+
+export interface UpdatePermissionRequestBody {
+  nameAr: string;
+  nameEn: string;
+  departmentCode: DepartmentCode;
+  isActive: boolean;
 }
 
 export interface ChangeAdminStaffStatusRequestBody {
   employmentStatus: EmploymentStatus;
   statusReason: string | null;
   expectedUpdatedAt: string;
+  rowVersion?: string | null;
   auditReason: string;
 }
 
 export interface ResetAdminStaffPasswordRequestBody {
   newPassword: string;
   expectedUpdatedAt: string;
+  rowVersion?: string | null;
   auditReason: string;
 }
 
 export interface UnlockAdminStaffRequestBody {
   expectedUpdatedAt: string;
+  rowVersion?: string | null;
   auditReason: string;
 }
 
@@ -173,7 +221,7 @@ export function fetchDepartmentsCatalogApi(
   token: string,
   language: string,
 ): Promise<AdminApiResult<StaffDepartmentCatalogDto[]>> {
-  return requestAdminApi<StaffDepartmentCatalogDto[]>('/api/v1/administration/departments', {
+  return requestAdminApi<StaffDepartmentCatalogDto[]>('/api/v1/staff/departments', {
     method: 'GET',
     language,
     token,
@@ -184,7 +232,7 @@ export function fetchRolesCatalogApi(
   token: string,
   language: string,
 ): Promise<AdminApiResult<StaffRoleCatalogDto[]>> {
-  return requestAdminApi<StaffRoleCatalogDto[]>('/api/v1/administration/roles', {
+  return requestAdminApi<StaffRoleCatalogDto[]>('/api/v1/staff/roles', {
     method: 'GET',
     language,
     token,
@@ -195,7 +243,7 @@ export function fetchPermissionsCatalogApi(
   token: string,
   language: string,
 ): Promise<AdminApiResult<StaffPermissionsCatalogResponseDto>> {
-  return requestAdminApi<StaffPermissionsCatalogResponseDto>('/api/v1/administration/permissions', {
+  return requestAdminApi<StaffPermissionsCatalogResponseDto>('/api/v1/staff/permissions', {
     method: 'GET',
     language,
     token,
@@ -223,7 +271,7 @@ export function fetchStaffDirectoryApi(
   }
   const qs = params.toString();
   return requestAdminApi<StaffDirectoryItemDto[]>(
-    `/api/v1/administration/staff${qs ? `?${qs}` : ''}`,
+    `/api/v1/staff/members${qs ? `?${qs}` : ''}`,
     {
       method: 'GET',
       language,
@@ -238,7 +286,7 @@ export function fetchStaffDetailApi(
   staffId: string,
 ): Promise<AdminApiResult<StaffDetailDto>> {
   return requestAdminApi<StaffDetailDto>(
-    `/api/v1/administration/staff/${encodeURIComponent(staffId)}`,
+    `/api/v1/staff/members/${encodeURIComponent(staffId)}`,
     {
       method: 'GET',
       language,
@@ -252,7 +300,7 @@ export function createAdminStaffApi(
   language: string,
   body: CreateAdminStaffRequestBody,
 ): Promise<AdminApiResult<StaffDetailDto>> {
-  return requestAdminApi<StaffDetailDto>('/api/v1/administration/staff', {
+  return requestAdminApi<StaffDetailDto>('/api/v1/staff/members', {
     method: 'POST',
     language,
     token,
@@ -267,7 +315,7 @@ export function updateAdminStaffAccessApi(
   body: UpdateAdminStaffAccessRequestBody,
 ): Promise<AdminApiResult<StaffDetailDto>> {
   return requestAdminApi<StaffDetailDto>(
-    `/api/v1/administration/staff/${encodeURIComponent(staffId)}/access`,
+    `/api/v1/staff/members/${encodeURIComponent(staffId)}/access`,
     {
       method: 'PUT',
       language,
@@ -284,7 +332,7 @@ export function changeAdminStaffStatusApi(
   body: ChangeAdminStaffStatusRequestBody,
 ): Promise<AdminApiResult<StaffDetailDto>> {
   return requestAdminApi<StaffDetailDto>(
-    `/api/v1/administration/staff/${encodeURIComponent(staffId)}/status`,
+    `/api/v1/staff/members/${encodeURIComponent(staffId)}/status`,
     {
       method: 'PATCH',
       language,
@@ -301,7 +349,7 @@ export function resetAdminStaffPasswordApi(
   body: ResetAdminStaffPasswordRequestBody,
 ): Promise<AdminApiResult<StaffDetailDto>> {
   return requestAdminApi<StaffDetailDto>(
-    `/api/v1/administration/staff/${encodeURIComponent(staffId)}/reset-password`,
+    `/api/v1/staff/members/${encodeURIComponent(staffId)}/reset-password`,
     {
       method: 'POST',
       language,
@@ -318,9 +366,86 @@ export function unlockAdminStaffApi(
   body: UnlockAdminStaffRequestBody,
 ): Promise<AdminApiResult<StaffDetailDto>> {
   return requestAdminApi<StaffDetailDto>(
-    `/api/v1/administration/staff/${encodeURIComponent(staffId)}/unlock`,
+    `/api/v1/staff/members/${encodeURIComponent(staffId)}/unlock`,
     {
       method: 'POST',
+      language,
+      token,
+      body,
+    },
+  );
+}
+
+export function createDepartmentApi(
+  token: string,
+  language: string,
+  body: CreateDepartmentRequestBody,
+): Promise<AdminApiResult<StaffDepartmentCatalogDto>> {
+  return requestAdminApi<StaffDepartmentCatalogDto>('/api/v1/staff/departments', {
+    method: 'POST',
+    language,
+    token,
+    body,
+  });
+}
+
+export function updateDepartmentApi(
+  token: string,
+  language: string,
+  departmentCode: string,
+  body: UpdateDepartmentRequestBody,
+): Promise<AdminApiResult<StaffDepartmentCatalogDto>> {
+  return requestAdminApi<StaffDepartmentCatalogDto>(
+    `/api/v1/staff/departments/${encodeURIComponent(departmentCode)}`,
+    {
+      method: 'PUT',
+      language,
+      token,
+      body,
+    },
+  );
+}
+
+export function createRoleApi(
+  token: string,
+  language: string,
+  body: CreateRoleRequestBody,
+): Promise<AdminApiResult<StaffRoleCatalogDto>> {
+  return requestAdminApi<StaffRoleCatalogDto>('/api/v1/staff/roles', {
+    method: 'POST',
+    language,
+    token,
+    body,
+  });
+}
+
+export function updateRoleApi(
+  token: string,
+  language: string,
+  roleCode: string,
+  body: UpdateRoleRequestBody,
+): Promise<AdminApiResult<StaffRoleCatalogDto>> {
+  return requestAdminApi<StaffRoleCatalogDto>(
+    `/api/v1/staff/roles/${encodeURIComponent(roleCode)}`,
+    {
+      method: 'PUT',
+      language,
+      token,
+      body,
+    },
+  );
+}
+
+export function updatePermissionApi(
+  token: string,
+  language: string,
+  permissionCode: string,
+  body: UpdatePermissionRequestBody,
+): Promise<AdminApiResult<StaffPermissionCatalogDto>> {
+  return requestAdminApi<StaffPermissionCatalogDto>(
+    `/api/v1/staff/permissions/${encodeURIComponent(permissionCode)}`,
+    {
+      method: 'PATCH',
       language,
       token,
       body,

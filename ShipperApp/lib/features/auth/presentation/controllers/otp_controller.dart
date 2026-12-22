@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// State controller for 6-digit OTP entry, 5-minute countdown, and Rule 09 validation.
+/// State controller for dynamic-length OTP entry, configurable cooldown timer, and Rule 09 validation.
 class OtpController extends ChangeNotifier {
-  OtpController() {
+  OtpController({
+    this.otpLength = 6,
+    int initialCooldownSeconds = 60,
+  }) : _cooldownSeconds = initialCooldownSeconds {
     for (var i = 0; i < otpLength; i++) {
       final controller = TextEditingController();
       final focusNode = FocusNode(
@@ -21,18 +24,18 @@ class OtpController extends ChangeNotifier {
       focusNodes.add(focusNode);
       _previousValues.add('');
     }
-    _startTimer();
+    _startTimer(_cooldownSeconds);
   }
 
-  static const int otpLength = 6;
-  static const int initialCountdownSeconds = 300;
+  final int otpLength;
+  int _cooldownSeconds;
 
   final List<TextEditingController> digitControllers = [];
   final List<FocusNode> focusNodes = [];
   final List<String> _previousValues = [];
 
   Timer? _timer;
-  int _remainingSeconds = initialCountdownSeconds;
+  int _remainingSeconds = 0;
   bool _hasError = false;
   int? _firstEmptyErrorIndex;
 
@@ -49,9 +52,10 @@ class OtpController extends ChangeNotifier {
 
   String get code => digitControllers.map((c) => c.text.trim()).join();
 
-  void _startTimer() {
+  void _startTimer(int seconds) {
     _timer?.cancel();
-    _remainingSeconds = initialCountdownSeconds;
+    _remainingSeconds = seconds < 0 ? 0 : seconds;
+    if (_remainingSeconds == 0) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_remainingSeconds <= 1) {
         _remainingSeconds = 0;
@@ -154,12 +158,15 @@ class OtpController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resets the 5-minute countdown timer after resending a code.
-  void resendCode() {
+  /// Resets the countdown timer using active server cooldown after resending a code.
+  void resendCode({int? nextCooldownSeconds}) {
     if (!canResend) return;
+    if (nextCooldownSeconds != null && nextCooldownSeconds > 0) {
+      _cooldownSeconds = nextCooldownSeconds;
+    }
     _hasError = false;
     _firstEmptyErrorIndex = null;
-    _startTimer();
+    _startTimer(_cooldownSeconds);
     notifyListeners();
   }
 

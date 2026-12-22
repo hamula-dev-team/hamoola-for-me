@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   type ActiveTermsPayload,
   fetchActiveShipperTermsApi,
+  fetchPublicAuthPolicyApi,
   resendRegistrationOtpApi,
   setRegistrationPasswordApi,
   startRegistrationApi,
@@ -89,6 +90,7 @@ export function RegisterPage() {
 
   // Step 3 state
   const [setupToken, setSetupToken] = useState<string | null>(null);
+  const [passwordMinLength, setPasswordMinLength] = useState<number>(8);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -102,11 +104,15 @@ export function RegisterPage() {
       if (activeError?.field !== field) return null;
       if (activeError.directMessage) return activeError.directMessage;
       if (activeError.messageKey) {
-        return t(activeError.messageKey, { ns: 'common' });
+        return t(activeError.messageKey, {
+          ns: 'common',
+          count: otpLength,
+          min: passwordMinLength,
+        });
       }
       return null;
     },
-    [activeError, t],
+    [activeError, otpLength, passwordMinLength, t],
   );
 
   const loadActiveTerms = useCallback(async () => {
@@ -130,6 +136,13 @@ export function RegisterPage() {
 
   useEffect(() => {
     let active = true;
+    void fetchPublicAuthPolicyApi(i18n.language).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const nextOtpLen = Math.max(4, res.data.otpLength || DEFAULT_OTP_LENGTH);
+      setOtpLength(nextOtpLen);
+      setOtpDigits(Array.from({ length: nextOtpLen }, () => ''));
+      setPasswordMinLength(Math.max(6, res.data.passwordMinLength || 8));
+    });
     void fetchActiveShipperTermsApi(i18n.language).then((res) => {
       if (!active) return;
       if (res.ok && res.data) {
@@ -281,7 +294,7 @@ export function RegisterPage() {
 
     const joined = otpDigits.join('');
     if (joined.length < otpLength) {
-      showError('otp', 'validation.otp.incomplete');
+      showError('otp', 'validation.otp.incompleteDynamic');
       return;
     }
 
@@ -300,6 +313,9 @@ export function RegisterPage() {
         return;
       }
 
+      if (res.data.passwordMinLength && res.data.passwordMinLength >= 6) {
+        setPasswordMinLength(res.data.passwordMinLength);
+      }
       setSetupToken(res.data.setupToken);
       setStep(3);
     } finally {
@@ -311,7 +327,7 @@ export function RegisterPage() {
     event.preventDefault();
     if (isSubmitting) return;
 
-    const passErr = validatePassword(password);
+    const passErr = validatePassword(password, passwordMinLength);
     if (passErr) {
       showError('password', passErr);
       return;
@@ -618,6 +634,7 @@ export function RegisterPage() {
             <PasswordSetupFields
               password={password}
               confirmPassword={confirmPassword}
+              minLength={passwordMinLength}
               passwordErrorText={resolveErrorText('password')}
               confirmErrorText={resolveErrorText('confirmPassword')}
               onChangePassword={setPassword}

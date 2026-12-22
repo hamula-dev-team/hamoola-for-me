@@ -89,10 +89,10 @@ class AccountVerificationBanner extends StatelessWidget {
         return Container(
           padding: const EdgeInsetsDirectional.all(16),
           decoration: BoxDecoration(
-            color: ShipperColors.amberCardBg,
-            borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
+            color: ShipperColors.softBlueBadgeBg,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: ShipperColors.secondary,
+              color: ShipperColors.primary,
               width: 1.2,
             ),
           ),
@@ -106,14 +106,14 @@ class AccountVerificationBanner extends StatelessWidget {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: ShipperColors.amberBadgeBg,
+                      color: ShipperColors.softBlueIconBg,
                       borderRadius: BorderRadius.circular(ShipperRadii.badge),
                     ),
                     alignment: AlignmentDirectional.center,
                     child: const AppIcon(
                       AppIconName.shieldAlert,
                       size: AppIconSize.lg,
-                      color: ShipperColors.amberDark,
+                      color: ShipperColors.primary,
                     ),
                   ),
                   const SizedBox(width: 12),

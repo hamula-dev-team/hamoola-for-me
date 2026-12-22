@@ -1,5 +1,4 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using System.Text;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Security;
@@ -12,10 +11,13 @@ internal static class JwtTokenHelper
     public const string TokenPurposeClaim = HamoolaAuthConstants.TokenPurposeClaim;
     public const string SetupTokenPurpose = HamoolaAuthConstants.SetupPasswordTokenPurpose;
     public const string AccessTokenPurpose = HamoolaAuthConstants.AccessTokenPurpose;
-    public const string PortalAccountIdClaim = "portal_account_id";
-    public const string RoleClaim = "role";
-    public const string PortalClaim = "portal";
-    public const string AccountTypeClaim = "account_type";
+    public const string AccountIdClaim = HamoolaAuthConstants.AccountIdClaim;
+    public const string LegacyPortalAccountIdClaim = HamoolaAuthConstants.LegacyPortalAccountIdClaim;
+    public const string RoleClaim = HamoolaAuthConstants.RoleClaim;
+    public const string PortalClaim = HamoolaAuthConstants.PortalClaim;
+    public const string AccountTypeClaim = HamoolaAuthConstants.AccountTypeClaim;
+    public const string VerificationStatusClaim = HamoolaAuthConstants.VerificationStatusClaim;
+    public const string CustomerCodeClaim = HamoolaAuthConstants.CustomerCodeClaim;
     public const string OtpPurposeClaim = "otp_purpose";
     public const string OtpIdClaim = "otp_id";
 
@@ -35,27 +37,5 @@ internal static class JwtTokenHelper
             NameClaimType = JwtRegisteredClaimNames.Sub,
             RoleClaimType = RoleClaim
         };
-    }
-
-    public static (string Token, DateTimeOffset ExpiresAt) CreateSignedJwt(
-        JwtOptions options,
-        DateTimeOffset nowUtc,
-        int lifetimeMinutes,
-        IEnumerable<Claim> claims)
-    {
-        var expires = nowUtc.AddMinutes(Math.Max(1, lifetimeMinutes));
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.SigningKey));
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        var token = new JwtSecurityToken(
-            issuer: options.Issuer,
-            audience: options.Audience,
-            claims: claims,
-            notBefore: nowUtc.UtcDateTime,
-            expires: expires.UtcDateTime,
-            signingCredentials: credentials);
-
-        var serialized = new JwtSecurityTokenHandler().WriteToken(token);
-        return (serialized, expires);
     }
 }

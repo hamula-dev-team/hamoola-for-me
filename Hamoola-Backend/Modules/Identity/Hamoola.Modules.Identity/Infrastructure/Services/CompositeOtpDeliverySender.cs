@@ -60,7 +60,7 @@ internal sealed class CompositeOtpDeliverySender(
         {
             logger.LogError("Android SMS Gateway is selected in system settings, but gateway URL or credentials are missing.");
             return Result.Failure<OtpDeliveryResult>(
-                Error.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
+                DomainError.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
         }
 
         var minutes = Math.Max(1, (int)Math.Ceiling(message.ExpirySeconds / 60.0));
@@ -103,7 +103,7 @@ internal sealed class CompositeOtpDeliverySender(
                     (int)response.StatusCode);
 
                 return Result.Failure<OtpDeliveryResult>(
-                    Error.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
+                    DomainError.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
             }
 
             return Result.Success(new OtpDeliveryResult(null));
@@ -112,13 +112,13 @@ internal sealed class CompositeOtpDeliverySender(
         {
             logger.LogWarning("Android SMS Gateway request timed out.");
             return Result.Failure<OtpDeliveryResult>(
-                Error.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
+                DomainError.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
         }
         catch (HttpRequestException ex)
         {
             logger.LogWarning(ex, "Failed to reach Android SMS Gateway local server.");
             return Result.Failure<OtpDeliveryResult>(
-                Error.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
+                DomainError.ServiceUnavailable(IdentityErrors.OtpResendDeliveryFailed));
         }
     }
 }

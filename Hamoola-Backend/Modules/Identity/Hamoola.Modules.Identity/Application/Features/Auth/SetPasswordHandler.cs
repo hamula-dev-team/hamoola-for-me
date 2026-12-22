@@ -9,10 +9,12 @@ namespace Hamoola.Modules.Identity.Application.Features.Auth;
 public sealed record SetPasswordCommand(
     string SetupToken,
     string Password,
-    string ConfirmPassword);
+    string ConfirmPassword,
+    IdentityRefreshMetadata? ClientMetadata = null);
 
 public sealed class SetPasswordHandler(
     IAuthRepository repository,
+    IIdentityRefreshTokenRepository refreshTokenRepository,
     IAuthPolicyProvider policyProvider,
     ISetupTokenValidator setupTokenValidator,
     IPasswordHashingService passwordHashingService,
@@ -27,28 +29,26 @@ public sealed class SetPasswordHandler(
             string.IsNullOrWhiteSpace(command.Password) ||
             string.IsNullOrWhiteSpace(command.ConfirmPassword))
         {
-            return Result.Failure<AuthSessionResponse>(Error.Validation(IdentityErrors.AuthSetPasswordInvalidInput));
+            return Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthSetPasswordInvalidInput));
         }
 
         if (!string.Equals(command.Password, command.ConfirmPassword, StringComparison.Ordinal))
         {
-            return Result.Failure<AuthSessionResponse>(Error.Validation(IdentityErrors.AuthSetPasswordPasswordMismatch));
+            return Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthSetPasswordPasswordMismatch));
         }
 
         var policy = await policyProvider.GetPolicyAsync(cancellationToken);
         if (!User.IsStrongPassword(command.Password, policy.PasswordMinLength))
         {
             return Result.Failure<AuthSessionResponse>(
-                Error.Validation(
-                    IdentityErrors.AuthSetPasswordWeakPassword,
-                    new Dictionary<string, object?> { ["minLength"] = policy.PasswordMinLength }));
+                DomainError.Validation(IdentityErrors.AuthSetPasswordWeakPassword, policy.PasswordMinLength));
         }
 
         if (!setupTokenValidator.TryValidate(command.SetupToken, out var tokenClaims) ||
             tokenClaims is null ||
             tokenClaims.SourcePurpose != OtpPurpose.Registration)
         {
-            return Result.Failure<AuthSessionResponse>(Error.Unauthorized(IdentityErrors.AuthSetPasswordInvalidToken));
+            return Result.Failure<AuthSessionResponse>(DomainError.Unauthorized(IdentityErrors.AuthSetPasswordInvalidToken));
         }
 
         var now = timeProvider.GetUtcNow();
@@ -63,29 +63,57 @@ public sealed class SetPasswordHandler(
         return persistence.Status switch
         {
             SetPasswordPersistenceStatus.InvalidChallenge => Result.Failure<AuthSessionResponse>(
-                Error.Unauthorized(IdentityErrors.AuthSetPasswordInvalidToken)),
+                DomainError.Unauthorized(IdentityErrors.AuthSetPasswordInvalidToken)),
             SetPasswordPersistenceStatus.TokenAlreadyUsed => Result.Failure<AuthSessionResponse>(
-                Error.Conflict(IdentityErrors.AuthSetPasswordTokenAlreadyUsed)),
+                DomainError.Conflict(IdentityErrors.AuthSetPasswordTokenAlreadyUsed)),
             SetPasswordPersistenceStatus.PasswordAlreadySet => Result.Failure<AuthSessionResponse>(
-                Error.Conflict(IdentityErrors.AuthSetPasswordAlreadySet)),
-            SetPasswordPersistenceStatus.Completed => BuildSessionResponse(
+                DomainError.Conflict(IdentityErrors.AuthSetPasswordAlreadySet)),
+            SetPasswordPersistenceStatus.Completed => await BuildSessionResponseAsync(
                 persistence.User!,
                 persistence.PortalAccount!,
-                policy.AccessTokenMinutes),
-            _ => Result.Failure<AuthSessionResponse>(Error.Unexpected(IdentityErrors.AuthSetPasswordInvalidToken))
+                command.ClientMetadata,
+                policy,
+                now,
+                cancellationToken),
+            _ => Result.Failure<AuthSessionResponse>(DomainError.Unexpected(IdentityErrors.AuthSetPasswordInvalidToken))
         };
     }
 
-    private Result<AuthSessionResponse> BuildSessionResponse(
+    private async Task<Result<AuthSessionResponse>> BuildSessionResponseAsync(
         User user,
         UserPortalAccount account,
-        int accessTokenMinutes)
+        IdentityRefreshMetadata? metadata,
+        AuthPolicy policy,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
-        var token = accessTokenIssuer.IssueAccessToken(user, account, accessTokenMinutes);
+        var meta = metadata ?? new IdentityRefreshMetadata("WEB", null, null, null);
+        if (!string.IsNullOrWhiteSpace(meta.DeviceId))
+        {
+            await repository.SetPrimaryDeviceIfUnsetAsync(user.Id, meta.DeviceId, cancellationToken);
+            user.AssignPrimaryDeviceIfUnset(meta.DeviceId);
+        }
+
+        var token = accessTokenIssuer.IssueAccessToken(user, account, policy.AccessTokenMinutes);
+        var slidingExpiresAt = now.AddDays(policy.RefreshTokenDays);
+        var absoluteExpiresAt = now.AddDays(Math.Clamp(policy.RefreshTokenDays * 2, policy.RefreshTokenDays, 90));
+        var refresh = await refreshTokenRepository.CreateWithCapAsync(
+            user.Id,
+            account.Id,
+            meta,
+            slidingExpiresAt,
+            absoluteExpiresAt,
+            now,
+            policy.ResolveMaxActiveSessions(user.PrimaryRole),
+            user.PrimaryDeviceId,
+            cancellationToken);
+
         return Result.Success(new AuthSessionResponse(
             token.Token,
             "Bearer",
             token.ExpiresAt,
-            AuthenticatedUserDto.FromEntities(user, account)));
+            AuthenticatedUserDto.FromEntities(user, account),
+            refresh.RawToken,
+            refresh.ExpiresAt));
     }
 }

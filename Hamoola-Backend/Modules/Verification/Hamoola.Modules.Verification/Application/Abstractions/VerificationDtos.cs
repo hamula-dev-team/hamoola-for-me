@@ -1,0 +1,152 @@
+namespace Hamoola.Modules.Verification.Application.Abstractions;
+
+/// <summary>Uploaded verification attachment metadata without exposing internal storage keys.</summary>
+public sealed record VerificationDocumentDto(
+    Guid Id,
+    string DocumentType,
+    string MimeType,
+    int FileSizeBytes,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>Applicant-submitted national identity draft values.</summary>
+public sealed record PersonalIdDraftDto(
+    string? FirstName,
+    string? SecondName,
+    string? ThirdName,
+    string? LastName,
+    string? IdDocumentType,
+    string? NationalityCode,
+    string? IdNumber,
+    string? IdIssuingAuthority,
+    DateOnly? IdIssueDate,
+    DateOnly? IdExpiryDate,
+    string? PlaceOfBirth,
+    DateOnly? DateOfBirth);
+
+/// <summary>Applicant-facing state of the latest personal identity verification request and attachments.</summary>
+public sealed record MyPersonalIdVerificationDto(
+    Guid? RequestId,
+    string Status,
+    short AttemptNumber,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    string? RejectionReason,
+    bool IsLockedForReview,
+    bool CanEdit,
+    PersonalIdDraftDto? Draft,
+    IReadOnlyList<VerificationDocumentDto> Documents);
+
+public sealed record PersonalIdEditEligibility(
+    string? Status,
+    bool IsLockedForReview);
+
+public sealed record StoredDocumentAccessDto(
+    Guid RequestId,
+    Guid OwnerUserId,
+    string DocumentType,
+    string FileStorageKey,
+    string MimeType);
+
+/// <summary>Pending queue revocation or expiration notice requiring acknowledgement by the affected officer.</summary>
+public sealed record AdminQueueNoticeDto(
+    Guid RequestId,
+    string RequestType,
+    string ReasonCode,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? BlockedUntil);
+
+/// <summary>Admin-configurable visual highlight toggles and colors for Verification Queue and Sidebar indicators.</summary>
+public sealed record AdminQueueVisualPolicyDto(
+    bool IndicatorsEnabled = true,
+    bool AvailableEnabled = true,
+    string AvailableColor = "#10B981",
+    bool InReviewEnabled = true,
+    string InReviewColor = "#F59E0B",
+    bool RejectedEnabled = true,
+    string RejectedColor = "#EF4444");
+
+/// <summary>Summary counters and active assignment policy thresholds for the admin verification queue.</summary>
+public sealed record AdminVerificationQueueSummaryDto(
+    int AvailableCount,
+    int MyActiveCount,
+    int? TeamActiveCount,
+    int ReviewTimeoutMinutes,
+    int MaxActiveAssignmentsPerStaff,
+    int CooldownMinutes = 5,
+    IReadOnlyList<AdminQueueNoticeDto>? PendingNotices = null,
+    int RejectedCount = 0,
+    AdminQueueVisualPolicyDto? VisualPolicy = null);
+
+public sealed record AdminVerificationRequestRecord(
+    Guid RequestId,
+    Guid UserId,
+    Guid PortalAccountId,
+    string RequestType,
+    Guid? SubmissionGroupId,
+    short AttemptNumber,
+    string Status,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    Guid? ReviewedByStaffId,
+    string? RejectionReason,
+    Guid? AssignedStaffId,
+    DateTimeOffset? AssignedAt,
+    DateTimeOffset? AssignmentExpiresAt,
+    int AssignmentVersion,
+    IReadOnlyDictionary<string, string>? ReviewDraftData,
+    string? ReviewDraftNotes,
+    IReadOnlyDictionary<string, string> SubmittedDraft,
+    IReadOnlyList<VerificationDocumentDto> Documents);
+
+/// <summary>Scoped verification queue item projection with colleague-isolation redaction applied.</summary>
+public sealed record AdminVerificationRequestDto(
+    Guid RequestId,
+    Guid UserId,
+    Guid PortalAccountId,
+    string RequestType,
+    string SubRoleLabel,
+    Guid? SubmissionGroupId,
+    short AttemptNumber,
+    string Status,
+    string ApplicantName,
+    string ApplicantPhone,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    Guid? ReviewedByStaffId,
+    string? RejectionReason,
+    bool IsAssignedToCaller,
+    bool IsAssignedToOther,
+    Guid? AssignedStaffId,
+    string? AssignedStaffNameAr,
+    string? AssignedStaffNameEn,
+    string? AssignedStaffEmployeeCode,
+    DateTimeOffset? AssignedAt,
+    DateTimeOffset? AssignmentExpiresAt,
+    int? AssignmentVersion,
+    bool HasSavedDraft,
+    IReadOnlyDictionary<string, string>? ReviewDraftData,
+    string? ReviewDraftNotes,
+    IReadOnlyDictionary<string, string> SubmittedDraft,
+    IReadOnlyList<VerificationDocumentDto> Documents);
+
+public sealed record ApproveVerificationOutcome(
+    bool Succeeded,
+    string? ErrorCode,
+    Guid RequestId,
+    string RequestType,
+    Guid? IdentityId,
+    Guid? CompanyId,
+    Guid? ShipperId);
+
+public sealed record RejectVerificationOutcome(
+    bool Succeeded,
+    string? ErrorCode);
+
+public sealed record QueueOperationOutcome(
+    bool Succeeded,
+    string? ErrorCode,
+    AdminVerificationRequestRecord? Request);
+
+public sealed record CloseVerificationOutcome(
+    bool Succeeded,
+    string? ErrorCode);

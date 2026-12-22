@@ -1,39 +1,38 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain.Entities;
 using Hamoola.Modules.Identity.Domain.Enums;
-using Microsoft.Extensions.Options;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Services;
 
 /// <summary>
 /// Issues JWT Access Tokens scoped strictly to authenticated operational API access (<c>token_purpose = access</c>).
 /// </summary>
-internal sealed class JwtAccessTokenIssuer(
-    IOptions<JwtOptions> jwtOptions,
-    TimeProvider timeProvider) : IAccessTokenIssuer
+internal sealed class JwtAccessTokenIssuer(IHamoolaJwtIssuer jwtIssuer) : IAccessTokenIssuer
 {
     public AccessTokenResult IssueAccessToken(User user, UserPortalAccount account, int lifetimeMinutes)
     {
-        var claims = new Claim[]
+        var dbAccountType = IdentityEnumCodec.ToDatabaseValue(account.AccountType);
+        var dbPrimaryRole = IdentityEnumCodec.ToDatabaseValue(user.PrimaryRole);
+        var dbVerificationStatus = IdentityEnumCodec.ToDatabaseValue(account.VerificationStatus);
+        var canonicalActorRole = ActorRoleMapper.MapExternalPortalRole(dbAccountType, dbPrimaryRole);
+
+        var claims = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            new(JwtRegisteredClaimNames.Sub, user.Id.ToString("D")),
-            new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString("D")),
-            new(JwtTokenHelper.PortalAccountIdClaim, account.Id.ToString("D")),
-            new(JwtTokenHelper.RoleClaim, IdentityEnumCodec.ToDatabaseValue(user.PrimaryRole)),
-            new(JwtTokenHelper.PortalClaim, account.PortalCode),
-            new(JwtTokenHelper.AccountTypeClaim, IdentityEnumCodec.ToDatabaseValue(account.AccountType)),
-            new(JwtTokenHelper.TokenPurposeClaim, JwtTokenHelper.AccessTokenPurpose)
+            [JwtRegisteredClaimNames.Sub] = user.Id.ToString("D"),
+            [JwtRegisteredClaimNames.Jti] = Guid.CreateVersion7().ToString("D"),
+            [JwtTokenHelper.AccountIdClaim] = account.Id.ToString("D"),
+            [JwtTokenHelper.RoleClaim] = canonicalActorRole,
+            [JwtTokenHelper.PortalClaim] = account.PortalCode,
+            [JwtTokenHelper.CustomerCodeClaim] = user.CustomerCode,
+            [JwtTokenHelper.AccountTypeClaim] = dbAccountType,
+            [JwtTokenHelper.VerificationStatusClaim] = dbVerificationStatus,
+            [JwtTokenHelper.TokenPurposeClaim] = JwtTokenHelper.AccessTokenPurpose
         };
 
-        var (serialized, expires) = JwtTokenHelper.CreateSignedJwt(
-            jwtOptions.Value,
-            timeProvider.GetUtcNow(),
-            lifetimeMinutes,
-            claims);
-
-        return new AccessTokenResult(serialized, expires);
+        var issued = jwtIssuer.IssueToken(claims, lifetimeMinutes);
+        return new AccessTokenResult(issued.Token, issued.ExpiresAt);
     }
 }

@@ -33,7 +33,7 @@ export function fetchSystemSettingsApi(
   category?: string,
 ): Promise<AdminApiResult<SystemSettingItemDto[]>> {
   const query = category ? `?category=${encodeURIComponent(category)}` : '';
-  return requestAdminApi<SystemSettingItemDto[]>(`/api/v1/administration/system-settings${query}`, {
+  return requestAdminApi<SystemSettingItemDto[]>(`/api/v1/staff/system-settings${query}`, {
     method: 'GET',
     language,
     token,
@@ -47,7 +47,7 @@ export function updateSystemSettingApi(
   body: UpdateSystemSettingRequestBody,
 ): Promise<AdminApiResult<SystemSettingItemDto>> {
   return requestAdminApi<SystemSettingItemDto>(
-    `/api/v1/administration/system-settings/${encodeURIComponent(key)}`,
+    `/api/v1/staff/system-settings/${encodeURIComponent(key)}`,
     {
       method: 'PUT',
       language,

@@ -42,9 +42,7 @@ public sealed class OtpChallengeDispatcher(
             {
                 var remainingSeconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
                 return Result.Failure<IssuedOtpChallenge>(
-                    Error.TooManyRequests(
-                        IdentityErrors.OtpResendCooldownActive,
-                        new Dictionary<string, object?> { ["seconds"] = remainingSeconds }));
+                    DomainError.TooManyRequests(IdentityErrors.OtpResendCooldownActive, remainingSeconds));
             }
         }
 
@@ -57,9 +55,7 @@ public sealed class OtpChallengeDispatcher(
         if (hourlyCount >= policy.MaxRequestsPerHour)
         {
             return Result.Failure<IssuedOtpChallenge>(
-                Error.TooManyRequests(
-                    IdentityErrors.OtpResendRateLimitExceeded,
-                    new Dictionary<string, object?> { ["limit"] = policy.MaxRequestsPerHour }));
+                DomainError.TooManyRequests(IdentityErrors.OtpResendRateLimitExceeded, policy.MaxRequestsPerHour));
         }
 
         var otpId = Guid.CreateVersion7();

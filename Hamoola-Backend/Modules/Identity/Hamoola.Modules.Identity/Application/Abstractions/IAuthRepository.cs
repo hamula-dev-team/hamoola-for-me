@@ -30,6 +30,14 @@ public interface IAuthRepository
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
+    Task<SetPasswordPersistenceResult> CompletePasswordResetAsync(
+        Guid userId,
+        Guid portalAccountId,
+        Guid otpId,
+        Func<User, string> hashPassword,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
     Task<Result<T>> ExecuteLoginTransactionAsync<T>(
         string countryCode,
         string phoneNumber,
@@ -38,5 +46,24 @@ public interface IAuthRepository
 
     Task<(User? User, UserPortalAccount? Account)> FindUserAndAccountReadOnlyAsync(
         Guid userId,
+        CancellationToken cancellationToken);
+
+    Task SetPrimaryDeviceIfUnsetAsync(
+        Guid userId,
+        string deviceId,
+        CancellationToken cancellationToken);
+
+    Task<Result> ChangePasswordAsync(
+        Guid userId,
+        Func<User, bool> verifyCurrentPassword,
+        Func<User, string> hashNewPassword,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<Result> AssignPrimaryDeviceAsync(
+        Guid userId,
+        string deviceId,
+        Func<User, bool> verifyCurrentPassword,
+        DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 }

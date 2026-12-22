@@ -40,12 +40,45 @@
         "goToDocuments": "Open My Profile & Documents"
       }
     },
+    "LifecycleStepper": {
+      "title": "National ID Verification Journey",
+      "attemptBadge": "Attempt #{{attempt}}",
+      "submittedAtLabel": "Submitted",
+      "reviewedAtLabel": "Reviewed",
+      "steps": {
+        "submit": {
+          "title": "Submit Details & Files",
+          "descUnverified": "Fill 11 fields and attach 3 documents",
+          "descSubmitted": "Request received & files stored"
+        },
+        "review": {
+          "title": "Compliance Review",
+          "descIdle": "Waiting for submission",
+          "descActive": "Under inspection by verification team",
+          "descDone": "Documents verified",
+          "descRejected": "Corrections requested"
+        },
+        "decision": {
+          "title": "Approval & Shipping Access",
+          "descPending": "Unlocks shipment creation once approved",
+          "descApproved": "Account verified and ready to ship",
+          "descRejected": "Resubmit after updating details"
+        }
+      }
+    },
+    "Dropzone": {
+      "preservedBadge": "Saved on server",
+      "newFileBadge": "New file ready to upload"
+    },
     "VerifyIdentityScreen": {
       "breadcrumbParent": "My Profile & Documents",
       "title": "Account Verification",
       "heading": "National ID Verification",
       "subtitle": "Review and complete your personal identity details accurately matching your official ID card",
       "alreadyVerifiedNote": "Your National ID is already verified. Open an update request from My Profile & Documents if renewal is needed.",
+      "underReviewNote": "Your identity verification request is currently under review and cannot be edited until review finishes.",
+      "rejectedBanner": "Previous verification request was rejected: {{reason}}",
+      "rejectedBannerFallback": "Previous verification request was rejected. Please review your details and attachments before resubmitting.",
       "cards": {
         "fullNameTitle": "Four-Part Full Name",
         "idDetailsTitle": "National ID Details",
@@ -85,6 +118,8 @@
         }
       },
       "submitButton": "Submit Verification for Review",
+      "resubmitButton": "Update & Resubmit Request",
+      "submittingButton": "Submitting Request...",
       "submittedSuccess": "Your identity verification request has been submitted and is now under review."
     },
     "UpgradeBusinessScreen": {
@@ -123,8 +158,44 @@
       "submitButton": "Submit Upgrade for Review"
     },
     "ProfileDocumentsScreen": {
+      "breadcrumbParent": "Shipper Portal",
       "title": "My Profile & Documents",
       "subtitle": "Independent verification status for your personal identity and commercial establishment",
+      "masterCardTitle": "National ID Details",
+      "expandCardAria": "Expand National ID details",
+      "collapseCardAria": "Collapse National ID details",
+      "rejectionReasonAria": "View rejection reason",
+      "sections": {
+        "textAndDatesTitle": "Text & Date Details",
+        "attachmentsTitle": "ID Photos & Attachments"
+      },
+      "fields": {
+        "firstName": "First Name",
+        "secondName": "Second Name",
+        "thirdName": "Third Name",
+        "lastName": "Fourth Name",
+        "documentType": "Document Type",
+        "documentTypeFixedValue": "National ID",
+        "nationality": "Nationality",
+        "nationalityPlaceholder": "Select nationality",
+        "idNumber": "ID Number",
+        "issuingAuthority": "Issuing Authority",
+        "issueDate": "Issue Date",
+        "expiryDate": "Expiry Date",
+        "placeOfBirth": "Place of Birth",
+        "birthDate": "Date of Birth"
+      },
+      "attachments": {
+        "ID_FRONT": "Front of ID Card",
+        "ID_BACK": "Back of ID Card",
+        "SELFIE_WITH_ID": "Selfie with ID",
+        "replace": "Replace photo",
+        "viewImage": "View photo"
+      },
+      "noChangesToSubmit": "No changes detected on text fields or photos.",
+      "changesSavedToast": "Changes saved and submitted for review.",
+      "saveChangesButton": "Save Changes",
+      "savingChangesButton": "Saving...",
       "statuses": {
         "NOT_SUBMITTED": "Not Submitted",
         "UNDER_REVIEW": "Under Review",
@@ -139,8 +210,12 @@
         "verifiedAtLabel": "Verified On",
         "expiryLabel": "Expiry Date",
         "stateLabel": "Status",
+        "rejectionReasonLabel": "Rejection Reason",
+        "attemptLabel": "Attempt",
         "validStateText": "Verified & Valid",
         "startVerifyButton": "Start ID Verification",
+        "viewSubmittedButton": "View Submitted Request",
+        "fixAndResubmitButton": "Fix & Resubmit Request",
         "updateButton": "Update Document"
       },
       "companyCard": {

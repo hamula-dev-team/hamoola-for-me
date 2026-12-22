@@ -17,6 +17,7 @@
     "dashboard": "Dashboard",
     "shipments": "My Shipments",
     "documents": "My Profile & Documents",
+    "accountSecurity": "Security & Sessions",
     "signOut": "Sign Out",
     "openMenu": "Open menu",
     "closeMenu": "Close menu"
@@ -60,7 +61,22 @@
     "retry": "Retry"
   },
   "session": {
-    "loading": "Verifying your session..."
+    "loading": "Verifying your session...",
+    "expiredRedirectNotice": "Your session has expired. Please sign in to continue.",
+    "reauth": {
+      "title": "Session Expired",
+      "subtitle": "Re-enter your password to continue without losing your form edits or selected photos.",
+      "phoneLabel": "Mobile Number",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter password...",
+      "confirmButton": "Verify & Continue",
+      "signOutButton": "Sign Out"
+    }
+  },
+  "connectivity": {
+    "offlineBanner": "Internet connection lost — your form inputs remain safe until connection returns.",
+    "offlineToast": "You are currently offline.",
+    "restoredToast": "Internet connection restored."
   },
   "supportModal": {
     "title": "Shipper Support & Assistance",
@@ -84,11 +100,13 @@
       "required": "You must accept the Shipper Account Terms & Conditions first"
     },
     "otp": {
-      "incomplete": "Please enter the complete 6-digit verification code"
+      "incomplete": "Please enter the complete 6-digit verification code",
+      "incompleteDynamic": "Please enter the complete {{count}}-digit verification code"
     },
     "password": {
       "required": "Please enter a password",
       "tooShort": "Password must be 8–128 characters with no leading or trailing spaces",
+      "tooShortDynamic": "Password must be {{min}}–128 characters with no leading or trailing spaces",
       "lettersAndNumbers": "Password must contain uppercase, lowercase letters, and a digit",
       "confirmRequired": "Please confirm your password",
       "mismatch": "Passwords do not match"
@@ -138,5 +156,8 @@
       "serverError": "An unexpected server error occurred."
     },
     "unknown": "An unexpected error occurred."
+  },
+  "toast": {
+    "dismissAria": "Dismiss notification"
   }
 }

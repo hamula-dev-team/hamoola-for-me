@@ -1,0 +1,322 @@
+using System.Reflection;
+using System.Text;
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Http;
+using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Security;
+using Hamoola.BuildingBlocks.Storage;
+using Hamoola.Modules.Identity.Application.Contracts;
+using Hamoola.Modules.Identity.Infrastructure.Services;
+using Hamoola.Modules.Profiles.Application.Abstractions;
+using Hamoola.Modules.Profiles.Application.Features.Shippers;
+using Hamoola.Modules.Staff.Domain;
+using Hamoola.Modules.Staff.Domain.Entities;
+using Hamoola.Modules.Staff.Domain.Enums;
+using Hamoola.Modules.Verification.Application.Abstractions;
+using Hamoola.Modules.Verification.Application.Features.AdminQueue;
+using Hamoola.Modules.Verification.Domain;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace Hamoola.UnitTests;
+
+public sealed class RemediationRegressionUnitTests
+{
+    [Fact]
+    public void RefreshTokenCookieHelper_TryMoveRefreshTokenToCookie_MovesWebTokenAndLeavesMobileUntouched()
+    {
+        var expiresAt = DateTimeOffset.UtcNow.AddDays(7);
+
+        var webContext = new DefaultHttpContext();
+        var movedWeb = RefreshTokenCookieHelper.TryMoveRefreshTokenToCookie(
+            webContext,
+            "hamoola_rt",
+            "/api/v1/identity/auth",
+            isMobile: false,
+            "opaque-refresh-token",
+            expiresAt);
+
+        Assert.True(movedWeb);
+        Assert.Contains("hamoola_rt=opaque-refresh-token", webContext.Response.Headers.SetCookie.ToString());
+
+        var mobileContext = new DefaultHttpContext();
+        var movedMobile = RefreshTokenCookieHelper.TryMoveRefreshTokenToCookie(
+            mobileContext,
+            "hamoola_rt",
+            "/api/v1/identity/auth",
+            isMobile: true,
+            "opaque-refresh-token",
+            expiresAt);
+
+        Assert.False(movedMobile);
+        Assert.True(string.IsNullOrEmpty(mobileContext.Response.Headers.SetCookie.ToString()));
+    }
+
+    [Fact]
+    public void SystemSettingParser_AppliesBoundsAndStringFallbacksConsistently()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["valid_int"] = "12",
+            ["out_of_bounds_int"] = "999",
+            ["non_empty"] = "  Hamoola  ",
+            ["blank"] = "   "
+        };
+
+        Assert.Equal(12, SystemSettingParser.ParseBoundedInt(values, "valid_int", 5, 1, 20));
+        Assert.Equal(5, SystemSettingParser.ParseBoundedInt(values, "out_of_bounds_int", 5, 1, 20));
+        Assert.Equal("Hamoola", SystemSettingParser.ParseNonEmptyString(values, "non_empty", "Fallback"));
+        Assert.Equal("Fallback", SystemSettingParser.ParseNonEmptyString(values, "blank", "Fallback"));
+    }
+
+    [Fact]
+    public void JwtSetupTokenIssuer_TryValidate_RejectsMalformedJwtSafely()
+    {
+        var opts = Options.Create(new JwtOptions
+        {
+            Issuer = "hamoola-api",
+            Audience = "hamoola-clients",
+            SigningKey = "unit-test-jwt-signing-key-at-least-32-bytes!"
+        });
+        var jwtIssuer = new HamoolaJwtIssuer(opts, TimeProvider.System);
+        var validator = new JwtSetupTokenIssuer(opts, jwtIssuer);
+
+        Assert.False(validator.TryValidate("not.a.valid-jwt", out var parsed));
+        Assert.Null(parsed);
+    }
+
+    [Fact]
+    public async Task ListShippersForAdminHandler_UsesBatchIdentityLookupInsteadOfPerItemQueries()
+    {
+        var user1 = Guid.CreateVersion7();
+        var user2 = Guid.CreateVersion7();
+        var staff1 = Guid.CreateVersion7();
+        var identityReader = new BatchOnlyIdentityReader(user1, user2);
+
+        var handler = new ListShippersForAdminHandler(
+            new FakeProfilesQueries(user1, user2, staff1),
+            identityReader,
+            new FakeStaffSummaryReader(staff1));
+
+        var result = await handler.HandleAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value.Count);
+        Assert.Equal(0, identityReader.SingleCalls);
+        Assert.Equal(1, identityReader.BatchCalls);
+        Assert.Equal("HML-CUS-00001", result.Value[0].CustomerCode);
+        Assert.Equal("HML-CUS-00002", result.Value[1].CustomerCode);
+        Assert.Equal("EMP-001", result.Value[0].ApprovedByStaffCode);
+    }
+
+    [Fact]
+    public async Task GetVerificationDocumentContentHandler_EnforcesOwnerIsolationAndAllowsAdminViewer()
+    {
+        var requestId = Guid.CreateVersion7();
+        var ownerId = Guid.CreateVersion7();
+        var otherUserId = Guid.CreateVersion7();
+        var adminStaffId = Guid.CreateVersion7();
+
+        var handler = new GetVerificationDocumentContentHandler(
+            new FakeDocApplicantRepository(requestId, ownerId),
+            new FakeInMemoryStorage());
+
+        var ownerResult = await handler.HandleAsync(
+            requestId,
+            "ID_FRONT",
+            ownerId,
+            isAdminViewer: false,
+            TestContext.Current.CancellationToken);
+        Assert.True(ownerResult.IsSuccess);
+        await ownerResult.Value.Content.DisposeAsync();
+
+        var nonOwnerResult = await handler.HandleAsync(
+            requestId,
+            "ID_FRONT",
+            otherUserId,
+            isAdminViewer: false,
+            TestContext.Current.CancellationToken);
+        Assert.True(nonOwnerResult.IsFailure);
+        Assert.Equal(VerificationErrors.DocumentsGetForbidden, nonOwnerResult.Error.Code);
+
+        var adminResult = await handler.HandleAsync(
+            requestId,
+            "ID_FRONT",
+            adminStaffId,
+            isAdminViewer: true,
+            TestContext.Current.CancellationToken);
+        Assert.True(adminResult.IsSuccess);
+        await adminResult.Value.Content.DisposeAsync();
+    }
+
+    [Fact]
+    public void SystemSetting_TryUpdateValue_EnforcesStrategyValidationForSpecialStringKeys()
+    {
+        var actorId = Guid.CreateVersion7();
+        var setting = CreateSetting("verification.queue.available_color", SettingValueType.String, "#112233");
+
+        var ok = setting.TryUpdateValue("  #aabbcc ", actorId, DateTimeOffset.UtcNow);
+        Assert.True(ok.IsSuccess);
+        Assert.Equal("#AABBCC", setting.ValueText);
+
+        var bad = setting.TryUpdateValue("red", actorId, DateTimeOffset.UtcNow);
+        Assert.True(bad.IsFailure);
+        Assert.Equal(StaffErrors.SystemSettingsUpdateInvalidValue, bad.Error.Code);
+    }
+
+    private static SystemSetting CreateSetting(string key, SettingValueType valueType, string valueText)
+    {
+        var ctor = typeof(SystemSetting).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, Type.DefaultBinder, Type.EmptyTypes, null)!;
+        var instance = (SystemSetting)ctor.Invoke(null);
+        typeof(SystemSetting).GetProperty(nameof(SystemSetting.Key))!.SetValue(instance, key);
+        typeof(SystemSetting).GetProperty(nameof(SystemSetting.ValueType))!.SetValue(instance, valueType);
+        typeof(SystemSetting).GetProperty(nameof(SystemSetting.ValueText))!.SetValue(instance, valueText);
+        typeof(SystemSetting).GetProperty(nameof(SystemSetting.IsEditable))!.SetValue(instance, true);
+        return instance;
+    }
+
+    private sealed class BatchOnlyIdentityReader(Guid user1, Guid user2) : IIdentityReader
+    {
+        public int SingleCalls { get; private set; }
+        public int BatchCalls { get; private set; }
+
+        public Task<IdentityUserSummary?> GetUserSummaryAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            SingleCalls++;
+            return Task.FromResult<IdentityUserSummary?>(null);
+        }
+
+        public Task<IReadOnlyDictionary<Guid, IdentityUserSummary>> GetUserSummariesByIdsAsync(
+            IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken)
+        {
+            BatchCalls++;
+            var map = new Dictionary<Guid, IdentityUserSummary>
+            {
+                [user1] = new(user1, "HML-CUS-00001", "+967", "771111111", "SHIPPER", "ACTIVE", "أحمد", "علي", "محمد", "صالح", true, "ar"),
+                [user2] = new(user2, "HML-CUS-00002", "+967", "772222222", "SHIPPER", "ACTIVE", "سالم", "حسن", "عمر", "ناجي", true, "ar")
+            };
+            return Task.FromResult<IReadOnlyDictionary<Guid, IdentityUserSummary>>(map);
+        }
+
+        public Task<IdentityPortalAccountSummary?> GetPortalAccountSummaryAsync(Guid portalAccountId, CancellationToken cancellationToken) =>
+            Task.FromResult<IdentityPortalAccountSummary?>(null);
+
+        public Task<bool> IsActiveTransactionalPortalAsync(string portalCode, CancellationToken cancellationToken) => Task.FromResult(true);
+
+        public Task<bool> IsActiveNationalityAsync(string nationalityCode, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
+    private sealed class FakeProfilesQueries(Guid user1, Guid user2, Guid staff1) : IProfilesQueries
+    {
+        public Task<IReadOnlyList<AdminShipperListItemDto>> ListShippersAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AdminShipperListItemDto>>([
+                CreateItem(user1, staff1),
+                CreateItem(user2, staff1)
+            ]);
+
+        public Task<StoredApprovedDocumentDto?> GetApprovedDocumentByIdAsync(Guid documentId, CancellationToken cancellationToken) =>
+            Task.FromResult<StoredApprovedDocumentDto?>(null);
+
+        private static AdminShipperListItemDto CreateItem(Guid userId, Guid staffId) => new(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            userId,
+            "INDIVIDUAL",
+            "ACTIVE",
+            null,
+            "أحمد",
+            "علي",
+            "محمد",
+            "صالح",
+            "أحمد علي محمد صالح",
+            "NATIONAL_ID",
+            "YE",
+            "1234567890",
+            "عدن",
+            new DateOnly(2020, 1, 1),
+            new DateOnly(2030, 1, 1),
+            "عدن",
+            new DateOnly(1995, 1, 1),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            staffId,
+            null,
+            DateTimeOffset.UtcNow,
+            [],
+            []);
+    }
+
+    private sealed class FakeStaffSummaryReader(Guid staff1) : IStaffSummaryReader
+    {
+        public Task<IReadOnlyDictionary<Guid, string>> GetEmployeeCodesByIdsAsync(
+            IReadOnlyCollection<Guid> staffIds,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>
+            {
+                [staff1] = "EMP-001"
+            });
+
+        public Task<IReadOnlyDictionary<Guid, StaffDisplaySummary>> GetStaffDisplaySummariesByIdsAsync(
+            IReadOnlyCollection<Guid> staffIds,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, StaffDisplaySummary>>(new Dictionary<Guid, StaffDisplaySummary>());
+
+        public Task<bool> IsSuperAdminAsync(Guid staffId, CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task<IReadOnlySet<Guid>> GetSuperAdminStaffIdsAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
+    }
+
+    private sealed class FakeDocApplicantRepository(Guid requestId, Guid ownerId) : IVerificationApplicantRepository
+    {
+        public Task<MyPersonalIdVerificationDto> GetMyPersonalIdVerificationAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult(new MyPersonalIdVerificationDto(null, "NOT_SUBMITTED", 0, null, null, null, false, true, null, []));
+
+        public Task<PersonalIdEditEligibility?> GetPersonalIdEditEligibilityAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult<PersonalIdEditEligibility?>(null);
+
+        public Task<Guid> FindEditablePersonalIdDraftIdAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult(requestId);
+
+        public Task<SubmitPersonalIdPersistenceOutcome> SaveAndSubmitPersonalIdAsync(
+            Guid requestId1, Guid userId, Guid portalAccountId, PersonalIdUpsertFields fields,
+            IReadOnlyList<PreparedVerificationDocument> uploadedDocuments, DateTimeOffset submittedAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult(new SubmitPersonalIdPersistenceOutcome(true, null, requestId1, []));
+
+        public Task<StoredDocumentAccessDto?> GetStoredDocumentForAccessAsync(
+            Guid id, string documentType, CancellationToken cancellationToken) =>
+            Task.FromResult<StoredDocumentAccessDto?>(new StoredDocumentAccessDto(
+                requestId, ownerId, documentType, "doc/key.jpg", "image/jpeg"));
+    }
+
+    private sealed class FakeInMemoryStorage : IFileStorageService
+    {
+        public int MaxFileSizeBytes => 1024 * 1024;
+
+        public bool IsAllowedDocumentPayload(ReadOnlySpan<byte> content, string declaredMimeType, out string normalizedMimeType, out string extension)
+        {
+            normalizedMimeType = "image/jpeg";
+            extension = ".jpg";
+            return true;
+        }
+
+        public Task<StoredFileDescriptor> SaveVerificationDocumentAsync(Guid userId, Guid requestId, string documentType, string declaredMimeType, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>
+            Task.FromResult(new StoredFileDescriptor("doc/key.jpg", "image/jpeg", content.Length));
+
+        public Task<RetrievedFileStream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken) =>
+            Task.FromResult<RetrievedFileStream?>(new RetrievedFileStream(
+                new MemoryStream(Encoding.UTF8.GetBytes("test-bytes")),
+                "image/jpeg",
+                "front.jpg"));
+
+        public Task DeleteIfExistsAsync(string storageKey, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

@@ -23,21 +23,21 @@ Every screen, form, validation rule, and API endpoint across **Hamoola (`hamoola
 The user must be able to find and edit the exact Arabic or English text of **any** error message without reading business logic or UI components.
 
 ### Source A: Backend Endpoint Business & Validation Errors (`Hamoola-Backend`)
-1. **Hierarchical Self-Locating Key:**
-   - `Domain` and `Application` layers emit only deterministic keys formatted as:
-     `<ModuleName>.<FeatureName>.<EndpointOrActionName>.<OutcomeCase>`
-   - Examples:
-     - `Identity.Registration.Start.PhoneAlreadyRegistered`
-     - `Identity.Registration.VerifyOtp.CodeExpired`
-     - `Administration.Drivers.Approve.MissingLicenseDocument`
-2. **Per-Feature Endpoint Localization Files:**
-   - Store all endpoint messages inside the `APIs` layer of each module:
-     - `Hamoola-Backend/Modules/<ModuleName>/APIs/Localization/<FeatureName>.ar.json`
-     - `Hamoola-Backend/Modules/<ModuleName>/APIs/Localization/<FeatureName>.en.json`
-   - Group entries under each `<EndpointOrActionName>` so editing any endpoint's response requires opening only that feature's `.ar.json` / `.en.json`.
-   - Generic HTTP fallbacks (`Common.ValidationFailed`, `Common.Unauthorized`, `Common.Forbidden`, `Common.NotFound`, `Common.UnexpectedError`) live in `Hamoola.BuildingBlocks/Localization/Common.ar.json` & `Common.en.json`.
-3. **API Envelope:**
-   - Every `ApiResponse<T>` returns both `code` (the exact hierarchical key) and `message` (localized text resolved from `Accept-Language`).
+1. **Hierarchical Self-Locating Key (Zero Hardcoded Strings):**
+   - `Domain` and `Application` layers emit **zero** Arabic or English user-facing strings; they emit only deterministic keys via `DomainError` / `Result`:
+     `<ModuleName>.<Area>.<Feature>.<OutcomeCase>` (or `Common.*`).
+   - Optional formatting values are passed through `DomainError.Args` (e.g., counts, minutes, limits).
+2. **Standard `.NET` `.resx` Localization Resources (`IStringLocalizer`):**
+   - Store localized strings per module inside `Resources/`:
+     - `Hamoola-Backend/Modules/<ModuleName>/Hamoola.Modules.<ModuleName>/Resources/<ModuleName>Resource.cs`
+     - `Hamoola-Backend/Modules/<ModuleName>/Hamoola.Modules.<ModuleName>/Resources/<ModuleName>Resource.resx` (**Default English `en`**)
+     - `Hamoola-Backend/Modules/<ModuleName>/Hamoola.Modules.<ModuleName>/Resources/<ModuleName>Resource.ar.resx` (**Arabic resolved via `Accept-Language: ar`**)
+   - Generic cross-cutting keys (`Common.Auth.Unauthorized`, `Common.Auth.Forbidden`, `Common.Concurrency.Conflict`, `Common.Concurrency.InvalidToken`, `Common.NotFound`, `Common.ValidationFailed`, `Common.UnexpectedError`) live in `Hamoola.BuildingBlocks/Resources/SharedResource.resx` & `SharedResource.ar.resx`.
+   - `UseRequestLocalization` configures **`en`** as `DefaultRequestCulture` with `SupportedCultures = ["en", "ar"]` and `AcceptLanguageHeaderRequestCultureProvider`.
+   - `Hamoola.ArchitectureTests` must verify **100% key parity** between every `*.resx` and `*.ar.resx`.
+3. **API Envelope (`ApiResponse<T>`) & `EndpointResultMapper`:**
+   - `EndpointResultMapper` resolves `DomainError.Code` and `FieldErrors` first from `IStringLocalizer<TModuleResource>` and then `IStringLocalizer<SharedResource>`, returning:
+     `{ success, data, code, message, validationErrors, meta, traceId }`.
 
 ### Source B: Client-Side Form & Input Validation Errors (Web & Mobile)
 - **Validators Emit Keys, Never Text:**

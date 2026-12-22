@@ -1,30 +1,30 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:driver_app/core/icons/app_icon.dart';
+import 'package:driver_app/core/theme/driver_theme.dart';
+import 'package:driver_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:driver_app/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+      'DriverApp LoginScreen renders Arabic RTL with Cairo font and zero initial errors',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const DriverApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    final screenContext = tester.element(find.byType(LoginScreen));
+    expect(Directionality.of(screenContext), TextDirection.rtl);
+    expect(
+      Theme.of(screenContext).textTheme.headlineSmall?.fontFamily,
+      DriverTheme.fontFamily,
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('حمولة'), findsOneWidget);
+    expect(find.text('عربي / EN'), findsOneWidget);
+    expect(find.text('مرحباً بعودتك إلى حمولة'), findsOneWidget);
+    expect(find.text('يرجى إدخال رقم الموبايل.'), findsNothing);
+    expect(find.text('يرجى إدخال كلمة المرور.'), findsNothing);
+    expect(find.byType(AppIcon), findsAtLeastNWidgets(4));
   });
 }

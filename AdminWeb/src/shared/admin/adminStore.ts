@@ -1,17 +1,13 @@
 import { createContext, useContext } from 'react';
 import type {
   AdminAuditLogItem,
-  AdminDepartment,
-  AdminPermission,
-  AdminRole,
+  AdminQueueNotice,
   AdminStaffMember,
+  AdminVerificationQueueSummary,
   EffectivePermissionEntry,
   FleetAffiliationItem,
-  FleetAssignmentItem,
-  LicenseCompatibilityItem,
   OperationalStatus,
   PermissionCode,
-  PermissionDependency,
   ProfileEntityKind,
   StatusCascadePreview,
   VerificationRequestItem,
@@ -21,106 +17,98 @@ import type {
   VerifiedIdentityRecord,
   VerifiedPartnerProfile,
   VerifiedShipperProfile,
-  VerifiedVehicleProfile,
 } from './types.ts';
 
-export function computeEffectivePermissions(
-  staff: AdminStaffMember,
-  roles: AdminRole[],
-  dependencies: PermissionDependency[],
-): EffectivePermissionEntry[] {
-  if (staff.employmentStatus !== 'ACTIVE') {
-    return [];
-  }
-
-  const map = new Map<PermissionCode, EffectivePermissionEntry>();
-
-  for (const roleCode of staff.roles) {
-    const role = roles.find((r) => r.code === roleCode && r.isActive);
-    if (!role) continue;
-    for (const perm of role.permissions) {
-      if (!map.has(perm)) {
-        map.set(perm, { code: perm, source: 'ROLE', via: role.code });
-      }
-    }
-  }
-
-  for (const perm of staff.directPermissions) {
-    if (!map.has(perm)) {
-      map.set(perm, { code: perm, source: 'DIRECT' });
-    }
-  }
-
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const dep of dependencies) {
-      if (map.has(dep.permissionCode) && !map.has(dep.requiredPermissionCode)) {
-        map.set(dep.requiredPermissionCode, {
-          code: dep.requiredPermissionCode,
-          source: 'AUTO_IMPLIED',
-          via: dep.permissionCode,
-        });
-        changed = true;
-      }
-    }
-  }
-
-  return Array.from(map.values());
-}
-
-export interface AdminLoginResult {
+export interface AdminActionResult {
   ok: boolean;
+  code?: string;
   message?: string;
   fallbackKey?: string;
 }
 
+export interface AdminItemActionResult extends AdminActionResult {
+  item?: VerificationRequestItem;
+}
+
 export interface AdminStoreValue {
-  departments: AdminDepartment[];
-  roles: AdminRole[];
-  permissions: AdminPermission[];
-  dependencies: PermissionDependency[];
   staffList: AdminStaffMember[];
   currentStaff: AdminStaffMember;
   isAuthenticated: boolean;
   isAuthChecking: boolean;
+  reauthRequired: boolean;
   accessToken: string | null;
   effectivePermissions: EffectivePermissionEntry[];
   hasPermission: (code: PermissionCode) => boolean;
   requests: VerificationRequestItem[];
+  queueSummary: AdminVerificationQueueSummary | null;
+  pendingNotices: AdminQueueNotice[];
   entities: VerifiedEntityItem[];
   identities: VerifiedIdentityRecord[];
   companies: VerifiedCompanyRecord[];
   shippers: VerifiedShipperProfile[];
   drivers: VerifiedDriverProfile[];
   partners: VerifiedPartnerProfile[];
-  vehicles: VerifiedVehicleProfile[];
   affiliations: FleetAffiliationItem[];
-  assignments: FleetAssignmentItem[];
-  compatibilities: LicenseCompatibilityItem[];
   auditLogs: AdminAuditLogItem[];
   loginWithCredentials: (
     email: string,
     password: string,
     language: string,
-  ) => Promise<AdminLoginResult>;
+  ) => Promise<AdminActionResult>;
+  reauthenticateSession: (
+    password: string,
+    language: string,
+  ) => Promise<AdminActionResult>;
   signOut: () => void;
+  releaseVerificationRequestInBackground: (
+    requestId: string,
+    options?: {
+      assignmentVersion?: number | null;
+      voluntaryClose?: boolean;
+    },
+  ) => void;
   approveRequest: (
     requestId: string,
     verifiedData: Record<string, string>,
-  ) => { ok: boolean; error?: string };
+    assignmentVersion?: number | null,
+  ) => Promise<AdminActionResult>;
   approveRequestBatch: (
-    entries: Array<{ requestId: string; verifiedData: Record<string, string> }>,
-  ) => { ok: boolean; error?: string };
+    entries: Array<{
+      requestId: string;
+      verifiedData: Record<string, string>;
+      assignmentVersion?: number | null;
+    }>,
+  ) => Promise<AdminActionResult>;
   rejectRequest: (
     requestId: string,
     reason: string,
-  ) => { ok: boolean; error?: string };
-  updateEntityStatus: (
-    entityId: string,
-    status: OperationalStatus,
-    reason: string,
-  ) => void;
+    assignmentVersion?: number | null,
+  ) => Promise<AdminActionResult>;
+  pickRequest: (requestId: string) => Promise<AdminItemActionResult>;
+  saveReviewDraft: (
+    requestId: string,
+    assignmentVersion: number,
+    draftData: Record<string, string> | null,
+    notes: string | null,
+  ) => Promise<AdminItemActionResult>;
+  returnRequestToQueue: (
+    requestId: string,
+    payload: {
+      assignmentVersion?: number | null;
+      draftData?: Record<string, string> | null;
+      notes?: string | null;
+      voluntaryClose?: boolean;
+    },
+  ) => Promise<AdminActionResult>;
+  acknowledgeQueueNotice: (requestId: string) => Promise<AdminActionResult>;
+  takeoverRequest: (requestId: string) => Promise<AdminItemActionResult>;
+  closeRequest: (
+    requestId: string,
+    reason: string | null,
+    assignmentVersion?: number | null,
+  ) => Promise<AdminActionResult>;
+  refreshVerificationData: () => Promise<void>;
+  refreshAuditLogs: () => Promise<void>;
   previewStatusCascade: (
     kind: ProfileEntityKind,
     profileId: string,
@@ -131,11 +119,7 @@ export interface AdminStoreValue {
     profileId: string,
     nextStatus: OperationalStatus,
     reason: string,
-  ) => void;
-  toggleCompatibility: (
-    licenseCategory: LicenseCompatibilityItem['licenseCategory'],
-    unitType: string,
-  ) => void;
+  ) => Promise<AdminActionResult>;
 }
 
 export const AdminStoreContext = createContext<AdminStoreValue | null>(null);

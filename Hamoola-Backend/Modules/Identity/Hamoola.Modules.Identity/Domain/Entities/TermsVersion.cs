@@ -21,4 +21,29 @@ public sealed class TermsVersion
     public Guid? CreatedByStaffId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    public static TermsVersion CreateActive(
+        UserRole targetRole,
+        string versionCode,
+        string titleAr,
+        string titleEn,
+        string contentAr,
+        string contentEn,
+        Guid staffId,
+        DateTimeOffset nowUtc)
+        => new()
+        {
+            Id = Guid.CreateVersion7(),
+            TargetRole = targetRole,
+            VersionCode = versionCode.Trim(),
+            TitleAr = titleAr.Trim(),
+            TitleEn = titleEn.Trim(),
+            ContentAr = contentAr.Trim(),
+            ContentEn = contentEn.Trim(),
+            IsActive = true,
+            PublishedAt = nowUtc,
+            CreatedByStaffId = staffId
+        };
+
+    public void Deactivate() => IsActive = false;
 }

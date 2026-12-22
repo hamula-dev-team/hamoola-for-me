@@ -12,6 +12,13 @@ This rule applies workspace-wide (`always_on`) across all **Hamoola (`hamoola-fo
 - Before recommending or adding any library, NuGet package, npm package, pub package, SDK plugin, or external tool, inspect the target project's current runtime/SDK and dependency manifests (`global.json`, `*.csproj`, `package.json`, `pubspec.yaml`, and lockfiles).
 - Verify that the proposed package/tool and its specific version are fully compatible with the project's existing framework, SDK, and peer dependencies.
 - Blindly installing `@latest` or unverified versions that conflict with the current project stack is **strictly prohibited**.
+- **Verified `Hamoola-Backend` (`.NET 10`) Approved Package Baseline:**
+  - `Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0`
+  - `EFCore.NamingConventions` `10.0.1`
+  - `Microsoft.EntityFrameworkCore.Design` `10.0.0`
+  - `Microsoft.AspNetCore.Authentication.JwtBearer` `10.0.0`
+  - `Swashbuckle.AspNetCore` `11.0.1`
+  - Test Projects (`tests/*.csproj`): `Microsoft.NET.Test.Sdk` `18.13.0`, `xunit.v3` `4.0.4`, `xunit.runner.visualstudio` `4.0.2` (compatible with team baseline `17.14.1` / `xunit 2.9.3` / `3.1.4`; do not downgrade or reinstall without approval).
 
 ## 2. Zero Silent Downloads or Installations (Approval Gate)
 - **NEVER** execute any package installation or download command automatically without prior explicit user approval.

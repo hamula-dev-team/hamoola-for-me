@@ -13,23 +13,19 @@ public sealed class GetCurrentUserHandler(IAuthRepository repository)
     {
         if (userId == Guid.Empty)
         {
-            return Result.Failure<AuthenticatedUserDto>(Error.Unauthorized(IdentityErrors.AuthMeUnauthorized));
+            return Result.Failure<AuthenticatedUserDto>(DomainError.Unauthorized(IdentityErrors.AuthMeUnauthorized));
         }
 
         var (user, account) = await repository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
         if (user is null || account is null)
         {
-            return Result.Failure<AuthenticatedUserDto>(Error.NotFound(IdentityErrors.AuthMeAccountNotFound));
+            return Result.Failure<AuthenticatedUserDto>(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
         }
 
-        if (user.GlobalStatus == UserGlobalStatus.Banned || user.GlobalStatus == UserGlobalStatus.Locked)
+        var accessError = UserAccessGuard.EvaluateMe(user, account);
+        if (accessError is not null)
         {
-            return Result.Failure<AuthenticatedUserDto>(Error.Forbidden(IdentityErrors.AuthMeAccountBanned));
-        }
-
-        if (account.AccountStatus != PortalAccountStatus.Active)
-        {
-            return Result.Failure<AuthenticatedUserDto>(Error.Forbidden(IdentityErrors.AuthMeAccountSuspended));
+            return Result.Failure<AuthenticatedUserDto>(accessError);
         }
 
         return Result.Success(AuthenticatedUserDto.FromEntities(user, account));

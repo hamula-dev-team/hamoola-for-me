@@ -43,14 +43,14 @@ public sealed class StartRegistrationHandler(
         if (string.IsNullOrWhiteSpace(command.PortalCode) || command.TermsVersionId == Guid.Empty)
         {
             return Result.Failure<StartRegistrationResponse>(
-                Error.Validation(IdentityErrors.RegistrationStartInvalidInput));
+                DomainError.Validation(IdentityErrors.RegistrationStartInvalidInput));
         }
 
         var portalDefaults = UserPortalAccount.ResolvePortalDefaults(command.PortalCode);
         if (portalDefaults is null)
         {
             return Result.Failure<StartRegistrationResponse>(
-                Error.Validation(IdentityErrors.RegistrationStartInvalidPortal));
+                DomainError.Validation(IdentityErrors.RegistrationStartInvalidPortal));
         }
 
         var (expectedRole, initialAccountType) = portalDefaults.Value;
@@ -60,26 +60,26 @@ public sealed class StartRegistrationHandler(
         if (portal is null)
         {
             return Result.Failure<StartRegistrationResponse>(
-                Error.Validation(IdentityErrors.RegistrationStartInvalidPortal));
+                DomainError.Validation(IdentityErrors.RegistrationStartInvalidPortal));
         }
 
         if (!User.AreValidNames(command.FirstName, command.SecondName, command.ThirdName, command.LastName))
         {
             return Result.Failure<StartRegistrationResponse>(
-                Error.Validation(IdentityErrors.RegistrationStartInvalidNames));
+                DomainError.Validation(IdentityErrors.RegistrationStartInvalidNames));
         }
 
         if (!phoneValidator.TryNormalize(command.CountryCode, command.PhoneNumber, out var phone))
         {
             return Result.Failure<StartRegistrationResponse>(
-                Error.Validation(IdentityErrors.RegistrationStartInvalidPhone));
+                DomainError.Validation(IdentityErrors.RegistrationStartInvalidPhone));
         }
 
         var terms = await repository.GetActiveTermsByIdAsync(command.TermsVersionId, cancellationToken);
         if (terms is null || terms.TargetRole != expectedRole)
         {
             return Result.Failure<StartRegistrationResponse>(
-                Error.Validation(IdentityErrors.RegistrationStartInvalidTerms));
+                DomainError.Validation(IdentityErrors.RegistrationStartInvalidTerms));
         }
 
         var now = timeProvider.GetUtcNow();
@@ -93,13 +93,19 @@ public sealed class StartRegistrationHandler(
 
         if (existingUser is not null)
         {
+            if (existingUser.GlobalStatus == UserGlobalStatus.Banned)
+            {
+                return Result.Failure<StartRegistrationResponse>(
+                    DomainError.Forbidden(IdentityErrors.RegistrationStartAccountBanned));
+            }
+
             if (existingUser.HasPassword && existingUser.IsPhoneVerified)
             {
                 var duplicateCode = existingUser.PrimaryRole == expectedRole
                     ? IdentityErrors.RegistrationStartAlreadyRegistered
                     : IdentityErrors.RegistrationStartPhoneBelongsToDifferentRole;
 
-                return Result.Failure<StartRegistrationResponse>(Error.Conflict(duplicateCode));
+                return Result.Failure<StartRegistrationResponse>(DomainError.Conflict(duplicateCode));
             }
 
             if (existingUser.PrimaryRole != expectedRole)
@@ -107,20 +113,22 @@ public sealed class StartRegistrationHandler(
                 if (existingUser.IsPhoneVerified)
                 {
                     return Result.Failure<StartRegistrationResponse>(
-                        Error.Conflict(IdentityErrors.RegistrationStartPhoneBelongsToDifferentRole));
+                        DomainError.Conflict(IdentityErrors.RegistrationStartPhoneBelongsToDifferentRole));
                 }
 
                 var hasActiveOtp = await repository.HasActiveUnverifiedOtpAsync(phone.CountryCode, phone.PhoneNumber, now, cancellationToken);
                 if (hasActiveOtp)
                 {
                     return Result.Failure<StartRegistrationResponse>(
-                        Error.Conflict(IdentityErrors.RegistrationStartPendingRegistrationActive));
+                        DomainError.Conflict(IdentityErrors.RegistrationStartPendingRegistrationActive));
                 }
 
                 await repository.DeleteUnverifiedOrphanUserAsync(existingUser.Id, cancellationToken);
                 existingUser = null;
             }
         }
+
+        UserPortalAccount? existingAccount = null;
 
         if (existingUser is null)
         {
@@ -149,7 +157,7 @@ public sealed class StartRegistrationHandler(
                 language,
                 now);
 
-            var existingAccount = await repository.GetPortalAccountByUserIdAsync(targetUser.Id, cancellationToken);
+            existingAccount = await repository.GetPortalAccountByUserIdAsync(targetUser.Id, cancellationToken);
             if (existingAccount is null)
             {
                 newPortalAccount = UserPortalAccount.CreateInitial(targetUser.Id, portalCode, initialAccountType, now);
@@ -161,7 +169,7 @@ public sealed class StartRegistrationHandler(
             }
         }
 
-        var portalAccountId = newPortalAccount?.Id
+        var portalAccountId = (newPortalAccount ?? existingAccount)?.Id
             ?? (await repository.GetPortalAccountByUserIdAsync(targetUser.Id, cancellationToken))!.Id;
 
         var issueResult = await otpDispatcher.IssueAndSendAsync(

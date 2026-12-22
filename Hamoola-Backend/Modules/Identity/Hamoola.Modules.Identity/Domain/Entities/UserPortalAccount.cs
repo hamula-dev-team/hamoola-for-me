@@ -18,6 +18,7 @@ public sealed class UserPortalAccount
     public DateTimeOffset? VerifiedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
+    public uint RowVersion { get; private set; }
 
     public User? User { get; private set; }
     public Portal? Portal { get; private set; }
@@ -39,6 +40,11 @@ public sealed class UserPortalAccount
             VerifiedAt = null
         };
     }
+
+    public void Suspend() => AccountStatus = PortalAccountStatus.Suspended;
+    public void Unsuspend() => AccountStatus = PortalAccountStatus.Active;
+    public void Revoke() => AccountStatus = PortalAccountStatus.Revoked;
+    public void Restore() => AccountStatus = PortalAccountStatus.Active;
 
     public static (UserRole Role, PortalAccountType InitialAccountType)? ResolvePortalDefaults(string portalCode)
         => portalCode.Trim().ToUpperInvariant() switch
