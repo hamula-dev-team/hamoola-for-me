@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Finance.Access.FleetDriverForbidden" xml:space="preserve">
+    <value>Fleet drivers cannot access wallets, balances, or financial ledger records.</value>
+  </data>
+  <data name="Finance.Access.FinanceAdminRequired" xml:space="preserve">
+    <value>This operation requires FinanceAdmin or SuperAdmin permissions.</value>
+  </data>
+  <data name="Finance.Access.SelfOwnedWalletActionForbidden" xml:space="preserve">
+    <value>Administrators cannot freeze, unfreeze, close, or adjust their own wallet.</value>
+  </data>
+  <data name="Finance.Access.SelfOwnedCommitReversalForbidden" xml:space="preserve">
+    <value>Administrators cannot reverse a ledger commit they posted themselves.</value>
+  </data>
+  <data name="Finance.Wallets.NotFound" xml:space="preserve">
+    <value>The requested wallet was not found.</value>
+  </data>
+  <data name="Finance.Wallets.InvalidCurrencyCode" xml:space="preserve">
+    <value>Currency code must be a valid 3-letter uppercase ISO code.</value>
+  </data>
+  <data name="Finance.Wallets.ReasonRequired" xml:space="preserve">
+    <value>A non-empty reason is required for this wallet operation.</value>
+  </data>
+  <data name="Finance.Wallets.InvalidAmount" xml:space="preserve">
+    <value>Amount must be greater than zero.</value>
+  </data>
+  <data name="Finance.Wallets.InvalidDirection" xml:space="preserve">
+    <value>Adjustment direction must be either Credit or Debit.</value>
+  </data>
+  <data name="Finance.Wallets.AlreadyFrozen" xml:space="preserve">
+    <value>This wallet is already frozen.</value>
+  </data>
+  <data name="Finance.Wallets.NotFrozen" xml:space="preserve">
+    <value>Only frozen wallets can be unfrozen.</value>
+  </data>
+  <data name="Finance.Wallets.AlreadyClosed" xml:space="preserve">
+    <value>This wallet is already closed and cannot be modified.</value>
+  </data>
+  <data name="Finance.Wallets.FrozenForDebit" xml:space="preserve">
+    <value>This wallet is frozen and cannot process debit or hold operations.</value>
+  </data>
+  <data name="Finance.Wallets.CannotCloseWithNonZeroBalance" xml:space="preserve">
+    <value>Cannot close a wallet with non-zero available or held balance.</value>
+  </data>
+  <data name="Finance.Wallets.InsufficientAvailableBalance" xml:space="preserve">
+    <value>Insufficient available wallet balance for this operation.</value>
+  </data>
+  <data name="Finance.Wallets.InsufficientHeldBalance" xml:space="preserve">
+    <value>Insufficient held wallet balance for this operation.</value>
+  </data>
+  <data name="Finance.Ledger.NotFound" xml:space="preserve">
+    <value>The requested ledger commit was not found.</value>
+  </data>
+  <data name="Finance.Ledger.AccountNotFound" xml:space="preserve">
+    <value>One or more referenced ledger accounts were not found.</value>
+  </data>
+  <data name="Finance.Ledger.InvalidCommitType" xml:space="preserve">
+    <value>Unsupported ledger commit type specified.</value>
+  </data>
+  <data name="Finance.Ledger.InvalidLines" xml:space="preserve">
+    <value>A ledger commit requires at least two valid positive-amount entries.</value>
+  </data>
+  <data name="Finance.Ledger.UnbalancedCommit" xml:space="preserve">
+    <value>Ledger commit is unbalanced: total debit must equal total credit.</value>
+  </data>
+  <data name="Finance.Ledger.CurrencyMismatch" xml:space="preserve">
+    <value>All ledger entries and accounts in a commit must share the same currency code.</value>
+  </data>
+  <data name="Finance.Ledger.InvalidBucketOrSide" xml:space="preserve">
+    <value>Invalid balance bucket or entry side configuration for ledger line.</value>
+  </data>
+  <data name="Finance.Ledger.IdempotencyRequired" xml:space="preserve">
+    <value>Idempotency scope and key are required for ledger commits.</value>
+  </data>
+  <data name="Finance.Ledger.IdempotencyKeyPayloadMismatch" xml:space="preserve">
+    <value>The supplied idempotency key was already used with a different request payload.</value>
+  </data>
+  <data name="Finance.Ledger.AlreadyReversed" xml:space="preserve">
+    <value>This ledger commit has already been reversed.</value>
+  </data>
+  <data name="Finance.Ledger.CannotReverseReversal" xml:space="preserve">
+    <value>Reversal commits cannot be reversed directly.</value>
+  </data>
+  <data name="Finance.Ledger.ReasonRequired" xml:space="preserve">
+    <value>A non-empty reason is required to reverse a ledger commit.</value>
+  </data>
+  <data name="Finance.Ledger.DuplicateCommit" xml:space="preserve">
+    <value>A ledger commit already exists for this source operation and commit type.</value>
+  </data>
+  <data name="Finance.Ledger.AccountInactive" xml:space="preserve">
+    <value>Referenced ledger account is not active.</value>
+  </data>
+  <data name="Finance.Providers.NotFound" xml:space="preserve">
+    <value>The requested financial provider was not found.</value>
+  </data>
+  <data name="Finance.Providers.DuplicateCode" xml:space="preserve">
+    <value>A financial provider with this code already exists.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCode" xml:space="preserve">
+    <value>Provider code must contain only uppercase English letters, digits, and underscores.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCountry" xml:space="preserve">
+    <value>Country code must be a valid 2-letter uppercase ISO code.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCategory" xml:space="preserve">
+    <value>Unsupported financial provider category.</value>
+  </data>
+  <data name="Finance.Providers.NameRequired" xml:space="preserve">
+    <value>Both Arabic and English provider names are required.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCurrencies" xml:space="preserve">
+    <value>At least one valid 3-letter uppercase currency code is required.</value>
+  </data>
+  <data name="Finance.Providers.InvalidIntegrationMode" xml:space="preserve">
+    <value>Unsupported provider integration mode.</value>
+  </data>
+  <data name="Finance.Providers.InvalidFeeConfiguration" xml:space="preserve">
+    <value>Invalid fee type or negative fee value.</value>
+  </data>
+  <data name="Finance.Providers.InvalidConfigBounds" xml:space="preserve">
+    <value>Operation min/max bounds or config version are invalid.</value>
+  </data>
+  <data name="Finance.Providers.VaultSecretRefRequired" xml:space="preserve">
+    <value>A vault secret reference is required for API or hybrid integration modes.</value>
+  </data>
+  <data name="Finance.Accounts.NotFound" xml:space="preserve">
+    <value>The requested financial account was not found.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidIdentifierType" xml:space="preserve">
+    <value>Unsupported financial account identifier type.</value>
+  </data>
+  <data name="Finance.Accounts.RequiredFieldsMissing" xml:space="preserve">
+    <value>Required financial account name and identifier fields are missing.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidNumericIdentifier" xml:space="preserve">
+    <value>This identifier type requires digits only (up to 9 digits).</value>
+  </data>
+  <data name="Finance.Accounts.RemittanceFullNameRequired" xml:space="preserve">
+    <value>Remittance recipient holder name must contain at least four words.</value>
+  </data>
+  <data name="Finance.Accounts.CapabilityRequired" xml:space="preserve">
+    <value>Account must support top-up, payout, or both.</value>
+  </data>
+  <data name="Finance.Accounts.NotAllowedForTopUp" xml:space="preserve">
+    <value>Selected platform account is not active or allowed for top-ups.</value>
+  </data>
+  <data name="Finance.Accounts.NotAllowedForPayout" xml:space="preserve">
+    <value>Selected platform account is not active or allowed as a payout source.</value>
+  </data>
+  <data name="Finance.Accounts.NotVerifiedForPayout" xml:space="preserve">
+    <value>Selected beneficiary account is not verified or enabled for payouts.</value>
+  </data>
+  <data name="Finance.Accounts.DuplicateIdentifier" xml:space="preserve">
+    <value>An active account with this identifier already exists for this provider and currency.</value>
+  </data>
+  <data name="Finance.Transfers.InvalidMethod" xml:space="preserve">
+    <value>Unsupported transfer channel method specified.</value>
+  </data>
+  <data name="Finance.TopUps.NotFound" xml:space="preserve">
+    <value>The requested wallet top-up request was not found.</value>
+  </data>
+  <data name="Finance.TopUps.ReceiptAndReferenceRequired" xml:space="preserve">
+    <value>External reference number and receipt attachment are required for manual top-ups.</value>
+  </data>
+  <data name="Finance.TopUps.DuplicateExternalReference" xml:space="preserve">
+    <value>A top-up request with this external reference number already exists for this platform account.</value>
+  </data>
+  <data name="Finance.TopUps.NotReviewable" xml:space="preserve">
+    <value>Only top-up requests pending finance review can be approved or rejected.</value>
+  </data>
+  <data name="Finance.TopUps.SelfReviewForbidden" xml:space="preserve">
+    <value>Administrators cannot approve or reject their own top-up request.</value>
+  </data>
+  <data name="Finance.Payouts.NotFound" xml:space="preserve">
+    <value>The requested payout request was not found.</value>
+  </data>
+  <data name="Finance.Payouts.InvalidTransition" xml:space="preserve">
+    <value>This payout request cannot transition from its current status.</value>
+  </data>
+  <data name="Finance.Payouts.ExternalReferenceRequired" xml:space="preserve">
+    <value>External disbursement reference is required to mark a payout as disbursed.</value>
+  </data>
+  <data name="Finance.Payouts.SelfReviewForbidden" xml:space="preserve">
+    <value>Administrators cannot process, disburse, or reject their own payout request.</value>
+  </data>
+</root>

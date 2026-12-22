@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
     <ProjectReference Include="..\..\Modules\TransportRequests\Hamoola.Modules.TransportRequests\Hamoola.Modules.TransportRequests.csproj" />
     <ProjectReference Include="..\..\Modules\Marketplace\Hamoola.Modules.Marketplace\Hamoola.Modules.Marketplace.csproj" />
+    <ProjectReference Include="..\..\Modules\Finance\Hamoola.Modules.Finance\Hamoola.Modules.Finance.csproj" />
   </ItemGroup>
 
   <ItemGroup>

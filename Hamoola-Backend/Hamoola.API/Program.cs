@@ -2,6 +2,7 @@ using System.Globalization;
 using Hamoola.API.Infrastructure;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.Modules.Administration;
+using Hamoola.Modules.Finance;
 using Hamoola.Modules.Marketplace;
 using Hamoola.Modules.TransportRequests;
 using Microsoft.AspNetCore.Localization;
@@ -49,6 +50,7 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddAdministrationModule(builder.Configuration);
 builder.Services.AddTransportRequestsModule(builder.Configuration);
 builder.Services.AddMarketplaceModule(builder.Configuration);
+builder.Services.AddFinanceModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -72,5 +74,6 @@ app.MapControllers();
 app.MapAdministrationModuleEndpoints();
 app.MapTransportRequestsModuleEndpoints();
 app.MapMarketplaceModuleEndpoints();
+app.MapFinanceModuleEndpoints();
 
 app.Run();

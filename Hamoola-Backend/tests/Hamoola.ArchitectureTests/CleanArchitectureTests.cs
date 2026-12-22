@@ -6,6 +6,8 @@ using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.Modules.Administration;
 using Hamoola.Modules.Administration.Resources;
+using Hamoola.Modules.Finance;
+using Hamoola.Modules.Finance.Resources;
 using Hamoola.Modules.Marketplace;
 using Hamoola.Modules.Marketplace.Resources;
 using Hamoola.Modules.TransportRequests;
@@ -20,6 +22,7 @@ public sealed class CleanArchitectureTests
     private static readonly Assembly AdministrationAssembly = typeof(AdministrationModuleExtensions).Assembly;
     private static readonly Assembly TransportRequestsAssembly = typeof(TransportRequestsModuleExtensions).Assembly;
     private static readonly Assembly MarketplaceAssembly = typeof(MarketplaceModuleExtensions).Assembly;
+    private static readonly Assembly FinanceAssembly = typeof(FinanceModuleExtensions).Assembly;
     private static readonly Assembly ApiAssembly = Assembly.Load("Hamoola.API");
 
     [Fact]
@@ -42,6 +45,7 @@ public sealed class CleanArchitectureTests
             AdministrationAssembly,
             TransportRequestsAssembly,
             MarketplaceAssembly,
+            FinanceAssembly,
         ];
 
         foreach (var module in moduleAssemblies)
@@ -62,6 +66,7 @@ public sealed class CleanArchitectureTests
             (AdministrationAssembly, "Hamoola.Modules.Administration"),
             (TransportRequestsAssembly, "Hamoola.Modules.TransportRequests"),
             (MarketplaceAssembly, "Hamoola.Modules.Marketplace"),
+            (FinanceAssembly, "Hamoola.Modules.Finance"),
         ];
 
         foreach (var (assembly, rootNs) in modules)
@@ -103,6 +108,7 @@ public sealed class CleanArchitectureTests
             (AdministrationAssembly, "Hamoola.Modules.Administration"),
             (TransportRequestsAssembly, "Hamoola.Modules.TransportRequests"),
             (MarketplaceAssembly, "Hamoola.Modules.Marketplace"),
+            (FinanceAssembly, "Hamoola.Modules.Finance"),
         ];
 
         foreach (var (assembly, rootNs) in modules)
@@ -159,6 +165,7 @@ public sealed class CleanArchitectureTests
         AssertResourceParity(typeof(AdministrationResource));
         AssertResourceParity(typeof(TransportRequestsResource));
         AssertResourceParity(typeof(MarketplaceResource));
+        AssertResourceParity(typeof(FinanceResource));
     }
 
     private static void AssertResourceParity(Type resourceMarkerType)

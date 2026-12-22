@@ -1,0 +1,61 @@
+using Hamoola.BuildingBlocks.Finance;
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.Modules.Finance.APIs;
+using Hamoola.Modules.Finance.Application.Abstractions;
+using Hamoola.Modules.Finance.Application.Features.Ledger;
+using Hamoola.Modules.Finance.Application.Features.Providers;
+using Hamoola.Modules.Finance.Application.Features.Transfers;
+using Hamoola.Modules.Finance.Application.Features.Wallets;
+using Hamoola.Modules.Finance.Infrastructure.Identity;
+using Hamoola.Modules.Finance.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Hamoola.Modules.Finance;
+
+/// <summary>Public Composition Root entrypoints for the independent Finance module.</summary>
+public static class FinanceModuleExtensions
+{
+    public static IServiceCollection AddFinanceModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? configuration["Database:ConnectionString"];
+
+        services.AddDbContext<FinanceDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, npgsql =>
+            {
+                npgsql.MigrationsHistoryTable("__ef_migrations_history", FinanceDbContext.SchemaName);
+            });
+            options.UseSnakeCaseNamingConvention();
+        });
+
+        services.AddScoped<IFinanceDbContext>(sp =>
+            sp.GetRequiredService<FinanceDbContext>());
+        services.AddScoped<ILedgerSequenceGenerator, PostgresLedgerSequenceGenerator>();
+        services.AddScoped<IFinanceTransactionRunner, PostgresFinanceTransactionRunner>();
+        services.TryAddScoped<IAccountDisplayReader, FallbackFinanceAccountDisplayReader>();
+        services.AddScoped<DoubleEntryLedgerService>();
+        services.AddScoped<WalletsAndLedgerService>();
+        services.AddScoped<FinanceProvidersService>();
+        services.AddScoped<TopUpsPayoutsService>();
+        services.AddScoped<IFinanceWalletReader, FinanceWalletReader>();
+
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapFinanceModuleEndpoints(
+        this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapAdminFinanceLedgerEndpoints();
+        endpoints.MapAdminFinanceProvidersEndpoints();
+        endpoints.MapAdminFinanceTopUpsPayoutsEndpoints();
+        endpoints.MapFinanceWalletEndpoints();
+        return endpoints;
+    }
+}
