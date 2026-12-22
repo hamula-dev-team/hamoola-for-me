@@ -128,7 +128,7 @@ internal sealed class HttpCurrentActorContext(
         }
     }
 
-    public string ActorRole
+    public string? ActorRole
     {
         get
         {
@@ -143,10 +143,14 @@ internal sealed class HttpCurrentActorContext(
                 if (!string.IsNullOrWhiteSpace(headerRole)) return headerRole.Trim();
             }
 
-            return string.Empty;
+            return null;
         }
     }
 
     public bool IsInAnyRole(params string[] allowedRoles)
-        => allowedRoles.Contains(ActorRole, StringComparer.OrdinalIgnoreCase);
+    {
+        var current = ActorRole;
+        if (string.IsNullOrWhiteSpace(current)) return false;
+        return allowedRoles.Contains(current, StringComparer.OrdinalIgnoreCase);
+    }
 }

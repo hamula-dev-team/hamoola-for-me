@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
     <ProjectReference Include="..\Modules\TransportRequests\Hamoola.Modules.TransportRequests\Hamoola.Modules.TransportRequests.csproj" />
     <ProjectReference Include="..\Modules\Marketplace\Hamoola.Modules.Marketplace\Hamoola.Modules.Marketplace.csproj" />

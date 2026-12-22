@@ -47,7 +47,7 @@ public static class AdministrationModuleExtensions
         {
             options.UseNpgsql(connectionString, npgsql =>
             {
-                npgsql.MigrationsHistoryTable("__ef_migrations_history", AdministrationDbContext.SchemaName);
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AdministrationDbContext.SchemaName);
                 npgsql.UseNetTopologySuite();
             });
             options.UseSnakeCaseNamingConvention();

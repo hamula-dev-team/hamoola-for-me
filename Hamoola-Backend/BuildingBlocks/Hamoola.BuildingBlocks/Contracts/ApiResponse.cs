@@ -16,8 +16,9 @@ public sealed record ApiResponse<T>(
         T data,
         string? message = null,
         object? meta = null,
-        string? traceId = null)
-        => new(true, data, null, message, null, meta, traceId);
+        string? traceId = null,
+        string? code = null)
+        => new(true, data, code, message, null, meta, traceId);
 
     /// <summary>Creates a standardized error response envelope.</summary>
     public static ApiResponse<T> Fail(
@@ -26,4 +27,27 @@ public sealed record ApiResponse<T>(
         IReadOnlyDictionary<string, string[]>? validationErrors = null,
         string? traceId = null)
         => new(false, default, code, message, validationErrors, null, traceId);
+}
+
+/// <summary>
+/// Non-generic static factory helpers for <see cref="ApiResponse{T}"/>.
+/// </summary>
+public static class ApiResponse
+{
+    /// <summary>Creates a successful response envelope carrying <paramref name="data"/>.</summary>
+    public static ApiResponse<T> Ok<T>(
+        T data,
+        string? message = null,
+        object? meta = null,
+        string? traceId = null,
+        string? code = null)
+        => ApiResponse<T>.Ok(data, message, meta, traceId, code);
+
+    /// <summary>Creates a failed untyped response envelope.</summary>
+    public static ApiResponse<object?> Fail(
+        string code,
+        string message,
+        IReadOnlyDictionary<string, string[]>? validationErrors = null,
+        string? traceId = null)
+        => ApiResponse<object?>.Fail(code, message, validationErrors, traceId);
 }

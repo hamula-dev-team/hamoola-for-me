@@ -12,4 +12,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hamoola.UnitTests" />
+    <InternalsVisibleTo Include="Hamoola.IntegrationTests" />
+    <InternalsVisibleTo Include="Hamoola.ArchitectureTests" />
+  </ItemGroup>
+
 </Project>

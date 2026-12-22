@@ -30,7 +30,7 @@ public static class FinanceModuleExtensions
         {
             options.UseNpgsql(connectionString, npgsql =>
             {
-                npgsql.MigrationsHistoryTable("__ef_migrations_history", FinanceDbContext.SchemaName);
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", FinanceDbContext.SchemaName);
             });
             options.UseSnakeCaseNamingConvention();
         });

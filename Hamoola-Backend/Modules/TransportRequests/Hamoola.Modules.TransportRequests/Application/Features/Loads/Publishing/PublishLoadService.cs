@@ -86,7 +86,7 @@ internal sealed class PublishLoadService(
             toStatus: load.LoadStatus,
             changedByAccountId: load.OwnerAccountId,
             changedByActorUserId: actor.ActorUserId,
-            actorRole: actor.ActorRole,
+            actorRole: actor.ActorRole ?? string.Empty,
             reasonCode: "BIDDING_CLOSED_BY_OWNER",
             reasonNotes: request.ReasonNotes,
             occurredAtUtc: nowUtc));
@@ -123,7 +123,7 @@ internal sealed class PublishLoadService(
             toStatus: load.LoadStatus,
             changedByAccountId: load.OwnerAccountId,
             changedByActorUserId: actor.ActorUserId,
-            actorRole: actor.ActorRole,
+            actorRole: actor.ActorRole ?? string.Empty,
             reasonCode: "LOAD_PUBLISHED",
             reasonNotes: null,
             occurredAtUtc: nowUtc));
@@ -171,7 +171,7 @@ internal sealed class PublishLoadService(
             toStatus: "Published",
             changedByAccountId: load.OwnerAccountId,
             changedByActorUserId: actor.ActorUserId,
-            actorRole: actor.ActorRole,
+            actorRole: actor.ActorRole ?? string.Empty,
             reasonCode: "LOAD_REPUBLISHED",
             reasonNotes: null,
             occurredAtUtc: nowUtc));

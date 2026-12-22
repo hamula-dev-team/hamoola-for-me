@@ -31,7 +31,7 @@ public static class MarketplaceModuleExtensions
         {
             options.UseNpgsql(connectionString, npgsql =>
             {
-                npgsql.MigrationsHistoryTable("__ef_migrations_history", MarketplaceDbContext.SchemaName);
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", MarketplaceDbContext.SchemaName);
                 npgsql.UseNetTopologySuite();
             });
             options.UseSnakeCaseNamingConvention();

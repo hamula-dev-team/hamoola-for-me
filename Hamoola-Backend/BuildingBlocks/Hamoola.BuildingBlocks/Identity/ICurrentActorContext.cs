@@ -9,7 +9,7 @@ public interface ICurrentActorContext
     bool IsAuthenticated { get; }
     Guid? ActorUserId { get; }
     Guid? AccountId { get; }
-    string ActorRole { get; }
+    string? ActorRole { get; }
     string? AccountType => null;
     string? VerificationStatus => null;
     string? TokenPurpose => null;

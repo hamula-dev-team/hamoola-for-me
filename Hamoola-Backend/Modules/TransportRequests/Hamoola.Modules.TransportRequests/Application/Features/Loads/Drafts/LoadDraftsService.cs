@@ -304,7 +304,7 @@ internal sealed class LoadDraftsService(
             toStatus: load.LoadStatus,
             changedByAccountId: ownerAccountId,
             changedByActorUserId: actor.ActorUserId,
-            actorRole: actor.ActorRole,
+            actorRole: actor.ActorRole ?? string.Empty,
             reasonCode: "DRAFT_CREATED",
             reasonNotes: null,
             occurredAtUtc: nowUtc));

@@ -33,7 +33,7 @@ public static class TransportRequestsModuleExtensions
         {
             options.UseNpgsql(connectionString, npgsql =>
             {
-                npgsql.MigrationsHistoryTable("__ef_migrations_history", TransportRequestsDbContext.SchemaName);
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", TransportRequestsDbContext.SchemaName);
                 npgsql.UseNetTopologySuite();
             });
             options.UseSnakeCaseNamingConvention();
