@@ -3,6 +3,7 @@ using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.Modules.Marketplace.APIs;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Application.Features.Awarding;
 using Hamoola.Modules.Marketplace.Application.Features.Bidding;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
@@ -48,6 +49,8 @@ public static class MarketplaceModuleExtensions
         services.AddScoped<IMarketplaceSearchQuery, PostGisMarketplaceSearchQuery>();
         services.AddScoped<MarketplaceSearchService>();
         services.AddScoped<BiddingService>();
+        services.AddScoped<AwardingService>();
+        services.AddScoped<ReversalsAndDisputesService>();
         services.AddScoped<AdminMarketplaceOperationsService>();
 
         return services;
@@ -57,6 +60,7 @@ public static class MarketplaceModuleExtensions
         this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapMarketplaceEndpoints();
+        endpoints.MapMarketplaceAwardingEndpoints();
         endpoints.MapAdminMarketplaceOperationsEndpoints();
         return endpoints;
     }

@@ -273,6 +273,41 @@ public sealed class Bid
         return Result.Success();
     }
 
+    public Result AcceptForAward(
+        int expectedBidVersion,
+        Guid decidedByActorUserId,
+        DateTimeOffset nowUtc)
+    {
+        if (BidStatus != "Pending")
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Bids.NotPending", ErrorKind.Conflict));
+        }
+
+        if (BidVersion != expectedBidVersion)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        BidStatus = "Accepted";
+        DecidedAtUtc = nowUtc;
+        DecidedByActorUserId = decidedByActorUserId;
+        BidVersion++;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    public void MarkRejectedByAnotherAward(Guid decidedByActorUserId, DateTimeOffset nowUtc)
+    {
+        if (BidStatus != "Pending") return;
+        BidStatus = "Rejected";
+        DecidedAtUtc = nowUtc;
+        DecidedByActorUserId = decidedByActorUserId;
+        BidVersion++;
+        UpdatedAtUtc = nowUtc;
+    }
+
     public void MarkExpiredOrClosed(DateTimeOffset nowUtc)
     {
         if (BidStatus != "Pending") return;

@@ -1,4 +1,5 @@
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Domain.Awarding;
 using Hamoola.Modules.Marketplace.Domain.Publishing;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,9 @@ internal sealed class MarketplaceDbContext(
     public DbSet<LoadHold> LoadHolds => Set<LoadHold>();
     public DbSet<Bid> Bids => Set<Bid>();
     public DbSet<BidRevisionHistory> BidRevisionHistory => Set<BidRevisionHistory>();
+    public DbSet<LoadAward> LoadAwards => Set<LoadAward>();
+    public DbSet<LoadReversalRequest> LoadReversalRequests => Set<LoadReversalRequest>();
+    public DbSet<LoadDispute> LoadDisputes => Set<LoadDispute>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
