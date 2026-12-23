@@ -1,10 +1,13 @@
 {
   "title": "Wallet & Escrow Balance",
-  "subtitle": "Monitor available and escrow-held balances and submit wallet top-up requests via Yemeni banks and e-wallets.",
+  "subtitle": "Monitor available and escrow-held balances, submit wallet top-ups, or withdraw available surplus funds.",
   "actions": {
     "refresh": "Refresh",
+    "manageAccounts": "Manage Financial Accounts",
     "newTopUp": "Top Up Wallet",
+    "requestWithdrawal": "Withdraw Available",
     "submitTopUp": "Submit Top-Up Request",
+    "submitWithdrawal": "Submit Withdrawal Request",
     "submitting": "Submitting...",
     "cancel": "Cancel"
   },
@@ -14,16 +17,26 @@
   },
   "tabs": {
     "topups": "Top-Up Requests",
+    "payouts": "Withdrawals & Refunds",
     "ledger": "Ledger Statement"
   },
   "topupForm": {
     "title": "Submit Wallet Top-Up Request (Manual Transfer)",
     "chooseAccount": "Select the official Hamoula receiving account",
+    "chooseSenderAccount": "Your saved sender account (Optional — faster matching)",
+    "noSenderSelected": "Do not link a saved account",
     "noReceivingAccounts": "No active platform receiving accounts are currently configured.",
     "amount": "Transferred Amount",
     "externalRef": "Transfer / Bank Reference Number",
     "senderHint": "Sender Name or Last 4 Digits (Optional)",
     "notes": "Additional Notes (Optional)"
+  },
+  "payoutForm": {
+    "title": "Request Available Balance Withdrawal / Refund",
+    "escrowNotice": "Only Available balance can be withdrawn; funds held in active shipment Escrow remain protected automatically.",
+    "chooseBeneficiary": "Select your verified beneficiary account",
+    "noVerifiedAccounts": "No verified payout accounts yet. Add an account in Financial Accounts and wait for Finance verification.",
+    "amount": "Withdrawal Amount"
   },
   "statuses": {
     "Active": "Active",
@@ -32,27 +45,33 @@
     "PendingPayment": "Pending Payment",
     "PendingFinanceReview": "Pending Finance Review",
     "ApprovedCredited": "Approved & Credited",
+    "ApprovedProcessing": "Approved & Processing",
+    "Disbursed": "Disbursed",
     "Rejected": "Rejected",
     "Failed": "Failed"
   },
   "validation": {
     "selectAccount": "Please choose a Hamoula receiving account first.",
+    "selectBeneficiary": "Please choose a verified beneficiary account first.",
     "amountPositive": "Please enter a valid amount greater than zero.",
     "referenceRequired": "Please enter the transfer reference number."
   },
   "toasts": {
-    "topupSubmitted": "Your wallet top-up request was submitted for Finance review."
+    "topupSubmitted": "Your wallet top-up request was submitted for Finance review.",
+    "payoutSubmitted": "Withdrawal request submitted and amount reserved until disbursement."
   },
   "errors": {
     "loadFailed": "Failed to load wallet data.",
     "ledgerFailed": "Failed to load ledger statement.",
-    "submitFailed": "Failed to submit top-up request."
+    "submitFailed": "Failed to submit request."
   },
   "empty": {
     "noWalletsTitle": "No Active Wallets Yet",
     "noWalletsDesc": "Submitting your first top-up request automatically provisions your wallet.",
     "noTopUpsTitle": "No Top-Up Requests Yet",
     "noTopUpsDesc": "Use Top Up Wallet to fund your account for 100% escrow holds.",
+    "noPayoutsTitle": "No Withdrawal Requests Yet",
+    "noPayoutsDesc": "You can withdraw available surplus or refunded balance to your verified account.",
     "noLedgerTitle": "No Ledger Entries for This Currency",
     "noLedgerDesc": "Deposits, escrow holds, and settlements will appear here."
   },

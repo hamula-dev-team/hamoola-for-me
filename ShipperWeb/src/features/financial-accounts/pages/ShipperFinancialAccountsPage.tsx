@@ -1,0 +1,927 @@
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { ShipperApiError } from '../../../shared/api/httpClient.ts';
+import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
+import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
+import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import { shipperWalletApi } from '../../wallet/api/walletApi.ts';
+import type {
+  FinancialProviderDto,
+  UserFinancialAccountDto,
+} from '../../wallet/types/wallet.types.ts';
+
+const IDENTIFIER_TYPES = [
+  'BankAccountNumber',
+  'WalletMobileNumber',
+  'AlternativeAlias',
+  'CustomerHasibId',
+  'RemittanceRecipient',
+  'IBAN',
+] as const;
+
+function resolveVerificationTone(status: string): StatusBadgeTone {
+  switch (status) {
+    case 'Verified':
+      return 'success';
+    case 'PendingVerification':
+      return 'info';
+    case 'Rejected':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
+}
+
+function maskAccountNumber(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= 4) return trimmed;
+  return `•••• ${trimmed.slice(-4)}`;
+}
+
+export function ShipperFinancialAccountsPage() {
+  const { t, i18n } = useTranslation(['financialAccounts', 'common']);
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const { actorUserId, ownerAccountId } = useShipperSession();
+
+  const [accounts, setAccounts] = useState<UserFinancialAccountDto[]>([]);
+  const [providers, setProviders] = useState<FinancialProviderDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [currencyFilter, setCurrencyFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
+
+  // Add / Edit drawer state
+  const [drawerMode, setDrawerMode] = useState<'closed' | 'create' | 'edit'>('closed');
+  const [editingAccount, setEditingAccount] = useState<UserFinancialAccountDto | null>(null);
+  const [providerSearch, setProviderSearch] = useState('');
+  const [providerId, setProviderId] = useState('');
+  const [currencyCode, setCurrencyCode] = useState('YER');
+  const [identifierType, setIdentifierType] = useState<string>('BankAccountNumber');
+  const [holderName, setHolderName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [aliasName, setAliasName] = useState('');
+  const [supportsTopup, setSupportsTopup] = useState(true);
+  const [supportsPayout, setSupportsPayout] = useState(true);
+  const [isDefaultForTopup, setIsDefaultForTopup] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Deactivate confirmation state
+  const [deactivateTarget, setDeactivateTarget] = useState<UserFinancialAccountDto | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
+    useToastNotifications();
+
+  const actor = useMemo(
+    () => ({ actorUserId, ownerAccountId, language: lang }),
+    [actorUserId, ownerAccountId, lang],
+  );
+
+  const loadData = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setLoading(true);
+    try {
+      const [accountList, fundingOptions] = await Promise.all([
+        shipperWalletApi.listMyFinancialAccounts(actor, controller.signal),
+        shipperWalletApi.getFundingOptions(actor, controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      setAccounts(accountList);
+      setProviders(fundingOptions.providers);
+      if (fundingOptions.providers.length > 0 && !providerId) {
+        setProviderId(fundingOptions.providers[0].providerId);
+      }
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return;
+      pushToast(
+        'error',
+        err instanceof ShipperApiError
+          ? err.message
+          : t('financialAccounts:errors.loadFailed'),
+      );
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [actor, providerId, pushToast, t]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    void (async () => {
+      try {
+        const [accountList, fundingOptions] = await Promise.all([
+          shipperWalletApi.listMyFinancialAccounts(actor, controller.signal),
+          shipperWalletApi.getFundingOptions(actor, controller.signal),
+        ]);
+        if (controller.signal.aborted) return;
+        setAccounts(accountList);
+        setProviders(fundingOptions.providers);
+        if (fundingOptions.providers.length > 0) {
+          setProviderId((prev) => prev || fundingOptions.providers[0].providerId);
+        }
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+        pushToast(
+          'error',
+          err instanceof ShipperApiError
+            ? err.message
+            : t('financialAccounts:errors.loadFailed'),
+        );
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [actor, pushToast, t]);
+
+  const stats = useMemo(
+    () => ({
+      total: accounts.length,
+      verified: accounts.filter((a) => a.verificationStatus === 'Verified').length,
+      pending: accounts.filter((a) => a.verificationStatus === 'PendingVerification').length,
+      rejected: accounts.filter((a) => a.verificationStatus === 'Rejected').length,
+    }),
+    [accounts],
+  );
+
+  const currencies = useMemo(
+    () => Array.from(new Set(accounts.map((a) => a.currencyCode))),
+    [accounts],
+  );
+
+  const filteredAccounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return accounts.filter((acc) => {
+      if (currencyFilter !== 'ALL' && acc.currencyCode !== currencyFilter) return false;
+      if (statusFilter !== 'ALL' && acc.verificationStatus !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        acc.providerNameAr.toLowerCase().includes(q) ||
+        acc.providerNameEn.toLowerCase().includes(q) ||
+        (acc.accountAliasName ?? '').toLowerCase().includes(q) ||
+        acc.accountHolderName.toLowerCase().includes(q) ||
+        acc.accountNumberOrIdentifier.toLowerCase().includes(q)
+      );
+    });
+  }, [accounts, currencyFilter, searchQuery, statusFilter]);
+
+  const filteredProviders = useMemo(() => {
+    const q = providerSearch.trim().toLowerCase();
+    if (!q) return providers;
+    return providers.filter(
+      (p) =>
+        p.nameAr.toLowerCase().includes(q) ||
+        p.nameEn.toLowerCase().includes(q) ||
+        p.providerCode.toLowerCase().includes(q),
+    );
+  }, [providerSearch, providers]);
+
+  const selectedProvider = useMemo(
+    () => providers.find((p) => p.providerId === providerId) ?? null,
+    [providerId, providers],
+  );
+
+  const openCreateDrawer = () => {
+    setEditingAccount(null);
+    setFormError(null);
+    setProviderSearch('');
+    if (providers.length > 0) {
+      setProviderId(providers[0].providerId);
+      setCurrencyCode(providers[0].supportedCurrencies[0] ?? 'YER');
+    }
+    setIdentifierType('BankAccountNumber');
+    setHolderName('');
+    setAccountNumber('');
+    setAliasName('');
+    setSupportsTopup(true);
+    setSupportsPayout(true);
+    setIsDefaultForTopup(accounts.length === 0);
+    setDrawerMode('create');
+  };
+
+  const openEditDrawer = (acc: UserFinancialAccountDto) => {
+    setEditingAccount(acc);
+    setFormError(null);
+    setAliasName(acc.accountAliasName ?? '');
+    setSupportsTopup(acc.supportsTopup);
+    setSupportsPayout(acc.supportsPayout);
+    setDrawerMode('edit');
+  };
+
+  const handleSaveDrawer = async (e: FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!supportsTopup && !supportsPayout) {
+      setFormError(t('financialAccounts:validation.capabilityRequired'));
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (drawerMode === 'create') {
+        if (!providerId) {
+          setFormError(t('financialAccounts:validation.providerRequired'));
+          return;
+        }
+        if (!holderName.trim()) {
+          setFormError(t('financialAccounts:validation.holderRequired'));
+          return;
+        }
+        if (!accountNumber.trim()) {
+          setFormError(t('financialAccounts:validation.numberRequired'));
+          return;
+        }
+        await shipperWalletApi.createMyFinancialAccount(
+          {
+            financialProviderId: providerId,
+            currencyCode,
+            identifierType,
+            accountAliasName: aliasName.trim() || null,
+            accountHolderName: holderName.trim(),
+            accountNumberOrIdentifier: accountNumber.trim(),
+            supportsTopup,
+            supportsPayout,
+            isDefaultForTopup: supportsTopup && isDefaultForTopup,
+          },
+          actor,
+        );
+        pushToast('success', t('financialAccounts:toasts.created'));
+      } else if (drawerMode === 'edit' && editingAccount) {
+        await shipperWalletApi.updateMyFinancialAccount(
+          editingAccount.userFinancialAccountId,
+          {
+            accountAliasName: aliasName.trim() || null,
+            supportsTopup,
+            supportsPayout,
+          },
+          actor,
+        );
+        pushToast('success', t('financialAccounts:toasts.updated'));
+      }
+      setDrawerMode('closed');
+      await loadData();
+    } catch (err) {
+      setFormError(
+        err instanceof ShipperApiError
+          ? err.message
+          : t('financialAccounts:errors.actionFailed'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSetDefault = async (
+    acc: UserFinancialAccountDto,
+    direction: 'topup' | 'payout',
+  ) => {
+    setBusyAccountId(acc.userFinancialAccountId);
+    try {
+      await shipperWalletApi.setMyDefaultFinancialAccount(
+        acc.userFinancialAccountId,
+        direction === 'topup'
+          ? { isDefaultForTopup: true }
+          : { isDefaultForPayout: true },
+        actor,
+      );
+      pushToast('success', t('financialAccounts:toasts.defaultUpdated'));
+      await loadData();
+    } catch (err) {
+      pushToast(
+        'error',
+        err instanceof ShipperApiError
+          ? err.message
+          : t('financialAccounts:errors.actionFailed'),
+      );
+    } finally {
+      setBusyAccountId(null);
+    }
+  };
+
+  const handleConfirmDeactivate = async () => {
+    if (!deactivateTarget) return;
+    setDeactivating(true);
+    try {
+      await shipperWalletApi.deactivateMyFinancialAccount(
+        deactivateTarget.userFinancialAccountId,
+        actor,
+      );
+      pushToast('success', t('financialAccounts:toasts.deactivated'));
+      setDeactivateTarget(null);
+      await loadData();
+    } catch (err) {
+      pushToast(
+        'error',
+        err instanceof ShipperApiError
+          ? err.message
+          : t('financialAccounts:errors.actionFailed'),
+      );
+      setDeactivateTarget(null);
+    } finally {
+      setDeactivating(false);
+    }
+  };
+
+  const handleCopyNumber = async (num: string) => {
+    try {
+      await navigator.clipboard.writeText(num);
+      pushToast('success', t('financialAccounts:actions.copied'));
+    } catch {
+      // Ignore clipboard failure silently.
+    }
+  };
+
+  return (
+    <ShipperShell breadcrumb={[t('financialAccounts:title')]}>
+      <ToastBanner
+        toasts={toasts}
+        dismissAriaLabel={t('financialAccounts:actions.cancel')}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
+
+      <div className="mx-auto max-w-6xl space-y-6">
+        {/* Header */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[22px] font-bold text-ink">
+              {t('financialAccounts:title')}
+            </h1>
+            <p className="mt-1 text-[13.5px] text-ink-muted">
+              {t('financialAccounts:subtitle')}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/wallet"
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-secondary hover:bg-surface-subtle"
+            >
+              <AppIcon name="wallet" size="xs" />
+              <span>{t('financialAccounts:actions.goToWallet')}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-secondary hover:bg-surface-subtle"
+            >
+              <AppIcon name="refresh" size="xs" />
+              <span>{t('financialAccounts:actions.refresh')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="add-financial-account-btn"
+              onClick={openCreateDrawer}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
+            >
+              <AppIcon name="plus" size="xs" />
+              <span>{t('financialAccounts:actions.addAccount')}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* KPI Strip */}
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: t('financialAccounts:stats.total'), value: stats.total, tone: 'text-ink' },
+            { label: t('financialAccounts:stats.verified'), value: stats.verified, tone: 'text-success-strong' },
+            { label: t('financialAccounts:stats.pending'), value: stats.pending, tone: 'text-primary-text' },
+            { label: t('financialAccounts:stats.rejected'), value: stats.rejected, tone: 'text-danger-strong' },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-[14px] border border-line-subtle bg-surface px-4 py-3.5"
+            >
+              <p className="text-[12px] font-semibold text-ink-muted">{item.label}</p>
+              <p className={`mt-1 text-[22px] font-extrabold tabular-nums ${item.tone}`}>
+                {item.value}
+              </p>
+            </div>
+          ))}
+        </section>
+
+        {/* Filter Bar */}
+        <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line-subtle bg-surface p-3.5">
+          <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-[10px] border border-line bg-surface-subtle px-3 py-2">
+            <AppIcon name="search" size="xs" className="text-ink-muted" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('financialAccounts:filters.searchPlaceholder')}
+              className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-muted focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={currencyFilter}
+            onChange={(e) => setCurrencyFilter(e.target.value)}
+            aria-label={t('financialAccounts:filters.allCurrencies')}
+            className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
+          >
+            <option value="ALL">{t('financialAccounts:filters.allCurrencies')}</option>
+            {currencies.map((cur) => (
+              <option key={cur} value={cur}>
+                {cur}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label={t('financialAccounts:filters.allStatuses')}
+            className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
+          >
+            <option value="ALL">{t('financialAccounts:filters.allStatuses')}</option>
+            <option value="Verified">{t('financialAccounts:statuses.Verified')}</option>
+            <option value="PendingVerification">
+              {t('financialAccounts:statuses.PendingVerification')}
+            </option>
+            <option value="Rejected">{t('financialAccounts:statuses.Rejected')}</option>
+          </select>
+        </section>
+
+        {/* Accounts Cards Grid */}
+        {loading ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {[1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-52 animate-pulse rounded-[16px] border border-line-subtle bg-surface"
+              />
+            ))}
+          </div>
+        ) : filteredAccounts.length === 0 ? (
+          <div className="rounded-[16px] border border-line-subtle bg-surface p-8">
+            <EmptyState
+              icon="wallet"
+              title={t('financialAccounts:empty.title')}
+              description={t('financialAccounts:empty.desc')}
+            />
+          </div>
+        ) : (
+          <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {filteredAccounts.map((acc) => {
+              const isRevealed = Boolean(revealedIds[acc.userFinancialAccountId]);
+              const isBusy = busyAccountId === acc.userFinancialAccountId;
+              const providerName = lang === 'ar' ? acc.providerNameAr : acc.providerNameEn;
+
+              return (
+                <article
+                  key={acc.userFinancialAccountId}
+                  className="flex flex-col justify-between gap-4 rounded-[16px] border border-line-subtle bg-surface p-5 shadow-2xs transition hover:border-primary/40"
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-white p-1.5">
+                          <PaymentBrandIcon
+                            providerCode={acc.providerCode}
+                            logoUrl={acc.providerLogoUrl}
+                            alt={providerName}
+                            size={36}
+                            fallback={<AppIcon name="wallet" size="md" />}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <h2 className="truncate text-[15px] font-bold text-ink">
+                            {acc.accountAliasName || providerName}
+                          </h2>
+                          <p className="truncate text-[12px] font-semibold text-ink-muted">
+                            {providerName} •{' '}
+                            {t(`financialAccounts:categories.${acc.providerCategory}`, {
+                              defaultValue: acc.providerCategory,
+                            })}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <StatusBadge
+                          label={t(`financialAccounts:statuses.${acc.verificationStatus}`, {
+                            defaultValue: acc.verificationStatus,
+                          })}
+                          tone={resolveVerificationTone(acc.verificationStatus)}
+                        />
+                        <span
+                          dir="ltr"
+                          className="rounded-full border border-line bg-surface-subtle px-2.5 py-0.5 text-[11px] font-extrabold text-ink"
+                        >
+                          {acc.currencyCode}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Holder & Masked Identifier Box */}
+                    <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
+                      <p className="text-[12.5px] font-bold text-ink">
+                        {acc.accountHolderName}
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          dir="ltr"
+                          className="font-mono text-[14px] font-extrabold tracking-wide text-primary-text tabular-nums"
+                        >
+                          {isRevealed
+                            ? acc.accountNumberOrIdentifier
+                            : maskAccountNumber(acc.accountNumberOrIdentifier)}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedIds((prev) => ({
+                                ...prev,
+                                [acc.userFinancialAccountId]: !isRevealed,
+                              }))
+                            }
+                            aria-label={
+                              isRevealed
+                                ? t('financialAccounts:actions.hideNumber')
+                                : t('financialAccounts:actions.revealNumber')
+                            }
+                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[8px] border border-line bg-surface px-2 text-[11px] font-semibold text-ink-secondary hover:text-ink"
+                          >
+                            <AppIcon name={isRevealed ? 'eyeOff' : 'eye'} size="xs" />
+                            <span>
+                              {isRevealed
+                                ? t('financialAccounts:actions.hideNumber')
+                                : t('financialAccounts:actions.revealNumber')}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyNumber(acc.accountNumberOrIdentifier)}
+                            aria-label={t('financialAccounts:actions.copyNumber')}
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] border border-line bg-surface text-ink-secondary hover:text-ink"
+                          >
+                            <AppIcon name="copy" size="xs" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="mt-1 text-[11px] text-ink-muted">
+                        {t(`financialAccounts:identifierTypes.${acc.identifierType}`, {
+                          defaultValue: acc.identifierType,
+                        })}
+                      </p>
+                    </div>
+
+                    {/* Capabilities & Defaults Badges */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {acc.supportsTopup && (
+                        <span className="rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-secondary">
+                          {t('financialAccounts:badges.supportsTopup')}
+                        </span>
+                      )}
+                      {acc.supportsPayout && (
+                        <span className="rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-secondary">
+                          {t('financialAccounts:badges.supportsPayout')}
+                        </span>
+                      )}
+                      {acc.isDefaultForTopup && (
+                        <span className="rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary-text">
+                          {t('financialAccounts:badges.defaultTopup')}
+                        </span>
+                      )}
+                      {acc.isDefaultForPayout && (
+                        <span className="rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-strong">
+                          {t('financialAccounts:badges.defaultPayout')}
+                        </span>
+                      )}
+                    </div>
+
+                    {acc.verificationStatus === 'Rejected' && acc.rejectionReason && (
+                      <div className="rounded-[10px] border border-danger-border bg-danger-soft px-3 py-2 text-[12px] text-danger-strong">
+                        <strong>{t('financialAccounts:rejectionLabel')}:</strong>{' '}
+                        {acc.rejectionReason}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card Actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {acc.supportsTopup && !acc.isDefaultForTopup && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleSetDefault(acc, 'topup')}
+                          className="h-8 cursor-pointer rounded-[8px] border border-primary-border bg-primary-soft/50 px-2.5 text-[11.5px] font-bold text-primary-text hover:bg-primary-soft disabled:opacity-50"
+                        >
+                          {t('financialAccounts:actions.setDefaultTopUp')}
+                        </button>
+                      )}
+                      {acc.supportsPayout &&
+                        acc.verificationStatus === 'Verified' &&
+                        !acc.isDefaultForPayout && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleSetDefault(acc, 'payout')}
+                            className="h-8 cursor-pointer rounded-[8px] border border-success-border bg-success-soft/60 px-2.5 text-[11.5px] font-bold text-success-strong hover:bg-success-soft disabled:opacity-50"
+                          >
+                            {t('financialAccounts:actions.setDefaultPayout')}
+                          </button>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openEditDrawer(acc)}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-line bg-surface px-2.5 text-[11.5px] font-semibold text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+                      >
+                        <AppIcon name="edit" size="xs" />
+                        <span>{t('financialAccounts:actions.edit')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setDeactivateTarget(acc)}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-danger-border bg-danger-soft/40 px-2.5 text-[11.5px] font-semibold text-danger-strong hover:bg-danger-soft"
+                      >
+                        <span>{t('financialAccounts:actions.deactivate')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
+      </div>
+
+      {/* Add / Edit Slide-Over Modal */}
+      {drawerMode !== 'closed' && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-scrim"
+          onClick={() => setDrawerMode('closed')}
+        >
+          <div
+            className="flex h-full w-full max-w-xl flex-col overflow-y-auto border-s border-line-subtle bg-surface p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-line-subtle pb-4">
+              <h2 className="text-[17px] font-bold text-ink">
+                {drawerMode === 'create'
+                  ? t('financialAccounts:drawer.addTitle')
+                  : t('financialAccounts:drawer.editTitle')}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setDrawerMode('closed')}
+                aria-label={t('financialAccounts:actions.cancel')}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle text-ink-muted hover:text-ink"
+              >
+                <AppIcon name="close" size="sm" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDrawer} className="mt-5 flex-1 space-y-5">
+              {formError && (
+                <div className="rounded-[10px] border border-danger-border bg-danger-soft px-3.5 py-2.5 text-[13px] font-semibold text-danger-strong">
+                  {formError}
+                </div>
+              )}
+
+              {drawerMode === 'edit' && editingAccount ? (
+                <div className="space-y-3 rounded-[12px] border border-primary-border bg-primary-soft/40 p-3.5 text-[12.5px] text-ink-secondary">
+                  <p className="font-bold text-ink">
+                    {lang === 'ar'
+                      ? editingAccount.providerNameAr
+                      : editingAccount.providerNameEn}{' '}
+                    ({editingAccount.currencyCode}) —{' '}
+                    <span dir="ltr" className="font-mono">
+                      {maskAccountNumber(editingAccount.accountNumberOrIdentifier)}
+                    </span>
+                  </p>
+                  <p>{t('financialAccounts:drawer.immutableNote')}</p>
+                </div>
+              ) : (
+                <>
+                  {/* Provider Visual Picker */}
+                  <div>
+                    <label className="mb-2 block text-[12.5px] font-bold text-ink-secondary">
+                      {t('financialAccounts:drawer.provider')}
+                    </label>
+                    <input
+                      type="search"
+                      value={providerSearch}
+                      onChange={(e) => setProviderSearch(e.target.value)}
+                      placeholder={t('financialAccounts:drawer.providerSearch')}
+                      className="mb-2.5 h-9 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] text-ink"
+                    />
+                    <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto p-0.5 sm:grid-cols-3">
+                      {filteredProviders.map((prov) => {
+                        const selected = prov.providerId === providerId;
+                        return (
+                          <button
+                            key={prov.providerId}
+                            type="button"
+                            onClick={() => {
+                              setProviderId(prov.providerId);
+                              if (
+                                prov.supportedCurrencies.length > 0 &&
+                                !prov.supportedCurrencies.includes(currencyCode)
+                              ) {
+                                setCurrencyCode(prov.supportedCurrencies[0]);
+                              }
+                            }}
+                            className={`flex cursor-pointer items-center gap-2 rounded-[10px] border p-2 text-start transition ${
+                              selected
+                                ? 'border-primary bg-primary-soft/50 ring-1 ring-primary'
+                                : 'border-line-subtle bg-surface-subtle hover:border-primary/40'
+                            }`}
+                          >
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-line-subtle bg-white p-0.5">
+                              <PaymentBrandIcon
+                                providerCode={prov.providerCode}
+                                logoUrl={prov.logoUrl}
+                                alt={lang === 'ar' ? prov.nameAr : prov.nameEn}
+                                size={24}
+                                fallback={<AppIcon name="wallet" size="xs" />}
+                              />
+                            </span>
+                            <span className="truncate text-[11.5px] font-bold text-ink">
+                              {lang === 'ar' ? prov.nameAr : prov.nameEn}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                        {t('financialAccounts:drawer.currency')}
+                      </label>
+                      <select
+                        value={currencyCode}
+                        onChange={(e) => setCurrencyCode(e.target.value)}
+                        className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
+                      >
+                        {(selectedProvider?.supportedCurrencies ?? ['YER', 'SAR', 'USD']).map(
+                          (cur) => (
+                            <option key={cur} value={cur}>
+                              {cur}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                        {t('financialAccounts:drawer.identifierType')}
+                      </label>
+                      <select
+                        value={identifierType}
+                        onChange={(e) => setIdentifierType(e.target.value)}
+                        className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
+                      >
+                        {IDENTIFIER_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {t(`financialAccounts:identifierTypes.${type}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                      {t('financialAccounts:drawer.holderName')}
+                    </label>
+                    <input
+                      type="text"
+                      value={holderName}
+                      onChange={(e) => setHolderName(e.target.value)}
+                      required
+                      className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] text-ink"
+                    />
+                    {identifierType === 'RemittanceRecipient' && (
+                      <p className="mt-1 text-[11.5px] text-primary-text">
+                        {t('financialAccounts:drawer.holderNameRemittanceHint')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                      {t('financialAccounts:drawer.accountNumber')}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value)}
+                      required
+                      className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 font-mono text-[13px] text-ink"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                  {t('financialAccounts:drawer.aliasName')}
+                </label>
+                <input
+                  type="text"
+                  value={aliasName}
+                  onChange={(e) => setAliasName(e.target.value)}
+                  placeholder={t('financialAccounts:drawer.aliasPlaceholder')}
+                  className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] text-ink"
+                />
+              </div>
+
+              <div className="space-y-2.5 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
+                <p className="text-[12.5px] font-bold text-ink">
+                  {t('financialAccounts:drawer.capabilities')}
+                </p>
+                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-body">
+                  <input
+                    type="checkbox"
+                    checked={supportsTopup}
+                    onChange={(e) => setSupportsTopup(e.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>{t('financialAccounts:drawer.supportsTopup')}</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-body">
+                  <input
+                    type="checkbox"
+                    checked={supportsPayout}
+                    onChange={(e) => setSupportsPayout(e.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>{t('financialAccounts:drawer.supportsPayout')}</span>
+                </label>
+                {drawerMode === 'create' && supportsTopup && (
+                  <label className="flex cursor-pointer items-center gap-2.5 border-t border-line-subtle pt-2.5 text-[12.5px] font-semibold text-primary-text">
+                    <input
+                      type="checkbox"
+                      checked={isDefaultForTopup}
+                      onChange={(e) => setIsDefaultForTopup(e.target.checked)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <span>{t('financialAccounts:drawer.setDefaultTopup')}</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-line-subtle pt-4">
+                <button
+                  type="button"
+                  onClick={() => setDrawerMode('closed')}
+                  className="h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-semibold text-ink-secondary"
+                >
+                  {t('financialAccounts:actions.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="h-10 cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+                >
+                  {saving
+                    ? t('financialAccounts:actions.saving')
+                    : drawerMode === 'create'
+                      ? t('financialAccounts:actions.save')
+                      : t('financialAccounts:actions.saveChanges')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={deactivateTarget !== null}
+        tone="danger"
+        title={t('financialAccounts:confirmDeactivate.title')}
+        description={t('financialAccounts:confirmDeactivate.message')}
+        confirmLabel={t('financialAccounts:confirmDeactivate.confirmLabel')}
+        cancelLabel={t('financialAccounts:actions.cancel')}
+        busy={deactivating}
+        onConfirm={() => void handleConfirmDeactivate()}
+        onCancel={() => setDeactivateTarget(null)}
+      />
+    </ShipperShell>
+  );
+}

@@ -52,6 +52,24 @@ export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
     ],
   },
   {
+    id: 'finance',
+    labelKey: 'nav.groups.finance',
+    items: [
+      {
+        id: 'wallet',
+        labelKey: 'nav.items.wallet',
+        path: '/wallet',
+        icon: 'wallet',
+      },
+      {
+        id: 'financial-accounts',
+        labelKey: 'nav.items.financialAccounts',
+        path: '/financial-accounts',
+        icon: 'building',
+      },
+    ],
+  },
+  {
     id: 'operations',
     labelKey: 'nav.groups.operations',
     items: [
@@ -68,12 +86,6 @@ export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
         path: '/outbound-loads',
         icon: 'packageBox',
         badge: 'planned',
-      },
-      {
-        id: 'wallet',
-        labelKey: 'nav.items.wallet',
-        path: '/wallet',
-        icon: 'wallet',
       },
     ],
   },

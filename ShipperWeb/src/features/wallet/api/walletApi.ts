@@ -6,7 +6,11 @@ import type {
   CreateUserFinancialAccountRequest,
   FundingOptionsDto,
   LedgerEntryDto,
+  PayoutRequestDto,
+  SetDefaultUserFinancialAccountRequest,
+  SubmitPayoutRequest,
   SubmitTopUpRequest,
+  UpdateUserFinancialAccountRequest,
   UserFinancialAccountDto,
   WalletRecordDto,
   WalletTopUpRequestDto,
@@ -69,6 +73,41 @@ export const shipperWalletApi = {
     );
   },
 
+  updateMyFinancialAccount(
+    accountId: string,
+    payload: UpdateUserFinancialAccountRequest,
+    actor: RequestActorContext,
+  ): Promise<UserFinancialAccountDto> {
+    return requestShipperApi<UserFinancialAccountDto>(
+      `/api/v1/finance/my-financial-accounts/${encodeURIComponent(accountId)}`,
+      { method: 'PUT', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  setMyDefaultFinancialAccount(
+    accountId: string,
+    payload: SetDefaultUserFinancialAccountRequest,
+    actor: RequestActorContext,
+  ): Promise<UserFinancialAccountDto> {
+    return requestShipperApi<UserFinancialAccountDto>(
+      `/api/v1/finance/my-financial-accounts/${encodeURIComponent(accountId)}/set-default`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  deactivateMyFinancialAccount(
+    accountId: string,
+    actor: RequestActorContext,
+  ): Promise<boolean> {
+    return requestShipperApi<boolean>(
+      `/api/v1/finance/my-financial-accounts/${encodeURIComponent(accountId)}/deactivate`,
+      { method: 'PATCH' },
+      actor,
+    );
+  },
+
   listMyTopUps(
     actor: RequestActorContext,
     signal?: AbortSignal,
@@ -86,6 +125,28 @@ export const shipperWalletApi = {
   ): Promise<WalletTopUpRequestDto> {
     return requestShipperApi<WalletTopUpRequestDto>(
       '/api/v1/finance/my-topups',
+      { method: 'POST', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  listMyPayouts(
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<PayoutRequestDto[]> {
+    return requestShipperApi<PayoutRequestDto[]>(
+      '/api/v1/finance/my-payouts',
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  submitMyPayout(
+    payload: SubmitPayoutRequest,
+    actor: RequestActorContext,
+  ): Promise<PayoutRequestDto> {
+    return requestShipperApi<PayoutRequestDto>(
+      '/api/v1/finance/my-payouts',
       { method: 'POST', body: JSON.stringify(payload) },
       actor,
     );

@@ -296,7 +296,7 @@ internal sealed class FinanceProvidersService(
         }
 
         return Result<PlatformFinancialAccountDto>.Success(
-            MapPlatformAccount(created.Value!, ledgerAccRes.Value!.AccountCode));
+            MapPlatformAccount(created.Value!, ledgerAccRes.Value!.AccountCode, 0m, 0m));
     }
 
     public async Task<Result<PlatformFinancialAccountDto>> UpdatePlatformAccountAsync(
@@ -433,12 +433,42 @@ internal sealed class FinanceProvidersService(
     {
         if (accounts.Count == 0) return [];
         var ledgerIds = accounts.Select(a => a.LinkedLedgerAccountId).Distinct().ToList();
+        var platIds = accounts.Select(a => a.PlatformAccountId).Distinct().ToList();
+
         var codes = await db.LedgerAccounts
             .AsNoTracking()
             .Where(l => ledgerIds.Contains(l.LedgerAccountId))
             .ToDictionaryAsync(l => l.LedgerAccountId, l => l.AccountCode, ct);
 
-        return accounts.Select(a => MapPlatformAccount(a, codes.GetValueOrDefault(a.LinkedLedgerAccountId))).ToList();
+        var entrySums = await db.LedgerEntries
+            .AsNoTracking()
+            .Where(e => ledgerIds.Contains(e.LedgerAccountId))
+            .GroupBy(e => new { e.LedgerAccountId, e.EntrySide })
+            .Select(g => new { g.Key.LedgerAccountId, g.Key.EntrySide, Total = g.Sum(x => x.Amount) })
+            .ToListAsync(ct);
+
+        var ledgerBalances = new Dictionary<Guid, decimal>();
+        foreach (var row in entrySums)
+        {
+            var signed = row.EntrySide == "Debit" ? row.Total : -row.Total;
+            ledgerBalances[row.LedgerAccountId] = ledgerBalances.GetValueOrDefault(row.LedgerAccountId) + signed;
+        }
+
+        var utcTodayStart = new DateTimeOffset(timeProvider.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+        var todayCollections = await db.WalletTopUpRequests
+            .AsNoTracking()
+            .Where(t => platIds.Contains(t.PlatformFinancialAccountId)
+                && t.CreatedAtUtc >= utcTodayStart
+                && (t.TopupStatus == "PendingFinanceReview" || t.TopupStatus == "ApprovedCredited"))
+            .GroupBy(t => t.PlatformFinancialAccountId)
+            .Select(g => new { PlatformAccountId = g.Key, Total = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.PlatformAccountId, x => x.Total, ct);
+
+        return accounts.Select(a => MapPlatformAccount(
+            a,
+            codes.GetValueOrDefault(a.LinkedLedgerAccountId),
+            ledgerBalances.GetValueOrDefault(a.LinkedLedgerAccountId),
+            todayCollections.GetValueOrDefault(a.PlatformAccountId))).ToList();
     }
 
     private static FinancialProviderDto MapProvider(FinancialProvider p) => new(
@@ -477,7 +507,9 @@ internal sealed class FinanceProvidersService(
 
     private static PlatformFinancialAccountDto MapPlatformAccount(
         PlatformFinancialAccount a,
-        string? linkedLedgerCode) => new(
+        string? linkedLedgerCode,
+        decimal ledgerBalance,
+        decimal todayCollectionTotal) => new(
         a.PlatformAccountId,
         a.FinancialProviderId,
         a.LinkedLedgerAccountId,
@@ -492,6 +524,8 @@ internal sealed class FinanceProvidersService(
         a.IsAllowedForTopup,
         a.IsAllowedForPayoutSource,
         a.DailyCollectionLimit,
+        ledgerBalance,
+        todayCollectionTotal,
         a.SortOrder,
         a.IsActive,
         a.UpdatedAtUtc);

@@ -62,6 +62,8 @@ export interface PlatformFinancialAccountDto {
   isAllowedForTopup: boolean;
   isAllowedForPayoutSource: boolean;
   dailyCollectionLimit?: number | null;
+  ledgerBalance?: number;
+  todayCollectionTotal?: number;
   sortOrder: number;
   isActive: boolean;
 }
@@ -76,8 +78,10 @@ export interface UserFinancialAccountDto {
   ownerAccountId: string;
   financialProviderId: string;
   providerCode: string;
+  providerCategory: string;
   providerNameAr: string;
   providerNameEn: string;
+  providerLogoUrl?: string | null;
   currencyCode: string;
   identifierType: string;
   accountAliasName?: string | null;
@@ -85,7 +89,11 @@ export interface UserFinancialAccountDto {
   accountNumberOrIdentifier: string;
   supportsTopup: boolean;
   supportsPayout: boolean;
+  isDefaultForTopup: boolean;
+  isDefaultForPayout: boolean;
   verificationStatus: string;
+  rejectionReason?: string | null;
+  verifiedAtUtc?: string | null;
   isActive: boolean;
   updatedAtUtc: string;
 }
@@ -116,6 +124,32 @@ export interface WalletTopUpRequestDto {
   updatedAtUtc: string;
 }
 
+export interface PayoutRequestDto {
+  payoutRequestId: string;
+  requestCode?: string | null;
+  walletId: string;
+  userFinancialAccountId: string;
+  userBeneficiaryFullName: string;
+  userAccountIdentifier: string;
+  userIdentifierType: string;
+  financialProviderId: string;
+  providerCode: string;
+  providerCategory: string;
+  providerNameAr: string;
+  providerNameEn: string;
+  providerLogoUrl?: string | null;
+  payoutMethod: string;
+  currencyCode: string;
+  requestedAmount: number;
+  providerFeeAmount: number;
+  netDisbursementAmount: number;
+  payoutStatus: string;
+  externalPayoutReference?: string | null;
+  reviewNotes?: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
 export interface SubmitTopUpRequest {
   platformFinancialAccountId: string;
   userFinancialAccountId?: string | null;
@@ -125,6 +159,13 @@ export interface SubmitTopUpRequest {
   receiptAttachmentKey?: string | null;
   senderReferenceHint?: string | null;
   userNotes?: string | null;
+  idempotencyKey: string;
+}
+
+export interface SubmitPayoutRequest {
+  userFinancialAccountId: string;
+  payoutMethod: string;
+  requestedAmount: number;
   idempotencyKey: string;
 }
 
@@ -138,4 +179,15 @@ export interface CreateUserFinancialAccountRequest {
   supportsTopup: boolean;
   supportsPayout: boolean;
   isDefaultForTopup: boolean;
+}
+
+export interface UpdateUserFinancialAccountRequest {
+  accountAliasName?: string | null;
+  supportsTopup: boolean;
+  supportsPayout: boolean;
+}
+
+export interface SetDefaultUserFinancialAccountRequest {
+  isDefaultForTopup?: boolean | null;
+  isDefaultForPayout?: boolean | null;
 }

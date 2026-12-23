@@ -55,6 +55,10 @@ const PartnerWalletPage = lazy(async () => {
   const m = await import('../features/wallet/index.ts');
   return { default: m.PartnerWalletPage };
 });
+const PartnerFinancialAccountsPage = lazy(async () => {
+  const m = await import('../features/financial-accounts/index.ts');
+  return { default: m.PartnerFinancialAccountsPage };
+});
 
 function RouteFallback() {
   return (
@@ -247,6 +251,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <PartnerWalletPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/financial-accounts"
+            element={
+              <RequireAuth>
+                <PartnerFinancialAccountsPage />
               </RequireAuth>
             }
           />

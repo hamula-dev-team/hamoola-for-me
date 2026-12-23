@@ -3,11 +3,13 @@ import { initReactI18next } from 'react-i18next';
 
 import arAuth from './locales/ar/auth.json';
 import arCommon from './locales/ar/common.json';
+import arFinancialAccounts from './locales/ar/financialAccounts.json';
 import arMarketplace from './locales/ar/marketplace.json';
 import arPortal from './locales/ar/portal.json';
 import arWallet from './locales/ar/wallet.json';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
+import enFinancialAccounts from './locales/en/financialAccounts.json';
 import enMarketplace from './locales/en/marketplace.json';
 import enPortal from './locales/en/portal.json';
 import enWallet from './locales/en/wallet.json';
@@ -54,6 +56,7 @@ void i18n.use(initReactI18next).init({
       portal: arPortal,
       marketplace: arMarketplace,
       wallet: arWallet,
+      financialAccounts: arFinancialAccounts,
     },
     en: {
       common: enCommon,
@@ -61,12 +64,13 @@ void i18n.use(initReactI18next).init({
       portal: enPortal,
       marketplace: enMarketplace,
       wallet: enWallet,
+      financialAccounts: enFinancialAccounts,
     },
   },
   lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'common',
-  ns: ['common', 'auth', 'portal', 'marketplace', 'wallet'],
+  ns: ['common', 'auth', 'portal', 'marketplace', 'wallet', 'financialAccounts'],
   interpolation: {
     escapeValue: false,
   },

@@ -70,6 +70,10 @@ const ShipperWalletPage = lazy(async () => {
   const m = await import('../features/wallet/index.ts');
   return { default: m.ShipperWalletPage };
 });
+const ShipperFinancialAccountsPage = lazy(async () => {
+  const m = await import('../features/financial-accounts/index.ts');
+  return { default: m.ShipperFinancialAccountsPage };
+});
 
 function RouteFallback() {
   return (
@@ -307,6 +311,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <ShipperWalletPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/financial-accounts"
+            element={
+              <RequireAuth>
+                <ShipperFinancialAccountsPage />
               </RequireAuth>
             }
           />

@@ -220,5 +220,122 @@ WHERE u.country_code = '+967' AND u.phone_number = '771000002'
       WHERE a.user_id = u.id AND a.portal_code = 'PARTNER_WEB'
   );
 
+-- 5. Dev Platform Treasury Receiving & Disbursement Accounts (Al-Kuraimi YER & Jaib YER)
+INSERT INTO finance.ledger_accounts (
+    ledger_account_id,
+    account_code,
+    account_name,
+    account_type,
+    wallet_id,
+    currency_code,
+    normal_balance,
+    account_status,
+    created_by_actor_user_id
+)
+VALUES
+(
+    '90000000-0000-0000-0000-000000000001'::uuid,
+    'SYS:PLAT:AL_KURAIMI_BANK:DEV01',
+    'Platform Account — Hamoola Treasury Al-Kuraimi (YER)',
+    'System',
+    NULL,
+    'YER',
+    'Debit',
+    'Active',
+    '10000000-0000-0000-0000-000000000001'::uuid
+),
+(
+    '90000000-0000-0000-0000-000000000002'::uuid,
+    'SYS:PLAT:JAIB_WALLET:DEV02',
+    'Platform Account — Hamoola Treasury Jaib Wallet (YER)',
+    'System',
+    NULL,
+    'YER',
+    'Debit',
+    'Active',
+    '10000000-0000-0000-0000-000000000001'::uuid
+)
+ON CONFLICT (account_code, currency_code) DO NOTHING;
+
+INSERT INTO finance.platform_financial_accounts (
+    platform_account_id,
+    financial_provider_id,
+    linked_ledger_account_id,
+    currency_code,
+    identifier_type,
+    account_display_name_ar,
+    account_display_name_en,
+    account_holder_name,
+    account_number_or_identifier,
+    branch_or_routing_notes,
+    is_allowed_for_topup,
+    is_allowed_for_payout_source,
+    daily_collection_limit,
+    sort_order,
+    is_active,
+    managed_by_finance_admin_user_id
+)
+SELECT
+    '91000000-0000-0000-0000-000000000001'::uuid,
+    p.provider_id,
+    la.ledger_account_id,
+    'YER',
+    'BankAccountNumber',
+    'حساب خزينة حمولة — بنك الكريمي (ريال يمني)',
+    'Hamoola Treasury — Al-Kuraimi Bank (YER)',
+    'شركة حمولة للخدمات اللوجستية',
+    '3001234567',
+    'فرع صنعاء الرئيسي — تحصيل وصرف',
+    true,
+    true,
+    50000000.0000,
+    1,
+    true,
+    '10000000-0000-0000-0000-000000000001'::uuid
+FROM finance.financial_providers p
+JOIN finance.ledger_accounts la ON la.account_code = 'SYS:PLAT:AL_KURAIMI_BANK:DEV01' AND la.currency_code = 'YER'
+WHERE p.provider_code = 'AL_KURAIMI_BANK'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO finance.platform_financial_accounts (
+    platform_account_id,
+    financial_provider_id,
+    linked_ledger_account_id,
+    currency_code,
+    identifier_type,
+    account_display_name_ar,
+    account_display_name_en,
+    account_holder_name,
+    account_number_or_identifier,
+    branch_or_routing_notes,
+    is_allowed_for_topup,
+    is_allowed_for_payout_source,
+    daily_collection_limit,
+    sort_order,
+    is_active,
+    managed_by_finance_admin_user_id
+)
+SELECT
+    '91000000-0000-0000-0000-000000000002'::uuid,
+    p.provider_id,
+    la.ledger_account_id,
+    'YER',
+    'WalletMobileNumber',
+    'محفظة خزينة حمولة — جيب (ريال يمني)',
+    'Hamoola Treasury — Jaib Wallet (YER)',
+    'شركة حمولة للخدمات اللوجستية',
+    '777100200',
+    'محفظة التحصيل الفوري والصرف',
+    true,
+    true,
+    20000000.0000,
+    2,
+    true,
+    '10000000-0000-0000-0000-000000000001'::uuid
+FROM finance.financial_providers p
+JOIN finance.ledger_accounts la ON la.account_code = 'SYS:PLAT:JAIB_WALLET:DEV02' AND la.currency_code = 'YER'
+WHERE p.provider_code = 'JAIB_WALLET'
+ON CONFLICT DO NOTHING;
+
 COMMIT;
 

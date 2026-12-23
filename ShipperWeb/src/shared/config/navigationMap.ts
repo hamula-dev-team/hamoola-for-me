@@ -87,6 +87,28 @@ export const SHIPPER_NAVIGATION_GROUPS: ShipperNavGroup[] = [
     ],
   },
   {
+    id: 'finance',
+    labelKey: 'nav.groups.finance',
+    items: [
+      {
+        id: 'wallet',
+        path: '/wallet',
+        labelKey: 'nav.items.wallet',
+        icon: 'wallet',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+      {
+        id: 'financial-accounts',
+        path: '/financial-accounts',
+        labelKey: 'nav.items.financialAccounts',
+        icon: 'building',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+    ],
+  },
+  {
     id: 'workspace',
     labelKey: 'nav.groups.workspace',
     items: [
@@ -98,14 +120,6 @@ export const SHIPPER_NAVIGATION_GROUPS: ShipperNavGroup[] = [
         profiles: ['Individual', 'Commercial'],
         implemented: false,
         badge: 'planned',
-      },
-      {
-        id: 'wallet',
-        path: '/wallet',
-        labelKey: 'nav.items.wallet',
-        icon: 'wallet',
-        profiles: ['Individual', 'Commercial'],
-        implemented: true,
       },
     ],
   },

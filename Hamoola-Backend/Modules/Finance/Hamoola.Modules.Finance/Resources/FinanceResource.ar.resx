@@ -165,6 +165,21 @@
   <data name="Finance.Accounts.DuplicateIdentifier" xml:space="preserve">
     <value>يوجد حساب نشط مسجل بنفس المعرّف لدى هذا المزود والعملة.</value>
   </data>
+  <data name="Finance.Accounts.InUseByPendingTransfer" xml:space="preserve">
+    <value>لا يمكن تعطيل هذا الحساب حالياً لارتباطه بطلب شحن أو سحب معلق قيد المعالجة.</value>
+  </data>
+  <data name="Finance.Accounts.SelfReviewForbidden" xml:space="preserve">
+    <value>لا يُسمح للمشرف المالي بتوثيق أو رفض حساب مالي يعود لنفس حسابه.</value>
+  </data>
+  <data name="Finance.Accounts.RejectionReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب واضح لرفض توثيق الحساب المالي.</value>
+  </data>
+  <data name="Finance.Accounts.NotVerifiedForDefaultPayout" xml:space="preserve">
+    <value>لا يمكن تعيين الحساب كافتراضي للسحب قبل توثيقه وتفعيل قدرة السحب عليه.</value>
+  </data>
+  <data name="Finance.Accounts.NotAllowedForDefaultTopUp" xml:space="preserve">
+    <value>لا يمكن تعيين الحساب كافتراضي للشحن ما لم تكن قدرة الشحن مفعّلة عليه.</value>
+  </data>
   <data name="Finance.Transfers.InvalidMethod" xml:space="preserve">
     <value>قناة التحويل المحددة غير مدعومة.</value>
   </data>

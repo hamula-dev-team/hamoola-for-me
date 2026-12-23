@@ -1,84 +1,79 @@
 {
-  "title": "Wallet & Payouts",
-  "subtitle": "Track your earnings, manage Yemeni bank and e-wallet beneficiary accounts, and request payouts.",
+  "title": "Wallet & Balances",
+  "subtitle": "Monitor available and held balances, top up your wallet for deposits or fees, and withdraw earnings to verified accounts.",
   "actions": {
     "refresh": "Refresh",
-    "addAccount": "Add Beneficiary Account",
+    "manageAccounts": "Manage Financial Accounts",
+    "newTopUp": "Top Up Wallet",
     "requestPayout": "Request Payout",
+    "submitTopUp": "Submit Top-Up Request",
     "submitPayout": "Submit Payout Request",
-    "saveAccount": "Save Account",
-    "submitting": "Saving...",
+    "submitting": "Submitting...",
     "cancel": "Cancel"
   },
   "balances": {
-    "available": "Available for Payout",
-    "heldPayout": "Held for Pending Payouts"
+    "available": "Available Balance",
+    "held": "Held (Payouts / Deposits)"
   },
   "tabs": {
     "payouts": "Payout Requests",
-    "accounts": "Bank & E-Wallet Accounts",
+    "topups": "Top-Up Requests",
     "ledger": "Ledger Statement"
   },
-  "accountForm": {
-    "title": "Add Beneficiary Bank or E-Wallet Account",
-    "currency": "Currency",
-    "identifierType": "Identifier Type",
-    "alias": "Short Label (Optional)",
-    "holderName": "Official Account Holder Name",
-    "accountNumber": "Account Number / Mobile / IBAN"
+  "topupForm": {
+    "title": "Submit Wallet Top-Up Request (Manual Transfer)",
+    "chooseAccount": "Select the official Hamoula receiving account",
+    "chooseSenderAccount": "Your saved sender account (Optional — faster matching)",
+    "noSenderSelected": "Do not link a saved account",
+    "noReceivingAccounts": "No active platform receiving accounts are currently configured.",
+    "amount": "Transferred Amount",
+    "externalRef": "Transfer / Bank Reference Number",
+    "senderHint": "Sender Name or Last 4 Digits (Optional)",
+    "notes": "Additional Notes (Optional)"
   },
   "payoutForm": {
-    "title": "Submit Payout Request",
-    "beneficiary": "Verified Beneficiary Account",
-    "selectPlaceholder": "Select a beneficiary account...",
+    "title": "Request Earnings Payout",
+    "chooseAccount": "Select your verified beneficiary account",
+    "noVerifiedAccounts": "No verified payout accounts yet. Add an account in Financial Accounts and wait for verification.",
     "amount": "Requested Payout Amount"
-  },
-  "identifierTypes": {
-    "BankAccountNumber": "Bank Account",
-    "WalletMobileNumber": "Wallet Mobile Number",
-    "AlternativeAlias": "Alternative Alias ID",
-    "RemittanceRecipient": "Remittance Receiver",
-    "IBAN": "IBAN"
   },
   "statuses": {
     "Active": "Active",
     "Frozen": "Frozen",
     "Closed": "Closed",
-    "PendingVerification": "Pending Verification",
-    "Verified": "Verified",
+    "PendingPayment": "Pending Payment",
     "PendingFinanceReview": "Pending Finance Review",
-    "ApprovedProcessing": "Processing Disbursement",
+    "ApprovedCredited": "Approved & Credited",
+    "ApprovedProcessing": "Approved & Processing",
     "Disbursed": "Disbursed",
     "Rejected": "Rejected",
     "Failed": "Failed"
   },
   "validation": {
-    "selectBeneficiary": "Please select a beneficiary account first.",
+    "selectPlatformAccount": "Please choose a Hamoula receiving account first.",
+    "selectAccount": "Please choose a verified beneficiary account first.",
     "amountPositive": "Please enter a valid amount greater than zero.",
-    "selectProvider": "Please choose a bank or e-wallet provider.",
-    "holderRequired": "Please enter the account holder name.",
-    "identifierRequired": "Please enter the account number or wallet ID."
+    "referenceRequired": "Please enter the transfer reference number."
   },
   "toasts": {
-    "payoutSubmitted": "Your payout request was submitted and funds are held for disbursement.",
-    "accountAdded": "Beneficiary account saved successfully."
+    "topupSubmitted": "Your wallet top-up request was submitted for Finance review.",
+    "payoutSubmitted": "Payout request submitted and amount reserved until disbursement."
   },
   "errors": {
     "loadFailed": "Failed to load wallet data.",
     "ledgerFailed": "Failed to load ledger statement.",
-    "payoutFailed": "Failed to submit payout request.",
-    "accountFailed": "Failed to save beneficiary account."
+    "topupFailed": "Failed to submit top-up request.",
+    "payoutFailed": "Failed to submit payout request."
   },
   "empty": {
     "noWalletsTitle": "No Active Wallets Yet",
-    "noWalletsDesc": "Your wallet is created automatically upon your first settlement.",
+    "noWalletsDesc": "Your wallet is created automatically upon your first top-up or trip settlement.",
     "noPayoutsTitle": "No Payout Requests Yet",
-    "noPayoutsDesc": "Withdraw your available balance to any verified bank or e-wallet account.",
-    "noAccountsTitle": "No Beneficiary Accounts Yet",
-    "noAccountsDesc": "Add your Yemeni bank or mobile e-wallet account to receive payouts.",
+    "noPayoutsDesc": "Withdraw available balance to any verified bank account or e-wallet.",
+    "noTopUpsTitle": "No Top-Up Requests Yet",
+    "noTopUpsDesc": "Use Top Up Wallet to fund your wallet for guarantees, fees, or settlements.",
     "noLedgerTitle": "No Ledger Entries for This Currency",
-    "noLedgerDesc": "Freight settlements and payout holds will appear here."
+    "noLedgerDesc": "Trip settlements, deposits, and payouts will appear here."
   },
-  "feeLabel": "Fee",
   "loadingLedger": "Loading ledger statement..."
 }

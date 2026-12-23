@@ -40,22 +40,30 @@ export interface FinancialProviderDto {
   nameEn: string;
   logoUrl?: string | null;
   supportedCurrencies: string[];
+  supportsManualReceiptTopup: boolean;
+  supportsApiTopup: boolean;
   supportsManualPayout: boolean;
   supportsApiPayout: boolean;
   isActive: boolean;
 }
 
+export interface PlatformFinancialAccountDto {
+  platformAccountId: string;
+  financialProviderId: string;
+  currencyCode: string;
+  identifierType: string;
+  accountDisplayNameAr: string;
+  accountDisplayNameEn: string;
+  accountHolderName: string;
+  accountNumberOrIdentifier: string;
+  branchOrRoutingNotes?: string | null;
+  isAllowedForTopup: boolean;
+  isAllowedForPayoutSource: boolean;
+}
+
 export interface FundingOptionsDto {
   providers: FinancialProviderDto[];
-  platformAccounts: Array<{
-    platformAccountId: string;
-    financialProviderId: string;
-    currencyCode: string;
-    accountDisplayNameAr: string;
-    accountDisplayNameEn: string;
-    accountHolderName: string;
-    accountNumberOrIdentifier: string;
-  }>;
+  platformAccounts: PlatformFinancialAccountDto[];
 }
 
 export interface UserFinancialAccountDto {
@@ -63,8 +71,10 @@ export interface UserFinancialAccountDto {
   ownerAccountId: string;
   financialProviderId: string;
   providerCode: string;
+  providerCategory: string;
   providerNameAr: string;
   providerNameEn: string;
+  providerLogoUrl?: string | null;
   currencyCode: string;
   identifierType: string;
   accountAliasName?: string | null;
@@ -72,7 +82,11 @@ export interface UserFinancialAccountDto {
   accountNumberOrIdentifier: string;
   supportsTopup: boolean;
   supportsPayout: boolean;
+  isDefaultForTopup: boolean;
+  isDefaultForPayout: boolean;
   verificationStatus: string;
+  rejectionReason?: string | null;
+  verifiedAtUtc?: string | null;
   isActive: boolean;
   updatedAtUtc: string;
 }
@@ -87,6 +101,55 @@ export interface CreateUserFinancialAccountRequest {
   supportsTopup: boolean;
   supportsPayout: boolean;
   isDefaultForTopup: boolean;
+}
+
+export interface UpdateUserFinancialAccountRequest {
+  accountAliasName?: string | null;
+  supportsTopup: boolean;
+  supportsPayout: boolean;
+}
+
+export interface SetDefaultUserFinancialAccountRequest {
+  isDefaultForTopup?: boolean | null;
+  isDefaultForPayout?: boolean | null;
+}
+
+export interface WalletTopUpRequestDto {
+  topupRequestId: string;
+  requestCode?: string | null;
+  walletId: string;
+  platformFinancialAccountId: string;
+  platformAccountDisplayAr: string;
+  platformAccountDisplayEn: string;
+  platformAccountIdentifier: string;
+  financialProviderId: string;
+  providerCode: string;
+  providerCategory: string;
+  providerNameAr: string;
+  providerNameEn: string;
+  providerLogoUrl?: string | null;
+  topupMethod: string;
+  currencyCode: string;
+  amount: number;
+  externalReferenceNumber?: string | null;
+  senderReferenceHint?: string | null;
+  userNotes?: string | null;
+  topupStatus: string;
+  reviewNotes?: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface SubmitTopUpRequest {
+  platformFinancialAccountId: string;
+  userFinancialAccountId?: string | null;
+  topupMethod: string;
+  amount: number;
+  externalReferenceNumber?: string | null;
+  receiptAttachmentKey?: string | null;
+  senderReferenceHint?: string | null;
+  userNotes?: string | null;
+  idempotencyKey: string;
 }
 
 export interface PayoutRequestDto {

@@ -133,6 +133,75 @@ public sealed partial class UserFinancialAccount
         UpdatedAtUtc = nowUtc;
     }
 
+    public Result Reject(Guid adminUserId, string rejectionReason, DateTimeOffset nowUtc)
+    {
+        if (string.IsNullOrWhiteSpace(rejectionReason))
+        {
+            return Result.Failure(new DomainError("Finance.Accounts.RejectionReasonRequired", ErrorKind.Validation));
+        }
+
+        VerificationStatus = "Rejected";
+        VerifiedAtUtc = nowUtc;
+        VerifiedByFinanceAdminUserId = adminUserId;
+        RejectionReason = rejectionReason.Trim();
+        IsDefaultForPayout = false;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    /// <summary>Updates non-sensitive alias and direction flags only; banking coordinates remain immutable.</summary>
+    public Result UpdateProfile(
+        string? accountAliasName,
+        bool supportsTopup,
+        bool supportsPayout,
+        DateTimeOffset nowUtc)
+    {
+        if (!supportsTopup && !supportsPayout)
+        {
+            return Result.Failure(new DomainError("Finance.Accounts.CapabilityRequired", ErrorKind.Validation));
+        }
+
+        AccountAliasName = string.IsNullOrWhiteSpace(accountAliasName) ? null : accountAliasName.Trim();
+        SupportsTopup = supportsTopup;
+        SupportsPayout = supportsPayout;
+        if (!supportsTopup) IsDefaultForTopup = false;
+        if (!supportsPayout) IsDefaultForPayout = false;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    public Result SetDefaultForTopup(bool isDefault, DateTimeOffset nowUtc)
+    {
+        if (isDefault && !SupportsTopup)
+        {
+            return Result.Failure(new DomainError("Finance.Accounts.NotAllowedForDefaultTopUp", ErrorKind.Unprocessable));
+        }
+
+        IsDefaultForTopup = isDefault;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    public Result SetDefaultForPayout(bool isDefault, DateTimeOffset nowUtc)
+    {
+        if (isDefault && (!SupportsPayout || VerificationStatus != "Verified"))
+        {
+            return Result.Failure(new DomainError("Finance.Accounts.NotVerifiedForDefaultPayout", ErrorKind.Unprocessable));
+        }
+
+        IsDefaultForPayout = isDefault;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    public void Deactivate(DateTimeOffset nowUtc)
+    {
+        IsActive = false;
+        IsDefaultForTopup = false;
+        IsDefaultForPayout = false;
+        UpdatedAtUtc = nowUtc;
+    }
+
     [GeneratedRegex("^[0-9]{1,9}$")]
     private static partial Regex NineDigitsRegex();
 }

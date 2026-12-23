@@ -165,6 +165,21 @@
   <data name="Finance.Accounts.DuplicateIdentifier" xml:space="preserve">
     <value>An active account with this identifier already exists for this provider and currency.</value>
   </data>
+  <data name="Finance.Accounts.InUseByPendingTransfer" xml:space="preserve">
+    <value>This account cannot be deactivated while linked to a pending top-up or payout request.</value>
+  </data>
+  <data name="Finance.Accounts.SelfReviewForbidden" xml:space="preserve">
+    <value>Finance administrators cannot verify or reject their own financial account.</value>
+  </data>
+  <data name="Finance.Accounts.RejectionReasonRequired" xml:space="preserve">
+    <value>A clear rejection reason is required when rejecting a financial account.</value>
+  </data>
+  <data name="Finance.Accounts.NotVerifiedForDefaultPayout" xml:space="preserve">
+    <value>An account must be verified and support payouts before being set as default for payouts.</value>
+  </data>
+  <data name="Finance.Accounts.NotAllowedForDefaultTopUp" xml:space="preserve">
+    <value>An account must support top-ups before being set as default for top-ups.</value>
+  </data>
   <data name="Finance.Transfers.InvalidMethod" xml:space="preserve">
     <value>Unsupported transfer channel method specified.</value>
   </data>

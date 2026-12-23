@@ -134,7 +134,8 @@
   "nav": {
     "groups": {
       "marketplace": "السوق والعروض",
-      "operations": "الأسطول والحساب",
+      "finance": "المالية",
+      "operations": "الأسطول والعمليات",
       "account": "الحساب والأمان"
     },
     "items": {
@@ -142,7 +143,8 @@
       "myBids": "عروضي",
       "fleet": "الأسطول والسائقون",
       "outboundLoads": "حمولات العملاء",
-      "wallet": "المحفظة",
+      "wallet": "المحفظة والأرصدة",
+      "financialAccounts": "إدارة الحسابات المالية",
       "dashboard": "لوحة الحساب",
       "accountSecurity": "الأمان والجلسات"
     }

@@ -123,6 +123,10 @@ const FinanceProvidersPage = lazyFeaturePage(
   () => import('../features/finance-providers/index.ts'),
   'FinanceProvidersPage',
 );
+const FinanceUserAccountsPage = lazyFeaturePage(
+  () => import('../features/finance-user-accounts/index.ts'),
+  'FinanceUserAccountsPage',
+);
 const TopUpsPayoutsPage = lazyFeaturePage(
   () => import('../features/finance-topups-payouts/index.ts'),
   'TopUpsPayoutsPage',
@@ -488,6 +492,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <FinanceProvidersPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/user-accounts"
+            element={
+              <ProtectedModule withShell={false}>
+                <FinanceUserAccountsPage />
               </ProtectedModule>
             }
           />

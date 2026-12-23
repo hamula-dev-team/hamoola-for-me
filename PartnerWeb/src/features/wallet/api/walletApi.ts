@@ -7,9 +7,13 @@ import type {
   FundingOptionsDto,
   LedgerEntryDto,
   PayoutRequestDto,
+  SetDefaultUserFinancialAccountRequest,
   SubmitPayoutRequest,
+  SubmitTopUpRequest,
+  UpdateUserFinancialAccountRequest,
   UserFinancialAccountDto,
   WalletRecordDto,
+  WalletTopUpRequestDto,
 } from '../types/wallet.types.ts';
 
 export const partnerWalletApi = {
@@ -64,6 +68,63 @@ export const partnerWalletApi = {
   ): Promise<UserFinancialAccountDto> {
     return requestPartnerApi<UserFinancialAccountDto>(
       '/api/v1/finance/my-financial-accounts',
+      { method: 'POST', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  updateMyFinancialAccount(
+    accountId: string,
+    payload: UpdateUserFinancialAccountRequest,
+    actor: PartnerActorHeadersContext,
+  ): Promise<UserFinancialAccountDto> {
+    return requestPartnerApi<UserFinancialAccountDto>(
+      `/api/v1/finance/my-financial-accounts/${encodeURIComponent(accountId)}`,
+      { method: 'PUT', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  setMyDefaultFinancialAccount(
+    accountId: string,
+    payload: SetDefaultUserFinancialAccountRequest,
+    actor: PartnerActorHeadersContext,
+  ): Promise<UserFinancialAccountDto> {
+    return requestPartnerApi<UserFinancialAccountDto>(
+      `/api/v1/finance/my-financial-accounts/${encodeURIComponent(accountId)}/set-default`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  deactivateMyFinancialAccount(
+    accountId: string,
+    actor: PartnerActorHeadersContext,
+  ): Promise<boolean> {
+    return requestPartnerApi<boolean>(
+      `/api/v1/finance/my-financial-accounts/${encodeURIComponent(accountId)}/deactivate`,
+      { method: 'PATCH' },
+      actor,
+    );
+  },
+
+  listMyTopUps(
+    actor: PartnerActorHeadersContext,
+    signal?: AbortSignal,
+  ): Promise<WalletTopUpRequestDto[]> {
+    return requestPartnerApi<WalletTopUpRequestDto[]>(
+      '/api/v1/finance/my-topups',
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  submitMyTopUp(
+    payload: SubmitTopUpRequest,
+    actor: PartnerActorHeadersContext,
+  ): Promise<WalletTopUpRequestDto> {
+    return requestPartnerApi<WalletTopUpRequestDto>(
+      '/api/v1/finance/my-topups',
       { method: 'POST', body: JSON.stringify(payload) },
       actor,
     );
