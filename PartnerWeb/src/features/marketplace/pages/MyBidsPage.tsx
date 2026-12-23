@@ -9,14 +9,24 @@ import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
-import { listMyMarketplaceBids } from '../api/marketplaceApi.ts';
+import {
+  listMyMarketplaceAwards,
+  listMyMarketplaceBids,
+  openAwardDispute,
+  submitAwardReversal,
+} from '../api/marketplaceApi.ts';
 import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { BidCard } from '../components/BidCard.tsx';
 import { ReviseBidModal } from '../components/ReviseBidModal.tsx';
 import { WithdrawBidModal } from '../components/WithdrawBidModal.tsx';
+import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
-import type { BidDto } from '../types/marketplace.types.ts';
-import type { UiLang } from '../utils/marketplaceFormatting.ts';
+import type { BidDto, LoadAwardDto } from '../types/marketplace.types.ts';
+import {
+  formatMoneyAmount,
+  formatUtcTimestamp,
+  type UiLang,
+} from '../utils/marketplaceFormatting.ts';
 
 const BID_STATUS_FILTERS = [
   '',
@@ -38,9 +48,12 @@ export function MyBidsPage() {
     useToastNotifications();
 
   const [catalogs, setCatalogs] = useState<PartnerCatalogBundle | null>(null);
+  const [activeTab, setActiveTab] = useState<'bids' | 'awards'>('bids');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [bids, setBids] = useState<BidDto[]>([]);
+  const [awards, setAwards] = useState<LoadAwardDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [awardBusyId, setAwardBusyId] = useState<string | null>(null);
   const [errorState, setErrorState] = useState<'none' | 'forbidden' | 'failed'>(
     'none',
   );
@@ -77,10 +90,14 @@ export function MyBidsPage() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    listMyMarketplaceBids(statusFilter || undefined, actor, controller.signal)
-      .then((data) => {
+    Promise.all([
+      listMyMarketplaceBids(statusFilter || undefined, actor, controller.signal),
+      listMyMarketplaceAwards(undefined, actor, controller.signal).catch(() => []),
+    ])
+      .then(([bidsData, awardsData]) => {
         if (controller.signal.aborted) return;
-        setBids(data);
+        setBids(bidsData);
+        setAwards(awardsData);
         setErrorState('none');
       })
       .catch((err) => {
@@ -117,6 +134,60 @@ export function MyBidsPage() {
     setErrorState('none');
     setRefreshTick((n) => n + 1);
   }, []);
+
+  const handleRequestReversal = async (award: LoadAwardDto) => {
+    const details = window.prompt(t('marketplace:awards.reversalPrompt'));
+    if (!details || details.trim().length < 5) return;
+    setAwardBusyId(award.awardId);
+    try {
+      await submitAwardReversal(
+        award.awardId,
+        { reasonCode: 'Other', reasonDetails: details.trim() },
+        actor,
+      );
+      pushToast('success', t('marketplace:awards.reversalSuccess'));
+      triggerReload();
+    } catch (err) {
+      pushToast(
+        'error',
+        err instanceof PartnerApiError
+          ? err.message || t(`common:errors.${err.kind}`)
+          : t('common:errors.apiUnavailable'),
+      );
+    } finally {
+      setAwardBusyId(null);
+    }
+  };
+
+  const handleOpenDispute = async (award: LoadAwardDto) => {
+    const summary = window.prompt(t('marketplace:awards.disputePrompt'));
+    if (!summary || summary.trim().length < 5) return;
+    setAwardBusyId(award.awardId);
+    try {
+      const created = await openAwardDispute(
+        {
+          awardId: award.awardId,
+          disputeCategory: 'FinancialClaim',
+          claimSummary: summary.trim(),
+        },
+        actor,
+      );
+      pushToast(
+        'success',
+        t('marketplace:awards.disputeSuccess', { code: created.disputeCode }),
+      );
+      triggerReload();
+    } catch (err) {
+      pushToast(
+        'error',
+        err instanceof PartnerApiError
+          ? err.message || t(`common:errors.${err.kind}`)
+          : t('common:errors.apiUnavailable'),
+      );
+    } finally {
+      setAwardBusyId(null);
+    }
+  };
 
   const kpiStats = useMemo(() => {
     let pending = 0;
@@ -205,6 +276,143 @@ export function MyBidsPage() {
           />
         </section>
 
+        <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('bids')}
+            className={`partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border px-4 text-[13.5px] font-bold ${
+              activeTab === 'bids'
+                ? 'border-primary bg-primary text-on-accent'
+                : 'border-line-subtle bg-surface text-ink-secondary hover:border-primary/50 hover:text-ink'
+            }`}
+          >
+            <span>{t('marketplace:awards.tabBids')}</span>
+            <span className="rounded-full bg-black/15 px-2 py-0.5 text-[11.5px] tabular-nums">
+              {bids.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('awards')}
+            className={`partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border px-4 text-[13.5px] font-bold ${
+              activeTab === 'awards'
+                ? 'border-primary bg-primary text-on-accent'
+                : 'border-line-subtle bg-surface text-ink-secondary hover:border-primary/50 hover:text-ink'
+            }`}
+          >
+            <span>{t('marketplace:awards.tabAwards')}</span>
+            <span className="rounded-full bg-black/15 px-2 py-0.5 text-[11.5px] tabular-nums">
+              {awards.length}
+            </span>
+          </button>
+        </div>
+
+        {activeTab === 'awards' ? (
+          awards.length === 0 ? (
+            <EmptyState
+              icon="check"
+              title={t('marketplace:awards.emptyTitle')}
+              description={t('marketplace:awards.emptyDesc')}
+              actionLabel={t('marketplace:myBids.empty.action')}
+              onAction={() => navigate('/marketplace/loads')}
+            />
+          ) : (
+            <div className="space-y-3">
+              {awards.map((award) => (
+                <article
+                  key={award.awardId}
+                  className="partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge
+                        label={t(
+                          `marketplace:awards.statuses.${award.awardStatus}`,
+                          { defaultValue: award.awardStatus },
+                        )}
+                        tone={
+                          award.awardStatus === 'ActiveEscrowFunded'
+                            ? 'success'
+                            : award.awardStatus === 'Disputed'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                        showDot
+                      />
+                      <StatusBadge
+                        label={t(
+                          `marketplace:awards.sources.${award.awardSource}`,
+                          { defaultValue: award.awardSource },
+                        )}
+                        tone="info"
+                      />
+                      <span className="text-[12.5px] text-ink-muted" dir="ltr">
+                        {formatUtcTimestamp(award.awardedAtUtc, lang)}
+                      </span>
+                    </div>
+
+                    {award.awardStatus === 'ActiveEscrowFunded' && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleRequestReversal(award)}
+                          disabled={awardBusyId === award.awardId}
+                          className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center rounded-[10px] border border-warning-border bg-warning-soft px-3 text-[12.5px] font-bold text-warning-strong hover:bg-warning hover:text-on-accent disabled:opacity-50"
+                        >
+                          {t('marketplace:awards.requestReversal')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenDispute(award)}
+                          disabled={awardBusyId === award.awardId}
+                          className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center rounded-[10px] border border-danger-border bg-danger-soft px-3 text-[12.5px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent disabled:opacity-50"
+                        >
+                          {t('marketplace:awards.openDispute')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
+                      <p className="text-[12px] font-semibold text-ink-muted">
+                        {t('marketplace:awards.agreedFreight')}
+                      </p>
+                      <p className="mt-1 text-[14px] font-bold tabular-nums text-ink">
+                        {formatMoneyAmount(award.agreedFreightAmount, award.loadCurrency, lang)}
+                      </p>
+                    </div>
+                    <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
+                      <p className="text-[12px] font-semibold text-ink-muted">
+                        {t('marketplace:awards.estimatedCommission')}
+                      </p>
+                      <p className="mt-1 text-[14px] font-bold tabular-nums text-ink">
+                        {formatMoneyAmount(
+                          award.estimatedProviderCommissionAmount,
+                          award.loadCurrency,
+                          lang,
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-[12px] border border-primary/25 bg-primary-soft/40 p-3">
+                      <p className="text-[12px] font-semibold text-primary-text">
+                        {t('marketplace:awards.estimatedNetPayout')}
+                      </p>
+                      <p className="mt-1 text-[15px] font-extrabold tabular-nums text-primary-text">
+                        {formatMoneyAmount(
+                          award.estimatedNetPayoutAmount,
+                          award.loadCurrency,
+                          lang,
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        ) : (
+          <>
         <div className="flex flex-wrap items-center gap-2">
           {BID_STATUS_FILTERS.map((status) => {
             const active = statusFilter === status;
@@ -278,6 +486,8 @@ export function MyBidsPage() {
               />
             ))}
           </div>
+        )}
+          </>
         )}
       </div>
 

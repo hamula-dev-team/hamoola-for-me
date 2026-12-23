@@ -12,11 +12,12 @@ export interface AdminSidebarProps {
   showPinToggle: boolean;
   visibleGroups: AdminNavGroup[];
   role: AdminPortalRole;
+  showRoleSwitcher?: boolean;
   currentPathname: string;
   onTogglePin?: () => void;
   onCloseMobile?: () => void;
   onOpenQuickJump: () => void;
-  onChangeRole: (role: AdminPortalRole) => void;
+  onChangeRole?: (role: AdminPortalRole) => void;
   onRequestExpandFooter?: () => void;
   onSignOut: () => void;
   onItemSelect: () => void;
@@ -34,6 +35,7 @@ export function AdminSidebar({
   showPinToggle,
   visibleGroups,
   role,
+  showRoleSwitcher = true,
   currentPathname,
   onTogglePin,
   onCloseMobile,
@@ -98,11 +100,12 @@ export function AdminSidebar({
         )}
       </div>
 
-      {/* Quick search Ctrl+K trigger: compact icon button in mini mode, full input trigger when expanded */}
+      {/* Quick search Ctrl+K trigger: compact icon button in mini mode, full modal trigger when expanded */}
       <div className="px-3 pt-3.5">
         {isExpanded ? (
           <button
             type="button"
+            data-testid="sidebar-quick-jump-trigger"
             onClick={onOpenQuickJump}
             className="admin-btn-press flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 text-[13px] whitespace-nowrap text-ink-muted transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
@@ -120,6 +123,7 @@ export function AdminSidebar({
         ) : (
           <button
             type="button"
+            data-testid="sidebar-quick-jump-trigger"
             onClick={onOpenQuickJump}
             aria-label={t('shell.quickSearchTitle')}
             title={`${t('shell.quickSearchTitle')} (${getModKeySymbol()}+K)`}
@@ -142,25 +146,27 @@ export function AdminSidebar({
       <div className="border-t border-line-subtle p-3">
         {isExpanded ? (
           <>
-            <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
-              <p className="truncate text-[11px] font-semibold text-ink-muted">
-                {t('roles.switchRoleLabel')}
-              </p>
-              <SearchableSelect
-                id="admin-role-preview"
-                name="activeRole"
-                aria-label={t('roles.switchRoleLabel')}
-                value={role}
-                onValueChange={(value) => onChangeRole(value as AdminPortalRole)}
-                className="mt-1.5 min-h-[38px] w-full cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] font-bold text-ink focus-visible:outline-2 focus-visible:outline-primary"
-              >
-                {ALL_ROLES.map((itemRole) => (
-                  <option key={itemRole} value={itemRole}>
-                    {t(`roles.${itemRole}`)}
-                  </option>
-                ))}
-              </SearchableSelect>
-            </div>
+            {showRoleSwitcher && onChangeRole && (
+              <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
+                <p className="truncate text-[11px] font-semibold text-ink-muted">
+                  {t('roles.switchRoleLabel')}
+                </p>
+                <SearchableSelect
+                  id="admin-role-preview"
+                  name="activeRole"
+                  aria-label={t('roles.switchRoleLabel')}
+                  value={role}
+                  onValueChange={(value) => onChangeRole(value as AdminPortalRole)}
+                  className="mt-1.5 min-h-[38px] w-full cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] font-bold text-ink focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  {ALL_ROLES.map((itemRole) => (
+                    <option key={itemRole} value={itemRole}>
+                      {t(`roles.${itemRole}`)}
+                    </option>
+                  ))}
+                </SearchableSelect>
+              </div>
+            )}
 
             <button
               type="button"
@@ -173,15 +179,17 @@ export function AdminSidebar({
           </>
         ) : (
           <div className="flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={onRequestExpandFooter}
-              aria-label={`${t('roles.switchRoleLabel')}: ${t(`roles.${role}`)}`}
-              title={`${t('roles.switchRoleLabel')}: ${t(`roles.${role}`)}`}
-              className="admin-btn-press flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[12px] border border-line-subtle bg-surface-subtle text-ink-secondary transition-colors hover:border-primary/40 hover:text-ink"
-            >
-              <AppIcon name="user" size="sm" />
-            </button>
+            {showRoleSwitcher && onRequestExpandFooter && (
+              <button
+                type="button"
+                onClick={onRequestExpandFooter}
+                aria-label={`${t('roles.switchRoleLabel')}: ${t(`roles.${role}`)}`}
+                title={`${t('roles.switchRoleLabel')}: ${t(`roles.${role}`)}`}
+                className="admin-btn-press flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[12px] border border-line-subtle bg-surface-subtle text-ink-secondary transition-colors hover:border-primary/40 hover:text-ink"
+              >
+                <AppIcon name="user" size="sm" />
+              </button>
+            )}
 
             <button
               type="button"

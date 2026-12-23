@@ -51,6 +51,8 @@ public sealed record PlatformFinancialAccountDto(
     bool IsAllowedForTopup,
     bool IsAllowedForPayoutSource,
     decimal? DailyCollectionLimit,
+    decimal LedgerBalance,
+    decimal TodayCollectionTotal,
     int SortOrder,
     bool IsActive,
     DateTimeOffset UpdatedAtUtc);

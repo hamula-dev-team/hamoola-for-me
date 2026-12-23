@@ -138,7 +138,7 @@ internal static class AdminMarketplaceOperationsEndpoints
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(await svc.ListReversalRequestsAsync(ct), http, loc, shared))
             .WithName("AdminListReversalRequests")
-            .WithSummary("Read-only post-award reversal requests placeholder until PH04/PH05 Awarding & Escrow activation.")
+            .WithSummary("Lists latest post-award reversal request references for Admin operations overview.")
             .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status403Forbidden);
@@ -151,7 +151,7 @@ internal static class AdminMarketplaceOperationsEndpoints
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(await svc.ListDisputesAsync(ct), http, loc, shared))
             .WithName("AdminListDisputes")
-            .WithSummary("Read-only disputes placeholder until PH04/PH05 Awarding & Escrow activation.")
+            .WithSummary("Lists latest load dispute references for Admin operations overview.")
             .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status403Forbidden);

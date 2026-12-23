@@ -5,8 +5,10 @@ public sealed record UserFinancialAccountDto(
     Guid OwnerAccountId,
     Guid FinancialProviderId,
     string ProviderCode,
+    string ProviderCategory,
     string ProviderNameAr,
     string ProviderNameEn,
+    string? ProviderLogoUrl,
     string CurrencyCode,
     string IdentifierType,
     string? AccountAliasName,
@@ -17,7 +19,38 @@ public sealed record UserFinancialAccountDto(
     bool IsDefaultForTopup,
     bool IsDefaultForPayout,
     string VerificationStatus,
+    string? RejectionReason,
+    DateTimeOffset? VerifiedAtUtc,
     bool IsActive,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record AdminUserFinancialAccountDto(
+    Guid UserFinancialAccountId,
+    Guid OwnerAccountId,
+    string OwnerDisplayName,
+    string? OwnerRoleLabel,
+    Guid FinancialProviderId,
+    string ProviderCode,
+    string ProviderCategory,
+    string ProviderNameAr,
+    string ProviderNameEn,
+    string? ProviderLogoUrl,
+    string CurrencyCode,
+    string IdentifierType,
+    string? AccountAliasName,
+    string AccountHolderName,
+    string AccountNumberOrIdentifier,
+    bool SupportsTopup,
+    bool SupportsPayout,
+    bool IsDefaultForTopup,
+    bool IsDefaultForPayout,
+    string VerificationStatus,
+    string? RejectionReason,
+    DateTimeOffset? VerifiedAtUtc,
+    Guid? VerifiedByFinanceAdminUserId,
+    bool IsSelfOwned,
+    bool IsActive,
+    DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc);
 
 public sealed record CreateUserFinancialAccountRequest(
@@ -30,6 +63,18 @@ public sealed record CreateUserFinancialAccountRequest(
     bool SupportsTopup,
     bool SupportsPayout,
     bool IsDefaultForTopup);
+
+public sealed record UpdateUserFinancialAccountRequest(
+    string? AccountAliasName,
+    bool SupportsTopup,
+    bool SupportsPayout);
+
+public sealed record SetDefaultUserFinancialAccountRequest(
+    bool? IsDefaultForTopup,
+    bool? IsDefaultForPayout);
+
+public sealed record RejectUserFinancialAccountRequest(
+    string RejectionReason);
 
 public sealed record SubmitTopUpRequest(
     Guid PlatformFinancialAccountId,

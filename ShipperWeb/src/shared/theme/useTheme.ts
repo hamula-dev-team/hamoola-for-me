@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import {
+  SHIPPER_THEME_STORAGE_KEY,
+  ShipperThemeContext,
+  type ShipperThemeMode,
+} from './themeContext.ts';
 
-export type WebThemeMode = 'light' | 'dark';
+export type WebThemeMode = ShipperThemeMode;
 
-const THEME_STORAGE_KEY = 'hamoola_web_theme';
 const THEME_EVENT = 'hamoola:theme-changed';
 
 export function resolveInitialTheme(): WebThemeMode {
@@ -12,15 +16,12 @@ export function resolveInitialTheme(): WebThemeMode {
     if (fromQuery === 'dark' || fromQuery === 'light') {
       return fromQuery;
     }
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    const saved = window.localStorage.getItem(SHIPPER_THEME_STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') {
       return saved;
     }
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
   } catch {
-    // Ignore storage/media query access errors.
+    // Ignore storage access errors.
   }
   return 'light';
 }
@@ -29,40 +30,50 @@ export function applyWebTheme(theme: WebThemeMode) {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
 }
 
-const initialTheme = resolveInitialTheme();
-applyWebTheme(initialTheme);
-
 export function useTheme() {
-  const [theme, setTheme] = useState<WebThemeMode>(() => resolveInitialTheme());
+  const providerCtx = useContext(ShipperThemeContext);
+  const [fallbackTheme, setFallbackTheme] = useState<WebThemeMode>(() =>
+    resolveInitialTheme(),
+  );
 
   useEffect(() => {
+    if (providerCtx) return;
     const syncTheme = () => {
       const current: WebThemeMode =
         document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-      setTheme(current);
+      setFallbackTheme(current);
     };
     window.addEventListener(THEME_EVENT, syncTheme);
     return () => window.removeEventListener(THEME_EVENT, syncTheme);
-  }, []);
+  }, [providerCtx]);
 
-  const toggleTheme = useCallback(() => {
+  const fallbackToggle = useCallback(() => {
     const next: WebThemeMode =
       document.documentElement.classList.contains('dark') ? 'light' : 'dark';
     applyWebTheme(next);
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      window.localStorage.setItem(SHIPPER_THEME_STORAGE_KEY, next);
     } catch {
       // Ignore storage write errors.
     }
-    setTheme(next);
+    setFallbackTheme(next);
     window.dispatchEvent(new Event(THEME_EVENT));
   }, []);
 
+  if (providerCtx) {
+    return {
+      theme: providerCtx.theme,
+      isDark: providerCtx.isDark,
+      toggleTheme: providerCtx.toggleTheme,
+    };
+  }
+
   return {
-    theme,
-    isDark: theme === 'dark',
-    toggleTheme,
+    theme: fallbackTheme,
+    isDark: fallbackTheme === 'dark',
+    toggleTheme: fallbackToggle,
   };
 }

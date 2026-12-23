@@ -3,12 +3,14 @@ using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.Modules.Finance.APIs;
 using Hamoola.Modules.Finance.Application.Abstractions;
+using Hamoola.Modules.Finance.Application.Features.Escrow;
 using Hamoola.Modules.Finance.Application.Features.Ledger;
 using Hamoola.Modules.Finance.Application.Features.Providers;
 using Hamoola.Modules.Finance.Application.Features.Transfers;
 using Hamoola.Modules.Finance.Application.Features.Wallets;
 using Hamoola.Modules.Finance.Infrastructure.Identity;
 using Hamoola.Modules.Finance.Infrastructure.Persistence;
+using Hamoola.Modules.Finance.Infrastructure.Workers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -46,6 +48,13 @@ public static class FinanceModuleExtensions
         services.AddScoped<FinanceProvidersService>();
         services.AddScoped<TopUpsPayoutsService>();
         services.AddScoped<IFinanceWalletReader, FinanceWalletReader>();
+        services.AddScoped<IFinanceEscrowGateway, FinanceEscrowGateway>();
+        services.AddScoped<EscrowOperationsAdminService>();
+
+        if (configuration.GetValue("Finance:BackgroundWorker:Enabled", true))
+        {
+            services.AddHostedService<FinanceSagaAndOutboxWorker>();
+        }
 
         return services;
     }
@@ -56,6 +65,7 @@ public static class FinanceModuleExtensions
         endpoints.MapAdminFinanceLedgerEndpoints();
         endpoints.MapAdminFinanceProvidersEndpoints();
         endpoints.MapAdminFinanceTopUpsPayoutsEndpoints();
+        endpoints.MapAdminFinanceEscrowEndpoints();
         endpoints.MapFinanceWalletEndpoints();
         return endpoints;
     }

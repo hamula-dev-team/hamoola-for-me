@@ -250,5 +250,38 @@
       "forbiddenTitle": "Access Not Permitted",
       "forbiddenDescription": "Your active account role is not authorized to view carrier bids."
     }
+  },
+  "awards": {
+    "tabBids": "My Bids",
+    "tabAwards": "My Awards",
+    "instantBookBtn": "Instant Book (Fixed Price)",
+    "instantBookConfirmTitle": "Confirm Fixed-Price Instant Book",
+    "instantBookConfirmDesc": "Load {{loadNumber}} will be awarded to your account immediately at {{amount}} with 100% escrow held from the shipper wallet.",
+    "instantBookConfirmAction": "Confirm Instant Book",
+    "instantBookSuccess": "Load instant-booked and awarded successfully.",
+    "agreedFreight": "Agreed Freight",
+    "estimatedCommission": "Estimated Commission",
+    "estimatedNetPayout": "Estimated Net Payout",
+    "awardedAt": "Awarded At",
+    "awardSource": "Source",
+    "sources": {
+      "BidAcceptance": "Bid Acceptance",
+      "InstantBook": "Instant Book"
+    },
+    "statuses": {
+      "ActiveEscrowFunded": "Active (Escrow Funded)",
+      "ReversalRequested": "Reversal Requested",
+      "Disputed": "Disputed",
+      "Cancelled": "Cancelled",
+      "Completed": "Completed"
+    },
+    "requestReversal": "Request Reversal",
+    "openDispute": "Open Dispute",
+    "reversalPrompt": "Enter reversal reason details (min 5 characters):",
+    "disputePrompt": "Enter dispute claim summary (min 5 characters):",
+    "reversalSuccess": "Reversal request submitted successfully.",
+    "disputeSuccess": "Dispute opened successfully ({{code}}).",
+    "emptyTitle": "No Awarded Loads Yet",
+    "emptyDesc": "Loads awarded via bid acceptance or instant booking will appear here."
   }
 }

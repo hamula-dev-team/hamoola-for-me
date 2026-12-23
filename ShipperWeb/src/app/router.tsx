@@ -66,6 +66,14 @@ const ActiveLoadMarketplacePage = lazy(async () => {
   const m = await import('../features/loads/index.ts');
   return { default: m.ActiveLoadMarketplacePage };
 });
+const ShipperWalletPage = lazy(async () => {
+  const m = await import('../features/wallet/index.ts');
+  return { default: m.ShipperWalletPage };
+});
+const ShipperFinancialAccountsPage = lazy(async () => {
+  const m = await import('../features/financial-accounts/index.ts');
+  return { default: m.ShipperFinancialAccountsPage };
+});
 
 function RouteFallback() {
   return (
@@ -302,10 +310,15 @@ export function AppRouter() {
             path="/wallet"
             element={
               <RequireAuth>
-                <PlannedFeaturePage
-                  titleKey="nav.items.wallet"
-                  icon="wallet"
-                />
+                <ShipperWalletPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/financial-accounts"
+            element={
+              <RequireAuth>
+                <ShipperFinancialAccountsPage />
               </RequireAuth>
             }
           />

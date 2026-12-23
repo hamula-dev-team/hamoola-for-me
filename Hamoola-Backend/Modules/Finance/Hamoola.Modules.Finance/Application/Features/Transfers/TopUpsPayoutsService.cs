@@ -38,25 +38,7 @@ internal sealed class TopUpsPayoutsService(
         var dtos = accounts.Select(a =>
         {
             providers.TryGetValue(a.FinancialProviderId, out var p);
-            return new UserFinancialAccountDto(
-                a.UserFinancialAccountId,
-                a.OwnerAccountId,
-                a.FinancialProviderId,
-                p?.ProviderCode ?? string.Empty,
-                p?.NameAr ?? string.Empty,
-                p?.NameEn ?? string.Empty,
-                a.CurrencyCode,
-                a.IdentifierType,
-                a.AccountAliasName,
-                a.AccountHolderName,
-                a.AccountNumberOrIdentifier,
-                a.SupportsTopup,
-                a.SupportsPayout,
-                a.IsDefaultForTopup,
-                a.IsDefaultForPayout,
-                a.VerificationStatus,
-                a.IsActive,
-                a.UpdatedAtUtc);
+            return MapUserAccount(a, p);
         }).ToList();
 
         return Result<IReadOnlyList<UserFinancialAccountDto>>.Success(dtos);
@@ -77,6 +59,7 @@ internal sealed class TopUpsPayoutsService(
             return Result<UserFinancialAccountDto>.Failure(new DomainError("Finance.Providers.NotFound", ErrorKind.NotFound));
         }
 
+        var nowUtc = timeProvider.GetUtcNow();
         var created = UserFinancialAccount.Create(
             guard.Value.AccountId,
             provider.ProviderId,
@@ -88,9 +71,23 @@ internal sealed class TopUpsPayoutsService(
             request.SupportsTopup,
             request.SupportsPayout,
             request.IsDefaultForTopup,
-            timeProvider.GetUtcNow());
+            nowUtc);
 
         if (!created.IsSuccess) return Result<UserFinancialAccountDto>.Failure(created.Error!);
+
+        if (created.Value!.IsDefaultForTopup)
+        {
+            var prevDefaults = await db.UserFinancialAccounts
+                .Where(a => a.OwnerAccountId == guard.Value.AccountId
+                    && a.CurrencyCode == created.Value.CurrencyCode
+                    && a.IsActive
+                    && a.IsDefaultForTopup)
+                .ToListAsync(ct);
+            foreach (var prev in prevDefaults)
+            {
+                prev.SetDefaultForTopup(false, nowUtc);
+            }
+        }
 
         db.UserFinancialAccounts.Add(created.Value!);
         try
@@ -103,26 +100,306 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.DuplicateIdentifier", ErrorKind.Conflict));
         }
 
-        var a = created.Value!;
-        return Result<UserFinancialAccountDto>.Success(new UserFinancialAccountDto(
-            a.UserFinancialAccountId,
-            a.OwnerAccountId,
-            a.FinancialProviderId,
-            provider.ProviderCode,
-            provider.NameAr,
-            provider.NameEn,
-            a.CurrencyCode,
-            a.IdentifierType,
-            a.AccountAliasName,
-            a.AccountHolderName,
-            a.AccountNumberOrIdentifier,
-            a.SupportsTopup,
-            a.SupportsPayout,
-            a.IsDefaultForTopup,
-            a.IsDefaultForPayout,
-            a.VerificationStatus,
-            a.IsActive,
-            a.UpdatedAtUtc));
+        return Result<UserFinancialAccountDto>.Success(MapUserAccount(created.Value!, provider));
+    }
+
+    public async Task<Result<UserFinancialAccountDto>> UpdateMyFinancialAccountAsync(
+        Guid accountId,
+        UpdateUserFinancialAccountRequest request,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureCustomerAccess();
+        if (!guard.IsSuccess) return Result<UserFinancialAccountDto>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a =>
+                a.UserFinancialAccountId == accountId
+                && a.OwnerAccountId == guard.Value.AccountId
+                && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<UserFinancialAccountDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        var res = account.UpdateProfile(
+            request.AccountAliasName,
+            request.SupportsTopup,
+            request.SupportsPayout,
+            timeProvider.GetUtcNow());
+        if (!res.IsSuccess) return Result<UserFinancialAccountDto>.Failure(res.Error!);
+
+        await db.SaveChangesAsync(ct);
+        var provider = await db.FinancialProviders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.ProviderId == account.FinancialProviderId, ct);
+        return Result<UserFinancialAccountDto>.Success(MapUserAccount(account, provider));
+    }
+
+    public async Task<Result<UserFinancialAccountDto>> SetMyDefaultFinancialAccountAsync(
+        Guid accountId,
+        SetDefaultUserFinancialAccountRequest request,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureCustomerAccess();
+        if (!guard.IsSuccess) return Result<UserFinancialAccountDto>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a =>
+                a.UserFinancialAccountId == accountId
+                && a.OwnerAccountId == guard.Value.AccountId
+                && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<UserFinancialAccountDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+
+        if (request.IsDefaultForTopup.HasValue)
+        {
+            if (request.IsDefaultForTopup.Value)
+            {
+                var others = await db.UserFinancialAccounts
+                    .Where(a => a.OwnerAccountId == guard.Value.AccountId
+                        && a.CurrencyCode == account.CurrencyCode
+                        && a.IsActive
+                        && a.IsDefaultForTopup
+                        && a.UserFinancialAccountId != account.UserFinancialAccountId)
+                    .ToListAsync(ct);
+                foreach (var other in others) other.SetDefaultForTopup(false, nowUtc);
+            }
+
+            var topupRes = account.SetDefaultForTopup(request.IsDefaultForTopup.Value, nowUtc);
+            if (!topupRes.IsSuccess) return Result<UserFinancialAccountDto>.Failure(topupRes.Error!);
+        }
+
+        if (request.IsDefaultForPayout.HasValue)
+        {
+            if (request.IsDefaultForPayout.Value)
+            {
+                var others = await db.UserFinancialAccounts
+                    .Where(a => a.OwnerAccountId == guard.Value.AccountId
+                        && a.CurrencyCode == account.CurrencyCode
+                        && a.IsActive
+                        && a.IsDefaultForPayout
+                        && a.UserFinancialAccountId != account.UserFinancialAccountId)
+                    .ToListAsync(ct);
+                foreach (var other in others) other.SetDefaultForPayout(false, nowUtc);
+            }
+
+            var payoutRes = account.SetDefaultForPayout(request.IsDefaultForPayout.Value, nowUtc);
+            if (!payoutRes.IsSuccess) return Result<UserFinancialAccountDto>.Failure(payoutRes.Error!);
+        }
+
+        await db.SaveChangesAsync(ct);
+        var provider = await db.FinancialProviders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.ProviderId == account.FinancialProviderId, ct);
+        return Result<UserFinancialAccountDto>.Success(MapUserAccount(account, provider));
+    }
+
+    public async Task<Result<bool>> DeactivateMyFinancialAccountAsync(
+        Guid accountId,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureCustomerAccess();
+        if (!guard.IsSuccess) return Result<bool>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a =>
+                a.UserFinancialAccountId == accountId
+                && a.OwnerAccountId == guard.Value.AccountId
+                && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<bool>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        var hasPendingPayout = await db.PayoutRequests
+            .AsNoTracking()
+            .AnyAsync(p => p.UserFinancialAccountId == account.UserFinancialAccountId
+                && (p.PayoutStatus == "PendingFinanceReview" || p.PayoutStatus == "ApprovedProcessing"), ct);
+        var hasPendingTopUp = await db.WalletTopUpRequests
+            .AsNoTracking()
+            .AnyAsync(t => t.UserFinancialAccountId == account.UserFinancialAccountId
+                && t.TopupStatus == "PendingFinanceReview", ct);
+
+        if (hasPendingPayout || hasPendingTopUp)
+        {
+            return Result<bool>.Failure(new DomainError("Finance.Accounts.InUseByPendingTransfer", ErrorKind.Conflict));
+        }
+
+        account.Deactivate(timeProvider.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<IReadOnlyList<AdminUserFinancialAccountDto>>> ListUserFinancialAccountsForAdminAsync(
+        string? verificationStatus,
+        string? currencyCode,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<IReadOnlyList<AdminUserFinancialAccountDto>>.Failure(guard.Error!);
+
+        var query = db.UserFinancialAccounts
+            .AsNoTracking()
+            .Where(a => a.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(verificationStatus))
+        {
+            var status = verificationStatus.Trim();
+            query = query.Where(a => a.VerificationStatus == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(currencyCode))
+        {
+            var cur = currencyCode.Trim().ToUpperInvariant();
+            query = query.Where(a => a.CurrencyCode == cur);
+        }
+
+        var accounts = await query
+            .OrderByDescending(a => a.VerificationStatus == "PendingVerification")
+            .ThenByDescending(a => a.CreatedAtUtc)
+            .Take(200)
+            .ToListAsync(ct);
+
+        var dtos = await MapAdminUserAccountsAsync(accounts, guard.Value, ct);
+        return Result<IReadOnlyList<AdminUserFinancialAccountDto>>.Success(dtos);
+    }
+
+    public async Task<Result<AdminUserFinancialAccountDto>> VerifyUserFinancialAccountAsync(
+        Guid accountId,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a => a.UserFinancialAccountId == accountId && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        if (account.OwnerAccountId == guard.Value
+            || (actor.AccountId.HasValue && account.OwnerAccountId == actor.AccountId.Value))
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.SelfReviewForbidden", ErrorKind.Forbidden));
+        }
+
+        account.Verify(guard.Value, timeProvider.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+
+        var mapped = await MapAdminUserAccountsAsync([account], guard.Value, ct);
+        return Result<AdminUserFinancialAccountDto>.Success(mapped[0]);
+    }
+
+    public async Task<Result<AdminUserFinancialAccountDto>> RejectUserFinancialAccountAsync(
+        Guid accountId,
+        RejectUserFinancialAccountRequest request,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a => a.UserFinancialAccountId == accountId && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        if (account.OwnerAccountId == guard.Value
+            || (actor.AccountId.HasValue && account.OwnerAccountId == actor.AccountId.Value))
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.SelfReviewForbidden", ErrorKind.Forbidden));
+        }
+
+        var rejectRes = account.Reject(guard.Value, request.RejectionReason, timeProvider.GetUtcNow());
+        if (!rejectRes.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(rejectRes.Error!);
+
+        await db.SaveChangesAsync(ct);
+        var mapped = await MapAdminUserAccountsAsync([account], guard.Value, ct);
+        return Result<AdminUserFinancialAccountDto>.Success(mapped[0]);
+    }
+
+    private static UserFinancialAccountDto MapUserAccount(
+        UserFinancialAccount a,
+        Domain.Providers.FinancialProvider? p) => new(
+        a.UserFinancialAccountId,
+        a.OwnerAccountId,
+        a.FinancialProviderId,
+        p?.ProviderCode ?? string.Empty,
+        p?.ProviderCategory ?? "Bank",
+        p?.NameAr ?? string.Empty,
+        p?.NameEn ?? string.Empty,
+        p?.LogoUrl,
+        a.CurrencyCode,
+        a.IdentifierType,
+        a.AccountAliasName,
+        a.AccountHolderName,
+        a.AccountNumberOrIdentifier,
+        a.SupportsTopup,
+        a.SupportsPayout,
+        a.IsDefaultForTopup,
+        a.IsDefaultForPayout,
+        a.VerificationStatus,
+        a.RejectionReason,
+        a.VerifiedAtUtc,
+        a.IsActive,
+        a.UpdatedAtUtc);
+
+    private async Task<IReadOnlyList<AdminUserFinancialAccountDto>> MapAdminUserAccountsAsync(
+        IReadOnlyList<UserFinancialAccount> accounts,
+        Guid currentAdminUserId,
+        CancellationToken ct)
+    {
+        if (accounts.Count == 0) return [];
+        var ownerIds = accounts.Select(a => a.OwnerAccountId).Distinct().ToList();
+        var providerIds = accounts.Select(a => a.FinancialProviderId).Distinct().ToList();
+
+        var owners = await accountDisplayReader.GetAccountSummariesAsync(ownerIds, ct);
+        var providers = await db.FinancialProviders
+            .AsNoTracking()
+            .Where(p => providerIds.Contains(p.ProviderId))
+            .ToDictionaryAsync(p => p.ProviderId, ct);
+
+        return accounts.Select(a =>
+        {
+            owners.TryGetValue(a.OwnerAccountId, out var owner);
+            providers.TryGetValue(a.FinancialProviderId, out var p);
+            return new AdminUserFinancialAccountDto(
+                a.UserFinancialAccountId,
+                a.OwnerAccountId,
+                owner?.DisplayName ?? a.OwnerAccountId.ToString("N")[..8],
+                owner?.RoleLabel,
+                a.FinancialProviderId,
+                p?.ProviderCode ?? string.Empty,
+                p?.ProviderCategory ?? "Bank",
+                p?.NameAr ?? string.Empty,
+                p?.NameEn ?? string.Empty,
+                p?.LogoUrl,
+                a.CurrencyCode,
+                a.IdentifierType,
+                a.AccountAliasName,
+                a.AccountHolderName,
+                a.AccountNumberOrIdentifier,
+                a.SupportsTopup,
+                a.SupportsPayout,
+                a.IsDefaultForTopup,
+                a.IsDefaultForPayout,
+                a.VerificationStatus,
+                a.RejectionReason,
+                a.VerifiedAtUtc,
+                a.VerifiedByFinanceAdminUserId,
+                a.OwnerAccountId == currentAdminUserId || (actor.AccountId.HasValue && a.OwnerAccountId == actor.AccountId.Value),
+                a.IsActive,
+                a.CreatedAtUtc,
+                a.UpdatedAtUtc);
+        }).ToList();
     }
 
     public async Task<Result<IReadOnlyList<WalletTopUpRequestDto>>> ListMyTopUpsAsync(CancellationToken ct = default)
@@ -734,7 +1011,7 @@ internal sealed class TopUpsPayoutsService(
                 prov?.ProviderCategory ?? "Bank",
                 prov?.NameAr ?? "—",
                 prov?.NameEn ?? "—",
-                null,
+                prov?.LogoUrl,
                 t.TopupMethod,
                 t.CurrencyCode,
                 t.Amount,
@@ -802,7 +1079,7 @@ internal sealed class TopUpsPayoutsService(
                 prov?.ProviderCategory ?? "Bank",
                 prov?.NameAr ?? "—",
                 prov?.NameEn ?? "—",
-                null,
+                prov?.LogoUrl,
                 p.PayoutMethod,
                 p.CurrencyCode,
                 p.RequestedAmount,

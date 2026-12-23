@@ -29,6 +29,7 @@ import {
   type ProviderFormInput,
   type ProvidersFieldError,
 } from '../types/providers.types.ts';
+import { PaymentIconPicker } from './PaymentIconPicker.tsx';
 import { ProviderBrandBadge } from './ProviderBrandBadge.tsx';
 
 export type ProviderDrawerPayload =
@@ -552,17 +553,25 @@ function ProviderEntityDrawerBody({
               <input
                 id="prv-logo-url"
                 name="logoUrl"
-                type="url"
+                type="text"
                 dir="ltr"
-                placeholder="https://cdn.hamoola.com/banks/kurimi.svg"
+                placeholder="codava:jaib"
                 value={providerForm.logoUrl}
                 onChange={(e) => {
                   markDirty();
                   setProviderForm((p) => ({ ...p, logoUrl: e.target.value }));
                 }}
-                className={`admin-input text-[12.5px] ${errFor('logoUrl') ? 'admin-input--error' : ''}`}
+                className={`admin-input font-mono text-[12.5px] ${errFor('logoUrl') ? 'admin-input--error' : ''}`}
               />
             </FormFieldShell>
+
+            <PaymentIconPicker
+              value={providerForm.logoUrl}
+              onChange={(nextLogoUrl) => {
+                markDirty();
+                setProviderForm((p) => ({ ...p, logoUrl: nextLogoUrl }));
+              }}
+            />
 
             <FormFieldShell
               id="prv-currencies"

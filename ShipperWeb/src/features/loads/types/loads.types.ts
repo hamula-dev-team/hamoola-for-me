@@ -585,3 +585,110 @@ export interface ExternalMapCandidate {
   latitude: number;
   longitude: number;
 }
+
+export interface AcceptBidRequest {
+  expectedCycleVersion: number;
+  expectedBidVersion: number;
+  idempotencyKey?: string | null;
+}
+
+export interface LoadAwardDto {
+  awardId: string;
+  loadId: string;
+  publishingCycleId: string;
+  awardSource: 'BidAcceptance' | 'InstantBook' | string;
+  winningBidId: string | null;
+  ownerAccountId: string;
+  winningProviderAccountId: string;
+  winningProviderType: string;
+  winningVehicleId: string | null;
+  awardStatus: string;
+  agreedFreightAmount: number;
+  loadCurrency: string;
+  ownerFeeAmount: number;
+  totalOwnerEscrowAmount: number;
+  estimatedProviderCommissionAmount: number;
+  estimatedNetPayoutAmount: number;
+  escrowOperationId: string;
+  escrowFundedAtUtc: string;
+  awardedAtUtc: string;
+  expiredOrCancelledAtUtc: string | null;
+  cancellationReason: string | null;
+  reversalRequestId: string | null;
+  completedAtUtc: string | null;
+  awardVersion: number;
+}
+
+export interface SubmitReversalRequest {
+  reasonCode: string;
+  reasonDetails: string;
+}
+
+export interface RespondReversalRequest {
+  expectedVersion: number;
+  approve: boolean;
+  notes?: string | null;
+}
+
+export interface LoadReversalRequestDto {
+  reversalRequestId: string;
+  awardId: string;
+  loadId: string;
+  requestedByAccountId: string;
+  requestedByRole: string;
+  counterpartyAccountId: string;
+  reasonCode: string;
+  reasonDetails: string;
+  requestStatus: string;
+  responseDeadlineUtc: string;
+  counterpartyRespondedAtUtc: string | null;
+  counterpartyResponseNotes: string | null;
+  triagedByAdminUserId: string | null;
+  adminTriageNotes: string | null;
+  reviewedBySuperAdminUserId: string | null;
+  adminDecisionNotes: string | null;
+  financialDecisionType: string | null;
+  compensationAmount: number | null;
+  cancellationFeeAmount: number | null;
+  decisionCurrency: string | null;
+  postReversalLoadOutcome: string | null;
+  escrowDispositionOperationId: string | null;
+  requestVersion: number;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface OpenDisputeRequest {
+  awardId: string;
+  disputeCategory: string;
+  claimSummary: string;
+  evidenceSnapshotJson?: string | null;
+}
+
+export interface LoadDisputeDto {
+  disputeId: string;
+  disputeCode: string;
+  loadId: string;
+  awardId: string;
+  escrowOperationId: string;
+  disputeCategory: string;
+  disputeStatus: string;
+  raisedByAccountId: string;
+  raisedByRole: string;
+  claimSummary: string;
+  investigatedByAdminUserId: string | null;
+  adminInvestigationNotes: string | null;
+  recommendedOutcome: string | null;
+  recommendedOwnerAmount: number | null;
+  recommendedProviderAmount: number | null;
+  resolvedBySuperAdminUserId: string | null;
+  finalOutcome: string | null;
+  finalOwnerRefundAmount: number | null;
+  finalProviderReleaseAmount: number | null;
+  resolutionCurrency: string;
+  resolutionNotes: string | null;
+  escrowDispositionOperationId: string | null;
+  concurrencyVersion: number;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}

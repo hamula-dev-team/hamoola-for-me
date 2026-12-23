@@ -604,6 +604,7 @@ CREATE TABLE finance.financial_providers (
     country_iso2                        char(2)     NOT NULL,
     name_ar                             text        NOT NULL,
     name_en                             text        NOT NULL,
+    logo_url                            text        NULL,
     supported_currencies                text[]      NOT NULL,
     supports_manual_receipt_topup       boolean     NOT NULL DEFAULT true,
     supports_api_topup                  boolean     NOT NULL DEFAULT false,
@@ -623,6 +624,13 @@ CREATE TABLE finance.financial_providers (
     CONSTRAINT chk_fp_code_fmt CHECK (provider_code ~ '^[A-Z0-9_]+$'),
     CONSTRAINT chk_fp_category CHECK (provider_category IN ('Bank', 'MobileEWallet', 'PaymentGateway', 'RemittanceNetwork')),
     CONSTRAINT chk_fp_names CHECK (btrim(name_ar) <> '' AND btrim(name_en) <> ''),
+    CONSTRAINT chk_fp_logo_url CHECK (
+        logo_url IS NULL
+        OR (
+            char_length(logo_url) <= 512
+            AND (logo_url ~ '^codava:[a-z0-9-]+$' OR logo_url ~ '^https?://')
+        )
+    ),
     CONSTRAINT chk_fp_currencies CHECK (
         cardinality(supported_currencies) >= 1
         AND array_to_string(supported_currencies, ',') ~ '^[A-Z]{3}(,[A-Z]{3})*$'
@@ -951,26 +959,26 @@ CREATE INDEX ix_pr_finance_queue
 -- securely by FinanceAdmin in AdminWeb.
 -- ============================================================================
 INSERT INTO finance.financial_providers (
-    provider_id, provider_code, provider_category, country_iso2, name_ar, name_en,
+    provider_id, provider_code, provider_category, country_iso2, name_ar, name_en, logo_url,
     supported_currencies, supports_manual_receipt_topup, supports_api_topup,
     supports_manual_payout, supports_api_payout, is_api_enabled, sort_order
 ) VALUES
-    ('80000000-0000-0000-0000-000000000001', 'AL_KURAIMI_BANK', 'Bank', 'YE', 'بنك الكريمي الإسلامي / إم فلوس', 'Al-Kuraimi Islamic Microfinance Bank', ARRAY['YER','SAR','USD'], true, false, true, false, false, 1),
-    ('80000000-0000-0000-0000-000000000002', 'JAWALI_WALLET', 'MobileEWallet', 'YE', 'محفظة جوالي', 'Jawali E-Wallet', ARRAY['YER','SAR','USD'], true, false, true, false, false, 2),
-    ('80000000-0000-0000-0000-000000000003', 'ONE_CASH_WALLET', 'MobileEWallet', 'YE', 'محفظة ون كاش', 'ONE Cash E-Wallet', ARRAY['YER','SAR','USD'], true, false, true, false, false, 3),
-    ('80000000-0000-0000-0000-000000000004', 'JAIB_WALLET', 'MobileEWallet', 'YE', 'محفظة جيب', 'Jaib E-Wallet', ARRAY['YER','SAR','USD'], true, false, true, false, false, 4),
-    ('80000000-0000-0000-0000-000000000005', 'FLOOSAK_WALLET', 'MobileEWallet', 'YE', 'محفظة فلوسك (بنك اليمن والكويت)', 'Floosak E-Wallet (YKB)', ARRAY['YER','SAR','USD'], true, false, true, false, false, 5),
-    ('80000000-0000-0000-0000-000000000006', 'CAC_BANK_MM', 'Bank', 'YE', 'كاك بنك / موبايل موني', 'CAC Bank & Mobile Money', ARRAY['YER','SAR','USD'], true, false, true, false, false, 6),
-    ('80000000-0000-0000-0000-000000000007', 'TADHAMON_BANK', 'Bank', 'YE', 'بنك التضامن / محفظتي', 'Tadhamon Bank & Mahfathati', ARRAY['YER','SAR','USD'], true, false, true, false, false, 7),
-    ('80000000-0000-0000-0000-000000000008', 'CASH_PAY_WALLET', 'MobileEWallet', 'YE', 'محفظة كاش (كاش باي)', 'Cash E-Wallet (Cash Pay)', ARRAY['YER','SAR','USD'], true, false, true, false, false, 8),
-    ('80000000-0000-0000-0000-000000000009', 'PYES_AL_AMAL', 'MobileEWallet', 'YE', 'محفظة بيس (بنك الأمل)', 'PYes E-Wallet (Al-Amal Bank)', ARRAY['YER'], true, false, true, false, false, 9),
-    ('80000000-0000-0000-0000-000000000010', 'SABACASH_WALLET', 'MobileEWallet', 'YE', 'محفظة سبأكاش', 'SabaCash E-Wallet', ARRAY['YER'], true, false, true, false, false, 10),
-    ('80000000-0000-0000-0000-000000000011', 'SHAMIL_MONEY', 'Bank', 'YE', 'مصرف الشامل / شامل موني', 'Shamil Bank & Shamil Money', ARRAY['YER','SAR','USD'], true, false, true, false, false, 11),
-    ('80000000-0000-0000-0000-000000000012', 'AL_NAJM_EXPRESS', 'RemittanceNetwork', 'YE', 'شبكة النجم للحوالات', 'Al-Najm Express Network', ARRAY['YER','SAR','USD'], true, false, true, false, false, 12),
-    ('80000000-0000-0000-0000-000000000013', 'AL_IMTIYAZ_EXPRESS', 'RemittanceNetwork', 'YE', 'شبكة الامتياز للحوالات', 'Al-Imtiyaz Express Network', ARRAY['YER','SAR','USD'], true, false, true, false, false, 13),
-    ('80000000-0000-0000-0000-000000000014', 'KURAIMI_EXPRESS', 'RemittanceNetwork', 'YE', 'الكريمي إكسبرس', 'Kuraimi Express Network', ARRAY['YER','SAR','USD'], true, false, true, false, false, 14),
-    ('80000000-0000-0000-0000-000000000015', 'YEMEN_EXPRESS', 'RemittanceNetwork', 'YE', 'يمن إكسبرس', 'Yemen Express Network', ARRAY['YER','SAR','USD'], true, false, true, false, false, 15),
-    ('80000000-0000-0000-0000-000000000016', 'AL_HAZMI_EXPRESS', 'RemittanceNetwork', 'YE', 'شبكة الحزمي للصرافة', 'Al-Hazmi Express Network', ARRAY['YER','SAR','USD'], true, false, true, false, false, 16)
+    ('80000000-0000-0000-0000-000000000001', 'AL_KURAIMI_BANK', 'Bank', 'YE', 'بنك الكريمي الإسلامي / إم فلوس', 'Al-Kuraimi Islamic Microfinance Bank', 'codava:al-kuraimi-islamic-microfinance-bank', ARRAY['YER','SAR','USD'], true, false, true, false, false, 1),
+    ('80000000-0000-0000-0000-000000000002', 'JAWALI_WALLET', 'MobileEWallet', 'YE', 'محفظة جوالي', 'Jawali E-Wallet', 'codava:jawali', ARRAY['YER','SAR','USD'], true, false, true, false, false, 2),
+    ('80000000-0000-0000-0000-000000000003', 'ONE_CASH_WALLET', 'MobileEWallet', 'YE', 'محفظة ون كاش', 'ONE Cash E-Wallet', 'codava:one-cash', ARRAY['YER','SAR','USD'], true, false, true, false, false, 3),
+    ('80000000-0000-0000-0000-000000000004', 'JAIB_WALLET', 'MobileEWallet', 'YE', 'محفظة جيب', 'Jaib E-Wallet', 'codava:jaib', ARRAY['YER','SAR','USD'], true, false, true, false, false, 4),
+    ('80000000-0000-0000-0000-000000000005', 'FLOOSAK_WALLET', 'MobileEWallet', 'YE', 'محفظة فلوسك (بنك اليمن والكويت)', 'Floosak E-Wallet (YKB)', 'codava:floosak', ARRAY['YER','SAR','USD'], true, false, true, false, false, 5),
+    ('80000000-0000-0000-0000-000000000006', 'CAC_BANK_MM', 'Bank', 'YE', 'كاك بنك / موبايل موني', 'CAC Bank & Mobile Money', 'codava:cac-bank', ARRAY['YER','SAR','USD'], true, false, true, false, false, 6),
+    ('80000000-0000-0000-0000-000000000007', 'TADHAMON_BANK', 'Bank', 'YE', 'بنك التضامن / محفظتي', 'Tadhamon Bank & Mahfathati', 'codava:tadhamon-bank', ARRAY['YER','SAR','USD'], true, false, true, false, false, 7),
+    ('80000000-0000-0000-0000-000000000008', 'CASH_PAY_WALLET', 'MobileEWallet', 'YE', 'محفظة كاش (كاش باي)', 'Cash E-Wallet (Cash Pay)', 'codava:cash-wallet', ARRAY['YER','SAR','USD'], true, false, true, false, false, 8),
+    ('80000000-0000-0000-0000-000000000009', 'PYES_AL_AMAL', 'MobileEWallet', 'YE', 'محفظة بيس (بنك الأمل)', 'PYes E-Wallet (Al-Amal Bank)', 'codava:pyes', ARRAY['YER'], true, false, true, false, false, 9),
+    ('80000000-0000-0000-0000-000000000010', 'SABACASH_WALLET', 'MobileEWallet', 'YE', 'محفظة سبأكاش', 'SabaCash E-Wallet', 'codava:saba-cash', ARRAY['YER'], true, false, true, false, false, 10),
+    ('80000000-0000-0000-0000-000000000011', 'SHAMIL_MONEY', 'Bank', 'YE', 'مصرف الشامل / شامل موني', 'Shamil Bank & Shamil Money', 'codava:shamil-money', ARRAY['YER','SAR','USD'], true, false, true, false, false, 11),
+    ('80000000-0000-0000-0000-000000000012', 'AL_NAJM_EXPRESS', 'RemittanceNetwork', 'YE', 'شبكة النجم للحوالات', 'Al-Najm Express Network', 'codava:annajm-transfer', ARRAY['YER','SAR','USD'], true, false, true, false, false, 12),
+    ('80000000-0000-0000-0000-000000000013', 'AL_IMTIYAZ_EXPRESS', 'RemittanceNetwork', 'YE', 'شبكة الامتياز للحوالات', 'Al-Imtiyaz Express Network', 'codava:al-emtiaz-transfer', ARRAY['YER','SAR','USD'], true, false, true, false, false, 13),
+    ('80000000-0000-0000-0000-000000000014', 'KURAIMI_EXPRESS', 'RemittanceNetwork', 'YE', 'الكريمي إكسبرس', 'Kuraimi Express Network', 'codava:kuraimi-express', ARRAY['YER','SAR','USD'], true, false, true, false, false, 14),
+    ('80000000-0000-0000-0000-000000000015', 'YEMEN_EXPRESS', 'RemittanceNetwork', 'YE', 'يمن إكسبرس', 'Yemen Express Network', 'codava:yemen-express', ARRAY['YER','SAR','USD'], true, false, true, false, false, 15),
+    ('80000000-0000-0000-0000-000000000016', 'AL_HAZMI_EXPRESS', 'RemittanceNetwork', 'YE', 'شبكة الحزمي للصرافة', 'Al-Hazmi Express Network', 'codava:hazmi-transfer', ARRAY['YER','SAR','USD'], true, false, true, false, false, 16)
 ON CONFLICT (provider_code) DO NOTHING;
 
 COMMIT;

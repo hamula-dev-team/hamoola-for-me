@@ -148,6 +148,14 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         implemented: true,
       },
       {
+        id: 'user-financial-accounts',
+        path: '/finance/user-accounts',
+        labelKey: 'nav.items.userFinancialAccounts',
+        icon: 'building',
+        roles: ['SuperAdmin', 'FinanceAdmin'],
+        implemented: true,
+      },
+      {
         id: 'topups-payouts',
         path: '/finance/topups-payouts',
         labelKey: 'nav.items.topupsPayouts',

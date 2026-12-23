@@ -37,6 +37,7 @@ export interface MarketplaceSearchFilters {
 
 export interface MarketplaceLoadSummaryDto {
   publishingCycleId: string;
+  cycleVersion?: number;
   loadId: string;
   publicLoadNumber: string;
   pricingMode: MarketplacePricingMode | string;
@@ -120,6 +121,7 @@ export interface BidRevisionDto {
 export interface BidDto {
   bidId: string;
   publishingCycleId: string;
+  cycleVersion?: number;
   loadId: string;
   bidderAccountId: string;
   bidderType: string;
@@ -144,4 +146,80 @@ export interface BidDto {
   createdAtUtc: string;
   updatedAtUtc: string;
   revisions: BidRevisionDto[];
+}
+
+export interface InstantBookRequest {
+  expectedCycleVersion: number;
+  vehicleId?: string | null;
+  idempotencyKey?: string | null;
+}
+
+export interface LoadAwardDto {
+  awardId: string;
+  loadId: string;
+  publishingCycleId: string;
+  awardSource: 'BidAcceptance' | 'InstantBook' | string;
+  winningBidId: string | null;
+  ownerAccountId: string;
+  winningProviderAccountId: string;
+  winningProviderType: string;
+  winningVehicleId: string | null;
+  awardStatus: string;
+  agreedFreightAmount: number;
+  loadCurrency: string;
+  ownerFeeAmount: number;
+  totalOwnerEscrowAmount: number;
+  estimatedProviderCommissionAmount: number;
+  estimatedNetPayoutAmount: number;
+  escrowOperationId: string;
+  escrowFundedAtUtc: string;
+  awardedAtUtc: string;
+  expiredOrCancelledAtUtc: string | null;
+  cancellationReason: string | null;
+  reversalRequestId: string | null;
+  completedAtUtc: string | null;
+  awardVersion: number;
+}
+
+export interface SubmitReversalRequest {
+  reasonCode: string;
+  reasonDetails: string;
+}
+
+export interface LoadReversalRequestDto {
+  reversalRequestId: string;
+  awardId: string;
+  loadId: string;
+  requestedByAccountId: string;
+  requestedByRole: string;
+  counterpartyAccountId: string;
+  reasonCode: string;
+  reasonDetails: string;
+  requestStatus: string;
+  responseDeadlineUtc: string;
+  requestVersion: number;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface OpenDisputeRequest {
+  awardId: string;
+  disputeCategory: string;
+  claimSummary: string;
+  evidenceSnapshotJson?: string | null;
+}
+
+export interface LoadDisputeDto {
+  disputeId: string;
+  disputeCode: string;
+  loadId: string;
+  awardId: string;
+  escrowOperationId: string;
+  disputeCategory: string;
+  disputeStatus: string;
+  claimSummary: string;
+  resolutionCurrency: string;
+  concurrencyVersion: number;
+  createdAtUtc: string;
+  updatedAtUtc: string;
 }

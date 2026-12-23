@@ -51,6 +51,14 @@ const MyBidsPage = lazy(async () => {
   const m = await import('../features/marketplace/index.ts');
   return { default: m.MyBidsPage };
 });
+const PartnerWalletPage = lazy(async () => {
+  const m = await import('../features/wallet/index.ts');
+  return { default: m.PartnerWalletPage };
+});
+const PartnerFinancialAccountsPage = lazy(async () => {
+  const m = await import('../features/financial-accounts/index.ts');
+  return { default: m.PartnerFinancialAccountsPage };
+});
 
 function RouteFallback() {
   return (
@@ -242,10 +250,15 @@ export function AppRouter() {
             path="/wallet"
             element={
               <RequireAuth>
-                <PlannedFeaturePage
-                  titleKey="nav.items.wallet"
-                  icon="wallet"
-                />
+                <PartnerWalletPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/financial-accounts"
+            element={
+              <RequireAuth>
+                <PartnerFinancialAccountsPage />
               </RequireAuth>
             }
           />

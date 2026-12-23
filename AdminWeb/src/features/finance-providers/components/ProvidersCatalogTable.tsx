@@ -696,19 +696,46 @@ export function ProvidersCatalogTable({
                   </td>
 
                   <td className="px-4 py-3.5">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-line-subtle bg-surface-subtle px-2 py-1 font-mono text-[11.5px] font-semibold text-ink-body">
-                      <AppIcon name="lock" size="xs" />
-                      <span>
-                        {acc.linkedLedgerAccountCode ||
-                          `#${acc.linkedLedgerAccountId.slice(0, 8)}`}
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-line-subtle bg-surface-subtle px-2 py-1 font-mono text-[11.5px] font-semibold text-ink-body">
+                        <AppIcon name="lock" size="xs" />
+                        <span>
+                          {acc.linkedLedgerAccountCode ||
+                            `#${acc.linkedLedgerAccountId.slice(0, 8)}`}
+                        </span>
                       </span>
-                    </span>
+                      <p dir="ltr" className="font-mono text-[12px] font-bold text-primary-text tabular-nums">
+                        {(acc.ledgerBalance ?? 0).toLocaleString()} {acc.currencyCode}
+                      </p>
+                    </div>
                   </td>
 
                   <td className="px-4 py-3.5 font-mono text-[13px] font-semibold text-ink tabular-nums">
-                    {acc.dailyCollectionLimit !== null
-                      ? `${acc.dailyCollectionLimit.toLocaleString()} ${acc.currencyCode}`
-                      : t('providers:badges.unlimited')}
+                    {acc.dailyCollectionLimit !== null ? (
+                      <div className="space-y-1">
+                        <p dir="ltr">
+                          {(acc.todayCollectionTotal ?? 0).toLocaleString()} /{' '}
+                          {acc.dailyCollectionLimit.toLocaleString()} {acc.currencyCode}
+                        </p>
+                        <div className="h-1.5 w-28 overflow-hidden rounded-full bg-surface-subtle">
+                          <div
+                            className="h-full rounded-full bg-primary transition-all"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.round(
+                                  ((acc.todayCollectionTotal ?? 0) /
+                                    Math.max(1, acc.dailyCollectionLimit)) *
+                                    100,
+                                ),
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      t('providers:badges.unlimited')
+                    )}
                   </td>
 
                   <td className="px-4 py-3.5">

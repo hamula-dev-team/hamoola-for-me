@@ -3,12 +3,16 @@ import { initReactI18next } from 'react-i18next';
 
 import arAuth from './locales/ar/auth.json';
 import arCommon from './locales/ar/common.json';
+import arFinancialAccounts from './locales/ar/financialAccounts.json';
 import arLoads from './locales/ar/loads.json';
 import arVerification from './locales/ar/verification.json';
+import arWallet from './locales/ar/wallet.json';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
+import enFinancialAccounts from './locales/en/financialAccounts.json';
 import enLoads from './locales/en/loads.json';
 import enVerification from './locales/en/verification.json';
+import enWallet from './locales/en/wallet.json';
 
 export type SupportedLocale = 'ar' | 'en';
 export const SHIPPER_LANG_STORAGE_KEY = 'hamoola.shipperweb.lang';
@@ -54,18 +58,22 @@ void i18n.use(initReactI18next).init({
       auth: arAuth,
       verification: arVerification,
       loads: arLoads,
+      wallet: arWallet,
+      financialAccounts: arFinancialAccounts,
     },
     en: {
       common: enCommon,
       auth: enAuth,
       verification: enVerification,
       loads: enLoads,
+      wallet: enWallet,
+      financialAccounts: enFinancialAccounts,
     },
   },
   lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'auth',
-  ns: ['common', 'auth', 'verification', 'loads'],
+  ns: ['common', 'auth', 'verification', 'loads', 'wallet', 'financialAccounts'],
   interpolation: {
     escapeValue: false,
   },

@@ -3,15 +3,22 @@ import {
   requestShipperApi,
 } from '../../../shared/api/httpClient.ts';
 import type {
+  AcceptBidRequest,
   AttachmentDeletionResultDto,
   CloseLoadBiddingRequest,
   LoadAttachmentDto,
+  LoadAwardDto,
   LoadDetailDto,
+  LoadDisputeDto,
+  LoadReversalRequestDto,
+  OpenDisputeRequest,
   OwnerCycleStatusResult,
   OwnerMarketplaceOverviewDto,
   PagedLoadsDto,
   PublishLoadRequest,
   PublishLoadResponseDto,
+  RespondReversalRequest,
+  SubmitReversalRequest,
   UpsertLoadDraftRequest,
 } from '../types/loads.types.ts';
 
@@ -211,6 +218,99 @@ export const shipperLoadsApi = {
     return requestShipperApi<AttachmentDeletionResultDto>(
       `/api/v1/transport-requests/loads/${loadId}/attachments/${attachmentId}`,
       { method: 'DELETE' },
+      actor,
+    );
+  },
+
+  acceptBid(
+    publishingCycleId: string,
+    bidId: string,
+    payload: AcceptBidRequest,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<LoadAwardDto> {
+    return requestShipperApi<LoadAwardDto>(
+      `/api/v1/marketplace/cycles/${encodeURIComponent(publishingCycleId)}/bids/${encodeURIComponent(bidId)}/accept`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
+      actor,
+    );
+  },
+
+  getActiveAward(
+    loadId: string,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<LoadAwardDto> {
+    return requestShipperApi<LoadAwardDto>(
+      `/api/v1/marketplace/loads/${encodeURIComponent(loadId)}/award`,
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  submitReversal(
+    awardId: string,
+    payload: SubmitReversalRequest,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<LoadReversalRequestDto> {
+    return requestShipperApi<LoadReversalRequestDto>(
+      `/api/v1/marketplace/awards/${encodeURIComponent(awardId)}/reversals`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
+      actor,
+    );
+  },
+
+  respondToReversal(
+    reversalRequestId: string,
+    payload: RespondReversalRequest,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<LoadReversalRequestDto> {
+    return requestShipperApi<LoadReversalRequestDto>(
+      `/api/v1/marketplace/reversals/${encodeURIComponent(reversalRequestId)}/respond`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
+      actor,
+    );
+  },
+
+  listReversals(
+    actor: RequestActorContext,
+    status?: string,
+    signal?: AbortSignal,
+  ): Promise<LoadReversalRequestDto[]> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return requestShipperApi<LoadReversalRequestDto[]>(
+      `/api/v1/marketplace/reversals${qs}`,
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  openDispute(
+    payload: OpenDisputeRequest,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<LoadDisputeDto> {
+    return requestShipperApi<LoadDisputeDto>(
+      '/api/v1/marketplace/disputes',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
       actor,
     );
   },

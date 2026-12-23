@@ -1,0 +1,79 @@
+{
+  "title": "Wallet & Balances",
+  "subtitle": "Monitor available and held balances, top up your wallet for deposits or fees, and withdraw earnings to verified accounts.",
+  "actions": {
+    "refresh": "Refresh",
+    "manageAccounts": "Manage Financial Accounts",
+    "newTopUp": "Top Up Wallet",
+    "requestPayout": "Request Payout",
+    "submitTopUp": "Submit Top-Up Request",
+    "submitPayout": "Submit Payout Request",
+    "submitting": "Submitting...",
+    "cancel": "Cancel"
+  },
+  "balances": {
+    "available": "Available Balance",
+    "held": "Held (Payouts / Deposits)"
+  },
+  "tabs": {
+    "payouts": "Payout Requests",
+    "topups": "Top-Up Requests",
+    "ledger": "Ledger Statement"
+  },
+  "topupForm": {
+    "title": "Submit Wallet Top-Up Request (Manual Transfer)",
+    "chooseAccount": "Select the official Hamoula receiving account",
+    "chooseSenderAccount": "Your saved sender account (Optional — faster matching)",
+    "noSenderSelected": "Do not link a saved account",
+    "noReceivingAccounts": "No active platform receiving accounts are currently configured.",
+    "amount": "Transferred Amount",
+    "externalRef": "Transfer / Bank Reference Number",
+    "senderHint": "Sender Name or Last 4 Digits (Optional)",
+    "notes": "Additional Notes (Optional)"
+  },
+  "payoutForm": {
+    "title": "Request Earnings Payout",
+    "chooseAccount": "Select your verified beneficiary account",
+    "noVerifiedAccounts": "No verified payout accounts yet. Add an account in Financial Accounts and wait for verification.",
+    "amount": "Requested Payout Amount"
+  },
+  "statuses": {
+    "Active": "Active",
+    "Frozen": "Frozen",
+    "Closed": "Closed",
+    "PendingPayment": "Pending Payment",
+    "PendingFinanceReview": "Pending Finance Review",
+    "ApprovedCredited": "Approved & Credited",
+    "ApprovedProcessing": "Approved & Processing",
+    "Disbursed": "Disbursed",
+    "Rejected": "Rejected",
+    "Failed": "Failed"
+  },
+  "validation": {
+    "selectPlatformAccount": "Please choose a Hamoula receiving account first.",
+    "selectAccount": "Please choose a verified beneficiary account first.",
+    "amountPositive": "Please enter a valid amount greater than zero.",
+    "referenceRequired": "Please enter the transfer reference number."
+  },
+  "toasts": {
+    "topupSubmitted": "Your wallet top-up request was submitted for Finance review.",
+    "payoutSubmitted": "Payout request submitted and amount reserved until disbursement."
+  },
+  "errors": {
+    "loadFailed": "Failed to load wallet data.",
+    "ledgerFailed": "Failed to load ledger statement.",
+    "topupFailed": "Failed to submit top-up request.",
+    "payoutFailed": "Failed to submit payout request."
+  },
+  "empty": {
+    "noWalletsTitle": "No Active Wallets Yet",
+    "noWalletsDesc": "Your wallet is created automatically upon your first top-up or trip settlement.",
+    "noPayoutsTitle": "No Payout Requests Yet",
+    "noPayoutsDesc": "Withdraw available balance to any verified bank account or e-wallet.",
+    "noTopUpsTitle": "No Top-Up Requests Yet",
+    "noTopUpsDesc": "Use Top Up Wallet to fund your wallet for guarantees, fees, or settlements.",
+    "noLedgerTitle": "No Ledger Entries for This Currency",
+    "noLedgerDesc": "Trip settlements, deposits, and payouts will appear here."
+  },
+  "loadingLedger": "Loading ledger statement..."
+}

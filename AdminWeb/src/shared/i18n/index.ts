@@ -14,6 +14,7 @@ import arPolicies from './locales/ar/policies.json';
 import arProviders from './locales/ar/providers.json';
 import arSettings from './locales/ar/settings.json';
 import arTopupsPayouts from './locales/ar/topupsPayouts.json';
+import arUserAccounts from './locales/ar/userAccounts.json';
 import arVehicles from './locales/ar/vehicles.json';
 import enAdmin from './locales/en/admin.json';
 import enAuth from './locales/en/auth.json';
@@ -28,6 +29,7 @@ import enPolicies from './locales/en/policies.json';
 import enProviders from './locales/en/providers.json';
 import enSettings from './locales/en/settings.json';
 import enTopupsPayouts from './locales/en/topupsPayouts.json';
+import enUserAccounts from './locales/en/userAccounts.json';
 import enVehicles from './locales/en/vehicles.json';
 
 export type SupportedLocale = 'ar' | 'en';
@@ -73,6 +75,7 @@ void i18n.use(initReactI18next).init({
       providers: arProviders,
       settings: arSettings,
       topupsPayouts: arTopupsPayouts,
+      userAccounts: arUserAccounts,
       vehicles: arVehicles,
     },
     en: {
@@ -89,6 +92,7 @@ void i18n.use(initReactI18next).init({
       providers: enProviders,
       settings: enSettings,
       topupsPayouts: enTopupsPayouts,
+      userAccounts: enUserAccounts,
       vehicles: enVehicles,
     },
   },
@@ -109,6 +113,7 @@ void i18n.use(initReactI18next).init({
     'providers',
     'settings',
     'topupsPayouts',
+    'userAccounts',
     'vehicles',
   ],
   interpolation: {

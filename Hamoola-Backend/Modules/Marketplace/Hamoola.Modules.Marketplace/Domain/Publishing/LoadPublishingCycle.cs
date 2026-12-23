@@ -244,6 +244,29 @@ public sealed class LoadPublishingCycle
         return true;
     }
 
+    public Result MarkAwarded(
+        int expectedCycleVersion,
+        DateTimeOffset nowUtc)
+    {
+        if (CycleVersion != expectedCycleVersion)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (CycleStatus is not ("Published" or "BiddingClosed"))
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Cycles.NotEligibleForAward", ErrorKind.Conflict));
+        }
+
+        CycleStatus = "Awarded";
+        ClosedAtUtc ??= nowUtc;
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
     public bool TryTransitionPhaseToOpenMarketIfDue(DateTimeOffset nowUtc)
     {
         if (CycleStatus != "Published"

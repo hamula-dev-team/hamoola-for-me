@@ -1,37 +1,41 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { formatShortPersonName } from '../utils/personName.ts';
 import { useAdminStore } from '../admin/adminStore.ts';
-import { resolveQueueVisualPolicy } from '../admin/queueVisualPolicy.ts';
-import type { PermissionCode } from '../admin/types.ts';
+import { useAdminSession } from '../auth/adminSessionContext.ts';
 import { filterNavGroupsForRole } from '../config/navigationMap.ts';
+import { useEscapeLayer } from '../keyboard/useEscapeLayer.ts';
 import { usePortalShortcuts } from '../keyboard/usePortalShortcuts.ts';
-import { AppIcon } from './icons/AppIcon.tsx';
-import type { AppIconName } from './icons/iconNames.ts';
+import { formatShortPersonName } from '../utils/personName.ts';
 import { LanguageSwitcherPill } from './LanguageSwitcherPill.tsx';
-import { ThemeToggleIconButton } from './ThemeToggleIconButton.tsx';
+import { ThemeSwitcherPill } from './ThemeSwitcherPill.tsx';
+import { AppIcon } from './icons/AppIcon.tsx';
+import { AdminSidebar } from './layout/AdminSidebar.tsx';
 import { KeyboardShortcutsModal } from './layout/KeyboardShortcutsModal.tsx';
 import { QuickJumpModal } from './layout/QuickJumpModal.tsx';
 
-interface NavItemConfig {
-  to: string;
-  labelKey: string;
-  icon: AppIconName;
-  anyPermission?: PermissionCode[];
-  requireSuperAdmin?: boolean;
+const PIN_STORAGE_KEY = 'hamoola.adminweb.sidebarPinned';
+const SIDEBAR_WIDTH_EXPANDED = 260;
+const SIDEBAR_WIDTH_MINI = 72;
+const SIDEBAR_TRANSITION = 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)';
+
+function readInitialPinned(): boolean {
+  try {
+    return window.localStorage.getItem(PIN_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
 }
 
-interface NavGroupConfig {
-  id: string;
-  titleKey?: string;
-  items: NavItemConfig[];
-}
-
+/**
+ * Unified AdminShellLayout delegating navigation to the shared collapsible/pinnable AdminSidebar
+ * with live inline filtering, mouseenter/mouseleave auto-expand, Ctrl+K quick jump, and queue notices.
+ */
 export function AdminShellLayout({ children }: { children: React.ReactNode }) {
   const { t, i18n } = useTranslation(['admin', 'common']);
   const navigate = useNavigate();
   const location = useLocation();
+  const { role, setRole } = useAdminSession();
   const {
     currentStaff,
     hasPermission,
@@ -41,35 +45,51 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
     signOut,
   } = useAdminStore();
 
+  const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
+  const [isHovered, setIsHovered] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isAckingNotice, setIsAckingNotice] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
+
   const isAr = !i18n.language.startsWith('en');
   const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
-  const isFinanceRole =
-    isSuperAdmin ||
-    currentStaff.roles.includes('FINANCE_AUDITOR') ||
-    currentStaff.departmentCode === 'FINANCE';
-  const portalRole = isSuperAdmin
-    ? 'SuperAdmin'
-    : isFinanceRole
-      ? 'FinanceAdmin'
-      : 'Admin';
+  const isExpanded = isPinned || isHovered;
+
+  const visibleGroups = useMemo(
+    () =>
+      filterNavGroupsForRole(role, {
+        isSuperAdmin,
+        hasPermission,
+      }),
+    [role, isSuperAdmin, hasPermission],
+  );
 
   const quickItems = useMemo(() => {
-    const groups = filterNavGroupsForRole(portalRole, {
-      isSuperAdmin,
-      hasPermission,
-    });
-    const all = groups.flatMap((g) => g.items);
+    const all = visibleGroups.flatMap((group) =>
+      group.items.flatMap((item) =>
+        item.children && item.children.length > 0
+          ? item.children.map((sub) => ({
+              ...item,
+              id: sub.id,
+              path: sub.path,
+              labelKey: sub.labelKey,
+            }))
+          : [item],
+      ),
+    );
     const q = quickQuery.trim().toLowerCase();
     if (!q) return all;
     return all.filter((item) =>
       t(`common:${item.labelKey}`).toLowerCase().includes(q),
     );
-  }, [portalRole, isSuperAdmin, hasPermission, quickQuery, t]);
+  }, [visibleGroups, quickQuery, t]);
+
+  useEscapeLayer({
+    active: mobileNavOpen,
+    onDismiss: () => setMobileNavOpen(false),
+  });
 
   usePortalShortcuts({
     onToggleQuickJump: () => {
@@ -82,388 +102,114 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
       setShortcutsHelpOpen(true);
     },
   });
-  const canViewVerification = hasPermission('verification.view');
+
+  const handleTogglePin = () => {
+    setIsPinned((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(PIN_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+      if (next) {
+        setIsHovered(false);
+      }
+      return next;
+    });
+  };
+
+  const openQuickJump = () => {
+    setQuickQuery('');
+    setQuickJumpOpen(true);
+  };
+
+  const handleSignOut = () => {
+    void signOut();
+    navigate('/login', { replace: true });
+  };
+
   const activeNotice = pendingNotices[0] ?? null;
-  const visualPolicy = resolveQueueVisualPolicy(queueSummary?.visualPolicy);
-  const availablePulseCount = queueSummary?.availableCount ?? 0;
-  const myActivePulseCount = queueSummary?.myActiveCount ?? 0;
-  const teamInReviewPulseCount = queueSummary?.teamActiveCount ?? 0;
   const displayShortName = formatShortPersonName(
     isAr ? currentStaff.fullNameAr : currentStaff.fullNameEn,
   );
 
-  const navGroups: NavGroupConfig[] = [
-    {
-      id: 'overview',
-      items: [
-        {
-          to: '/dashboard',
-          labelKey: 'admin:nav.dashboard',
-          icon: 'dashboard',
-        },
-      ],
-    },
-    {
-      id: 'verificationCenter',
-      titleKey: 'admin:nav.groups.verificationCenter',
-      items: [
-        {
-          to: '/verification-queue',
-          labelKey: 'admin:nav.verificationQueue',
-          icon: 'clipboardCheck',
-          anyPermission: ['verification.view'],
-        },
-      ],
-    },
-    {
-      id: 'platformUsers',
-      titleKey: 'admin:nav.groups.platformUsers',
-      items: [
-        {
-          to: '/identity/users',
-          labelKey: 'admin:nav.identityUsers',
-          icon: 'userCheck',
-          anyPermission: ['identity.users.view'],
-        },
-        {
-          to: '/identity/deletion-requests',
-          labelKey: 'admin:nav.deletionRequests',
-          icon: 'shieldWarning',
-          anyPermission: ['identity.deletion.manage'],
-        },
-        {
-          to: '/users',
-          labelKey: 'admin:nav.usersDirectory',
-          icon: 'users',
-          anyPermission: ['profiles.manage', 'profiles.view'],
-        },
-      ],
-    },
-    {
-      id: 'internalTeam',
-      titleKey: 'admin:nav.groups.internalTeam',
-      items: [
-        {
-          to: '/staff',
-          labelKey: 'admin:nav.staffOnly',
-          icon: 'users',
-          anyPermission: ['staff.view'],
-        },
-        {
-          to: '/departments',
-          labelKey: 'admin:nav.departments',
-          icon: 'building',
-          anyPermission: ['rbac.view', 'rbac.manage'],
-          requireSuperAdmin: true,
-        },
-        {
-          to: '/permissions',
-          labelKey: 'admin:nav.permissions',
-          icon: 'key',
-          anyPermission: ['rbac.view', 'rbac.manage'],
-          requireSuperAdmin: true,
-        },
-        {
-          to: '/audit-logs',
-          labelKey: 'admin:nav.auditLogs',
-          icon: 'fileSearch',
-          anyPermission: ['audit.view'],
-        },
-        {
-          to: '/identity/catalogs',
-          labelKey: 'admin:nav.identityCatalogs',
-          icon: 'fileText',
-          anyPermission: [
-            'identity.portals.manage',
-            'identity.catalogs.manage',
-            'identity.terms.manage',
-          ],
-        },
-        {
-          to: '/system-settings',
-          labelKey: 'admin:nav.systemSettings',
-          icon: 'settings',
-          anyPermission: ['settings.view'],
-        },
-        {
-          to: '/governance/policies',
-          labelKey: 'admin:nav.governancePolicies',
-          icon: 'shieldCheck',
-          requireSuperAdmin: true,
-        },
-        {
-          to: '/governance/settings',
-          labelKey: 'admin:nav.opsGovernanceSettings',
-          icon: 'sliders',
-          requireSuperAdmin: true,
-        },
-      ],
-    },
-    {
-      id: 'catalogsAndOps',
-      titleKey: 'admin:nav.groups.catalogsAndOps',
-      items: [
-        {
-          to: '/catalogs/geography',
-          labelKey: 'admin:nav.geography',
-          icon: 'mapPin',
-        },
-        {
-          to: '/catalogs/cargo-specs',
-          labelKey: 'admin:nav.cargoSpecs',
-          icon: 'packageBox',
-        },
-        {
-          to: '/catalogs/vehicles-handling',
-          labelKey: 'admin:nav.vehiclesHandling',
-          icon: 'truck',
-        },
-        {
-          to: '/operations/loads-marketplace',
-          labelKey: 'admin:nav.loadsMarketplace',
-          icon: 'layers',
-        },
-        {
-          to: '/governance/geography-tools',
-          labelKey: 'admin:nav.geographyTools',
-          icon: 'globe',
-          requireSuperAdmin: true,
-        },
-      ],
-    },
-    ...(isFinanceRole
-      ? [
-          {
-            id: 'financeAndEscrow',
-            titleKey: 'admin:nav.groups.financeAndEscrow',
-            items: [
-              {
-                to: '/finance/currencies',
-                labelKey: 'admin:nav.currencies',
-                icon: 'coins' as AppIconName,
-              },
-              {
-                to: '/finance/providers',
-                labelKey: 'admin:nav.financeProviders',
-                icon: 'wallet' as AppIconName,
-              },
-              {
-                to: '/finance/topups-payouts',
-                labelKey: 'admin:nav.topupsPayouts',
-                icon: 'refresh' as AppIconName,
-              },
-              {
-                to: '/finance/ledger-sagas',
-                labelKey: 'admin:nav.ledgerSagas',
-                icon: 'shieldCheck' as AppIconName,
-              },
-            ],
-          },
-        ]
-      : []),
-  ];
-
-  const visibleNavGroups = navGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) =>
-          (!item.requireSuperAdmin || isSuperAdmin) &&
-          (!item.anyPermission || isSuperAdmin || item.anyPermission.some((p) => hasPermission(p))),
-      ),
-    }))
-    .filter((group) => group.items.length > 0);
-
-  const sidebarContent = (
-    <div className="flex h-full flex-col px-3 py-3">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#CBD5E1]/70 pb-2.5 dark:border-[#334155]">
-        <div className="flex min-w-0 items-center gap-2 px-1">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#0054A6] text-[#FFFFFF]">
-            <AppIcon name="shield" size="sm" />
-          </span>
-          <span className="truncate text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
-            {t('common:brand.name', { defaultValue: 'Hamoola' })}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          aria-label={t('admin:nav.closeMenu')}
-          onClick={() => setMobileNavOpen(false)}
-          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#64748B] transition-colors hover:bg-[#CBD5E1]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6] dark:text-[#94A3B8] dark:hover:bg-[#334155] lg:hidden"
-        >
-          <AppIcon name="x" size="sm" />
-        </button>
-      </div>
-
-      <nav
-        aria-label={t('common:brand.subtitle')}
-        className="mt-2.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {visibleNavGroups.map((group, idx) => (
-          <div
-            key={group.id}
-            className={idx > 0 ? 'border-t border-[#CBD5E1]/60 pt-2 dark:border-[#334155]' : undefined}
-          >
-            {group.titleKey && (
-              <div className="mb-1 px-2.5 text-[10.5px] font-bold tracking-wide text-[#94A3B8] dark:text-[#64748B]">
-                {t(group.titleKey)}
-              </div>
-            )}
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const isVerificationNav =
-                  item.to === '/verification-queue' && canViewVerification;
-                const indicatorsOn = isVerificationNav && visualPolicy.indicatorsEnabled;
-                const showAvailablePulse =
-                  indicatorsOn && visualPolicy.availableEnabled && availablePulseCount > 0;
-                const showMyActivePulse =
-                  indicatorsOn &&
-                  visualPolicy.inReviewEnabled &&
-                  !isSuperAdmin &&
-                  myActivePulseCount > 0;
-                const showTeamInReviewPulse =
-                  indicatorsOn &&
-                  visualPolicy.inReviewEnabled &&
-                  isSuperAdmin &&
-                  teamInReviewPulseCount > 0;
-
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={({ isActive }) =>
-                      [
-                        'flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#004697]',
-                        isActive
-                          ? 'bg-[#CBD5E1]/90 font-semibold text-[#004697] dark:bg-[#475569] dark:text-[#B3CDEC]'
-                          : 'font-medium text-[#14213D] hover:bg-[#CBD5E1]/40 dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
-                      ].join(' ')
-                    }
-                  >
-                    <AppIcon name={item.icon} size="sm" />
-                    <span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>
-                    {(showMyActivePulse ||
-                      showTeamInReviewPulse ||
-                      showAvailablePulse) && (
-                      <span className="flex shrink-0 items-center gap-1.5">
-                        {showMyActivePulse && (
-                          <span
-                            aria-label={t('admin:queue.pulse.myActiveReview', {
-                              count: myActivePulseCount,
-                            })}
-                            title={t('admin:queue.pulse.myActiveReview', {
-                              count: myActivePulseCount,
-                            })}
-                            className="relative flex h-2.5 w-2.5 items-center justify-center"
-                          >
-                            <span
-                              className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
-                              style={{ backgroundColor: visualPolicy.inReviewColor }}
-                            />
-                            <span
-                              className="relative inline-flex h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: visualPolicy.inReviewColor }}
-                            />
-                          </span>
-                        )}
-                        {showTeamInReviewPulse && (
-                          <span
-                            aria-label={t('admin:queue.pulse.inReviewRequests', {
-                              count: teamInReviewPulseCount,
-                            })}
-                            title={t('admin:queue.pulse.inReviewRequests', {
-                              count: teamInReviewPulseCount,
-                            })}
-                            className="relative flex h-2.5 w-2.5 items-center justify-center"
-                          >
-                            <span
-                              className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
-                              style={{ backgroundColor: visualPolicy.inReviewColor }}
-                            />
-                            <span
-                              className="relative inline-flex h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: visualPolicy.inReviewColor }}
-                            />
-                          </span>
-                        )}
-                        {showAvailablePulse && (
-                          <span
-                            aria-label={t('admin:queue.pulse.availableRequests', {
-                              count: availablePulseCount,
-                            })}
-                            title={t('admin:queue.pulse.availableRequests', {
-                              count: availablePulseCount,
-                            })}
-                            className="relative flex h-2.5 w-2.5 items-center justify-center"
-                          >
-                            <span
-                              className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
-                              style={{ backgroundColor: visualPolicy.availableColor }}
-                            />
-                            <span
-                              className="relative inline-flex h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: visualPolicy.availableColor }}
-                            />
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      <div className="mt-3 shrink-0 border-t border-[#CBD5E1]/70 pt-3 dark:border-[#334155]">
-        <button
-          type="button"
-          onClick={() => {
-            signOut();
-            navigate('/login', { replace: true });
-          }}
-          className="flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] font-semibold text-[#DC2626] transition-colors hover:bg-[#FEE2E2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DC2626] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
-        >
-          <AppIcon name="logOut" size="sm" />
-          <span>{t('admin:nav.signOut')}</span>
-        </button>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="min-h-screen bg-[#F6F8FB] text-[#14213D] dark:bg-[#0F172A] dark:text-[#F1F5F9] lg:h-screen lg:overflow-hidden">
-      <div className="flex min-h-screen w-full lg:h-full">
-        {/* Desktop Sidebar (#EAEEF4 light, #1E293B dark) - pinned to viewport edge */}
-        <aside className="hidden w-[228px] shrink-0 border-e border-[#CBD5E1]/70 bg-[#EAEEF4] dark:border-[#334155] dark:bg-[#1E293B] lg:block lg:h-full">
-          {sidebarContent}
-        </aside>
+    <div className="min-h-screen w-full bg-canvas text-ink">
+      {/* Unified Desktop Collapsible Mini-Sidebar / Hover-Overlay / Pinned-Push rail */}
+      <aside
+        data-testid="desktop-sidebar"
+        data-expanded={isExpanded ? 'true' : 'false'}
+        data-pinned={isPinned ? 'true' : 'false'}
+        onMouseEnter={!isPinned ? () => setIsHovered(true) : undefined}
+        onMouseLeave={!isPinned ? () => setIsHovered(false) : undefined}
+        style={{
+          width: isExpanded ? SIDEBAR_WIDTH_EXPANDED : SIDEBAR_WIDTH_MINI,
+          transition: SIDEBAR_TRANSITION,
+        }}
+        className={`fixed inset-y-0 start-0 hidden overflow-hidden border-e border-line-subtle bg-surface lg:block ${
+          !isPinned && isHovered
+            ? 'z-50 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.28)]'
+            : 'z-30'
+        }`}
+      >
+        <AdminSidebar
+          isExpanded={isExpanded}
+          isPinned={isPinned}
+          showPinToggle
+          visibleGroups={visibleGroups}
+          role={role}
+          currentPathname={location.pathname}
+          onTogglePin={handleTogglePin}
+          onOpenQuickJump={openQuickJump}
+          onChangeRole={setRole}
+          onRequestExpandFooter={() => setIsHovered(true)}
+          onSignOut={handleSignOut}
+          onItemSelect={() => setMobileNavOpen(false)}
+        />
+      </aside>
 
-        {/* Mobile Drawer */}
-        {mobileNavOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div
-              className="fixed inset-0 bg-black/50"
-              onClick={() => setMobileNavOpen(false)}
+      {/* Mobile slide-over navigation drawer */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-40 flex bg-scrim backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        >
+          <aside
+            className="h-full w-[260px] max-w-[85vw] border-e border-line-subtle"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <AdminSidebar
+              isExpanded
+              isPinned={false}
+              showPinToggle={false}
+              visibleGroups={visibleGroups}
+              role={role}
+              currentPathname={location.pathname}
+              onCloseMobile={() => setMobileNavOpen(false)}
+              onOpenQuickJump={openQuickJump}
+              onChangeRole={setRole}
+              onSignOut={handleSignOut}
+              onItemSelect={() => setMobileNavOpen(false)}
             />
-            <aside className="relative z-10 h-full w-[240px] shrink-0 bg-[#EAEEF4] dark:bg-[#1E293B]">
-              {sidebarContent}
-            </aside>
-          </div>
-        )}
+          </aside>
+        </div>
+      )}
 
-        {/* Main Content Area (independent vertical scroll so sidebar never shifts) */}
-        <div className="flex min-w-0 flex-1 flex-col lg:h-full lg:overflow-hidden">
-          <header className="sticky top-0 z-30 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#D8E0EA] bg-[#FFFFFF] px-4 py-2 dark:border-[#334155] dark:bg-[#1E293B] sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3">
+      {/* Main Content Area offset strictly by Pinned vs Mini rail (zero layout shift on hover) */}
+      <div
+        data-testid="admin-main-workspace"
+        className={`flex min-h-screen min-w-0 flex-col lg:[transition:padding-inline-start_0.25s_cubic-bezier(0.4,0,0.2,1)] ${
+          isPinned ? 'lg:ps-[260px]' : 'lg:ps-[72px]'
+        }`}
+      >
+        <header className="sticky top-0 z-20 border-b border-line-subtle bg-surface/95 px-4 py-3 backdrop-blur-xs sm:px-6">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 aria-label={t('admin:nav.openMenu')}
                 onClick={() => setMobileNavOpen(true)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#14213D] transition-colors hover:bg-[#F6F8FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6] dark:border-[#334155] dark:text-[#F1F5F9] dark:hover:bg-[#334155] lg:hidden"
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-line-subtle bg-surface text-ink lg:hidden"
               >
                 <AppIcon name="menu" size="md" />
               </button>
@@ -472,14 +218,14 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
                 to="/profile"
                 className={({ isActive }) =>
                   [
-                    'inline-flex h-[38px] items-center gap-2.5 rounded-[6px] border px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6]',
+                    'inline-flex h-[38px] items-center gap-2.5 rounded-[10px] border px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                     isActive
-                      ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
-                      : 'border-[#E2E8F0] bg-[#F6F8FB] text-[#14213D] hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:border-[#80ACE0]',
+                      ? 'border-primary bg-primary-soft text-primary-text'
+                      : 'border-line-subtle bg-surface-subtle text-ink hover:border-primary/50',
                   ].join(' ')
                 }
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0054A6] text-[11px] font-bold text-[#FFFFFF]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-on-accent">
                   {displayShortName.charAt(0).toUpperCase()}
                 </span>
                 <span className="max-w-[180px] truncate text-[13px] font-semibold">
@@ -488,40 +234,40 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
               </NavLink>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <ThemeToggleIconButton />
+            <div className="flex flex-wrap items-center gap-2">
+              <ThemeSwitcherPill />
               <LanguageSwitcherPill />
             </div>
-          </header>
+          </div>
+        </header>
 
-          <main className="min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
-            <div className="mx-auto w-full max-w-[1180px]">{children}</div>
-          </main>
-        </div>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
+          {children}
+        </main>
       </div>
 
       {activeNotice && (
         <div
           dir={isAr ? 'rtl' : 'ltr'}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0F172A]/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-scrim p-4 backdrop-blur-sm"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="queue-blocking-notice-title"
           aria-describedby="queue-blocking-notice-desc"
         >
-          <div className="w-full max-w-md rounded-[18px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 text-center shadow-2xl">
-            <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full border border-[#FDE68A] bg-[#FEF3C7] text-[#D97706]">
+          <div className="w-full max-w-md rounded-[18px] border border-line bg-surface p-6 text-center shadow-2xl">
+            <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full border border-warning-border bg-warning-soft text-warning-strong">
               <AppIcon name="clock" size="lg" />
             </div>
             <h2
               id="queue-blocking-notice-title"
-              className="text-[18px] font-bold text-[#0F172A]"
+              className="text-[18px] font-bold text-ink"
             >
               {t('admin:queue.notices.title')}
             </h2>
             <p
               id="queue-blocking-notice-desc"
-              className="mt-2.5 text-[14px] leading-relaxed font-medium text-[#334155]"
+              className="mt-2.5 text-[14px] leading-relaxed font-medium text-ink-secondary"
             >
               {activeNotice.reasonCode === 'TAKEN_OVER_BY_ADMIN'
                 ? t('admin:queue.notices.takenOverByAdmin')
@@ -530,7 +276,7 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
                   : t('admin:queue.notices.unlockedByAdmin')}
             </p>
             {(queueSummary?.cooldownMinutes ?? 0) > 0 && (
-              <p className="mt-2 text-[12.5px] font-semibold text-[#64748B]">
+              <p className="mt-2 text-[12.5px] font-semibold text-ink-muted">
                 {t('admin:queue.notices.cooldownHint', {
                   minutes: queueSummary?.cooldownMinutes ?? 5,
                 })}
@@ -548,7 +294,7 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
                     navigate('/verification-queue', { replace: true });
                   }
                 }}
-                className="min-h-[44px] min-w-[140px] cursor-pointer rounded-[12px] bg-[#4338CA] px-6 py-2.5 text-[14px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3] disabled:opacity-50"
+                className="min-h-[44px] min-w-[140px] cursor-pointer rounded-[12px] bg-primary px-6 py-2.5 text-[14px] font-bold text-on-accent transition-colors hover:bg-primary-hover disabled:opacity-50"
               >
                 {t('admin:queue.notices.acknowledgeBtn')}
               </button>
