@@ -299,6 +299,52 @@
       "colVehicle": "المركبة والملاحظات",
       "colStatus": "الحالة",
       "colUpdated": "حالة المراجعة والتوقيت",
+      "colActions": "الإجراء",
+      "acceptBidBtn": "قبول العرض والترسية",
+      "acceptBidConfirmTitle": "تأكيد قبول العرض وحجز الضمان المالي (100%)",
+      "acceptBidConfirmDesc": "سيتم ترسية الشحنة للناقل {{bidder}} بمبلغ أجرة {{amount}} {{currency}} وحجز 100% من إجمالي الضمان المالي (الأجرة + رسوم المنصة) فوراً من محفظتك.",
+      "awardSectionTitle": "تفاصيل الترسية والضمان المالي",
+      "awardSource": "مصدر الترسية",
+      "awardSources": {
+        "BidAcceptance": "قبول عرض سعر",
+        "InstantBook": "حجز فوري بسعر ثابت"
+      },
+      "awardStatuses": {
+        "ActiveEscrowFunded": "نشطة ومموّلة بالضمان",
+        "ReversalRequested": "طلب إلغاء ترسية قيد المراجعة",
+        "Disputed": "قيد النزاع المالي",
+        "Cancelled": "ملغاة",
+        "Completed": "مكتملة"
+      },
+      "agreedFreight": "الأجرة المتفق عليها",
+      "ownerFee": "رسوم الشاحن",
+      "totalEscrowHeld": "إجمالي الضمان المحجوز (100%)",
+      "awardedAt": "تاريخ الترسية",
+      "requestReversalBtn": "طلب إلغاء الترسية",
+      "openDisputeBtn": "فتح نزاع",
+      "reversalModalTitle": "طلب إلغاء الترسية بعد الحجز",
+      "reversalReasonCode": "سبب الإلغاء",
+      "reversalReasons": {
+        "CargoNotReady": "الشحنة غير جاهزة للتحميل",
+        "ScheduleConflict": "تعارض في الموعد",
+        "CarrierNoShow": "تأخر أو عدم حضور الناقل",
+        "MutualAgreement": "اتفاق متبادل مع الناقل",
+        "Other": "سبب آخر"
+      },
+      "reversalDetails": "تفاصيل السبب",
+      "reversalDetailsPlaceholder": "اشرح سبب طلب إلغاء الترسية بوضوح للمراجعة...",
+      "submitReversalAction": "إرسال طلب الإلغاء",
+      "disputeModalTitle": "فتح نزاع على الترسية",
+      "disputeCategory": "فئة النزاع",
+      "disputeCategories": {
+        "AwardValidity": "صحة الترسية",
+        "ExecutionException": "مشكلة تنفيذية",
+        "DeliveryProof": "إثبات التسليم",
+        "FinancialClaim": "مطالبة مالية"
+      },
+      "disputeSummary": "ملخص النزاع",
+      "disputeSummaryPlaceholder": "اكتب ملخص المطالبة والوقائع بوضوح...",
+      "submitDisputeAction": "تسجيل النزاع",
       "bidEditedBadge": "تم تعديل العرض",
       "lastRevisedAt": "آخر تعديل: {{date}}",
       "submittedAt": "قُدّم: {{date}}",
@@ -317,7 +363,10 @@
       },
       "toasts": {
       "biddingClosed": "تم إغلاق المزايدة للدورة #{{cycleNumber}}.",
-      "republished": "تمت إعادة طرح الحمولة في الدورة #{{cycleNumber}}."
+      "republished": "تمت إعادة طرح الحمولة في الدورة #{{cycleNumber}}.",
+      "bidAccepted": "تم قبول العرض وحجز الضمان المالي بنجاح.",
+      "reversalSubmitted": "تم إرسال طلب إلغاء الترسية بنجاح.",
+      "disputeOpened": "تم تسجيل النزاع بنجاح ({{code}})."
     }
   }
 }

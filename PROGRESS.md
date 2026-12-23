@@ -21,12 +21,12 @@
 * **`Identity`, `Staff`, `Profiles`, `Verification` (Shehab):** `Merged into dev (7e743a7)` — Plugged into `Hamoola.API` via live cross-team adapters (`PortalAccountShipperVerificationGate`, `PortalAccountProviderEligibilityGate`, `PortalAccountDisplayReader`) over `Hamoola.BuildingBlocks` contracts without altering Shehab's module internals.
 
 ## 3. Active Priority Queue
-* **Completed (`dev @ 7e743a7` + `track/mustafa` Phase 1):**
+* **Completed (`dev @ 7e743a7` + `track/mustafa` Phases 1–2):**
   * **Full 7-App & 12-Schema Convergence (`dev @ 7e743a7`):** Merged Mustafa (`20aa8d5`) + Shehab (`56517772`) across all 7 apps and 12 PostgreSQL schemas (`96` tables), promoted `integration/shehab-mustafa` -> `origin/dev`, and fast-forwarded `origin/track/mustafa`.
   * **Local Dev Login Seeder (`dev-seed-accounts.sql` + `bootstrap-db.ps1 -SeedDevAccounts`):** Opt-in local dev accounts for `AdminWeb`, `ShipperWeb`, and `PartnerWeb` verified live (`200 OK`) in Chrome.
-  * **PH04 + PH05 Phase 1 — Backend (`track/mustafa`):** Implemented `EscrowOperation`, `EscrowDispositionOperation`, `CompensationSaga`, `FinanceOutboxMessage`, `FinanceEscrowGateway`, `AdminFinanceEscrowEndpoints`, `LoadAward`, `LoadReversalRequest`, `LoadDispute`, `AwardingService`, `ReversalsAndDisputesService`, and `MarketplaceAwardingEndpoints` (`dotnet build` `0` errors, `27/27` ArchitectureTests, `215/215` UnitTests).
-* **Next Immediate Step — PH04 + PH05 Phase 2 — Frontend (`ShipperWeb`, `PartnerWeb`, `AdminWeb`):** Wire Accept Bid / Instant Book / Active Award / Reversals / Disputes and Admin Finance Escrow / Sagas / Outbox UI, verify `L3`, commit and push to `origin/track/mustafa`.
-* **Next — PH04 + PH05 Phase 3 — Automated Tests:** Add `Hamoola.UnitTests` for awarding, 100% escrow hold, idempotency, compensation saga, fail-closed private network, and SuperAdmin financial disposition isolation.
+  * **PH04 + PH05 Phase 1 — Backend (`track/mustafa @ 7a9ceea`):** Implemented `EscrowOperation`, `EscrowDispositionOperation`, `CompensationSaga`, `FinanceOutboxMessage`, `FinanceEscrowGateway`, `AdminFinanceEscrowEndpoints`, `LoadAward`, `LoadReversalRequest`, `LoadDispute`, `AwardingService`, `ReversalsAndDisputesService`, and `MarketplaceAwardingEndpoints` (`dotnet build` `0` errors, `27/27` ArchitectureTests, `215/215` UnitTests).
+  * **PH04 + PH05 Phase 2 — Frontend (`track/mustafa`):** Wired `ShipperWeb` (Accept Bid + 100% Escrow Confirm, Active Award panel, Reversal/Dispute modals), `PartnerWeb` (Instant Book + My Awards tab with `EstimatedNetPayoutAmount` + Reversal/Dispute actions), and `AdminWeb` (aligned `loadsMarketplaceApi.ts` & `ledgerSagasApi.ts` to live `PH04 + PH05` endpoints); verified `oxlint` + `tsc -b` + `vitest` (`19/19` ShipperWeb, `33/33` AdminWeb) + `vite build` across all 3 portals.
+* **Next Immediate Step — PH04 + PH05 Phase 3 — Automated Tests:** Add `Hamoola.UnitTests` for awarding, 100% escrow hold, idempotency, compensation saga, fail-closed private network, and SuperAdmin financial disposition isolation, then verify, commit, and push to `origin/track/mustafa`.
 * **P5–P7:** `Administration` Append-Only Audit + licensed dev Seeders -> `PH06` `Execution` backend contracts -> Driver UI (`DriverApp` vs `DriverWeb` decision at `PH06–PH07`).
 
 ## 4. Locked Boundaries & Shehab Plug-in Contracts
