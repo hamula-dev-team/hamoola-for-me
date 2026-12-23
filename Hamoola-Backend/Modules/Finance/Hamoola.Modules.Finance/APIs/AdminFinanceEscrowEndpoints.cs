@@ -20,15 +20,17 @@ internal static class AdminFinanceEscrowEndpoints
         group.MapGet("/escrows", async (
             string? stage,
             Guid? loadId,
-            int page,
-            int pageSize,
+            int? page,
+            int? pageSize,
             EscrowOperationsAdminService service,
             HttpContext http,
             IStringLocalizer<FinanceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
-            var res = await service.ListEscrowsAsync(stage, loadId, page == 0 ? 1 : page, pageSize == 0 ? 20 : pageSize, ct);
+            var resolvedPage = page is > 0 ? page.Value : 1;
+            var resolvedPageSize = pageSize is > 0 ? pageSize.Value : 20;
+            var res = await service.ListEscrowsAsync(stage, loadId, resolvedPage, resolvedPageSize, ct);
             if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
             return Results.Ok(ApiResponse<IReadOnlyList<EscrowOperationSummaryDto>>.Ok(
                 res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
@@ -36,15 +38,17 @@ internal static class AdminFinanceEscrowEndpoints
 
         group.MapGet("/sagas", async (
             string? status,
-            int page,
-            int pageSize,
+            int? page,
+            int? pageSize,
             EscrowOperationsAdminService service,
             HttpContext http,
             IStringLocalizer<FinanceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
-            var res = await service.ListSagasAsync(status, page == 0 ? 1 : page, pageSize == 0 ? 20 : pageSize, ct);
+            var resolvedPage = page is > 0 ? page.Value : 1;
+            var resolvedPageSize = pageSize is > 0 ? pageSize.Value : 20;
+            var res = await service.ListSagasAsync(status, resolvedPage, resolvedPageSize, ct);
             if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
             return Results.Ok(ApiResponse<IReadOnlyList<CompensationSagaSummaryDto>>.Ok(
                 res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
@@ -64,15 +68,17 @@ internal static class AdminFinanceEscrowEndpoints
 
         group.MapGet("/outbox", async (
             string? status,
-            int page,
-            int pageSize,
+            int? page,
+            int? pageSize,
             EscrowOperationsAdminService service,
             HttpContext http,
             IStringLocalizer<FinanceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
-            var res = await service.ListOutboxAsync(status, page == 0 ? 1 : page, pageSize == 0 ? 20 : pageSize, ct);
+            var resolvedPage = page is > 0 ? page.Value : 1;
+            var resolvedPageSize = pageSize is > 0 ? pageSize.Value : 20;
+            var res = await service.ListOutboxAsync(status, resolvedPage, resolvedPageSize, ct);
             if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
             return Results.Ok(ApiResponse<IReadOnlyList<FinanceOutboxSummaryDto>>.Ok(
                 res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));

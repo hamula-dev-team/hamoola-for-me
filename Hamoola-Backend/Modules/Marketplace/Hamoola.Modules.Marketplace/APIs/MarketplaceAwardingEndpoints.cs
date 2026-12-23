@@ -57,15 +57,17 @@ internal static class MarketplaceAwardingEndpoints
 
         awards.MapGet("/awards", async (
             string? status,
-            int page,
-            int pageSize,
+            int? page,
+            int? pageSize,
             AwardingService service,
             HttpContext http,
             IStringLocalizer<MarketplaceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
-            var res = await service.ListMyAwardsAsync(status, page == 0 ? 1 : page, pageSize == 0 ? 20 : pageSize, ct);
+            var resolvedPage = page is > 0 ? page.Value : 1;
+            var resolvedPageSize = pageSize is > 0 ? pageSize.Value : 20;
+            var res = await service.ListMyAwardsAsync(status, resolvedPage, resolvedPageSize, ct);
             if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
             return Results.Ok(ApiResponse<IReadOnlyList<LoadAwardDto>>.Ok(
                 res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
@@ -98,15 +100,17 @@ internal static class MarketplaceAwardingEndpoints
 
         awards.MapGet("/reversals", async (
             string? status,
-            int page,
-            int pageSize,
+            int? page,
+            int? pageSize,
             ReversalsAndDisputesService service,
             HttpContext http,
             IStringLocalizer<MarketplaceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
-            var res = await service.ListReversalsAsync(status, page == 0 ? 1 : page, pageSize == 0 ? 20 : pageSize, ct);
+            var resolvedPage = page is > 0 ? page.Value : 1;
+            var resolvedPageSize = pageSize is > 0 ? pageSize.Value : 20;
+            var res = await service.ListReversalsAsync(status, resolvedPage, resolvedPageSize, ct);
             if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
             return Results.Ok(ApiResponse<IReadOnlyList<LoadReversalRequestDto>>.Ok(
                 res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
@@ -126,15 +130,17 @@ internal static class MarketplaceAwardingEndpoints
 
         awards.MapGet("/disputes", async (
             string? status,
-            int page,
-            int pageSize,
+            int? page,
+            int? pageSize,
             ReversalsAndDisputesService service,
             HttpContext http,
             IStringLocalizer<MarketplaceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
-            var res = await service.ListDisputesAsync(status, page == 0 ? 1 : page, pageSize == 0 ? 20 : pageSize, ct);
+            var resolvedPage = page is > 0 ? page.Value : 1;
+            var resolvedPageSize = pageSize is > 0 ? pageSize.Value : 20;
+            var res = await service.ListDisputesAsync(status, resolvedPage, resolvedPageSize, ct);
             if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
             return Results.Ok(ApiResponse<IReadOnlyList<LoadDisputeDto>>.Ok(
                 res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));

@@ -546,7 +546,7 @@ export function ShipperWalletPage() {
             <button
               type="button"
               onClick={() => {
-                setLedgerLoading(true);
+                if (selectedCurrency) setLedgerLoading(true);
                 setActiveTab('ledger');
               }}
               className={`rounded-[10px] px-3.5 py-2 text-[13px] font-bold transition cursor-pointer ${
@@ -613,7 +613,7 @@ export function ShipperWalletPage() {
                 ))}
               </div>
             )
-          ) : ledgerLoading ? (
+          ) : ledgerLoading && Boolean(selectedCurrency) ? (
             <div className="py-8 text-center text-[13px] text-ink-muted">
               {t('wallet:loadingLedger')}
             </div>

@@ -1,15 +1,20 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { usePartnerSession } from '../../auth/partnerSessionContext.ts';
+import { usePartnerSession as usePartnerDevSession } from '../../auth/partnerSessionContext.ts';
 import { PARTNER_NAVIGATION_GROUPS } from '../../config/navigationMap.ts';
+import { ConnectivityBanner } from '../../connectivity/ConnectivityBanner.tsx';
 import { useEscapeLayer } from '../../keyboard/useEscapeLayer.ts';
 import { usePortalShortcuts } from '../../keyboard/usePortalShortcuts.ts';
+import { PartnerSessionContext } from '../../session/partnerSession.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
-import { PartnerSidebar } from './PartnerSidebar.tsx';
+import {
+  PartnerSidebar,
+  type PartnerSidebarUserCard,
+} from './PartnerSidebar.tsx';
 import { QuickJumpModal } from './QuickJumpModal.tsx';
 
 export interface PartnerShellProps {
@@ -34,7 +39,8 @@ export function PartnerShell({
   children,
 }: PartnerShellProps) {
   const { t } = useTranslation('common');
-  const { accountKey, setAccountKey } = usePartnerSession();
+  const { accountKey, setAccountKey } = usePartnerDevSession();
+  const authSession = useContext(PartnerSessionContext);
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -43,6 +49,34 @@ export function PartnerShell({
   const [quickQuery, setQuickQuery] = useState('');
   const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
   const [isHovered, setIsHovered] = useState(false);
+
+  const authUser = authSession?.user ?? null;
+
+  const authenticatedUserCard = useMemo<PartnerSidebarUserCard | null>(() => {
+    if (!authUser) return null;
+    const fullName =
+      authUser.fullName?.trim() ||
+      [
+        authUser.firstName,
+        authUser.secondName,
+        authUser.thirdName,
+        authUser.lastName,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    return {
+      customerCode: authUser.customerCode ?? null,
+      fullName: fullName || t('brand.portalName'),
+      phoneDisplay: `${authUser.countryCode ?? ''} ${authUser.phoneNumber ?? ''}`.trim(),
+    };
+  }, [authUser, t]);
+
+  const handleSignOut = authSession
+    ? () => {
+        authSession.signOut();
+        navigate('/login', { replace: true });
+      }
+    : undefined;
 
   const isExpanded = isPinned || isHovered;
 
@@ -96,6 +130,8 @@ export function PartnerShell({
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
+      <ConnectivityBanner />
+
       <aside
         data-testid="desktop-sidebar"
         data-pinned={isPinned}
@@ -114,11 +150,13 @@ export function PartnerShell({
         <PartnerSidebar
           visibleGroups={PARTNER_NAVIGATION_GROUPS}
           accountKey={accountKey}
+          authenticatedUser={authenticatedUserCard}
           isExpanded={isExpanded}
           isPinned={isPinned}
           onTogglePin={handleTogglePin}
           onOpenQuickJump={openQuickJump}
           onChangeAccount={setAccountKey}
+          onSignOut={handleSignOut}
         />
       </aside>
 
@@ -132,6 +170,7 @@ export function PartnerShell({
             <PartnerSidebar
               visibleGroups={PARTNER_NAVIGATION_GROUPS}
               accountKey={accountKey}
+              authenticatedUser={authenticatedUserCard}
               isExpanded
               isPinned
               onTogglePin={() => {}}
@@ -140,6 +179,7 @@ export function PartnerShell({
                 openQuickJump();
               }}
               onChangeAccount={setAccountKey}
+              onSignOut={handleSignOut}
               onCloseMobile={() => setMobileMenuOpen(false)}
             />
           </aside>
@@ -198,7 +238,9 @@ export function PartnerShell({
               </span>
             )}
             <span className="hidden rounded-full border border-line-subtle bg-canvas px-3 py-1 text-[12px] font-semibold text-ink-secondary sm:inline-flex">
-              {t('accounts.roleBadge')} • {t(`accounts.${accountKey}`)}
+              {authenticatedUserCard
+                ? `${t('accounts.roleBadge')} • ${authenticatedUserCard.fullName}`
+                : `${t('accounts.roleBadge')} • ${t(`accounts.${accountKey}`)}`}
             </span>
             <ThemeSwitcherPill />
             <LanguageSwitcherPill />

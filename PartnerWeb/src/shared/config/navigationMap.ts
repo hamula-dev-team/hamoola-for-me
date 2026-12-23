@@ -74,7 +74,6 @@ export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
         labelKey: 'nav.items.wallet',
         path: '/wallet',
         icon: 'wallet',
-        badge: 'planned',
       },
     ],
   },
