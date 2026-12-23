@@ -17,6 +17,7 @@
       "verificationActionStart": "Start Verification",
       "verificationActionResubmit": "Edit & Resubmit",
       "verificationActionView": "View Status",
+      "rejectionReasonPrefix": "Rejection reason: {{reason}}",
       "securityCardTitle": "Security & Sessions",
       "securityCardBody": "Manage active devices, primary device protection, password, or account deletion.",
       "securityCardBtn": "Open Security Settings",

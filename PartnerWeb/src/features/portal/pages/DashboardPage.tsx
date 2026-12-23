@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { fetchMyPartnerVerificationApi } from '../../../shared/api/verificationApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { usePartnerSession } from '../../../shared/session/partnerSession.ts';
+import { getActivePartnerToken } from '../../../shared/session/sessionManager.ts';
 import { PartnerShellLayout } from '../components/PartnerShellLayout.tsx';
 
 function statusLabelKey(status: string | undefined): string {
@@ -18,8 +21,29 @@ function statusLabelKey(status: string | undefined): string {
 }
 
 export function DashboardPage() {
-  const { t } = useTranslation(['portal', 'common']);
+  const { t, i18n } = useTranslation(['portal', 'common']);
   const { user } = usePartnerSession();
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.verificationStatus !== 'REJECTED') {
+      return;
+    }
+    const token = getActivePartnerToken();
+    if (!token) return;
+    let cancelled = false;
+    void fetchMyPartnerVerificationApi(token, i18n.language).then((res) => {
+      if (!cancelled && res.ok && res.data?.rejectionReason) {
+        setRejectionReason(res.data.rejectionReason);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [i18n.language, user?.verificationStatus]);
+
+  const displayedRejectionReason =
+    user?.verificationStatus === 'REJECTED' ? rejectionReason : null;
 
   return (
     <PartnerShellLayout>
@@ -43,6 +67,13 @@ export function DashboardPage() {
                 <p className="mt-2 inline-block rounded-full bg-[#EFF6FF] px-3 py-0.5 text-[12px] font-bold text-[#0F4C81] dark:bg-[#172554] dark:text-[#38BDF8]">
                   {t(statusLabelKey(user?.verificationStatus))}
                 </p>
+                {displayedRejectionReason && (
+                  <p className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12.5px] font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                    {t('portal:screens.DashboardScreen.rejectionReasonPrefix', {
+                      reason: displayedRejectionReason,
+                    })}
+                  </p>
+                )}
               </div>
               <div className="mt-5">
                 <Link

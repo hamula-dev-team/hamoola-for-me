@@ -68,7 +68,8 @@
     },
     "Dropzone": {
       "preservedBadge": "محفوظة على الخادم",
-      "newFileBadge": "ملف جديد جاهز للرفع"
+      "newFileBadge": "ملف جديد جاهز للرفع",
+      "acceptedHint": "الصيغ المدعومة: JPG أو PNG أو PDF (بحد أقصى 5 ميجابايت)"
     },
     "VerifyIdentityScreen": {
       "breadcrumbParent": "ملفي ووثائقي",

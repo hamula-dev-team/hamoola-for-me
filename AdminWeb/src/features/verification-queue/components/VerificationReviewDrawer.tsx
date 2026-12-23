@@ -559,32 +559,53 @@ function CaseStageContent({
                 <h3 className="text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
                   {isAr ? activeStep.cardTitleAr : activeStep.cardTitleEn}
                 </h3>
-                {activeModule.status === 'SUBMITTED' && (
-                  <span
-                    className={[
-                      'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                      activeModule.verifiedProfile
-                        ? 'bg-[#EAEEF4] text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]'
-                        : 'bg-[#F1F5F9] text-[#475569] dark:bg-[#0F172A] dark:text-[#94A3B8]',
-                    ].join(' ')}
-                  >
-                    {activeModule.verifiedProfile
-                      ? t('admin:queue.drawer.postApprovalUpdateBadge')
-                      : t('admin:queue.drawer.firstTimeBadge')}
-                  </span>
-                )}
+                {activeModule.status === 'SUBMITTED' && (() => {
+                  const referenceProfile =
+                    activeModule.verifiedProfile ??
+                    applicantCase.modules.find(
+                      (m) =>
+                        m.id !== activeModule.id &&
+                        m.requestType === activeModule.requestType &&
+                        m.verifiedProfile,
+                    )?.verifiedProfile ??
+                    null;
+                  return (
+                    <span
+                      className={[
+                        'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                        referenceProfile
+                          ? 'bg-[#EAEEF4] text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]'
+                          : 'bg-[#F1F5F9] text-[#475569] dark:bg-[#0F172A] dark:text-[#94A3B8]',
+                      ].join(' ')}
+                    >
+                      {referenceProfile
+                        ? t('admin:queue.drawer.postApprovalUpdateBadge')
+                        : t('admin:queue.drawer.firstTimeBadge')}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
 
-            {activeModule.status === 'SUBMITTED' &&
-              activeModule.verifiedProfile && (
+            {activeModule.status === 'SUBMITTED' && (() => {
+              const referenceProfile =
+                activeModule.verifiedProfile ??
+                applicantCase.modules.find(
+                  (m) =>
+                    m.id !== activeModule.id &&
+                    m.requestType === activeModule.requestType &&
+                    m.verifiedProfile,
+                )?.verifiedProfile ??
+                null;
+              if (!referenceProfile) return null;
+              return (
                 <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] p-3 dark:border-[#334155] dark:bg-[#0F172A]">
                   <div className="mb-2 text-[11.5px] font-bold text-[#00468C] dark:text-[#B3CDEC]">
                     {t('admin:queue.drawer.currentVerifiedReference')}
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-[12px]">
                     {stepFields
-                      .filter((f) => Boolean(activeModule.verifiedProfile?.[f.key]))
+                      .filter((f) => Boolean(referenceProfile[f.key]))
                       .slice(0, 4)
                       .map((f) => (
                         <div key={`ref-${f.key}`} className="min-w-0">
@@ -596,7 +617,7 @@ function CaseStageContent({
                             className="block truncate font-semibold text-[#14213D] dark:text-[#F1F5F9]"
                           >
                             {formatHumanValue(
-                              activeModule.verifiedProfile?.[f.key] ?? '',
+                              referenceProfile[f.key] ?? '',
                               isAr,
                             )}
                           </span>
@@ -604,7 +625,8 @@ function CaseStageContent({
                       ))}
                   </div>
                 </div>
-              )}
+              );
+            })()}
 
             {activeModule.status === 'APPROVED' && (
               <div className="rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-[12px] font-semibold text-[#166534]">

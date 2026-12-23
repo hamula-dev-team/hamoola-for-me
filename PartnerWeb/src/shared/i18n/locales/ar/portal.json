@@ -17,6 +17,7 @@
       "verificationActionStart": "بدء التوثيق",
       "verificationActionResubmit": "تعديل وإعادة التقديم",
       "verificationActionView": "عرض الحالة",
+      "rejectionReasonPrefix": "سبب الرفض: {{reason}}",
       "securityCardTitle": "الأمان والجلسات",
       "securityCardBody": "إدارة الأجهزة النشطة، الجهاز الرئيسي، تغيير كلمة المرور، أو طلب حذف الحساب.",
       "securityCardBtn": "فتح إعدادات الأمان",

@@ -147,9 +147,21 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 id_d.id_issue_date,
                 id_d.id_expiry_date,
                 id_d.place_of_birth,
-                id_d.date_of_birth
+                id_d.date_of_birth,
+                cmp_d.company_role,
+                cmp_d.enterprise_name,
+                cmp_d.commercial_registration_number,
+                cmp_d.cr_expiry_date,
+                cmp_d.transport_license_number,
+                cmp_d.transport_license_expiry_date,
+                drv_d.driver_type,
+                drv_d.license_number,
+                drv_d.license_category,
+                drv_d.license_expiry_date
             FROM verification.requests r
             LEFT JOIN verification.id_drafts id_d ON id_d.request_id = r.id
+            LEFT JOIN verification.company_drafts cmp_d ON cmp_d.request_id = r.id
+            LEFT JOIN verification.driver_drafts drv_d ON drv_d.request_id = r.id
             WHERE r.status <> 'DRAFT'
               AND (@RequestType IS NULL OR r.request_type = @RequestType)
               AND (
@@ -268,9 +280,21 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 id_d.id_issue_date,
                 id_d.id_expiry_date,
                 id_d.place_of_birth,
-                id_d.date_of_birth
+                id_d.date_of_birth,
+                cmp_d.company_role,
+                cmp_d.enterprise_name,
+                cmp_d.commercial_registration_number,
+                cmp_d.cr_expiry_date,
+                cmp_d.transport_license_number,
+                cmp_d.transport_license_expiry_date,
+                drv_d.driver_type,
+                drv_d.license_number,
+                drv_d.license_category,
+                drv_d.license_expiry_date
             FROM verification.requests r
             LEFT JOIN verification.id_drafts id_d ON id_d.request_id = r.id
+            LEFT JOIN verification.company_drafts cmp_d ON cmp_d.request_id = r.id
+            LEFT JOIN verification.driver_drafts drv_d ON drv_d.request_id = r.id
             WHERE r.id = @RequestId
             LIMIT 1;
             """;
@@ -537,6 +561,16 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
         AddDateIfNotNull(draft, "id_expiry_date", row.id_expiry_date);
         AddIfNotEmpty(draft, "place_of_birth", row.place_of_birth);
         AddDateIfNotNull(draft, "date_of_birth", row.date_of_birth);
+        AddIfNotEmpty(draft, "company_role", row.company_role);
+        AddIfNotEmpty(draft, "enterprise_name", row.enterprise_name);
+        AddIfNotEmpty(draft, "commercial_registration_number", row.commercial_registration_number);
+        AddDateIfNotNull(draft, "cr_expiry_date", row.cr_expiry_date);
+        AddIfNotEmpty(draft, "transport_license_number", row.transport_license_number);
+        AddDateIfNotNull(draft, "transport_license_expiry_date", row.transport_license_expiry_date);
+        AddIfNotEmpty(draft, "driver_type", row.driver_type);
+        AddIfNotEmpty(draft, "license_number", row.license_number);
+        AddIfNotEmpty(draft, "license_category", row.license_category);
+        AddDateIfNotNull(draft, "license_expiry_date", row.license_expiry_date);
 
         Dictionary<string, string>? reviewDraftData = null;
         if (!string.IsNullOrWhiteSpace(row.ReviewDraftDataJson))
@@ -648,6 +682,16 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
         public object? id_expiry_date { get; init; }
         public string? place_of_birth { get; init; }
         public object? date_of_birth { get; init; }
+        public string? company_role { get; init; }
+        public string? enterprise_name { get; init; }
+        public string? commercial_registration_number { get; init; }
+        public object? cr_expiry_date { get; init; }
+        public string? transport_license_number { get; init; }
+        public object? transport_license_expiry_date { get; init; }
+        public string? driver_type { get; init; }
+        public string? license_number { get; init; }
+        public string? license_category { get; init; }
+        public object? license_expiry_date { get; init; }
     }
 
     private sealed class DocQueryRow
