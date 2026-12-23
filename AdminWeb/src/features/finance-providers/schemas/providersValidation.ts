@@ -10,10 +10,17 @@ import {
 
 const CODE_REGEX = /^[A-Z0-9_]+$/;
 const CURRENCY_REGEX = /^[A-Z]{3}$/;
+const CODAVA_LOGO_REGEX = /^codava:[a-z0-9-]+$/;
 
 function validateOptionalUrl(url: string): ProvidersFieldError | null {
   const trimmed = url.trim();
   if (!trimmed) return null;
+  if (trimmed.length > 512) {
+    return { field: 'logoUrl', messageKey: 'validation.logoUrlInvalid' };
+  }
+  if (CODAVA_LOGO_REGEX.test(trimmed)) {
+    return null;
+  }
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {

@@ -70,7 +70,8 @@ internal sealed class FinanceProvidersService(
             request.SortOrder,
             request.IsActive,
             guard.Value,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            request.LogoUrl);
 
         if (!created.IsSuccess) return Result<FinancialProviderDto>.Failure(created.Error!);
 
@@ -107,7 +108,8 @@ internal sealed class FinanceProvidersService(
             request.SortOrder,
             request.IsActive,
             guard.Value,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            request.LogoUrl);
 
         if (!res.IsSuccess) return Result<FinancialProviderDto>.Failure(res.Error!);
 
@@ -446,7 +448,7 @@ internal sealed class FinanceProvidersService(
         p.CountryIso2,
         p.NameAr,
         p.NameEn,
-        LogoUrl: null,
+        p.LogoUrl,
         p.SupportedCurrencies,
         p.SupportsManualReceiptTopup,
         p.SupportsApiTopup,

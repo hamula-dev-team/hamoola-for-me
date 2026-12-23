@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import {
+  PaymentBrandIcon,
+  resolveCodavaSlug,
+} from '../../../shared/components/icons/PaymentBrandIcon.tsx';
 import {
   resolveProviderBrandStyle,
   type ProviderCategory,
@@ -11,32 +14,23 @@ export interface ProviderBrandBadgeProps {
   alt: string;
 }
 
-/** Tier 2 full-color Yemeni/regional bank & e-wallet brand mark with optional logo URL. */
+/**
+ * Tier 2 full-color Yemeni/regional bank & e-wallet brand mark powered by
+ * self-hosted `@codavaio/codava-payment-icons`, with custom HTTPS URL override
+ * and colored monogram fallback.
+ */
 export function ProviderBrandBadge({
   providerCode,
   category,
   logoUrl,
   alt,
 }: ProviderBrandBadgeProps) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const cleanUrl = logoUrl?.trim() || '';
-  const showImg = Boolean(cleanUrl && cleanUrl !== failedUrl);
   const style = resolveProviderBrandStyle(providerCode, category);
+  const hasBrandImage = Boolean(
+    resolveCodavaSlug(providerCode, logoUrl) || logoUrl?.trim(),
+  );
 
-  if (showImg) {
-    return (
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-surface p-1">
-        <img
-          src={cleanUrl}
-          alt={alt}
-          className="h-full w-full object-contain"
-          onError={() => setFailedUrl(cleanUrl)}
-        />
-      </div>
-    );
-  }
-
-  return (
+  const monogramFallback = (
     <div
       style={{
         backgroundColor: style.bg,
@@ -46,6 +40,23 @@ export function ProviderBrandBadge({
       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border font-mono text-[12px] font-extrabold tracking-tight"
     >
       {style.monogram}
+    </div>
+  );
+
+  if (!hasBrandImage) {
+    return monogramFallback;
+  }
+
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-white p-1">
+      <PaymentBrandIcon
+        providerCode={providerCode}
+        logoUrl={logoUrl}
+        alt={alt}
+        size={32}
+        className="h-full w-full object-contain"
+        fallback={monogramFallback}
+      />
     </div>
   );
 }
