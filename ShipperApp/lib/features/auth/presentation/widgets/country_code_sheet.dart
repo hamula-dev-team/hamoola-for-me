@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/icons/app_icon.dart';
 import 'package:shipper_app/core/icons/app_icon_name.dart';
+import 'package:shipper_app/core/icons/country_flag_icon.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/auth/domain/country_code_option.dart';
@@ -65,12 +66,16 @@ Future<CountryCodeOption?> showCountryCodeSheet({
                           borderRadius:
                               BorderRadius.circular(ShipperRadii.input),
                         ),
-                        leading: AppIcon(
-                          option.iconName,
-                          size: AppIconSize.lg,
+                        leading: CountryFlagIcon(
+                          isoCode: option.isoCode,
+                          width: 28,
+                          height: 21,
                         ),
                         title: Text(
-                          option.localizedName(l10n),
+                          option.displayName(
+                            Localizations.localeOf(sheetContext).languageCode,
+                            l10n,
+                          ),
                           style: const TextStyle(
                             fontFamily: ShipperTheme.fontFamily,
                             fontSize: 15,

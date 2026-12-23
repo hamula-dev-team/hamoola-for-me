@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -18,13 +19,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenLoginLanguageSwitch => 'عربي / EN';
 
   @override
-  String get screenLoginLanguageSwitchSemantics => 'تبديل اللغة بين العربية والإنجليزية';
+  String get screenLoginLanguageSwitchSemantics =>
+      'تبديل اللغة بين العربية والإنجليزية';
 
   @override
   String get screenLoginHeroTitle => 'مرحباً بعودتك إلى حمولة';
 
   @override
-  String get screenLoginHeroSubtitle => 'سجّل الدخول لبدء رحلاتك وإدارة طلبات النقل';
+  String get screenLoginHeroSubtitle =>
+      'سجّل الدخول لبدء رحلاتك وإدارة طلبات النقل';
 
   @override
   String get screenLoginPhoneLabel => 'رقم الموبايل';
@@ -69,7 +72,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenLoginSubmitBtn => 'تسجيل الدخول';
 
   @override
-  String get screenLoginValidationReadyMessage => 'تم التحقق من بيانات الدخول بنجاح وجاهز لإرسال طلب تسجيل الدخول.';
+  String get screenLoginValidationReadyMessage =>
+      'تم التحقق من بيانات الدخول بنجاح وجاهز لإرسال طلب تسجيل الدخول.';
 
   @override
   String get screenLoginRegisterPrompt => 'ليس لديك حساب؟ ';
@@ -87,7 +91,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenLoginSupportWhatsapp => 'واتساب';
 
   @override
-  String get screenLoginSupportLaunchFailed => 'تعذّر فتح قناة الدعم على هذا الجهاز.';
+  String get screenLoginSupportLaunchFailed =>
+      'تعذّر فتح قناة الدعم على هذا الجهاز.';
 
   @override
   String get screenRegisterHeroTitle => 'مرحباً بك في حمولة';
@@ -96,7 +101,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenRegisterHeroSubtitle => 'قم بإنشاء حسابك كسائق الآن';
 
   @override
-  String get screenRegisterIdentitySectionTitle => 'قم بإدخال الاسم كما في الهوية';
+  String get screenRegisterIdentitySectionTitle =>
+      'قم بإدخال الاسم كما في الهوية';
 
   @override
   String get screenRegisterFirstNameLabel => 'الاسم الأول';
@@ -129,13 +135,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenRegisterTermsLink => 'الشروط والأحكام';
 
   @override
-  String get screenRegisterTermsToggleSemantics => 'الموافقة على الشروط والأحكام';
+  String get screenRegisterTermsToggleSemantics =>
+      'الموافقة على الشروط والأحكام';
 
   @override
   String get screenRegisterTermsModalTitle => 'الشروط والأحكام';
 
   @override
-  String get screenRegisterTermsModalBody => 'بإنشائك حساب كابتن في منصة حمولة، فإنك تقرّ بصحة بيانات الهوية وبيانات القيادة ورقم الموبايل المُدخل وتبعيتها لك. تخضع طلبات النقل وتنفيذ الرحلات والتسويات المالية لإجراءات التحقق ومعايير السلامة المرورية وسياسات منصة حمولة.';
+  String get screenRegisterTermsModalBody =>
+      'بإنشائك حساب كابتن في منصة حمولة، فإنك تقرّ بصحة بيانات الهوية وبيانات القيادة ورقم الموبايل المُدخل وتبعيتها لك. تخضع طلبات النقل وتنفيذ الرحلات والتسويات المالية لإجراءات التحقق ومعايير السلامة المرورية وسياسات منصة حمولة.';
 
   @override
   String get screenRegisterTermsModalAcceptBtn => 'موافق وإغلاق';
@@ -147,7 +155,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenRegisterSubmitBtn => 'إنشاء الحساب';
 
   @override
-  String get screenRegisterValidationReadyMessage => 'تم التحقق من جميع البيانات بنجاح وجاهز لإرسال طلب إنشاء حساب السائق.';
+  String get screenRegisterValidationReadyMessage =>
+      'تم التحقق من جميع البيانات بنجاح وجاهز لإرسال طلب إنشاء حساب السائق.';
 
   @override
   String get screenRegisterLoginPrompt => 'لديك حساب بالفعل؟ ';
@@ -162,7 +171,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenOtpPasswordResetHeading => 'استعادة كلمة المرور';
 
   @override
-  String get screenOtpSubtitle => 'أدخل رمز التحقق المكون من 6 أرقام المرسل إلى رقمك';
+  String get screenOtpSubtitle =>
+      'أدخل رمز التحقق المكون من 6 أرقام المرسل إلى رقمك';
 
   @override
   String screenOtpResendCountdown(String time) {
@@ -182,7 +192,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenOtpPasswordResetCta => 'تحقق ومتابعة';
 
   @override
-  String get screenOtpIncompleteError => 'يرجى إدخال رمز التحقق المكون من 6 أرقام كاملاً';
+  String get screenOtpIncompleteError =>
+      'يرجى إدخال رمز التحقق المكون من 6 أرقام كاملاً';
 
   @override
   String screenOtpDigitSemantics(int index) {
@@ -193,7 +204,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenSetPasswordCreateHeading => 'تعيين كلمة المرور';
 
   @override
-  String get screenSetPasswordCreateSubtitle => 'أنشئ كلمة مرور قوية لحماية حسابك في حمولة';
+  String get screenSetPasswordCreateSubtitle =>
+      'أنشئ كلمة مرور قوية لحماية حسابك في حمولة';
 
   @override
   String get screenSetPasswordCreateCta => 'حفظ ومتابعة';
@@ -202,7 +214,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenSetPasswordResetHeading => 'تعيين كلمة مرور جديدة';
 
   @override
-  String get screenSetPasswordResetSubtitle => 'أدخل كلمة المرور الجديدة لحسابك ثم أكّدها للمتابعة';
+  String get screenSetPasswordResetSubtitle =>
+      'أدخل كلمة المرور الجديدة لحسابك ثم أكّدها للمتابعة';
 
   @override
   String get screenSetPasswordResetCta => 'حفظ كلمة المرور الجديدة';
@@ -223,7 +236,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenSetPasswordHelper => '• 8 خانات على الأقل (حروف وأرقام)';
 
   @override
-  String get screenSetPasswordResetSuccess => 'تم حفظ كلمة المرور الجديدة بنجاح. يمكنك تسجيل الدخول الآن.';
+  String get screenSetPasswordResetSuccess =>
+      'تم حفظ كلمة المرور الجديدة بنجاح. يمكنك تسجيل الدخول الآن.';
 
   @override
   String get screenHomePlaceholderTitle => 'واجهة السائق الرئيسية';
@@ -244,7 +258,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenHomeUnverifiedTitle => 'حسابك غير موثق بعد';
 
   @override
-  String get screenHomeUnverifiedBody => 'أكمل بيانات الهوية ورخصة القيادة لتتمكن من استقبال طلبات النقل وبدء رحلاتك.';
+  String get screenHomeUnverifiedBody =>
+      'أكمل بيانات الهوية ورخصة القيادة لتتمكن من استقبال طلبات النقل وبدء رحلاتك.';
 
   @override
   String get screenHomeUnverifiedBtn => 'قم بتوثيق حسابك الآن';
@@ -253,7 +268,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenHomeUnderReviewTitle => 'طلب التوثيق قيد المراجعة';
 
   @override
-  String get screenHomeUnderReviewBody => 'تُراجع بيانات هويتك ورخصة القيادة حالياً، وسنُشعرك فور تفعيل حسابك.';
+  String get screenHomeUnderReviewBody =>
+      'تُراجع بيانات هويتك ورخصة القيادة حالياً، وسنُشعرك فور تفعيل حسابك.';
 
   @override
   String get screenHomeActionAvailableOrders => 'الطلبات المتاحة';
@@ -268,16 +284,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenHomeEmptyTitle => 'لا توجد رحلات حالياً';
 
   @override
-  String get screenHomeEmptySubtitle => 'ستظهر هنا آخر رحلاتك وحالتها أولاً بأول';
+  String get screenHomeEmptySubtitle =>
+      'ستظهر هنا آخر رحلاتك وحالتها أولاً بأول';
 
   @override
   String get screenHomeUnverifiedGuardTitle => 'توثيق الحساب مطلوب';
 
   @override
-  String get screenHomeUnverifiedGuardBody => 'يجب إكمال توثيق الهوية ورخصة القيادة أولاً لتتمكن من استقبال طلبات النقل وبدء رحلاتك.';
+  String get screenHomeUnverifiedGuardBody =>
+      'يجب إكمال توثيق الهوية ورخصة القيادة أولاً لتتمكن من استقبال طلبات النقل وبدء رحلاتك.';
 
   @override
-  String get screenHomeUnverifiedGuardUnderReviewBody => 'طلب التوثيق الخاص بك قيد المراجعة حالياً. ستتمكن من استقبال طلبات النقل فور الموافقة.';
+  String get screenHomeUnverifiedGuardUnderReviewBody =>
+      'طلب التوثيق الخاص بك قيد المراجعة حالياً. ستتمكن من استقبال طلبات النقل فور الموافقة.';
 
   @override
   String get screenHomeUnverifiedGuardVerifyBtn => 'توثيق الآن';
@@ -301,7 +320,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navTabAccount => 'حسابي';
 
   @override
-  String get screenTripsEmptySubtitle => 'ستظهر هنا رحلاتك الجارية والمكتملة بمجرد بدئها.';
+  String get screenTripsEmptySubtitle =>
+      'ستظهر هنا رحلاتك الجارية والمكتملة بمجرد بدئها.';
 
   @override
   String get screenWalletBalanceLabel => 'الرصيد المتاح';
@@ -310,7 +330,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenWalletBalanceZero => '0.00 ر.ي';
 
   @override
-  String get screenWalletEmptySubtitle => 'ستظهر هنا أرباح رحلاتك ومعاملاتك المالية.';
+  String get screenWalletEmptySubtitle =>
+      'ستظهر هنا أرباح رحلاتك ومعاملاتك المالية.';
 
   @override
   String get screenAccountLanguageLabel => 'لغة التطبيق';
@@ -334,7 +355,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenVerifyDriverTitle => 'توثيق حساب السائق';
 
   @override
-  String get screenVerifyDriverSubtitle => 'اختر نوع السائق وأكمل رفع بيانات الهوية ورخصة القيادة لتفعيل استقبال طلبات النقل.';
+  String get screenVerifyDriverSubtitle =>
+      'اختر نوع السائق وأكمل رفع بيانات الهوية ورخصة القيادة لتفعيل استقبال طلبات النقل.';
 
   @override
   String get screenVerifyDriverBackBtn => 'العودة إلى الرئيسية';
@@ -343,7 +365,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenPasswordResetTitle => 'استعادة كلمة المرور';
 
   @override
-  String get screenPasswordResetSubtitle => 'سنرسل رمز تحقق (OTP) لإعادة تعيين كلمة المرور الخاصة بك.';
+  String get screenPasswordResetSubtitle =>
+      'سنرسل رمز تحقق (OTP) لإعادة تعيين كلمة المرور الخاصة بك.';
 
   @override
   String screenPasswordResetPhonePreview(String phone) {
@@ -351,7 +374,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get screenPasswordResetNoPhoneHint => 'أدخل رقم الموبايل المسجل لاستلام رمز التحقق.';
+  String get screenPasswordResetNoPhoneHint =>
+      'أدخل رقم الموبايل المسجل لاستلام رمز التحقق.';
 
   @override
   String get screenPasswordResetBackToLoginBtn => 'العودة إلى تسجيل الدخول';
@@ -366,37 +390,47 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorValidationNameTooShort => 'يجب إدخال حرفين على الأقل.';
 
   @override
-  String get errorValidationTermsRequired => 'يرجى الموافقة على الشروط والأحكام للمتابعة.';
+  String get errorValidationTermsRequired =>
+      'يرجى الموافقة على الشروط والأحكام للمتابعة.';
 
   @override
-  String get errorValidationYemenPhoneInvalid => 'أدخل رقم موبايل يمني صحيح مكوّن من 9 أرقام يبدأ بـ 70 أو 71 أو 73 أو 77 أو 78.';
+  String get errorValidationYemenPhoneInvalid =>
+      'أدخل رقم موبايل يمني صحيح مكوّن من 9 أرقام يبدأ بـ 70 أو 71 أو 73 أو 77 أو 78.';
 
   @override
-  String get errorValidationPhoneInvalid => 'أدخل رقم موبايل صحيحاً (من 8 إلى 12 رقماً).';
+  String get errorValidationPhoneInvalid =>
+      'أدخل رقم موبايل صحيحاً (من 8 إلى 12 رقماً).';
 
   @override
   String get errorValidationPasswordRequired => 'يرجى إدخال كلمة المرور.';
 
   @override
-  String get errorValidationPasswordTooShort => 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.';
+  String get errorValidationPasswordTooShort =>
+      'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.';
 
   @override
-  String get errorValidationPasswordStrength => 'يجب أن تتكون كلمة المرور من 8 خانات على الأقل وتحتوي على حروف وأرقام.';
+  String get errorValidationPasswordStrength =>
+      'يجب أن تتكون كلمة المرور من 8 خانات على الأقل وتحتوي على حروف وأرقام.';
 
   @override
-  String get errorValidationConfirmPasswordRequired => 'يرجى تأكيد كلمة المرور.';
+  String get errorValidationConfirmPasswordRequired =>
+      'يرجى تأكيد كلمة المرور.';
 
   @override
-  String get errorValidationPasswordsDoNotMatch => 'كلمتا المرور غير متطابقتين.';
+  String get errorValidationPasswordsDoNotMatch =>
+      'كلمتا المرور غير متطابقتين.';
 
   @override
-  String get errorNetworkOffline => 'لا يوجد اتصال بالإنترنت. يرجى التحقق من الشبكة والمحاولة مرة أخرى.';
+  String get errorNetworkOffline =>
+      'لا يوجد اتصال بالإنترنت. يرجى التحقق من الشبكة والمحاولة مرة أخرى.';
 
   @override
-  String get errorNetworkTimeout => 'انتهت مهلة الاتصال. يرجى المحاولة مرة أخرى.';
+  String get errorNetworkTimeout =>
+      'انتهت مهلة الاتصال. يرجى المحاولة مرة أخرى.';
 
   @override
-  String get errorHttpUnauthorized => 'انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.';
+  String get errorHttpUnauthorized =>
+      'انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.';
 
   @override
   String get errorHttpForbidden => 'ليس لديك صلاحية لتنفيذ هذا الإجراء.';
@@ -405,11 +439,49 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorHttpNotFound => 'المورد المطلوب غير موجود.';
 
   @override
-  String get errorHttpConflict => 'حدث تعارض في البيانات. يرجى التحديث والمحاولة مرة أخرى.';
+  String get errorHttpConflict =>
+      'حدث تعارض في البيانات. يرجى التحديث والمحاولة مرة أخرى.';
 
   @override
-  String get errorHttpServerError => 'حدث خطأ في الخادم. يرجى المحاولة بعد قليل.';
+  String get errorHttpServerError =>
+      'حدث خطأ في الخادم. يرجى المحاولة بعد قليل.';
 
   @override
   String get errorUnknown => 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get bannerConnectivityOfflineTitle => 'لا يوجد اتصال بالإنترنت';
+
+  @override
+  String get bannerConnectivityOfflineSubtitle =>
+      'بياناتك محفوظة، وسيُستأنف التحديث فور عودة الشبكة.';
+
+  @override
+  String get bannerConnectivityRestoredMessage =>
+      'تمت استعادة الاتصال بالإنترنت.';
+
+  @override
+  String get reauthSheetTitle => 'انتهت صلاحية الجلسة';
+
+  @override
+  String get reauthSheetSubtitle =>
+      'أدخل كلمة المرور لإعادة التحقق ومتابعة عملك دون فقدان أي بيانات.';
+
+  @override
+  String get reauthSheetPhoneLabel => 'رقم الموبايل المسجل';
+
+  @override
+  String get reauthSheetPasswordLabel => 'كلمة المرور';
+
+  @override
+  String get reauthSheetPasswordHint => 'أدخل كلمة المرور';
+
+  @override
+  String get reauthSheetVerifyBtn => 'تأكيد ومتابعة';
+
+  @override
+  String get reauthSheetSignOutBtn => 'تسجيل الخروج';
+
+  @override
+  String get reauthSheetSuccessMessage => 'تم تجديد الجلسة بنجاح.';
 }

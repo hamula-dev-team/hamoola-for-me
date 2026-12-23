@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.Modules.Administration.APIs;
@@ -40,14 +41,14 @@ public static class AdministrationModuleExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? configuration["Database:ConnectionString"];
+        var connectionString = DatabaseConnectionResolver.Resolve(configuration)
+            ?? throw new InvalidOperationException("Database:ConnectionString (or ConnectionStrings:DefaultConnection) must be configured.");
 
         services.AddDbContext<AdministrationDbContext>(options =>
         {
             options.UseNpgsql(connectionString, npgsql =>
             {
-                npgsql.MigrationsHistoryTable("__ef_migrations_history", AdministrationDbContext.SchemaName);
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AdministrationDbContext.SchemaName);
                 npgsql.UseNetTopologySuite();
             });
             options.UseSnakeCaseNamingConvention();

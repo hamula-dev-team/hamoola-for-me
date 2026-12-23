@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/icons/app_icon.dart';
 import 'package:shipper_app/core/icons/app_icon_name.dart';
+import 'package:shipper_app/core/icons/country_flag_icon.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/auth/domain/country_code_option.dart';
@@ -35,7 +36,6 @@ class PhoneCountryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     final phoneField = TextField(
       key: phoneFieldKey,
@@ -45,7 +45,9 @@ class PhoneCountryRow extends StatelessWidget {
       keyboardType: TextInputType.phone,
       textInputAction: textInputAction,
       textDirection: TextDirection.ltr,
-      textAlign: isRtl ? TextAlign.right : TextAlign.left,
+      textAlign: Directionality.of(context) == TextDirection.rtl
+          ? TextAlign.right
+          : TextAlign.left,
       style: Theme.of(context).textTheme.bodyLarge,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
@@ -87,9 +89,10 @@ class PhoneCountryRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppIcon(
-                      selectedCountry.iconName,
-                      size: AppIconSize.md,
+                    CountryFlagIcon(
+                      isoCode: selectedCountry.isoCode,
+                      width: 24,
+                      height: 18,
                     ),
                     const SizedBox(width: 6),
                     Directionality(

@@ -264,7 +264,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenHomeGreetingPrefix => 'أهلاً، ';
 
   @override
-  String get screenHomeDefaultShipperName => 'أحمد محمد';
+  String get screenHomeDefaultShipperName => 'شريك الشحن';
 
   @override
   String get screenHomeNotificationsSemantics => 'الإشعارات';
@@ -1432,4 +1432,446 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get screenCreateShipmentLocateFallbackToast =>
       'تم اختيار الموقع الافتراضي لعدم توفر صلاحية تحديد الموقع';
+
+  @override
+  String get screenHomeShellNavHome => 'الرئيسية';
+
+  @override
+  String get screenHomeShellNavShipments => 'شحناتي';
+
+  @override
+  String get screenHomeShellNavWallet => 'المحفظة';
+
+  @override
+  String get screenHomeShellNavAccount => 'حسابي';
+
+  @override
+  String get screenAccountRoleShipper => 'شاحن';
+
+  @override
+  String get screenAccountPhoneLabel => 'رقم الهاتف';
+
+  @override
+  String get screenAccountPhoneCopied => 'تم نسخ رقم الهاتف';
+
+  @override
+  String get screenAccountSectionInfo => 'بيانات الحساب';
+
+  @override
+  String get screenAccountShipperProfile => 'ملف الشاحن';
+
+  @override
+  String get screenAccountAddressLocation => 'العنوان والموقع';
+
+  @override
+  String get screenAccountSectionOps => 'عمليات حمولة';
+
+  @override
+  String get screenAccountMyLoads => 'حمولاتي';
+
+  @override
+  String get screenAccountMyWallet => 'محفظتي';
+
+  @override
+  String get screenAccountPrivacyTitle => 'الخصوصية والأمان';
+
+  @override
+  String get screenAccountChangePassword => 'تغيير كلمة المرور';
+
+  @override
+  String get screenAccountBiometricLogin => 'استخدام البصمة لتسجيل الدخول';
+
+  @override
+  String get screenAccountBiometricPayment => 'استخدام البصمة لتأكيد الدفع';
+
+  @override
+  String get screenAccountTerms => 'الشروط والأحكام';
+
+  @override
+  String get screenAccountPrivacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get screenAccountSupportTitle => 'الدعم والمساعدة';
+
+  @override
+  String get screenAccountCustomerService => 'خدمة العملاء';
+
+  @override
+  String get screenAccountSocialMedia => 'مواقع التواصل';
+
+  @override
+  String get screenAccountTollFree => 'الرقم المجاني';
+
+  @override
+  String get screenAccountServicePoints => 'نقاط الخدمة';
+
+  @override
+  String get screenAccountCustomization => 'تخصيص التطبيق';
+
+  @override
+  String get screenAccountShareApp => 'مشاركة تطبيق حمولة';
+
+  @override
+  String get screenAccountFeatureSoon => 'سيتم تفعيل هذه الميزة قريباً.';
+
+  @override
+  String get screenAccountPrivacyPolicyBody =>
+      'تحافظ منصة حمولة على سرية بياناتك الشخصية وصور وثائق الهوية ولا تشاركها مع أي طرف خارجي. تُستخدم المرفقات للتحقق والمراجعة فقط وتُعزل عن التصفح العام.';
+
+  @override
+  String get screenVerifyAccountTitle => 'توثيق الحساب';
+
+  @override
+  String get screenVerifySectionHeading => 'بيانات الهوية الشخصية';
+
+  @override
+  String get screenVerifyFullNameCardTitle => 'الاسم الرباعي';
+
+  @override
+  String get screenVerifyIdCardSectionTitle => 'بيانات البطاقة الشخصية';
+
+  @override
+  String get screenVerifyDocTypeLabel => 'نوع الوثيقة';
+
+  @override
+  String get screenVerifyDocTypeValue => 'الهوية الوطنية';
+
+  @override
+  String get screenVerifyNationalityLabel => 'الجنسية';
+
+  @override
+  String get screenVerifyNationalityPlaceholder => 'اختر الجنسية';
+
+  @override
+  String get screenVerifyIdNumberHint => 'رقم الهوية الوطنية';
+
+  @override
+  String get screenVerifyIssuingAuthorityHint => 'جهة الإصدار';
+
+  @override
+  String get screenVerifyIssueDateLabel => 'تاريخ الإصدار';
+
+  @override
+  String get screenVerifyExpiryDateLabel => 'تاريخ الانتهاء';
+
+  @override
+  String get screenVerifyPlaceOfBirthHint => 'مكان الميلاد';
+
+  @override
+  String get screenVerifyBirthDateLabel => 'تاريخ الميلاد';
+
+  @override
+  String get screenVerifyPhotosSectionTitle => 'صور البطاقة الشخصية';
+
+  @override
+  String get screenVerifyPhotoFrontTitle => 'صورة البطاقة الامامية';
+
+  @override
+  String get screenVerifyPhotoFrontHint => 'قم بالتقاط صورة امامية لبطاقتك';
+
+  @override
+  String get screenVerifyPhotoBackTitle => 'صورة البطاقة الخلفية';
+
+  @override
+  String get screenVerifyPhotoBackHint => 'قم بالتقاط صورة خلفية لبطاقتك';
+
+  @override
+  String get screenVerifyPhotoSelfieTitle => 'صورة شخصية مع البطاقة';
+
+  @override
+  String get screenVerifyPhotoSelfieHint =>
+      'قم بالتقاط صورة واضحة لوجهك وأنت تحمل البطاقة';
+
+  @override
+  String get screenVerifyPhotoAttachedLabel =>
+      'تم إرفاق الصورة — اضغط للاستبدال';
+
+  @override
+  String get screenVerifyPhotoSourceTitle => 'اختر مصدر الصورة';
+
+  @override
+  String get screenVerifyPhotoSourceCamera => 'التقاط بالكاميرا';
+
+  @override
+  String get screenVerifyPhotoSourceGallery => 'اختيار من المعرض';
+
+  @override
+  String get screenVerifyPhotoPickError =>
+      'تعذر معالجة الصورة المختارة. يرجى اختيار صورة صالحة والمحاولة مرة أخرى.';
+
+  @override
+  String get screenVerifyPhotoProcessingLabel => 'جاري ضغط الصورة وتجهيزها...';
+
+  @override
+  String get screenVerifyLockedUnderReviewBanner =>
+      'طلب التوثيق قيد المراجعة حالياً ولا يمكن تعديل البيانات حتى انتهاء التدقيق.';
+
+  @override
+  String get screenVerifyApprovedBanner =>
+      'تم اعتماد هويتك الشخصية بنجاح، وحسابك موثق بالكامل.';
+
+  @override
+  String get screenVerifyRejectedBannerTitle => 'تمت إعادة الطلب للتعديل';
+
+  @override
+  String get screenVerifySubmitBtn => 'إرسال';
+
+  @override
+  String get screenVerifySubmittedToast =>
+      'تم إرسال طلب التوثيق للمراجعة بنجاح.';
+
+  @override
+  String get screenVerifyPhotoRequiredError =>
+      'يرجى إرفاق هذه الصورة للمتابعة.';
+
+  @override
+  String get screenVerifyNationalityYemen => 'اليمن';
+
+  @override
+  String get screenVerifyNationalitySaudi => 'السعودية';
+
+  @override
+  String get screenVerifyNationalityUae => 'الإمارات';
+
+  @override
+  String get screenVerifyNationalityOman => 'عُمان';
+
+  @override
+  String get screenConnectivityBannerOfflineTitle => 'لا يوجد اتصال بالإنترنت';
+
+  @override
+  String get screenConnectivityBannerOfflineSubtitle =>
+      'بياناتك محفوظة، وسيُستأنف التحديث فور عودة الشبكة.';
+
+  @override
+  String get screenConnectivityBannerRestoredMessage =>
+      'تمت استعادة الاتصال بالإنترنت.';
+
+  @override
+  String get screenReauthSheetTitle => 'انتهت صلاحية الجلسة';
+
+  @override
+  String get screenReauthSheetSubtitle =>
+      'أدخل كلمة المرور لإعادة التحقق ومتابعة عملك دون فقدان أي بيانات.';
+
+  @override
+  String get screenReauthSheetPhoneLabel => 'رقم الموبايل المسجل';
+
+  @override
+  String get screenReauthSheetPasswordLabel => 'كلمة المرور';
+
+  @override
+  String get screenReauthSheetPasswordHint => 'أدخل كلمة المرور';
+
+  @override
+  String get screenReauthSheetVerifyBtn => 'تأكيد ومتابعة';
+
+  @override
+  String get screenReauthSheetSignOutBtn => 'تسجيل الخروج';
+
+  @override
+  String get screenReauthSheetSuccessMessage => 'تم تجديد الجلسة بنجاح.';
+
+  @override
+  String get screenLoginSessionExpiredNotice =>
+      'انتهت صلاحية جلستك. يرجى تسجيل الدخول مجدداً للمتابعة.';
+
+  @override
+  String get screenPasswordResetSendOtpBtn => 'إرسال رمز التحقق';
+
+  @override
+  String screenOtpDevPreviewHint(String code) {
+    return 'رمز المعاينة التطويري: $code';
+  }
+
+  @override
+  String screenOtpSubtitleDynamic(int count) {
+    return 'أدخل رمز التحقق المكوّن من $count أرقام المرسل إلى رقم جوالك';
+  }
+
+  @override
+  String screenOtpIncompleteErrorDynamic(int count) {
+    return 'يرجى إدخال رمز التحقق المكوّن من $count أرقام كاملاً';
+  }
+
+  @override
+  String get screenAccountCustomerCodeLabel => 'رقم العميل';
+
+  @override
+  String get screenAccountCustomerCodeCopied => 'تم نسخ رقم العميل';
+
+  @override
+  String get screenRegisterTermsLoadingError =>
+      'تعذر جلب وثيقة الشروط والأحكام حالياً؛ تأكد من الاتصال وحاول مجدداً.';
+
+  @override
+  String errorValidationPasswordMinLengthDynamic(int min) {
+    return 'يجب أن لا تقل كلمة المرور عن $min أحرف وتحتوي على حرف كبير وصغير ورقم.';
+  }
+
+  @override
+  String get screenOtpDeviceTitle => 'التحقق من الجهاز الجديد';
+
+  @override
+  String get screenOtpDeviceSubtitle =>
+      'تم رصد دخول من جهاز جديد. أدخل رمز التحقق المرسل إلى رقمك للمتابعة.';
+
+  @override
+  String get screenAccountSessionsMenu => 'الجلسات والأجهزة النشطة';
+
+  @override
+  String get screenAccountDeleteMenu => 'حذف الحساب';
+
+  @override
+  String get screenSecurityBlockBackToLogin => 'العودة لتسجيل الدخول';
+
+  @override
+  String get screenSecurityBlockForgotPassword => 'نسيت كلمة المرور؟';
+
+  @override
+  String get screenSecurityBlockCreateAccount => 'إنشاء حساب جديد';
+
+  @override
+  String get screenSecurityBlockLockedTitle => 'تم تعليق الدخول مؤقتاً';
+
+  @override
+  String get screenSecurityBlockLockedSubtitle =>
+      'تم إيقاف محاولات الدخول مؤقتاً لأسباب أمنية. يرجى المحاولة لاحقاً أو استعادة كلمة المرور.';
+
+  @override
+  String screenSecurityBlockLockedCountdown(int minutes) {
+    return 'الوقت المتبقي للمحاولة: $minutes دقيقة';
+  }
+
+  @override
+  String get screenSecurityBlockBannedTitle => 'الحساب محظور';
+
+  @override
+  String get screenSecurityBlockBannedSubtitle =>
+      'تم إيقاف الوصول إلى هذا الحساب. يرجى التواصل مع الدعم الفني.';
+
+  @override
+  String get screenSecurityBlockSuspendedTitle => 'الوصول للبوابة معلّق';
+
+  @override
+  String get screenSecurityBlockSuspendedSubtitle =>
+      'تم تعليق صلاحية الدخول لهذه البوابة مؤقتاً. يرجى التواصل مع الدعم الفني.';
+
+  @override
+  String get screenSecurityBlockRevokedTitle => 'تم سحب صلاحية البوابة';
+
+  @override
+  String get screenSecurityBlockRevokedSubtitle =>
+      'لم يعد هذا الحساب مخولاً للدخول إلى هذه البوابة.';
+
+  @override
+  String get screenSecurityBlockDeletedTitle => 'الحساب غير نشط';
+
+  @override
+  String get screenSecurityBlockDeletedSubtitle =>
+      'لم يعد هذا الحساب متاحاً لتسجيل الدخول. يمكنك إنشاء حساب جديد في أي وقت.';
+
+  @override
+  String get screenPendingDeletionBadge => 'بانتظار الحذف';
+
+  @override
+  String get screenPendingDeletionTitle => 'طلب حذف الحساب قيد المراجعة';
+
+  @override
+  String get screenPendingDeletionSubtitle =>
+      'تم استلام طلب حذف حسابك وهو قيد المراجعة الإدارية حالياً. يمكنك التراجع وإلغاء الطلب لاستعادة حسابك فوراً.';
+
+  @override
+  String get screenPendingDeletionCancelBtn => 'التراجع وإلغاء طلب الحذف';
+
+  @override
+  String get screenPendingDeletionSignOutBtn => 'تسجيل الخروج';
+
+  @override
+  String get screenChangePasswordTitle => 'تغيير كلمة المرور';
+
+  @override
+  String get screenChangePasswordSubtitle =>
+      'احرص على استخدام كلمة مرور قوية لحماية حسابك.';
+
+  @override
+  String get screenChangePasswordCurrentLabel => 'كلمة المرور الحالية';
+
+  @override
+  String get screenChangePasswordNewLabel => 'كلمة المرور الجديدة';
+
+  @override
+  String get screenChangePasswordConfirmLabel => 'تأكيد كلمة المرور الجديدة';
+
+  @override
+  String get screenChangePasswordSubmitBtn => 'حفظ كلمة المرور الجديدة';
+
+  @override
+  String get screenChangePasswordSuccess => 'تم تحديث كلمة المرور بنجاح.';
+
+  @override
+  String get screenSessionsTitle => 'الجلسات والأجهزة النشطة';
+
+  @override
+  String get screenSessionsSubtitle =>
+      'الجهاز الرئيسي محمي ولا يمكن حذفه مباشرة؛ يمكنك ترقية هذا الجهاز ليصبح الجهاز الرئيسي.';
+
+  @override
+  String get screenSessionsEmpty => 'لا توجد جلسات نشطة حالياً.';
+
+  @override
+  String get screenSessionsPrimaryBadge => 'الجهاز الرئيسي';
+
+  @override
+  String get screenSessionsSecondaryBadge => 'جهاز ثانوي';
+
+  @override
+  String get screenSessionsCurrentBadge => 'الجلسة الحالية';
+
+  @override
+  String get screenSessionsRevokeBtn => 'إنهاء الجلسة';
+
+  @override
+  String get screenSessionsRevokeOthersBtn => 'إنهاء جميع الجلسات الثانوية';
+
+  @override
+  String get screenSessionsPromoteBtn => 'تعيين هذا الجهاز كجهاز رئيسي';
+
+  @override
+  String get screenSessionsPromoteTitle => 'تعيين الجهاز الرئيسي';
+
+  @override
+  String get screenSessionsPromoteSubtitle =>
+      'أدخل كلمة المرور الحالية لتأكيد تعيين هذا الهاتف كجهازك الرئيسي.';
+
+  @override
+  String get screenSessionsCancelBtn => 'إلغاء';
+
+  @override
+  String get screenSessionsConfirmBtn => 'تأكيد';
+
+  @override
+  String get screenAccountDeletionTitle => 'طلب حذف الحساب';
+
+  @override
+  String get screenAccountDeletionWarning =>
+      'سيتم إيقاف عملياتك مؤقتاً فور إرسال الطلب لحين مراجعة الإدارة، ولن تتمكن من التعديل حتى التراجع أو الاعتماد النهائي.';
+
+  @override
+  String get screenAccountDeletionReasonLabel => 'سبب طلب الحذف (اختياري)';
+
+  @override
+  String get screenAccountDeletionReasonHint => 'اذكر السبب إن رغبت...';
+
+  @override
+  String get screenAccountDeletionPasswordLabel => 'تأكيد كلمة المرور الحالية';
+
+  @override
+  String get screenAccountDeletionSubmitBtn => 'إرسال طلب حذف الحساب';
+
+  @override
+  String get screenAccountDeletionSuccess => 'تم إرسال طلب حذف الحساب بنجاح.';
+
+  @override
+  String get errorValidationActionSuccessFallback => 'تم تنفيذ العملية بنجاح.';
 }

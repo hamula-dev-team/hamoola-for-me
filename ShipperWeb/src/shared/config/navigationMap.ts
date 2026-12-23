@@ -49,6 +49,44 @@ export const SHIPPER_NAVIGATION_GROUPS: ShipperNavGroup[] = [
     ],
   },
   {
+    id: 'account',
+    labelKey: 'nav.groups.account',
+    items: [
+      {
+        id: 'dashboard',
+        path: '/dashboard',
+        labelKey: 'nav.items.dashboard',
+        icon: 'home',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+      {
+        id: 'verify-identity',
+        path: '/verify-identity',
+        labelKey: 'nav.items.verifyIdentity',
+        icon: 'shieldCheck',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+      {
+        id: 'profile-documents',
+        path: '/profile/documents',
+        labelKey: 'nav.items.profileDocuments',
+        icon: 'documentLines',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+      {
+        id: 'account-security',
+        path: '/profile/security',
+        labelKey: 'nav.items.accountSecurity',
+        icon: 'lock',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+    ],
+  },
+  {
     id: 'workspace',
     labelKey: 'nav.groups.workspace',
     items: [
@@ -73,4 +111,3 @@ export const SHIPPER_NAVIGATION_GROUPS: ShipperNavGroup[] = [
     ],
   },
 ];
-

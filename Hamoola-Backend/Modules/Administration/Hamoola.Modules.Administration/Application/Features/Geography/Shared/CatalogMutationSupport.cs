@@ -66,7 +66,7 @@ internal sealed class CatalogMutationSupport(
             actionCode: actionCode,
             summary: summary,
             actorUserId: actorContext.ActorUserId ?? Guid.Empty,
-            actorRole: actorContext.ActorRole,
+            actorRole: actorContext.ActorRole ?? string.Empty,
             occurredAtUtc: nowUtc,
             reason: string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
             previousStateJson: previousState is null ? null : JsonSerializer.Serialize(previousState),

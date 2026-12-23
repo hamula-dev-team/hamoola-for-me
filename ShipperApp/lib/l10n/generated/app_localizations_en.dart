@@ -267,7 +267,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenHomeGreetingPrefix => 'Hello, ';
 
   @override
-  String get screenHomeDefaultShipperName => 'Ahmed Mohammed';
+  String get screenHomeDefaultShipperName => 'Shipper Partner';
 
   @override
   String get screenHomeNotificationsSemantics => 'Notifications';
@@ -1447,4 +1447,454 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get screenCreateShipmentLocateFallbackToast =>
       'Default city applied because device GPS permission is unavailable';
+
+  @override
+  String get screenHomeShellNavHome => 'Home';
+
+  @override
+  String get screenHomeShellNavShipments => 'My Shipments';
+
+  @override
+  String get screenHomeShellNavWallet => 'Wallet';
+
+  @override
+  String get screenHomeShellNavAccount => 'My Account';
+
+  @override
+  String get screenAccountRoleShipper => 'Shipper';
+
+  @override
+  String get screenAccountPhoneLabel => 'Phone Number';
+
+  @override
+  String get screenAccountPhoneCopied => 'Phone number copied';
+
+  @override
+  String get screenAccountSectionInfo => 'Account Info';
+
+  @override
+  String get screenAccountShipperProfile => 'Shipper Profile';
+
+  @override
+  String get screenAccountAddressLocation => 'Address & Location';
+
+  @override
+  String get screenAccountSectionOps => 'Hamoula Operations';
+
+  @override
+  String get screenAccountMyLoads => 'My Loads';
+
+  @override
+  String get screenAccountMyWallet => 'My Wallet';
+
+  @override
+  String get screenAccountPrivacyTitle => 'Privacy & Security';
+
+  @override
+  String get screenAccountChangePassword => 'Change Password';
+
+  @override
+  String get screenAccountBiometricLogin => 'Use biometric sign-in';
+
+  @override
+  String get screenAccountBiometricPayment => 'Use biometric payment approval';
+
+  @override
+  String get screenAccountTerms => 'Terms & Conditions';
+
+  @override
+  String get screenAccountPrivacyPolicy => 'Privacy Policy';
+
+  @override
+  String get screenAccountSupportTitle => 'Support & Help';
+
+  @override
+  String get screenAccountCustomerService => 'Customer Support';
+
+  @override
+  String get screenAccountSocialMedia => 'Social Channels';
+
+  @override
+  String get screenAccountTollFree => 'Toll-Free Support';
+
+  @override
+  String get screenAccountServicePoints => 'Service Points';
+
+  @override
+  String get screenAccountCustomization => 'App Preferences';
+
+  @override
+  String get screenAccountShareApp => 'Share Hamoula App';
+
+  @override
+  String get screenAccountFeatureSoon =>
+      'This feature will be available shortly.';
+
+  @override
+  String get screenAccountPrivacyPolicyBody =>
+      'Hamoula protects your personal identity records and verification images under strict confidentiality. Uploaded documents are used solely for identity verification and never exposed publicly.';
+
+  @override
+  String get screenVerifyAccountTitle => 'Account Verification';
+
+  @override
+  String get screenVerifySectionHeading => 'Personal Identity Details';
+
+  @override
+  String get screenVerifyFullNameCardTitle => 'Full Name';
+
+  @override
+  String get screenVerifyIdCardSectionTitle => 'National ID Details';
+
+  @override
+  String get screenVerifyDocTypeLabel => 'Document Type';
+
+  @override
+  String get screenVerifyDocTypeValue => 'National ID';
+
+  @override
+  String get screenVerifyNationalityLabel => 'Nationality';
+
+  @override
+  String get screenVerifyNationalityPlaceholder => 'Select Nationality';
+
+  @override
+  String get screenVerifyIdNumberHint => 'National ID Number';
+
+  @override
+  String get screenVerifyIssuingAuthorityHint => 'Issuing Authority';
+
+  @override
+  String get screenVerifyIssueDateLabel => 'Issue Date';
+
+  @override
+  String get screenVerifyExpiryDateLabel => 'Expiry Date';
+
+  @override
+  String get screenVerifyPlaceOfBirthHint => 'Place of Birth';
+
+  @override
+  String get screenVerifyBirthDateLabel => 'Date of Birth';
+
+  @override
+  String get screenVerifyPhotosSectionTitle => 'National ID Photos';
+
+  @override
+  String get screenVerifyPhotoFrontTitle => 'ID Card Front Photo';
+
+  @override
+  String get screenVerifyPhotoFrontHint =>
+      'Capture a clear front photo of your ID card';
+
+  @override
+  String get screenVerifyPhotoBackTitle => 'ID Card Back Photo';
+
+  @override
+  String get screenVerifyPhotoBackHint =>
+      'Capture a clear back photo of your ID card';
+
+  @override
+  String get screenVerifyPhotoSelfieTitle => 'Selfie with ID Card';
+
+  @override
+  String get screenVerifyPhotoSelfieHint =>
+      'Take a clear photo of your face while holding the ID card';
+
+  @override
+  String get screenVerifyPhotoAttachedLabel =>
+      'Photo selected — tap to replace';
+
+  @override
+  String get screenVerifyPhotoSourceTitle => 'Choose Photo Source';
+
+  @override
+  String get screenVerifyPhotoSourceCamera => 'Take Photo with Camera';
+
+  @override
+  String get screenVerifyPhotoSourceGallery => 'Choose from Gallery';
+
+  @override
+  String get screenVerifyPhotoPickError =>
+      'Could not process the selected photo. Please choose a valid image and try again.';
+
+  @override
+  String get screenVerifyPhotoProcessingLabel => 'Optimizing photo...';
+
+  @override
+  String get screenVerifyLockedUnderReviewBanner =>
+      'Your verification request is currently under review and cannot be edited until review completes.';
+
+  @override
+  String get screenVerifyApprovedBanner =>
+      'Your personal identity has been approved and your account is verified.';
+
+  @override
+  String get screenVerifyRejectedBannerTitle => 'Updates Required';
+
+  @override
+  String get screenVerifySubmitBtn => 'Submit';
+
+  @override
+  String get screenVerifySubmittedToast =>
+      'Identity verification submitted for review.';
+
+  @override
+  String get screenVerifyPhotoRequiredError =>
+      'Please attach this photo to continue.';
+
+  @override
+  String get screenVerifyNationalityYemen => 'Yemen';
+
+  @override
+  String get screenVerifyNationalitySaudi => 'Saudi Arabia';
+
+  @override
+  String get screenVerifyNationalityUae => 'United Arab Emirates';
+
+  @override
+  String get screenVerifyNationalityOman => 'Oman';
+
+  @override
+  String get screenConnectivityBannerOfflineTitle => 'No internet connection';
+
+  @override
+  String get screenConnectivityBannerOfflineSubtitle =>
+      'Your work stays saved. Updates will resume once connected.';
+
+  @override
+  String get screenConnectivityBannerRestoredMessage =>
+      'Internet connection restored.';
+
+  @override
+  String get screenReauthSheetTitle => 'Session Expired';
+
+  @override
+  String get screenReauthSheetSubtitle =>
+      'Enter your password to verify your identity and continue without losing your current work.';
+
+  @override
+  String get screenReauthSheetPhoneLabel => 'Registered Mobile Number';
+
+  @override
+  String get screenReauthSheetPasswordLabel => 'Password';
+
+  @override
+  String get screenReauthSheetPasswordHint => 'Enter your password';
+
+  @override
+  String get screenReauthSheetVerifyBtn => 'Verify & Continue';
+
+  @override
+  String get screenReauthSheetSignOutBtn => 'Sign Out';
+
+  @override
+  String get screenReauthSheetSuccessMessage =>
+      'Session restored successfully.';
+
+  @override
+  String get screenLoginSessionExpiredNotice =>
+      'Your session has expired. Please sign in again to continue.';
+
+  @override
+  String get screenPasswordResetSendOtpBtn => 'Send Verification Code';
+
+  @override
+  String screenOtpDevPreviewHint(String code) {
+    return 'Development verification code: $code';
+  }
+
+  @override
+  String screenOtpSubtitleDynamic(int count) {
+    return 'Enter the $count-digit verification code sent to your mobile number';
+  }
+
+  @override
+  String screenOtpIncompleteErrorDynamic(int count) {
+    return 'Please enter the complete $count-digit verification code';
+  }
+
+  @override
+  String get screenAccountCustomerCodeLabel => 'Customer Code';
+
+  @override
+  String get screenAccountCustomerCodeCopied => 'Customer code copied';
+
+  @override
+  String get screenRegisterTermsLoadingError =>
+      'Unable to load active terms right now; please check your connection and try again.';
+
+  @override
+  String errorValidationPasswordMinLengthDynamic(int min) {
+    return 'Password must be at least $min characters and include uppercase, lowercase letters, and a digit.';
+  }
+
+  @override
+  String get screenOtpDeviceTitle => 'Verify New Device';
+
+  @override
+  String get screenOtpDeviceSubtitle =>
+      'A sign-in from a new device was detected. Enter the verification code sent to your phone.';
+
+  @override
+  String get screenAccountSessionsMenu => 'Active Sessions & Devices';
+
+  @override
+  String get screenAccountDeleteMenu => 'Delete Account';
+
+  @override
+  String get screenSecurityBlockBackToLogin => 'Back to Sign In';
+
+  @override
+  String get screenSecurityBlockForgotPassword => 'Forgot Password?';
+
+  @override
+  String get screenSecurityBlockCreateAccount => 'Create New Account';
+
+  @override
+  String get screenSecurityBlockLockedTitle => 'Sign-In Temporarily Restricted';
+
+  @override
+  String get screenSecurityBlockLockedSubtitle =>
+      'Sign-in attempts have been temporarily paused for security. Please try again later or reset your password.';
+
+  @override
+  String screenSecurityBlockLockedCountdown(int minutes) {
+    return 'Time remaining: $minutes min';
+  }
+
+  @override
+  String get screenSecurityBlockBannedTitle => 'Account Restricted';
+
+  @override
+  String get screenSecurityBlockBannedSubtitle =>
+      'Access to this account has been restricted. Please contact support for assistance.';
+
+  @override
+  String get screenSecurityBlockSuspendedTitle => 'Portal Access Suspended';
+
+  @override
+  String get screenSecurityBlockSuspendedSubtitle =>
+      'Access to this portal is temporarily suspended. Please contact support.';
+
+  @override
+  String get screenSecurityBlockRevokedTitle => 'Portal Access Revoked';
+
+  @override
+  String get screenSecurityBlockRevokedSubtitle =>
+      'This account is no longer authorized to access this portal.';
+
+  @override
+  String get screenSecurityBlockDeletedTitle => 'Account Inactive';
+
+  @override
+  String get screenSecurityBlockDeletedSubtitle =>
+      'This account is no longer available for sign-in. You can create a new account anytime.';
+
+  @override
+  String get screenPendingDeletionBadge => 'Pending Deletion';
+
+  @override
+  String get screenPendingDeletionTitle => 'Account Deletion Under Review';
+
+  @override
+  String get screenPendingDeletionSubtitle =>
+      'Your account deletion request has been received and is under administrative review. You may cancel the request to restore access immediately.';
+
+  @override
+  String get screenPendingDeletionCancelBtn =>
+      'Cancel Deletion & Restore Account';
+
+  @override
+  String get screenPendingDeletionSignOutBtn => 'Sign Out';
+
+  @override
+  String get screenChangePasswordTitle => 'Change Password';
+
+  @override
+  String get screenChangePasswordSubtitle =>
+      'Use a strong password to protect your account.';
+
+  @override
+  String get screenChangePasswordCurrentLabel => 'Current Password';
+
+  @override
+  String get screenChangePasswordNewLabel => 'New Password';
+
+  @override
+  String get screenChangePasswordConfirmLabel => 'Confirm New Password';
+
+  @override
+  String get screenChangePasswordSubmitBtn => 'Save New Password';
+
+  @override
+  String get screenChangePasswordSuccess => 'Your password has been updated.';
+
+  @override
+  String get screenSessionsTitle => 'Active Sessions & Devices';
+
+  @override
+  String get screenSessionsSubtitle =>
+      'Your primary device is protected and cannot be revoked directly; you may promote this device to primary.';
+
+  @override
+  String get screenSessionsEmpty => 'No active sessions found.';
+
+  @override
+  String get screenSessionsPrimaryBadge => 'Primary Device';
+
+  @override
+  String get screenSessionsSecondaryBadge => 'Secondary Device';
+
+  @override
+  String get screenSessionsCurrentBadge => 'Current Session';
+
+  @override
+  String get screenSessionsRevokeBtn => 'Revoke Session';
+
+  @override
+  String get screenSessionsRevokeOthersBtn => 'Revoke All Secondary Sessions';
+
+  @override
+  String get screenSessionsPromoteBtn => 'Set This Device as Primary';
+
+  @override
+  String get screenSessionsPromoteTitle => 'Set Primary Device';
+
+  @override
+  String get screenSessionsPromoteSubtitle =>
+      'Enter your current password to promote this device as your primary device.';
+
+  @override
+  String get screenSessionsCancelBtn => 'Cancel';
+
+  @override
+  String get screenSessionsConfirmBtn => 'Confirm';
+
+  @override
+  String get screenAccountDeletionTitle => 'Request Account Deletion';
+
+  @override
+  String get screenAccountDeletionWarning =>
+      'Operations will be paused immediately upon submission pending admin review until cancelled or permanently approved.';
+
+  @override
+  String get screenAccountDeletionReasonLabel => 'Deletion Reason (Optional)';
+
+  @override
+  String get screenAccountDeletionReasonHint =>
+      'Share your reason if you wish...';
+
+  @override
+  String get screenAccountDeletionPasswordLabel => 'Confirm Current Password';
+
+  @override
+  String get screenAccountDeletionSubmitBtn => 'Submit Deletion Request';
+
+  @override
+  String get screenAccountDeletionSuccess =>
+      'Your account deletion request has been submitted.';
+
+  @override
+  String get errorValidationActionSuccessFallback =>
+      'Action completed successfully.';
 }

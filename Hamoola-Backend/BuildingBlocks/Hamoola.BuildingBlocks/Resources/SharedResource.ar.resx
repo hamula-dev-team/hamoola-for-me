@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common.Auth.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية تنفيذ هذا الإجراء.</value>
+  </data>
+  <data name="Common.Auth.Unauthorized" xml:space="preserve">
+    <value>يلزم تسجيل الدخول للوصول إلى هذا المورد.</value>
+  </data>
+  <data name="Common.Concurrency.Conflict" xml:space="preserve">
+    <value>تم تعديل البيانات بواسطة عملية أخرى؛ يرجى التحديث وإعادة المحاولة.</value>
+  </data>
+  <data name="Common.Concurrency.InvalidToken" xml:space="preserve">
+    <value>رمز التزامن المرسل غير صالح.</value>
+  </data>
+  <data name="Common.Conflict" xml:space="preserve">
+    <value>تعارض الطلب مع الحالة الحالية للبيانات.</value>
+  </data>
+  <data name="Common.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية تنفيذ هذا الإجراء.</value>
+  </data>
+  <data name="Common.NotFound" xml:space="preserve">
+    <value>المورد المطلوب غير موجود.</value>
+  </data>
+  <data name="Common.ServiceUnavailable" xml:space="preserve">
+    <value>الخدمة غير متاحة مؤقتاً، يرجى المحاولة بعد قليل.</value>
+  </data>
+  <data name="Common.Success" xml:space="preserve">
+    <value>تمت العملية بنجاح.</value>
+  </data>
+  <data name="Common.TooManyRequests" xml:space="preserve">
+    <value>تم تجاوز الحد المسموح به من المحاولات، يرجى الانتظار قليلاً.</value>
+  </data>
+  <data name="Common.Unauthorized" xml:space="preserve">
+    <value>يلزم تسجيل الدخول للوصول إلى هذا المورد.</value>
+  </data>
+  <data name="Common.UnexpectedError" xml:space="preserve">
+    <value>حدث خطأ غير متوقع، يرجى المحاولة مرة أخرى لاحقاً.</value>
+  </data>
+  <data name="Common.ValidationFailed" xml:space="preserve">
+    <value>تعذر تنفيذ الطلب بسبب بيانات غير صالحة.</value>
+  </data>
+  <data name="Common.Account.AccessDenied" xml:space="preserve">
+    <value>هذا الحساب غير مخوّل بتنفيذ هذه العملية.</value>
+  </data>
+  <data name="Common.Account.VerificationRequired" xml:space="preserve">
+    <value>يجب إكمال توثيق الحساب قبل تنفيذ هذه العملية.</value>
+  </data>
+</root>

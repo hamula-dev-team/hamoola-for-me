@@ -1,67 +1,52 @@
 # Hamoola Session Progress & Handoff (`PROGRESS.md`)
 
-**Last Updated:** 2026-12-22
-**Repositories & Active Branches:**
-- `d:\HamoolaProject\hamoola-for-me` -> **`dev`** (includes AdminWeb geography workspace, country-boundary review flow, managed IANA time zones, and PartnerWeb route-first marketplace)
-- `d:\HamoolaProject\Hamoula-Load-Lifecycle` -> **`docs/ph01-baseline-and-shipper-ui`** (untracked `01-إنشاء-الحمولة-والمسودات.zip` untouched)
+**Last Updated:** 2026-12-23
+**Historical Archive:** [docs/PROGRESS_ARCHIVE.md](./docs/PROGRESS_ARCHIVE.md)
+**Integration Blueprint:** [docs/INTEGRATION_MERGE_BLUEPRINT.md](./docs/INTEGRATION_MERGE_BLUEPRINT.md)
 
 ---
 
-## 1. Current Baseline (`PH01–PH03` Complete Across All 3 Web Portals)
-- **`PH01–PH02` (Drafts, Locations, Items, Attachments & Publishing):** Complete across PostgreSQL, `Hamoola-Backend`, and `ShipperWeb` (`LoadStatusHistory` audit, `Audience`/`DistributionPhase`/`BiddingDeadlineUtc` search filtering, `Published`+`Suspended` visibility, explicit dev-header auth).
-- **`PH03` (Marketplace Competition, Holds, Bidding & Monitoring):**
-  - **`Hamoola-Backend` & `AdminWeb` (`/operations/loads-marketplace`) & `ShipperWeb` (`/loads/active/:loadId`):** multi-hold moderation (`Operational`/`Financial`), `Bid` & append-only `BidRevisionHistory` (`IProviderEligibilityGate`, `Anti-Sniping`, `Disqualify`), `Attachment Quarantine` (`403`), owner-masked `marketplace-overview`, manual `close-bidding`, and hold-gated `republish`.
-  - **`PartnerWeb` (`:5175`, PH03 Carrier Track):** `/marketplace/loads` supports regional/city/district/hub/truck/currency/proximity search and KPI cards; `/marketplace/loads/:publishingCycleId` is a dedicated, reloadable full-specification page backed by a role-checked safe marketplace projection; applied filters remain in the URL for browser back and direct-return navigation. `/marketplace/my-bids` includes `BidCard` with revision history and optimistic-concurrency revise/withdraw actions. Bidding uses an idempotency key. Uses Deep Industrial Teal (`#0F5C6E` / `#14B8A6`) matching `ShipperWeb` (synced in `DESIGN_GUIDELINES.md` & `hamoola-ui-design-system`).
-  - **PartnerWeb marketplace redesign:** Added route-first search, applied-filter chips and URL preservation, local pickup-date filtering, city-centered proximity presets (25/50/100/250/500 km, no default), list/map switch with approximate safe catalog points, and a bid review-confirm step. Marketplace search keeps existing role/audience/deadline filtering. Cargo/public-number suggestion search and live route/viewport mapping remain deferred.
-  - **Managed timezone data:** nullable IANA `time_zone_id` was added for cities and logistics hubs, exposed in AdminWeb, validated in API and geography sync. Migration `Hamoula-Load-Lifecycle/database-design/sql/09-migrate-geography-time-zones.sql` was applied to `hamoola_db_test`; no existing rows were backfilled. Pickup-date filtering uses hub zone then city zone; unknown-zone loads are excluded.
-- **Governance Cleanup Complete:** Merged `.agent/rules/10-postgres-efcore-governance.md` into canonical `.agent/rules/10-hybrid-postgresql-efcore-governance.md` (with `00-workspace-boundaries.md §2` reference fix) and removed the superseded duplicate.
-- **Database (`PostgreSQL 18 + PostGIS` -> `hamoola_db_test`):** Contains `administration`, `transport_requests`, `marketplace` (8 tables), `finance` (16 tables). `identity` & `transport_resources` belong to teammate Shehab (not yet deployed).
-- **Always-On Dev Daemons:** Keep `Hamoola.API (:5232)`, `AdminWeb (:5173)`, `ShipperWeb (:5174)`, and `PartnerWeb (:5175)` live (stop `Hamoola.API` only during `dotnet build` / `dotnet test`, then restart).
+## 1. Active Branches & Runtime Daemons
+* `hamoola-for-me` -> **`integration/shehab-mustafa`** (full-repository enterprise merge of **`origin/track/mustafa @ 20aa8d5`** + **`origin/track/shehab @ 56517772`** across all 7 Hamoola apps, all 12 PostgreSQL 18 schemas, `.agent/rules/` `00`–`16`, `.agent/skills/`, and root `v2.0` design guidelines; `main`, `dev`, `track/mustafa`, and `track/shehab` untouched).
+* `Hamoula-Load-Lifecycle` -> **`docs/ph01-baseline-and-shipper-ui`** (upstream specs + SQL-First migrations `01`..`09` mirrored into `hamoola-for-me/Hamoola-Backend/database/sql/`).
+* Always-on dev daemons: `Hamoola.API (:5232)` (unified 8-module runtime, `/health` verified **`200 Healthy`**), `AdminWeb (:5173)`, `ShipperWeb (:5174)`, `PartnerWeb (:5175)`.
+* PostgreSQL 18 + PostGIS (`hamoola_db_test` + clean-slate `bootstrap-db.ps1` verified): **all 12 module schemas initialized live** (`administration`, `audit`, `documents`, `finance`, `identity`, `marketplace`, `profiles`, `rbac`, `settings`, `staff`, `transport_requests`, `verification`) via `00_shehab_identity_baseline.sql` + `01`..`09.sql` (including 8 `identity` + 14 `staff` `__EFMigrationsHistory` baseline rows; `IdentityDbContext_LiveDatabase_HasZeroPendingMigrations` passed).
 
----
+## 2. Module Status (`M-DoD`)
+* **`Administration` (`administration`, Mustafa):** `v1 Core Closed` — Geography/Boundaries/TimeZones, Cargo, Vehicles, Currencies, Governance (`AdminWeb`). Pending later: Append-Only Audit UI & licensed dev seeders (`P5`).
+* **`TransportRequests` (`transport_requests`, Mustafa):** `v1 Core Closed (PH01–PH02)` — Drafts, Locations, Items, Attachments, Publishing, `Outbox` (`ShipperWeb`). Minor `v1.1` items in §5.
+* **`Marketplace` (`marketplace`, Mustafa):** `PH03 Core + P1 Privacy Closed / PH04 Pending` — Cycles, Snapshots, Holds, Bidding, Revisions, Moderation, 3-portal UI, and fail-closed `INetworkMembershipReader` (`PrivateNetwork` search & bidding protection) complete. Next: 3 deferred E2E specs (pre-merge) and `PH04` `LoadAwards` & `LoadReversalRequests`.
+* **`Finance` (`finance`, Mustafa):** `Wallets & Double-Entry Ledger Implemented / PH05 Escrow Pending` — `DoubleEntryLedgerService`, `WalletsAndLedgerService`, `FinanceWalletReader`, wallet/admin-ledger endpoints, and `IFinanceEscrowGateway` contract exist; `EscrowOperations` & `Saga/Outbox` start in `PH05`.
+* **`Execution` (`execution`, Mustafa):** `Not Started (PH06–PH09)` — Driver/vehicle assignment, milestones, `ePOD`, tracking, disputes, closure/archival.
+* **`Identity`, `Staff`, `Profiles`, `Verification` (Shehab):** `Merged into integration/shehab-mustafa` — Plugged into `Hamoola.API` via live cross-team adapters (`PortalAccountShipperVerificationGate`, `PortalAccountProviderEligibilityGate`, `PortalAccountDisplayReader`) over `Hamoola.BuildingBlocks` contracts without altering Shehab's module internals.
 
-## 2. Module Closure Matrix (`M-DoD`)
-| Module (`Schema`) | Owner | Status | Notes / Remaining Gate |
-| :--- | :---: | :--- | :--- |
-| **`Administration`** (`administration`) | Mustafa | **`v1 Core Closed`** | Geography/Boundaries/TimeZones, Cargo, Vehicles, Currencies, Governance (`AdminWeb`). KYC/RBAC on Shehab track; boundary review drafts stay governed in Maps & Boundaries. |
-| **`TransportRequests`** (`transport_requests`) | Mustafa | **`v1 Core Closed (PH01–PH02)`** | Drafts, Locations, Items, Attachments, Publishing, `Outbox` (`ShipperWeb`). Small `v1.1` enhancements deferred in §5 below; live `IShipperVerificationGate` awaits Shehab. |
-| **`Marketplace`** (`marketplace`) | Mustafa | **`PH03 Closed / PH04 Pending`** | Cycles, Snapshots, Holds, Bidding, Revisions, Moderation, and `PartnerWeb`/`ShipperWeb`/`AdminWeb` UI complete. Next: `LoadAwards` & `LoadReversalRequests` after `PH04–PH05` spec reconciliation. |
-| **`Finance`** (`finance`) | Mustafa | **`SQL Baseline Only / Backend Pending`** | 16 tables exist in `hamoola_db_test`; `Hamoola.Modules.Finance` starts with `PH04–PH05` (`Wallets`, `Ledger`, `EscrowOperations`, `Saga/Outbox`). |
-| **`Execution`** (`execution`) | Mustafa | **`Not Started (PH06–PH09)`** | Driver/vehicle assignment, milestones, `ePOD`, tracking, disputes, closure/archival. |
-| **`Identity` & `TransportResources`** | Shehab | **`Isolated (Shehab Track)`** | Plug-and-play via `Hamoola.BuildingBlocks/Identity/` DI interfaces (§4). |
+## 3. Active Priority Queue
+* **Completed (`integration/shehab-mustafa` Full-Stack Convergence):**
+  * **Slices 1–4 (`track/mustafa @ 20aa8d5`):** Unified `BuildingBlocks/Hamoola.BuildingBlocks/`, added `global.json` + `Directory.Packages.props` (`ManagePackageVersionsCentrally=true`) + `xunit.v3 4.0.4`, self-contained `Hamoola-Backend/database/sql/01..09.sql` + `bootstrap-db.ps1`, Web Auth Bridges + dual Dark Mode sync, `Rule 13` reservation + `Rule 16` renumbering, and `docs/INTEGRATION_MERGE_BLUEPRINT.md`.
+  * **Slice 5 (`integration/shehab-mustafa` — Full 7-App Merge of `20aa8d5` + `c402412`):**
+    * Resolved all 88 cross-track conflicts across `.agent/`, `Hamoola-Backend` (`13` projects, `0` build errors, `27/27` ArchitectureTests, `215/215` UnitTests), `AdminWeb` (`L3` green, `33/33` unit tests), `ShipperWeb` (`L3` green, `19/19` unit tests), `PartnerWeb` (`L3` green), `MainWeb`, `DriverApp` (`flutter analyze` + `flutter test` green), and `ShipperApp` (`connectivity_plus: 7.3.1` + 3-state auth router + `/shipments/*`).
+    * Wired live cross-team adapters in `Hamoola.API/Integration/` (`IShipperVerificationGate`, `IProviderEligibilityGate`, `IAccountDisplayReader`) + `DevFallbackCurrentActorContext` gated behind `DevAuthFallback:Enabled`.
+    * Connected `configureAdminAuthBridge`, `configureShipperAuthBridge`, and `configurePartnerAuthBridge` directly to Shehab's live `sessionManager` token & Single-Flight refresh pipeline across all 3 authenticated web portals.
+  * **Slice 6 (`integration/shehab-mustafa` — Full 12-Schema PostgreSQL 18 Convergence + Shehab `60bb116c` & `56517772`):**
+    * Merged Shehab's `AdminWeb` command hub + `Staff` RBAC hardening (`60bb116c`) and clean PostgreSQL 18 baseline `00_shehab_identity_baseline.sql` (`56517772`).
+    * Upgraded `bootstrap-db.ps1` with Windows PostgreSQL auto-discovery, guarded `07-allow-pin-region-load-stops-and-seed-yemen-capitals.sql` for empty DBs, and added the 22 `identity`/`staff` `__EFMigrationsHistory` baseline rows (`IdentityDbContext_LiveDatabase_HasZeroPendingMigrations` green).
+    * Verified full clean-slate 12-schema bootstrap (`hamoola_full_verify`), updated `hamoola_db_test`, confirmed `AdminWeb` (`33/33` + `vite build`), `Hamoola-Backend` (`27/27` Architecture + `215/215` Unit), and live `GET http://localhost:5232/health` -> **`200 Healthy`**.
+* **Next Immediate Step:** Promote `integration/shehab-mustafa` -> `dev` upon joint sign-off with Shehab (and note that the 16 `Hamoola.IntegrationTests` requiring a seeded `staff.employees` SuperAdmin row pass once a local dev SuperAdmin is seeded).
+* **P2:** Reconcile `PH04–PH05` spec conflicts (`DB-PH03-004`, `DB-PH04-001`, `DB-PH05-001`, current SQL) before any schema/EF work.
+* **P3–P4:** Implement `PH04` (`LoadAwards` & `LoadReversalRequests`) and `PH05` (`Finance Escrow` & `Saga/Outbox`) via Atomic 3-Phase Split.
+* **P5–P7:** `Administration` Append-Only Audit + licensed dev Seeders -> `PH06` `Execution` backend contracts -> Driver UI (`DriverApp` vs `DriverWeb` decision at `PH06–PH07`).
 
----
+## 4. Locked Boundaries & Shehab Plug-in Contracts
+* **Scope Locks:** `DriverApp` & `ShipperApp` remain frozen on Mustafa's track; never modify Shehab's modules or schemas directly.
+* **Canonical `PH03` Naming:** Keep `CycleStatus`, `CycleVersion`, `BiddingDeadlineUtc`, `ClosedByAdmin`.
+* **DI Interfaces (`Hamoola-Backend/BuildingBlocks/Hamoola.BuildingBlocks/Identity/`):**
+  * `ICurrentActorContext` (`string? ActorRole`, `IsInAnyRole` + default `IsInRole`, `VerificationStatus`, `TokenPurpose`, `AccountType`).
+  * `IShipperVerificationGate`, `IAccountDisplayReader`, `IProviderEligibilityGate`.
+  * `INetworkMembershipReader` — default **fail-closed** (`FailClosedNetworkMembershipReader`).
+* **Roles (`HamoolaActorRoles`):** `SuperAdmin`, `Admin`, `FinanceAdmin`, `ShipperOwner`, `PartnerDispatcher`, `IndependentDriver`, `FleetDriver`.
+* **Canonical `account_type`:** `SHIPPER_INDIVIDUAL`, `SHIPPER_BUSINESS`, `TRANSPORT_PARTNER`, `DRIVER_INDEPENDENT`, `DRIVER_FLEET`.
+* **Web Auth Bridge:** `configureAdminAuthBridge`, `configureShipperAuthBridge`, `configurePartnerAuthBridge` ready to plug straight into Shehab's `sessionManager` at `dev` merge.
 
-## 3. Next Stage & Deferred Hygiene
-0. **AdminWeb Geography Source Review:** Country selection previews attributed GeoBoundaries geometry as unapproved. Saving a country stages a server-fetched country boundary draft under the registered commercial source, without requiring a pre-existing country coverage rule. `POST /api/v1/admin/catalogs/geography/boundaries/fetch-country-draft` records the provider license and attribution. The draft stays inactive until an administrator approves it in Maps & Boundaries. A missing or restricted source leaves the country saved and reports the review limitation.
-1. **Primary Next Stage — `PH04` Awarding & Escrow Hold Foundation (Atomic 3-Phase Split):**
-   - Before PH04 implementation, reconcile `DB-PH03-004`, `DB-PH04-001`, `DB-PH05-001`, the award/reversal narrative, and the current SQL. They disagree on whether selection creates a final award before escrow funding, and on how a temporary funding reservation is represented. Keep schema/EF changes behind the PH09 review gate.
-   - Accepted search semantics for a later approved implementation: a selected pickup date matches when the load's pickup window overlaps that local calendar day at origin. Resolve the day using the origin zone; interpret delivery time using the destination zone. Reject nonexistent DST local times and require an explicit first/second occurrence when a local time is ambiguous.
-   - Time-zone recommendation for that implementation: persist a canonical IANA zone ID resolved from an approved pickup site/hub (with a governed city fallback); use IANA time-zone rules for local-day overlap and DST validation. Do not derive this from a fixed UTC offset or resolve private coordinates through a live third-party geocoder. The repo currently has no approved location-to-zone mapping, so pickup-date search and local-time persistence remain deferred pending PH09 and a documented mapping/source decision. The open-source `timezone-boundary-builder` dataset needs license review before adoption.
-   - Once those gates are cleared, audit `Hamoula-Load-Lifecycle/` specs (`03-LoadAwards-and-Reversals.md`, `04-Finance-Escrow/*`, `DB-PH04-*`) vs `marketplace.load_awards` + `finance.escrow_operations` and present the `PH04` Slice 1 DB/API plan first.
-2. **Deferred Pre-Merge L4 Hygiene:**
-   - Align 3 pre-existing failing E2E specs unrelated to `PH03`: `ShipperWeb/e2e/shipper-drafts.spec.ts:208` (`"دبوس دقيق"`), `AdminWeb/e2e/admin-stage1-2.spec.ts:78`, and `AdminWeb/e2e/keyboard-shortcuts.spec.ts:96`.
-   - Optionally add `vitest` / `@testing-library/react` / `@playwright/test` to `PartnerWeb` (via `07-dependency-and-installation-gate.md`) when adding automated `ShipperWeb <-> PartnerWeb <-> AdminWeb` E2E coverage.
-
----
-
-## 4. Locked Boundaries & Shehab Identity Contract (`Plug-and-Play`)
-- **Scope Locks:** `DriverApp` & `ShipperApp` remain **frozen**; `LoadAwards`/`Escrow` stay isolated to `PH04+`.
-- **Canonical `PH03` Naming:** Keep `CycleStatus`, `CycleVersion`, `BiddingDeadlineUtc`, `ClosedByAdmin` as implemented in `Hamoola-Backend` & PostgreSQL.
-- **Interfaces to Override in DI (`Hamoola.BuildingBlocks/Identity/`):**
-  - `ICurrentActorContext` (replaces dev-header fallback in `HttpCurrentActorContext`).
-  - `IShipperVerificationGate` (`EnsureCanPublishLoadAsync`) — dev default: `PermissiveVerificationGate`.
-  - `IAccountDisplayReader` (`GetAccountSummariesAsync`: `DisplayName`, `RoleLabel`, `IsCrValid`) — dev default: `FallbackAccountDisplayReader`.
-  - `IProviderEligibilityGate` (`EnsureCanSubmitBidAsync`: provider eligibility, `ProposedVehicleId`, `PrivateNetwork`) — dev default: `PermissiveProviderEligibilityGate`.
-- **Roles (`HamoolaActorRoles`):** `SuperAdmin`, `Admin`, `FinanceAdmin`, `ShipperOwner`, `PartnerDispatcher`, `IndependentDriver`, `FleetDriver` (`Operational` holds: `Admin`/`SuperAdmin`; `Financial` holds: `FinanceAdmin`/`SuperAdmin`; cycle close: all 3 admin roles).
-- **Claims / Dev Headers:** `ActorUserId` -> `sub` (`X-Dev-Actor-Id`), `AccountId` -> `account_id` (`X-Dev-Account-Id`), `AccountType` -> `account_type` (`X-Dev-Account-Type`), `ActorRole` -> `role` (`X-Dev-Actor-Role`; no implicit role fallback).
-
----
-
-## 5. Deferred `PH01–PH02` Backlog
-- `transport_requests.load_handling_requirements`: Add EF Core entity/config, `UpsertLoadDraftRequest` support, and multi-select UI in `ShipperWeb` `VehicleHandlingStep.tsx`.
-- `DeclaredCargoValue` & `DeclaredCargoCurrencyCode`: Add input fields in `ShipperWeb` (`Load.cs` & backend DTOs already support them).
-- `ShipperReferenceNumber` for `Individual` shippers: Enable in `CargoWeightStep.tsx` per `PH01-F05` (currently gated on `isCommercial`).
-- `PH02-F01` standalone endpoint (`GET /api/v1/transport-requests/loads/{loadId}/publication-readiness`) and `biddingDeadlineUtc` picker in `SchedulePricingStep.tsx`.
-- `PH02-F04` (`Compliance_CR` suspension/resumption) & live `IShipperVerificationGate` once Shehab's `Identity`/`CommercialProfile` module lands.
-- End-to-end integration test covering `Publish -> Outbox -> Administration CustomLocationSuggestions -> AdminWeb`.
+## 5. Active Deferred Backlog
+* **Pre-Merge L4 E2E Alignment:** `ShipperWeb/e2e/shipper-drafts.spec.ts:208` (`"دبوس دقيق"`), `AdminWeb/e2e/admin-stage1-2.spec.ts:78`, `AdminWeb/e2e/keyboard-shortcuts.spec.ts:96`. Optional `PartnerWeb` test tooling (`vitest`/`@testing-library/react`/`@playwright/test`) via `07-dependency-and-installation-gate.md`.
+* **`PH01–PH02` v1.1:** `load_handling_requirements` EF+UI in `VehicleHandlingStep.tsx`, `DeclaredCargoValue` / `DeclaredCargoCurrencyCode` UI inputs, `ShipperReferenceNumber` for `Individual` in `CargoWeightStep.tsx`, `PH02-F01` `publication-readiness` endpoint + `biddingDeadlineUtc` picker, `PH02-F04` (`Compliance_CR`) once Shehab integrates, and `Publish -> Outbox -> CustomLocationSuggestions` integration test.

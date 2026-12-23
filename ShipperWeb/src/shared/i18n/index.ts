@@ -1,49 +1,85 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import arAuth from './locales/ar/auth.json';
 import arCommon from './locales/ar/common.json';
 import arLoads from './locales/ar/loads.json';
+import arVerification from './locales/ar/verification.json';
+import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
 import enLoads from './locales/en/loads.json';
+import enVerification from './locales/en/verification.json';
 
 export type SupportedLocale = 'ar' | 'en';
 export const SHIPPER_LANG_STORAGE_KEY = 'hamoola.shipperweb.lang';
+const LEGACY_LANG_STORAGE_KEY = 'hamoola_shipperweb_lang';
 
-function readInitialLocale(): SupportedLocale {
+function resolveInitialLanguage(): SupportedLocale {
   try {
-    const saved = window.localStorage.getItem(SHIPPER_LANG_STORAGE_KEY);
-    if (saved === 'en' || saved === 'ar') {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get('lang');
+    if (fromQuery === 'ar' || fromQuery === 'en') {
+      return fromQuery;
+    }
+    const saved =
+      window.localStorage.getItem(SHIPPER_LANG_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_LANG_STORAGE_KEY);
+    if (saved === 'ar' || saved === 'en') {
       return saved;
     }
   } catch {
-    // Ignore storage read errors; keep Arabic default.
+    // Ignore storage/URL access errors.
   }
   return 'ar';
 }
 
 export function syncDocumentDirection(locale: SupportedLocale): void {
+  if (typeof document === 'undefined') return;
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.lang = locale;
   document.documentElement.dir = dir;
-  document.title = i18n.t('common:brand.pageTitle');
+  document.title =
+    locale === 'ar' ? arCommon.brand.pageTitle : enCommon.brand.pageTitle;
 }
 
-const initialLocale = readInitialLocale();
+export const applyDocumentLocale = syncDocumentDirection;
+
+const initialLocale = resolveInitialLanguage();
+syncDocumentDirection(initialLocale);
 
 void i18n.use(initReactI18next).init({
   resources: {
-    ar: { common: arCommon, loads: arLoads },
-    en: { common: enCommon, loads: enLoads },
+    ar: {
+      common: arCommon,
+      auth: arAuth,
+      verification: arVerification,
+      loads: arLoads,
+    },
+    en: {
+      common: enCommon,
+      auth: enAuth,
+      verification: enVerification,
+      loads: enLoads,
+    },
   },
   lng: initialLocale,
   fallbackLng: 'ar',
-  defaultNS: 'common',
+  defaultNS: 'auth',
+  ns: ['common', 'auth', 'verification', 'loads'],
   interpolation: {
     escapeValue: false,
   },
 });
 
-syncDocumentDirection(initialLocale);
+i18n.on('languageChanged', (lng) => {
+  const normalized: SupportedLocale = lng.startsWith('en') ? 'en' : 'ar';
+  syncDocumentDirection(normalized);
+  try {
+    window.localStorage.setItem(SHIPPER_LANG_STORAGE_KEY, normalized);
+    window.localStorage.setItem(LEGACY_LANG_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage persistence errors cleanly.
+  }
+});
 
 export default i18n;
-

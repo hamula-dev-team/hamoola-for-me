@@ -12,14 +12,48 @@ import 'package:driver_app/features/auth/presentation/screens/set_password_scree
 import 'package:driver_app/features/home/presentation/screens/home_shell_screen.dart';
 import 'package:driver_app/features/home/presentation/screens/verify_driver_placeholder_screen.dart';
 
-/// Creates the DriverApp GoRouter instance with /login as the initial launch route.
+const Set<String> _publicAuthRoutes = <String>{
+  '/login',
+  '/register',
+  '/otp',
+  '/set-password',
+};
+
+/// Creates the DriverApp GoRouter instance with 3-state non-destructive auth guarding.
 GoRouter createAppRouter(
   LocaleController localeController,
   DriverSessionController sessionController, {
   String initialLocation = '/login',
+  GlobalKey<NavigatorState>? navigatorKey,
 }) {
   return GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: initialLocation,
+    refreshListenable: sessionController,
+    redirect: (context, state) {
+      if (!sessionController.enforceAuthRedirect) {
+        return null;
+      }
+
+      // Preserve active screen stack & entered inputs while reauth modal handles recovery.
+      if (sessionController.authStatus == SessionAuthStatus.reauthRequired) {
+        return null;
+      }
+
+      final path = state.uri.path;
+      final isPublicRoute = _publicAuthRoutes.contains(path);
+
+      if (sessionController.authStatus == SessionAuthStatus.unauthenticated) {
+        return isPublicRoute ? null : '/login';
+      }
+
+      if (sessionController.authStatus == SessionAuthStatus.authenticated &&
+          (path == '/login' || path == '/register')) {
+        return '/home';
+      }
+
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/login',

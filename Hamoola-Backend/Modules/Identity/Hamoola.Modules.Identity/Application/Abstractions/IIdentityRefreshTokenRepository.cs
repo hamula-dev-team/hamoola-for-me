@@ -1,0 +1,111 @@
+using Hamoola.Modules.Identity.Domain.Entities;
+
+namespace Hamoola.Modules.Identity.Application.Abstractions;
+
+public sealed record IdentityRefreshMetadata(
+    string ClientPlatform,
+    string? DeviceId,
+    string? ClientIp,
+    string? UserAgent);
+
+public sealed record IssuedIdentityRefreshToken(
+    string RawToken,
+    DateTimeOffset ExpiresAt);
+
+public enum IdentityRefreshRotationStatus
+{
+    Succeeded = 1,
+    InvalidOrExpired = 2,
+    ReuseDetected = 3,
+    AccountInactive = 4
+}
+
+public sealed record IdentityRefreshRotationResult(
+    IdentityRefreshRotationStatus Status,
+    User? User = null,
+    UserPortalAccount? PortalAccount = null,
+    IssuedIdentityRefreshToken? NewRefreshToken = null);
+
+public enum RevokeSecondarySessionStatus
+{
+    Succeeded = 1,
+    NotFound = 2,
+    IsPrimaryProtected = 3
+}
+
+public sealed record ActiveUserSessionSnapshot(
+    Guid TokenFamilyId,
+    string ClientPlatform,
+    string? DeviceId,
+    string? ClientIp,
+    string? UserAgent,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt);
+
+/// <summary>Persistence port for rotating and revoking external user refresh token families.</summary>
+public interface IIdentityRefreshTokenRepository
+{
+    Task<IssuedIdentityRefreshToken> CreateAsync(
+        Guid userId,
+        Guid portalAccountId,
+        IdentityRefreshMetadata metadata,
+        DateTimeOffset expiresAt,
+        DateTimeOffset absoluteExpiresAt,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<IssuedIdentityRefreshToken> CreateWithCapAsync(
+        Guid userId,
+        Guid portalAccountId,
+        IdentityRefreshMetadata metadata,
+        DateTimeOffset expiresAt,
+        DateTimeOffset absoluteExpiresAt,
+        DateTimeOffset nowUtc,
+        int maxActiveSessions,
+        string? primaryDeviceId,
+        CancellationToken cancellationToken);
+
+    Task<IdentityRefreshRotationResult> RotateAsync(
+        string tokenHash,
+        IdentityRefreshMetadata metadata,
+        DateTimeOffset newExpiresAt,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task RevokeByTokenHashAsync(
+        string tokenHash,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task RevokeAllForUserAsync(
+        Guid userId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ActiveUserSessionSnapshot>> ListActiveSessionsAsync(
+        Guid userId,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<Guid?> ResolveFamilyIdByTokenHashAsync(
+        string tokenHash,
+        CancellationToken cancellationToken);
+
+    Task<RevokeSecondarySessionStatus> RevokeSecondarySessionByFamilyAsync(
+        Guid userId,
+        Guid tokenFamilyId,
+        string? primaryDeviceId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task RevokeAllSecondarySessionsAsync(
+        Guid userId,
+        Guid? exceptFamilyId,
+        string? primaryDeviceId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+}

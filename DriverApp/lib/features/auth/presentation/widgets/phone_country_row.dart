@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:driver_app/core/icons/app_icon.dart';
 import 'package:driver_app/core/icons/app_icon_name.dart';
+import 'package:driver_app/core/icons/country_flag_icon.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/features/auth/domain/country_code_option.dart';
@@ -91,9 +92,10 @@ class DriverPhoneCountryRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppIcon(
-                      selectedCountry.iconName,
-                      size: AppIconSize.md,
+                    CountryFlagIcon(
+                      isoCode: selectedCountry.isoCode,
+                      width: 24,
+                      height: 18,
                     ),
                     const SizedBox(width: 6),
                     Directionality(

@@ -1,0 +1,297 @@
+{
+  "statuses": {
+    "global": {
+      "ACTIVE": "نشط",
+      "LOCKED": "مقفل أمنياً",
+      "BANNED": "محظور نهائياً",
+      "PENDING_DELETION": "بانتظار الحذف",
+      "DELETED": "محذوف"
+    },
+    "account": {
+      "ACTIVE": "نشط",
+      "SUSPENDED": "معلّق",
+      "REVOKED": "مسحوب الصلاحية"
+    },
+    "verification": {
+      "UNVERIFIED": "غير موثق",
+      "UNDER_REVIEW": "قيد المراجعة",
+      "VERIFIED": "موثق",
+      "REJECTED": "مرفوض"
+    },
+    "role": {
+      "SHIPPER": "شاحن",
+      "DRIVER": "سائق",
+      "PARTNER": "شريك نقل"
+    },
+    "deletion": {
+      "PENDING": "قيد الانتظار",
+      "APPROVED": "تم اعتماد الحذف",
+      "REJECTED": "مرفوض",
+      "CANCELLED": "ملغى من المستخدم"
+    },
+    "portalCategory": {
+      "TRANSACTIONAL": "بوابة معاملاتية",
+      "ADMIN": "بوابة إدارية",
+      "PUBLIC": "بوابة عامة"
+    },
+    "otpPurpose": {
+      "REGISTRATION": "التسجيل",
+      "PASSWORD_RESET": "إعادة تعيين كلمة المرور",
+      "DEVICE_VERIFICATION": "التحقق من جهاز جديد"
+    }
+  },
+  "validation": {
+    "reasonRequired": "يرجى إدخال سبب الإجراء لتوثيقه في سجل التدقيق.",
+    "countryCodeRequired": "يرجى اختيار رمز الدولة.",
+    "phoneRequired": "يرجى إدخال رقم الهاتف الجديد.",
+    "phoneInvalid": "صيغة رقم الهاتف غير صحيحة.",
+    "nationalityCodeRequired": "يرجى إدخال رمز الجنسية (حرفان).",
+    "nationalityCodeInvalid": "رمز الجنسية يجب أن يتكون من حرفين إنجليزيين فقط.",
+    "nameArRequired": "يرجى إدخال الاسم بالعربية.",
+    "nameEnRequired": "يرجى إدخال الاسم بالإنجليزية.",
+    "targetRoleRequired": "يرجى اختيار الدور المستهدف.",
+    "versionCodeRequired": "يرجى إدخال رقم الإصدار.",
+    "titleArRequired": "يرجى إدخال العنوان بالعربية.",
+    "titleEnRequired": "يرجى إدخال العنوان بالإنجليزية.",
+    "contentArRequired": "يرجى إدخال نص الشروط بالعربية.",
+    "contentEnRequired": "يرجى إدخال نص الشروط بالإنجليزية."
+  },
+  "screens": {
+    "IdentityUsersDirectoryScreen": {
+      "title": "دليل حسابات الهوية",
+      "subtitle": "إدارة حسابات المستخدمين وحالات التوثيق والأمان.",
+      "searchPlaceholder": "ابحث بالاسم أو رقم الهاتف أو رمز العميل...",
+      "allRoles": "جميع الأدوار",
+      "allStatuses": "جميع الحالات",
+      "refresh": "تحديث",
+      "loading": "جاري تحميل دليل حسابات الهوية...",
+      "emptyTitle": "لا توجد حسابات مطابقة",
+      "emptySubtitle": "جرّب تعديل معايير البحث أو التبويب المحدد.",
+      "totalCount": "إجمالي الحسابات: {{count}}",
+      "tabs": {
+        "new": "حسابات جديدة (غير موثّقة)",
+        "verified": "موثّقون للعمل",
+        "pendingDeletion": "بانتظار الحذف",
+        "restricted": "مقفلون ومحظورون",
+        "deleted": "الأرشيف (المحذوفون)"
+      },
+      "columns": {
+        "user": "المستخدم",
+        "phone": "رقم الهاتف",
+        "roleAndPortal": "الدور والبوابة",
+        "globalStatus": "الحالة العامة",
+        "accountAndVerification": "الحالة والتوثيق",
+        "lastLogin": "آخر دخول",
+        "actions": "الإجراء"
+      },
+      "viewDetail": "فتح ملف الهوية",
+      "neverLoggedIn": "لم يسجل دخولاً بعد",
+      "prevPage": "السابق",
+      "nextPage": "التالي",
+      "pageInfo": "صفحة {{page}} من {{totalPages}}"
+    },
+    "IdentityUserDetailScreen": {
+      "backToDirectory": "العودة لدليل الحسابات",
+      "loading": "جاري تحميل ملف المستخدم...",
+      "notFound": "تعذر العثور على ملف المستخدم المطلوب.",
+      "tabs": {
+        "overview": "نظرة عامة وبوابات المستخدم",
+        "sessionsAndOtp": "الجلسات النشطة ورموز التحقق",
+        "termsAcceptances": "موافقات الشروط"
+      },
+      "pendingDeletionBannerTitle": "طلب حذف الحساب قيد مراجعة الإدارة — التشغيل مغلق والبيانات محفوظة",
+      "pendingDeletionBannerAction": "مراجعة في طلبات الحذف",
+      "deletedBannerTitle": "تم اعتماد حذف الحساب وتعمية بياناته نهائياً — جميع البوابات مسحوبة الصلاحية ولا يمكن التعديل أو الاستعادة",
+      "autoLockBannerTitle": "الحساب مقفل تلقائياً بسبب تكرار محاولات الدخول الفاشلة ({{count}} محاولات)",
+      "autoLockUntil": "مقفل حتى: {{date}}",
+      "resetLockoutBtn": "تصفير القفل التلقائي",
+      "profileCardTitle": "البيانات الأساسية والأمان",
+      "fields": {
+        "customerCode": "رمز العميل",
+        "phone": "رقم الهاتف",
+        "email": "البريد الإلكتروني",
+        "primaryRole": "الدور الأساسي",
+        "preferredLanguage": "اللغة المفضلة",
+        "primaryDevice": "الجهاز الرئيسي",
+        "lastLogin": "آخر دخول",
+        "createdAt": "تاريخ الإنشاء",
+        "notProvided": "غير متوفر"
+      },
+      "actions": {
+        "lockUser": "قفل الحساب",
+        "unlockUser": "فك القفل",
+        "banUser": "حظر نهائي",
+        "unbanUser": "رفع الحظر",
+        "changePhone": "تعديل الهاتف",
+        "languageAr": "العربية",
+        "languageEn": "English"
+      },
+      "portalsCardTitle": "بوابات المستخدم المعاملاتية",
+      "portalsEmpty": "لا توجد بوابات معاملاتية مرتبطة بهذا المستخدم.",
+      "portalActions": {
+        "suspend": "تعليق البوابة",
+        "unsuspend": "رفع التعليق",
+        "revoke": "سحب الصلاحية",
+        "restore": "استعادة البوابة"
+      },
+      "sessionsCardTitle": "الجلسات النشطة والتاريخية",
+      "sessionFilters": {
+        "all": "الكل",
+        "active": "النشطة فقط",
+        "revoked": "الملغاة"
+      },
+      "primaryDeviceBadge": "الجهاز الرئيسي",
+      "secondaryDeviceBadge": "جهاز ثانوي",
+      "sessionActiveBadge": "نشطة",
+      "sessionRevokedBadge": "ملغاة",
+      "sessionExpiredBadge": "منتهية",
+      "revokeSessionBtn": "إنهاء الجلسة",
+      "revokeAllSessionsBtn": "إنهاء جميع الجلسات النشطة",
+      "sessionsEmpty": "لا توجد جلسات مسجلة ضمن هذا الفلتر.",
+      "otpCardTitle": "سجل تشخيص رموز التحقق (OTP)",
+      "resetOtpRateLimitBtn": "تصفير حد الإرسال الساعي",
+      "otpEmpty": "لا توجد محاولات تحقق مسجلة لهذا المستخدم.",
+      "otpColumns": {
+        "purpose": "الغرض",
+        "portal": "البوابة",
+        "phone": "الهاتف",
+        "attempts": "المحاولات",
+        "status": "الحالة",
+        "createdAt": "تاريخ الإرسال"
+      },
+      "otpStatus": {
+        "consumed": "مُستخدم",
+        "verified": "مُتحقق",
+        "pending": "بانتظار التحقق"
+      },
+      "termsEmpty": "لا توجد موافقات مسجلة على الشروط والأحكام.",
+      "termsActiveBadge": "الإصدار الحالي",
+      "termsColumns": {
+        "version": "الإصدار",
+        "title": "العنوان",
+        "role": "الدور",
+        "acceptedAt": "تاريخ الموافقة"
+      }
+    },
+    "AccountDeletionRequestsScreen": {
+      "title": "طلبات حذف الحسابات",
+      "subtitle": "مراجعة طلبات الحذف المقدمة من المستخدمين واعتماد التعمية النهائية أو الرفض.",
+      "tabs": {
+        "pending": "قيد الانتظار",
+        "history": "السجل التاريخي"
+      },
+      "loading": "جاري تحميل طلبات الحذف...",
+      "emptyPending": "لا توجد طلبات حذف قيد الانتظار حالياً.",
+      "emptyHistory": "لا توجد طلبات مراجعة في السجل التاريخي.",
+      "columns": {
+        "user": "المستخدم",
+        "phone": "الهاتف",
+        "portal": "البوابة",
+        "userReason": "سبب المستخدم",
+        "status": "الحالة",
+        "requestedAt": "تاريخ الطلب",
+        "reviewedAt": "تاريخ المراجعة",
+        "adminReason": "ملاحظة الإدارة",
+        "actions": "القرار"
+      },
+      "approveBtn": "اعتماد الحذف والتعمية",
+      "rejectBtn": "رفض الطلب"
+    },
+    "IdentityCatalogsScreen": {
+      "title": "إعدادات الهوية والكتالوجات",
+      "subtitle": "إدارة البوابات المعاملاتية والجنسيات العربية المدعومة وإصدارات الشروط والأحكام.",
+      "tabs": {
+        "portals": "البوابات المعاملاتية",
+        "nationalities": "الجنسيات العربية المدعومة",
+        "terms": "الشروط والأحكام"
+      },
+      "portals": {
+        "loading": "جاري تحميل البوابات...",
+        "active": "مفعّلة",
+        "inactive": "معطّلة",
+        "adminProtected": "محمية (لا يمكن تعطيلها)",
+        "toggleBtn": "تبديل الحالة"
+      },
+      "nationalities": {
+        "loading": "جاري تحميل الجنسيات...",
+        "addBtn": "إضافة جنسية",
+        "editBtn": "تعديل",
+        "toggleBtn": "تبديل التفعيل",
+        "active": "مفعّلة",
+        "inactive": "معطّلة",
+        "columns": {
+          "code": "الرمز",
+          "nameAr": "الاسم بالعربية",
+          "nameEn": "الاسم بالإنجليزية",
+          "status": "الحالة",
+          "actions": "الإجراء"
+        }
+      },
+      "terms": {
+        "loading": "جاري تحميل إصدارات الشروط...",
+        "publishBtn": "نشر إصدار جديد",
+        "allRoles": "جميع الأدوار",
+        "activeBadge": "نشط حالياً",
+        "archivedBadge": "مؤرشف",
+        "columns": {
+          "role": "الدور",
+          "version": "الإصدار",
+          "title": "العنوان",
+          "status": "الحالة",
+          "publishedAt": "تاريخ النشر"
+        }
+      }
+    },
+    "IdentityModals": {
+      "cancel": "إلغاء",
+      "confirm": "تأكيد الإجراء",
+      "saving": "جاري التنفيذ...",
+      "reasonLabel": "سبب الإجراء (إلزامي لسجل التدقيق)",
+      "reasonPlaceholder": "اكتب السبب الإداري بوضوح...",
+      "lockedUntilLabel": "قفل حتى تاريخ (اختياري — اتركه فارغاً للقفل المفتوح)",
+      "titles": {
+        "lock": "تأكيد قفل الحساب",
+        "unlock": "تأكيد فك قفل الحساب",
+        "resetLockout": "تصفير عداد القفل التلقائي",
+        "ban": "تأكيد الحظر النهائي للحساب",
+        "unban": "تأكيد رفع الحظر (SUPER_ADMIN)",
+        "suspendPortal": "تأكيد تعليق البوابة",
+        "unsuspendPortal": "تأكيد رفع تعليق البوابة",
+        "revokePortal": "تأكيد سحب صلاحية البوابة",
+        "restorePortal": "تأكيد استعادة البوابة (SUPER_ADMIN)",
+        "revokeSession": "إنهاء جلسة المستخدم",
+        "revokeAllSessions": "إنهاء جميع الجلسات النشطة",
+        "resetOtpRateLimit": "تصفير حد إرسال OTP الساعي"
+      },
+      "changePhone": {
+        "title": "تعديل رقم هاتف المستخدم",
+        "warning": "سيؤدي تغيير رقم الهاتف إلى إنهاء جميع الجلسات النشطة للمستخدم فوراً.",
+        "countryCodeLabel": "رمز الدولة",
+        "phoneLabel": "رقم الهاتف الجديد"
+      },
+      "deletion": {
+        "approveTitle": "اعتماد حذف الحساب وتعمية البيانات",
+        "approveWarning": "تحذير: هذا الإجراء نهائي لا رجعة فيه؛ سيتم تعمية بيانات المستخدم وسحب جميع البوابات وإلغاء الجلسات.",
+        "rejectTitle": "رفض طلب حذف الحساب",
+        "noteLabel": "ملاحظة الإدارة (اختيارية للاعتماد / إلزامية للرفض)"
+      },
+      "nationality": {
+        "createTitle": "إضافة جنسية عربية مدعومة",
+        "editTitle": "تعديل بيانات الجنسية",
+        "codeLabel": "رمز الدولة (ISO-2)",
+        "nameArLabel": "الاسم بالعربية",
+        "nameEnLabel": "الاسم بالإنجليزية"
+      },
+      "publishTerms": {
+        "title": "نشر إصدار جديد من الشروط والأحكام",
+        "warning": "سيتم تفعيل هذا الإصدار فوراً وأرشفة الإصدار السابق لنفس الدور.",
+        "roleLabel": "الدور المستهدف",
+        "versionLabel": "رمز الإصدار",
+        "titleArLabel": "العنوان بالعربية",
+        "titleEnLabel": "العنوان بالإنجليزية",
+        "contentArLabel": "النص بالعربية",
+        "contentEnLabel": "النص بالإنجليزية"
+      }
+    }
+  }
+}

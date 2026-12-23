@@ -26,10 +26,19 @@ internal static class GovernancePolicyEnforcement
         }
 
         var acctType = actor.AccountType?.Trim();
-        if (string.Equals(acctType, "Individual", StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(acctType, "SHIPPER_INDIVIDUAL", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(acctType, "Individual", StringComparison.OrdinalIgnoreCase)
             || string.Equals(acctType, IndividualShipper, StringComparison.OrdinalIgnoreCase))
         {
             return IndividualShipper;
+        }
+
+        if (string.Equals(acctType, "SHIPPER_BUSINESS", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(acctType, "Business", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(acctType, "Commercial", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(acctType, CommercialShipper, StringComparison.OrdinalIgnoreCase))
+        {
+            return CommercialShipper;
         }
 
         return CommercialShipper;

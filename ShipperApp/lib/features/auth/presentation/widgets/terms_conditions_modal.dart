@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 
-/// Shows a preview modal for Terms & Conditions without discarding form state.
+/// Shows a preview modal for live Terms & Conditions without discarding form state.
 Future<void> showTermsConditionsModal({
   required BuildContext context,
   required VoidCallback onAccept,
+  String? titleOverride,
+  String? bodyOverride,
+  String? versionCode,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -17,6 +20,13 @@ Future<void> showTermsConditionsModal({
     ),
     builder: (sheetContext) {
       final l10n = sheetContext.l10n;
+      final resolvedTitle = (titleOverride ?? '').trim().isNotEmpty
+          ? titleOverride!.trim()
+          : l10n.screenRegisterTermsModalTitle;
+      final resolvedBody = (bodyOverride ?? '').trim().isNotEmpty
+          ? bodyOverride!.trim()
+          : l10n.screenRegisterTermsModalBody;
+
       return SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -39,15 +49,43 @@ Future<void> showTermsConditionsModal({
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  l10n.screenRegisterTermsModalTitle,
-                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        resolvedTitle,
+                        style: Theme.of(sheetContext).textTheme.titleMedium,
+                      ),
+                    ),
+                    if ((versionCode ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ShipperColors.softBlueBadgeBg,
+                          borderRadius: BorderRadius.circular(ShipperRadii.pill),
+                        ),
+                        child: Text(
+                          versionCode!.trim(),
+                          style: const TextStyle(
+                            fontFamily: ShipperTheme.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: ShipperColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Text(
-                      l10n.screenRegisterTermsModalBody,
+                      resolvedBody,
                       style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
                             color: ShipperColors.textPrimary,
                             height: 1.6,

@@ -1,3 +1,4 @@
+import { ICON_GLYPH_REGISTRY } from './glyphMaps.tsx';
 import type { SVGAttributes } from 'react';
 import {
   APP_ICON_SIZES,
@@ -1072,5 +1073,8 @@ function renderIconPaths(name: AppIconName) {
           />
         </>
       );
+
+    default:
+      return ICON_GLYPH_REGISTRY[name]?.() ?? null;
   }
 }

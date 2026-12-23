@@ -123,7 +123,7 @@ internal sealed class AdminMarketplaceOperationsService(
             reasonNotes: request.ReasonNotes,
             sourceSystem: sourceSystem,
             placedByActorUserId: actor.ActorUserId.Value,
-            placedByRole: actor.ActorRole,
+            placedByRole: actor.ActorRole ?? string.Empty,
             nowUtc: nowUtc);
         if (!holdResult.IsSuccess)
         {
@@ -166,7 +166,7 @@ internal sealed class AdminMarketplaceOperationsService(
                 TargetLoadStatus: "Suspended",
                 ExpectedDraftVersion: request.ConcurrencyVersion,
                 ActorUserId: actor.ActorUserId.Value,
-                ActorRole: actor.ActorRole,
+                ActorRole: actor.ActorRole ?? string.Empty,
                 ReasonCode: trimmedCode,
                 ReasonNotes: request.ReasonNotes,
                 AllowSameStatusHistoryEntry: true),
@@ -208,7 +208,7 @@ internal sealed class AdminMarketplaceOperationsService(
         var liftRes = hold.Lift(
             request.ConcurrencyVersion,
             actor.ActorUserId.Value,
-            actor.ActorRole,
+            actor.ActorRole ?? string.Empty,
             request.LiftNotes,
             nowUtc);
         if (!liftRes.IsSuccess)
@@ -257,7 +257,7 @@ internal sealed class AdminMarketplaceOperationsService(
                 TargetLoadStatus: targetLoadStatus,
                 ExpectedDraftVersion: null,
                 ActorUserId: actor.ActorUserId.Value,
-                ActorRole: actor.ActorRole,
+                ActorRole: actor.ActorRole ?? string.Empty,
                 ReasonCode: reasonCode,
                 ReasonNotes: request.LiftNotes,
                 AllowSameStatusHistoryEntry: otherActiveHoldsRemain),
@@ -300,7 +300,7 @@ internal sealed class AdminMarketplaceOperationsService(
         var closeRes = cycle.CloseByAdmin(
             request.ConcurrencyVersion,
             actor.ActorUserId!.Value,
-            actor.ActorRole,
+            actor.ActorRole ?? string.Empty,
             request.ReasonCode,
             request.Notes,
             nowUtc);
@@ -328,7 +328,7 @@ internal sealed class AdminMarketplaceOperationsService(
                 TargetLoadStatus: preservedStatus,
                 ExpectedDraftVersion: null,
                 ActorUserId: actor.ActorUserId.Value,
-                ActorRole: actor.ActorRole,
+                ActorRole: actor.ActorRole ?? string.Empty,
                 ReasonCode: request.ReasonCode.Trim(),
                 ReasonNotes: request.Notes,
                 AllowSameStatusHistoryEntry: true),
@@ -412,7 +412,7 @@ internal sealed class AdminMarketplaceOperationsService(
             loadId,
             attachmentId,
             actor.ActorUserId.Value,
-            actor.ActorRole,
+            actor.ActorRole ?? string.Empty,
             request.Reason,
             ct);
         if (!res.IsSuccess)

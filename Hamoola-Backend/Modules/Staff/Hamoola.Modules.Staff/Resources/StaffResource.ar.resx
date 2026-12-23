@@ -1,0 +1,366 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Staff.AuditLogs.List.Success" xml:space="preserve">
+    <value>تم جلب سجلات التدقيق الإداري بنجاح.</value>
+  </data>
+  <data name="Staff.Auth.Login.AccountInactive" xml:space="preserve">
+    <value>هذا الحساب الإداري موقوف أو غير نشط حالياً؛ يرجى مراجعة الإدارة العليا.</value>
+  </data>
+  <data name="Staff.Auth.Login.AccountLocked" xml:space="preserve">
+    <value>تم قفل تسجيل الدخول مؤقتاً بسبب محاولات خاطئة متكررة؛ يرجى المحاولة بعد {0} دقيقة.</value>
+  </data>
+  <data name="Staff.Auth.Login.InvalidCredentials" xml:space="preserve">
+    <value>البريد الإلكتروني أو كلمة المرور غير صحيحة.</value>
+  </data>
+  <data name="Staff.Auth.Login.InvalidInput" xml:space="preserve">
+    <value>يرجى إدخال البريد الإلكتروني المؤسسي وكلمة المرور بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Auth.Login.NoActivePermissions" xml:space="preserve">
+    <value>ليس لديك أي دور أو صلاحيات فعّالة للدخول إلى لوحة الإدارة.</value>
+  </data>
+  <data name="Staff.Auth.Login.Success" xml:space="preserve">
+    <value>تم تسجيل دخول الموظف إلى لوحة الإدارة بنجاح.</value>
+  </data>
+  <data name="Staff.Auth.Me.AccountInactive" xml:space="preserve">
+    <value>تم إيقاف أو إنهاء هذا الحساب الإداري؛ تم إنهاء الجلسة.</value>
+  </data>
+  <data name="Staff.Auth.Me.NoActivePermissions" xml:space="preserve">
+    <value>تم سحب صلاحيات الدخول لهذا الحساب؛ تم إنهاء الجلسة.</value>
+  </data>
+  <data name="Staff.Auth.Me.Success" xml:space="preserve">
+    <value>تم جلب بيانات الموظف الحالي وصلاحياته بنجاح.</value>
+  </data>
+  <data name="Staff.Auth.Me.Unauthorized" xml:space="preserve">
+    <value>جلسة الإدارة غير صالحة أو منتهية؛ يرجى تسجيل الدخول مجدداً.</value>
+  </data>
+  <data name="Staff.Auth.Refresh.Success" xml:space="preserve">
+    <value>تم تجديد جلسة الإدارة بنجاح.</value>
+  </data>
+  <data name="Staff.Auth.Refresh.InvalidToken" xml:space="preserve">
+    <value>انتهت صلاحية جلسة الإدارة أو تم إبطالها؛ يرجى تسجيل الدخول مجدداً.</value>
+  </data>
+  <data name="Staff.Auth.Refresh.AccountInactive" xml:space="preserve">
+    <value>حساب الموظف لم يعد نشطاً أو لا يملك صلاحيات سارية.</value>
+  </data>
+  <data name="Staff.Auth.Logout.Success" xml:space="preserve">
+    <value>تم تسجيل الخروج من بوابة الإدارة بنجاح.</value>
+  </data>
+  <data name="Staff.Departments.List.Success" xml:space="preserve">
+    <value>تم جلب قائمة الأقسام الإدارية بنجاح.</value>
+  </data>
+  <data name="Staff.Permissions.List.Success" xml:space="preserve">
+    <value>تم جلب مصفوفة الصلاحيات والتبعيات التلقائية بنجاح.</value>
+  </data>
+  <data name="Staff.Roles.List.Success" xml:space="preserve">
+    <value>تم جلب قائمة الأدوار المعتمدة بنجاح.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentCorePermissionLocked" xml:space="preserve">
+    <value>لا يمكن سحب الصلاحيات الأساسية للحوكمة من دور المدير العام للنظام.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentCreate.Success" xml:space="preserve">
+    <value>تم إنشاء القسم الإداري ودوره التلقائي بنجاح.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentDuplicate" xml:space="preserve">
+    <value>يوجد قسم أو دور بنفس الرمز أو الاسم مسبقاً.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentInvalidInput" xml:space="preserve">
+    <value>يرجى إدخال اسم القسم والدور التلقائي باللغتين العربية والإنجليزية بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentNotFound" xml:space="preserve">
+    <value>القسم الإداري المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentProtectedLocked" xml:space="preserve">
+    <value>قسم الإدارة العليا يجب أن يظل نشطاً دائماً.</value>
+  </data>
+  <data name="Staff.Rbac.DepartmentUpdate.Success" xml:space="preserve">
+    <value>تم حفظ بيانات القسم وصلاحياته بنجاح.</value>
+  </data>
+  <data name="Staff.Rbac.ExecutivePermissionIsolated" xml:space="preserve">
+    <value>الصلاحيات الإدارية معزولة تماماً داخل قسم الإدارة ولا يمكن منحها لأي قسم أو موظف من خارج قسم الإدارة.</value>
+  </data>
+  <data name="Staff.Rbac.RoleCreate.Success" xml:space="preserve">
+    <value>تم إنشاء الدور المعتمد داخل القسم وتحديد صلاحياته بنجاح.</value>
+  </data>
+  <data name="Staff.Rbac.RoleDuplicate" xml:space="preserve">
+    <value>يوجد دور بنفس الرمز أو الاسم مسبقاً.</value>
+  </data>
+  <data name="Staff.Rbac.RoleInvalidInput" xml:space="preserve">
+    <value>يرجى إدخال اسم الدور بالعربية والإنجليزية وتحديد القسم التابع بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Rbac.RoleNotFound" xml:space="preserve">
+    <value>الدور الإداري المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.Rbac.RoleProtectedLocked" xml:space="preserve">
+    <value>لا يمكن نقل أو تعطيل الأدوار النظامية الأساسية (المدير العام والمدير الإداري).</value>
+  </data>
+  <data name="Staff.Rbac.RoleUpdate.Success" xml:space="preserve">
+    <value>تم حفظ بيانات الدور وصلاحياته المعتمدة بنجاح.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionCoreProtected" xml:space="preserve">
+    <value>لا يمكن إيقاف الصلاحيات الأساسية لإدارة الموظفين والحوكمة.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionInvalidInput" xml:space="preserve">
+    <value>يرجى إدخال اسم الصلاحية بالعربية والإنجليزية وتحديد القسم التابع بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionNotFound" xml:space="preserve">
+    <value>الصلاحية المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Staff.Rbac.PermissionUpdate.Success" xml:space="preserve">
+    <value>تم تحديث الصلاحية بنجاح.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.AlreadyTerminated" xml:space="preserve">
+    <value>لا يمكن تعديل حالة موظف تم إنهاء خدمته مسبقاً؛ يرجى إنشاء ملف موظف جديد عند الحاجة.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.AuditReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب تدقيق واضح لا يقل عن 3 أحرف.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.CannotDeactivateLastSuperAdmin" xml:space="preserve">
+    <value>لا يمكن تعطيل أو نقل حالة آخر مدير نظام أعلى نشط في المنصة.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.CannotSelfDeactivate" xml:space="preserve">
+    <value>لا يمكنك إيقاف أو إنهاء خدمة حسابك الشخصي.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.ConcurrencyConflict" xml:space="preserve">
+    <value>تم تعديل بيانات هذا الموظف من جلسة أخرى؛ يرجى تحديث الصفحة وإعادة المحاولة.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية تعديل الحالة الوظيفية للموظفين.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.HierarchyForbidden" xml:space="preserve">
+    <value>لا يمكنك تعديل الحالة الوظيفية لحساب يساويك أو يعلوك في المستوى الإداري.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.InvalidInput" xml:space="preserve">
+    <value>يرجى تحديد الموظف والحالة الوظيفية المستهدفة وتاريخ التحديث المتوقع بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.NotFound" xml:space="preserve">
+    <value>ملف الموظف المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.ProtectedAccountLocked" xml:space="preserve">
+    <value>حساب النظام المحمي يجب أن يظل في حالة نشطة دائماً.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.StatusReasonRequired" xml:space="preserve">
+    <value>يجب كتابة سبب واضح للحالة عند الإيقاف أو إنهاء الخدمة.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.StatusUnchanged" xml:space="preserve">
+    <value>الموظف في هذه الحالة الوظيفية بالفعل.</value>
+  </data>
+  <data name="Staff.Staff.ChangeStatus.Success" xml:space="preserve">
+    <value>تم تحديث الحالة الوظيفية للموظف بنجاح.</value>
+  </data>
+  <data name="Staff.Staff.Create.AtLeastOneRoleRequired" xml:space="preserve">
+    <value>يجب إسناد دور وظيفي واحد نشط على الأقل للموظف.</value>
+  </data>
+  <data name="Staff.Staff.Create.AuditReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب واضح لإضافة الموظف لا يقل عن 3 أحرف.</value>
+  </data>
+  <data name="Staff.Staff.Create.DepartmentNotFoundOrInactive" xml:space="preserve">
+    <value>القسم الإداري المختار غير موجود أو غير نشط.</value>
+  </data>
+  <data name="Staff.Staff.Create.DirectPermissionDepartmentMismatch" xml:space="preserve">
+    <value>لا يمكن منح صلاحية مباشرة من خارج القسم الإداري للموظف.</value>
+  </data>
+  <data name="Staff.Staff.Create.EmailAlreadyExists" xml:space="preserve">
+    <value>البريد الإلكتروني المؤسسي مسجل مسبقاً لموظف آخر.</value>
+  </data>
+  <data name="Staff.Staff.Create.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية إضافة موظفين إداريين.</value>
+  </data>
+  <data name="Staff.Staff.Create.HierarchyForbidden" xml:space="preserve">
+    <value>وحده المدير العام للنظام يملك صلاحية إضافة موظفين ضمن قسم الإدارة أو بدرجة مدير.</value>
+  </data>
+  <data name="Staff.Staff.Create.RoleDepartmentMismatch" xml:space="preserve">
+    <value>الدور المعتمد المختار لا ينتمي إلى القسم الإداري المحدد للموظف.</value>
+  </data>
+  <data name="Staff.Staff.Create.SuperAdminSingletonLocked" xml:space="preserve">
+    <value>يسمح النظام بوجود حساب مدير عام واحد فقط، ولا يمكن إضافة أو إسناد دور المدير العام لأي حساب آخر.</value>
+  </data>
+  <data name="Staff.Staff.Create.InvalidInput" xml:space="preserve">
+    <value>يرجى استكمال الاسم بالعربية والإنجليزية والبريد والقسم بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Staff.Create.InvalidOrInactivePermission" xml:space="preserve">
+    <value>إحدى الصلاحيات المباشرة المختارة غير موجودة أو غير نشطة.</value>
+  </data>
+  <data name="Staff.Staff.Create.InvalidOrInactiveRole" xml:space="preserve">
+    <value>أحد الأدوار المختارة غير موجود أو غير نشط.</value>
+  </data>
+  <data name="Staff.Staff.Create.Success" xml:space="preserve">
+    <value>تم إنشاء الموظف الإداري وتفعيل صلاحياته بنجاح.</value>
+  </data>
+  <data name="Staff.Staff.Create.WeakPassword" xml:space="preserve">
+    <value>يجب ألا تقل كلمة المرور الأولية عن {0} أحرف.</value>
+  </data>
+  <data name="Staff.Staff.GetById.NotFound" xml:space="preserve">
+    <value>ملف الموظف المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.Staff.GetById.Success" xml:space="preserve">
+    <value>تم جلب ملف الموظف وصلاحياته بنجاح.</value>
+  </data>
+  <data name="Staff.Staff.List.Success" xml:space="preserve">
+    <value>تم جلب دليل الموظفين الإداريين بنجاح.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.AuditReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب واضح لإعادة تعيين كلمة المرور لا يقل عن 3 أحرف.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.ConcurrencyConflict" xml:space="preserve">
+    <value>تم تعديل بيانات هذا الموظف من جلسة أخرى؛ يرجى تحديث الصفحة وإعادة المحاولة.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية إعادة تعيين كلمات مرور الموظفين.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.HierarchyForbidden" xml:space="preserve">
+    <value>لا يمكنك إعادة تعيين كلمة مرور لحساب يساويك أو يعلوك في المستوى الإداري.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.InvalidInput" xml:space="preserve">
+    <value>يرجى تحديد الموظف وتاريخ التحديث المتوقع بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.NotFound" xml:space="preserve">
+    <value>ملف الموظف المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.ProtectedAccountSelfOnly" xml:space="preserve">
+    <value>لا يمكن لموظف آخر إعادة تعيين كلمة مرور حساب النظام المحمي.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.Success" xml:space="preserve">
+    <value>تمت إعادة تعيين كلمة مرور الموظف وفك أي قفل دخول بنجاح.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.TerminatedStaff" xml:space="preserve">
+    <value>لا يمكن إعادة تعيين كلمة مرور موظف منتهية خدمته.</value>
+  </data>
+  <data name="Staff.Staff.ResetPassword.WeakPassword" xml:space="preserve">
+    <value>يجب ألا تقل كلمة المرور الجديدة عن {0} أحرف.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.AccountNotLocked" xml:space="preserve">
+    <value>حساب الموظف غير مقفل ولا يحتوي على محاولات دخول متعثرة.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.AuditReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب واضح لفك القفل لا يقل عن 3 أحرف.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.ConcurrencyConflict" xml:space="preserve">
+    <value>تم تعديل بيانات هذا الموظف من جلسة أخرى؛ يرجى تحديث الصفحة وإعادة المحاولة.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية فك قفل حسابات الموظفين.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.HierarchyForbidden" xml:space="preserve">
+    <value>لا يمكنك فك قفل حساب يساويك أو يعلوك في المستوى الإداري.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.InvalidInput" xml:space="preserve">
+    <value>يرجى تحديد الموظف وتاريخ التحديث المتوقع بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.NotFound" xml:space="preserve">
+    <value>ملف الموظف المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.Success" xml:space="preserve">
+    <value>تم فك قفل حساب الموظف وتصفير عداد المحاولات الفاشلة بنجاح.</value>
+  </data>
+  <data name="Staff.Staff.Unlock.TerminatedStaff" xml:space="preserve">
+    <value>لا يمكن فك قفل حساب موظف منتهية خدمته.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.AtLeastOneRoleRequired" xml:space="preserve">
+    <value>يجب إسناد دور وظيفي واحد نشط على الأقل للموظف.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.AuditReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب واضح لتعديل الصلاحيات لا يقل عن 3 أحرف.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.CannotRevokeLastSuperAdmin" xml:space="preserve">
+    <value>لا يمكن سحب دور مدير النظام الأعلى من آخر مدير نظام نشط.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.CannotSelfGrantAccess" xml:space="preserve">
+    <value>لا يمكنك منح أدوار أو صلاحيات جديدة لحسابك الشخصي مباشرة.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.CannotSelfRevokeSuperAdmin" xml:space="preserve">
+    <value>لا يمكنك سحب دور مدير النظام الأعلى من حسابك الشخصي.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.ConcurrencyConflict" xml:space="preserve">
+    <value>تم تعديل بيانات وصلاحيات هذا الموظف من جلسة أخرى؛ يرجى تحديث الصفحة وإعادة المحاولة.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.DepartmentNotFoundOrInactive" xml:space="preserve">
+    <value>القسم الإداري المختار غير موجود أو غير نشط.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.DirectPermissionDepartmentMismatch" xml:space="preserve">
+    <value>لا يمكن منح صلاحية مباشرة من خارج القسم الإداري المستهدف للموظف.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية تعديل صلاحيات الموظفين الإداريين.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.HierarchyForbidden" xml:space="preserve">
+    <value>لا يمكنك تعديل صلاحيات حساب يساويك أو يعلوك في المستوى الإداري.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.RoleDepartmentMismatch" xml:space="preserve">
+    <value>الدور المعتمد المختار لا ينتمي إلى القسم المستهدف للموظف.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.SuperAdminGrantLocked" xml:space="preserve">
+    <value>لا يمكن للمدير الإداري تعديل أو سحب الصلاحيات التي منحها أو حجبها المدير العام للنظام.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InactiveStaff" xml:space="preserve">
+    <value>لا يمكن تعديل أدوار أو صلاحيات موظف غير نشط أو موقوف أو منتهٍ.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InvalidInput" xml:space="preserve">
+    <value>يرجى تحديد الموظف والقسم الإداري وتاريخ التحديث المتوقع بشكل صحيح.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InvalidOrInactivePermission" xml:space="preserve">
+    <value>إحدى الصلاحيات المباشرة المختارة غير موجودة أو غير نشطة.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.InvalidOrInactiveRole" xml:space="preserve">
+    <value>أحد الأدوار المختارة غير موجود أو غير نشط.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.NotFound" xml:space="preserve">
+    <value>ملف الموظف المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.ProtectedDepartmentLocked" xml:space="preserve">
+    <value>حساب النظام المحمي يجب أن يبقى ضمن قسم الإدارة التنفيذية العليا.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.ProtectedSuperAdminRequired" xml:space="preserve">
+    <value>لا يمكن سحب دور مدير النظام الأعلى من حساب النظام المحمي.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.Success" xml:space="preserve">
+    <value>تم تحديث القسم والأدوار والصلاحيات المباشرة للموظف بنجاح.</value>
+  </data>
+  <data name="Staff.SystemSettings.GetByKey.NotFound" xml:space="preserve">
+    <value>مفتاح الإعداد المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.SystemSettings.GetByKey.Success" xml:space="preserve">
+    <value>تم جلب تفاصيل الإعداد بنجاح.</value>
+  </data>
+  <data name="Staff.SystemSettings.List.Success" xml:space="preserve">
+    <value>تم جلب إعدادات النظام بنجاح.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.ConcurrencyConflict" xml:space="preserve">
+    <value>تم تعديل هذا الإعداد بواسطة موظف آخر، يرجى التحديث وإعادة المحاولة.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية تعديل إعدادات النظام.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.InvalidValue" xml:space="preserve">
+    <value>القيمة المدخلة لا تطابق نوع الإعداد المطلوب.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.NotFound" xml:space="preserve">
+    <value>مفتاح الإعداد المطلوب غير موجود.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.OutOfBounds" xml:space="preserve">
+    <value>القيمة المدخلة خارج النطاق المسموح به ({0} إلى {1}).</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.ReadOnlySetting" xml:space="preserve">
+    <value>هذا الإعداد محمي ولا يمكن تعديله.</value>
+  </data>
+  <data name="Staff.Staff.Create.GrantRequiresOwnership" xml:space="preserve">
+    <value>لا يمكنك منح دور أو صلاحية لا تمتلكها أنت شخصياً.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.GrantRequiresOwnership" xml:space="preserve">
+    <value>لا يمكنك منح دور أو صلاحية لا تمتلكها أنت شخصياً.</value>
+  </data>
+  <data name="Staff.SystemSettings.Update.Success" xml:space="preserve">
+    <value>تم تحديث إعداد النظام وتسجيل التغيير بنجاح.</value>
+  </data>
+</root>

@@ -6,7 +6,10 @@ import 'package:shipper_app/core/icons/app_icon.dart';
 import 'package:shipper_app/core/icons/app_icon_name.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
+import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/core/utils/command.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/domain/otp_verification_args.dart';
 import 'package:shipper_app/features/auth/domain/set_password_args.dart';
 import 'package:shipper_app/features/auth/presentation/controllers/otp_controller.dart';
@@ -18,11 +21,15 @@ class OtpVerificationScreen extends StatefulWidget {
   const OtpVerificationScreen({
     super.key,
     required this.localeController,
+    required this.authRepository,
     required this.args,
+    this.sessionController,
   });
 
   final LocaleController localeController;
+  final AuthRepository authRepository;
   final OtpVerificationArgs args;
+  final ShipperSessionController? sessionController;
 
   @override
   State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
@@ -31,11 +38,19 @@ class OtpVerificationScreen extends StatefulWidget {
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   final GlobalKey _otpRowKey = GlobalKey();
   late OtpController _controller;
+  String? _devPreviewCode;
+  String? _serverError;
+  bool _isSubmitting = false;
+  bool _isResending = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = OtpController();
+    _controller = OtpController(
+      otpLength: widget.args.otpLength,
+      initialCooldownSeconds: widget.args.resendCooldownSeconds,
+    );
+    _devPreviewCode = widget.args.devPreviewCode;
   }
 
   @override
@@ -44,7 +59,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     if (oldWidget.args.requestId != widget.args.requestId ||
         oldWidget.args.purpose != widget.args.purpose) {
       _controller.dispose();
-      _controller = OtpController();
+      _controller = OtpController(
+        otpLength: widget.args.otpLength,
+        initialCooldownSeconds: widget.args.resendCooldownSeconds,
+      );
+      _devPreviewCode = widget.args.devPreviewCode;
+      _serverError = null;
     }
   }
 
@@ -67,8 +87,13 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
+
+    if (_serverError != null) {
+      setState(() => _serverError = null);
+    }
 
     final isValid = _controller.submit();
     if (!isValid) {
@@ -76,41 +101,162 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       return;
     }
 
-    if (mounted) {
-      final passwordArgs = widget.args.purpose == OtpPurpose.registration
-          ? SetPasswordArgs(
-              purpose: PasswordPurpose.createAccount,
-              shipperName: widget.args.shipperName,
+    if (!mounted) return;
+    setState(() => _isSubmitting = true);
+    try {
+      final lang = widget.localeController.locale.languageCode;
+      final isRegistration = widget.args.purpose == OtpPurpose.registration;
+      final isDeviceVerification =
+          widget.args.purpose == OtpPurpose.deviceVerification;
+      final countryCode = widget.args.countryCode;
+      final rawPhone = widget.args.rawPhoneNumber.isNotEmpty
+          ? widget.args.rawPhoneNumber
+          : _extractDigits(widget.args.formattedPhone, countryCode);
+
+      if (isDeviceVerification) {
+        final deviceResult = await widget.authRepository.verifyDeviceOtp(
+          countryCode: countryCode,
+          phoneNumber: rawPhone,
+          code: _controller.code,
+          languageCode: lang,
+          deviceId: widget.sessionController?.deviceId,
+        );
+        if (!mounted) return;
+        switch (deviceResult) {
+          case Failure():
+            setState(() {
+              _serverError = resolveAuthFailureMessage(context.l10n, deviceResult);
+            });
+            return;
+          case Ok(value: final envelope):
+            await widget.sessionController?.applyAuthenticatedEnvelope(envelope);
+            if (!mounted) return;
+            context.go('/home');
+            return;
+        }
+      }
+
+      final result = isRegistration
+          ? await widget.authRepository.verifyOtp(
+              countryCode: countryCode,
+              phoneNumber: rawPhone,
+              code: _controller.code,
+              purpose: 'REGISTRATION',
+              languageCode: lang,
             )
-          : const SetPasswordArgs(
-              purpose: PasswordPurpose.resetPassword,
+          : await widget.authRepository.verifyForgotPasswordOtp(
+              countryCode: countryCode,
+              phoneNumber: rawPhone,
+              code: _controller.code,
+              languageCode: lang,
             );
-      context.push('/set-password', extra: passwordArgs);
+
+      if (!mounted) return;
+      switch (result) {
+        case Failure<VerifyOtpResult>():
+          setState(() {
+            _serverError = resolveAuthFailureMessage(context.l10n, result);
+          });
+          return;
+        case Ok<VerifyOtpResult>(value: final verifyData):
+          final passwordArgs = isRegistration
+              ? SetPasswordArgs(
+                  purpose: PasswordPurpose.createAccount,
+                  setupToken: verifyData.setupToken,
+                  passwordMinLength: verifyData.passwordMinLength,
+                  shipperName: widget.args.shipperName,
+                  formattedPhone: widget.args.formattedPhone,
+                  firstName: widget.args.firstName,
+                  secondName: widget.args.secondName,
+                  thirdName: widget.args.thirdName,
+                  lastName: widget.args.lastName,
+                )
+              : SetPasswordArgs(
+                  purpose: PasswordPurpose.resetPassword,
+                  setupToken: verifyData.setupToken,
+                  passwordMinLength: verifyData.passwordMinLength,
+                  formattedPhone: widget.args.formattedPhone,
+                );
+          await context.push('/set-password', extra: passwordArgs);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
-  void _handleResend() {
-    if (!_controller.canResend) return;
-    _controller.resendCode();
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: ShipperColors.primary,
-            content: Text(context.l10n.screenOtpResendSuccess),
-          ),
-        );
+  Future<void> _handleResend() async {
+    if (!_controller.canResend || _isResending) return;
+    setState(() {
+      _isResending = true;
+      _serverError = null;
+    });
+    try {
+      final countryCode = widget.args.countryCode;
+      final rawPhone = widget.args.rawPhoneNumber.isNotEmpty
+          ? widget.args.rawPhoneNumber
+          : _extractDigits(widget.args.formattedPhone, countryCode);
+      final purposeStr = switch (widget.args.purpose) {
+        OtpPurpose.registration => 'REGISTRATION',
+        OtpPurpose.passwordReset => 'PASSWORD_RESET',
+        OtpPurpose.deviceVerification => 'DEVICE_VERIFICATION',
+      };
+
+      final result = await widget.authRepository.resendOtp(
+        countryCode: countryCode,
+        phoneNumber: rawPhone,
+        purpose: purposeStr,
+        languageCode: widget.localeController.locale.languageCode,
+      );
+      if (!mounted) return;
+      switch (result) {
+        case Failure<OtpChallengeResult>():
+          setState(() {
+            _serverError = resolveAuthFailureMessage(context.l10n, result);
+          });
+          return;
+        case Ok<OtpChallengeResult>(value: final challenge):
+          _controller.resendCode(
+            nextCooldownSeconds: challenge.resendCooldownSeconds,
+          );
+          setState(() {
+            _devPreviewCode = challenge.devPreviewCode;
+          });
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                backgroundColor: ShipperColors.primary,
+                content: Text(context.l10n.screenOtpResendSuccess),
+              ),
+            );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isResending = false);
+      }
     }
+  }
+
+  static String _extractDigits(String formatted, String countryCode) {
+    final cleaned = formatted.replaceAll(RegExp(r'\s+'), '');
+    if (cleaned.startsWith(countryCode)) {
+      return cleaned.substring(countryCode.length);
+    }
+    return cleaned.replaceAll(RegExp(r'\D'), '');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isRegistration = widget.args.purpose == OtpPurpose.registration;
-    final headingText = isRegistration
-        ? l10n.screenOtpRegistrationHeading
-        : l10n.screenOtpPasswordResetHeading;
+    final isDevice = widget.args.purpose == OtpPurpose.deviceVerification;
+    final headingText = isDevice
+        ? l10n.screenOtpDeviceTitle
+        : isRegistration
+            ? l10n.screenOtpRegistrationHeading
+            : l10n.screenOtpPasswordResetHeading;
     final ctaText = isRegistration
         ? l10n.screenOtpRegistrationCta
         : l10n.screenOtpPasswordResetCta;
@@ -171,7 +317,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            l10n.screenOtpSubtitle,
+                            l10n.screenOtpSubtitleDynamic(_controller.otpLength),
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
@@ -201,15 +347,56 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                               ),
                             ),
                           ),
+                          if (_devPreviewCode != null &&
+                              _devPreviewCode!.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Center(
+                              child: Container(
+                                padding: const EdgeInsetsDirectional.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: ShipperColors.softBlueBadgeBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: ShipperColors.blueCardBorder,
+                                  ),
+                                ),
+                                child: Text(
+                                  l10n.screenOtpDevPreviewHint(
+                                    '\u2066$_devPreviewCode\u2069',
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontFamily: ShipperTheme.fontFamily,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: ShipperColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 28),
                           KeyedSubtree(
                             key: _otpRowKey,
-                            child: _OtpDigitsRow(controller: _controller),
+                            child: _OtpDigitsRow(
+                              controller: _controller,
+                              onInteractClearServerError: () {
+                                if (_serverError != null) {
+                                  setState(() => _serverError = null);
+                                }
+                              },
+                            ),
                           ),
-                          if (_controller.hasError) ...[
+                          if (_controller.hasError || _serverError != null) ...[
                             const SizedBox(height: 10),
                             Text(
-                              l10n.screenOtpIncompleteError,
+                              _serverError ??
+                                  l10n.screenOtpIncompleteErrorDynamic(
+                                    _controller.otpLength,
+                                  ),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontFamily: ShipperTheme.fontFamily,
@@ -223,7 +410,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           Center(
                             child: _controller.canResend
                                 ? TextButton(
-                                    onPressed: _handleResend,
+                                    onPressed:
+                                        _isResending ? null : _handleResend,
                                     style: TextButton.styleFrom(
                                       padding:
                                           const EdgeInsetsDirectional.symmetric(
@@ -257,8 +445,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           ),
                           const SizedBox(height: 24),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(ctaText),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(ctaText),
                           ),
                           const SizedBox(height: 28),
                           const SupportSection(),
@@ -279,26 +476,28 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 class _OtpDigitsRow extends StatelessWidget {
   const _OtpDigitsRow({
     required this.controller,
+    required this.onInteractClearServerError,
   });
 
   final OtpController controller;
+  final VoidCallback onInteractClearServerError;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final digitCount = controller.otpLength;
     return Directionality(
       textDirection: TextDirection.ltr,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final gap = constraints.maxWidth < 330 ? 6.0 : 10.0;
           final boxWidth =
-              ((constraints.maxWidth - gap * (OtpController.otpLength - 1)) /
-                      OtpController.otpLength)
-                  .clamp(36.0, 48.0);
+              ((constraints.maxWidth - gap * (digitCount - 1)) / digitCount)
+                  .clamp(34.0, 48.0);
 
           return Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(OtpController.otpLength, (index) {
+            children: List.generate(digitCount, (index) {
               final isErrorBox = controller.firstEmptyErrorIndex == index;
               final focusNode = controller.focusNodes[index];
               final isFocused = focusNode.hasFocus;
@@ -312,7 +511,7 @@ class _OtpDigitsRow extends StatelessWidget {
 
               return Padding(
                 padding: EdgeInsetsDirectional.only(
-                  end: index < OtpController.otpLength - 1 ? gap : 0,
+                  end: index < digitCount - 1 ? gap : 0,
                 ),
                 child: SizedBox(
                   width: boxWidth,
@@ -333,13 +532,18 @@ class _OtpDigitsRow extends StatelessWidget {
                         child: TextField(
                           controller: controller.digitControllers[index],
                           focusNode: focusNode,
-                          onTap: controller.clearError,
-                          onChanged: (value) =>
-                              controller.handleDigitChanged(index, value),
+                          onTap: () {
+                            controller.clearError();
+                            onInteractClearServerError();
+                          },
+                          onChanged: (value) {
+                            onInteractClearServerError();
+                            controller.handleDigitChanged(index, value);
+                          },
                           keyboardType: TextInputType.number,
                           textAlign: TextAlign.center,
                           textDirection: TextDirection.ltr,
-                          textInputAction: index < OtpController.otpLength - 1
+                          textInputAction: index < digitCount - 1
                               ? TextInputAction.next
                               : TextInputAction.done,
                           inputFormatters: [

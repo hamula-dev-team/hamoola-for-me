@@ -566,7 +566,7 @@ abstract class AppLocalizations {
   /// Default shipper name displayed in HomeScreen greeting when none is set.
   ///
   /// In en, this message translates to:
-  /// **'Ahmed Mohammed'**
+  /// **'Shipper Partner'**
   String get screenHomeDefaultShipperName;
 
   /// Accessibility label for the notification bell button on HomeScreen.
@@ -2602,6 +2602,822 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default city applied because device GPS permission is unavailable'**
   String get screenCreateShipmentLocateFallbackToast;
+
+  /// Bottom navigation label on HomeShellScreen for the Home tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get screenHomeShellNavHome;
+
+  /// Bottom navigation label on HomeShellScreen for the My Shipments tab.
+  ///
+  /// In en, this message translates to:
+  /// **'My Shipments'**
+  String get screenHomeShellNavShipments;
+
+  /// Bottom navigation label on HomeShellScreen for the Wallet tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get screenHomeShellNavWallet;
+
+  /// Bottom navigation label on HomeShellScreen and AccountTabView for the My Account tab.
+  ///
+  /// In en, this message translates to:
+  /// **'My Account'**
+  String get screenHomeShellNavAccount;
+
+  /// Shipper role badge shown under the user name on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipper'**
+  String get screenAccountRoleShipper;
+
+  /// Label above the registered phone number on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone Number'**
+  String get screenAccountPhoneLabel;
+
+  /// Toast feedback shown when copying the phone number on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number copied'**
+  String get screenAccountPhoneCopied;
+
+  /// Section title above account data rows on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Info'**
+  String get screenAccountSectionInfo;
+
+  /// Row label opening Shipper identity verification screen on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipper Profile'**
+  String get screenAccountShipperProfile;
+
+  /// Row label for shipper address and location on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Address & Location'**
+  String get screenAccountAddressLocation;
+
+  /// Section title above My Loads and My Wallet rows on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Hamoula Operations'**
+  String get screenAccountSectionOps;
+
+  /// Row label opening shipper loads on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'My Loads'**
+  String get screenAccountMyLoads;
+
+  /// Row label opening shipper wallet on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'My Wallet'**
+  String get screenAccountMyWallet;
+
+  /// Accordion header for Privacy & Security card on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & Security'**
+  String get screenAccountPrivacyTitle;
+
+  /// Row label to change password on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get screenAccountChangePassword;
+
+  /// Switch row label for biometric login on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Use biometric sign-in'**
+  String get screenAccountBiometricLogin;
+
+  /// Switch row label for biometric payment approval on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Use biometric payment approval'**
+  String get screenAccountBiometricPayment;
+
+  /// Row label opening Terms & Conditions on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms & Conditions'**
+  String get screenAccountTerms;
+
+  /// Row label opening Privacy Policy on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Policy'**
+  String get screenAccountPrivacyPolicy;
+
+  /// Accordion header for Support & Help card on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Support & Help'**
+  String get screenAccountSupportTitle;
+
+  /// Row label for customer support chat/desk on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer Support'**
+  String get screenAccountCustomerService;
+
+  /// Row label for social channels on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Social Channels'**
+  String get screenAccountSocialMedia;
+
+  /// Row label for toll-free phone support on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Toll-Free Support'**
+  String get screenAccountTollFree;
+
+  /// Row label for service points on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Points'**
+  String get screenAccountServicePoints;
+
+  /// Accordion row for app customization and language switching on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'App Preferences'**
+  String get screenAccountCustomization;
+
+  /// Row label to share Hamoula app on AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Hamoula App'**
+  String get screenAccountShareApp;
+
+  /// Informative feedback for upcoming secondary account options.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature will be available shortly.'**
+  String get screenAccountFeatureSoon;
+
+  /// Privacy Policy dialog summary body opened from AccountTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Hamoula protects your personal identity records and verification images under strict confidentiality. Uploaded documents are used solely for identity verification and never exposed publicly.'**
+  String get screenAccountPrivacyPolicyBody;
+
+  /// Top AppBar title on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Verification'**
+  String get screenVerifyAccountTitle;
+
+  /// Main page heading on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal Identity Details'**
+  String get screenVerifySectionHeading;
+
+  /// Card title for the 4-part name fields on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Name'**
+  String get screenVerifyFullNameCardTitle;
+
+  /// Card title for card details fields on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID Details'**
+  String get screenVerifyIdCardSectionTitle;
+
+  /// Read-only document type label on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Document Type'**
+  String get screenVerifyDocTypeLabel;
+
+  /// Fixed National ID document type value on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID'**
+  String get screenVerifyDocTypeValue;
+
+  /// Nationality picker label on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Nationality'**
+  String get screenVerifyNationalityLabel;
+
+  /// Nationality picker placeholder on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Nationality'**
+  String get screenVerifyNationalityPlaceholder;
+
+  /// Input hint for National ID number on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID Number'**
+  String get screenVerifyIdNumberHint;
+
+  /// Input hint for ID issuing authority on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuing Authority'**
+  String get screenVerifyIssuingAuthorityHint;
+
+  /// Date picker label for ID issue date on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue Date'**
+  String get screenVerifyIssueDateLabel;
+
+  /// Date picker label for ID expiry date on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry Date'**
+  String get screenVerifyExpiryDateLabel;
+
+  /// Input hint for place of birth on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Place of Birth'**
+  String get screenVerifyPlaceOfBirthHint;
+
+  /// Date picker label for date of birth on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of Birth'**
+  String get screenVerifyBirthDateLabel;
+
+  /// Section title above the 3 ID upload cards on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID Photos'**
+  String get screenVerifyPhotosSectionTitle;
+
+  /// Front ID card photo slot title on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Card Front Photo'**
+  String get screenVerifyPhotoFrontTitle;
+
+  /// Front ID card photo slot subtitle on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture a clear front photo of your ID card'**
+  String get screenVerifyPhotoFrontHint;
+
+  /// Back ID card photo slot title on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Card Back Photo'**
+  String get screenVerifyPhotoBackTitle;
+
+  /// Back ID card photo slot subtitle on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture a clear back photo of your ID card'**
+  String get screenVerifyPhotoBackHint;
+
+  /// Selfie with ID card photo slot title on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Selfie with ID Card'**
+  String get screenVerifyPhotoSelfieTitle;
+
+  /// Selfie with ID card photo slot subtitle on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a clear photo of your face while holding the ID card'**
+  String get screenVerifyPhotoSelfieHint;
+
+  /// Status subtitle when a photo is selected in the current VerifyIdentityScreen draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo selected — tap to replace'**
+  String get screenVerifyPhotoAttachedLabel;
+
+  /// Bottom sheet title asking whether to capture ID photo from camera or gallery on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Photo Source'**
+  String get screenVerifyPhotoSourceTitle;
+
+  /// Option to capture a document photo using the camera on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Photo with Camera'**
+  String get screenVerifyPhotoSourceCamera;
+
+  /// Option to pick a document photo from the photo gallery on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from Gallery'**
+  String get screenVerifyPhotoSourceGallery;
+
+  /// Error shown when picking or compressing an identity photo fails on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not process the selected photo. Please choose a valid image and try again.'**
+  String get screenVerifyPhotoPickError;
+
+  /// Loading label shown while compressing an identity photo on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Optimizing photo...'**
+  String get screenVerifyPhotoProcessingLabel;
+
+  /// Banner shown on VerifyIdentityScreen when an active verification request is locked under review.
+  ///
+  /// In en, this message translates to:
+  /// **'Your verification request is currently under review and cannot be edited until review completes.'**
+  String get screenVerifyLockedUnderReviewBanner;
+
+  /// Banner shown on VerifyIdentityScreen when identity verification is already approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your personal identity has been approved and your account is verified.'**
+  String get screenVerifyApprovedBanner;
+
+  /// Header title for the rejection reason banner on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates Required'**
+  String get screenVerifyRejectedBannerTitle;
+
+  /// Primary CTA button text on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get screenVerifySubmitBtn;
+
+  /// Success message after submitting identity verification on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity verification submitted for review.'**
+  String get screenVerifySubmittedToast;
+
+  /// Sequential validation error when an ID photo slot is missing on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Please attach this photo to continue.'**
+  String get screenVerifyPhotoRequiredError;
+
+  /// Nationality option Yemen on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Yemen'**
+  String get screenVerifyNationalityYemen;
+
+  /// Nationality option Saudi Arabia on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Saudi Arabia'**
+  String get screenVerifyNationalitySaudi;
+
+  /// Nationality option UAE on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'United Arab Emirates'**
+  String get screenVerifyNationalityUae;
+
+  /// Nationality option Oman on VerifyIdentityScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Oman'**
+  String get screenVerifyNationalityOman;
+
+  /// Banner title shown in ConnectivityBanner when device loses connectivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection'**
+  String get screenConnectivityBannerOfflineTitle;
+
+  /// Banner subtitle in ConnectivityBanner explaining saved work stays safe while offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your work stays saved. Updates will resume once connected.'**
+  String get screenConnectivityBannerOfflineSubtitle;
+
+  /// Feedback shown by ConnectivityBanner when network connectivity returns.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet connection restored.'**
+  String get screenConnectivityBannerRestoredMessage;
+
+  /// Title of SessionExpiredReauthSheet when session cannot refresh silently.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Expired'**
+  String get screenReauthSheetTitle;
+
+  /// Subtitle inside SessionExpiredReauthSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password to verify your identity and continue without losing your current work.'**
+  String get screenReauthSheetSubtitle;
+
+  /// Read-only label displaying the user phone number inside SessionExpiredReauthSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered Mobile Number'**
+  String get screenReauthSheetPhoneLabel;
+
+  /// Password field label inside SessionExpiredReauthSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get screenReauthSheetPasswordLabel;
+
+  /// Password placeholder hint inside SessionExpiredReauthSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password'**
+  String get screenReauthSheetPasswordHint;
+
+  /// Primary confirm CTA inside SessionExpiredReauthSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Continue'**
+  String get screenReauthSheetVerifyBtn;
+
+  /// Secondary non-blocking sign out button inside SessionExpiredReauthSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out'**
+  String get screenReauthSheetSignOutBtn;
+
+  /// Success message shown after SessionExpiredReauthSheet re-authentication completes.
+  ///
+  /// In en, this message translates to:
+  /// **'Session restored successfully.'**
+  String get screenReauthSheetSuccessMessage;
+
+  /// Notice banner displayed on LoginScreen when redirected with reason=session_expired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has expired. Please sign in again to continue.'**
+  String get screenLoginSessionExpiredNotice;
+
+  /// Primary CTA button on PasswordResetScreen starting OTP dispatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Verification Code'**
+  String get screenPasswordResetSendOtpBtn;
+
+  /// Hint banner shown only when backend settings return a DEV_PREVIEW code.
+  ///
+  /// In en, this message translates to:
+  /// **'Development verification code: {code}'**
+  String screenOtpDevPreviewHint(String code);
+
+  /// Dynamic-length OTP instruction subtitle on OtpVerificationScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the {count}-digit verification code sent to your mobile number'**
+  String screenOtpSubtitleDynamic(int count);
+
+  /// Dynamic-length validation error when OTP boxes are incomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the complete {count}-digit verification code'**
+  String screenOtpIncompleteErrorDynamic(int count);
+
+  /// Label for unified customer code in AccountTabView hero card.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer Code'**
+  String get screenAccountCustomerCodeLabel;
+
+  /// Confirmation message after copying unified customer code.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer code copied'**
+  String get screenAccountCustomerCodeCopied;
+
+  /// Error shown when active terms version cannot be fetched from backend.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load active terms right now; please check your connection and try again.'**
+  String get screenRegisterTermsLoadingError;
+
+  /// Dynamic minimum password length error driven by backend system settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least {min} characters and include uppercase, lowercase letters, and a digit.'**
+  String errorValidationPasswordMinLengthDynamic(int min);
+
+  /// Title on OtpVerificationScreen when verifying a new device login challenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify New Device'**
+  String get screenOtpDeviceTitle;
+
+  /// Subtitle on OtpVerificationScreen when verifying a new device login challenge.
+  ///
+  /// In en, this message translates to:
+  /// **'A sign-in from a new device was detected. Enter the verification code sent to your phone.'**
+  String get screenOtpDeviceSubtitle;
+
+  /// Menu row label on AccountTabView opening SessionsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sessions & Devices'**
+  String get screenAccountSessionsMenu;
+
+  /// Menu row label on AccountTabView opening AccountDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account'**
+  String get screenAccountDeleteMenu;
+
+  /// Button label on SecurityBlockScreen returning to LoginScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Sign In'**
+  String get screenSecurityBlockBackToLogin;
+
+  /// Action button on SecurityBlockScreen for locked accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Password?'**
+  String get screenSecurityBlockForgotPassword;
+
+  /// Action button on SecurityBlockScreen for deleted accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Create New Account'**
+  String get screenSecurityBlockCreateAccount;
+
+  /// Title on SecurityBlockScreen when account is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-In Temporarily Restricted'**
+  String get screenSecurityBlockLockedTitle;
+
+  /// Subtitle on SecurityBlockScreen when account is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in attempts have been temporarily paused for security. Please try again later or reset your password.'**
+  String get screenSecurityBlockLockedSubtitle;
+
+  /// Countdown badge on SecurityBlockScreen when lockedUntil is known.
+  ///
+  /// In en, this message translates to:
+  /// **'Time remaining: {minutes} min'**
+  String screenSecurityBlockLockedCountdown(int minutes);
+
+  /// Title on SecurityBlockScreen when account is banned.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Restricted'**
+  String get screenSecurityBlockBannedTitle;
+
+  /// Subtitle on SecurityBlockScreen when account is banned.
+  ///
+  /// In en, this message translates to:
+  /// **'Access to this account has been restricted. Please contact support for assistance.'**
+  String get screenSecurityBlockBannedSubtitle;
+
+  /// Title on SecurityBlockScreen when portal account is suspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal Access Suspended'**
+  String get screenSecurityBlockSuspendedTitle;
+
+  /// Subtitle on SecurityBlockScreen when portal account is suspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Access to this portal is temporarily suspended. Please contact support.'**
+  String get screenSecurityBlockSuspendedSubtitle;
+
+  /// Title on SecurityBlockScreen when portal account is revoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal Access Revoked'**
+  String get screenSecurityBlockRevokedTitle;
+
+  /// Subtitle on SecurityBlockScreen when portal account is revoked.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is no longer authorized to access this portal.'**
+  String get screenSecurityBlockRevokedSubtitle;
+
+  /// Title on SecurityBlockScreen when account is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Inactive'**
+  String get screenSecurityBlockDeletedTitle;
+
+  /// Subtitle on SecurityBlockScreen when account is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is no longer available for sign-in. You can create a new account anytime.'**
+  String get screenSecurityBlockDeletedSubtitle;
+
+  /// Status pill on PendingDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Deletion'**
+  String get screenPendingDeletionBadge;
+
+  /// Title on PendingDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Deletion Under Review'**
+  String get screenPendingDeletionTitle;
+
+  /// Subtitle on PendingDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account deletion request has been received and is under administrative review. You may cancel the request to restore access immediately.'**
+  String get screenPendingDeletionSubtitle;
+
+  /// Primary button on PendingDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Deletion & Restore Account'**
+  String get screenPendingDeletionCancelBtn;
+
+  /// Sign out button on PendingDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out'**
+  String get screenPendingDeletionSignOutBtn;
+
+  /// Title on ChangePasswordScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get screenChangePasswordTitle;
+
+  /// Subtitle on ChangePasswordScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a strong password to protect your account.'**
+  String get screenChangePasswordSubtitle;
+
+  /// Field label for current password on ChangePasswordScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get screenChangePasswordCurrentLabel;
+
+  /// Field label for new password on ChangePasswordScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get screenChangePasswordNewLabel;
+
+  /// Field label for confirming new password on ChangePasswordScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm New Password'**
+  String get screenChangePasswordConfirmLabel;
+
+  /// Submit button on ChangePasswordScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Save New Password'**
+  String get screenChangePasswordSubmitBtn;
+
+  /// Success message after changing password on ChangePasswordScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password has been updated.'**
+  String get screenChangePasswordSuccess;
+
+  /// Title on SessionsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sessions & Devices'**
+  String get screenSessionsTitle;
+
+  /// Subtitle on SessionsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Your primary device is protected and cannot be revoked directly; you may promote this device to primary.'**
+  String get screenSessionsSubtitle;
+
+  /// Empty state on SessionsScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'No active sessions found.'**
+  String get screenSessionsEmpty;
+
+  /// Badge on SessionsScreen for the primary device.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary Device'**
+  String get screenSessionsPrimaryBadge;
+
+  /// Badge on SessionsScreen for a secondary device.
+  ///
+  /// In en, this message translates to:
+  /// **'Secondary Device'**
+  String get screenSessionsSecondaryBadge;
+
+  /// Badge on SessionsScreen for the active device session.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Session'**
+  String get screenSessionsCurrentBadge;
+
+  /// Action button on SessionsScreen to revoke a secondary session.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke Session'**
+  String get screenSessionsRevokeBtn;
+
+  /// Action button on SessionsScreen to revoke all secondary sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke All Secondary Sessions'**
+  String get screenSessionsRevokeOthersBtn;
+
+  /// Action button on SessionsScreen to promote the current device to primary.
+  ///
+  /// In en, this message translates to:
+  /// **'Set This Device as Primary'**
+  String get screenSessionsPromoteBtn;
+
+  /// Dialog title on SessionsScreen for primary device promotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Primary Device'**
+  String get screenSessionsPromoteTitle;
+
+  /// Dialog subtitle on SessionsScreen for primary device promotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current password to promote this device as your primary device.'**
+  String get screenSessionsPromoteSubtitle;
+
+  /// Cancel button in SessionsScreen dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get screenSessionsCancelBtn;
+
+  /// Confirm button in SessionsScreen dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get screenSessionsConfirmBtn;
+
+  /// Title on AccountDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Account Deletion'**
+  String get screenAccountDeletionTitle;
+
+  /// Warning banner on AccountDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations will be paused immediately upon submission pending admin review until cancelled or permanently approved.'**
+  String get screenAccountDeletionWarning;
+
+  /// Optional reason label on AccountDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion Reason (Optional)'**
+  String get screenAccountDeletionReasonLabel;
+
+  /// Optional reason placeholder on AccountDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your reason if you wish...'**
+  String get screenAccountDeletionReasonHint;
+
+  /// Password confirmation label on AccountDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Current Password'**
+  String get screenAccountDeletionPasswordLabel;
+
+  /// Submit button on AccountDeletionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Deletion Request'**
+  String get screenAccountDeletionSubmitBtn;
+
+  /// Success message after submitting account deletion request.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account deletion request has been submitted.'**
+  String get screenAccountDeletionSuccess;
+
+  /// Fallback success feedback when server message is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Action completed successfully.'**
+  String get errorValidationActionSuccessFallback;
 }
 
 class _AppLocalizationsDelegate

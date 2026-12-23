@@ -1,0 +1,914 @@
+{
+  "nav": {
+    "closeDrawer": "Close",
+    "dashboard": "Dashboard",
+    "verificationQueue": "Verification Center",
+    "identityUsers": "Identity Accounts",
+    "deletionRequests": "Account Deletions",
+    "identityCatalogs": "Identity & Catalogs",
+    "usersDirectory": "Users Directory",
+    "shippers": "Shippers",
+    "drivers": "Drivers",
+    "partners": "Transport Partners",
+    "vehicles": "Vehicles",
+    "entities": "Entities & Compliance",
+    "fleet": "Fleet & Compatibility",
+    "staff": "Departments & Staff",
+    "staffOnly": "Staff",
+    "departments": "Departments & Roles",
+    "permissions": "Permissions",
+    "roles": "Roles & Permissions",
+    "groups": {
+      "verificationCenter": "Verification & KYC",
+      "platformUsers": "Platform Users",
+      "internalTeam": "Team & Governance",
+      "catalogsAndOps": "Catalogs & Load Operations",
+      "financeAndEscrow": "Finance & Escrow"
+    },
+    "auditLogs": "Audit Logs",
+    "systemSettings": "Security & Identity Settings",
+    "signOut": "Sign Out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "viewMyProfile": "View My Profile",
+    "previewRole": "Preview Staff Role",
+    "effectivePermsCount": "{{count}} active permissions",
+    "opsGovernanceSettings": "Operations & Governance Settings",
+    "governancePolicies": "Governance Policies",
+    "geography": "Geography & Hubs",
+    "geographyTools": "Advanced GIS Tools",
+    "cargoSpecs": "Cargo & Specifications",
+    "vehiclesHandling": "Vehicles & Handling",
+    "loadsMarketplace": "Loads & Marketplace",
+    "currencies": "Currencies & Pricing",
+    "financeProviders": "Payment Providers",
+    "topupsPayouts": "Top-Ups & Payouts",
+    "ledgerSagas": "Ledger & Escrow Sagas"
+  },
+  "myProfile": {
+    "breadcrumb": "Staff Account",
+    "identityTitle": "Identity Details",
+    "capabilitiesTitle": "Effective Permissions",
+    "fields": {
+      "employeeCode": "Employee ID",
+      "email": "Email Address",
+      "department": "Department",
+      "status": "Status"
+    }
+  },
+  "dashboard": {
+    "welcomeTitle": "Welcome, {{name}}",
+    "title": "Admin Control Dashboard",
+    "subtitle": "Welcome {{name}} — Department: {{dept}}. Modules and cards adapt dynamically to your effective permissions.",
+    "quickActions": "Quick Actions Available to You",
+    "stats": {
+      "pendingRequests": "Pending Verification Requests",
+      "activeEntities": "Active Verified Entities",
+      "suspendedEntities": "Suspended / Revoked Entities",
+      "activeStaff": "Active Admin Staff",
+      "activeAffiliations": "Active Fleet Affiliations",
+      "auditCount": "Recorded Audit Events"
+    },
+    "departmentsTitle": "The 6 Approved Administrative Departments",
+    "departmentsSubtitle": "Reference organizational structure and active staff allocation",
+    "staffInDept": "{{count}} staff",
+    "recentAuditTitle": "Latest Administrative Audit Events",
+    "noPending": "No pending requests right now.",
+    "identityHub": {
+      "lookupCardTitle": "Quick User Lookup",
+      "searchPlaceholder": "Name, phone, or customer code...",
+      "filters": {
+        "ALL": "All",
+        "LOCKED": "Locked",
+        "PENDING_DELETION": "Pending Deletion"
+      },
+      "emptyList": "No matching users",
+      "selectUserHint": "Select a user from the list to manage",
+      "securityCardTitle": "Account & Security",
+      "accountSafetyTitle": "Account Safety",
+      "accessSessionsTitle": "Phone & Sessions",
+      "portalsCardTitle": "Transactional Portals",
+      "openOverview": "User Profile",
+      "openSessions": "Sessions & OTP",
+      "openTerms": "Terms",
+      "openDeletionQueue": "Deletion Queue"
+    }
+  },
+  "queue": {
+    "title": "Verification Center",
+    "subtitle": "Review and approve driver and company applications",
+    "oversightTitle": "Verification & Oversight Center",
+    "oversightSubtitle": "Monitor active reviews, pending requests, and rejected cases",
+    "observerTitle": "Verification Requests Log",
+    "allStatusesOption": "All Statuses ({{count}})",
+    "statusOptions": {
+      "SUBMITTED": "Pending Review ({{count}})",
+      "APPROVED": "Approved ({{count}})",
+      "REJECTED": "Rejected / Awaiting Applicant ({{count}})"
+    },
+    "rejectedBucketHint": "These cases are currently rejected and waiting for the applicant to re-upload corrected documents before returning to Pending Review.",
+    "statusLabels": {
+      "SUBMITTED": "Pending Review",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Administratively Closed"
+    },
+    "scopeTabs": {
+      "AVAILABLE": "Available Queue ({{count}})",
+      "MINE": "In My Review ({{count}})",
+      "IN_REVIEW": "In Staff Review ({{count}})",
+      "TEAM": "In Team Review ({{count}})",
+      "REJECTED": "Rejected ({{count}})"
+    },
+    "scopeTabLabels": {
+      "AVAILABLE": "Available Queue",
+      "IN_REVIEW": "In Staff Review",
+      "REJECTED": "Rejected"
+    },
+    "actions": {
+      "startReview": "Review",
+      "resumeReview": "Resume Review",
+      "saveDraft": "Save Draft",
+      "draftSavedToast": "Review draft and notes saved",
+      "returnToQueue": "Return to Queue",
+      "releaseLock": "Unlock",
+      "unlockSuccessToast": "Request unlocked and returned to the available queue",
+      "takeoverReview": "Review",
+      "closeRequest": "Close Request",
+      "closeDrawer": "Close",
+      "approve": "Approve",
+      "reject": "Reject",
+      "inspectReadOnly": "View"
+    },
+    "notices": {
+      "title": "Verification Review Notice",
+      "unlockedByAdmin": "This request was unlocked and returned to the queue by Super Admin.",
+      "takenOverByAdmin": "This request was taken over by Super Admin.",
+      "expired": "Your review timer expired and the request returned to the available queue.",
+      "cooldownHint": "This request will remain hidden from your queue for the next {{minutes}} minute(s).",
+      "acknowledgeBtn": "OK"
+    },
+    "confirmApprove": {
+      "title": "Confirm Request Approval",
+      "message": "Are you sure you want to approve this request and verify the profile?",
+      "confirmBtn": "Confirm",
+      "cancelBtn": "Cancel"
+    },
+    "pulse": {
+      "availableRequests": "Available Requests ({{count}})",
+      "inReviewRequests": "In Staff Review ({{count}})",
+      "rejectedRequests": "Rejected Requests ({{count}})",
+      "myActiveReview": "My Active Review ({{count}})"
+    },
+    "badges": {
+      "myActiveReview": "In My Review",
+      "teamInReview": "In Team Review",
+      "savedDraft": "Saved Draft",
+      "remainingTime": "{{time}} left"
+    },
+    "banners": {
+      "savedDraftNotice": "Saved draft edits and internal notes exist from a previous review — you can resume or issue a decision directly.",
+      "readOnlyTeamNotice": "Currently under review by {{reviewer}}. You can unlock it or take over to review directly.",
+      "claimRequiredNotice": "Click \"Review\" to assign this request to yourself and unlock editing and decision actions."
+    },
+    "teamCols": {
+      "reviewer": "Current Reviewer",
+      "remaining": "Time Remaining"
+    },
+    "oversightCols": {
+      "reviewer": "Current Reviewer",
+      "remaining": "Time Remaining",
+      "action": "Action"
+    },
+    "notes": {
+      "label": "Internal Draft Notes",
+      "placeholder": "Write internal notes for continuation (never shown to applicant)..."
+    },
+    "emptyScopes": {
+      "AVAILABLE": "No verification requests available in queue right now.",
+      "MINE": "You have no verification requests currently in review.",
+      "IN_REVIEW": "No requests are currently in staff review.",
+      "TEAM": "No team members currently hold active verification reviews.",
+      "REJECTED": "No rejected verification requests at the moment."
+    },
+    "modals": {
+      "returnTitle": "Return Request to Available Queue",
+      "returnOutcomes": {
+        "saveDraft": "Save the first reviewer's draft edits and internal notes.",
+        "discardDraft": "Discard any temporary draft and return the request to pending queue.",
+        "reopenQueue": "Make the request available again under \"Available Queue\".",
+        "stopFirst": "Immediately stop the first reviewer from issuing a decision."
+      },
+      "confirmReturnBtn": "Confirm Return to Queue",
+      "closeTitle": "Close Verification Request Administratively",
+      "closeDescription": "This ends the pending review request without approval and leaves any previously verified profile untouched, recording the closure in audit logs.",
+      "closeReasonLabel": "Closure Reason (Optional for Audit)",
+      "closeReasonPlaceholder": "Example: Closed administratively due to incomplete requirements...",
+      "confirmCloseBtn": "Confirm Close Request"
+    },
+    "kpi": {
+      "firstTimeTitle": "First-Time Verification Requests",
+      "firstTimeSubtitle": "New accounts awaiting initial approval",
+      "updatesTitle": "Upgrades & Document Updates",
+      "updatesSubtitle": "Shipper upgrades, fleet additions, or updated documents"
+    },
+    "sections": {
+      "firstTimeBanner": "First-Time Verification Requests (New Accounts - {{count}})",
+      "updatesBanner": "Upgrades & Document Updates (Existing Accounts - {{count}})",
+      "firstTimeEmpty": "No first-time verification requests right now",
+      "updatesEmpty": "No upgrades or document updates right now"
+    },
+    "docSummaries": {
+      "driverIndependent": "Independent Driver • National ID & License",
+      "driverFleet": "Fleet Driver • National ID & License",
+      "shipperId": "Individual Shipper • National ID",
+      "partnerCompany": "Transport Company • CR & Transport License",
+      "businessShipper": "Business Shipper • CR & Tax Card",
+      "vehicleReg": "Vehicle Verification • Vehicle Registration"
+    },
+    "updatedBadges": {
+      "upgradeBusinessShipper": "Upgrade: Individual → Business Shipper",
+      "addVehicle": "Addition: New Fleet Vehicle",
+      "cr": "Update: Commercial Register",
+      "vehicleReg": "Update: Vehicle Registration",
+      "license": "Update: Driver License",
+      "id": "Update: National ID"
+    },
+    "tabs": {
+      "ALL": "All",
+      "PERSONAL_ID": "Identity",
+      "DRIVER": "Drivers",
+      "COMPANY": "Companies",
+      "VEHICLE": "Vehicles"
+    },
+    "applicantCol": "Applicant",
+    "typeDocCol": "Account & Document Type",
+    "dateCol": "Request Date",
+    "statusCol": "Status",
+    "actionCol": "Action",
+    "openReviewBtn": "Review",
+    "viewAuditBtn": "View",
+    "noApprovePerm": "View only — missing approval permission",
+    "personalIdGuardError": "Personal ID must be approved first before approving Driver or Company.",
+    "rejectPlaceholder": "Write a clear reason for rejection...",
+    "confirmReject": "Confirm Reject",
+    "cancel": "Cancel",
+    "viewer": {
+      "empty": "No attachments uploaded for this section.",
+      "currentTitlePrefix": "Current Document: ",
+      "rotate": "Rotate",
+      "zoomOutAria": "Zoom Out",
+      "zoomInAria": "Zoom In",
+      "reset": "Reset",
+      "loading": "Loading secure attachment...",
+      "loadError": "Unable to load attachment from server."
+    },
+    "drawer": {
+      "sectionsAria": "Profile Sections",
+      "updatedBadge": "Updated",
+      "newUpdateBadge": "New Update",
+      "editedFieldsCount": "{{count}} edited",
+      "rejectTitle": "Reject {{module}} — pick or write a reason:",
+      "approveIdFirst": "Approve ID First",
+      "openProfile360": "Open 360° Profile",
+      "typoHint": "Click any field only to fix typos against the document.",
+      "moduleNames": {
+        "PERSONAL_ID": "Identity",
+        "DRIVER": "License",
+        "COMPANY": "Company"
+      },
+      "quickRejectReasons": [
+        "Unclear document image",
+        "Expired document",
+        "Data mismatch with document"
+      ],
+      "approvedBanner": "Approved on {{date}}",
+      "rejectedPrefix": "Rejection reason: ",
+      "personalIdRejectedHint": "Personal ID is rejected — you may inspect or also reject this section, while approval requires Personal ID first.",
+      "personalIdRequiredHint": "Personal ID must be approved first before approving this section.",
+      "goToPersonalId": "Go to Personal ID",
+      "editedFieldBadge": "Edited"
+    }
+  },
+  "entities": {
+    "title": "Verified Entities & Compliance",
+    "subtitle": "Manage operational statuses (ACTIVE / SUSPENDED / REVOKED) for shippers, drivers, partners, and vehicles",
+    "statusReasonPlaceholder": "Reason for suspension or revocation (required)...",
+    "suspendBtn": "Suspend",
+    "activateBtn": "Reactivate",
+    "revokeBtn": "Revoke"
+  },
+  "profiles": {
+    "radar": {
+      "title": "Document Expiry Radar",
+      "all": "All",
+      "valid": "Valid",
+      "expiringSoon": "Expiring <= 30d",
+      "expired": "Expired"
+    },
+    "openRequestBannerSubmitted": "An update or upgrade request for this account is pending review",
+    "openRequestBannerRejected": "A rejected update request is awaiting applicant resubmission",
+    "statusModal": {
+      "suspendTitle": "Suspend Operational Profile",
+      "revokeTitle": "Permanently Revoke Profile",
+      "activateTitle": "Reactivate Profile",
+      "cascadePreviewTitle": "Database Cascade Impact Preview",
+      "reasonLabel": "Compliance Reason (logged in immutable audit trail)",
+      "confirmAction": "Confirm Action",
+      "cascadeActivateSummary": "Entity will become ACTIVE. Previously suspended/ended affiliations remain unchanged until re-established.",
+      "cascadePartnerSummary": "This action will automatically suspend/terminate/cancel {{count}} driver affiliation(s).",
+      "cascadeDriverSummary": "This action will automatically suspend/terminate/cancel {{count}} fleet affiliation(s).",
+      "cascadeShipperRevokeSummary": "Shipper account will be permanently REVOKED from creating or managing shipments.",
+      "cascadeShipperSuspendSummary": "Shipper account will be SUSPENDED temporarily until reactivated.",
+      "backendUnavailable": "Operational status change is currently unavailable because the backend admin endpoint is not provisioned yet."
+    },
+    "common": {
+      "notFound": "Requested profile could not be found.",
+      "approvedAt": "Approved On",
+      "approvedBy": "Approved By",
+      "statusReasonLabel": "Compliance Reason",
+      "verifiedDocumentsTitle": "Verified Documents Archive",
+      "expiryCol": "Document Expiry",
+      "openProfileBtn": "Open Profile",
+      "openVehicleBtn": "Open Vehicle",
+      "emptyList": "No profiles match the active filters.",
+      "none": "None",
+      "backToUsersList": "Back to Users List"
+    },
+    "usersDirectory": {
+      "title": "Users Directory",
+      "subtitle": "Unified directory of verified shippers, drivers, and transport partners with in-page category, status, and document expiry filters.",
+      "searchPlaceholder": "Search by name, customer code, phone, national ID, license, CR, or company code...",
+      "colAccount": "User / Entity",
+      "colCustomerCode": "Customer Code",
+      "colCategory": "Category",
+      "colIdentifier": "ID / License / CR",
+      "subTypeLabel": "Type:",
+      "allSubTypes": "All Types",
+      "statusLabel": "Status:",
+      "allStatuses": "All Statuses",
+      "categories": {
+        "ALL": "All",
+        "SHIPPERS": "Shippers",
+        "DRIVERS": "Drivers",
+        "PARTNERS": "Transport Partners"
+      },
+      "statuses": {
+        "ALL": "All Statuses",
+        "ACTIVE": "Active",
+        "SUSPENDED": "Suspended",
+        "REVOKED": "Revoked"
+      }
+    },
+    "fields": {
+      "fullName": "Verified Full Name",
+      "phone": "Mobile Phone",
+      "nationality": "Nationality",
+      "idNumber": "National ID Number",
+      "issuingAuthority": "Issuing Authority",
+      "idIssueDate": "ID Issue Date",
+      "idExpiryDate": "ID Expiry Date",
+      "birthInfo": "Place & Date of Birth",
+      "enterpriseName": "Enterprise Name",
+      "crNumber": "Commercial Registration #",
+      "crExpiry": "CR Expiry Date",
+      "companyCode": "Partner Code",
+      "transportLicenseNumber": "Transport License #",
+      "transportLicenseExpiry": "Transport License Expiry",
+      "shipperAccountKind": "Shipper Account Type",
+      "sourceRequestId": "Initial Approval Request",
+      "upgradeRecord": "Business Upgrade Record",
+      "licenseNumber": "Driver License #",
+      "licenseCategory": "License Category",
+      "licenseExpiryDate": "License Expiry Date",
+      "commercialGuarantee": "Commercial Guarantee",
+      "transportUnitType": "Transport Unit Type",
+      "bodyType": "Body Type",
+      "maxLoadTons": "Max Load",
+      "registrationExpiry": "Registration Expiry"
+    },
+    "shippers": {
+      "title": "Verified Shippers",
+      "subtitle": "360° directory of individual and business shippers with ID and CR monitoring",
+      "backToList": "Back to Shippers",
+      "searchPlaceholder": "Search by shipper name, company, CR, or ID number...",
+      "colName": "Shipper / Enterprise",
+      "colType": "Shipper Type",
+      "colIdentifier": "ID / CR Number",
+      "companyCardTitle": "Company & Commercial Registration",
+      "repIdentityTitle": "Verified Authorized Representative",
+      "personalIdentityTitle": "Verified Personal Identity",
+      "pendingUpgradeLink": "Open Upgrade Request in Queue",
+      "tabs": {
+        "details": "Shipper & Identity Info",
+        "documents": "Verified Documents",
+        "history": "Status & Upgrade History"
+      }
+    },
+    "drivers": {
+      "title": "Verified Drivers",
+      "subtitle": "Compliance oversight for independent owner-operators and company fleet drivers",
+      "backToList": "Back to Drivers",
+      "searchPlaceholder": "Search by driver name, phone, or license number...",
+      "colDriver": "Driver",
+      "colCategory": "Work Type",
+      "colLicense": "License & Category",
+      "colFleetScope": "Vehicles / Parent Partner",
+      "licenseSectionTitle": "Verified Driver License",
+      "guaranteeAttached": "Verified & On File",
+      "drivingNowBadge": "Driving Now (ACTIVE)",
+      "standbyVehicleBadge": "Standby / Parked",
+      "affiliatedPartnerLabel": "Affiliated Transport Partner",
+      "noPartnerAffiliated": "Not affiliated with a partner",
+      "openPartnerBtn": "Open Partner",
+      "assignedVehicleLabel": "Currently Assigned Vehicle",
+      "noVehicleAssigned": "No active vehicle assignment",
+      "ownedVehiclesCount": "{{count}} owned vehicle(s)",
+      "multiVehicleRuleNote": "Independent drivers may verify multiple owned vehicles, but only one vehicle can be active at a time.",
+      "noOwnedVehicles": "No verified vehicles owned by this driver yet.",
+      "tabs": {
+        "independentProfile": "ID, License & Guarantee",
+        "fleetProfile": "Identity & Driver License",
+        "ownedVehicles": "Owned Vehicles",
+        "documents": "Verified Documents",
+        "assignmentsHistory": "Assignment History",
+        "affiliationsAndAssignments": "Affiliations & Assignments"
+      }
+    },
+    "partners": {
+      "title": "Verified Transport Partners",
+      "subtitle": "Oversight of commercial registrations, transport licenses, affiliated drivers, and company fleet",
+      "backToList": "Back to Partners",
+      "searchPlaceholder": "Search by enterprise name, HML-TP code, or CR...",
+      "colPartner": "Transport Partner",
+      "colFleetSize": "Linked Fleet Size",
+      "colAffiliationStatus": "Affiliation Status",
+      "driversCount": "{{count}} driver(s)",
+      "vehiclesCount": "{{count}} vehicle(s)",
+      "companySpecsTitle": "Company & Transport Licensing",
+      "readOnlyOversightHint": "AdminWeb provides read-only compliance oversight. Hiring fleet drivers and assigning company trucks remain exclusively inside PartnerWeb.",
+      "driversOversightNote": "Oversight view — click any driver to open their full 360° profile",
+      "vehiclesOversightNote": "Oversight view — click any vehicle to open its 360° profile",
+      "viewDriverProfileBtn": "View Driver Profile",
+      "noAffiliatedDrivers": "No affiliated drivers found for this partner.",
+      "noVehicles": "No verified vehicles registered to this partner yet.",
+      "tabs": {
+        "companyAndRep": "Company & Rep Info",
+        "affiliatedDrivers": "Affiliated Drivers",
+        "companyVehicles": "Company Vehicles",
+        "documents": "Verified Documents"
+      }
+    },
+    "vehicles": {
+      "title": "Verified Vehicles",
+      "subtitle": "360° vehicle directory across partners and owner-operators with custody & registration expiry",
+      "backToList": "Back to Vehicles",
+      "searchPlaceholder": "Search by plate number, owner, or assigned driver...",
+      "colPlate": "Plate Number",
+      "colUnitBody": "Unit, Body & Capacity",
+      "colDrivingState": "Driving State",
+      "colAssignedDriver": "Current Assigned Driver",
+      "partnerFleetBadge": "Partner Fleet",
+      "independentOwnerBadge": "Independent Owner",
+      "ownerCardTitle": "Owner / Operating Entity",
+      "openOwnerBtn": "Open Owner Profile",
+      "activeCustodyTitle": "Current Active Custody",
+      "unassigned": "No active driver assigned",
+      "specsCardTitle": "Technical Specs & Registration",
+      "compatibleLicensesTitle": "Compatible Driver License Categories",
+      "tabs": {
+        "specsAndCustody": "Specs, Owner & Custody",
+        "assignmentHistory": "Assignment History",
+        "documents": "Vehicle & Registration Docs"
+      }
+    },
+    "docTypes": {
+      "ID_FRONT": "National ID (Front)",
+      "ID_BACK": "National ID (Back)",
+      "SELFIE_WITH_ID": "Selfie with ID",
+      "LICENSE_FRONT": "Driver License (Front)",
+      "LICENSE_BACK": "Driver License (Back)",
+      "COMMERCIAL_GUARANTEE": "Commercial Guarantee",
+      "CR_PDF": "Commercial Register (PDF)",
+      "CR_FRONT": "Commercial Register (Front)",
+      "CR_BACK": "Commercial Register (Back)",
+      "TAX_CARD": "Tax Card",
+      "TRANSPORT_LICENSE": "Transport License",
+      "OWNERSHIP_PROOF": "Ownership Proof"
+    },
+    "expiry": {
+      "notSet": "Not set",
+      "expiredDaysAgo": "Expired {{days}}d ago",
+      "expiresInDays": "Expires in {{days}}d",
+      "valid": "Valid"
+    },
+    "values": {
+      "INDIVIDUAL": "Individual Shipper",
+      "BUSINESS": "Business Shipper",
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "REVOKED": "Revoked",
+      "PENDING": "Pending",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled",
+      "TERMINATED": "Terminated",
+      "ENDED": "Ended",
+      "PARTNER_INITIATED": "Partner Invite",
+      "DRIVER_INITIATED": "Driver Request",
+      "INDEPENDENT_OWNER": "Independent (Owner)",
+      "FLEET_DRIVER": "Fleet Driver"
+    },
+    "widgets": {
+      "openInVerificationCenter": "Open in Verification Center",
+      "noVerifiedDocs": "No verified documents recorded.",
+      "verifiedStamp": "Officially verified on {{date}} by {{staffCode}}",
+      "closeModal": "Close"
+    }
+  },
+  "fleet": {
+    "title": "Fleet Operations & Compatibility",
+    "subtitle": "Monitor partner-driver affiliations, vehicle assignments, and license compatibility matrix",
+    "affiliationsTitle": "Partner-Driver Affiliations",
+    "assignmentsTitle": "Vehicle-Driver Assignments",
+    "compatTitle": "License-Vehicle Compatibility Matrix",
+    "toggleCompat": "Toggle Active"
+  },
+  "staff": {
+    "breadcrumb": "Administration / Departments & Staff",
+    "title": "Departments & Staff",
+    "subtitle": "Approved departments and administrative staff directory.",
+    "registeredCount": "{{count}} registered staff",
+    "activeCountLabel": "{{count}} active",
+    "allDepartments": "All Departments",
+    "deptCardPermsUnit": "auto perms",
+    "deptInspectorTitle": "{{department}} — Role & Capabilities",
+    "deptInspectorFallbackHint": "This automatic role is assigned whenever staff join or transfer to this department.",
+    "deptExtraAvailableBadge": "{{count}} extra permission(s) available",
+    "deptExtraPermissionsAvailableTitle": "Optional extra permissions available above the automatic role:",
+    "searchPlaceholder": "Search by name, employee code, or email...",
+    "searchLabel": "Search staff directory",
+    "protectedBadge": "Protected",
+    "rolesCount": "{{count}} roles",
+    "viewProfile": "View & Manage",
+    "loadingDirectory": "Loading departments and staff directory...",
+    "refreshBtn": "Refresh",
+    "retryBtn": "Retry",
+    "statuses": {
+      "ALL": "All",
+      "ACTIVE": "Active",
+      "ON_LEAVE": "On Leave",
+      "SUSPENDED": "Suspended",
+      "TERMINATED": "Terminated"
+    },
+    "emptyDepartment": "No staff members in this department.",
+    "emptySearch": "No matching staff records found.",
+    "showAllDepartments": "Show All Departments",
+    "actions": {
+      "addStaff": "Add New Staff",
+      "quickPermissions": "Permissions",
+      "openRolesGuide": "Roles & Permissions Guide",
+      "backToDirectory": "Back to Directory",
+      "saveAccess": "Save & Audit Access",
+      "changeStatus": "Change Status",
+      "resetPassword": "Reset Password",
+      "unlockAccount": "Unlock Account",
+      "refreshProfile": "Refresh",
+      "cancel": "Cancel",
+      "saving": "Processing..."
+    },
+    "table": {
+      "employee": "Employee"
+    },
+    "switchboard": {
+      "title": "Permissions Control",
+      "saveBtn": "Save Changes",
+      "fromDeptTag": "Department",
+      "addedTag": "Added",
+      "revokedTag": "Revoked",
+      "lockedBySuperAdminTag": "Locked by Super Admin",
+      "unheldByActorTag": "Not held by you",
+      "superAdminLockHint": "Locked permissions were configured by the Super Administrator and cannot be altered by an Administrator.",
+      "groups": {
+        "identity": "Identity & Accounts",
+        "verification": "Verification & KYC",
+        "profiles": "Users & Verified Profiles",
+        "staff": "Staff Management",
+        "rbac": "Departments, Roles & Permissions",
+        "settings": "System Settings",
+        "audit": "Audit Logs",
+        "other": "Other Permissions"
+      }
+    },
+    "createDrawer": {
+      "title": "Add New Administrative Staff",
+      "subtitle": "Auto-generate code and apply department role automatically.",
+      "fullNameArLabel": "Full Name (Arabic)",
+      "fullNameArPlaceholder": "سالم محمد باوزير",
+      "fullNameEnLabel": "Full Name (English)",
+      "fullNameEnPlaceholder": "Salem Mohammed Bawazir",
+      "emailLabel": "Corporate Email",
+      "emailPlaceholder": "name@hamoola.com",
+      "passwordLabel": "Initial Password",
+      "passwordPlaceholder": "At least 10 characters",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "departmentLabel": "Administrative Department",
+      "departmentPlaceholder": "Select department...",
+      "rolesLabel": "Department Role",
+      "roleSelectLabel": "Approved Role in Department",
+      "noRolesForDepartment": "No active approved roles found in this department.",
+      "autoRoleLabel": "Selected Approved Role",
+      "autoRoleHint": "Selected from the approved roles defined for this department.",
+      "showIncludedPermsBtn": "View Included Permissions",
+      "hideIncludedPermsBtn": "Hide Included Permissions",
+      "includedPermissionsTitle": "This role automatically grants {{count}} capabilities:",
+      "directPermissionsLabel": "Extra Department Permissions (Optional)",
+      "directPermissionsHint": "Department permissions already covered by the role are locked for clarity.",
+      "effectiveTotalUnit": "total active",
+      "allDeptPermsAlreadyIncluded": "All permissions in this department are already included in its automatic role.",
+      "alreadyIncludedDeptLabel": "Already included via the automatic role:",
+      "includedBadge": "Included in Role",
+      "summaryRoleCount": "From Role",
+      "summaryExtraCount": "Extra Direct",
+      "summaryAutoCount": "Auto Dependency",
+      "noDirectPermissionsForDept": "No standalone permissions registered under this department yet.",
+      "autoImpliedNote": "Automatically granted by dependency rules:",
+      "auditReasonLabel": "Audit Reason",
+      "auditReasonPlaceholder": "Enter reason for adding staff...",
+      "submitBtn": "Create & Activate Staff"
+    },
+    "detail": {
+      "breadcrumb": "Departments & Staff / Staff Profile",
+      "loading": "Loading staff profile...",
+      "notFound": "Staff record not found.",
+      "departmentTransferNotice": "Transferring departments automatically revokes previous-department grants.",
+      "protectedNotice": "Protected system account: department, top role, and active status are locked.",
+      "protectedRoleHint": "Protected root system role locked against automatic switching.",
+      "terminatedNotice": "Terminated staff record; all access is permanently revoked.",
+      "suspendedFreezeNotice": "Account is suspended: sign-in is frozen while roles remain saved for reactivation.",
+      "lockedBanner": "Temporarily locked ({{count}} failed attempts) until {{until}}.",
+      "failedAttemptsBanner": "{{count}} failed login attempt(s) recorded.",
+      "meta": {
+        "department": "Department",
+        "hiredAt": "Hired Date",
+        "lastLogin": "Last Login",
+        "neverLoggedIn": "Never signed in",
+        "passwordUpdatedAt": "Password Updated",
+        "lockState": "Lock Status",
+        "unlocked": "Unlocked",
+        "locked": "Temporarily Locked",
+        "statusReason": "Status Reason"
+      },
+      "accessSectionTitle": "Department, Role & Direct Permissions",
+      "accessSectionSubtitle": "Role follows the selected department; extra grants stay within it.",
+      "effectiveSectionTitle": "Effective Permissions & Source",
+      "effectiveCountBadge": "{{count}} active permissions",
+      "table": {
+        "permission": "Permission",
+        "source": "Grant Source",
+        "relatedTo": "Dependency Link"
+      },
+      "sources": {
+        "ROLE": "Role",
+        "DIRECT": "Direct",
+        "DEPENDENCY": "Auto Dependency"
+      },
+      "dependencyFrom": "Implied by: {{source}}",
+      "saveSuccessBanner": "Changes saved and audited successfully."
+    },
+    "modals": {
+      "statusTitle": "Change Employment Status",
+      "statusSubtitle": "Update employment status with mandatory audit reason.",
+      "targetStatusLabel": "Target Status",
+      "statusReasonLabel": "Status Reason",
+      "statusReasonPlaceholder": "Enter status reason...",
+      "suspendedHint": "Suspending freezes sign-in immediately while keeping roles intact for reactivation.",
+      "terminatedWarning": "Warning: Termination is permanent and revokes all roles and permissions.",
+      "confirmStatusBtn": "Confirm Status",
+      "resetPasswordTitle": "Reset Staff Password",
+      "resetPasswordSubtitle": "Set a new password and clear any login lock automatically.",
+      "newPasswordLabel": "New Password",
+      "confirmPasswordLabel": "Confirm Password",
+      "confirmResetBtn": "Update Password",
+      "unlockTitle": "Unlock Account",
+      "unlockSubtitle": "Reset failed login counter and remove temporary lock.",
+      "confirmUnlockBtn": "Confirm Unlock",
+      "auditReasonLabel": "Audit Reason",
+      "auditReasonPlaceholder": "Enter clear reason (min 3 characters)..."
+    },
+    "validation": {
+      "fullNameArRequired": "Please enter the full name in Arabic.",
+      "fullNameEnRequired": "Please enter the full name in English.",
+      "emailRequired": "Please enter the corporate email address.",
+      "emailInvalid": "Please enter a valid corporate email address.",
+      "departmentRequired": "Please select an administrative department.",
+      "passwordMinLength": "Password must be at least {{minLength}} characters long.",
+      "passwordMismatch": "Password and confirmation password do not match.",
+      "atLeastOneRoleRequired": "At least one active role must be selected.",
+      "statusReasonRequired": "A clear status reason is required for Suspended or Terminated status.",
+      "auditReasonRequired": "Please enter a clear audit reason of at least 3 characters."
+    }
+  },
+  "roles": {
+    "breadcrumb": "Administration / Roles & Permissions Guide",
+    "title": "Departments, Roles & Permissions Guide",
+    "subtitle": "{{departmentsCount}} departments • {{rolesCount}} system roles • {{permissionsCount}} operational permissions.",
+    "backToStaffBtn": "Departments & Staff",
+    "loading": "Loading departments, roles, and permissions matrix...",
+    "departmentsGuideTitle": "Departments & Automatic Default Roles",
+    "departmentsGuideSubtitle": "Click any department card to inspect its automatic and extra permissions.",
+    "cardPermSummary": "{{autoCount}} auto • +{{extraCount}} extra",
+    "expandBtn": "Expand",
+    "collapseBtn": "Collapse",
+    "matrixSummary": "{{rolesCount}} roles × {{permissionsCount}} permissions",
+    "depsSummary": "{{count}} rules",
+    "includedAutomaticLabel": "Automatic Role Capabilities ({{count}}):",
+    "optionalExtrasInDeptLabel": "Optional extras within this department:",
+    "systemBadge": "Protected System Role",
+    "matrixTitle": "Role & Permission Matrix",
+    "matrixSubtitle": "Side-by-side matrix of capabilities included in each approved role.",
+    "permissionCol": "Permission & Department",
+    "depsTitle": "Automatic Permission Dependency Rules",
+    "depsSubtitle": "Supporting read permissions granted automatically alongside primary actions."
+  },
+  "audit": {
+    "breadcrumb": "Administration / Audit & Compliance Logs",
+    "title": "Audit & Compliance Logs",
+    "subtitle": "Immutable chronological record of verification decisions, sign-in security events, staff governance, and system policies.",
+    "refreshBtn": "Refresh Logs",
+    "searchPlaceholder": "Search by staff name, employee code, or details...",
+    "filterAll": "All Actions",
+    "categories": {
+      "ALL": "All",
+      "VERIFICATION": "Verification",
+      "SECURITY": "Sign-In & Security",
+      "GOVERNANCE": "Governance & Policies"
+    },
+    "kpis": {
+      "total": "Total Recorded Events",
+      "approvals": "Verified Approvals",
+      "alerts": "Rejections & Security Alerts",
+      "governance": "Governance & Policy Edits"
+    },
+    "emptyTitle": "No matching audit events",
+    "emptySubtitle": "Try clearing your search term or selecting a different category filter.",
+    "resetFiltersBtn": "Show All Events",
+    "actorCol": "Staff Member",
+    "actionCol": "Operation",
+    "permissionCol": "Permission Used",
+    "targetCol": "Module / Scope",
+    "reasonCol": "Reason / Details",
+    "timeCol": "Timestamp",
+    "actions": {
+      "VERIFICATION_APPROVED": "Verification Request Approved",
+      "VERIFICATION_REJECTED": "Verification Request Rejected",
+      "VERIFICATION_CLOSED": "Verification Request Closed",
+      "STAFF_LOGIN_SUCCESS": "Successful Admin Sign-In",
+      "STAFF_LOGIN_FAILED": "Rejected Sign-In Attempt",
+      "STAFF_LOGIN_LOCKED": "Temporary Account Lockout",
+      "ADMIN_LOGIN_SUCCESS": "Successful Admin Sign-In",
+      "ADMIN_LOGIN_FAILED": "Rejected Sign-In Attempt",
+      "ADMIN_LOGIN_LOCKED": "Temporary Account Lockout",
+      "STAFF_CREATED": "Staff Member Created",
+      "STAFF_ACCESS_UPDATED": "Staff Access & Department Updated",
+      "STAFF_STATUS_UPDATED": "Staff Employment Status Updated",
+      "STAFF_PASSWORD_RESET": "Staff Password Reset",
+      "STAFF_ACCOUNT_UNLOCKED": "Staff Account Unlocked",
+      "SYSTEM_SETTING_UPDATED": "System Policy Updated",
+      "ENTITY_SUSPENDED": "Verified Entity Suspended",
+      "ENTITY_REVOKED": "Verified Entity Revoked",
+      "ENTITY_ACTIVE": "Verified Entity Reactivated"
+    },
+    "targets": {
+      "verification.requests": "Verification Requests",
+      "staff.employees": "Admin Staff & Security",
+      "settings.entries": "System Policies & Settings",
+      "administration.admin_staff": "Admin Staff & Security",
+      "administration.system_settings": "System Policies & Settings",
+      "profiles.shippers": "Shipper Profiles",
+      "profiles.drivers": "Driver Profiles",
+      "profiles.partners": "Transport Partner Profiles",
+      "profiles.entities": "Verified Entities"
+    }
+  },
+  "systemSettings": {
+    "breadcrumb": "Administration / System Settings",
+    "title": "System Settings & Operational Policies",
+    "subtitle": "Manage verification, messaging, and security policies with audit tracking.",
+    "categoriesNavLabel": "System Settings Categories",
+    "searchPlaceholder": "Quickly search any setting (e.g., token, OTP, lock, timeout)...",
+    "allCategories": "All Settings",
+    "noSearchResultsTitle": "No matching settings found",
+    "noSearchResultsSubtitle": "Try another keyword or clear the search input to show all settings.",
+    "emptyTitle": "No settings available",
+    "emptySubtitle": "No system settings were found in the database.",
+    "saveSuccessBanner": "Saved and audited {{count}} setting change(s) successfully.",
+    "badges": {
+      "manageEnabled": "Edit Permission Active",
+      "viewOnly": "Read-Only View",
+      "modified": "Modified",
+      "protected": "Protected"
+    },
+    "categories": {
+      "IDENTITY_OTP": "OTP Verification & Templates",
+      "SMS_GATEWAY": "SMS Gateway Server",
+      "IDENTITY_AUTH": "Customer Auth & Sessions",
+      "STAFF_AUTH": "Staff Auth & Sessions",
+      "VERIFICATION_QUEUE": "Verification Queue"
+    },
+    "providers": {
+      "androidSmsGateway": "Android SMS Gateway",
+      "devPreview": "Local Development Preview"
+    },
+    "boolean": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "hints": {
+      "allowedRange": "Range",
+      "requiredPlaceholder": "Required token",
+      "defaultValue": "Default"
+    },
+    "templateTokens": {
+      "title": "Available variables",
+      "code": "Verification Code (required)",
+      "brand": "Brand Name",
+      "minutes": "Minutes",
+      "seconds": "Seconds",
+      "previewLabel": "Message preview"
+    },
+    "actions": {
+      "refresh": "Refresh Live Data",
+      "retry": "Retry",
+      "restoreDefault": "Restore Default",
+      "discardAll": "Discard Changes",
+      "reviewAndSave": "Review & Save Changes",
+      "dismiss": "Dismiss"
+    },
+    "stickyBar": {
+      "unsavedChanges": "{{count}} unsaved modification(s)",
+      "auditHint": "An administrative reason will be required to record the change in audit logs."
+    },
+    "modal": {
+      "title": "Confirm & Audit System Changes",
+      "subtitle": "Review modified values before applying them to PostgreSQL and invalidating active runtime caches.",
+      "reasonLabel": "Administrative Audit Reason",
+      "reasonPlaceholder": "Write a clear reason for this change (saved in audit logs)...",
+      "cancel": "Cancel",
+      "confirm": "Confirm & Save Changes",
+      "saving": "Saving..."
+    },
+    "colorPicker": {
+      "chooseColor": "Pick color",
+      "presetLabel": "Presets"
+    },
+    "validation": {
+      "valueRequired": "This setting value cannot be empty.",
+      "invalidInteger": "Please enter a valid whole integer without decimals.",
+      "invalidDecimal": "Please enter a valid numeric value.",
+      "outOfRange": "Entered value must stay within the allowed range ({{min}} to {{max}}).",
+      "invalidBoolean": "Invalid boolean toggle state.",
+      "invalidProvider": "The selected delivery provider is unsupported.",
+      "templateMissingCode": "SMS template must include the [Verification Code] placeholder.",
+      "invalidUrl": "Please enter a valid HTTP or HTTPS URL for the SMS gateway.",
+      "invalidHexColor": "Please enter a valid HEX color like #F59E0B or pick one from the palette.",
+      "reasonRequired": "Please enter an audit reason of at least 3 characters."
+    }
+  },
+  "departments": {
+    "addBtn": "New Department",
+    "activeLabel": "Active",
+    "inactiveBadge": "Inactive",
+    "permissionsTitle": "Approved Role Permissions",
+    "rolesSectionTitle": "Approved Department Roles",
+    "addRoleBtn": "New Role in Department",
+    "executiveRolesLockedHint": "The Super Administrator controls all permissions for System Administrator freely, while the Super Administrator role itself remains sovereign and uneditable.",
+    "saveBtn": "Save Department Info",
+    "saveRoleBtn": "Save Role & Permissions",
+    "savedBanner": "Department details saved successfully.",
+    "savedRoleBanner": "Role details and approved permissions saved successfully.",
+    "createModalTitle": "Create Administrative Department",
+    "createSubmitBtn": "Create Department",
+    "createRoleModalTitle": "Create Approved Role in Department",
+    "createRoleSubmitBtn": "Create Role",
+    "roleActiveLabel": "Role Active",
+    "systemRoleProtectedBadge": "Protected System Role",
+    "executivePermsIsolatedHint": "Administrative permissions are strictly isolated in the Administration department.",
+    "validationRequired": "Please enter all required Arabic and English names.",
+    "fields": {
+      "nameAr": "Department Name (Arabic)",
+      "nameEn": "Department Name (English)",
+      "roleNameAr": "Role Name (Arabic)",
+      "roleNameEn": "Role Name (English)"
+    }
+  },
+  "permissionsCatalog": {
+    "searchPlaceholder": "Search by permission or department name...",
+    "activeState": "Active",
+    "inactiveState": "Disabled",
+    "editBtn": "Edit",
+    "editModalTitle": "Edit Permission Details",
+    "nameAr": "Arabic Name",
+    "nameEn": "English Name"
+  }
+}

@@ -1,6 +1,7 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type NavigateOptions, type To, useLocation, useNavigate } from 'react-router-dom';
+import { AdminStoreContext } from '../../admin/adminStore.ts';
 import {
   type AdminPortalRole,
   useAdminSession,
@@ -53,6 +54,7 @@ export function AdminShell({
 }: AdminShellProps) {
   const { t } = useTranslation('common');
   const { role, setRole } = useAdminSession();
+  const adminStore = useContext(AdminStoreContext);
   const routerNavigate = useNavigate();
   const navigate = (to: To, options?: NavigateOptions) => {
     if (!onBeforeNavigate || onBeforeNavigate()) routerNavigate(to, options);
@@ -68,7 +70,18 @@ export function AdminShell({
 
   const isExpanded = isPinned || isHovered;
 
-  const visibleGroups = useMemo(() => filterNavGroupsForRole(role), [role]);
+  const permissionFilter = useMemo(() => {
+    if (!adminStore?.isAuthenticated) return undefined;
+    return {
+      isSuperAdmin: adminStore.currentStaff.roles.includes('SUPER_ADMIN'),
+      hasPermission: adminStore.hasPermission,
+    };
+  }, [adminStore]);
+
+  const visibleGroups = useMemo(
+    () => filterNavGroupsForRole(role, permissionFilter),
+    [role, permissionFilter],
+  );
   const allAccessibleItems = useMemo(
     () =>
       visibleGroups.flatMap((group) =>
@@ -163,7 +176,12 @@ export function AdminShell({
           onOpenQuickJump={openQuickJump}
           onChangeRole={setRole}
           onRequestExpandFooter={() => setIsHovered(true)}
-          onSignOut={() => navigate('/login', { replace: true })}
+          onSignOut={() => {
+            if (adminStore?.isAuthenticated) {
+              void adminStore.signOut();
+            }
+            navigate('/login', { replace: true });
+          }}
           onItemSelect={() => setMobileMenuOpen(false)}
         />
       </aside>
@@ -188,7 +206,12 @@ export function AdminShell({
               onCloseMobile={() => setMobileMenuOpen(false)}
               onOpenQuickJump={openQuickJump}
               onChangeRole={setRole}
-              onSignOut={() => navigate('/login', { replace: true })}
+              onSignOut={() => {
+            if (adminStore?.isAuthenticated) {
+              void adminStore.signOut();
+            }
+            navigate('/login', { replace: true });
+          }}
               onItemSelect={() => setMobileMenuOpen(false)}
             />
           </aside>

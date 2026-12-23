@@ -1,0 +1,914 @@
+{
+  "nav": {
+    "closeDrawer": "إغلاق",
+    "dashboard": "الرئيسية",
+    "verificationQueue": "مركز التوثيق",
+    "identityUsers": "دليل حسابات الهوية",
+    "deletionRequests": "طلبات حذف الحسابات",
+    "identityCatalogs": "إعدادات الهوية والكتالوجات",
+    "usersDirectory": "قائمة المستخدمين",
+    "shippers": "الشاحنون",
+    "drivers": "السائقون",
+    "partners": "شركات النقل",
+    "vehicles": "المركبات",
+    "entities": "الكيانات والامتثال",
+    "fleet": "الأسطول والتوافق",
+    "staff": "الأقسام والموظفون",
+    "staffOnly": "الموظفون",
+    "departments": "الأقسام والأدوار",
+    "permissions": "الصلاحيات",
+    "roles": "الأدوار والصلاحيات",
+    "groups": {
+      "verificationCenter": "التوثيق والاعتماد",
+      "platformUsers": "حسابات المنصة والمستخدمون",
+      "internalTeam": "الفريق والحوكمة",
+      "catalogsAndOps": "الكتالوجات وسوق الشحن",
+      "financeAndEscrow": "المالية والضمان (Escrow)"
+    },
+    "auditLogs": "سجل التدقيق",
+    "systemSettings": "إعدادات الأمان والهوية",
+    "signOut": "تسجيل الخروج",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة",
+    "viewMyProfile": "عرض ملفي الشخصي",
+    "previewRole": "معاينة صلاحيات موظف",
+    "effectivePermsCount": "{{count}} صلاحية فعّالة",
+    "opsGovernanceSettings": "إعدادات التشغيل والحوكمة",
+    "governancePolicies": "السياسات والحوكمة",
+    "geography": "الدول والمناطق والمدن",
+    "geographyTools": "أدوات الخرائط المتقدمة",
+    "cargoSpecs": "فئات البضائع والمواصفات",
+    "vehiclesHandling": "الشاحنات ومعدات المناولة",
+    "loadsMarketplace": "سوق الشحنات والمزادات",
+    "currencies": "العملات والتسعير",
+    "financeProviders": "مزودو الدفع والحسابات",
+    "topupsPayouts": "طلبات الشحن والسحب",
+    "ledgerSagas": "دفتر الأستاذ والضمان المالي"
+  },
+  "myProfile": {
+    "breadcrumb": "حساب الموظف",
+    "identityTitle": "البيانات الأساسية",
+    "capabilitiesTitle": "الصلاحيات الفعّالة",
+    "fields": {
+      "employeeCode": "الرقم الوظيفي",
+      "email": "البريد الإلكتروني",
+      "department": "القسم",
+      "status": "الحالة"
+    }
+  },
+  "dashboard": {
+    "welcomeTitle": "مرحباً، {{name}}",
+    "title": "الشاشة الرئيسية للإدارة",
+    "subtitle": "مرحبًا {{name}} — قسم: {{dept}}. تظهر المهام والبطاقات هنا تلقائياً حسب صلاحياتك الفعلية.",
+    "quickActions": "المهام السريعة المتاحة لصلاحياتك",
+    "stats": {
+      "pendingRequests": "طلبات توثيق بانتظار المراجعة",
+      "activeEntities": "كيانات معتمدة نشطة",
+      "suspendedEntities": "كيانات معلّقة / موقوفة",
+      "activeStaff": "موظفو الإدارة النشطون",
+      "activeAffiliations": "ارتباطات الأسطول النشطة",
+      "auditCount": "سجلات التدقيق المسجلة"
+    },
+    "departmentsTitle": "الأقسام الإدارية الـ 6 المعتمدة",
+    "departmentsSubtitle": "الهيكل التنظيمي المرجعي في قاعدة البيانات وتوزيع الموظفين النشطين",
+    "staffInDept": "{{count}} موظف",
+    "recentAuditTitle": "أحدث حركات التدقيق الإداري",
+    "noPending": "لا توجد طلبات معلقة حالياً.",
+    "identityHub": {
+      "lookupCardTitle": "البحث السريع عن مستخدم",
+      "searchPlaceholder": "الاسم، الهاتف، أو رمز العميل...",
+      "filters": {
+        "ALL": "الكل",
+        "LOCKED": "مقفلون",
+        "PENDING_DELETION": "بانتظار الحذف"
+      },
+      "emptyList": "لا توجد نتائج",
+      "selectUserHint": "اختر مستخدماً من القائمة للتحكم",
+      "securityCardTitle": "حساب المستخدم والأمان",
+      "accountSafetyTitle": "أمان الحساب",
+      "accessSessionsTitle": "الهاتف والجلسات",
+      "portalsCardTitle": "البوابات المعاملاتية",
+      "openOverview": "ملف المستخدم",
+      "openSessions": "الجلسات وOTP",
+      "openTerms": "موافقات الشروط",
+      "openDeletionQueue": "طلبات الحذف"
+    }
+  },
+  "queue": {
+    "title": "مركز التوثيق",
+    "subtitle": "مراجعة واعتماد طلبات السائقين والشركات",
+    "oversightTitle": "مركز التوثيق والرقابة",
+    "oversightSubtitle": "متابعة الطلبات قيد الفحص والطلبات المتاحة والمرفوضة",
+    "observerTitle": "سجل طلبات التوثيق",
+    "allStatusesOption": "جميع الحالات ({{count}})",
+    "statusOptions": {
+      "SUBMITTED": "بانتظار المراجعة ({{count}})",
+      "APPROVED": "معتمد ({{count}})",
+      "REJECTED": "مرفوض / بانتظار تعديل العميل ({{count}})"
+    },
+    "rejectedBucketHint": "هذه الطلبات مرفوضة حالياً وبانتظار أن يعيد مقدّم الطلب تصحيح الوثيقة وإرسالها من التطبيق لتعود تلقائياً إلى طابور «بانتظار المراجعة».",
+    "statusLabels": {
+      "SUBMITTED": "بانتظار المراجعة",
+      "APPROVED": "معتمد",
+      "REJECTED": "مرفوض",
+      "CANCELLED": "مغلق إدارياً"
+    },
+    "scopeTabs": {
+      "AVAILABLE": "الطلبات المتاحة ({{count}})",
+      "MINE": "قيد مراجعتي الحالية ({{count}})",
+      "IN_REVIEW": "قيد الفحص لدى الموظفين ({{count}})",
+      "TEAM": "قيد مراجعة الفريق ({{count}})",
+      "REJECTED": "المرفوضة ({{count}})"
+    },
+    "scopeTabLabels": {
+      "AVAILABLE": "الطلبات المتاحة",
+      "IN_REVIEW": "قيد الفحص لدى الموظفين",
+      "REJECTED": "المرفوضة"
+    },
+    "actions": {
+      "startReview": "مراجعة",
+      "resumeReview": "استكمال المراجعة",
+      "saveDraft": "حفظ المسودة",
+      "draftSavedToast": "تم حفظ مسودة المراجعة والملاحظات",
+      "returnToQueue": "إرجاع للقائمة",
+      "releaseLock": "فك القفل",
+      "unlockSuccessToast": "تم فك قفل الطلب وإعادته إلى الطلبات المتاحة",
+      "takeoverReview": "مراجعة",
+      "closeRequest": "إغلاق الطلب",
+      "closeDrawer": "إغلاق",
+      "approve": "اعتماد",
+      "reject": "رفض",
+      "inspectReadOnly": "معاينة"
+    },
+    "notices": {
+      "title": "تنبيه بخصوص طلب التوثيق",
+      "unlockedByAdmin": "تم فك قفل هذا الطلب وإعادته إلى القائمة المتاحة بواسطة الإدارة العليا.",
+      "takenOverByAdmin": "تم سحب هذا الطلب من مراجعتك بواسطة الإدارة العليا.",
+      "expired": "انتهت مهلة المراجعة المخصصة لك وتم إرجاع الطلب إلى القائمة المتاحة.",
+      "cooldownHint": "لن يظهر هذا الطلب في قائمتك لمدة {{minutes}} دقائق قادمة.",
+      "acknowledgeBtn": "حسناً"
+    },
+    "confirmApprove": {
+      "title": "تأكيد اعتماد الطلب",
+      "message": "هل أنت متأكد من اعتماد بيانات ووثائق هذا الطلب وترقية الحساب؟",
+      "confirmBtn": "موافق",
+      "cancelBtn": "إلغاء"
+    },
+    "pulse": {
+      "availableRequests": "الطلبات المتاحة للمراجعة ({{count}})",
+      "inReviewRequests": "قيد الفحص لدى الموظفين ({{count}})",
+      "rejectedRequests": "الطلبات المرفوضة ({{count}})",
+      "myActiveReview": "مراجعتي الحالية ({{count}})"
+    },
+    "badges": {
+      "myActiveReview": "مراجعتي الحالية",
+      "teamInReview": "قيد مراجعة الفريق",
+      "savedDraft": "توجد مسودة محفوظة",
+      "remainingTime": "متبقي {{time}}"
+    },
+    "banners": {
+      "savedDraftNotice": "توجد مسودة وملاحظات محفوظة من مراجعة سابقة — يمكنك الاستئناف أو إصدار القرار مباشرة.",
+      "readOnlyTeamNotice": "هذا الطلب قيد المراجعة حالياً لدى {{reviewer}}. يمكنك فك القفل أو الاستلام للمراجعة مباشرة.",
+      "claimRequiredNotice": "اضغط «مراجعة» لحجز هذا الطلب لك وفتح الحقول للتعديل وإصدار القرار."
+    },
+    "teamCols": {
+      "reviewer": "المراجع الحالي",
+      "remaining": "الوقت المتبقي"
+    },
+    "oversightCols": {
+      "reviewer": "المراجع الحالي",
+      "remaining": "الوقت المتبقي",
+      "action": "الإجراء"
+    },
+    "notes": {
+      "label": "ملاحظات المسودة الداخلية",
+      "placeholder": "اكتب ملاحظاتك للمراجعة أو الاستئناف (لا تظهر لمقدم الطلب)..."
+    },
+    "emptyScopes": {
+      "AVAILABLE": "لا توجد طلبات متاحة للمراجعة حالياً.",
+      "MINE": "لا توجد طلبات قيد مراجعتك الحالية.",
+      "IN_REVIEW": "لا توجد طلبات قيد الفحص لدى الموظفين حالياً.",
+      "TEAM": "لا توجد مراجعات نشطة لدى الفريق حالياً.",
+      "REJECTED": "لا توجد طلبات مرفوضة حالياً."
+    },
+    "modals": {
+      "returnTitle": "إرجاع الطلب إلى القائمة المتاحة",
+      "returnOutcomes": {
+        "saveDraft": "حفظ مسودة الفحص والملاحظات المدونة للمراجع الأول.",
+        "discardDraft": "إلغاء المسودة المؤقتة وإعادة الطلب لحالة انتظار المراجعة.",
+        "reopenQueue": "إتاحة الطلب مجدداً ضمن «الطلبات المتاحة للمراجعة».",
+        "stopFirst": "إيقاف إمكانية إصدار القرار لدى المراجع الأول فوراً."
+      },
+      "confirmReturnBtn": "تأكيد الإرجاع للقائمة",
+      "closeTitle": "إغلاق طلب التوثيق إدارياً",
+      "closeDescription": "سيتم إنهاء معاملة المراجعة الحالية دون اعتمادها ودون تعديل أي ملف معتمد سابق، مع توثيق الإغلاق في سجل التدقيق.",
+      "closeReasonLabel": "سبب الإغلاق (اختياري للتدقيق)",
+      "closeReasonPlaceholder": "مثال: إغلاق إداري لعدم استيفاء المتطلبات...",
+      "confirmCloseBtn": "تأكيد إغلاق الطلب"
+    },
+    "kpi": {
+      "firstTimeTitle": "طلبات التوثيق لأول مرة",
+      "firstTimeSubtitle": "حسابات جديدة تنتظر التوثيق الأول",
+      "updatesTitle": "طلبات الترقية والتحديثات",
+      "updatesSubtitle": "ترقية شاحن إلى تجاري أو تحديث وإضافة وثائق لحساب قائم"
+    },
+    "sections": {
+      "firstTimeBanner": "طلبات التوثيق لأول مرة (حسابات جديدة - {{count}})",
+      "updatesBanner": "طلبات الترقية والتحديثات (حسابات قائمة - {{count}})",
+      "firstTimeEmpty": "لا توجد طلبات توثيق لأول مرة حالياً",
+      "updatesEmpty": "لا توجد طلبات ترقية أو تحديث حالياً"
+    },
+    "docSummaries": {
+      "driverIndependent": "سائق مستقل • بطاقة الهوية ورخصة القيادة",
+      "driverFleet": "سائق أسطول • بطاقة الهوية ورخصة القيادة",
+      "shipperId": "شاحن فردي • بطاقة الهوية الوطنية",
+      "partnerCompany": "شركة نقل • السجل التجاري والترخيص",
+      "businessShipper": "شاحن تجاري • السجل التجاري والضريبة",
+      "vehicleReg": "توثيق مركبة • استمارة المركبة"
+    },
+    "updatedBadges": {
+      "upgradeBusinessShipper": "ترقية: شاحن فردي ← شاحن تجاري",
+      "addVehicle": "إضافة: مركبة جديدة للأسطول",
+      "cr": "تحديث: السجل التجاري",
+      "vehicleReg": "تحديث: استمارة المركبة",
+      "license": "تحديث: رخصة القيادة",
+      "id": "تحديث: الهوية الوطنية"
+    },
+    "tabs": {
+      "ALL": "الكل",
+      "PERSONAL_ID": "الهوية",
+      "DRIVER": "السائقون",
+      "COMPANY": "الشركات",
+      "VEHICLE": "المركبات"
+    },
+    "applicantCol": "مقدّم الطلب",
+    "typeDocCol": "نوع الحساب والمستند",
+    "dateCol": "تاريخ الطلب",
+    "statusCol": "الحالة",
+    "actionCol": "الإجراء",
+    "openReviewBtn": "مراجعة",
+    "viewAuditBtn": "عرض",
+    "noApprovePerm": "للعرض فقط — ليس لديك صلاحية الاعتماد",
+    "personalIdGuardError": "يجب اعتماد الهوية الشخصية لهذا المستخدم أولاً قبل اعتماد السائق أو المنشأة.",
+    "rejectPlaceholder": "اكتب سبب الرفض بوضوح...",
+    "confirmReject": "تأكيد الرفض",
+    "cancel": "إلغاء",
+    "viewer": {
+      "empty": "لا توجد مرفقات لهذا القسم.",
+      "currentTitlePrefix": "معاينة الوثيقة الحالية: ",
+      "rotate": "تدوير",
+      "zoomOutAria": "تصغير",
+      "zoomInAria": "تكبير",
+      "reset": "ملء الإطار",
+      "loading": "جاري تحميل المرفق الآمن...",
+      "loadError": "تعذر تحميل المرفق من الخادم أو الملف غير موجود."
+    },
+    "drawer": {
+      "sectionsAria": "أقسام الملف",
+      "updatedBadge": "تحديث",
+      "newUpdateBadge": "تحديث جديد",
+      "editedFieldsCount": "{{count}} حقول معدّلة",
+      "rejectTitle": "رفض قسم {{module}} — اختر السبب أو اكتبه:",
+      "approveIdFirst": "اعتماد الهوية أولاً",
+      "openProfile360": "فتح الملف المعتمد 360°",
+      "typoHint": "انقر على أي حقل لتصحيح الأخطاء المطبعية فقط من واقع الوثيقة.",
+      "moduleNames": {
+        "PERSONAL_ID": "الهوية",
+        "DRIVER": "الرخصة",
+        "COMPANY": "المنشأة"
+      },
+      "quickRejectReasons": [
+        "صورة غير واضحة",
+        "وثيقة منتهية الصلاحية",
+        "بيانات غير مطابقة"
+      ],
+      "approvedBanner": "تم اعتماد {{module}} بتاريخ {{date}}",
+      "rejectedPrefix": "تم رفض {{module}}: ",
+      "personalIdRejectedHint": "الهوية الشخصية مرفوضة — يمكنك معاينة هذا القسم أو رفضه أيضاً، ولا يُتاح الاعتماد إلا بعد اعتماد الهوية.",
+      "personalIdRequiredHint": "يجب اعتماد الهوية الشخصية أولاً قبل اعتماد هذا القسم.",
+      "goToPersonalId": "الانتقال إلى قسم الهوية الشخصية",
+      "editedFieldBadge": "مُعدّل"
+    }
+  },
+  "entities": {
+    "title": "دليل الكيانات المعتمدة والامتثال",
+    "subtitle": "إدارة الحالات التشغيلية (ACTIVE / SUSPENDED / REVOKED) للشاحنين والسائقين والشركات والمركبات",
+    "statusReasonPlaceholder": "سبب التعليق أو إلغاء الاعتماد (إلزامي)...",
+    "suspendBtn": "تعليق",
+    "activateBtn": "إعادة تفعيل",
+    "revokeBtn": "إلغاء اعتماد"
+  },
+  "profiles": {
+    "radar": {
+      "title": "رادار صلاحية الوثائق",
+      "all": "الكل",
+      "valid": "ساري",
+      "expiringSoon": "ينتهي خلال 30 يوماً",
+      "expired": "منتهي الصلاحية"
+    },
+    "openRequestBannerSubmitted": "يوجد طلب تحديث أو ترقية مفتوح لهذا الحساب بانتظار المراجعة",
+    "openRequestBannerRejected": "يوجد طلب تحديث مرفوض بانتظار إعادة رفع الوثيقة من العميل",
+    "statusModal": {
+      "suspendTitle": "تعليق الكيان مؤقتاً",
+      "revokeTitle": "إلغاء اعتماد الكيان نهائياً",
+      "activateTitle": "إعادة تفعيل الكيان تشغيلياً",
+      "cascadePreviewTitle": "معاينة الأثر المتسلسل على قاعدة البيانات",
+      "reasonLabel": "سبب الإجراء الإداري (يُسجّل في سجل التدقيق)",
+      "confirmAction": "تأكيد وتنفيذ",
+      "cascadeActivateSummary": "سيتم إعادة تفعيل الكيان تشغيلياً مع عدم إعادة تفعيل الارتباطات المنتهية سابقاً تلقائياً.",
+      "cascadePartnerSummary": "سيؤدي هذا الإجراء تلقائياً إلى تعليق/إنهاء/إلغاء ({{count}}) ارتباط سائق مع شركة النقل.",
+      "cascadeDriverSummary": "سيؤدي هذا الإجراء تلقائياً إلى تعليق/إنهاء/إلغاء ({{count}}) ارتباط أسطول للسائق.",
+      "cascadeShipperRevokeSummary": "سيتم إلغاء اعتماد حساب الشاحن ومنع نشر أو إدارة أي شحنات جديدة نهائياً.",
+      "cascadeShipperSuspendSummary": "سيتم تعليق حساب الشاحن مؤقتاً لحين معالجة السبب وإعادة التفعيل.",
+      "backendUnavailable": "إجراء تغيير الحالة التشغيلية غير متاح حالياً؛ نقطة النهاية الإدارية في الخادم قيد التجهيز."
+    },
+    "common": {
+      "notFound": "لم يتم العثور على الملف المطلوب.",
+      "approvedAt": "تاريخ الاعتماد",
+      "approvedBy": "الموظف المعتمد",
+      "statusReasonLabel": "سبب التعليق / الإلغاء",
+      "verifiedDocumentsTitle": "أرشيف الوثائق المعتمدة",
+      "expiryCol": "صلاحية الوثيقة",
+      "openProfileBtn": "عرض الملف",
+      "openVehicleBtn": "فتح ملف المركبة",
+      "emptyList": "لا توجد سجلات مطابقة لمعايير التصفية الحالية.",
+      "none": "لا يوجد",
+      "backToUsersList": "العودة لقائمة المستخدمين"
+    },
+    "usersDirectory": {
+      "title": "قائمة المستخدمين",
+      "subtitle": "دليل موحّد لجميع الشاحنين والسائقين وشركات النقل المعتمدة مع التصفية حسب الفئة والحالة وصلاحية الوثائق",
+      "searchPlaceholder": "ابحث بالاسم أو رقم العميل أو رقم الجوال أو الهوية أو الرخصة أو السجل التجاري...",
+      "colAccount": "المستخدم / المنشأة",
+      "colCustomerCode": "رقم العميل",
+      "colCategory": "التصنيف",
+      "colIdentifier": "رقم الهوية / الرخصة / السجل",
+      "subTypeLabel": "النوع:",
+      "allSubTypes": "كل الأنواع",
+      "statusLabel": "الحالة:",
+      "allStatuses": "كل الحالات",
+      "categories": {
+        "ALL": "الكل",
+        "SHIPPERS": "الشاحنون",
+        "DRIVERS": "السائقون",
+        "PARTNERS": "شركات النقل"
+      },
+      "statuses": {
+        "ALL": "كل الحالات",
+        "ACTIVE": "نشط",
+        "SUSPENDED": "موقوف",
+        "REVOKED": "ملغي"
+      }
+    },
+    "fields": {
+      "fullName": "الاسم الرباعي المعتمد",
+      "phone": "رقم الجوال",
+      "nationality": "الجنسية",
+      "idNumber": "رقم الهوية الوطنية",
+      "issuingAuthority": "جهة الإصدار",
+      "idIssueDate": "تاريخ الإصدار",
+      "idExpiryDate": "تاريخ انتهاء الهوية",
+      "birthInfo": "مكان وتاريخ الميلاد",
+      "enterpriseName": "الاسم التجاري للمنشأة",
+      "crNumber": "رقم السجل التجاري",
+      "crExpiry": "تاريخ انتهاء السجل التجاري",
+      "companyCode": "كود شركة النقل",
+      "transportLicenseNumber": "رقم ترخيص النقل البري",
+      "transportLicenseExpiry": "انتهاء ترخيص النقل البري",
+      "shipperAccountKind": "تصنيف حساب الشاحن",
+      "sourceRequestId": "مرجع طلب الاعتماد الأول",
+      "upgradeRecord": "مرجع الترقية إلى تجاري",
+      "licenseNumber": "رقم رخصة القيادة",
+      "licenseCategory": "فئة رخصة القيادة",
+      "licenseExpiryDate": "تاريخ انتهاء الرخصة",
+      "commercialGuarantee": "الضمان التجاري",
+      "transportUnitType": "نوع وحدة النقل",
+      "bodyType": "نوع الهيكل",
+      "maxLoadTons": "الحمولة القصوى",
+      "registrationExpiry": "انتهاء الاستمارة"
+    },
+    "shippers": {
+      "title": "الشاحنون المعتمدون",
+      "subtitle": "دليل 360° للشاحنين الأفراد والتجاريين مع مراقبة الهوية والسجل التجاري",
+      "backToList": "العودة لقائمة الشاحنين",
+      "searchPlaceholder": "ابحث باسم الشاحن أو الشركة أو رقم السجل أو الهوية...",
+      "colName": "الشاحن / المنشأة",
+      "colType": "تصنيف الشاحن",
+      "colIdentifier": "رقم الهوية / السجل",
+      "companyCardTitle": "بيانات المنشأة والسجل التجاري",
+      "repIdentityTitle": "الممثل المفوّض الموثّق",
+      "personalIdentityTitle": "بيانات الهوية الشخصية المعتمدة",
+      "pendingUpgradeLink": "طلب ترقية مفتوح في مركز التوثيق",
+      "tabs": {
+        "details": "بيانات الشاحن والهوية",
+        "documents": "الوثائق المعتمدة",
+        "history": "سجل الحالة والترقية"
+      }
+    },
+    "drivers": {
+      "title": "السائقون المعتمدون",
+      "subtitle": "إدارة الامتثال للسائقين المستقلين (مالك مركبة) وسائقي الأساطيل التابعة للشركات",
+      "backToList": "العودة لقائمة السائقين",
+      "searchPlaceholder": "ابحث باسم السائق أو رقم الجوال أو رقم الرخصة...",
+      "colDriver": "السائق",
+      "colCategory": "طبيعة العمل",
+      "colLicense": "الرخصة والفئة",
+      "colFleetScope": "المركبات / الشركة التابعة",
+      "licenseSectionTitle": "بيانات رخصة القيادة المعتمدة",
+      "guaranteeAttached": "موثّق ومعتمد",
+      "drivingNowBadge": "قيد القيادة الآن (ACTIVE)",
+      "standbyVehicleBadge": "احتياطية / متوقفة",
+      "affiliatedPartnerLabel": "شركة النقل التابع لها",
+      "noPartnerAffiliated": "غير مرتبط بشركة نقل حالياً",
+      "openPartnerBtn": "فتح ملف الشركة",
+      "assignedVehicleLabel": "المركبة المسندة حالياً",
+      "noVehicleAssigned": "غير مسند لمركبة حالياً",
+      "ownedVehiclesCount": "{{count}} مركبة مملوكة",
+      "multiVehicleRuleNote": "يمتلك السائق المستقل مركبات متعددة في ملفه لكنه يقود مركبة واحدة نشطة فقط في نفس الوقت.",
+      "noOwnedVehicles": "لا توجد مركبات موثقة لهذا السائق بعد.",
+      "tabs": {
+        "independentProfile": "الهوية والرخصة والضمان",
+        "fleetProfile": "الهوية ورخصة القيادة",
+        "ownedVehicles": "مركبات السائق",
+        "documents": "الوثائق المعتمدة",
+        "assignmentsHistory": "سجل العُهد والقيادة",
+        "affiliationsAndAssignments": "سجل الارتباط والعُهد"
+      }
+    },
+    "partners": {
+      "title": "شركات النقل المعتمدة",
+      "subtitle": "مراقبة السجلات التجارية وتراخيص النقل البري وامتثال السائقين والمركبات التابعة",
+      "backToList": "العودة لشركات النقل",
+      "searchPlaceholder": "ابحث باسم الشركة أو الكود HML-TP أو رقم السجل...",
+      "colPartner": "شركة النقل",
+      "colFleetSize": "حجم الأسطول المرتبط",
+      "colAffiliationStatus": "حالة الارتباط",
+      "driversCount": "{{count}} سائق",
+      "vehiclesCount": "{{count}} مركبة",
+      "companySpecsTitle": "بيانات شركة النقل والتراخيص",
+      "readOnlyOversightHint": "صلاحية الإدارة هنا للمراقبة والتدقيق والامتثال فقط؛ قبول السائقين أو إسناد المركبات يتم حصراً من بوابة شركة النقل (PartnerWeb).",
+      "driversOversightNote": "عرض للمراقبة — انقر على أي سائق لفتح ملفه الكامل",
+      "vehiclesOversightNote": "عرض للمراقبة — انقر على أي مركبة لفتح ملفها 360°",
+      "viewDriverProfileBtn": "عرض ملف السائق",
+      "noAffiliatedDrivers": "لا يوجد سائقون مرتبطون بهذه الشركة حالياً.",
+      "noVehicles": "لا توجد مركبات موثقة لهذه الشركة بعد.",
+      "tabs": {
+        "companyAndRep": "بيانات الشركة والممثل",
+        "affiliatedDrivers": "السائقون المرتبطون",
+        "companyVehicles": "مركبات الشركة",
+        "documents": "الوثائق المعتمدة"
+      }
+    },
+    "vehicles": {
+      "title": "المركبات المعتمدة",
+      "subtitle": "دليل المركبات 360° (لشركات النقل والسائقين المستقلين) مع العهدة الحالية وصلاحية الاستمارة",
+      "backToList": "العودة لقائمة المركبات",
+      "searchPlaceholder": "ابحث برقم اللوحة أو المالك أو السائق...",
+      "colPlate": "رقم اللوحة",
+      "colUnitBody": "الوحدة والهيكل والحمولة",
+      "colDrivingState": "حالة القيادة الحالية",
+      "colAssignedDriver": "السائق المسند حالياً",
+      "partnerFleetBadge": "تتبع شركة نقل",
+      "independentOwnerBadge": "تتبع سائق مستقل",
+      "ownerCardTitle": "المالك / الجهة التشغيلية",
+      "openOwnerBtn": "فتح ملف المالك",
+      "activeCustodyTitle": "العهدة الحالية النشطة",
+      "unassigned": "غير مسندة لسائق حالياً",
+      "specsCardTitle": "المواصفات الفنية والاستمارة",
+      "compatibleLicensesTitle": "فئات الرخص المتوافقة لقيادة هذه الوحدة",
+      "tabs": {
+        "specsAndCustody": "المواصفات والمالك والعهدة",
+        "assignmentHistory": "سجل العُهد السابقة والنشطة",
+        "documents": "صور المركبة والاستمارة"
+      }
+    },
+    "docTypes": {
+      "ID_FRONT": "بطاقة الهوية الوطنية (الوجه)",
+      "ID_BACK": "بطاقة الهوية الوطنية (الظهر)",
+      "SELFIE_WITH_ID": "صورة التحقق الحي مع الهوية",
+      "LICENSE_FRONT": "رخصة القيادة (الوجه)",
+      "LICENSE_BACK": "رخصة القيادة (الظهر)",
+      "COMMERCIAL_GUARANTEE": "وثيقة الضمان التجاري",
+      "CR_PDF": "السجل التجاري (PDF)",
+      "CR_FRONT": "السجل التجاري (الوجه)",
+      "CR_BACK": "السجل التجاري (الظهر)",
+      "TAX_CARD": "البطاقة الضريبية",
+      "TRANSPORT_LICENSE": "ترخيص مزاولة النقل البري",
+      "OWNERSHIP_PROOF": "إثبات الملكية / التفويض"
+    },
+    "expiry": {
+      "notSet": "غير محدد",
+      "expiredDaysAgo": "منتهي منذ {{days}} يوم",
+      "expiresInDays": "ينتهي خلال {{days}} يوم",
+      "valid": "ساري"
+    },
+    "values": {
+      "INDIVIDUAL": "شاحن فردي",
+      "BUSINESS": "شاحن تجاري",
+      "ACTIVE": "نشط ومعتمد",
+      "SUSPENDED": "معلّق",
+      "REVOKED": "ملغى الاعتماد",
+      "PENDING": "بانتظار القبول",
+      "REJECTED": "مرفوض",
+      "CANCELLED": "ملغي",
+      "TERMINATED": "منتهي",
+      "ENDED": "عهدة منتهية",
+      "PARTNER_INITIATED": "دعوة من الشركة",
+      "DRIVER_INITIATED": "طلب من السائق",
+      "INDEPENDENT_OWNER": "سائق مستقل (مالك)",
+      "FLEET_DRIVER": "سائق أسطول"
+    },
+    "widgets": {
+      "openInVerificationCenter": "فتح في مركز التوثيق",
+      "noVerifiedDocs": "لا توجد وثائق مرفقة لهذا القسم.",
+      "verifiedStamp": "وثيقة معتمدة رسمياً بتاريخ {{date}} بواسطة {{staffCode}}",
+      "closeModal": "إغلاق"
+    }
+  },
+  "fleet": {
+    "title": "إدارة الأسطول ومصفوفة التوافق",
+    "subtitle": "متابعة عضويات السائقين وتخصيصات المركبات وقواعد توافق الرخص",
+    "affiliationsTitle": "عضويات السائقين لدى شركات النقل",
+    "assignmentsTitle": "تخصيصات المركبات للسائقين",
+    "compatTitle": "مصفوفة توافق فئات الرخص ووحدات النقل",
+    "toggleCompat": "تغيير الحالة"
+  },
+  "staff": {
+    "breadcrumb": "الإدارة والتشغيل / الأقسام والموظفون",
+    "title": "الأقسام والموظفون",
+    "subtitle": "الهيكل التنظيمي للأقسام المعتمدة ودليل الموظفين.",
+    "registeredCount": "{{count}} موظف مسجل",
+    "activeCountLabel": "{{count}} نشط",
+    "allDepartments": "كل الأقسام",
+    "deptCardPermsUnit": "صلاحية تلقائية",
+    "deptInspectorTitle": "صلاحيات {{department}} عند التعيين",
+    "deptInspectorFallbackHint": "يُمنح الدور التلقائي مباشرة عند إضافة أو نقل أي موظف لهذا القسم.",
+    "deptExtraAvailableBadge": "{{count}} صلاحية إضافية متاحة",
+    "deptExtraPermissionsAvailableTitle": "صلاحيات إضافية اختيارية يمكن منحها فوق الدور التلقائي:",
+    "searchPlaceholder": "ابحث بالاسم أو الرقم الوظيفي أو البريد...",
+    "searchLabel": "البحث في دليل الموظفين",
+    "protectedBadge": "محمي",
+    "rolesCount": "{{count}} أدوار",
+    "viewProfile": "عرض الملف والإدارة",
+    "loadingDirectory": "جارٍ تحميل الأقسام ودليل الموظفين...",
+    "refreshBtn": "تحديث",
+    "retryBtn": "إعادة المحاولة",
+    "statuses": {
+      "ALL": "الكل",
+      "ACTIVE": "نشط",
+      "ON_LEAVE": "في إجازة",
+      "SUSPENDED": "معلّق",
+      "TERMINATED": "منتهي الخدمة"
+    },
+    "emptyDepartment": "لا يوجد موظفون في هذا القسم حالياً.",
+    "emptySearch": "لا توجد نتائج مطابقة للبحث.",
+    "showAllDepartments": "عرض كل الأقسام",
+    "actions": {
+      "addStaff": "إضافة موظف جديد",
+      "quickPermissions": "الصلاحيات",
+      "openRolesGuide": "دليل الأدوار والصلاحيات",
+      "backToDirectory": "العودة للدليل",
+      "saveAccess": "حفظ وتوثيق الصلاحيات",
+      "changeStatus": "تغيير الحالة الوظيفية",
+      "resetPassword": "إعادة تعيين كلمة المرور",
+      "unlockAccount": "فك قفل الحساب",
+      "refreshProfile": "تحديث البيانات",
+      "cancel": "إلغاء",
+      "saving": "جارٍ التنفيذ..."
+    },
+    "table": {
+      "employee": "الموظف"
+    },
+    "switchboard": {
+      "title": "التحكم بالصلاحيات",
+      "saveBtn": "حفظ التعديلات",
+      "fromDeptTag": "من القسم",
+      "addedTag": "مضافة",
+      "revokedTag": "مسحوبة",
+      "lockedBySuperAdminTag": "مقفلة من المدير العام",
+      "unheldByActorTag": "لا تملكها",
+      "superAdminLockHint": "الصلاحيات المقفلة تم تعيينها من المدير العام للنظام ولا يمكن تغييرها من هذا الحساب.",
+      "groups": {
+        "identity": "إدارة الهوية والحسابات",
+        "verification": "التوثيق والاعتماد",
+        "profiles": "المستخدمون والملفات المعتمدة",
+        "staff": "إدارة الموظفين",
+        "rbac": "الأقسام والأدوار والصلاحيات",
+        "settings": "إعدادات النظام",
+        "audit": "سجل التدقيق",
+        "other": "صلاحيات أخرى"
+      }
+    },
+    "createDrawer": {
+      "title": "إضافة موظف إداري جديد",
+      "subtitle": "توليد الرقم الوظيفي وتفعيل دور القسم تلقائياً.",
+      "fullNameArLabel": "الاسم الكامل (عربي)",
+      "fullNameArPlaceholder": "مثال: سالم محمد باوزير",
+      "fullNameEnLabel": "الاسم الكامل (إنجليزي)",
+      "fullNameEnPlaceholder": "Salem Mohammed Bawazir",
+      "emailLabel": "البريد الإلكتروني المؤسسي",
+      "emailPlaceholder": "name@hamoola.com",
+      "passwordLabel": "كلمة المرور الأولية",
+      "passwordPlaceholder": "10 أحرف على الأقل",
+      "showPassword": "إظهار كلمة المرور",
+      "hidePassword": "إخفاء كلمة المرور",
+      "departmentLabel": "القسم الإداري",
+      "departmentPlaceholder": "اختر القسم...",
+      "rolesLabel": "الدور الوظيفي المعتمد",
+      "roleSelectLabel": "الدور المعتمد داخل القسم",
+      "noRolesForDepartment": "لا توجد أدوار نشطة مسجلة لهذا القسم حالياً.",
+      "autoRoleLabel": "الدور المعتمد المختار",
+      "autoRoleHint": "يُحدّد من الأدوار المعتمدة داخل القسم المختار.",
+      "showIncludedPermsBtn": "عرض الصلاحيات المشمولة",
+      "hideIncludedPermsBtn": "إخفاء الصلاحيات المشمولة",
+      "includedPermissionsTitle": "يستطيع الموظف تلقائياً بهذا الدور تنفيذ {{count}} إجراءات:",
+      "directPermissionsLabel": "صلاحيات إضافية ضمن القسم (اختياري)",
+      "directPermissionsHint": "تُعرض صلاحيات القسم المختار مع تمييز ما هو مشمول أصلاً في الدور.",
+      "effectiveTotalUnit": "صلاحية إجمالية",
+      "allDeptPermsAlreadyIncluded": "جميع صلاحيات هذا القسم مشمولة بالفعل ضمن الدور التلقائي.",
+      "alreadyIncludedDeptLabel": "صلاحيات القسم المشمولة تلقائياً في الدور:",
+      "includedBadge": "مشمولة في الدور",
+      "summaryRoleCount": "تلقائية من الدور",
+      "summaryExtraCount": "إضافية مضافة",
+      "summaryAutoCount": "تبعية تلقائية",
+      "noDirectPermissionsForDept": "لا توجد صلاحيات مستقلة مسجلة لهذا القسم حالياً.",
+      "autoImpliedNote": "تُمنح تلقائياً بموجب قواعد التبعية:",
+      "auditReasonLabel": "سبب التعيين (للتدقيق)",
+      "auditReasonPlaceholder": "اكتب سبب التعيين...",
+      "submitBtn": "إنشاء وتفعيل الموظف"
+    },
+    "detail": {
+      "breadcrumb": "الأقسام والموظفون / ملف الموظف",
+      "loading": "جارٍ تحميل ملف الموظف...",
+      "notFound": "ملف الموظف غير موجود.",
+      "departmentTransferNotice": "النقل لقسم جديد يسحب تلقائياً الصلاحيات المرتبطة بالقسم السابق.",
+      "protectedNotice": "حساب النظام المحمي: لا يمكن نقله أو إيقافه أو سحب دوره الأعلى.",
+      "protectedRoleHint": "دور محمي لحساب النظام الأعلى ولا يتبدل تلقائياً.",
+      "terminatedNotice": "حساب منتهي الخدمة؛ كافة الأدوار والصلاحيات مسحوبة نهائياً.",
+      "suspendedFreezeNotice": "الحساب معلّق حالياً: الدخول مجمّد مع حفظ الأدوار لحين إعادة التفعيل.",
+      "lockedBanner": "الحساب مقفل مؤقتاً ({{count}} محاولات فاشلة) حتى {{until}}.",
+      "failedAttemptsBanner": "توجد {{count}} محاولة دخول فاشلة مسجلة.",
+      "meta": {
+        "department": "القسم الإداري",
+        "hiredAt": "تاريخ التعيين",
+        "lastLogin": "آخر دخول",
+        "neverLoggedIn": "لم يسجل دخولاً بعد",
+        "passwordUpdatedAt": "تحديث كلمة المرور",
+        "lockState": "حالة القفل",
+        "unlocked": "غير مقفل",
+        "locked": "مقفل مؤقتاً",
+        "statusReason": "سبب الحالة"
+      },
+      "accessSectionTitle": "إدارة القسم والدور والصلاحيات",
+      "accessSectionSubtitle": "يتحدد الدور تلقائياً حسب القسم، وتُضاف الصلاحيات ضمن نفس القسم.",
+      "effectiveSectionTitle": "سجل الصلاحيات الفعّالة والمصدر",
+      "effectiveCountBadge": "{{count}} صلاحية نشطة",
+      "table": {
+        "permission": "الصلاحية",
+        "source": "مصدر المنح",
+        "relatedTo": "الارتباط"
+      },
+      "sources": {
+        "ROLE": "من الدور",
+        "DIRECT": "منح مباشر",
+        "DEPENDENCY": "تبعية تلقائية"
+      },
+      "dependencyFrom": "مرتبطة بـ: {{source}}",
+      "saveSuccessBanner": "تم حفظ وتوثيق التعديلات بنجاح."
+    },
+    "modals": {
+      "statusTitle": "تغيير الحالة الوظيفية",
+      "statusSubtitle": "تحديث حالة الموظف مع توثيق سبب التغيير.",
+      "targetStatusLabel": "الحالة المستهدفة",
+      "statusReasonLabel": "سبب الحالة",
+      "statusReasonPlaceholder": "اكتب سبب الحالة...",
+      "suspendedHint": "الإيقاف المؤقت يجمد الدخول مع الاحتفاظ بالأدوار لإعادة التفعيل.",
+      "terminatedWarning": "تنبيه: إنهاء الخدمة نهائي ويسحب جميع الأدوار والصلاحيات.",
+      "confirmStatusBtn": "اعتماد الحالة",
+      "resetPasswordTitle": "إعادة تعيين كلمة المرور",
+      "resetPasswordSubtitle": "تعيين كلمة مرور جديدة وفك أي قفل دخول تلقائياً.",
+      "newPasswordLabel": "كلمة المرور الجديدة",
+      "confirmPasswordLabel": "تأكيد كلمة المرور",
+      "confirmResetBtn": "تحديث كلمة المرور",
+      "unlockTitle": "فك قفل الحساب",
+      "unlockSubtitle": "تصفير محاولات الدخول الفاشلة وإزالة القفل المؤقت.",
+      "confirmUnlockBtn": "تأكيد فك القفل",
+      "auditReasonLabel": "سبب الإجراء (للتدقيق)",
+      "auditReasonPlaceholder": "اكتب سبباً واضحاً (3 أحرف على الأقل)..."
+    },
+    "validation": {
+      "fullNameArRequired": "يرجى إدخال الاسم الكامل باللغة العربية.",
+      "fullNameEnRequired": "يرجى إدخال الاسم الكامل باللغة الإنجليزية.",
+      "emailRequired": "يرجى إدخال البريد الإلكتروني المؤسسي.",
+      "emailInvalid": "يرجى إدخال بريد إلكتروني مؤسسي بصيغة صحيحة.",
+      "departmentRequired": "يرجى اختيار القسم الإداري.",
+      "passwordMinLength": "يجب ألا تقل كلمة المرور عن {{minLength}} أحرف.",
+      "passwordMismatch": "كلمة المرور وتأكيدها غير متطابقتين.",
+      "atLeastOneRoleRequired": "يجب اختيار دور وظيفي واحد نشط على الأقل.",
+      "statusReasonRequired": "يجب كتابة سبب واضح للحالة عند الإيقاف أو إنهاء الخدمة.",
+      "auditReasonRequired": "يرجى كتابة سبب واضح لسجل التدقيق لا يقل عن 3 أحرف."
+    }
+  },
+  "roles": {
+    "breadcrumb": "الإدارة والتشغيل / دليل الأدوار والصلاحيات",
+    "title": "دليل الأقسام والأدوار والصلاحيات",
+    "subtitle": "{{departmentsCount}} أقسام معتمدة • {{rolesCount}} أدوار نظامية • {{permissionsCount}} صلاحية تشغيلية.",
+    "backToStaffBtn": "دليل الأقسام والموظفين",
+    "loading": "جارٍ تحميل هيكل الأقسام ومصفوفة الأدوار والصلاحيات...",
+    "departmentsGuideTitle": "الأقسام الإدارية ودور كل قسم التلقائي",
+    "departmentsGuideSubtitle": "انقر على أي قسم لاستعراض صلاحياته التلقائية والإضافية المتاحة.",
+    "cardPermSummary": "{{autoCount}} تلقائية • +{{extraCount}} إضافية",
+    "expandBtn": "عرض",
+    "collapseBtn": "إغلاق",
+    "matrixSummary": "{{rolesCount}} أدوار × {{permissionsCount}} صلاحية",
+    "depsSummary": "{{count}} قاعدة",
+    "includedAutomaticLabel": "الصلاحيات التلقائية للدور ({{count}}):",
+    "optionalExtrasInDeptLabel": "صلاحيات إضافية اختيارية داخل القسم:",
+    "systemBadge": "دور نظامي محمي",
+    "matrixTitle": "مصفوفة الأدوار والصلاحيات",
+    "matrixSubtitle": "مقارنة شاملة للصلاحيات الممنوحة تلقائياً داخل كل دور معتمد.",
+    "permissionCol": "الصلاحية والقسم",
+    "depsTitle": "قواعد التبعية التلقائية للصلاحيات",
+    "depsSubtitle": "صلاحيات عرض مساندة تُمنح تلقائياً لضمان عمل الصلاحية الرئيسية."
+  },
+  "audit": {
+    "breadcrumb": "الإدارة والتشغيل / سجل التدقيق والرقابة",
+    "title": "سجل التدقيق والرقابة",
+    "subtitle": "توثيق كامل وغير قابل للتعديل لجميع قرارات التوثيق، ومحاولات الدخول، وإدارة الموظفين وسياسات النظام.",
+    "refreshBtn": "تحديث السجل",
+    "searchPlaceholder": "ابحث باسم الموظف، أو رقمه الوظيفي، أو التفاصيل...",
+    "filterAll": "كل الإجراءات",
+    "categories": {
+      "ALL": "الكل",
+      "VERIFICATION": "عمليات التوثيق",
+      "SECURITY": "الدخول والأمان",
+      "GOVERNANCE": "الإدارة والسياسات"
+    },
+    "kpis": {
+      "total": "إجمالي الحركات المسجلة",
+      "approvals": "عمليات الاعتماد الناجحة",
+      "alerts": "حالات الرفض وتنبيهات الأمان",
+      "governance": "تغييرات الإدارة والسياسات"
+    },
+    "emptyTitle": "لا توجد سجلات مطابقة",
+    "emptySubtitle": "جرّب تغيير معايير البحث أو إزالة الفلتر لعرض كافة الحركات.",
+    "resetFiltersBtn": "عرض كل السجلات",
+    "actorCol": "الموظف المنفذ",
+    "actionCol": "نوع العملية",
+    "permissionCol": "الصلاحية المستخدمة",
+    "targetCol": "القسم / النطاق",
+    "reasonCol": "السبب / التفاصيل",
+    "timeCol": "التوقيت",
+    "actions": {
+      "VERIFICATION_APPROVED": "اعتماد طلب توثيق",
+      "VERIFICATION_REJECTED": "رفض طلب توثيق",
+      "VERIFICATION_CLOSED": "إغلاق طلب توثيق",
+      "STAFF_LOGIN_SUCCESS": "دخول ناجح للوحة الإدارة",
+      "STAFF_LOGIN_FAILED": "محاولة دخول مرفوضة",
+      "STAFF_LOGIN_LOCKED": "قفل مؤقت لحساب موظف",
+      "ADMIN_LOGIN_SUCCESS": "دخول ناجح للوحة الإدارة",
+      "ADMIN_LOGIN_FAILED": "محاولة دخول مرفوضة",
+      "ADMIN_LOGIN_LOCKED": "قفل مؤقت لحساب موظف",
+      "STAFF_CREATED": "إضافة موظف جديد",
+      "STAFF_ACCESS_UPDATED": "تحديث قسم وصلاحيات موظف",
+      "STAFF_STATUS_UPDATED": "تغيير الحالة الوظيفية",
+      "STAFF_PASSWORD_RESET": "إعادة تعيين كلمة مرور موظف",
+      "STAFF_ACCOUNT_UNLOCKED": "فك قفل حساب موظف",
+      "SYSTEM_SETTING_UPDATED": "تحديث إعدادات النظام",
+      "ENTITY_SUSPENDED": "تعليق كيان معتمد",
+      "ENTITY_REVOKED": "إلغاء اعتماد كيان",
+      "ENTITY_ACTIVE": "إعادة تفعيل كيان"
+    },
+    "targets": {
+      "verification.requests": "طلبات التوثيق والاعتماد",
+      "staff.employees": "حسابات الموظفين والأمان",
+      "settings.entries": "سياسات وإعدادات النظام",
+      "administration.admin_staff": "حسابات الموظفين والأمان",
+      "administration.system_settings": "سياسات وإعدادات النظام",
+      "profiles.shippers": "ملفات الشاحنين",
+      "profiles.drivers": "ملفات السائقين",
+      "profiles.partners": "ملفات شركات النقل",
+      "profiles.entities": "الكيانات المعتمدة"
+    }
+  },
+  "systemSettings": {
+    "breadcrumb": "الإدارة والتشغيل / إعدادات النظام",
+    "title": "إعدادات النظام والسياسات التشغيلية",
+    "subtitle": "إدارة سياسات التحقق والأمان وتوثيق التعديلات إدارياً.",
+    "categoriesNavLabel": "تصنيفات إعدادات النظام",
+    "searchPlaceholder": "ابحث بسرعة عن أي إعداد (مثل: توكن، رمز، قفل، مهلة)...",
+    "allCategories": "جميع الإعدادات",
+    "noSearchResultsTitle": "لا توجد إعدادات مطابقة للبحث",
+    "noSearchResultsSubtitle": "جرّب كلمة بحث أخرى أو امسح مربع البحث لعرض جميع الإعدادات.",
+    "emptyTitle": "لا توجد إعدادات متاحة",
+    "emptySubtitle": "لم يتم العثور على إعدادات نظام مسجلة في قاعدة البيانات.",
+    "saveSuccessBanner": "تم حفظ وتوثيق {{count}} تعديل في قاعدة البيانات وسجل التدقيق بنجاح.",
+    "badges": {
+      "manageEnabled": "صلاحية التعديل مفعّلة",
+      "viewOnly": "وضع العرض فقط",
+      "modified": "معدّل",
+      "protected": "للقراءة فقط"
+    },
+    "categories": {
+      "IDENTITY_OTP": "رموز التحقق (OTP)",
+      "SMS_GATEWAY": "بوابة إرسال الرسائل (SMS)",
+      "IDENTITY_AUTH": "جلسات وأمان العملاء",
+      "STAFF_AUTH": "جلسات وأمان الموظفين",
+      "VERIFICATION_QUEUE": "طابور التوثيق والمراجعة"
+    },
+    "providers": {
+      "androidSmsGateway": "بوابة رسائل الأندرويد",
+      "devPreview": "معاينة التطوير المحلية"
+    },
+    "boolean": {
+      "enabled": "مفعّل",
+      "disabled": "معطّل"
+    },
+    "hints": {
+      "allowedRange": "النطاق",
+      "requiredPlaceholder": "متغير إلزامي",
+      "defaultValue": "الافتراضي"
+    },
+    "templateTokens": {
+      "title": "المتغيرات المتاحة",
+      "code": "رمز التحقق (إلزامي)",
+      "brand": "اسم المنصة",
+      "minutes": "الدقائق",
+      "seconds": "الثواني",
+      "previewLabel": "معاينة الرسالة"
+    },
+    "actions": {
+      "refresh": "تحديث البيانات",
+      "retry": "إعادة المحاولة",
+      "restoreDefault": "استعادة الافتراضي",
+      "discardAll": "تجاهل التعديلات",
+      "reviewAndSave": "حفظ وتوثيق التعديل",
+      "dismiss": "إخفاء"
+    },
+    "stickyBar": {
+      "unsavedChanges": "يوجد {{count}} تعديل غير محفوظ",
+      "auditHint": "سيُطلب توثيق سبب التعديل لتسجيله في سجل التدقيق الإداري."
+    },
+    "modal": {
+      "title": "تأكيد وتوثيق تعديلات النظام",
+      "subtitle": "مراجعة القيم المعدّلة قبل اعتمادها وتحديث ذاكرة النظام وتوثيقها إدارياً.",
+      "reasonLabel": "سبب التعديل الإداري",
+      "reasonPlaceholder": "اكتب سبباً واضحاً لهذا التعديل (يُحفظ في سجل التدقيق)...",
+      "cancel": "إلغاء",
+      "confirm": "اعتماد وحفظ التعديلات",
+      "saving": "جارٍ الحفظ..."
+    },
+    "colorPicker": {
+      "chooseColor": "اختيار اللون",
+      "presetLabel": "ألوان مقترحة"
+    },
+    "validation": {
+      "valueRequired": "لا يمكن ترك قيمة هذا الإعداد فارغة.",
+      "invalidInteger": "يجب إدخال رقم صحيح بدون كسور أو أحرف.",
+      "invalidDecimal": "يجب إدخال قيمة رقمية صالحة.",
+      "outOfRange": "القيمة المدخلة خارج النطاق المسموح به ({{min}} إلى {{max}}).",
+      "invalidBoolean": "القيمة غير صالحة (يجب أن تكون تفعيل أو تعطيل).",
+      "invalidProvider": "مزوّد الإرسال المحدد غير مدعوم.",
+      "templateMissingCode": "يجب أن يتضمن قالب الرسالة وسم [رمز التحقق] قبل الحفظ.",
+      "invalidUrl": "يرجى إدخال رابط HTTP أو HTTPS صحيح لبوابة الرسائل.",
+      "invalidHexColor": "يرجى إدخال رمز لون HEX صحيح مثل #F59E0B أو اختيار لون من القائمة.",
+      "reasonRequired": "يرجى كتابة سبب واضح للتعديل لا يقل عن 3 أحرف."
+    }
+  },
+  "departments": {
+    "addBtn": "قسم جديد",
+    "activeLabel": "نشط",
+    "inactiveBadge": "معطّل",
+    "permissionsTitle": "صلاحيات الدور المعتمد",
+    "rolesSectionTitle": "الأدوار المعتمدة داخل القسم",
+    "addRoleBtn": "دور جديد في القسم",
+    "executiveRolesLockedHint": "يتحكم المدير العام بصلاحيات دور المدير الإداري بحرية، بينما يظل دور وصلاحيات المدير العام سيادية وغير خاضعة للتعديل.",
+    "saveBtn": "حفظ بيانات القسم",
+    "saveRoleBtn": "حفظ الدور وصلاحياته",
+    "savedBanner": "تم حفظ بيانات القسم بنجاح.",
+    "savedRoleBanner": "تم حفظ بيانات الدور وصلاحياته المعتمدة بنجاح.",
+    "createModalTitle": "إنشاء قسم إداري جديد",
+    "createSubmitBtn": "إنشاء القسم",
+    "createRoleModalTitle": "إضافة دور معتمد داخل القسم",
+    "createRoleSubmitBtn": "إنشاء الدور",
+    "roleActiveLabel": "تفعيل الدور",
+    "systemRoleProtectedBadge": "دور نظامي محمي",
+    "executivePermsIsolatedHint": "الصلاحيات الإدارية معزولة في قسم الإدارة ولا تظهر للأقسام التشغيلية.",
+    "validationRequired": "يرجى إدخال جميع الأسماء المطلوبة بالعربية والإنجليزية.",
+    "fields": {
+      "nameAr": "اسم القسم (عربي)",
+      "nameEn": "اسم القسم (إنجليزي)",
+      "roleNameAr": "اسم الدور (عربي)",
+      "roleNameEn": "اسم الدور (إنجليزي)"
+    }
+  },
+  "permissionsCatalog": {
+    "searchPlaceholder": "ابحث باسم الصلاحية أو القسم...",
+    "activeState": "مفعّلة",
+    "inactiveState": "موقوفة",
+    "editBtn": "تعديل",
+    "editModalTitle": "تعديل بيانات الصلاحية",
+    "nameAr": "الاسم بالعربية",
+    "nameEn": "الاسم بالإنجليزية"
+  }
+}

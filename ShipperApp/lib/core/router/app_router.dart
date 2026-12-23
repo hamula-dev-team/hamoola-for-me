@@ -3,39 +3,113 @@ import 'package:go_router/go_router.dart';
 
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/domain/otp_verification_args.dart';
 import 'package:shipper_app/features/auth/domain/set_password_args.dart';
+import 'package:shipper_app/features/auth/presentation/screens/account_deletion_screen.dart';
+import 'package:shipper_app/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/otp_verification_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/password_reset_screen.dart';
+import 'package:shipper_app/features/auth/presentation/screens/pending_deletion_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/register_screen.dart';
+import 'package:shipper_app/features/auth/presentation/screens/security_block_screen.dart';
+import 'package:shipper_app/features/auth/presentation/screens/sessions_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/set_password_screen.dart';
 import 'package:shipper_app/features/home/presentation/screens/home_shell_screen.dart';
-import 'package:shipper_app/features/home/presentation/screens/verify_identity_placeholder_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/create_shipment_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/draft_details_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/edit_draft_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/shipment_drafts_screen.dart';
+import 'package:shipper_app/features/verification/data/identity_photo_capture_service.dart';
+import 'package:shipper_app/features/verification/data/verification_repository.dart';
+import 'package:shipper_app/features/verification/presentation/screens/verify_identity_screen.dart';
 
-/// Creates the application GoRouter instance.
+const Set<String> _publicAuthRoutes = <String>{
+  '/login',
+  '/register',
+  '/otp',
+  '/set-password',
+  '/password-reset',
+  '/security-block',
+};
+
+/// Creates the ShipperApp GoRouter instance with 3-state non-destructive auth guarding.
 GoRouter createAppRouter(
   LocaleController localeController,
-  ShipperSessionController sessionController, {
+  ShipperSessionController sessionController,
+  AuthRepository authRepository, {
+  VerificationRepository? verificationRepository,
+  IdentityPhotoCaptureService? photoCaptureService,
+  bool loadRemoteVerificationOnInit = false,
   String initialLocation = '/login',
+  GlobalKey<NavigatorState>? navigatorKey,
 }) {
   return GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: initialLocation,
+    refreshListenable: sessionController,
+    redirect: (context, state) {
+      if (!sessionController.enforceAuthRedirect) {
+        return null;
+      }
+
+      // Preserve open navigation stack & form inputs while reauth modal handles recovery.
+      if (sessionController.authStatus == SessionAuthStatus.reauthRequired) {
+        return null;
+      }
+
+      final path = state.uri.path;
+      final isPublicRoute = _publicAuthRoutes.contains(path);
+
+      if (sessionController.authStatus == SessionAuthStatus.unauthenticated) {
+        if (isPublicRoute) return null;
+        if (!sessionController.sessionExpiredRedirect) return '/login';
+        final requestedUri = state.uri.toString();
+        final isSafeReturnTo =
+            requestedUri.startsWith('/') &&
+            !requestedUri.startsWith('//') &&
+            path != '/login';
+        return Uri(
+          path: '/login',
+          queryParameters: <String, String>{
+            'reason': 'session_expired',
+            if (isSafeReturnTo) 'returnTo': requestedUri,
+          },
+        ).toString();
+      }
+
+      if (sessionController.authStatus == SessionAuthStatus.authenticated) {
+        if (sessionController.isPendingDeletion && path != '/pending-deletion') {
+          return '/pending-deletion';
+        }
+        if (!sessionController.isPendingDeletion && path == '/pending-deletion') {
+          return '/home';
+        }
+        if (path == '/login' || path == '/register') {
+          return '/home';
+        }
+      }
+
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/register',
         builder: (context, state) => RegisterScreen(
           localeController: localeController,
+          authRepository: authRepository,
         ),
       ),
       GoRoute(
         path: '/login',
         builder: (context, state) => LoginScreen(
           localeController: localeController,
+          sessionController: sessionController,
+          authRepository: authRepository,
+          sessionExpiredNotice:
+              state.uri.queryParameters['reason'] == 'session_expired',
+          returnTo: state.uri.queryParameters['returnTo'],
         ),
       ),
       GoRoute(
@@ -59,6 +133,8 @@ GoRouter createAppRouter(
           return OtpVerificationScreen(
             key: ValueKey('${args.purpose.name}:${args.requestId}'),
             localeController: localeController,
+            authRepository: authRepository,
+            sessionController: sessionController,
             args: args,
           );
         },
@@ -80,6 +156,7 @@ GoRouter createAppRouter(
           return SetPasswordScreen(
             localeController: localeController,
             sessionController: sessionController,
+            authRepository: authRepository,
             args: args,
           );
         },
@@ -93,7 +170,64 @@ GoRouter createAppRouter(
       ),
       GoRoute(
         path: '/verify-identity',
-        builder: (context, state) => const VerifyIdentityPlaceholderScreen(),
+        builder: (context, state) => VerifyIdentityScreen(
+          localeController: localeController,
+          sessionController: sessionController,
+          verificationRepository: verificationRepository,
+          photoCaptureService: photoCaptureService,
+          loadRemoteOnInit:
+              loadRemoteVerificationOnInit ||
+              sessionController.currentTokens != null,
+        ),
+      ),
+      GoRoute(
+        path: '/password-reset',
+        builder: (context, state) => PasswordResetScreen(
+          localeController: localeController,
+          authRepository: authRepository,
+          sessionController: sessionController,
+          initialPhone: state.uri.queryParameters['phone'],
+        ),
+      ),
+      GoRoute(
+        path: '/security-block',
+        builder: (context, state) => SecurityBlockScreen(
+          localeController: localeController,
+          reason: state.uri.queryParameters['reason'] ?? 'locked',
+          minutes: int.tryParse(state.uri.queryParameters['minutes'] ?? '') ?? 0,
+        ),
+      ),
+      GoRoute(
+        path: '/pending-deletion',
+        builder: (context, state) => PendingDeletionScreen(
+          localeController: localeController,
+          sessionController: sessionController,
+          authRepository: authRepository,
+        ),
+      ),
+      GoRoute(
+        path: '/change-password',
+        builder: (context, state) => ChangePasswordScreen(
+          localeController: localeController,
+          sessionController: sessionController,
+          authRepository: authRepository,
+        ),
+      ),
+      GoRoute(
+        path: '/sessions',
+        builder: (context, state) => SessionsScreen(
+          localeController: localeController,
+          sessionController: sessionController,
+          authRepository: authRepository,
+        ),
+      ),
+      GoRoute(
+        path: '/account-deletion',
+        builder: (context, state) => AccountDeletionScreen(
+          localeController: localeController,
+          sessionController: sessionController,
+          authRepository: authRepository,
+        ),
       ),
       GoRoute(
         path: '/shipments/drafts',
@@ -118,12 +252,6 @@ GoRouter createAppRouter(
           sessionController: sessionController,
           draftId: state.uri.queryParameters['draftId'],
           initialReadOnly: state.uri.queryParameters['readOnly'] == 'true',
-        ),
-      ),
-      GoRoute(
-        path: '/password-reset',
-        builder: (context, state) => PasswordResetScreen(
-          initialPhone: state.uri.queryParameters['phone'],
         ),
       ),
     ],

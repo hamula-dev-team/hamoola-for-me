@@ -1,0 +1,123 @@
+import {
+  requestShipperApi,
+  requestShipperFormApi,
+  type ShipperApiResult,
+} from './httpClient.ts';
+
+export interface NationalityCatalogDto {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  isActive: boolean;
+}
+
+export interface VerificationDocumentDto {
+  id: string;
+  documentType: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  updatedAt: string;
+}
+
+export interface PersonalIdDraftDto {
+  firstName: string;
+  secondName: string;
+  thirdName: string;
+  lastName: string;
+  nationalityCode: string;
+  idNumber: string;
+  idIssuingAuthority: string;
+  idIssueDate: string;
+  idExpiryDate: string;
+  placeOfBirth: string;
+  dateOfBirth: string;
+}
+
+export interface MyPersonalIdVerificationDto {
+  requestId: string | null;
+  status: 'NOT_SUBMITTED' | 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  attemptNumber: number;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  isLockedForReview: boolean;
+  canEdit: boolean;
+  draft: PersonalIdDraftDto | null;
+  documents: VerificationDocumentDto[];
+}
+
+export interface ShipperProfileSummaryDto {
+  shipperId: string;
+  portalAccountId: string;
+  personalIdentityId: string;
+  shipperType: string;
+  operationalStatus: string;
+  statusReason: string | null;
+  approvedAt: string | null;
+  identityOperationalStatus: string;
+  firstName: string;
+  secondName: string;
+  thirdName: string;
+  lastName: string;
+  idDocumentType: string;
+  nationalityCode: string;
+  idNumber: string;
+  idIssuingAuthority: string;
+  idIssueDate: string;
+  idExpiryDate: string;
+  placeOfBirth: string;
+  dateOfBirth: string;
+  commercialEntityId: string | null;
+  enterpriseName: string | null;
+  commercialRegistrationNumber: string | null;
+  crExpiryDate: string | null;
+}
+
+export function fetchActiveNationalitiesApi(
+  language: string,
+): Promise<ShipperApiResult<NationalityCatalogDto[]>> {
+  return requestShipperApi<NationalityCatalogDto[]>('/api/v1/identity/nationalities', {
+    method: 'GET',
+    language,
+  });
+}
+
+export function fetchMyPersonalIdVerificationApi(
+  token: string,
+  language: string,
+): Promise<ShipperApiResult<MyPersonalIdVerificationDto>> {
+  return requestShipperApi<MyPersonalIdVerificationDto>(
+    '/api/v1/verification/personal-id/me',
+    {
+      method: 'GET',
+      language,
+      token,
+    },
+  );
+}
+
+export function submitPersonalIdVerificationApi(
+  token: string,
+  formData: FormData,
+  language: string,
+): Promise<ShipperApiResult<MyPersonalIdVerificationDto>> {
+  return requestShipperFormApi<MyPersonalIdVerificationDto>(
+    '/api/v1/verification/personal-id/submit',
+    {
+      language,
+      token,
+      formData,
+    },
+  );
+}
+
+export function fetchMyVerifiedShipperProfileApi(
+  token: string,
+  language: string,
+): Promise<ShipperApiResult<ShipperProfileSummaryDto>> {
+  return requestShipperApi<ShipperProfileSummaryDto>('/api/v1/profiles/shipper/me', {
+    method: 'GET',
+    language,
+    token,
+  });
+}

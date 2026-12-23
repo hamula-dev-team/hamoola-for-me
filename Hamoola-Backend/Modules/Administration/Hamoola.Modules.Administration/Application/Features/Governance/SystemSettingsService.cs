@@ -91,7 +91,7 @@ internal sealed class SystemSettingsService(
             var nowUtc = timeProvider.GetUtcNow();
             var nextVersion = current.SettingsVersion + 1;
             var actorId = actor.ActorUserId ?? Guid.Empty;
-            var actorRole = actor.ActorRole;
+            var actorRole = actor.ActorRole ?? string.Empty;
 
             // Release partial unique index uq_system_settings_single_current before inserting the new active row.
             current.MarkSuperseded();

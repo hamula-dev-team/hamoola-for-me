@@ -9,20 +9,25 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Hamoola.API\Hamoola.API.csproj" />
-    <ProjectReference Include="..\..\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Hamoola.BuildingBlocks\Hamoola.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\Modules\Staff\Hamoola.Modules.Staff\Hamoola.Modules.Staff.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\Hamoola.Modules.Identity\Hamoola.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\Modules\Profiles\Hamoola.Modules.Profiles\Hamoola.Modules.Profiles.csproj" />
+    <ProjectReference Include="..\..\Modules\Verification\Hamoola.Modules.Verification\Hamoola.Modules.Verification.csproj" />
     <ProjectReference Include="..\..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
     <ProjectReference Include="..\..\Modules\TransportRequests\Hamoola.Modules.TransportRequests\Hamoola.Modules.TransportRequests.csproj" />
     <ProjectReference Include="..\..\Modules\Marketplace\Hamoola.Modules.Marketplace\Hamoola.Modules.Marketplace.csproj" />
+    <ProjectReference Include="..\..\Modules\Finance\Hamoola.Modules.Finance\Hamoola.Modules.Finance.csproj" />
+    <ProjectReference Include="..\..\Hamoola.API\Hamoola.API.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
 </Project>

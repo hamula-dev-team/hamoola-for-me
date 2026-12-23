@@ -1,33 +1,83 @@
-using System.Globalization;
 using Hamoola.API.Infrastructure;
+using Hamoola.API.Integration;
+using Hamoola.API.Security;
+using Hamoola.API.Swagger;
+using Hamoola.BuildingBlocks;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Options;
 using Hamoola.Modules.Administration;
+using Hamoola.Modules.Finance;
+using Hamoola.Modules.Identity.APIs;
 using Hamoola.Modules.Marketplace;
+using Hamoola.Modules.Profiles.APIs;
+using Hamoola.Modules.Staff.APIs;
 using Hamoola.Modules.TransportRequests;
-using Microsoft.AspNetCore.Localization;
+using Hamoola.Modules.Verification.APIs;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentActorContext, HttpCurrentActorContext>();
-
-// .resx bilingual localization: English default, Arabic via Accept-Language header
-builder.Services.AddLocalization();
-builder.Services.Configure<RequestLocalizationOptions>(options =>
-{
-    CultureInfo[] supportedCultures = [new("en"), new("ar")];
-    options.DefaultRequestCulture = new RequestCulture("en");
-    options.SupportedCultures = supportedCultures;
-    options.SupportedUICultures = supportedCultures;
-    options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
-});
-
+// Shared infrastructure: TimeProvider, .resx localization (en default / ar), validated options, ICurrentActorContext, JWT issuer, file storage.
+builder.Services.AddBuildingBlocks(builder.Configuration);
+builder.Services.AddHamoolaJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddAuthorization();
 
-builder.Services.AddControllers();
+// Single shared PostGIS-aware NpgsqlDataSource (one pool) for Dapper/EF consumers in Staff/Identity/Profiles/Verification.
+builder.Services.TryAddSingleton(sp =>
+{
+    var connectionString = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString;
+    var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
+    dataSourceBuilder.UseNetTopologySuite();
+    return dataSourceBuilder.Build();
+});
+
+// Dev-only header fallback (X-Dev-*) gated by an explicit flag; JWT claims always win.
+if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DevAuthFallback:Enabled"))
+{
+    builder.Services.Replace(ServiceDescriptor.Scoped<ICurrentActorContext, DevFallbackCurrentActorContext>());
+}
+
+// Shehab's track (Identity & access) first, then live cross-team gates, then Mustafa's track (Load Lifecycle).
+builder.Services.AddStaffModule();
+builder.Services.AddIdentityModule(builder.Configuration);
+builder.Services.AddProfilesModule();
+builder.Services.AddVerificationModule();
+builder.Services.AddCrossTeamIdentityAdapters();
+builder.Services.AddAdministrationModule(builder.Configuration);
+builder.Services.AddTransportRequestsModule(builder.Configuration);
+builder.Services.AddMarketplaceModule(builder.Configuration);
+builder.Services.AddFinanceModule(builder.Configuration);
+
+var configuredCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+var allowedCorsOrigins = configuredCorsOrigins is { Length: > 0 }
+    ? configuredCorsOrigins
+    : builder.Environment.IsDevelopment()
+        ? [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+            "http://localhost:5175",
+            "http://127.0.0.1:5175",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+        ]
+        : throw new InvalidOperationException("Cors:AllowedOrigins must be explicitly configured outside Development.");
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("HamoolaWebPortals", policy =>
+        policy.WithOrigins(allowedCorsOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials());
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -35,7 +85,24 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "Hamoola Platform API",
         Version = "v1",
-        Description = "Hamoola Modular Monolith API (Load Lifecycle, Administration Catalogs & Escrow Finance).",
+        Description = "Hamoola Modular Monolith HTTP API — Identity & Access, Load Lifecycle, Administration Catalogs & Escrow Finance (Accept-Language: en | ar).",
+    });
+
+    options.OperationFilter<AcceptLanguageOperationFilter>();
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Enter JWT Bearer token.",
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
     });
 
     foreach (var xmlPath in Directory.EnumerateFiles(AppContext.BaseDirectory, "Hamoola*.xml"))
@@ -43,16 +110,14 @@ builder.Services.AddSwaggerGen(options =>
         options.IncludeXmlComments(xmlPath, includeControllerXmlComments: true);
     }
 
-    options.OperationFilter<SwaggerHeaderParametersOperationFilter>();
+    if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DevAuthFallback:Enabled"))
+    {
+        options.OperationFilter<SwaggerHeaderParametersOperationFilter>();
+    }
 });
-
-builder.Services.AddAdministrationModule(builder.Configuration);
-builder.Services.AddTransportRequestsModule(builder.Configuration);
-builder.Services.AddMarketplaceModule(builder.Configuration);
 
 var app = builder.Build();
 
-app.UseRequestLocalization();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -65,12 +130,20 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseCors("HamoolaWebPortals");
 app.UseHttpsRedirection();
+app.UseRequestLocalization();
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+app.MapHealthChecks("/health");
+app.MapStaffModuleEndpoints();
+app.MapIdentityModuleEndpoints();
+app.MapProfilesModuleEndpoints();
+app.MapVerificationModuleEndpoints();
 app.MapAdministrationModuleEndpoints();
 app.MapTransportRequestsModuleEndpoints();
 app.MapMarketplaceModuleEndpoints();
+app.MapFinanceModuleEndpoints();
 
 app.Run();

@@ -132,5 +132,16 @@
   "errorHttpNotFound": "المورد المطلوب غير موجود.",
   "errorHttpConflict": "حدث تعارض في البيانات. يرجى التحديث والمحاولة مرة أخرى.",
   "errorHttpServerError": "حدث خطأ في الخادم. يرجى المحاولة بعد قليل.",
-  "errorUnknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
+  "errorUnknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.",
+  "bannerConnectivityOfflineTitle": "لا يوجد اتصال بالإنترنت",
+  "bannerConnectivityOfflineSubtitle": "بياناتك محفوظة، وسيُستأنف التحديث فور عودة الشبكة.",
+  "bannerConnectivityRestoredMessage": "تمت استعادة الاتصال بالإنترنت.",
+  "reauthSheetTitle": "انتهت صلاحية الجلسة",
+  "reauthSheetSubtitle": "أدخل كلمة المرور لإعادة التحقق ومتابعة عملك دون فقدان أي بيانات.",
+  "reauthSheetPhoneLabel": "رقم الموبايل المسجل",
+  "reauthSheetPasswordLabel": "كلمة المرور",
+  "reauthSheetPasswordHint": "أدخل كلمة المرور",
+  "reauthSheetVerifyBtn": "تأكيد ومتابعة",
+  "reauthSheetSignOutBtn": "تسجيل الخروج",
+  "reauthSheetSuccessMessage": "تم تجديد الجلسة بنجاح."
 }

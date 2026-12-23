@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Finance.Access.FleetDriverForbidden" xml:space="preserve">
+    <value>لا يُسمح لسائق الأسطول بالوصول إلى المحافظ أو الأرصدة أو القيود المالية.</value>
+  </data>
+  <data name="Finance.Access.FinanceAdminRequired" xml:space="preserve">
+    <value>تتطلب هذه العملية صلاحية المشرف المالي أو المشرف العام.</value>
+  </data>
+  <data name="Finance.Access.SelfOwnedWalletActionForbidden" xml:space="preserve">
+    <value>لا يُسمح للمشرف بتجميد محفظته أو فك تجميدها أو إغلاقها أو إجراء تسوية عليها.</value>
+  </data>
+  <data name="Finance.Access.SelfOwnedCommitReversalForbidden" xml:space="preserve">
+    <value>لا يُسمح للمشرف بعكس قيد محاسبي قام بترحيله بنفسه.</value>
+  </data>
+  <data name="Finance.Wallets.NotFound" xml:space="preserve">
+    <value>المحفظة المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Finance.Wallets.InvalidCurrencyCode" xml:space="preserve">
+    <value>يجب أن يكون رمز العملة مكوناً من 3 أحرف إنجليزية كبيرة وفق معيار ISO.</value>
+  </data>
+  <data name="Finance.Wallets.ReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب واضح لإتمام هذه العملية على المحفظة.</value>
+  </data>
+  <data name="Finance.Wallets.InvalidAmount" xml:space="preserve">
+    <value>يجب أن يكون المبلغ أكبر من صفر.</value>
+  </data>
+  <data name="Finance.Wallets.InvalidDirection" xml:space="preserve">
+    <value>يجب أن يكون اتجاه التسوية إما دائن (Credit) أو مدين (Debit).</value>
+  </data>
+  <data name="Finance.Wallets.AlreadyFrozen" xml:space="preserve">
+    <value>هذه المحفظة مجمدة بالفعل.</value>
+  </data>
+  <data name="Finance.Wallets.NotFrozen" xml:space="preserve">
+    <value>يمكن فك التجميد عن المحافظ المجمدة فقط.</value>
+  </data>
+  <data name="Finance.Wallets.AlreadyClosed" xml:space="preserve">
+    <value>هذه المحفظة مغلقة نهائياً ولا يمكن تعديلها.</value>
+  </data>
+  <data name="Finance.Wallets.FrozenForDebit" xml:space="preserve">
+    <value>المحفظة مجمدة حالياً ولا تسمح بعمليات الخصم أو الحجز.</value>
+  </data>
+  <data name="Finance.Wallets.CannotCloseWithNonZeroBalance" xml:space="preserve">
+    <value>لا يمكن إغلاق محفظة تحتوي على رصيد متاح أو محجوز غير صفري.</value>
+  </data>
+  <data name="Finance.Wallets.InsufficientAvailableBalance" xml:space="preserve">
+    <value>الرصيد المتاح في المحفظة غير كافٍ لإتمام العملية.</value>
+  </data>
+  <data name="Finance.Wallets.InsufficientHeldBalance" xml:space="preserve">
+    <value>الرصيد المحجوز في المحفظة غير كافٍ لإتمام العملية.</value>
+  </data>
+  <data name="Finance.Ledger.NotFound" xml:space="preserve">
+    <value>القيد المحاسبي المطلوب غير موجود.</value>
+  </data>
+  <data name="Finance.Ledger.AccountNotFound" xml:space="preserve">
+    <value>أحد الحسابات المحاسبية المشار إليها غير موجود.</value>
+  </data>
+  <data name="Finance.Ledger.InvalidCommitType" xml:space="preserve">
+    <value>نوع القيد المحاسبي المحدد غير مدعوم.</value>
+  </data>
+  <data name="Finance.Ledger.InvalidLines" xml:space="preserve">
+    <value>يتطلب القيد المحاسبي سطرين صحيحين على الأقل بمبالغ موجبة.</value>
+  </data>
+  <data name="Finance.Ledger.UnbalancedCommit" xml:space="preserve">
+    <value>القيد المحاسبي غير متوازن: يجب أن يتساوى إجمالي المدين مع إجمالي الدائن.</value>
+  </data>
+  <data name="Finance.Ledger.CurrencyMismatch" xml:space="preserve">
+    <value>يجب أن تتطابق العملة بين جميع سطور وحسابات القيد المحاسبي.</value>
+  </data>
+  <data name="Finance.Ledger.InvalidBucketOrSide" xml:space="preserve">
+    <value>تكوين وعاء الرصيد أو جانب القيد غير صحيح.</value>
+  </data>
+  <data name="Finance.Ledger.IdempotencyRequired" xml:space="preserve">
+    <value>مفتاح ونطاق منع التكرار مطلوبان لترحيل القيد المحاسبي.</value>
+  </data>
+  <data name="Finance.Ledger.IdempotencyKeyPayloadMismatch" xml:space="preserve">
+    <value>تم استخدام مفتاح منع التكرار مسبقاً مع بيانات مختلفة.</value>
+  </data>
+  <data name="Finance.Ledger.AlreadyReversed" xml:space="preserve">
+    <value>تم عكس هذا القيد المحاسبي مسبقاً.</value>
+  </data>
+  <data name="Finance.Ledger.CannotReverseReversal" xml:space="preserve">
+    <value>لا يمكن عكس قيد عكسي مباشرةً.</value>
+  </data>
+  <data name="Finance.Ledger.ReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب واضح لعكس القيد المحاسبي.</value>
+  </data>
+  <data name="Finance.Ledger.DuplicateCommit" xml:space="preserve">
+    <value>يوجد قيد محاسبي مسجل مسبقاً لهذه العملية ونوع القيد.</value>
+  </data>
+  <data name="Finance.Ledger.AccountInactive" xml:space="preserve">
+    <value>الحساب المحاسبي المشار إليه غير نشط.</value>
+  </data>
+  <data name="Finance.Providers.NotFound" xml:space="preserve">
+    <value>مزود الخدمة المالية المطلوب غير موجود.</value>
+  </data>
+  <data name="Finance.Providers.DuplicateCode" xml:space="preserve">
+    <value>يوجد مزود خدمة مالية بنفس الرمز مسبقاً.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCode" xml:space="preserve">
+    <value>يجب أن يتكون رمز المزود من أحرف إنجليزية كبيرة وأرقام وشرطة سفلية فقط.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCountry" xml:space="preserve">
+    <value>يجب أن يكون رمز الدولة مكوناً من حرفين إنجليزيين كبيرين وفق معيار ISO.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCategory" xml:space="preserve">
+    <value>فئة مزود الخدمة المالية غير مدعومة.</value>
+  </data>
+  <data name="Finance.Providers.NameRequired" xml:space="preserve">
+    <value>الاسم العربي والإنجليزي لمزود الخدمة مطلوبان.</value>
+  </data>
+  <data name="Finance.Providers.InvalidCurrencies" xml:space="preserve">
+    <value>يجب تحديد عملة واحدة صالحة على الأقل من 3 أحرف إنجليزية كبيرة.</value>
+  </data>
+  <data name="Finance.Providers.InvalidIntegrationMode" xml:space="preserve">
+    <value>نمط التكامل المحدد غير مدعوم.</value>
+  </data>
+  <data name="Finance.Providers.InvalidFeeConfiguration" xml:space="preserve">
+    <value>نوع الرسوم غير صالح أو قيمة الرسوم سالبة.</value>
+  </data>
+  <data name="Finance.Providers.InvalidConfigBounds" xml:space="preserve">
+    <value>حدود العملية الدنيا/العليا أو رقم الإصدار غير صالحة.</value>
+  </data>
+  <data name="Finance.Providers.VaultSecretRefRequired" xml:space="preserve">
+    <value>المرجع السري (Vault Secret Ref) إلزامي لأنماط التكامل عبر API أو الهجين.</value>
+  </data>
+  <data name="Finance.Accounts.NotFound" xml:space="preserve">
+    <value>الحساب المالي المطلوب غير موجود.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidIdentifierType" xml:space="preserve">
+    <value>نوع معرّف الحساب المالي غير مدعوم.</value>
+  </data>
+  <data name="Finance.Accounts.RequiredFieldsMissing" xml:space="preserve">
+    <value>الحقول الأساسية لاسم الحساب ومعرّفه مطلوبة.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidNumericIdentifier" xml:space="preserve">
+    <value>يتطلب هذا النوع من المعرّفات أرقاماً فقط (حتى 9 أرقام).</value>
+  </data>
+  <data name="Finance.Accounts.RemittanceFullNameRequired" xml:space="preserve">
+    <value>يجب إدخال الاسم الرباعي الكامل لمستلم الحوالة.</value>
+  </data>
+  <data name="Finance.Accounts.CapabilityRequired" xml:space="preserve">
+    <value>يجب تفعيل الشحن أو السحب أو كليهما للحساب.</value>
+  </data>
+  <data name="Finance.Accounts.NotAllowedForTopUp" xml:space="preserve">
+    <value>حساب المنصة المحدد غير نشط أو غير مسموح به لعمليات الشحن.</value>
+  </data>
+  <data name="Finance.Accounts.NotAllowedForPayout" xml:space="preserve">
+    <value>حساب المنصة المحدد غير نشط أو غير مسموح به كمصدر للصرف.</value>
+  </data>
+  <data name="Finance.Accounts.NotVerifiedForPayout" xml:space="preserve">
+    <value>حساب المستفيد المحدد غير موثق أو غير مفعّل لعمليات السحب.</value>
+  </data>
+  <data name="Finance.Accounts.DuplicateIdentifier" xml:space="preserve">
+    <value>يوجد حساب نشط مسجل بنفس المعرّف لدى هذا المزود والعملة.</value>
+  </data>
+  <data name="Finance.Transfers.InvalidMethod" xml:space="preserve">
+    <value>قناة التحويل المحددة غير مدعومة.</value>
+  </data>
+  <data name="Finance.TopUps.NotFound" xml:space="preserve">
+    <value>طلب شحن المحفظة المطلوب غير موجود.</value>
+  </data>
+  <data name="Finance.TopUps.ReceiptAndReferenceRequired" xml:space="preserve">
+    <value>رقم المرجع الخارجي ومرفق الإيصال مطلوبان لطلبات الشحن اليدوية.</value>
+  </data>
+  <data name="Finance.TopUps.DuplicateExternalReference" xml:space="preserve">
+    <value>يوجد طلب شحن مسجل مسبقاً بنفس رقم المرجع الخارجي لهذا الحساب.</value>
+  </data>
+  <data name="Finance.TopUps.NotReviewable" xml:space="preserve">
+    <value>يمكن اعتماد أو رفض طلبات الشحن التي بانتظار المراجعة المالية فقط.</value>
+  </data>
+  <data name="Finance.TopUps.SelfReviewForbidden" xml:space="preserve">
+    <value>لا يُسمح للمشرف باعتماد أو رفض طلب شحن خاص بحسابه.</value>
+  </data>
+  <data name="Finance.Payouts.NotFound" xml:space="preserve">
+    <value>طلب السحب المطلوب غير موجود.</value>
+  </data>
+  <data name="Finance.Payouts.InvalidTransition" xml:space="preserve">
+    <value>لا يمكن نقل طلب السحب من حالته الحالية إلى الإجراء المطلوب.</value>
+  </data>
+  <data name="Finance.Payouts.ExternalReferenceRequired" xml:space="preserve">
+    <value>رقم المرجع الخارجي للصرف إلزامي لتأكيد إتمام السحب.</value>
+  </data>
+  <data name="Finance.Payouts.SelfReviewForbidden" xml:space="preserve">
+    <value>لا يُسمح للمشرف بمعالجة أو صرف أو رفض طلب سحب خاص بحسابه.</value>
+  </data>
+</root>

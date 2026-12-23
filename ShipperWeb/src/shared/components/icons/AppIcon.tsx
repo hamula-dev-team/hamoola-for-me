@@ -1,9 +1,11 @@
+import { LegacyShipperAppIcon } from './legacyShipperIcons.tsx';
 import type { SVGAttributes } from 'react';
 import {
   APP_ICON_SIZES,
   type AppIconName,
   type AppIconSize,
 } from './iconNames.ts';
+export type { AppIconName, AppIconSize };
 
 export interface AppIconProps
   extends Omit<SVGAttributes<SVGSVGElement>, 'name' | 'color'> {
@@ -12,6 +14,7 @@ export interface AppIconProps
   customSize?: number;
   color?: string;
   flipInRtl?: boolean;
+  strokeWidth?: number;
 }
 
 /**
@@ -19,6 +22,8 @@ export interface AppIconProps
  * Monochrome icons inherit `currentColor` (or explicit `color`);
  * `hamoulaLogo` uses official #EF7800 and #0F172A brand fidelity.
  */
+const LEGACY_ONLY_ICONS = new Set<AppIconName>(['shipperCubeBrand', 'flagYe', 'flagSa', 'flagAe', 'flagOm', 'phone', 'arrowForward', 'checkCircle', 'pencil', 'upload', 'shieldAlert', 'sparkleUpgrade', 'home', 'building', 'plusCircle', 'logout', 'helpCircle', 'userCircle', 'idCard', 'documentLines', 'photoGallery', 'camera', 'alertCircle', 'idFrontPlaceholder', 'idBackPlaceholder', 'selfieWithIdPlaceholder', 'height']);
+
 export function AppIcon({
   name,
   size = 'md',
@@ -28,6 +33,9 @@ export function AppIcon({
   className = '',
   ...rest
 }: AppIconProps) {
+  if (LEGACY_ONLY_ICONS.has(name)) {
+    return <LegacyShipperAppIcon name={name} size={size} customSize={customSize} color={color} className={className} {...rest} />;
+  }
   const dimension = customSize ?? APP_ICON_SIZES[size];
   const combinedClassName = [
     'inline-block shrink-0',
@@ -1093,6 +1101,8 @@ function renderIconPaths(name: AppIconName) {
           />
         </>
       );
+
+    default:
+      return null;
   }
 }
-

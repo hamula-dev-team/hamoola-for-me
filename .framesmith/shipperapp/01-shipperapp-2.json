@@ -1,0 +1,732 @@
+{
+  "archived": true,
+  "archivedAt": "2026-12-18T21:30:01.191Z",
+  "components": {},
+  "createdAt": "2026-12-18T21:29:25.482Z",
+  "fonts": [
+    {
+      "family": "Cairo",
+      "style": "normal",
+      "url": "https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS8p4_RA.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "Cairo",
+      "style": "normal",
+      "url": "https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS8p4_RA.woff2",
+      "weight": "500"
+    },
+    {
+      "family": "Cairo",
+      "style": "normal",
+      "url": "https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS8p4_RA.woff2",
+      "weight": "600"
+    },
+    {
+      "family": "Cairo",
+      "style": "normal",
+      "url": "https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS8p4_RA.woff2",
+      "weight": "700"
+    }
+  ],
+  "id": "UDMIIiKmty",
+  "lastModified": "2026-12-18T21:30:01.191Z",
+  "metadata": {
+    "surface": {
+      "device": "iphone-390",
+      "type": "mobile"
+    }
+  },
+  "name": "01 · ملفي الشخصي (حسابي) — ShipperApp",
+  "projectId": "7hJIhdKPx2",
+  "root": {
+    "children": [
+      {
+        "appearance": "dark",
+        "id": "_7Vjulw0Rp",
+        "time": "9:41",
+        "type": "status-bar"
+      },
+      {
+        "children": [
+          {
+            "alignItems": "center",
+            "children": [
+              {
+                "alignItems": "center",
+                "children": [
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "icon": "bell",
+                        "iconColor": "$text-primary",
+                        "iconSize": 20,
+                        "id": "Ec9WUTxRaF",
+                        "type": "icon"
+                      },
+                      {
+                        "fill": "$danger",
+                        "height": 8,
+                        "id": "Rp_TDEVMS5",
+                        "position": "absolute",
+                        "type": "ellipse",
+                        "width": 8,
+                        "x": 24,
+                        "y": 9
+                      }
+                    ],
+                    "cornerRadius": 12,
+                    "fill": "$bg-surface",
+                    "height": 44,
+                    "id": "GxukF8_kQl",
+                    "justifyContent": "center",
+                    "stroke": "$border",
+                    "strokeWidth": 1,
+                    "type": "frame",
+                    "width": 44
+                  },
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "color": "$primary",
+                        "content": "EN / عربي",
+                        "fontFamily": "Cairo",
+                        "fontSize": 12,
+                        "fontWeight": 700,
+                        "id": "boH3Mlmn1G",
+                        "type": "text"
+                      }
+                    ],
+                    "cornerRadius": 12,
+                    "fill": "$bg-surface",
+                    "height": 44,
+                    "id": "_Ahi2C_8uI",
+                    "justifyContent": "center",
+                    "padding": [
+                      0,
+                      12,
+                      0,
+                      12
+                    ],
+                    "stroke": "$border",
+                    "strokeWidth": 1,
+                    "type": "frame"
+                  }
+                ],
+                "gap": 8,
+                "id": "P12QlL_U1-",
+                "layout": "horizontal",
+                "type": "frame"
+              },
+              {
+                "color": "$text-primary",
+                "content": "ملفي الشخصي",
+                "fontFamily": "Cairo",
+                "fontSize": 22,
+                "fontWeight": 700,
+                "id": "tRUzN8AwCK",
+                "textAlign": "right",
+                "type": "text"
+              }
+            ],
+            "gap": 12,
+            "id": "2W81BxQjFs",
+            "justifyContent": "space-between",
+            "layout": "horizontal",
+            "type": "frame",
+            "width": "100%"
+          },
+          {
+            "alignItems": "center",
+            "children": [
+              {
+                "alignItems": "center",
+                "children": [
+                  {
+                    "icon": "user",
+                    "iconColor": "$primary",
+                    "iconSize": 30,
+                    "id": "afiY_rJMHf",
+                    "type": "icon"
+                  }
+                ],
+                "cornerRadius": 999,
+                "fill": "$accent-tint",
+                "height": 68,
+                "id": "0kCMfIi3LV",
+                "justifyContent": "center",
+                "stroke": "#BFDBFE",
+                "strokeWidth": 2,
+                "type": "frame",
+                "width": 68
+              },
+              {
+                "alignItems": "center",
+                "children": [
+                  {
+                    "color": "$primary",
+                    "content": "HML-CUS-00001",
+                    "fontFamily": "Cairo",
+                    "fontSize": 13,
+                    "fontWeight": 700,
+                    "id": "isICk3VVgz",
+                    "letterSpacing": 0.4,
+                    "tabularNums": true,
+                    "type": "text"
+                  },
+                  {
+                    "color": "#475569",
+                    "content": "رقم العميل",
+                    "fontFamily": "Cairo",
+                    "fontSize": 12,
+                    "fontWeight": 600,
+                    "id": "DQSYRNAIJC",
+                    "type": "text"
+                  }
+                ],
+                "cornerRadius": 999,
+                "fill": "$bg-muted",
+                "gap": 6,
+                "id": "H8U8AajsEh",
+                "layout": "horizontal",
+                "padding": [
+                  5,
+                  14,
+                  5,
+                  14
+                ],
+                "stroke": "$border",
+                "strokeWidth": 1,
+                "type": "frame"
+              },
+              {
+                "color": "$text-primary",
+                "content": "شهاب صلاح",
+                "fontFamily": "Cairo",
+                "fontSize": 20,
+                "fontWeight": 700,
+                "id": "V8ofEVBD7I",
+                "textAlign": "center",
+                "type": "text"
+              },
+              {
+                "alignItems": "center",
+                "children": [
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "color": "#B45309",
+                        "content": "قيد المراجعة",
+                        "fontFamily": "Cairo",
+                        "fontSize": 12,
+                        "fontWeight": 700,
+                        "id": "xZDpOf5sb4",
+                        "type": "text"
+                      },
+                      {
+                        "icon": "clock",
+                        "iconColor": "#B45309",
+                        "iconSize": 14,
+                        "id": "tfxAfeneuv",
+                        "type": "icon"
+                      }
+                    ],
+                    "cornerRadius": 999,
+                    "fill": "#FEF3C7",
+                    "gap": 5,
+                    "id": "so_JW5UgKf",
+                    "layout": "horizontal",
+                    "padding": [
+                      5,
+                      12,
+                      5,
+                      12
+                    ],
+                    "type": "frame"
+                  },
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "color": "$primary",
+                        "content": "شاحن فردي",
+                        "fontFamily": "Cairo",
+                        "fontSize": 12,
+                        "fontWeight": 700,
+                        "id": "9AaALnoVAp",
+                        "type": "text"
+                      },
+                      {
+                        "icon": "shield-check",
+                        "iconColor": "$primary",
+                        "iconSize": 14,
+                        "id": "P3qOlnZWgt",
+                        "type": "icon"
+                      }
+                    ],
+                    "cornerRadius": 999,
+                    "fill": "$accent-tint",
+                    "gap": 5,
+                    "id": "5tubjFulGZ",
+                    "layout": "horizontal",
+                    "padding": [
+                      5,
+                      12,
+                      5,
+                      12
+                    ],
+                    "type": "frame"
+                  }
+                ],
+                "gap": 8,
+                "id": "YlDLbRRnG7",
+                "justifyContent": "center",
+                "layout": "horizontal",
+                "type": "frame"
+              }
+            ],
+            "cornerRadius": 16,
+            "fill": "$bg-surface",
+            "gap": 10,
+            "id": "MDZwB8TEq8",
+            "layout": "vertical",
+            "padding": 18,
+            "stroke": "$border",
+            "strokeWidth": 1,
+            "type": "frame",
+            "width": "100%"
+          },
+          {
+            "children": [
+              {
+                "alignItems": "start",
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "color": "$text-primary",
+                        "content": "طلب التوثيق قيد المراجعة",
+                        "fontFamily": "Cairo",
+                        "fontSize": 14.5,
+                        "fontWeight": 700,
+                        "id": "NZhnRiWVRj",
+                        "textAlign": "right",
+                        "type": "text",
+                        "width": "100%"
+                      },
+                      {
+                        "color": "#475569",
+                        "content": "تُراجع بيانات هويتك الوطنية حالياً وسيصلك إشعار فوري فور التفعيل",
+                        "fontFamily": "Cairo",
+                        "fontSize": 12.5,
+                        "fontWeight": 500,
+                        "id": "FavQsqcpon",
+                        "lineHeight": 1.45,
+                        "textAlign": "right",
+                        "type": "text",
+                        "width": "100%"
+                      }
+                    ],
+                    "gap": 3,
+                    "id": "QcW3gCPOVo",
+                    "layout": "vertical",
+                    "type": "frame",
+                    "width": "100%"
+                  },
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "icon": "shield-check",
+                        "iconColor": "$primary",
+                        "iconSize": 20,
+                        "id": "TipayoQnPp",
+                        "type": "icon"
+                      }
+                    ],
+                    "cornerRadius": 12,
+                    "fill": "$bg-surface",
+                    "height": 40,
+                    "id": "P3arnXXvQB",
+                    "justifyContent": "center",
+                    "type": "frame",
+                    "width": 40
+                  }
+                ],
+                "gap": 10,
+                "id": "xwuZ3hWdJS",
+                "layout": "horizontal",
+                "type": "frame",
+                "width": "100%"
+              }
+            ],
+            "cornerRadius": 14,
+            "fill": "$accent-tint",
+            "gap": 10,
+            "id": "AI2i91JaOE",
+            "layout": "vertical",
+            "padding": 14,
+            "stroke": "#BFDBFE",
+            "strokeWidth": 1,
+            "type": "frame",
+            "width": "100%"
+          },
+          {
+            "children": [
+              {
+                "alignItems": "center",
+                "borderBottom": {
+                  "color": "$border",
+                  "width": 1
+                },
+                "children": [
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "icon": "chevron-left",
+                        "iconColor": "$text-secondary",
+                        "iconSize": 18,
+                        "id": "QUCkBKptsX",
+                        "type": "icon"
+                      },
+                      {
+                        "children": [
+                          {
+                            "color": "#B45309",
+                            "content": "مراجعة",
+                            "fontFamily": "Cairo",
+                            "fontSize": 11,
+                            "fontWeight": 700,
+                            "id": "u3vTykpv9E",
+                            "type": "text"
+                          }
+                        ],
+                        "cornerRadius": 999,
+                        "fill": "#FEF3C7",
+                        "id": "SZbEy0AlXu",
+                        "padding": [
+                          3,
+                          9,
+                          3,
+                          9
+                        ],
+                        "type": "frame"
+                      }
+                    ],
+                    "gap": 8,
+                    "id": "gESCh7W21a",
+                    "layout": "horizontal",
+                    "type": "frame"
+                  },
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "alignItems": "end",
+                        "children": [
+                          {
+                            "color": "$text-primary",
+                            "content": "ملفي ووثائقي",
+                            "fontFamily": "Cairo",
+                            "fontSize": 14.5,
+                            "fontWeight": 700,
+                            "id": "19L7rY15XV",
+                            "textAlign": "right",
+                            "type": "text"
+                          },
+                          {
+                            "color": "#475569",
+                            "content": "إدارة بيانات وصور الهوية الوطنية",
+                            "fontFamily": "Cairo",
+                            "fontSize": 12,
+                            "fontWeight": 500,
+                            "id": "cCIF9Ls3vZ",
+                            "textAlign": "right",
+                            "type": "text"
+                          }
+                        ],
+                        "gap": 2,
+                        "id": "3wpe9ofrsb",
+                        "layout": "vertical",
+                        "type": "frame"
+                      },
+                      {
+                        "alignItems": "center",
+                        "children": [
+                          {
+                            "icon": "id-card",
+                            "iconColor": "$primary",
+                            "iconSize": 19,
+                            "id": "ZmK9WOGqLY",
+                            "type": "icon"
+                          }
+                        ],
+                        "cornerRadius": 10,
+                        "fill": "$accent-tint",
+                        "height": 38,
+                        "id": "wi9z6Lva0S",
+                        "justifyContent": "center",
+                        "type": "frame",
+                        "width": 38
+                      }
+                    ],
+                    "gap": 10,
+                    "id": "p94NCbncZn",
+                    "layout": "horizontal",
+                    "type": "frame"
+                  }
+                ],
+                "id": "7NBrVdQqJG",
+                "justifyContent": "space-between",
+                "layout": "horizontal",
+                "minHeight": 56,
+                "padding": [
+                  12,
+                  14,
+                  12,
+                  14
+                ],
+                "type": "frame",
+                "width": "100%"
+              },
+              {
+                "alignItems": "center",
+                "borderBottom": {
+                  "color": "$border",
+                  "width": 1
+                },
+                "children": [
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "icon": "chevron-left",
+                        "iconColor": "$text-secondary",
+                        "iconSize": 18,
+                        "id": "_4ZJ5JfZhW",
+                        "type": "icon"
+                      },
+                      {
+                        "children": [
+                          {
+                            "color": "#FFFFFF",
+                            "content": "2",
+                            "fontFamily": "Cairo",
+                            "fontSize": 11,
+                            "fontWeight": 700,
+                            "id": "q55MRgr264",
+                            "tabularNums": true,
+                            "type": "text"
+                          }
+                        ],
+                        "cornerRadius": 999,
+                        "fill": "$danger",
+                        "id": "kA6xuSgUwI",
+                        "padding": [
+                          2,
+                          8,
+                          2,
+                          8
+                        ],
+                        "type": "frame"
+                      }
+                    ],
+                    "gap": 8,
+                    "id": "QqDBn0sjG1",
+                    "layout": "horizontal",
+                    "type": "frame"
+                  },
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "color": "$text-primary",
+                        "content": "مركز الإشعارات",
+                        "fontFamily": "Cairo",
+                        "fontSize": 14.5,
+                        "fontWeight": 700,
+                        "id": "BhNq9lQuGi",
+                        "textAlign": "right",
+                        "type": "text"
+                      },
+                      {
+                        "alignItems": "center",
+                        "children": [
+                          {
+                            "icon": "bell",
+                            "iconColor": "$primary",
+                            "iconSize": 19,
+                            "id": "Pedz3-CznE",
+                            "type": "icon"
+                          }
+                        ],
+                        "cornerRadius": 10,
+                        "fill": "$bg-muted",
+                        "height": 38,
+                        "id": "RsB-THYQ-i",
+                        "justifyContent": "center",
+                        "type": "frame",
+                        "width": 38
+                      }
+                    ],
+                    "gap": 10,
+                    "id": "TXpW5CNG8h",
+                    "layout": "horizontal",
+                    "type": "frame"
+                  }
+                ],
+                "id": "TOcLPD-Nyg",
+                "justifyContent": "space-between",
+                "layout": "horizontal",
+                "minHeight": 54,
+                "padding": [
+                  12,
+                  14,
+                  12,
+                  14
+                ],
+                "type": "frame",
+                "width": "100%"
+              },
+              {
+                "alignItems": "center",
+                "children": [
+                  {
+                    "icon": "chevron-left",
+                    "iconColor": "$text-secondary",
+                    "iconSize": 18,
+                    "id": "r7zeZLX78A",
+                    "type": "icon"
+                  },
+                  {
+                    "alignItems": "center",
+                    "children": [
+                      {
+                        "color": "$text-primary",
+                        "content": "الدعم الفني والمساعدة",
+                        "fontFamily": "Cairo",
+                        "fontSize": 14.5,
+                        "fontWeight": 700,
+                        "id": "sRrStzDlI3",
+                        "textAlign": "right",
+                        "type": "text"
+                      },
+                      {
+                        "alignItems": "center",
+                        "children": [
+                          {
+                            "icon": "headphones",
+                            "iconColor": "$primary",
+                            "iconSize": 19,
+                            "id": "58Qx-hHwJN",
+                            "type": "icon"
+                          }
+                        ],
+                        "cornerRadius": 10,
+                        "fill": "$bg-muted",
+                        "height": 38,
+                        "id": "Na5uZ2FYm9",
+                        "justifyContent": "center",
+                        "type": "frame",
+                        "width": 38
+                      }
+                    ],
+                    "gap": 10,
+                    "id": "ziBZqzQ4Qs",
+                    "layout": "horizontal",
+                    "type": "frame"
+                  }
+                ],
+                "id": "ThB3v_f59I",
+                "justifyContent": "space-between",
+                "layout": "horizontal",
+                "minHeight": 52,
+                "padding": [
+                  12,
+                  14,
+                  12,
+                  14
+                ],
+                "type": "frame",
+                "width": "100%"
+              }
+            ],
+            "cornerRadius": 16,
+            "fill": "$bg-surface",
+            "id": "p4Dc6rPm-x",
+            "layout": "vertical",
+            "stroke": "$border",
+            "strokeWidth": 1,
+            "type": "frame",
+            "width": "100%"
+          },
+          {
+            "color": "$danger",
+            "fill": "$bg-surface",
+            "icon": "log-out",
+            "iconPosition": "leading",
+            "id": "K5hApK_hco",
+            "label": "تسجيل الخروج",
+            "size": "lg",
+            "stroke": "$danger",
+            "type": "button",
+            "variant": "secondary",
+            "width": "100%"
+          }
+        ],
+        "fill": "$bg-primary",
+        "gap": 14,
+        "id": "9kKsQGbWG5",
+        "layout": "vertical",
+        "padding": [
+          12,
+          16,
+          16,
+          16
+        ],
+        "type": "frame",
+        "width": "100%"
+      },
+      {
+        "id": "rQkmern1Z5",
+        "items": [
+          {
+            "active": true,
+            "icon": "user",
+            "label": "حسابي"
+          },
+          {
+            "icon": "wallet",
+            "label": "المحفظة"
+          },
+          {
+            "icon": "truck",
+            "label": "شحناتي"
+          },
+          {
+            "icon": "home",
+            "label": "الرئيسية"
+          }
+        ],
+        "type": "tab-bar"
+      }
+    ],
+    "fill": "$bg-primary",
+    "gap": 0,
+    "height": 844,
+    "id": "zIZDuaGAbS",
+    "name": "Document",
+    "padding": 0,
+    "safeArea": {
+      "bottom": 34,
+      "top": 47
+    },
+    "type": "document",
+    "width": 390
+  },
+  "variables": {}
+}

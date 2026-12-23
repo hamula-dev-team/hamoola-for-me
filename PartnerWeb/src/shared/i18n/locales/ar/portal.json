@@ -1,0 +1,25 @@
+{
+  "screens": {
+    "PartnerShell": {
+      "navDashboard": "لوحة التحكم",
+      "navSecurity": "الأمان والجلسات",
+      "customerCodeLabel": "رقم العميل",
+      "statusUnverified": "غير موثق",
+      "statusUnderReview": "قيد المراجعة",
+      "statusVerified": "موثق",
+      "statusRejected": "مرفوض"
+    },
+    "DashboardScreen": {
+      "title": "مرحباً بك في بوابة شركات النقل",
+      "subtitle": "حسابك مفعّل على مسار الهوية ويمكنك إدارة جلساتك وأجهزتك وأمان الحساب من القائمة الجانبية.",
+      "securityCardTitle": "الأمان والجلسات",
+      "securityCardBody": "إدارة الأجهزة النشطة، الجهاز الرئيسي، تغيير كلمة المرور، أو طلب حذف الحساب.",
+      "securityCardBtn": "فتح إعدادات الأمان",
+      "accountSummaryTitle": "ملخص حساب الشريك",
+      "accountTypeLabel": "نوع الحساب",
+      "accountTypePartner": "شركة نقل (شريك معتمد)",
+      "phoneLabel": "رقم الجوال",
+      "verificationLabel": "حالة التوثيق"
+    }
+  }
+}

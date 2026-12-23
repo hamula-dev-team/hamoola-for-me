@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Verification.AdminApprove.AssignmentConflict" xml:space="preserve">
+    <value>هذا الطلب قيد المراجعة حالياً لدى موظف آخر.</value>
+  </data>
+  <data name="Verification.AdminApprove.AssignmentStale" xml:space="preserve">
+    <value>انتهت مهلة المراجعة أو تم سحب الطلب إلى القائمة؛ يرجى التحديث وإعادة بدء المراجعة.</value>
+  </data>
+  <data name="Verification.AdminApprove.DuplicateIdNumber" xml:space="preserve">
+    <value>رقم الهوية مسجّل مسبقاً لحساب آخر بنفس الجنسية.</value>
+  </data>
+  <data name="Verification.AdminApprove.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية اعتماد هذا النوع من طلبات التوثيق.</value>
+  </data>
+  <data name="Verification.AdminApprove.InvalidInput" xml:space="preserve">
+    <value>البيانات المعدّلة أو معرف الطلب غير صالحة للاعتماد.</value>
+  </data>
+  <data name="Verification.AdminApprove.InvalidStatus" xml:space="preserve">
+    <value>لا يمكن اعتماد الطلب إلا إذا كان في حالة قيد المراجعة.</value>
+  </data>
+  <data name="Verification.AdminApprove.Success" xml:space="preserve">
+    <value>تم اعتماد طلب التوثيق وترقية الحساب بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.AssignmentStale" xml:space="preserve">
+    <value>تغيّرت حالة التعيين لهذا الطلب؛ يرجى التحديث وإعادة المحاولة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية إغلاق طلبات التوثيق إدارياً.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.InvalidStatus" xml:space="preserve">
+    <value>لا يمكن إغلاق الطلب إدارياً إلا إذا كان في حالة بانتظار المراجعة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Close.Success" xml:space="preserve">
+    <value>تم إغلاق طلب التوثيق إدارياً بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية عرض مراجعات الفريق.</value>
+  </data>
+  <data name="Verification.AdminQueue.GetDetail.Success" xml:space="preserve">
+    <value>تم جلب تفاصيل طلب التوثيق بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.List.Success" xml:space="preserve">
+    <value>تم جلب قائمة طلبات التوثيق بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.NoticeAck.Success" xml:space="preserve">
+    <value>تم تأكيد استلام الإشعار بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.NotFound" xml:space="preserve">
+    <value>طلب التوثيق المطلوب غير موجود.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.AlreadyAssigned" xml:space="preserve">
+    <value>هذا الطلب قيد المراجعة حالياً لدى موظف آخر.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.CooldownActive" xml:space="preserve">
+    <value>هذا الطلب محجوب مؤقتاً عن قائمتك بعد فك القفل أو السحب أو انتهاء مهلة المراجعة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية بدء مراجعة طلبات التوثيق.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.InvalidStatus" xml:space="preserve">
+    <value>لا يمكن بدء مراجعة الطلب إلا إذا كان في حالة بانتظار المراجعة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.MaxActiveReached" xml:space="preserve">
+    <value>لديك الحد الأقصى من الطلبات النشطة حالياً؛ يرجى إنهاء مراجعتك الحالية أو إرجاعها للقائمة أولاً.</value>
+  </data>
+  <data name="Verification.AdminQueue.Pick.Success" xml:space="preserve">
+    <value>تم بدء مراجعة الطلب بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.AssignmentStale" xml:space="preserve">
+    <value>تغيّرت حالة التعيين لهذا الطلب؛ يرجى تحديث القائمة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية إرجاع هذا الطلب إلى القائمة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.InvalidStatus" xml:space="preserve">
+    <value>لا يمكن إرجاع الطلب إلا إذا كان قيد المراجعة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Return.Success" xml:space="preserve">
+    <value>تم حفظ المسودة وإرجاع الطلب إلى القائمة المتاحة بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.AssignmentStale" xml:space="preserve">
+    <value>انتهت مهلة المراجعة أو تم تحويل الطلب؛ يرجى التحديث وإعادة بدء المراجعة.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.InvalidData" xml:space="preserve">
+    <value>صيغة بيانات مسودة المراجعة غير صالحة.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.InvalidStatus" xml:space="preserve">
+    <value>لا يمكن حفظ مسودة المراجعة إلا لطلب قيد المراجعة.</value>
+  </data>
+  <data name="Verification.AdminQueue.SaveDraft.Success" xml:space="preserve">
+    <value>تم حفظ مسودة المراجعة والملاحظات بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.Summary.Success" xml:space="preserve">
+    <value>تم جلب ملخص طابور التوثيق بنجاح.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية تولي مراجعة طلبات الفريق.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.InvalidStatus" xml:space="preserve">
+    <value>لا يمكن تولي مراجعة الطلب إلا إذا كان قيد المراجعة.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.MaxActiveReached" xml:space="preserve">
+    <value>بلغت الحد الأقصى للطلبات النشطة حالياً؛ يرجى إنهاء طلبك الحالي أو إرجاعه أولاً.</value>
+  </data>
+  <data name="Verification.AdminQueue.Takeover.Success" xml:space="preserve">
+    <value>تم تولي مراجعة الطلب بنجاح.</value>
+  </data>
+  <data name="Verification.AdminReject.AssignmentConflict" xml:space="preserve">
+    <value>هذا الطلب قيد المراجعة حالياً لدى موظف آخر.</value>
+  </data>
+  <data name="Verification.AdminReject.AssignmentStale" xml:space="preserve">
+    <value>انتهت مهلة المراجعة أو تم سحب الطلب إلى القائمة؛ يرجى التحديث وإعادة بدء المراجعة.</value>
+  </data>
+  <data name="Verification.AdminReject.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية رفض طلبات التوثيق.</value>
+  </data>
+  <data name="Verification.AdminReject.InvalidStatus" xml:space="preserve">
+    <value>لا يمكن رفض الطلب إلا إذا كان في حالة قيد المراجعة.</value>
+  </data>
+  <data name="Verification.AdminReject.ReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب واضح لرفض طلب التوثيق.</value>
+  </data>
+  <data name="Verification.AdminReject.Success" xml:space="preserve">
+    <value>تم رفض طلب التوثيق وتسجيل السبب في سجل التدقيق بنجاح.</value>
+  </data>
+  <data name="Verification.Documents.Get.Forbidden" xml:space="preserve">
+    <value>ليس لديك صلاحية الاطلاع على هذه الوثيقة.</value>
+  </data>
+  <data name="Verification.Documents.Get.NotFound" xml:space="preserve">
+    <value>الوثيقة المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Verification.PersonalId.GetMe.Success" xml:space="preserve">
+    <value>تم جلب حالة توثيق الهوية الشخصية بنجاح.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.AccountNotActive" xml:space="preserve">
+    <value>حساب البوابة غير نشط ولا يمكن تقديم طلب توثيق حالياً.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.AlreadySubmitted" xml:space="preserve">
+    <value>لديك طلب توثيق هوية قيد المراجعة بالفعل؛ يرجى انتظار قرار المراجعة.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.AlreadyVerified" xml:space="preserve">
+    <value>تم توثيق هويتك الشخصية واعتمادها مسبقاً.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.DuplicateIdNumber" xml:space="preserve">
+    <value>رقم الهوية المدخل مسجّل ومعتمد مسبقاً لحساب آخر بنفس الجنسية.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.ExpiredDocument" xml:space="preserve">
+    <value>بطاقة الهوية منتهية الصلاحية ولا يمكن إرسالها للتوثيق.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidDates" xml:space="preserve">
+    <value>تواريخ الهوية غير متسقة؛ يجب أن يكون تاريخ الإصدار بعد الميلاد وتاريخ الانتهاء بعد الإصدار.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidDocumentPayload" xml:space="preserve">
+    <value>أحد الملفات المرفقة غير صالح أو يتجاوز الحد المسموح (15 ميجابايت) أو لا يطابق صيغ الصور/PDF المعتمدة.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidIdNumber" xml:space="preserve">
+    <value>صيغة رقم الهوية غير صالحة؛ يُسمح بالأحرف الإنجليزية والأرقام والشرطة فقط.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidInput" xml:space="preserve">
+    <value>يرجى التحقق من صحة جميع بيانات طلب توثيق الهوية المرسلة.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidNames" xml:space="preserve">
+    <value>يجب إدخال الاسم الرباعي كاملاً بحيث لا يقل كل اسم عن حرفين ولا يتجاوز 50 حرفاً.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.InvalidNationality" xml:space="preserve">
+    <value>رمز الجنسية المحدد غير صالح أو غير معتمد.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.LockedForReview" xml:space="preserve">
+    <value>طلب التوثيق قيد الفحص حالياً لدى الإدارة ولا يمكن تعديله حتى انتهاء المراجعة.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.MissingDocuments" xml:space="preserve">
+    <value>يجب إرفاق جميع وثائق الهوية المطلوبة (الأمام، الخلف، والصورة مع البطاقة).</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.Success" xml:space="preserve">
+    <value>تم إرسال طلب توثيق الهوية الشخصية للمراجعة بنجاح.</value>
+  </data>
+</root>

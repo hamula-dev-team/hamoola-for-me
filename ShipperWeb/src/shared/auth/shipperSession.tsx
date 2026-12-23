@@ -36,17 +36,29 @@ function accountIdForProfile(profile: ShipperProfileType): string {
     : COMMERCIAL_DEV_ACCOUNT_ID;
 }
 
+export interface ShipperLoadActorOverride {
+  actorUserId: string;
+  ownerAccountId: string;
+  profileType: ShipperProfileType;
+}
+
 /**
- * Shipper identity & account-type preview controller (Individual vs Commercial Shipper)
- * maintaining strict Owner-Only account scoping until central Identity login integration.
+ * Shipper load-workspace actor controller projecting authenticated Identity user & portal account
+ * when signed in, with deterministic test presets for isolated Vitest component runs.
  */
-export function ShipperSessionProvider({ children }: { children: ReactNode }) {
-  const [profileType, setProfileState] = useState<ShipperProfileType>(
+export function ShipperSessionProvider({
+  authenticatedActor,
+  children,
+}: {
+  authenticatedActor?: ShipperLoadActorOverride | null;
+  children: ReactNode;
+}) {
+  const [devProfileType, setDevProfileState] = useState<ShipperProfileType>(
     readInitialProfile,
   );
 
   const setProfileType = (next: ShipperProfileType) => {
-    setProfileState(next);
+    setDevProfileState(next);
     try {
       window.localStorage.setItem(SHIPPER_PROFILE_STORAGE_KEY, next);
     } catch {
@@ -54,13 +66,17 @@ export function ShipperSessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const effectiveProfile = authenticatedActor?.profileType ?? devProfileType;
+
   return (
     <ShipperSessionContext.Provider
       value={{
-        profileType,
-        isCommercial: profileType === 'Commercial',
-        actorUserId: DEV_ACTOR_USER_ID,
-        ownerAccountId: accountIdForProfile(profileType),
+        profileType: effectiveProfile,
+        isCommercial: effectiveProfile === 'Commercial',
+        actorUserId: authenticatedActor?.actorUserId ?? DEV_ACTOR_USER_ID,
+        ownerAccountId:
+          authenticatedActor?.ownerAccountId ??
+          accountIdForProfile(effectiveProfile),
         setProfileType,
       }}
     >

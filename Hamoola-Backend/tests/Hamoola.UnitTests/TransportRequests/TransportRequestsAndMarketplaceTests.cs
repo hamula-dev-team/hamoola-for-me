@@ -9,6 +9,7 @@ using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Domain.Publishing;
+using Hamoola.Modules.Marketplace.Infrastructure.Identity;
 using Hamoola.Modules.Marketplace.Infrastructure.Persistence;
 using Hamoola.Modules.Marketplace.Infrastructure.Persistence.Queries;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
@@ -602,31 +603,41 @@ public sealed class TransportRequestsAndMarketplaceTests
         Assert.Equal("System", systemEntry.ActorRole);
     }
 
+    private sealed class StubNetworkMembershipReader(IReadOnlyList<Guid> memberOwnerIds) : INetworkMembershipReader
+    {
+        public Task<IReadOnlyList<Guid>> GetMemberNetworkOwnerIdsAsync(Guid providerAccountId, CancellationToken ct = default)
+            => Task.FromResult(memberOwnerIds);
+
+        public Task<bool> IsNetworkMemberAsync(Guid providerAccountId, Guid networkOwnerAccountId, CancellationToken ct = default)
+            => Task.FromResult(memberOwnerIds.Contains(networkOwnerAccountId));
+    }
+
     [Fact]
     public async Task MarketplaceSearchService_EnforcesAuth_BlocksFleetDriverAndShipper_AndScopesAudienceByRole()
     {
         var geo = new StubGeoReader();
         var time = new StubTime(FixedNowUtc);
+        var failClosedNetwork = new FailClosedNetworkMembershipReader();
 
-        var unauthSvc = new MarketplaceSearchService(new StubActor(false, null, string.Empty), geo, new CapturingSearchQuery(), time);
+        var unauthSvc = new MarketplaceSearchService(new StubActor(false, null, string.Empty), geo, new CapturingSearchQuery(), failClosedNetwork, time);
         var unauthRes = await unauthSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None);
         Assert.False(unauthRes.IsSuccess);
         Assert.Equal(ErrorKind.Unauthorized, unauthRes.Error!.Kind);
 
-        var fleetSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.FleetDriver), geo, new CapturingSearchQuery(), time);
+        var fleetSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.FleetDriver), geo, new CapturingSearchQuery(), failClosedNetwork, time);
         var fleetRes = await fleetSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None);
         Assert.False(fleetRes.IsSuccess);
         Assert.Equal(ErrorKind.Forbidden, fleetRes.Error!.Kind);
         Assert.Equal("Marketplace.Search.FleetDriverForbidden", fleetRes.Error.Code);
 
-        var shipperSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.ShipperOwner), geo, new CapturingSearchQuery(), time);
+        var shipperSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.ShipperOwner), geo, new CapturingSearchQuery(), failClosedNetwork, time);
         var shipperRes = await shipperSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None);
         Assert.False(shipperRes.IsSuccess);
         Assert.Equal(ErrorKind.Forbidden, shipperRes.Error!.Kind);
 
         var driverQuery = new CapturingSearchQuery();
         var driverAccountId = Guid.CreateVersion7();
-        var driverSvc = new MarketplaceSearchService(new StubActor(true, driverAccountId, HamoolaActorRoles.IndependentDriver), geo, driverQuery, time);
+        var driverSvc = new MarketplaceSearchService(new StubActor(true, driverAccountId, HamoolaActorRoles.IndependentDriver), geo, driverQuery, failClosedNetwork, time);
         var originDistrictId = Guid.CreateVersion7();
         var destinationDistrictId = Guid.CreateVersion7();
         Assert.True((await driverSvc.SearchAsync(new MarketplaceSearchFilters(
@@ -635,28 +646,35 @@ public sealed class TransportRequestsAndMarketplaceTests
         Assert.Equal(["AllProviders", "IndependentDriversOnly"], driverQuery.LastVisibility!.AllowedAudiences);
         Assert.False(driverQuery.LastVisibility.IncludeAllDistributionPhases);
         Assert.Equal(driverAccountId, driverQuery.LastVisibility.OwnBidderAccountId);
+        Assert.NotNull(driverQuery.LastVisibility.MemberNetworkOwnerAccountIds);
+        Assert.Empty(driverQuery.LastVisibility.MemberNetworkOwnerAccountIds);
         Assert.Equal(originDistrictId, driverQuery.LastFilters!.OriginDistrictId);
         Assert.Equal(destinationDistrictId, driverQuery.LastFilters.DestinationDistrictId);
 
         var partnerQuery = new CapturingSearchQuery();
         var partnerAccountId = Guid.CreateVersion7();
-        var partnerSvc = new MarketplaceSearchService(new StubActor(true, partnerAccountId, HamoolaActorRoles.PartnerDispatcher), geo, partnerQuery, time);
+        var memberNetworkOwnerId = Guid.CreateVersion7();
+        var memberNetworkReader = new StubNetworkMembershipReader([memberNetworkOwnerId]);
+        var partnerSvc = new MarketplaceSearchService(new StubActor(true, partnerAccountId, HamoolaActorRoles.PartnerDispatcher), geo, partnerQuery, memberNetworkReader, time);
         Assert.True((await partnerSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
         Assert.Equal(["AllProviders", "TransportPartnersOnly"], partnerQuery.LastVisibility!.AllowedAudiences);
         Assert.False(partnerQuery.LastVisibility.IncludeAllDistributionPhases);
         Assert.Equal(partnerAccountId, partnerQuery.LastVisibility.OwnBidderAccountId);
+        Assert.Equal([memberNetworkOwnerId], partnerQuery.LastVisibility.MemberNetworkOwnerAccountIds);
 
         var detailsCycleId = Guid.CreateVersion7();
         var detailsService = new MarketplaceSearchService(
             new StubActor(true, partnerAccountId, HamoolaActorRoles.PartnerDispatcher),
             geo,
             partnerQuery,
+            memberNetworkReader,
             time);
         var detailsResult = await detailsService.GetPublishedLoadDetailsAsync(detailsCycleId, CancellationToken.None);
         Assert.False(detailsResult.IsSuccess);
         Assert.Equal(ErrorKind.NotFound, detailsResult.Error!.Kind);
         Assert.Equal(detailsCycleId, partnerQuery.LastDetailsCycleId);
         Assert.Equal(partnerAccountId, partnerQuery.LastVisibility!.OwnBidderAccountId);
+        Assert.Equal([memberNetworkOwnerId], partnerQuery.LastVisibility.MemberNetworkOwnerAccountIds);
 
         var unauthenticatedDetails = await unauthSvc.GetPublishedLoadDetailsAsync(detailsCycleId, CancellationToken.None);
         Assert.False(unauthenticatedDetails.IsSuccess);
@@ -667,7 +685,7 @@ public sealed class TransportRequestsAndMarketplaceTests
         Assert.Equal(ErrorKind.Forbidden, forbiddenDetails.Error!.Kind);
 
         var adminQuery = new CapturingSearchQuery();
-        var adminSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.Admin), geo, adminQuery, time);
+        var adminSvc = new MarketplaceSearchService(new StubActor(true, Guid.CreateVersion7(), HamoolaActorRoles.Admin), geo, adminQuery, failClosedNetwork, time);
         Assert.True((await adminSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
         Assert.Null(adminQuery.LastVisibility!.AllowedAudiences);
         Assert.True(adminQuery.LastVisibility.IncludeAllDistributionPhases);
@@ -885,6 +903,56 @@ public sealed class TransportRequestsAndMarketplaceTests
         Assert.Null(await pgQuery.GetPublishedLoadDetailsAsync(
             privateCycle.PublishingCycleId,
             new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
+            CancellationToken.None));
+
+        var privateOwnerId = privateCycle.NetworkOwnerAccountId!.Value;
+        var (memberItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+            new MarketplaceSearchFilters(PageSize: 100),
+            null,
+            null,
+            new MarketplaceSearchVisibilityContext(
+                ["AllProviders", "IndependentDriversOnly"],
+                false,
+                FixedNowUtc,
+                null,
+                [privateOwnerId]),
+            CancellationToken.None);
+        Assert.Contains(privateLoadId, memberItems.Select(x => x.LoadId));
+
+        var memberDetails = await pgQuery.GetPublishedLoadDetailsAsync(
+            privateCycle.PublishingCycleId,
+            new MarketplaceSearchVisibilityContext(
+                ["AllProviders", "IndependentDriversOnly"],
+                false,
+                FixedNowUtc,
+                null,
+                [privateOwnerId]),
+            CancellationToken.None);
+        Assert.NotNull(memberDetails);
+        Assert.Equal(privateLoadId, memberDetails.LoadId);
+
+        var unrelatedOwnerId = Guid.CreateVersion7();
+        var (otherNetworkItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+            new MarketplaceSearchFilters(PageSize: 100),
+            null,
+            null,
+            new MarketplaceSearchVisibilityContext(
+                ["AllProviders", "IndependentDriversOnly"],
+                false,
+                FixedNowUtc,
+                null,
+                [unrelatedOwnerId]),
+            CancellationToken.None);
+        Assert.DoesNotContain(privateLoadId, otherNetworkItems.Select(x => x.LoadId));
+
+        Assert.Null(await pgQuery.GetPublishedLoadDetailsAsync(
+            privateCycle.PublishingCycleId,
+            new MarketplaceSearchVisibilityContext(
+                ["AllProviders", "IndependentDriversOnly"],
+                false,
+                FixedNowUtc,
+                null,
+                [unrelatedOwnerId]),
             CancellationToken.None));
 
         var (otherPartnerItems, _) = await pgQuery.SearchPublishedLoadsAsync(

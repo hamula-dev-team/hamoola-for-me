@@ -1,8 +1,4 @@
 {
-  "select": {
-    "searchPlaceholder": "ابحث في الخيارات",
-    "noResults": "لا توجد نتائج مطابقة"
-  },
   "brand": {
     "name": "حمولة",
     "subtitle": "لوحة الإدارة",
@@ -13,9 +9,66 @@
     "toggleAriaLabel": "تبديل اللغة بين العربية والإنجليزية"
   },
   "theme": {
+    "switchToDarkAria": "تفعيل الوضع الليلي",
+    "switchToLightAria": "تفعيل الوضع النهاري",
     "lightLabel": "فاتح",
     "darkLabel": "داكن",
     "toggleAriaLabel": "تبديل المظهر بين الوضع الفاتح والوضع الداكن"
+  },
+  "validation": {
+    "common": {
+      "required": "هذا الحقل مطلوب."
+    }
+  },
+  "errors": {
+    "network": {
+      "offline": "لا يوجد اتصال بالإنترنت. يرجى التحقق من الشبكة والمحاولة مرة أخرى.",
+      "timeout": "انتهت مهلة الاتصال. يرجى المحاولة مرة أخرى.",
+      "apiUnavailable": "تعذّر الاتصال بالخدمة حالياً."
+    },
+    "http": {
+      "unauthorized": "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
+      "forbidden": "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
+      "notFound": "المورد المطلوب غير موجود.",
+      "conflict": "حدث تعارض في البيانات (تعديل متزامن). يرجى التحديث والمحاولة مرة أخرى.",
+      "serverError": "حدث خطأ في الخادم. يرجى المحاولة بعد قليل."
+    },
+    "unknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
+  },
+  "toast": {
+    "dismissAria": "إغلاق الإشعار"
+  },
+  "connectivity": {
+    "offlineBanner": "انقطع الاتصال بالإنترنت — ستتوقف المزامنة مؤقتاً ولن تُفقد تعديلاتك.",
+    "offlineToast": "لا يوجد اتصال بالإنترنت حالياً.",
+    "restoredToast": "تمت استعادة الاتصال بالإنترنت."
+  },
+  "session": {
+    "expiredRedirectNotice": "انتهت صلاحية جلستك؛ يرجى تسجيل الدخول للمتابعة.",
+    "reauth": {
+      "title": "انتهت صلاحية الجلسة",
+      "subtitle": "أعد إدخال كلمة المرور لمتابعة عملك دون فقدان التعديلات المفتوحة.",
+      "emailLabel": "البريد الوظيفي",
+      "passwordLabel": "كلمة المرور",
+      "passwordPlaceholder": "أدخل كلمة المرور...",
+      "passwordRequired": "يرجى إدخال كلمة المرور للمتابعة.",
+      "confirmButton": "تأكيد ومتابعة العمل",
+      "signOutButton": "تسجيل الخروج",
+      "showPasswordAria": "إظهار كلمة المرور",
+      "hidePasswordAria": "إخفاء كلمة المرور"
+    }
+  },
+  "screens": {
+    "VerificationQueueScreen": {
+      "title": "توثيق الحسابات",
+      "subtitle": "هذا القسم ضمن نطاق فريق الحسابات.",
+      "statusBadge": "فريق الحسابات",
+      "signOutButton": "تسجيل الخروج"
+    }
+  },
+  "select": {
+    "searchPlaceholder": "ابحث في الخيارات",
+    "noResults": "لا توجد نتائج مطابقة"
   },
   "roles": {
     "SuperAdmin": "المشرف الأعلى",
@@ -54,7 +107,7 @@
       "accounts": "الحسابات"
     },
     "items": {
-      "dashboard": "لوحة التحكم",
+      "dashboard": "الرئيسية",
       "geography": "إدارة الجغرافيا والمواقع",
       "geographyDirectory": "الدليل الجغرافي",
       "geographySuggestions": "مقترحات المواقع",
@@ -63,13 +116,22 @@
       "cargoSpecs": "البضائع والوثائق",
       "vehiclesHandling": "الشاحنات والمناولة",
       "policiesRoles": "سياسات السوق",
-      "systemSettings": "إعدادات النظام",
+      "systemSettings": "إعدادات التشغيل والحوكمة",
       "loadsMarketplace": "إدارة الحمولات",
       "currencies": "العملات والحدود",
       "providersAccounts": "البنوك والمحافظ",
       "topupsPayouts": "طلبات الشحن والسحب",
       "ledgerSagas": "القيود والتعويضات",
-      "verificationQueue": "توثيق الحسابات"
+      "verificationQueue": "توثيق الحسابات",
+      "securitySettings": "إعدادات الأمان والهوية",
+      "usersDirectory": "قائمة المستخدمين",
+      "identityUsers": "دليل حسابات الهوية",
+      "deletionRequests": "طلبات حذف الحسابات",
+      "identityCatalogs": "إعدادات الهوية والكتالوجات",
+      "staffDirectory": "الموظفون",
+      "departmentsRoles": "الأقسام والأدوار",
+      "permissions": "الصلاحيات",
+      "auditLogs": "سجل التدقيق"
     }
   },
   "actions": {
@@ -100,33 +162,5 @@
     "hintNavigate": "للتنقل",
     "hintSelect": "للفتح",
     "hintHelp": "للاختصارات"
-  },
-  "validation": {
-    "common": {
-      "required": "هذا الحقل مطلوب."
-    }
-  },
-  "errors": {
-    "network": {
-      "offline": "لا يوجد اتصال بالإنترنت. يرجى التحقق من الشبكة والمحاولة مرة أخرى.",
-      "timeout": "انتهت مهلة الاتصال. يرجى المحاولة مرة أخرى.",
-      "apiUnavailable": "تعذّر الاتصال بالخدمة حالياً."
-    },
-    "http": {
-      "unauthorized": "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
-      "forbidden": "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
-      "notFound": "المورد المطلوب غير موجود.",
-      "conflict": "حدث تعارض في البيانات (تعديل متزامن). يرجى التحديث والمحاولة مرة أخرى.",
-      "serverError": "حدث خطأ في الخادم. يرجى المحاولة بعد قليل."
-    },
-    "unknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
-  },
-  "screens": {
-    "VerificationQueueScreen": {
-      "title": "توثيق الحسابات",
-      "subtitle": "هذا القسم ضمن نطاق فريق الحسابات.",
-      "statusBadge": "فريق الحسابات",
-      "signOutButton": "تسجيل الخروج"
-    }
   }
 }

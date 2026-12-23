@@ -1,0 +1,641 @@
+using System.Data;
+using System.Data.Common;
+using System.Text.Json;
+using Dapper;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.Staff.Application.Abstractions;
+using Hamoola.Modules.Staff.Application.Features.Staff;
+using Hamoola.Modules.Staff.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+
+namespace Hamoola.Modules.Staff.Infrastructure.Persistence;
+
+internal sealed class RbacManagementRepository(
+    StaffDbContext dbContext,
+    IAdminStaffReadRepository readRepository) : IRbacManagementRepository
+{
+    private const string ExecutiveDepartmentCode = "EXECUTIVE";
+
+    private static readonly string[] CoreGovernancePermissions =
+        ["staff.view", "staff.manage", "rbac.view", "rbac.manage", "settings.view", "settings.manage", "audit.view"];
+
+    public Task<Result<AdminDepartmentSummaryDto>> CreateDepartmentAsync(
+        CreateDepartmentPersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            if (string.Equals(request.DepartmentCode, ExecutiveDepartmentCode, StringComparison.Ordinal))
+            {
+                return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Forbidden(StaffErrors.RbacDepartmentProtectedLocked));
+            }
+
+            var exists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM rbac.departments WHERE code = @Code OR name_ar = @NameAr OR name_en = @NameEn
+                    UNION ALL
+                    SELECT 1 FROM rbac.roles WHERE code = @RoleCode OR name_ar = @RoleNameAr OR name_en = @RoleNameEn
+                );
+                """,
+                new
+                {
+                    Code = request.DepartmentCode,
+                    request.NameAr,
+                    request.NameEn,
+                    request.RoleCode,
+                    RoleNameAr = request.DefaultRoleNameAr,
+                    RoleNameEn = request.DefaultRoleNameEn
+                },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            if (exists)
+            {
+                return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Conflict(StaffErrors.RbacDepartmentDuplicate));
+            }
+
+            var permValidation = await ValidateRolePermissionsForDepartmentAsync(
+                connection,
+                dbTx,
+                request.DepartmentCode,
+                request.PermissionCodes,
+                cancellationToken);
+            if (permValidation.IsFailure)
+            {
+                return Result.Failure<AdminDepartmentSummaryDto>(permValidation.Error);
+            }
+
+            // Defer FK until department row exists (roles.department_code -> departments.code) and department -> default role.
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO rbac.departments (code, name_ar, name_en, is_active, default_role_code)
+                VALUES (@DeptCode, @NameAr, @NameEn, TRUE, 'VERIFICATION_OFFICER');
+
+                INSERT INTO rbac.roles (code, department_code, hierarchy_level, name_ar, name_en, is_system, is_active)
+                VALUES (@RoleCode, @DeptCode, 10, @RoleNameAr, @RoleNameEn, FALSE, TRUE);
+
+                UPDATE rbac.departments
+                SET default_role_code = @RoleCode
+                WHERE code = @DeptCode;
+                """,
+                new
+                {
+                    request.RoleCode,
+                    RoleNameAr = request.DefaultRoleNameAr,
+                    RoleNameEn = request.DefaultRoleNameEn,
+                    DeptCode = request.DepartmentCode,
+                    request.NameAr,
+                    request.NameEn
+                },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            foreach (var permCode in request.PermissionCodes)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    """
+                    INSERT INTO rbac.role_permissions (role_code, permission_code, granted_by_staff_id)
+                    VALUES (@RoleCode, @PermissionCode, @ActorStaffId);
+                    """,
+                    new { request.RoleCode, PermissionCode = permCode, request.ActorStaffId },
+                    transaction: dbTx,
+                    cancellationToken: cancellationToken));
+            }
+
+            await InsertRbacAuditAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "DEPARTMENT_CREATED",
+                "departments",
+                JsonSerializer.Serialize(new { department_code = request.DepartmentCode, role_code = request.RoleCode, permission_codes = request.PermissionCodes }),
+                cancellationToken);
+
+            var allDepts = await readRepository.GetDepartmentsAsync(cancellationToken, request.ActorStaffId);
+            var created = allDepts.FirstOrDefault(d => string.Equals(d.Code, request.DepartmentCode, StringComparison.Ordinal));
+            return created is null
+                ? Result.Failure<AdminDepartmentSummaryDto>(DomainError.NotFound(StaffErrors.RbacDepartmentNotFound))
+                : Result.Success(created);
+        }, cancellationToken);
+    }
+
+    public Task<Result<AdminDepartmentSummaryDto>> UpdateDepartmentAsync(
+        UpdateDepartmentPersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            var current = await connection.QuerySingleOrDefaultAsync<DepartmentTargetRow>(new CommandDefinition(
+                """
+                SELECT code AS Code, default_role_code AS DefaultRoleCode
+                FROM rbac.departments
+                WHERE code = @Code
+                FOR UPDATE;
+                """,
+                new { Code = request.DepartmentCode },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            if (current is null)
+            {
+                return Result.Failure<AdminDepartmentSummaryDto>(DomainError.NotFound(StaffErrors.RbacDepartmentNotFound));
+            }
+
+            if (string.Equals(current.Code, ExecutiveDepartmentCode, StringComparison.Ordinal))
+            {
+                if (!request.IsActive)
+                {
+                    return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Forbidden(StaffErrors.RbacDepartmentProtectedLocked));
+                }
+
+                try
+                {
+                    await connection.ExecuteAsync(new CommandDefinition(
+                        """
+                        UPDATE rbac.departments
+                        SET name_ar = @NameAr,
+                            name_en = @NameEn,
+                            is_active = TRUE
+                        WHERE code = @Code;
+                        """,
+                        new { Code = request.DepartmentCode, request.NameAr, request.NameEn },
+                        transaction: dbTx,
+                        cancellationToken: cancellationToken));
+                }
+                catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+                {
+                    return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Conflict(StaffErrors.RbacDepartmentDuplicate));
+                }
+
+                await InsertRbacAuditAsync(
+                    connection,
+                    dbTx,
+                    request.ActorStaffId,
+                    "DEPARTMENT_UPDATED",
+                    "departments",
+                    JsonSerializer.Serialize(new { department_code = request.DepartmentCode, is_active = true }),
+                    cancellationToken);
+
+                var execDepts = await readRepository.GetDepartmentsAsync(cancellationToken, request.ActorStaffId);
+                var execUpdated = execDepts.FirstOrDefault(d => string.Equals(d.Code, request.DepartmentCode, StringComparison.Ordinal));
+                return execUpdated is null
+                    ? Result.Failure<AdminDepartmentSummaryDto>(DomainError.NotFound(StaffErrors.RbacDepartmentNotFound))
+                    : Result.Success(execUpdated);
+            }
+
+            var permValidation = await ValidateRolePermissionsForDepartmentAsync(
+                connection,
+                dbTx,
+                current.Code,
+                request.PermissionCodes,
+                cancellationToken);
+            if (permValidation.IsFailure)
+            {
+                return Result.Failure<AdminDepartmentSummaryDto>(permValidation.Error);
+            }
+
+            try
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    """
+                    UPDATE rbac.departments
+                    SET name_ar = @NameAr,
+                        name_en = @NameEn,
+                        is_active = @IsActive
+                    WHERE code = @Code;
+
+                    UPDATE rbac.roles
+                    SET name_ar = @RoleNameAr,
+                        name_en = @RoleNameEn
+                    WHERE code = @DefaultRoleCode;
+                    """,
+                    new
+                    {
+                        Code = request.DepartmentCode,
+                        request.NameAr,
+                        request.NameEn,
+                        request.IsActive,
+                        RoleNameAr = request.DefaultRoleNameAr,
+                        RoleNameEn = request.DefaultRoleNameEn,
+                        current.DefaultRoleCode
+                    },
+                    transaction: dbTx,
+                    cancellationToken: cancellationToken));
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Conflict(StaffErrors.RbacDepartmentDuplicate));
+            }
+
+            await SyncRolePermissionsAsync(
+                connection,
+                dbTx,
+                current.DefaultRoleCode,
+                request.PermissionCodes,
+                request.ActorStaffId,
+                cancellationToken);
+
+            await InsertRbacAuditAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "DEPARTMENT_UPDATED",
+                "departments",
+                JsonSerializer.Serialize(new { department_code = request.DepartmentCode, permission_codes = request.PermissionCodes, is_active = request.IsActive }),
+                cancellationToken);
+
+            var allDepts = await readRepository.GetDepartmentsAsync(cancellationToken, request.ActorStaffId);
+            var updated = allDepts.FirstOrDefault(d => string.Equals(d.Code, request.DepartmentCode, StringComparison.Ordinal));
+            return updated is null
+                ? Result.Failure<AdminDepartmentSummaryDto>(DomainError.NotFound(StaffErrors.RbacDepartmentNotFound))
+                : Result.Success(updated);
+        }, cancellationToken);
+    }
+
+    public Task<Result<AdminRoleCatalogDto>> CreateRoleAsync(
+        CreateRolePersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            if (string.Equals(request.DepartmentCode, ExecutiveDepartmentCode, StringComparison.Ordinal) ||
+                request.RoleCode is "SUPER_ADMIN" or "ADMIN")
+            {
+                return Result.Failure<AdminRoleCatalogDto>(DomainError.Forbidden(StaffErrors.RbacRoleProtectedLocked));
+            }
+
+            var deptExists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT EXISTS(SELECT 1 FROM rbac.departments WHERE code = @Code AND is_active = TRUE);",
+                new { Code = request.DepartmentCode },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            if (!deptExists)
+            {
+                return Result.Failure<AdminRoleCatalogDto>(DomainError.NotFound(StaffErrors.RbacDepartmentNotFound));
+            }
+
+            var duplicate = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT EXISTS(SELECT 1 FROM rbac.roles WHERE code = @Code OR name_ar = @NameAr OR name_en = @NameEn);",
+                new { Code = request.RoleCode, request.NameAr, request.NameEn },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            if (duplicate)
+            {
+                return Result.Failure<AdminRoleCatalogDto>(DomainError.Conflict(StaffErrors.RbacRoleDuplicate));
+            }
+
+            var permValidation = await ValidateRolePermissionsForDepartmentAsync(
+                connection,
+                dbTx,
+                request.DepartmentCode,
+                request.PermissionCodes,
+                cancellationToken);
+            if (permValidation.IsFailure)
+            {
+                return Result.Failure<AdminRoleCatalogDto>(permValidation.Error);
+            }
+
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO rbac.roles (code, department_code, hierarchy_level, name_ar, name_en, is_system, is_active)
+                VALUES (@RoleCode, @DepartmentCode, 10, @NameAr, @NameEn, FALSE, TRUE);
+                """,
+                new { request.RoleCode, request.DepartmentCode, request.NameAr, request.NameEn },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            foreach (var permCode in request.PermissionCodes)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    """
+                    INSERT INTO rbac.role_permissions (role_code, permission_code, granted_by_staff_id)
+                    VALUES (@RoleCode, @PermissionCode, @ActorStaffId);
+                    """,
+                    new { request.RoleCode, PermissionCode = permCode, request.ActorStaffId },
+                    transaction: dbTx,
+                    cancellationToken: cancellationToken));
+            }
+
+            await InsertRbacAuditAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "ROLE_CREATED",
+                "roles",
+                JsonSerializer.Serialize(new { role_code = request.RoleCode, department_code = request.DepartmentCode, permission_codes = request.PermissionCodes }),
+                cancellationToken);
+
+            var allRoles = await readRepository.GetRolesAsync(cancellationToken, request.ActorStaffId);
+            var created = allRoles.FirstOrDefault(r => string.Equals(r.Code, request.RoleCode, StringComparison.Ordinal));
+            return created is null
+                ? Result.Failure<AdminRoleCatalogDto>(DomainError.NotFound(StaffErrors.RbacRoleNotFound))
+                : Result.Success(created);
+        }, cancellationToken);
+    }
+
+    public Task<Result<AdminRoleCatalogDto>> UpdateRoleAsync(
+        UpdateRolePersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            var current = await connection.QuerySingleOrDefaultAsync<RoleTargetRow>(new CommandDefinition(
+                """
+                SELECT code AS Code,
+                       department_code AS DepartmentCode,
+                       is_system AS IsSystem
+                FROM rbac.roles
+                WHERE code = @Code
+                FOR UPDATE;
+                """,
+                new { Code = request.RoleCode },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            if (current is null)
+            {
+                return Result.Failure<AdminRoleCatalogDto>(DomainError.NotFound(StaffErrors.RbacRoleNotFound));
+            }
+
+            if (string.Equals(current.Code, "SUPER_ADMIN", StringComparison.Ordinal))
+            {
+                return Result.Failure<AdminRoleCatalogDto>(DomainError.Forbidden(StaffErrors.RbacRoleProtectedLocked));
+            }
+
+            if (current.IsSystem && !request.IsActive)
+            {
+                return Result.Failure<AdminRoleCatalogDto>(DomainError.Forbidden(StaffErrors.RbacRoleProtectedLocked));
+            }
+
+            var permValidation = await ValidateRolePermissionsForDepartmentAsync(
+                connection,
+                dbTx,
+                current.DepartmentCode,
+                request.PermissionCodes,
+                cancellationToken);
+            if (permValidation.IsFailure)
+            {
+                return Result.Failure<AdminRoleCatalogDto>(permValidation.Error);
+            }
+
+            try
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    """
+                    UPDATE rbac.roles
+                    SET name_ar = @NameAr,
+                        name_en = @NameEn,
+                        is_active = CASE WHEN is_system THEN TRUE ELSE @IsActive END
+                    WHERE code = @Code;
+                    """,
+                    new
+                    {
+                        Code = current.Code,
+                        request.NameAr,
+                        request.NameEn,
+                        request.IsActive
+                    },
+                    transaction: dbTx,
+                    cancellationToken: cancellationToken));
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return Result.Failure<AdminRoleCatalogDto>(DomainError.Conflict(StaffErrors.RbacRoleDuplicate));
+            }
+
+            await SyncRolePermissionsAsync(
+                connection,
+                dbTx,
+                current.Code,
+                request.PermissionCodes,
+                request.ActorStaffId,
+                cancellationToken);
+
+            await InsertRbacAuditAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "ROLE_UPDATED",
+                "roles",
+                JsonSerializer.Serialize(new { role_code = current.Code, department_code = current.DepartmentCode, permission_codes = request.PermissionCodes, is_active = current.IsSystem || request.IsActive }),
+                cancellationToken);
+
+            var allRoles = await readRepository.GetRolesAsync(cancellationToken, request.ActorStaffId);
+            var updated = allRoles.FirstOrDefault(r => string.Equals(r.Code, current.Code, StringComparison.Ordinal));
+            return updated is null
+                ? Result.Failure<AdminRoleCatalogDto>(DomainError.NotFound(StaffErrors.RbacRoleNotFound))
+                : Result.Success(updated);
+        }, cancellationToken);
+    }
+
+    public Task<Result<AdminPermissionCatalogDto>> UpdatePermissionAsync(
+        UpdatePermissionPersistenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return ExecuteInTransactionAsync(async (connection, dbTx) =>
+        {
+            var currentDept = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
+                "SELECT department_code FROM rbac.permissions WHERE code = @Code FOR UPDATE;",
+                new { Code = request.PermissionCode },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            if (currentDept is null)
+            {
+                return Result.Failure<AdminPermissionCatalogDto>(DomainError.NotFound(StaffErrors.RbacPermissionNotFound));
+            }
+
+            var isCurrentlyExecutive = string.Equals(currentDept, ExecutiveDepartmentCode, StringComparison.Ordinal);
+            var isTargetExecutive = string.Equals(request.DepartmentCode, ExecutiveDepartmentCode, StringComparison.Ordinal);
+            if (isCurrentlyExecutive != isTargetExecutive)
+            {
+                return Result.Failure<AdminPermissionCatalogDto>(DomainError.Forbidden(StaffErrors.RbacExecutivePermissionIsolated));
+            }
+
+            if (CoreGovernancePermissions.Contains(request.PermissionCode, StringComparer.Ordinal) &&
+                request.PermissionCode is "staff.view" or "staff.manage" or "rbac.view" or "rbac.manage" &&
+                !request.IsActive)
+            {
+                return Result.Failure<AdminPermissionCatalogDto>(DomainError.Forbidden(StaffErrors.RbacPermissionCoreProtected));
+            }
+
+            var deptExists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT EXISTS(SELECT 1 FROM rbac.departments WHERE code = @DeptCode);",
+                new { DeptCode = request.DepartmentCode },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            if (!deptExists)
+            {
+                return Result.Failure<AdminPermissionCatalogDto>(DomainError.Validation(StaffErrors.RbacPermissionInvalidInput));
+            }
+
+            var updated = await connection.QuerySingleAsync<AdminPermissionCatalogDto>(new CommandDefinition(
+                """
+                UPDATE rbac.permissions
+                SET name_ar = @NameAr,
+                    name_en = @NameEn,
+                    department_code = @DepartmentCode,
+                    is_active = @IsActive
+                WHERE code = @Code
+                RETURNING code AS Code,
+                          department_code AS DepartmentCode,
+                          name_ar AS NameAr,
+                          name_en AS NameEn,
+                          description_ar AS DescriptionAr,
+                          description_en AS DescriptionEn,
+                          is_active AS IsActive;
+                """,
+                new
+                {
+                    Code = request.PermissionCode,
+                    request.NameAr,
+                    request.NameEn,
+                    request.DepartmentCode,
+                    request.IsActive
+                },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            await InsertRbacAuditAsync(
+                connection,
+                dbTx,
+                request.ActorStaffId,
+                "PERMISSION_UPDATED",
+                "permissions",
+                JsonSerializer.Serialize(new { permission_code = request.PermissionCode, department_code = request.DepartmentCode, is_active = request.IsActive }),
+                cancellationToken);
+
+            return Result.Success(updated);
+        }, cancellationToken);
+    }
+
+    private static async Task<Result> ValidateRolePermissionsForDepartmentAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        string targetDepartmentCode,
+        IReadOnlyList<string> permissionCodes,
+        CancellationToken cancellationToken)
+    {
+        if (permissionCodes.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        var foundPermissions = (await connection.QueryAsync<PermissionDepartmentRow>(new CommandDefinition(
+            """
+            SELECT code AS Code, department_code AS DepartmentCode
+            FROM rbac.permissions
+            WHERE code = ANY(@Codes) AND is_active = TRUE;
+            """,
+            new { Codes = permissionCodes.ToArray() },
+            transaction: dbTx,
+            cancellationToken: cancellationToken))).ToDictionary(p => p.Code, p => p.DepartmentCode, StringComparer.Ordinal);
+
+        if (foundPermissions.Count != permissionCodes.Count)
+        {
+            return Result.Failure(DomainError.Validation(StaffErrors.StaffUpdateAccessInvalidOrInactivePermission));
+        }
+
+        if (!string.Equals(targetDepartmentCode, ExecutiveDepartmentCode, StringComparison.Ordinal))
+        {
+            foreach (var perm in foundPermissions)
+            {
+                if (string.Equals(perm.Value, ExecutiveDepartmentCode, StringComparison.Ordinal))
+                {
+                    return Result.Failure(DomainError.Forbidden(StaffErrors.RbacExecutivePermissionIsolated));
+                }
+            }
+        }
+        else
+        {
+            foreach (var perm in foundPermissions)
+            {
+                if (!string.Equals(perm.Value, ExecutiveDepartmentCode, StringComparison.Ordinal) ||
+                    perm.Key is "rbac.view" or "rbac.manage")
+                {
+                    return Result.Failure(DomainError.Forbidden(StaffErrors.RbacExecutivePermissionIsolated));
+                }
+            }
+        }
+
+        return Result.Success();
+    }
+
+    private static async Task SyncRolePermissionsAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        string roleCode,
+        IReadOnlyList<string> desiredPermissions,
+        Guid actorStaffId,
+        CancellationToken cancellationToken)
+    {
+        var currentPerms = (await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT permission_code FROM rbac.role_permissions WHERE role_code = @RoleCode FOR UPDATE;",
+            new { RoleCode = roleCode },
+            transaction: dbTx,
+            cancellationToken: cancellationToken))).ToHashSet(StringComparer.Ordinal);
+
+        var toRemove = currentPerms.Where(p => !desiredPermissions.Contains(p, StringComparer.Ordinal)).ToArray();
+        var toAdd = desiredPermissions.Where(p => !currentPerms.Contains(p)).ToArray();
+
+        if (toRemove.Length > 0)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM rbac.role_permissions WHERE role_code = @RoleCode AND permission_code = ANY(@Codes);",
+                new { RoleCode = roleCode, Codes = toRemove },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+        }
+
+        foreach (var permCode in toAdd)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO rbac.role_permissions (role_code, permission_code, granted_by_staff_id)
+                VALUES (@RoleCode, @PermissionCode, @ActorStaffId);
+                """,
+                new { RoleCode = roleCode, PermissionCode = permCode, ActorStaffId = actorStaffId },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+        }
+    }
+
+    private static Task InsertRbacAuditAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        Guid actorStaffId,
+        string actionCode,
+        string targetTable,
+        string metadataJson,
+        CancellationToken cancellationToken) =>
+        StaffAuditLogSql.InsertAsync(
+            connection,
+            dbTx,
+            new StaffSqlAuditEntry(
+                actorStaffId,
+                "rbac.manage",
+                actionCode,
+                "rbac",
+                targetTable,
+                null,
+                null,
+                metadataJson),
+            cancellationToken);
+
+    private Task<Result<T>> ExecuteInTransactionAsync<T>(
+        Func<DbConnection, DbTransaction, Task<Result<T>>> action,
+        CancellationToken cancellationToken) =>
+        StaffDbTransactionHelper.ExecuteResultAsync(dbContext, action, cancellationToken);
+
+    private sealed record DepartmentTargetRow(string Code, string DefaultRoleCode);
+
+    private sealed record RoleTargetRow(string Code, string DepartmentCode, bool IsSystem);
+
+    private sealed record PermissionDepartmentRow(string Code, string DepartmentCode);
+}

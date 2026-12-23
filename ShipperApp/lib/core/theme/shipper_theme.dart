@@ -25,6 +25,13 @@ abstract final class ShipperColors {
   static const Color whatsappBadgeBg = Color(0xFFDCFCE7);
   static const Color whatsappGreen = Color(0xFF16A34A);
   static const Color success = Color(0xFF15803D);
+  static const Color softBlueIconBg = Color(0xFFDBEAFE);
+  static const Color successPillBg = Color(0xFFE6F9EF);
+  static const Color successPillBorder = Color(0xFFBBF7D0);
+  static const Color dangerSurfaceBg = Color(0xFFFFF5F5);
+  static const Color dangerSurfaceBorder = Color(0xFFFEE2E2);
+  static const Color borderStrong = Color(0xFF94A3B8);
+  static const Color accentOrange = Color(0xFFEA580C);
 }
 
 /// Design system corner radius tokens for ShipperApp.

@@ -1,14 +1,50 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:shipper_app/core/config/app_api_config.dart';
+import 'package:shipper_app/core/database/app_database.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
+import 'package:shipper_app/core/network/auth_http_client.dart';
+import 'package:shipper_app/core/network/connectivity_service.dart';
 import 'package:shipper_app/core/router/app_router.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/features/verification/data/identity_photo_capture_service.dart';
+import 'package:shipper_app/features/verification/data/verification_repository.dart';
 import 'package:shipper_app/l10n/generated/app_localizations.dart';
+import 'package:shipper_app/shared/widgets/connectivity_banner.dart';
+import 'package:shipper_app/shared/widgets/session_expired_reauth_sheet.dart';
 
-void main() {
-  runApp(const ShipperApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final appDatabase = AppDatabase();
+  final localeController = LocaleController();
+  final authRepository = HttpAuthRepository();
+  final sessionController = ShipperSessionController(
+    database: appDatabase,
+    languageCodeProvider: () => localeController.locale.languageCode,
+    enforceAuthRedirect: true,
+  );
+  final connectivityService = ConnectivityService();
+
+  await Future.wait<void>([
+    sessionController.restoreSession(),
+    connectivityService.start(),
+  ]);
+
+  runApp(
+    ShipperApp(
+      localeController: localeController,
+      sessionController: sessionController,
+      authRepository: authRepository,
+      database: appDatabase,
+      connectivityService: connectivityService,
+      ownsControllers: true,
+    ),
+  );
 }
 
 /// Root widget for Hamoula ShipperApp.
@@ -17,37 +53,192 @@ class ShipperApp extends StatefulWidget {
     super.key,
     this.initialLocale = const Locale('ar'),
     this.initialLocation = '/login',
+    this.localeController,
+    this.sessionController,
+    this.authRepository,
+    this.database,
+    this.connectivityService,
+    this.verificationRepository,
+    this.photoCaptureService,
+    this.ownsControllers = false,
   });
 
   final Locale initialLocale;
   final String initialLocation;
+  final LocaleController? localeController;
+  final ShipperSessionController? sessionController;
+  final AuthRepository? authRepository;
+  final AppDatabase? database;
+  final ConnectivityService? connectivityService;
+  final VerificationRepository? verificationRepository;
+  final IdentityPhotoCaptureService? photoCaptureService;
+  final bool ownsControllers;
 
   @override
   State<ShipperApp> createState() => _ShipperAppState();
 }
 
-class _ShipperAppState extends State<ShipperApp> {
+class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _rootNavigatorKey =
+      GlobalKey<NavigatorState>();
+
   late final LocaleController _localeController;
   late final ShipperSessionController _sessionController;
+  late final AuthRepository _authRepository;
+  late final ConnectivityService _connectivityService;
+  late final AuthHttpClient _authHttpClient;
   late final GoRouter _router;
+
+  late final bool _ownsLocale;
+  late final bool _ownsSession;
+  late final bool _ownsConnectivity;
+  late final bool _ownsAuthRepository;
+  bool _wasOffline = false;
+  bool _isReauthSheetOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _localeController = LocaleController(initialLocale: widget.initialLocale);
-    _sessionController = ShipperSessionController();
+    WidgetsBinding.instance.addObserver(this);
+
+    _ownsLocale = widget.localeController == null;
+    _ownsSession = widget.sessionController == null;
+    _ownsConnectivity = widget.connectivityService == null;
+
+    _localeController = widget.localeController ??
+        LocaleController(initialLocale: widget.initialLocale);
+    _ownsAuthRepository = widget.authRepository == null;
+    _authRepository = widget.authRepository ?? HttpAuthRepository();
+    _sessionController = widget.sessionController ??
+        ShipperSessionController(
+          database: widget.database,
+          languageCodeProvider: () => _localeController.locale.languageCode,
+        );
+    _connectivityService =
+        widget.connectivityService ?? ConnectivityService();
+
+    _authHttpClient = AuthHttpClient(
+      tokenDelegate: _sessionController,
+      languageCodeProvider: () => _localeController.locale.languageCode,
+    );
+
+    if (widget.sessionController == null || widget.ownsControllers) {
+      _sessionController.setProfileSynchronizer(_fetchCurrentUserProfile);
+    }
+    _wasOffline = _connectivityService.isOffline;
+    _connectivityService.addListener(_onConnectivityChanged);
+    if (_sessionController.authStatus == SessionAuthStatus.authenticated &&
+        _sessionController.currentTokens != null &&
+        !_connectivityService.isOffline) {
+      unawaited(_sessionController.syncCurrentUserProfile());
+    }
+
+    final verificationRepository =
+        widget.verificationRepository ??
+        HttpVerificationRepository(httpClient: _authHttpClient);
+    final photoCaptureService =
+        widget.photoCaptureService ?? DeviceIdentityPhotoCaptureService();
+
     _router = createAppRouter(
       _localeController,
       _sessionController,
+      _authRepository,
+      verificationRepository: verificationRepository,
+      photoCaptureService: photoCaptureService,
+      loadRemoteVerificationOnInit: widget.verificationRepository != null,
       initialLocation: widget.initialLocation,
+      navigatorKey: _rootNavigatorKey,
     );
+
+    _sessionController.addListener(_onSessionStateChanged);
+  }
+
+  Future<IdentityUserSnapshot?> _fetchCurrentUserProfile() async {
+    final response = await _authHttpClient.get(AppApiConfig.meUri());
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return null;
+    }
+    return IdentityUserSnapshot.tryParseResponseBody(response.body);
+  }
+
+  void _onConnectivityChanged() {
+    final isOffline = _connectivityService.isOffline;
+    final recoveredOnline = _wasOffline && !isOffline;
+    _wasOffline = isOffline;
+    if (recoveredOnline &&
+        _sessionController.authStatus == SessionAuthStatus.authenticated &&
+        _sessionController.currentTokens != null) {
+      unawaited(_sessionController.syncCurrentUserProfile());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_connectivityService.refreshNow());
+      if (!_connectivityService.isOffline) {
+        unawaited(_refreshAndSyncOnResume());
+      }
+    }
+  }
+
+  Future<void> _refreshAndSyncOnResume() async {
+    await _sessionController.refreshIfExpiringOnResume();
+    await _sessionController.syncCurrentUserProfile();
+  }
+
+  void _onSessionStateChanged() {
+    if (!mounted) return;
+    if (_sessionController.authStatus == SessionAuthStatus.reauthRequired &&
+        !_isReauthSheetOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openReauthSheet());
+    }
+  }
+
+  Future<void> _openReauthSheet() async {
+    if (!mounted ||
+        _isReauthSheetOpen ||
+        _sessionController.authStatus != SessionAuthStatus.reauthRequired) {
+      return;
+    }
+
+    final navContext = _rootNavigatorKey.currentContext;
+    if (navContext == null || !navContext.mounted) return;
+
+    _isReauthSheetOpen = true;
+    try {
+      await showSessionExpiredReauthSheet(
+        context: navContext,
+        sessionController: _sessionController,
+        onSignedOutNavigate: () => _router.go('/login'),
+      );
+    } finally {
+      _isReauthSheetOpen = false;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _connectivityService.removeListener(_onConnectivityChanged);
+    _sessionController.removeListener(_onSessionStateChanged);
+    _authHttpClient.close();
+    if (_ownsAuthRepository || widget.ownsControllers) {
+      _authRepository.close();
+    }
     _router.dispose();
-    _sessionController.dispose();
-    _localeController.dispose();
+    if (_ownsSession || widget.ownsControllers) {
+      _sessionController.dispose();
+    }
+    if (_ownsConnectivity || widget.ownsControllers) {
+      _connectivityService.dispose();
+    }
+    if (widget.ownsControllers && widget.database != null) {
+      unawaited(widget.database!.close());
+    }
+    if (_ownsLocale || widget.ownsControllers) {
+      _localeController.dispose();
+    }
     super.dispose();
   }
 
@@ -69,6 +260,12 @@ class _ShipperAppState extends State<ShipperApp> {
             textTheme: ShipperTheme.light().textTheme.apply(
                   fontFamily: ShipperTheme.fontFamily,
                 ),
+          ),
+          builder: (context, child) => Column(
+            children: [
+              ConnectivityBanner(connectivityService: _connectivityService),
+              Expanded(child: child ?? const SizedBox.shrink()),
+            ],
           ),
           routerConfig: _router,
         );

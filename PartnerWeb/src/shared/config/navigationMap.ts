@@ -34,6 +34,24 @@ export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
     ],
   },
   {
+    id: 'account',
+    labelKey: 'nav.groups.account',
+    items: [
+      {
+        id: 'dashboard',
+        labelKey: 'nav.items.dashboard',
+        path: '/dashboard',
+        icon: 'layout-dashboard',
+      },
+      {
+        id: 'account-security',
+        labelKey: 'nav.items.accountSecurity',
+        path: '/account/security',
+        icon: 'shield-check',
+      },
+    ],
+  },
+  {
     id: 'operations',
     labelKey: 'nav.groups.operations',
     items: [

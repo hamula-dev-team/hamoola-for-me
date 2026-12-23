@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,8 +8,13 @@ import 'package:shipper_app/core/icons/app_icon.dart';
 import 'package:shipper_app/core/icons/app_icon_name.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
+import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/core/validation/form_validators.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/features/auth/domain/country_code_option.dart';
+import 'package:shipper_app/features/auth/domain/otp_verification_args.dart';
 import 'package:shipper_app/features/auth/presentation/controllers/login_controller.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/country_code_sheet.dart';
@@ -19,9 +26,17 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.localeController,
+    required this.sessionController,
+    required this.authRepository,
+    this.sessionExpiredNotice = false,
+    this.returnTo,
   });
 
   final LocaleController localeController;
+  final ShipperSessionController sessionController;
+  final AuthRepository authRepository;
+  final bool sessionExpiredNotice;
+  final String? returnTo;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -34,12 +49,33 @@ class _LoginScreenState extends State<LoginScreen> {
 
   late final LoginController _controller;
   late final TapGestureRecognizer _registerLinkRecognizer;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     _controller = LoginController();
     _registerLinkRecognizer = TapGestureRecognizer()..onTap = _navigateToRegister;
+    unawaited(_hydrateRememberedPhone());
+    unawaited(
+      widget.authRepository.syncCountries(
+        languageCode: widget.localeController.locale.languageCode,
+      ),
+    );
+  }
+
+  Future<void> _hydrateRememberedPhone() async {
+    final remembered = await widget.sessionController.loadRememberedPhone();
+    if (!mounted || remembered == null) return;
+    if (_controller.phoneController.text.trim().isNotEmpty) return;
+
+    _controller.selectCountry(
+      CountryCodeOption.fromDialCode(remembered.countryCode),
+    );
+    _controller.phoneController.text = remembered.phoneNumber ?? '';
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -86,7 +122,8 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isValid = _controller.submit();
@@ -96,22 +133,87 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    if (isValid && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: ShipperColors.success,
-            content: Text(context.l10n.screenLoginValidationReadyMessage),
-          ),
-        );
+    if (!isValid || !mounted) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      final rawDigits =
+          _controller.phoneController.text.replaceAll(RegExp(r'\s+'), '');
+      final result = await widget.authRepository.loginWithPassword(
+        countryCode: _controller.selectedCountry.dialCode,
+        phoneNumber: rawDigits,
+        password: _controller.passwordController.text,
+        languageCode: widget.localeController.locale.languageCode,
+        deviceId: widget.sessionController.deviceId,
+      );
+      if (!mounted) return;
+
+      switch (result) {
+        case final Failure failure:
+          if (failure.code == 'Identity.Auth.Login.DeviceOtpRequired') {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(resolveAuthFailureMessage(context.l10n, failure)),
+                ),
+              );
+            await context.push(
+              '/otp',
+              extra: OtpVerificationArgs(
+                purpose: OtpPurpose.deviceVerification,
+                formattedPhone: '${_controller.selectedCountry.dialCode} $rawDigits',
+                requestId: '${DateTime.now().microsecondsSinceEpoch}',
+                countryCode: _controller.selectedCountry.dialCode,
+                rawPhoneNumber: rawDigits,
+              ),
+            );
+            return;
+          }
+          const blockReasonMap = <String, String>{
+            'Identity.Auth.Login.AccountLocked': 'locked',
+            'Identity.Auth.Login.AccountBanned': 'banned',
+            'Identity.Auth.Login.AccountSuspended': 'suspended',
+            'Identity.Auth.Login.AccountRevoked': 'revoked',
+            'Identity.Auth.Login.AccountDeleted': 'deleted',
+          };
+          final blockReason = blockReasonMap[failure.code];
+          if (blockReason != null) {
+            context.go('/security-block?reason=$blockReason');
+            return;
+          }
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                backgroundColor: ShipperColors.error,
+                content: Text(resolveAuthFailureMessage(context.l10n, failure)),
+              ),
+            );
+          return;
+        case Ok(value: final envelope):
+          await widget.sessionController.applyAuthenticatedEnvelope(envelope);
+          if (!mounted) return;
+          final candidate = widget.returnTo?.trim();
+          final target =
+              candidate != null &&
+                  candidate.startsWith('/') &&
+                  !candidate.startsWith('//') &&
+                  candidate != '/login'
+              ? candidate
+              : '/home';
+          context.go(target);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     return Scaffold(
       backgroundColor: ShipperColors.background,
@@ -170,7 +272,45 @@ class _LoginScreenState extends State<LoginScreen> {
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 24),
+                          if (widget.sessionExpiredNotice) ...[
+                            Container(
+                              padding: const EdgeInsetsDirectional.all(12),
+                              decoration: BoxDecoration(
+                                color: ShipperColors.softBlueBadgeBg,
+                                borderRadius: BorderRadius.circular(
+                                  ShipperRadii.input,
+                                ),
+                                border: Border.all(
+                                  color: ShipperColors.blueCardBorder,
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const AppIcon(
+                                    AppIconName.lockShield,
+                                    size: AppIconSize.md,
+                                    color: ShipperColors.primary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.screenLoginSessionExpiredNotice,
+                                      style: const TextStyle(
+                                        fontFamily: ShipperTheme.fontFamily,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: ShipperColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ] else
+                            const SizedBox(height: 8),
                           PhoneCountryRow(
                             phoneFieldKey: _fieldKeys[LoginField.phone]!,
                             phoneController: _controller.phoneController,
@@ -194,27 +334,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) => _handleSubmit(),
                             textDirection: TextDirection.ltr,
-                            textAlign: isRtl ? TextAlign.right : TextAlign.left,
+                            textAlign: Directionality.of(context) == TextDirection.rtl
+                                ? TextAlign.right
+                                : TextAlign.left,
                             style: Theme.of(context).textTheme.bodyLarge,
                             decoration: InputDecoration(
                               labelText: l10n.screenLoginPasswordLabel,
                               hintText: l10n.screenLoginPasswordHint,
                               errorText: passwordError,
-                              prefixIcon: const Padding(
-                                padding: EdgeInsetsDirectional.only(
-                                  start: 14,
-                                  end: 10,
-                                ),
-                                child: AppIcon(
-                                  AppIconName.lock,
-                                  size: AppIconSize.md,
-                                  color: ShipperColors.textSecondary,
-                                ),
-                              ),
-                              prefixIconConstraints: const BoxConstraints(
-                                minWidth: 44,
-                                minHeight: 44,
-                              ),
                               suffixIcon: Semantics(
                                 button: true,
                                 label: _controller.obscurePassword
@@ -260,8 +387,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 22),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(l10n.screenLoginSubmitBtn),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(l10n.screenLoginSubmitBtn),
                           ),
                           const SizedBox(height: 16),
                           Center(

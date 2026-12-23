@@ -38,11 +38,26 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
 
         if (!visibility.IncludeAllDistributionPhases)
         {
-            query = query.Where(x =>
-                x.cycle.CurrentDistributionPhase == "OpenMarketplace"
-                || (x.cycle.DistributionScope == "NetworkThenMarketplace"
-                    && x.cycle.NetworkPhaseDeadlineUtc != null
-                    && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc));
+            var memberNetworkOwnerIds = visibility.MemberNetworkOwnerAccountIds;
+            if (memberNetworkOwnerIds is { Count: > 0 })
+            {
+                query = query.Where(x =>
+                    x.cycle.CurrentDistributionPhase == "OpenMarketplace"
+                    || (x.cycle.DistributionScope == "NetworkThenMarketplace"
+                        && x.cycle.NetworkPhaseDeadlineUtc != null
+                        && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc)
+                    || (x.cycle.CurrentDistributionPhase == "PrivateNetwork"
+                        && x.cycle.NetworkOwnerAccountId != null
+                        && memberNetworkOwnerIds.Contains(x.cycle.NetworkOwnerAccountId.Value)));
+            }
+            else
+            {
+                query = query.Where(x =>
+                    x.cycle.CurrentDistributionPhase == "OpenMarketplace"
+                    || (x.cycle.DistributionScope == "NetworkThenMarketplace"
+                        && x.cycle.NetworkPhaseDeadlineUtc != null
+                        && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc));
+            }
         }
 
         if (expandedOriginRegionIds is { Count: > 0 })
@@ -223,11 +238,26 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
 
         if (!visibility.IncludeAllDistributionPhases)
         {
-            query = query.Where(x =>
-                x.cycle.CurrentDistributionPhase == "OpenMarketplace"
-                || (x.cycle.DistributionScope == "NetworkThenMarketplace"
-                    && x.cycle.NetworkPhaseDeadlineUtc != null
-                    && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc));
+            var memberNetworkOwnerIds = visibility.MemberNetworkOwnerAccountIds;
+            if (memberNetworkOwnerIds is { Count: > 0 })
+            {
+                query = query.Where(x =>
+                    x.cycle.CurrentDistributionPhase == "OpenMarketplace"
+                    || (x.cycle.DistributionScope == "NetworkThenMarketplace"
+                        && x.cycle.NetworkPhaseDeadlineUtc != null
+                        && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc)
+                    || (x.cycle.CurrentDistributionPhase == "PrivateNetwork"
+                        && x.cycle.NetworkOwnerAccountId != null
+                        && memberNetworkOwnerIds.Contains(x.cycle.NetworkOwnerAccountId.Value)));
+            }
+            else
+            {
+                query = query.Where(x =>
+                    x.cycle.CurrentDistributionPhase == "OpenMarketplace"
+                    || (x.cycle.DistributionScope == "NetworkThenMarketplace"
+                        && x.cycle.NetworkPhaseDeadlineUtc != null
+                        && x.cycle.NetworkPhaseDeadlineUtc <= nowUtc));
+            }
         }
 
         var row = await query

@@ -1,3 +1,4 @@
+import type { PermissionCode } from '../admin/types.ts';
 import type { AdminPortalRole } from '../auth/adminSessionContext.ts';
 import type { AppIconName } from '../components/icons/iconNames.ts';
 
@@ -8,6 +9,7 @@ export interface AdminNavSubItem {
   path: string;
   labelKey: string;
   roles: AdminPortalRole[];
+  anyPermission?: PermissionCode[];
   end?: boolean;
 }
 
@@ -17,6 +19,8 @@ export interface AdminNavItem {
   labelKey: string;
   icon: AppIconName;
   roles: AdminPortalRole[];
+  anyPermission?: PermissionCode[];
+  requireSuperAdmin?: boolean;
   implemented: boolean;
   badge?: NavBadgeKind;
   children?: AdminNavSubItem[];
@@ -29,6 +33,56 @@ export interface AdminNavGroup {
 }
 
 export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
+  {
+    id: 'accounts',
+    labelKey: 'nav.groups.accounts',
+    items: [
+      {
+        id: 'dashboard',
+        path: '/dashboard',
+        labelKey: 'nav.items.dashboard',
+        icon: 'dashboard',
+        roles: ['SuperAdmin', 'Admin', 'FinanceAdmin'],
+        implemented: true,
+      },
+      {
+        id: 'verification-queue',
+        path: '/verification-queue',
+        labelKey: 'nav.items.verificationQueue',
+        icon: 'clipboardCheck',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: ['verification.view'],
+        implemented: true,
+      },
+      {
+        id: 'identity-users',
+        path: '/identity/users',
+        labelKey: 'nav.items.identityUsers',
+        icon: 'userCheck',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: ['identity.users.view'],
+        implemented: true,
+      },
+      {
+        id: 'deletion-requests',
+        path: '/identity/deletion-requests',
+        labelKey: 'nav.items.deletionRequests',
+        icon: 'shieldWarning',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: ['identity.deletion.manage'],
+        implemented: true,
+      },
+      {
+        id: 'users-directory',
+        path: '/users',
+        labelKey: 'nav.items.usersDirectory',
+        icon: 'users',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: ['profiles.manage', 'profiles.view'],
+        implemented: true,
+      },
+    ],
+  },
   {
     id: 'catalogs',
     labelKey: 'nav.groups.catalogs',
@@ -116,11 +170,72 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
     labelKey: 'nav.groups.governance',
     items: [
       {
+        id: 'staff-directory',
+        path: '/staff',
+        labelKey: 'nav.items.staffDirectory',
+        icon: 'users',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: ['staff.view'],
+        implemented: true,
+      },
+      {
+        id: 'departments-roles',
+        path: '/departments',
+        labelKey: 'nav.items.departmentsRoles',
+        icon: 'building',
+        roles: ['SuperAdmin'],
+        requireSuperAdmin: true,
+        anyPermission: ['rbac.view', 'rbac.manage'],
+        implemented: true,
+      },
+      {
+        id: 'permissions-catalog',
+        path: '/permissions',
+        labelKey: 'nav.items.permissions',
+        icon: 'key',
+        roles: ['SuperAdmin'],
+        requireSuperAdmin: true,
+        anyPermission: ['rbac.view', 'rbac.manage'],
+        implemented: true,
+      },
+      {
+        id: 'audit-logs',
+        path: '/audit-logs',
+        labelKey: 'nav.items.auditLogs',
+        icon: 'fileSearch',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: ['audit.view'],
+        implemented: true,
+      },
+      {
+        id: 'identity-catalogs',
+        path: '/identity/catalogs',
+        labelKey: 'nav.items.identityCatalogs',
+        icon: 'fileText',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: [
+          'identity.portals.manage',
+          'identity.catalogs.manage',
+          'identity.terms.manage',
+        ],
+        implemented: true,
+      },
+      {
+        id: 'security-settings',
+        path: '/system-settings',
+        labelKey: 'nav.items.securitySettings',
+        icon: 'settings',
+        roles: ['SuperAdmin', 'Admin'],
+        anyPermission: ['settings.view'],
+        implemented: true,
+      },
+      {
         id: 'policies-roles',
         path: '/governance/policies',
         labelKey: 'nav.items.policiesRoles',
         icon: 'shieldCheck',
         roles: ['SuperAdmin'],
+        requireSuperAdmin: true,
         implemented: true,
       },
       {
@@ -129,6 +244,7 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         labelKey: 'nav.items.systemSettings',
         icon: 'sliders',
         roles: ['SuperAdmin'],
+        requireSuperAdmin: true,
         implemented: true,
       },
       {
@@ -137,36 +253,45 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         labelKey: 'nav.items.geographyTools',
         icon: 'globe',
         roles: ['SuperAdmin'],
+        requireSuperAdmin: true,
         implemented: true,
         badge: 'advanced',
       },
     ],
   },
-  {
-    id: 'accounts',
-    labelKey: 'nav.groups.accounts',
-    items: [
-      {
-        id: 'verification-queue',
-        path: '/verification-queue',
-        labelKey: 'nav.items.verificationQueue',
-        icon: 'shieldWarning',
-        roles: ['SuperAdmin', 'Admin'],
-        implemented: true,
-        badge: 'teammate',
-      },
-    ],
-  },
 ];
 
-export function filterNavGroupsForRole(role: AdminPortalRole): AdminNavGroup[] {
+export function filterNavGroupsForRole(
+  role: AdminPortalRole,
+  permissionFilter?: {
+    isSuperAdmin: boolean;
+    hasPermission: (code: PermissionCode) => boolean;
+  },
+): AdminNavGroup[] {
   return ADMIN_NAVIGATION_GROUPS.map((group) => ({
     ...group,
     items: group.items
-      .filter((item) => item.roles.includes(role))
+      .filter((item) => {
+        if (!item.roles.includes(role)) return false;
+        if (!permissionFilter) return true;
+        if (item.requireSuperAdmin && !permissionFilter.isSuperAdmin) {
+          return false;
+        }
+        if (
+          item.anyPermission &&
+          !permissionFilter.isSuperAdmin &&
+          !item.anyPermission.some((p) => permissionFilter.hasPermission(p))
+        ) {
+          return false;
+        }
+        return true;
+      })
       .map((item) =>
         item.children
-          ? { ...item, children: item.children.filter((c) => c.roles.includes(role)) }
+          ? {
+              ...item,
+              children: item.children.filter((c) => c.roles.includes(role)),
+            }
           : item,
       ),
   })).filter((group) => group.items.length > 0);

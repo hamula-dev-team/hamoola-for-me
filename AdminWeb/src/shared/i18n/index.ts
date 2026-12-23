@@ -1,11 +1,13 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import arAdmin from './locales/ar/admin.json';
 import arAuth from './locales/ar/auth.json';
 import arCatalogs from './locales/ar/catalogs.json';
 import arCommon from './locales/ar/common.json';
 import arCurrencies from './locales/ar/currencies.json';
 import arGeography from './locales/ar/geography.json';
+import arIdentity from './locales/ar/identity.json';
 import arLedgerSagas from './locales/ar/ledgerSagas.json';
 import arLoadsMarketplace from './locales/ar/loadsMarketplace.json';
 import arPolicies from './locales/ar/policies.json';
@@ -13,11 +15,13 @@ import arProviders from './locales/ar/providers.json';
 import arSettings from './locales/ar/settings.json';
 import arTopupsPayouts from './locales/ar/topupsPayouts.json';
 import arVehicles from './locales/ar/vehicles.json';
+import enAdmin from './locales/en/admin.json';
 import enAuth from './locales/en/auth.json';
 import enCatalogs from './locales/en/catalogs.json';
 import enCommon from './locales/en/common.json';
 import enCurrencies from './locales/en/currencies.json';
 import enGeography from './locales/en/geography.json';
+import enIdentity from './locales/en/identity.json';
 import enLedgerSagas from './locales/en/ledgerSagas.json';
 import enLoadsMarketplace from './locales/en/loadsMarketplace.json';
 import enPolicies from './locales/en/policies.json';
@@ -27,19 +31,39 @@ import enTopupsPayouts from './locales/en/topupsPayouts.json';
 import enVehicles from './locales/en/vehicles.json';
 
 export type SupportedLocale = 'ar' | 'en';
+export const ADMIN_LANG_STORAGE_KEY = 'hamoola.adminweb.lang';
+
+function readInitialLocale(): SupportedLocale {
+  try {
+    const saved = window.localStorage.getItem(ADMIN_LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'ar') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage read errors; keep Arabic default.
+  }
+  return 'ar';
+}
 
 export function syncDocumentDirection(locale: SupportedLocale): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.lang = locale;
   document.documentElement.dir = dir;
   document.title = i18n.t('common:brand.pageTitle');
 }
 
+const initialLocale = readInitialLocale();
+
 void i18n.use(initReactI18next).init({
   resources: {
     ar: {
       common: arCommon,
       auth: arAuth,
+      admin: arAdmin,
+      identity: arIdentity,
       catalogs: arCatalogs,
       currencies: arCurrencies,
       geography: arGeography,
@@ -54,6 +78,8 @@ void i18n.use(initReactI18next).init({
     en: {
       common: enCommon,
       auth: enAuth,
+      admin: enAdmin,
+      identity: enIdentity,
       catalogs: enCatalogs,
       currencies: enCurrencies,
       geography: enGeography,
@@ -66,12 +92,14 @@ void i18n.use(initReactI18next).init({
       vehicles: enVehicles,
     },
   },
-  lng: 'ar',
+  lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'common',
   ns: [
     'common',
     'auth',
+    'admin',
+    'identity',
     'catalogs',
     'currencies',
     'geography',
@@ -88,11 +116,16 @@ void i18n.use(initReactI18next).init({
   },
 });
 
-syncDocumentDirection('ar');
+syncDocumentDirection(initialLocale);
 
 i18n.on('languageChanged', (lng) => {
   const normalized: SupportedLocale = lng.startsWith('en') ? 'en' : 'ar';
   syncDocumentDirection(normalized);
+  try {
+    window.localStorage.setItem(ADMIN_LANG_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage persistence errors cleanly.
+  }
 });
 
 export default i18n;

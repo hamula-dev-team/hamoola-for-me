@@ -1,8 +1,4 @@
 {
-  "select": {
-    "searchPlaceholder": "Search options",
-    "noResults": "No matching results"
-  },
   "brand": {
     "name": "Hamoula",
     "subtitle": "Admin Portal",
@@ -13,9 +9,66 @@
     "toggleAriaLabel": "Switch language between Arabic and English"
   },
   "theme": {
+    "switchToDarkAria": "Enable dark mode",
+    "switchToLightAria": "Enable light mode",
     "lightLabel": "Light",
     "darkLabel": "Dark",
     "toggleAriaLabel": "Toggle between Light and Dark theme"
+  },
+  "validation": {
+    "common": {
+      "required": "This field is required."
+    }
+  },
+  "errors": {
+    "network": {
+      "offline": "No internet connection. Please check your network and try again.",
+      "timeout": "The request timed out. Please try again.",
+      "apiUnavailable": "Service temporarily unavailable."
+    },
+    "http": {
+      "unauthorized": "Your session has expired. Please sign in again.",
+      "forbidden": "You do not have permission to perform this action.",
+      "notFound": "The requested resource could not be found.",
+      "conflict": "Data conflict detected (concurrent edit). Please refresh and try again.",
+      "serverError": "A server error occurred. Please try again shortly."
+    },
+    "unknown": "An unexpected error occurred. Please try again."
+  },
+  "toast": {
+    "dismissAria": "Dismiss notification"
+  },
+  "connectivity": {
+    "offlineBanner": "Internet connection lost — live sync is paused and your open edits stay safe.",
+    "offlineToast": "You are currently offline.",
+    "restoredToast": "Internet connection restored."
+  },
+  "session": {
+    "expiredRedirectNotice": "Your session has expired. Please sign in to continue.",
+    "reauth": {
+      "title": "Session Expired",
+      "subtitle": "Re-enter your password to continue without losing your open work.",
+      "emailLabel": "Work Email",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter password...",
+      "passwordRequired": "Please enter your password to continue.",
+      "confirmButton": "Verify & Continue",
+      "signOutButton": "Sign Out",
+      "showPasswordAria": "Show password",
+      "hidePasswordAria": "Hide password"
+    }
+  },
+  "screens": {
+    "VerificationQueueScreen": {
+      "title": "Account Verification",
+      "subtitle": "Managed within the Accounts team scope.",
+      "statusBadge": "Accounts Team",
+      "signOutButton": "Sign Out"
+    }
+  },
+  "select": {
+    "searchPlaceholder": "Search options",
+    "noResults": "No matching results"
   },
   "roles": {
     "SuperAdmin": "Super Admin",
@@ -63,13 +116,22 @@
       "cargoSpecs": "Cargo & Documents",
       "vehiclesHandling": "Trucks & Handling",
       "policiesRoles": "Market Policies",
-      "systemSettings": "System Settings",
+      "systemSettings": "Operations & Governance Settings",
       "loadsMarketplace": "Load Operations",
       "currencies": "Currencies & Limits",
       "providersAccounts": "Banks & Wallets",
       "topupsPayouts": "Top-Ups & Payouts",
       "ledgerSagas": "Ledger & Reversals",
-      "verificationQueue": "Verification"
+      "verificationQueue": "Verification",
+      "securitySettings": "Security & Identity Settings",
+      "usersDirectory": "Users Directory",
+      "identityUsers": "Identity Accounts",
+      "deletionRequests": "Account Deletions",
+      "identityCatalogs": "Identity & Catalogs",
+      "staffDirectory": "Staff",
+      "departmentsRoles": "Departments & Roles",
+      "permissions": "Permissions",
+      "auditLogs": "Audit Logs"
     }
   },
   "actions": {
@@ -100,33 +162,5 @@
     "hintNavigate": "navigate",
     "hintSelect": "open",
     "hintHelp": "shortcuts"
-  },
-  "validation": {
-    "common": {
-      "required": "This field is required."
-    }
-  },
-  "errors": {
-    "network": {
-      "offline": "No internet connection. Please check your network and try again.",
-      "timeout": "The request timed out. Please try again.",
-      "apiUnavailable": "Service temporarily unavailable."
-    },
-    "http": {
-      "unauthorized": "Your session has expired. Please sign in again.",
-      "forbidden": "You do not have permission to perform this action.",
-      "notFound": "The requested resource could not be found.",
-      "conflict": "Data conflict detected (concurrent edit). Please refresh and try again.",
-      "serverError": "A server error occurred. Please try again shortly."
-    },
-    "unknown": "An unexpected error occurred. Please try again."
-  },
-  "screens": {
-    "VerificationQueueScreen": {
-      "title": "Account Verification",
-      "subtitle": "Managed within the Accounts team scope.",
-      "statusBadge": "Accounts Team",
-      "signOutButton": "Sign Out"
-    }
   }
 }

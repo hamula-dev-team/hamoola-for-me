@@ -132,7 +132,7 @@ public sealed class BiddingAndModerationTests
             var biddingSvc = new BiddingService(
                 mktDb,
                 actor,
-                new PermissiveProviderEligibilityGate(),
+                new PermissiveProviderEligibilityGate(new FailClosedNetworkMembershipReader()),
                 new GovernancePolicyReader(adminDb),
                 new GeographyReferenceReader(adminDb),
                 time);
