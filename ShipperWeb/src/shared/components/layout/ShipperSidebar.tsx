@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import type { ShipperProfileType } from '../../auth/shipperSessionContext.ts';
@@ -44,27 +43,6 @@ export function ShipperSidebar({
   onCloseMobile,
 }: ShipperSidebarProps) {
   const { t } = useTranslation('common');
-  const [navFilterQuery, setNavFilterQuery] = useState('');
-
-  const filteredGroups = useMemo(() => {
-    const q = navFilterQuery.trim().toLowerCase();
-    if (!q || !isExpanded) return visibleGroups;
-
-    return visibleGroups
-      .map((group) => {
-        const groupMatches = t(group.labelKey).toLowerCase().includes(q);
-        if (groupMatches) return group;
-
-        const matchingItems = group.items.filter(
-          (item) =>
-            t(item.labelKey).toLowerCase().includes(q) ||
-            item.path.toLowerCase().includes(q),
-        );
-        if (matchingItems.length === 0) return null;
-        return { ...group, items: matchingItems };
-      })
-      .filter((group): group is ShipperNavGroup => group !== null);
-  }, [isExpanded, navFilterQuery, t, visibleGroups]);
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-surface">
@@ -130,52 +108,34 @@ export function ShipperSidebar({
         )}
       </div>
 
-      {/* Live inline quick filter + Ctrl/Cmd+K QuickJump trigger */}
+      {/* Quick Jump Ctrl/Cmd+K trigger */}
       <div className="px-2.5 pt-3">
         {isExpanded ? (
-          <div className="flex min-h-[40px] w-full items-center gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 transition-colors focus-within:border-primary focus-within:bg-surface">
-            <AppIcon name="search" size="sm" className="shrink-0 text-ink-muted" />
-            <input
-              type="search"
-              data-testid="sidebar-filter-input"
-              value={navFilterQuery}
-              onChange={(e) => setNavFilterQuery(e.target.value)}
-              placeholder={t('shell.quickSearchPlaceholder')}
-              aria-label={t('shell.quickSearchPlaceholder')}
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-muted focus:outline-none"
-            />
-            {navFilterQuery ? (
-              <button
-                type="button"
-                onClick={() => setNavFilterQuery('')}
-                aria-label={t('actions.clear', { defaultValue: 'مسح' })}
-                className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink"
-              >
-                <AppIcon name="close" size="xs" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenQuickJump}
-                title={t('shell.quickSearchTitle')}
-                className="shrink-0 cursor-pointer"
-              >
-                <kbd
-                  dir="ltr"
-                  className="rounded-[6px] border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-secondary hover:border-primary hover:text-primary-text"
-                >
-                  {`${getModKeySymbol()}+K`}
-                </kbd>
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            data-testid="sidebar-quick-jump-trigger"
+            onClick={onOpenQuickJump}
+            className="shipper-btn-press flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 text-[13px] whitespace-nowrap text-ink-muted transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span className="flex items-center gap-2">
+              <AppIcon name="search" size="sm" />
+              <span>{t('shell.quickSearchPlaceholder')}</span>
+            </span>
+            <kbd
+              dir="ltr"
+              className="rounded-[6px] border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-secondary"
+            >
+              {`${getModKeySymbol()}+K`}
+            </kbd>
+          </button>
         ) : (
           <button
             type="button"
+            data-testid="sidebar-quick-jump-trigger"
             onClick={onOpenQuickJump}
             aria-label={t('shell.quickSearchTitle')}
             title={`${t('shell.quickSearchTitle')} (${getModKeySymbol()}+K)`}
-            className="shipper-btn-press mx-auto flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[12px] border border-line-subtle bg-surface-subtle text-ink-muted hover:border-primary/50 hover:text-ink"
+            className="shipper-btn-press mx-auto flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[12px] border border-line-subtle bg-surface-subtle text-ink-muted transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <AppIcon name="search" size="sm" />
           </button>
@@ -186,7 +146,7 @@ export function ShipperSidebar({
         aria-label={t('shell.navAriaLabel')}
         className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-2.5 py-3.5"
       >
-        {filteredGroups.map((group, idx) => (
+        {visibleGroups.map((group, idx) => (
           <div key={group.id}>
             {isExpanded ? (
               <p className="truncate px-2.5 text-[11px] font-bold tracking-wide text-ink-muted whitespace-nowrap">

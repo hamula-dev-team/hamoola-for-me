@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
 import type { AdminPortalRole } from '../../auth/adminSessionContext.ts';
@@ -47,43 +46,7 @@ export function AdminSidebar({
   onItemSelect,
 }: AdminSidebarProps) {
   const { t } = useTranslation('common');
-  const [navFilterQuery, setNavFilterQuery] = useState('');
   const pinLabel = isPinned ? t('shell.unpinSidebar') : t('shell.pinSidebar');
-
-  const filteredGroups = useMemo(() => {
-    const q = navFilterQuery.trim().toLowerCase();
-    if (!q || !isExpanded) return visibleGroups;
-
-    return visibleGroups
-      .map((group) => {
-        const groupTitleMatches = t(group.labelKey).toLowerCase().includes(q);
-        if (groupTitleMatches) return group;
-
-        const matchingItems = group.items
-          .map((item) => {
-            const labelMatches = t(item.labelKey).toLowerCase().includes(q);
-            const pathMatches = item.path.toLowerCase().includes(q);
-            if (labelMatches || pathMatches) return item;
-
-            if (item.children && item.children.length > 0) {
-              const matchingChildren = item.children.filter(
-                (child) =>
-                  t(child.labelKey).toLowerCase().includes(q) ||
-                  child.path.toLowerCase().includes(q),
-              );
-              if (matchingChildren.length > 0) {
-                return { ...item, children: matchingChildren };
-              }
-            }
-            return null;
-          })
-          .filter((item): item is NonNullable<typeof item> => item !== null);
-
-        if (matchingItems.length === 0) return null;
-        return { ...group, items: matchingItems };
-      })
-      .filter((group): group is AdminNavGroup => group !== null);
-  }, [isExpanded, navFilterQuery, t, visibleGroups]);
 
   return (
     <div className="flex h-full flex-col bg-surface">
@@ -137,48 +100,30 @@ export function AdminSidebar({
         )}
       </div>
 
-      {/* Quick search: live inline sidebar filter + Ctrl+K QuickJump trigger */}
+      {/* Quick search Ctrl+K trigger: compact icon button in mini mode, full modal trigger when expanded */}
       <div className="px-3 pt-3.5">
         {isExpanded ? (
-          <div className="flex min-h-[42px] w-full items-center gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 transition-colors focus-within:border-primary focus-within:bg-surface">
-            <AppIcon name="search" size="sm" className="shrink-0 text-ink-muted" />
-            <input
-              type="search"
-              data-testid="sidebar-filter-input"
-              value={navFilterQuery}
-              onChange={(e) => setNavFilterQuery(e.target.value)}
-              placeholder={t('shell.quickSearchPlaceholder')}
-              aria-label={t('shell.quickSearchPlaceholder')}
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-muted focus:outline-none"
-            />
-            {navFilterQuery ? (
-              <button
-                type="button"
-                onClick={() => setNavFilterQuery('')}
-                aria-label={t('actions.clear', { defaultValue: 'مسح' })}
-                className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink"
-              >
-                <AppIcon name="close" size="xs" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenQuickJump}
-                title={t('shell.quickSearchTitle')}
-                className="shrink-0 cursor-pointer"
-              >
-                <kbd
-                  dir="ltr"
-                  className="rounded-[6px] border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-secondary hover:border-primary hover:text-primary-text"
-                >
-                  {`${getModKeySymbol()}+K`}
-                </kbd>
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            data-testid="sidebar-quick-jump-trigger"
+            onClick={onOpenQuickJump}
+            className="admin-btn-press flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 text-[13px] whitespace-nowrap text-ink-muted transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span className="flex items-center gap-2">
+              <AppIcon name="search" size="sm" />
+              <span>{t('shell.quickSearchPlaceholder')}</span>
+            </span>
+            <kbd
+              dir="ltr"
+              className="rounded-[6px] border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-secondary"
+            >
+              {`${getModKeySymbol()}+K`}
+            </kbd>
+          </button>
         ) : (
           <button
             type="button"
+            data-testid="sidebar-quick-jump-trigger"
             onClick={onOpenQuickJump}
             aria-label={t('shell.quickSearchTitle')}
             title={`${t('shell.quickSearchTitle')} (${getModKeySymbol()}+K)`}
@@ -191,7 +136,7 @@ export function AdminSidebar({
 
       {/* Navigation groups & auto-collapsing submenus */}
       <AdminSidebarNav
-        visibleGroups={filteredGroups}
+        visibleGroups={visibleGroups}
         isExpanded={isExpanded}
         currentPathname={currentPathname}
         onItemSelect={onItemSelect}
