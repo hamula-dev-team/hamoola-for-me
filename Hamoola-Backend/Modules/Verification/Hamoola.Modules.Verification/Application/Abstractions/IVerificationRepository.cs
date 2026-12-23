@@ -25,6 +25,28 @@ public sealed record SubmitPersonalIdPersistenceOutcome(
     Guid RequestId,
     IReadOnlyList<string> ReplacedOldStorageKeys);
 
+public sealed record CompanyUpsertFields(
+    string CompanyRole,
+    string EnterpriseName,
+    string CommercialRegistrationNumber,
+    DateOnly CrExpiryDate,
+    string? TransportLicenseNumber,
+    DateOnly? TransportLicenseExpiryDate);
+
+public sealed record DriverUpsertFields(
+    string DriverType,
+    string LicenseNumber,
+    string LicenseCategory,
+    DateOnly LicenseExpiryDate);
+
+public sealed record SubmitBundlePersistenceOutcome(
+    bool Succeeded,
+    string? ErrorCode,
+    Guid PrimaryRequestId,
+    Guid? SecondaryRequestId,
+    Guid? SubmissionGroupId,
+    IReadOnlyList<string> ReplacedOldStorageKeys);
+
 public interface IVerificationApplicantRepository
 {
     Task<MyPersonalIdVerificationDto> GetMyPersonalIdVerificationAsync(
@@ -45,6 +67,54 @@ public interface IVerificationApplicantRepository
         Guid portalAccountId,
         PersonalIdUpsertFields fields,
         IReadOnlyList<PreparedVerificationDocument> uploadedDocuments,
+        DateTimeOffset submittedAtUtc,
+        CancellationToken cancellationToken);
+
+    Task<MyCompanyVerificationDto> GetMyCompanyVerificationAsync(
+        Guid userId,
+        Guid portalAccountId,
+        bool isPersonalIdVerified,
+        CancellationToken cancellationToken);
+
+    Task<SubmitBundlePersistenceOutcome> SaveAndSubmitCompanyAsync(
+        Guid userId,
+        Guid portalAccountId,
+        CompanyUpsertFields fields,
+        IReadOnlyList<PreparedVerificationDocument> uploadedDocuments,
+        DateTimeOffset submittedAtUtc,
+        CancellationToken cancellationToken);
+
+    Task<MyDriverVerificationDto> GetMyDriverVerificationAsync(
+        Guid userId,
+        Guid portalAccountId,
+        bool isAlreadyVerified,
+        CancellationToken cancellationToken);
+
+    Task<SubmitBundlePersistenceOutcome> SaveAndSubmitDriverAsync(
+        Guid userId,
+        Guid portalAccountId,
+        bool isAlreadyVerified,
+        PersonalIdUpsertFields? idFields,
+        DriverUpsertFields driverFields,
+        IReadOnlyList<PreparedVerificationDocument> idDocuments,
+        IReadOnlyList<PreparedVerificationDocument> driverDocuments,
+        DateTimeOffset submittedAtUtc,
+        CancellationToken cancellationToken);
+
+    Task<MyPartnerVerificationDto> GetMyPartnerVerificationAsync(
+        Guid userId,
+        Guid portalAccountId,
+        bool isAlreadyVerified,
+        CancellationToken cancellationToken);
+
+    Task<SubmitBundlePersistenceOutcome> SaveAndSubmitPartnerAsync(
+        Guid userId,
+        Guid portalAccountId,
+        bool isAlreadyVerified,
+        PersonalIdUpsertFields? idFields,
+        CompanyUpsertFields companyFields,
+        IReadOnlyList<PreparedVerificationDocument> idDocuments,
+        IReadOnlyList<PreparedVerificationDocument> companyDocuments,
         DateTimeOffset submittedAtUtc,
         CancellationToken cancellationToken);
 

@@ -40,6 +40,65 @@ public sealed record PersonalIdEditEligibility(
     string? Status,
     bool IsLockedForReview);
 
+public sealed record CompanyDraftDto(
+    string? CompanyRole,
+    string? EnterpriseName,
+    string? CommercialRegistrationNumber,
+    DateOnly? CrExpiryDate,
+    string? TransportLicenseNumber,
+    DateOnly? TransportLicenseExpiryDate);
+
+public sealed record MyCompanyVerificationDto(
+    Guid? RequestId,
+    string Status,
+    short AttemptNumber,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    string? RejectionReason,
+    bool IsLockedForReview,
+    bool CanEdit,
+    bool IsPersonalIdVerified,
+    CompanyDraftDto? Draft,
+    IReadOnlyList<VerificationDocumentDto> Documents);
+
+public sealed record DriverDraftDto(
+    string? DriverType,
+    string? LicenseNumber,
+    string? LicenseCategory,
+    DateOnly? LicenseExpiryDate);
+
+public sealed record MyDriverVerificationDto(
+    Guid? RequestId,
+    Guid? PersonalIdRequestId,
+    Guid? SubmissionGroupId,
+    string Status,
+    short AttemptNumber,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    string? RejectionReason,
+    bool IsLockedForReview,
+    bool CanEdit,
+    bool IsAlreadyVerified,
+    PersonalIdDraftDto? PersonalIdDraft,
+    DriverDraftDto? DriverDraft,
+    IReadOnlyList<VerificationDocumentDto> Documents);
+
+public sealed record MyPartnerVerificationDto(
+    Guid? RequestId,
+    Guid? PersonalIdRequestId,
+    Guid? SubmissionGroupId,
+    string Status,
+    short AttemptNumber,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    string? RejectionReason,
+    bool IsLockedForReview,
+    bool CanEdit,
+    bool IsAlreadyVerified,
+    PersonalIdDraftDto? PersonalIdDraft,
+    CompanyDraftDto? CompanyDraft,
+    IReadOnlyList<VerificationDocumentDto> Documents);
+
 public sealed record StoredDocumentAccessDto(
     Guid RequestId,
     Guid OwnerUserId,

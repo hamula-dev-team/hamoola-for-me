@@ -291,6 +291,24 @@ public sealed class RemediationRegressionUnitTests
             IReadOnlyList<PreparedVerificationDocument> uploadedDocuments, DateTimeOffset submittedAtUtc, CancellationToken cancellationToken) =>
             Task.FromResult(new SubmitPersonalIdPersistenceOutcome(true, null, requestId1, []));
 
+        public Task<MyCompanyVerificationDto> GetMyCompanyVerificationAsync(Guid userId, Guid portalAccountId, bool isPersonalIdVerified, CancellationToken cancellationToken) =>
+            Task.FromResult(new MyCompanyVerificationDto(null, "NOT_SUBMITTED", 0, null, null, null, false, isPersonalIdVerified, isPersonalIdVerified, null, []));
+
+        public Task<SubmitBundlePersistenceOutcome> SaveAndSubmitCompanyAsync(Guid userId, Guid portalAccountId, CompanyUpsertFields fields, IReadOnlyList<PreparedVerificationDocument> uploadedDocuments, DateTimeOffset submittedAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult(new SubmitBundlePersistenceOutcome(true, null, requestId, null, null, []));
+
+        public Task<MyDriverVerificationDto> GetMyDriverVerificationAsync(Guid userId, Guid portalAccountId, bool isAlreadyVerified, CancellationToken cancellationToken) =>
+            Task.FromResult(new MyDriverVerificationDto(null, null, null, "NOT_SUBMITTED", 0, null, null, null, false, true, isAlreadyVerified, null, null, []));
+
+        public Task<SubmitBundlePersistenceOutcome> SaveAndSubmitDriverAsync(Guid userId, Guid portalAccountId, bool isAlreadyVerified, PersonalIdUpsertFields? idFields, DriverUpsertFields driverFields, IReadOnlyList<PreparedVerificationDocument> idDocuments, IReadOnlyList<PreparedVerificationDocument> driverDocuments, DateTimeOffset submittedAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult(new SubmitBundlePersistenceOutcome(true, null, requestId, null, null, []));
+
+        public Task<MyPartnerVerificationDto> GetMyPartnerVerificationAsync(Guid userId, Guid portalAccountId, bool isAlreadyVerified, CancellationToken cancellationToken) =>
+            Task.FromResult(new MyPartnerVerificationDto(null, null, null, "NOT_SUBMITTED", 0, null, null, null, false, true, isAlreadyVerified, null, null, []));
+
+        public Task<SubmitBundlePersistenceOutcome> SaveAndSubmitPartnerAsync(Guid userId, Guid portalAccountId, bool isAlreadyVerified, PersonalIdUpsertFields? idFields, CompanyUpsertFields companyFields, IReadOnlyList<PreparedVerificationDocument> idDocuments, IReadOnlyList<PreparedVerificationDocument> companyDocuments, DateTimeOffset submittedAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult(new SubmitBundlePersistenceOutcome(true, null, requestId, null, null, []));
+
         public Task<StoredDocumentAccessDto?> GetStoredDocumentForAccessAsync(
             Guid id, string documentType, CancellationToken cancellationToken) =>
             Task.FromResult<StoredDocumentAccessDto?>(new StoredDocumentAccessDto(

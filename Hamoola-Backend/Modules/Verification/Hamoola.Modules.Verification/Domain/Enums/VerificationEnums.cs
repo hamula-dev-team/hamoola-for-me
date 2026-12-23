@@ -31,6 +31,32 @@ public enum VerificationDocumentType
     TransportLicense
 }
 
+public enum DriverType
+{
+    Independent,
+    Fleet
+}
+
+public enum LicenseCategory
+{
+    HeavyTransport,
+    PublicWorks,
+    MediumTransport
+}
+
+public enum CompanyRole
+{
+    BusinessShipper,
+    TransportPartner
+}
+
+public enum QueueRestrictionReason
+{
+    UnlockedByAdmin,
+    TakenOverByAdmin,
+    Expired
+}
+
 public static class VerificationEnumCodec
 {
     public static string ToDatabaseValue(VerificationRequestType value) => value switch
@@ -64,6 +90,36 @@ public static class VerificationEnumCodec
         VerificationDocumentType.CrPdf => "CR_PDF",
         VerificationDocumentType.TaxCard => "TAX_CARD",
         VerificationDocumentType.TransportLicense => "TRANSPORT_LICENSE",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToDatabaseValue(DriverType value) => value switch
+    {
+        DriverType.Independent => "INDEPENDENT",
+        DriverType.Fleet => "FLEET",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToDatabaseValue(LicenseCategory value) => value switch
+    {
+        LicenseCategory.HeavyTransport => "HEAVY_TRANSPORT",
+        LicenseCategory.PublicWorks => "PUBLIC_WORKS",
+        LicenseCategory.MediumTransport => "MEDIUM_TRANSPORT",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToDatabaseValue(CompanyRole value) => value switch
+    {
+        CompanyRole.BusinessShipper => "BUSINESS_SHIPPER",
+        CompanyRole.TransportPartner => "TRANSPORT_PARTNER",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToDatabaseValue(QueueRestrictionReason value) => value switch
+    {
+        QueueRestrictionReason.UnlockedByAdmin => "UNLOCKED_BY_ADMIN",
+        QueueRestrictionReason.TakenOverByAdmin => "TAKEN_OVER_BY_ADMIN",
+        QueueRestrictionReason.Expired => "EXPIRED",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 

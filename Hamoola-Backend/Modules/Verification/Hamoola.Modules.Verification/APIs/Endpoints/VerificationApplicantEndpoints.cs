@@ -4,7 +4,11 @@ using Hamoola.BuildingBlocks.Resources;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.BuildingBlocks.Storage;
+using Hamoola.Modules.Verification.Application.Abstractions;
 using Hamoola.Modules.Verification.Application.Features.AdminQueue;
+using Hamoola.Modules.Verification.Application.Features.Company;
+using Hamoola.Modules.Verification.Application.Features.Driver;
+using Hamoola.Modules.Verification.Application.Features.Partner;
 using Hamoola.Modules.Verification.Application.Features.PersonalId;
 using Hamoola.Modules.Verification.Domain;
 using Hamoola.Modules.Verification.Resources;
@@ -170,6 +174,328 @@ internal static class VerificationApplicantEndpoints
         })
         .WithSummary("Streams protected verification attachment bytes for the owning user or authorized staff.")
         .RequireAuthorization();
+
+        group.MapGet("/company/me", async (
+            ICurrentActorContext actorContext,
+            GetMyCompanyVerificationHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(
+                actorContext.ActorUserId ?? Guid.Empty,
+                actorContext.AccountId ?? Guid.Empty,
+                cancellationToken);
+            return result.ToHttpResult(VerificationErrors.CompanyGetMeSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Gets the caller's latest graduated commercial entity verification status and draft.")
+        .RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser);
+
+        group.MapPost("/company/submit", async (
+            HttpContext httpContext,
+            ICurrentActorContext actorContext,
+            IFileStorageService fileStorage,
+            SubmitCompanyVerificationHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            CancellationToken cancellationToken) =>
+        {
+            if (!httpContext.Request.HasFormContentType)
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput))
+                    .ToHttpResult(VerificationErrors.CompanySubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+            if (!DateOnly.TryParse(form["crExpiryDate"], out var crExpiryDate))
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates))
+                    .ToHttpResult(VerificationErrors.CompanySubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var uploads = await ReadMultipartUploadsAsync(
+                form,
+                fileStorage.MaxFileSizeBytes,
+                [
+                    ("crPdf", "CR_PDF"),
+                    ("crFront", "CR_FRONT"),
+                    ("crBack", "CR_BACK"),
+                    ("taxCard", "TAX_CARD"),
+                    ("transportLicense", "TRANSPORT_LICENSE")
+                ],
+                cancellationToken);
+            if (uploads is null)
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDocumentPayload))
+                    .ToHttpResult(VerificationErrors.CompanySubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var command = new SubmitCompanyCommand(
+                actorContext.ActorUserId ?? Guid.Empty,
+                actorContext.AccountId ?? Guid.Empty,
+                form["enterpriseName"].ToString(),
+                form["commercialRegistrationNumber"].ToString(),
+                crExpiryDate,
+                uploads);
+
+            var result = await handler.HandleAsync(command, cancellationToken);
+            return result.ToHttpResult(VerificationErrors.CompanySubmitSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Submits or updates graduated commercial entity verification for a verified shipper.")
+        .RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser)
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(52_428_800))
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestFormLimitsAttribute { MultipartBodyLengthLimit = 52_428_800 })
+        .DisableAntiforgery();
+
+        group.MapGet("/driver/me", async (
+            ICurrentActorContext actorContext,
+            GetMyDriverVerificationHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(
+                actorContext.ActorUserId ?? Guid.Empty,
+                actorContext.AccountId ?? Guid.Empty,
+                cancellationToken);
+            return result.ToHttpResult(VerificationErrors.DriverGetMeSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Gets the caller's parallel driver verification status and drafts.")
+        .RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser);
+
+        group.MapPost("/driver/submit", async (
+            HttpContext httpContext,
+            ICurrentActorContext actorContext,
+            IFileStorageService fileStorage,
+            SubmitDriverVerificationHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            CancellationToken cancellationToken) =>
+        {
+            if (!httpContext.Request.HasFormContentType)
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput))
+                    .ToHttpResult(VerificationErrors.DriverSubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+            if (!DateOnly.TryParse(form["licenseExpiryDate"], out var licenseExpiryDate))
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates))
+                    .ToHttpResult(VerificationErrors.DriverSubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            PersonalIdUpsertFields? idFields = null;
+            if (!string.IsNullOrWhiteSpace(form["idNumber"]))
+            {
+                if (!DateOnly.TryParse(form["idIssueDate"], out var idIssueDate) ||
+                    !DateOnly.TryParse(form["idExpiryDate"], out var idExpiryDate) ||
+                    !DateOnly.TryParse(form["dateOfBirth"], out var dateOfBirth))
+                {
+                    return Result
+                        .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates))
+                        .ToHttpResult(VerificationErrors.DriverSubmitSuccess, localizer, sharedLocalizer, httpContext);
+                }
+
+                idFields = new PersonalIdUpsertFields(
+                    form["firstName"].ToString(),
+                    form["secondName"].ToString(),
+                    form["thirdName"].ToString(),
+                    form["lastName"].ToString(),
+                    form["nationalityCode"].ToString(),
+                    form["idNumber"].ToString(),
+                    form["idIssuingAuthority"].ToString(),
+                    idIssueDate,
+                    idExpiryDate,
+                    form["placeOfBirth"].ToString(),
+                    dateOfBirth);
+            }
+
+            var uploads = await ReadMultipartUploadsAsync(
+                form,
+                fileStorage.MaxFileSizeBytes,
+                [
+                    ("idFront", "ID_FRONT"),
+                    ("idBack", "ID_BACK"),
+                    ("selfieWithId", "SELFIE_WITH_ID"),
+                    ("licenseFront", "LICENSE_FRONT"),
+                    ("licenseBack", "LICENSE_BACK"),
+                    ("commercialGuarantee", "COMMERCIAL_GUARANTEE")
+                ],
+                cancellationToken);
+            if (uploads is null)
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDocumentPayload))
+                    .ToHttpResult(VerificationErrors.DriverSubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var command = new SubmitDriverCommand(
+                actorContext.ActorUserId ?? Guid.Empty,
+                actorContext.AccountId ?? Guid.Empty,
+                idFields,
+                form["driverType"].ToString(),
+                form["licenseNumber"].ToString(),
+                form["licenseCategory"].ToString(),
+                licenseExpiryDate,
+                uploads);
+
+            var result = await handler.HandleAsync(command, cancellationToken);
+            return result.ToHttpResult(VerificationErrors.DriverSubmitSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Submits or updates parallel driver verification (PERSONAL_ID + DRIVER).")
+        .RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser)
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(52_428_800))
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestFormLimitsAttribute { MultipartBodyLengthLimit = 52_428_800 })
+        .DisableAntiforgery();
+
+        group.MapGet("/partner/me", async (
+            ICurrentActorContext actorContext,
+            GetMyPartnerVerificationHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(
+                actorContext.ActorUserId ?? Guid.Empty,
+                actorContext.AccountId ?? Guid.Empty,
+                cancellationToken);
+            return result.ToHttpResult(VerificationErrors.PartnerGetMeSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Gets the caller's parallel transport partner verification status and drafts.")
+        .RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser);
+
+        group.MapPost("/partner/submit", async (
+            HttpContext httpContext,
+            ICurrentActorContext actorContext,
+            IFileStorageService fileStorage,
+            SubmitPartnerVerificationHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            CancellationToken cancellationToken) =>
+        {
+            if (!httpContext.Request.HasFormContentType)
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput))
+                    .ToHttpResult(VerificationErrors.PartnerSubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+            if (!DateOnly.TryParse(form["crExpiryDate"], out var crExpiryDate) ||
+                !DateOnly.TryParse(form["transportLicenseExpiryDate"], out var transportLicenseExpiryDate))
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates))
+                    .ToHttpResult(VerificationErrors.PartnerSubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            PersonalIdUpsertFields? idFields = null;
+            if (!string.IsNullOrWhiteSpace(form["idNumber"]))
+            {
+                if (!DateOnly.TryParse(form["idIssueDate"], out var idIssueDate) ||
+                    !DateOnly.TryParse(form["idExpiryDate"], out var idExpiryDate) ||
+                    !DateOnly.TryParse(form["dateOfBirth"], out var dateOfBirth))
+                {
+                    return Result
+                        .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates))
+                        .ToHttpResult(VerificationErrors.PartnerSubmitSuccess, localizer, sharedLocalizer, httpContext);
+                }
+
+                idFields = new PersonalIdUpsertFields(
+                    form["firstName"].ToString(),
+                    form["secondName"].ToString(),
+                    form["thirdName"].ToString(),
+                    form["lastName"].ToString(),
+                    form["nationalityCode"].ToString(),
+                    form["idNumber"].ToString(),
+                    form["idIssuingAuthority"].ToString(),
+                    idIssueDate,
+                    idExpiryDate,
+                    form["placeOfBirth"].ToString(),
+                    dateOfBirth);
+            }
+
+            var uploads = await ReadMultipartUploadsAsync(
+                form,
+                fileStorage.MaxFileSizeBytes,
+                [
+                    ("idFront", "ID_FRONT"),
+                    ("idBack", "ID_BACK"),
+                    ("selfieWithId", "SELFIE_WITH_ID"),
+                    ("crPdf", "CR_PDF"),
+                    ("crFront", "CR_FRONT"),
+                    ("crBack", "CR_BACK"),
+                    ("taxCard", "TAX_CARD"),
+                    ("transportLicense", "TRANSPORT_LICENSE")
+                ],
+                cancellationToken);
+            if (uploads is null)
+            {
+                return Result
+                    .Failure<object>(DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDocumentPayload))
+                    .ToHttpResult(VerificationErrors.PartnerSubmitSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var command = new SubmitPartnerCommand(
+                actorContext.ActorUserId ?? Guid.Empty,
+                actorContext.AccountId ?? Guid.Empty,
+                idFields,
+                form["enterpriseName"].ToString(),
+                form["commercialRegistrationNumber"].ToString(),
+                crExpiryDate,
+                form["transportLicenseNumber"].ToString(),
+                transportLicenseExpiryDate,
+                uploads);
+
+            var result = await handler.HandleAsync(command, cancellationToken);
+            return result.ToHttpResult(VerificationErrors.PartnerSubmitSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Submits or updates parallel transport partner verification (PERSONAL_ID + COMPANY).")
+        .RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser)
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(52_428_800))
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestFormLimitsAttribute { MultipartBodyLengthLimit = 52_428_800 })
+        .DisableAntiforgery();
+    }
+
+    private static async Task<List<UploadedDocumentInput>?> ReadMultipartUploadsAsync(
+        IFormCollection form,
+        int maxBytes,
+        (string FormField, string DocumentType)[] fileMap,
+        CancellationToken cancellationToken)
+    {
+        var uploads = new List<UploadedDocumentInput>();
+        foreach (var (formField, docType) in fileMap)
+        {
+            var file = form.Files.GetFile(formField);
+            if (file is null)
+            {
+                continue;
+            }
+
+            if (file.Length <= 0 || file.Length > maxBytes)
+            {
+                return null;
+            }
+
+            var buffer = await ReadBoundedBytesAsync(file, maxBytes, cancellationToken);
+            if (buffer is null)
+            {
+                return null;
+            }
+
+            uploads.Add(new UploadedDocumentInput(docType, file.ContentType ?? string.Empty, buffer));
+        }
+
+        return uploads;
     }
 
     private static async Task<byte[]?> ReadBoundedBytesAsync(

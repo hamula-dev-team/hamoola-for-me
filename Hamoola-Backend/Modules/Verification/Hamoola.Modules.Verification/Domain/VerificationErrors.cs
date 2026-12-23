@@ -22,6 +22,20 @@ public static class VerificationErrors
     public const string PersonalIdSubmitDuplicateIdNumber = "Verification.PersonalId.Submit.DuplicateIdNumber";
     public const string PersonalIdSubmitAccountNotActive = "Verification.PersonalId.Submit.AccountNotActive";
 
+    public const string CompanyGetMeSuccess = "Verification.Company.GetMe.Success";
+    public const string CompanySubmitSuccess = "Verification.Company.Submit.Success";
+    public const string CompanySubmitPersonalIdRequired = "Verification.Company.Submit.PersonalIdRequired";
+    public const string CompanySubmitForbiddenDocument = "Verification.Company.Submit.ForbiddenDocument";
+
+    public const string DriverGetMeSuccess = "Verification.Driver.GetMe.Success";
+    public const string DriverSubmitSuccess = "Verification.Driver.Submit.Success";
+    public const string DriverSubmitInvalidDriverType = "Verification.Driver.Submit.InvalidDriverType";
+    public const string DriverSubmitInvalidLicenseCategory = "Verification.Driver.Submit.InvalidLicenseCategory";
+
+    public const string PartnerGetMeSuccess = "Verification.Partner.GetMe.Success";
+    public const string PartnerSubmitSuccess = "Verification.Partner.Submit.Success";
+    public const string PartnerSubmitTransportLicenseRequired = "Verification.Partner.Submit.TransportLicenseRequired";
+
     public const string DocumentsGetNotFound = "Verification.Documents.Get.NotFound";
     public const string DocumentsGetForbidden = "Verification.Documents.Get.Forbidden";
 

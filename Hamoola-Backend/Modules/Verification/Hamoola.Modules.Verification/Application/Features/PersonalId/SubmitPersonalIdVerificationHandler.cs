@@ -199,7 +199,10 @@ public sealed class SubmitPersonalIdVerificationHandler(
             }
 
             await CleanupFilesAsync(outcome.ReplacedOldStorageKeys, cancellationToken);
-            await identityCoordinator.MarkPortalAccountUnderReviewAsync(command.PortalAccountId, cancellationToken);
+            if (!string.Equals(accountSummary.VerificationStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
+            {
+                await identityCoordinator.MarkPortalAccountUnderReviewAsync(command.PortalAccountId, cancellationToken);
+            }
 
             var updated = await repository.GetMyPersonalIdVerificationAsync(command.UserId, cancellationToken);
             queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
