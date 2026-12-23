@@ -41,6 +41,8 @@ interface BackendReversalDto {
   requestVersion: number;
   createdAtUtc: string;
   updatedAtUtc: string;
+  publicLoadNumber?: string | null;
+  routeLabel?: string | null;
 }
 
 interface BackendDisputeDto {
@@ -69,6 +71,8 @@ interface BackendDisputeDto {
   concurrencyVersion: number;
   createdAtUtc: string;
   updatedAtUtc: string;
+  publicLoadNumber?: string | null;
+  routeLabel?: string | null;
 }
 
 function mapReversalDto(raw: BackendReversalDto): LoadReversalRequestDto {
@@ -76,8 +80,8 @@ function mapReversalDto(raw: BackendReversalDto): LoadReversalRequestDto {
     reversalRequestId: raw.reversalRequestId,
     awardId: raw.awardId,
     loadId: raw.loadId,
-    publicLoadNumber: raw.loadId.slice(0, 8).toUpperCase(),
-    routeLabel: '—',
+    publicLoadNumber: raw.publicLoadNumber?.trim() || raw.loadId.slice(0, 8).toUpperCase(),
+    routeLabel: raw.routeLabel?.trim() || '—',
     requestedByAccountId: raw.requestedByAccountId,
     requestedByActorUserId: raw.requestedByAccountId,
     requestedByDisplayName: raw.requestedByRole,
@@ -114,10 +118,10 @@ function mapDisputeDto(raw: BackendDisputeDto): LoadDisputeDto {
     disputeId: raw.disputeId,
     disputeCode: raw.disputeCode,
     loadId: raw.loadId,
-    publicLoadNumber: raw.loadId.slice(0, 8).toUpperCase(),
+    publicLoadNumber: raw.publicLoadNumber?.trim() || raw.loadId.slice(0, 8).toUpperCase(),
     awardId: raw.awardId,
     escrowOperationId: raw.escrowOperationId,
-    routeLabel: '—',
+    routeLabel: raw.routeLabel?.trim() || '—',
     disputeCategory: raw.disputeCategory,
     disputeStatus: raw.disputeStatus,
     raisedByActorUserId: raw.raisedByAccountId,
@@ -146,13 +150,14 @@ function mapDisputeDto(raw: BackendDisputeDto): LoadDisputeDto {
 
 /** Operations API client for Loads, Holds, Cycles, Bids Moderation, Reversals & Disputes. */
 export const loadsMarketplaceApi = {
-  listLoads(): Promise<LoadOperationRecordDto[]> {
-    return requestMarketplaceJson<LoadOperationRecordDto[]>('/loads');
+  listLoads(signal?: AbortSignal): Promise<LoadOperationRecordDto[]> {
+    return requestMarketplaceJson<LoadOperationRecordDto[]>('/loads', { signal });
   },
 
-  getLoadDetails(loadId: string): Promise<LoadOperationRecordDto> {
+  getLoadDetails(loadId: string, signal?: AbortSignal): Promise<LoadOperationRecordDto> {
     return requestMarketplaceJson<LoadOperationRecordDto>(
       `/loads/${encodeURIComponent(loadId)}`,
+      { signal },
     );
   },
 
@@ -247,9 +252,10 @@ export const loadsMarketplaceApi = {
     );
   },
 
-  async listReversalRequests(): Promise<LoadReversalRequestDto[]> {
+  async listReversalRequests(signal?: AbortSignal): Promise<LoadReversalRequestDto[]> {
     const items = await requestMarketplacePublicOps<BackendReversalDto[]>(
       '/reversals?page=1&pageSize=50',
+      { signal },
     );
     return Array.isArray(items) ? items.map(mapReversalDto) : [];
   },
@@ -301,9 +307,10 @@ export const loadsMarketplaceApi = {
     return mapReversalDto(res);
   },
 
-  async listDisputes(): Promise<LoadDisputeDto[]> {
+  async listDisputes(signal?: AbortSignal): Promise<LoadDisputeDto[]> {
     const items = await requestMarketplacePublicOps<BackendDisputeDto[]>(
       '/disputes?page=1&pageSize=50',
+      { signal },
     );
     return Array.isArray(items) ? items.map(mapDisputeDto) : [];
   },

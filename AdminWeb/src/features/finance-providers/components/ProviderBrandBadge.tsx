@@ -1,7 +1,5 @@
-import {
-  PaymentBrandIcon,
-  resolveCodavaSlug,
-} from '../../../shared/components/icons/PaymentBrandIcon.tsx';
+import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
+import { resolveCodavaSlug } from '../../../shared/components/icons/paymentBrandResolver.ts';
 import {
   resolveProviderBrandStyle,
   type ProviderCategory,

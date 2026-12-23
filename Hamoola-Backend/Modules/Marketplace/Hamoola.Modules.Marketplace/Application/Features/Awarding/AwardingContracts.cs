@@ -83,7 +83,9 @@ public sealed record LoadReversalRequestDto(
     Guid? EscrowDispositionOperationId,
     int RequestVersion,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? PublicLoadNumber = null,
+    string? RouteLabel = null);
 
 public sealed record OpenDisputeRequest(
     Guid AwardId,
@@ -131,4 +133,6 @@ public sealed record LoadDisputeDto(
     Guid? EscrowDispositionOperationId,
     int ConcurrencyVersion,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? PublicLoadNumber = null,
+    string? RouteLabel = null);

@@ -7,7 +7,7 @@ import {
   CODAVA_LOGO_PREFIX,
   extractCodavaSlug,
   PAYMENT_ICONS_BASE_URL,
-} from '../../../shared/components/icons/PaymentBrandIcon.tsx';
+} from '../../../shared/components/icons/paymentBrandResolver.ts';
 
 type PickerFilterKey =
   | 'all'

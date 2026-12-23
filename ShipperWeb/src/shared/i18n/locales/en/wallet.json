@@ -1,0 +1,60 @@
+{
+  "title": "Wallet & Escrow Balance",
+  "subtitle": "Monitor available and escrow-held balances and submit wallet top-up requests via Yemeni banks and e-wallets.",
+  "actions": {
+    "refresh": "Refresh",
+    "newTopUp": "Top Up Wallet",
+    "submitTopUp": "Submit Top-Up Request",
+    "submitting": "Submitting...",
+    "cancel": "Cancel"
+  },
+  "balances": {
+    "available": "Available Balance",
+    "heldEscrow": "Held in Escrow"
+  },
+  "tabs": {
+    "topups": "Top-Up Requests",
+    "ledger": "Ledger Statement"
+  },
+  "topupForm": {
+    "title": "Submit Wallet Top-Up Request (Manual Transfer)",
+    "chooseAccount": "Select the official Hamoula receiving account",
+    "noReceivingAccounts": "No active platform receiving accounts are currently configured.",
+    "amount": "Transferred Amount",
+    "externalRef": "Transfer / Bank Reference Number",
+    "senderHint": "Sender Name or Last 4 Digits (Optional)",
+    "notes": "Additional Notes (Optional)"
+  },
+  "statuses": {
+    "Active": "Active",
+    "Frozen": "Frozen",
+    "Closed": "Closed",
+    "PendingPayment": "Pending Payment",
+    "PendingFinanceReview": "Pending Finance Review",
+    "ApprovedCredited": "Approved & Credited",
+    "Rejected": "Rejected",
+    "Failed": "Failed"
+  },
+  "validation": {
+    "selectAccount": "Please choose a Hamoula receiving account first.",
+    "amountPositive": "Please enter a valid amount greater than zero.",
+    "referenceRequired": "Please enter the transfer reference number."
+  },
+  "toasts": {
+    "topupSubmitted": "Your wallet top-up request was submitted for Finance review."
+  },
+  "errors": {
+    "loadFailed": "Failed to load wallet data.",
+    "ledgerFailed": "Failed to load ledger statement.",
+    "submitFailed": "Failed to submit top-up request."
+  },
+  "empty": {
+    "noWalletsTitle": "No Active Wallets Yet",
+    "noWalletsDesc": "Submitting your first top-up request automatically provisions your wallet.",
+    "noTopUpsTitle": "No Top-Up Requests Yet",
+    "noTopUpsDesc": "Use Top Up Wallet to fund your account for 100% escrow holds.",
+    "noLedgerTitle": "No Ledger Entries for This Currency",
+    "noLedgerDesc": "Deposits, escrow holds, and settlements will appear here."
+  },
+  "loadingLedger": "Loading ledger statement..."
+}

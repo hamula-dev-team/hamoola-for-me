@@ -13,7 +13,7 @@ const MIME_TYPES: Record<string, string> = {
 /** Self-hosts @codavaio/codava-payment-icons under /payment-icons in dev & build. */
 function codavaPaymentIconsPlugin(): Plugin {
   const iconsSource = path.resolve(
-    __dirname,
+    import.meta.dirname,
     'node_modules/@codavaio/codava-payment-icons/icons',
   );
   return {
@@ -34,7 +34,7 @@ function codavaPaymentIconsPlugin(): Plugin {
     },
     closeBundle() {
       if (!fs.existsSync(iconsSource)) return;
-      const dest = path.resolve(__dirname, 'dist/payment-icons');
+      const dest = path.resolve(import.meta.dirname, 'dist/payment-icons');
       fs.cpSync(iconsSource, dest, { recursive: true });
     },
   };

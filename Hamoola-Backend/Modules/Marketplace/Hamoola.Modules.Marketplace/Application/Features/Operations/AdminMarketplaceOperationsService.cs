@@ -423,28 +423,40 @@ internal sealed class AdminMarketplaceOperationsService(
         return await GetLoadDetailsAsync(loadId, ct);
     }
 
-    public Task<Result<IReadOnlyList<AdminLoadReversalRequestDto>>> ListReversalRequestsAsync(
+    public async Task<Result<IReadOnlyList<AdminLoadReversalRequestDto>>> ListReversalRequestsAsync(
         CancellationToken ct = default)
     {
         if (EnsureOperationsReaderAuthorized() is { } authErr)
         {
-            return Task.FromResult(Result<IReadOnlyList<AdminLoadReversalRequestDto>>.Failure(authErr));
+            return Result<IReadOnlyList<AdminLoadReversalRequestDto>>.Failure(authErr);
         }
 
-        // Read-only deferred placeholder until PH04/PH05 LoadAwards & Escrow are implemented
-        return Task.FromResult(Result<IReadOnlyList<AdminLoadReversalRequestDto>>.Success([]));
+        var items = await db.LoadReversalRequests
+            .AsNoTracking()
+            .OrderByDescending(r => r.UpdatedAtUtc)
+            .Take(100)
+            .Select(r => new AdminLoadReversalRequestDto(r.ReversalRequestId))
+            .ToListAsync(ct);
+
+        return Result<IReadOnlyList<AdminLoadReversalRequestDto>>.Success(items);
     }
 
-    public Task<Result<IReadOnlyList<AdminLoadDisputeDto>>> ListDisputesAsync(
+    public async Task<Result<IReadOnlyList<AdminLoadDisputeDto>>> ListDisputesAsync(
         CancellationToken ct = default)
     {
         if (EnsureOperationsReaderAuthorized() is { } authErr)
         {
-            return Task.FromResult(Result<IReadOnlyList<AdminLoadDisputeDto>>.Failure(authErr));
+            return Result<IReadOnlyList<AdminLoadDisputeDto>>.Failure(authErr);
         }
 
-        // Read-only deferred placeholder until PH04/PH05 LoadAwards & Escrow are implemented
-        return Task.FromResult(Result<IReadOnlyList<AdminLoadDisputeDto>>.Success([]));
+        var items = await db.LoadDisputes
+            .AsNoTracking()
+            .OrderByDescending(d => d.UpdatedAtUtc)
+            .Take(100)
+            .Select(d => new AdminLoadDisputeDto(d.DisputeId))
+            .ToListAsync(ct);
+
+        return Result<IReadOnlyList<AdminLoadDisputeDto>>.Success(items);
     }
 
     private DomainError? EnsureOperationsReaderAuthorized()

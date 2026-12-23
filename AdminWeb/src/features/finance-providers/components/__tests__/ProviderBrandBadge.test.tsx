@@ -4,7 +4,7 @@ import '../../../../shared/i18n/index.ts';
 import {
   extractCodavaSlug,
   resolveCodavaSlug,
-} from '../../../../shared/components/icons/PaymentBrandIcon.tsx';
+} from '../../../../shared/components/icons/paymentBrandResolver.ts';
 import { validateProviderForm } from '../../schemas/providersValidation.ts';
 import { ProviderBrandBadge } from '../ProviderBrandBadge.tsx';
 

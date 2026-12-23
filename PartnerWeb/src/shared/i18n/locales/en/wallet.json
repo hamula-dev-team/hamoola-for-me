@@ -1,0 +1,84 @@
+{
+  "title": "Wallet & Payouts",
+  "subtitle": "Track your earnings, manage Yemeni bank and e-wallet beneficiary accounts, and request payouts.",
+  "actions": {
+    "refresh": "Refresh",
+    "addAccount": "Add Beneficiary Account",
+    "requestPayout": "Request Payout",
+    "submitPayout": "Submit Payout Request",
+    "saveAccount": "Save Account",
+    "submitting": "Saving...",
+    "cancel": "Cancel"
+  },
+  "balances": {
+    "available": "Available for Payout",
+    "heldPayout": "Held for Pending Payouts"
+  },
+  "tabs": {
+    "payouts": "Payout Requests",
+    "accounts": "Bank & E-Wallet Accounts",
+    "ledger": "Ledger Statement"
+  },
+  "accountForm": {
+    "title": "Add Beneficiary Bank or E-Wallet Account",
+    "currency": "Currency",
+    "identifierType": "Identifier Type",
+    "alias": "Short Label (Optional)",
+    "holderName": "Official Account Holder Name",
+    "accountNumber": "Account Number / Mobile / IBAN"
+  },
+  "payoutForm": {
+    "title": "Submit Payout Request",
+    "beneficiary": "Verified Beneficiary Account",
+    "selectPlaceholder": "Select a beneficiary account...",
+    "amount": "Requested Payout Amount"
+  },
+  "identifierTypes": {
+    "BankAccountNumber": "Bank Account",
+    "WalletMobileNumber": "Wallet Mobile Number",
+    "AlternativeAlias": "Alternative Alias ID",
+    "RemittanceRecipient": "Remittance Receiver",
+    "IBAN": "IBAN"
+  },
+  "statuses": {
+    "Active": "Active",
+    "Frozen": "Frozen",
+    "Closed": "Closed",
+    "PendingVerification": "Pending Verification",
+    "Verified": "Verified",
+    "PendingFinanceReview": "Pending Finance Review",
+    "ApprovedProcessing": "Processing Disbursement",
+    "Disbursed": "Disbursed",
+    "Rejected": "Rejected",
+    "Failed": "Failed"
+  },
+  "validation": {
+    "selectBeneficiary": "Please select a beneficiary account first.",
+    "amountPositive": "Please enter a valid amount greater than zero.",
+    "selectProvider": "Please choose a bank or e-wallet provider.",
+    "holderRequired": "Please enter the account holder name.",
+    "identifierRequired": "Please enter the account number or wallet ID."
+  },
+  "toasts": {
+    "payoutSubmitted": "Your payout request was submitted and funds are held for disbursement.",
+    "accountAdded": "Beneficiary account saved successfully."
+  },
+  "errors": {
+    "loadFailed": "Failed to load wallet data.",
+    "ledgerFailed": "Failed to load ledger statement.",
+    "payoutFailed": "Failed to submit payout request.",
+    "accountFailed": "Failed to save beneficiary account."
+  },
+  "empty": {
+    "noWalletsTitle": "No Active Wallets Yet",
+    "noWalletsDesc": "Your wallet is created automatically upon your first settlement.",
+    "noPayoutsTitle": "No Payout Requests Yet",
+    "noPayoutsDesc": "Withdraw your available balance to any verified bank or e-wallet account.",
+    "noAccountsTitle": "No Beneficiary Accounts Yet",
+    "noAccountsDesc": "Add your Yemeni bank or mobile e-wallet account to receive payouts.",
+    "noLedgerTitle": "No Ledger Entries for This Currency",
+    "noLedgerDesc": "Freight settlements and payout holds will appear here."
+  },
+  "feeLabel": "Fee",
+  "loadingLedger": "Loading ledger statement..."
+}

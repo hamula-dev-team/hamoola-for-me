@@ -7,8 +7,8 @@ import type {
 const requestFinanceQueueJson = createApiClient('/api/v1/admin/finance');
 
 export const topupsPayoutsApi = {
-  listTopUps(): Promise<WalletTopUpRequestDto[]> {
-    return requestFinanceQueueJson<WalletTopUpRequestDto[]>('/topups');
+  listTopUps(signal?: AbortSignal): Promise<WalletTopUpRequestDto[]> {
+    return requestFinanceQueueJson<WalletTopUpRequestDto[]>('/topups', { signal });
   },
 
   approveTopUp(

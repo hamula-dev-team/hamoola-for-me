@@ -295,8 +295,14 @@ internal sealed class ReversalsAndDisputesService(
             .Take(safeSize)
             .ToListAsync(ct);
 
+        var loadMeta = await ResolveLoadSummaryMapAsync(items.Select(x => x.LoadId).Distinct().ToList(), ct);
+
         return Result<(IReadOnlyList<LoadReversalRequestDto>, PaginationMeta)>.Success(
-            (items.Select(MapReversal).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
+            (items.Select(x =>
+            {
+                loadMeta.TryGetValue(x.LoadId, out var meta);
+                return MapReversal(x, meta.PublicLoadNumber, meta.RouteLabel);
+            }).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
     }
 
     public async Task<Result<LoadDisputeDto>> OpenDisputeAsync(
@@ -516,11 +522,83 @@ internal sealed class ReversalsAndDisputesService(
             .Take(safeSize)
             .ToListAsync(ct);
 
+        var loadMeta = await ResolveLoadSummaryMapAsync(items.Select(x => x.LoadId).Distinct().ToList(), ct);
+
         return Result<(IReadOnlyList<LoadDisputeDto>, PaginationMeta)>.Success(
-            (items.Select(MapDispute).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
+            (items.Select(x =>
+            {
+                loadMeta.TryGetValue(x.LoadId, out var meta);
+                return MapDispute(x, meta.PublicLoadNumber, meta.RouteLabel);
+            }).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
     }
 
-    internal static LoadReversalRequestDto MapReversal(LoadReversalRequest x) => new(
+    private async Task<Dictionary<Guid, (string? PublicLoadNumber, string? RouteLabel)>> ResolveLoadSummaryMapAsync(
+        IReadOnlyCollection<Guid> loadIds,
+        CancellationToken ct)
+    {
+        if (loadIds.Count == 0) return [];
+
+        var snapshots = await db.LoadPublishingSnapshots
+            .AsNoTracking()
+            .Where(s => loadIds.Contains(s.LoadId))
+            .OrderByDescending(s => s.CreatedAtUtc)
+            .Select(s => new { s.LoadId, s.PublicLoadNumber, s.SnapshotPayload })
+            .ToListAsync(ct);
+
+        var map = new Dictionary<Guid, (string? PublicLoadNumber, string? RouteLabel)>();
+        foreach (var snap in snapshots)
+        {
+            if (map.ContainsKey(snap.LoadId)) continue;
+            map[snap.LoadId] = (snap.PublicLoadNumber, ExtractRouteLabel(snap.SnapshotPayload));
+        }
+
+        return map;
+    }
+
+    private static string? ExtractRouteLabel(string? snapshotPayload)
+    {
+        if (string.IsNullOrWhiteSpace(snapshotPayload)) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(snapshotPayload);
+            var root = doc.RootElement;
+            string? origin = TryReadLocationName(root, "origin") ?? TryReadString(root, "originCityNameAr") ?? TryReadString(root, "originRegionNameAr");
+            string? destination = TryReadLocationName(root, "destination") ?? TryReadString(root, "destinationCityNameAr") ?? TryReadString(root, "destinationRegionNameAr");
+            if (!string.IsNullOrWhiteSpace(origin) && !string.IsNullOrWhiteSpace(destination))
+            {
+                return $"{origin} ← {destination}";
+            }
+
+            return origin ?? destination;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string? TryReadLocationName(System.Text.Json.JsonElement root, string propName)
+    {
+        if (!root.TryGetProperty(propName, out var loc) || loc.ValueKind != System.Text.Json.JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        return TryReadString(loc, "cityNameAr")
+            ?? TryReadString(loc, "regionNameAr")
+            ?? TryReadString(loc, "cityNameEn")
+            ?? TryReadString(loc, "regionNameEn");
+    }
+
+    private static string? TryReadString(System.Text.Json.JsonElement element, string propName)
+        => element.TryGetProperty(propName, out var prop) && prop.ValueKind == System.Text.Json.JsonValueKind.String
+            ? prop.GetString()
+            : null;
+
+    internal static LoadReversalRequestDto MapReversal(
+        LoadReversalRequest x,
+        string? publicLoadNumber = null,
+        string? routeLabel = null) => new(
         x.ReversalRequestId,
         x.AwardId,
         x.LoadId,
@@ -545,9 +623,14 @@ internal sealed class ReversalsAndDisputesService(
         x.EscrowDispositionOperationId,
         x.RequestVersion,
         x.CreatedAtUtc,
-        x.UpdatedAtUtc);
+        x.UpdatedAtUtc,
+        publicLoadNumber,
+        routeLabel);
 
-    internal static LoadDisputeDto MapDispute(LoadDispute x) => new(
+    internal static LoadDisputeDto MapDispute(
+        LoadDispute x,
+        string? publicLoadNumber = null,
+        string? routeLabel = null) => new(
         x.DisputeId,
         x.DisputeCode,
         x.LoadId,
@@ -572,5 +655,7 @@ internal sealed class ReversalsAndDisputesService(
         x.EscrowDispositionOperationId,
         x.ConcurrencyVersion,
         x.CreatedAtUtc,
-        x.UpdatedAtUtc);
+        x.UpdatedAtUtc,
+        publicLoadNumber,
+        routeLabel);
 }

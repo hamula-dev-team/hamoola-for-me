@@ -5,10 +5,12 @@ import arAuth from './locales/ar/auth.json';
 import arCommon from './locales/ar/common.json';
 import arMarketplace from './locales/ar/marketplace.json';
 import arPortal from './locales/ar/portal.json';
+import arWallet from './locales/ar/wallet.json';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
 import enMarketplace from './locales/en/marketplace.json';
 import enPortal from './locales/en/portal.json';
+import enWallet from './locales/en/wallet.json';
 
 export type SupportedLocale = 'ar' | 'en';
 export const PARTNER_LANG_STORAGE_KEY = 'hamoola.partnerweb.lang';
@@ -51,18 +53,20 @@ void i18n.use(initReactI18next).init({
       auth: arAuth,
       portal: arPortal,
       marketplace: arMarketplace,
+      wallet: arWallet,
     },
     en: {
       common: enCommon,
       auth: enAuth,
       portal: enPortal,
       marketplace: enMarketplace,
+      wallet: enWallet,
     },
   },
   lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'common',
-  ns: ['common', 'auth', 'portal', 'marketplace'],
+  ns: ['common', 'auth', 'portal', 'marketplace', 'wallet'],
   interpolation: {
     escapeValue: false,
   },

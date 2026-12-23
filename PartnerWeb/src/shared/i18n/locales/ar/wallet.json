@@ -1,0 +1,84 @@
+{
+  "title": "المحفظة وطلبات السحب",
+  "subtitle": "تابع مستحقاتك المالية، أضف حساباتك البنكية والمحافظ اليمنية المستفيدة، وقدّم طلبات سحب الرصيد.",
+  "actions": {
+    "refresh": "تحديث",
+    "addAccount": "إضافة حساب مستفيد",
+    "requestPayout": "طلب سحب رصيد",
+    "submitPayout": "إرسال طلب السحب",
+    "saveAccount": "حفظ الحساب",
+    "submitting": "جارٍ الحفظ...",
+    "cancel": "إلغاء"
+  },
+  "balances": {
+    "available": "الرصيد القابل للسحب",
+    "heldPayout": "محجوز لطلبات سحب قيد التنفيذ"
+  },
+  "tabs": {
+    "payouts": "طلبات السحب",
+    "accounts": "الحسابات البنكية والمحافظ",
+    "ledger": "سجل الحركات المالية"
+  },
+  "accountForm": {
+    "title": "إضافة حساب بنكي أو محفظة إلكترونية مستفيدة",
+    "currency": "العملة",
+    "identifierType": "نوع المعرّف",
+    "alias": "اسم مختصر (اختياري)",
+    "holderName": "الاسم الكامل لصاحب الحساب",
+    "accountNumber": "رقم الحساب / الجوال / الآيبان"
+  },
+  "payoutForm": {
+    "title": "تقديم طلب سحب رصيد",
+    "beneficiary": "الحساب المستفيد الموثّق",
+    "selectPlaceholder": "اختر حساباً مستفيداً...",
+    "amount": "المبلغ المطلوب سحبه"
+  },
+  "identifierTypes": {
+    "BankAccountNumber": "حساب بنكي",
+    "WalletMobileNumber": "رقم جوال محفظة",
+    "AlternativeAlias": "الرقم البديل",
+    "RemittanceRecipient": "استلام حوالات شبكة",
+    "IBAN": "رقم الحساب الدولي (آيبان)"
+  },
+  "statuses": {
+    "Active": "نشطة",
+    "Frozen": "مجمّدة",
+    "Closed": "مغلقة",
+    "PendingVerification": "بانتظار التوثيق",
+    "Verified": "موثّق",
+    "PendingFinanceReview": "قيد المراجعة المالية",
+    "ApprovedProcessing": "قيد الصرف",
+    "Disbursed": "تم الصرف",
+    "Rejected": "مرفوض",
+    "Failed": "فشل"
+  },
+  "validation": {
+    "selectBeneficiary": "يرجى اختيار الحساب المستفيد أولاً.",
+    "amountPositive": "يرجى إدخال مبلغ صحيح أكبر من صفر.",
+    "selectProvider": "يرجى اختيار البنك أو المحفظة.",
+    "holderRequired": "يرجى إدخال اسم صاحب الحساب.",
+    "identifierRequired": "يرجى إدخال رقم الحساب أو المحفظة."
+  },
+  "toasts": {
+    "payoutSubmitted": "تم استلام طلب السحب وحجز المبلغ بنجاح بانتظار الصرف المالي.",
+    "accountAdded": "تمت إضافة الحساب المستفيد بنجاح."
+  },
+  "errors": {
+    "loadFailed": "تعذّر تحميل بيانات المحفظة.",
+    "ledgerFailed": "تعذّر تحميل سجل الحركات المالية.",
+    "payoutFailed": "تعذّر إرسال طلب السحب.",
+    "accountFailed": "تعذّر حفظ الحساب المستفيد."
+  },
+  "empty": {
+    "noWalletsTitle": "لا توجد محافظ نشطة بعد",
+    "noWalletsDesc": "تظهر محفظتك تلقائياً بمجرد تسوية أول رحلة أو إيداع مالي.",
+    "noPayoutsTitle": "لا توجد طلبات سحب سابقة",
+    "noPayoutsDesc": "يمكنك طلب سحب رصيدك المتاح إلى أي حساب بنكي أو محفظة موثّقة.",
+    "noAccountsTitle": "لم تُضف أي حسابات مستفيدة بعد",
+    "noAccountsDesc": "أضف حسابك في بنك الكريمي أو محفظتك اليمنية لاستلام مستحقاتك.",
+    "noLedgerTitle": "لا توجد حركات مسجلة لهذه العملة",
+    "noLedgerDesc": "ستظهر هنا جميع مستحقات الرحلات وحجوزات وطلبات السحب."
+  },
+  "feeLabel": "الرسوم",
+  "loadingLedger": "جارٍ تحميل سجل الحركات..."
+}

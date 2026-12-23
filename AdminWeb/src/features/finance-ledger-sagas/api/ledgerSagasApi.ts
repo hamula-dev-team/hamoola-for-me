@@ -101,13 +101,14 @@ function mapOutboxSummary(raw: BackendOutboxSummaryDto): OutboxMessageDto {
 }
 
 export const ledgerSagasApi = {
-  listLedgerCommits(): Promise<LedgerCommitDto[]> {
-    return requestLedgerJson<LedgerCommitDto[]>('/ledger-commits');
+  listLedgerCommits(signal?: AbortSignal): Promise<LedgerCommitDto[]> {
+    return requestLedgerJson<LedgerCommitDto[]>('/ledger-commits', { signal });
   },
 
-  getLedgerCommitDetails(ledgerCommitId: string): Promise<LedgerCommitDto> {
+  getLedgerCommitDetails(ledgerCommitId: string, signal?: AbortSignal): Promise<LedgerCommitDto> {
     return requestLedgerJson<LedgerCommitDto>(
       `/ledger-commits/${encodeURIComponent(ledgerCommitId)}`,
+      { signal },
     );
   },
 
@@ -124,12 +125,12 @@ export const ledgerSagasApi = {
     );
   },
 
-  listEscrowOperations(): Promise<EscrowOperationSummaryDto[]> {
-    return requestLedgerJson<EscrowOperationSummaryDto[]>('/escrows?page=1&pageSize=50');
+  listEscrowOperations(signal?: AbortSignal): Promise<EscrowOperationSummaryDto[]> {
+    return requestLedgerJson<EscrowOperationSummaryDto[]>('/escrows?page=1&pageSize=50', { signal });
   },
 
-  async listCompensationSagas(): Promise<CompensationSagaDto[]> {
-    const items = await requestLedgerJson<BackendSagaSummaryDto[]>('/sagas?page=1&pageSize=50');
+  async listCompensationSagas(signal?: AbortSignal): Promise<CompensationSagaDto[]> {
+    const items = await requestLedgerJson<BackendSagaSummaryDto[]>('/sagas?page=1&pageSize=50', { signal });
     return Array.isArray(items) ? items.map(mapSagaSummary) : [];
   },
 

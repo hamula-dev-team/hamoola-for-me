@@ -10,6 +10,7 @@ using Hamoola.Modules.Finance.Application.Features.Transfers;
 using Hamoola.Modules.Finance.Application.Features.Wallets;
 using Hamoola.Modules.Finance.Infrastructure.Identity;
 using Hamoola.Modules.Finance.Infrastructure.Persistence;
+using Hamoola.Modules.Finance.Infrastructure.Workers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -49,6 +50,11 @@ public static class FinanceModuleExtensions
         services.AddScoped<IFinanceWalletReader, FinanceWalletReader>();
         services.AddScoped<IFinanceEscrowGateway, FinanceEscrowGateway>();
         services.AddScoped<EscrowOperationsAdminService>();
+
+        if (configuration.GetValue("Finance:BackgroundWorker:Enabled", true))
+        {
+            services.AddHostedService<FinanceSagaAndOutboxWorker>();
+        }
 
         return services;
     }
