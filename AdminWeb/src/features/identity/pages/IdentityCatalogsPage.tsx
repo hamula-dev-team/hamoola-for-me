@@ -104,21 +104,23 @@ export function IdentityCatalogsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[22px] font-extrabold text-[#0F172A]">
+        <h1 className="text-[20px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
           {t('identity:screens.IdentityCatalogsScreen.title')}
         </h1>
-        <p className="mt-1 text-[14px] text-[#64748B]">
+        <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
           {t('identity:screens.IdentityCatalogsScreen.subtitle')}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]">
         {canPortals && (
           <button
             type="button"
             onClick={() => setTab('portals')}
-            className={`border-b-2 px-4 py-3 text-[14px] font-bold ${
-              tab === 'portals' ? 'border-[#0B1E3D] text-[#0B1E3D]' : 'border-transparent text-[#64748B]'
+            className={`inline-flex h-[36px] cursor-pointer items-center rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors ${
+              tab === 'portals'
+                ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]'
             }`}
           >
             {t('identity:screens.IdentityCatalogsScreen.tabs.portals')}
@@ -128,8 +130,10 @@ export function IdentityCatalogsPage() {
           <button
             type="button"
             onClick={() => setTab('nationalities')}
-            className={`border-b-2 px-4 py-3 text-[14px] font-bold ${
-              tab === 'nationalities' ? 'border-[#0B1E3D] text-[#0B1E3D]' : 'border-transparent text-[#64748B]'
+            className={`inline-flex h-[36px] cursor-pointer items-center rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors ${
+              tab === 'nationalities'
+                ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]'
             }`}
           >
             {t('identity:screens.IdentityCatalogsScreen.tabs.nationalities')}
@@ -139,8 +143,10 @@ export function IdentityCatalogsPage() {
           <button
             type="button"
             onClick={() => setTab('terms')}
-            className={`border-b-2 px-4 py-3 text-[14px] font-bold ${
-              tab === 'terms' ? 'border-[#0B1E3D] text-[#0B1E3D]' : 'border-transparent text-[#64748B]'
+            className={`inline-flex h-[36px] cursor-pointer items-center rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors ${
+              tab === 'terms'
+                ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]'
             }`}
           >
             {t('identity:screens.IdentityCatalogsScreen.tabs.terms')}
@@ -151,61 +157,69 @@ export function IdentityCatalogsPage() {
       {tab === 'portals' && canPortals && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {portalsLoading ? (
-            <div className="col-span-full rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] text-[#64748B]">
+            <div className="col-span-full rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[13px] font-semibold text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
               {t('identity:screens.IdentityCatalogsScreen.portals.loading')}
             </div>
           ) : (
             portals.map((portal) => {
               const isAdminPortal = portal.code === 'ADMIN_WEB';
               return (
-                <div
+                <article
                   key={portal.code}
-                  className="flex flex-col justify-between rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs"
+                  className="flex flex-col overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] transition-colors hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#1E293B] dark:hover:border-[#80ACE0]"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-[16px] font-bold text-[#0F172A]">
-                          {locale === 'ar' ? portal.nameAr : portal.nameEn}
-                        </h3>
-                        <p dir="ltr" className="text-[12px] font-semibold text-[#64748B]">
-                          {portal.code}
-                        </p>
+                  <div
+                    className={`h-[3px] w-full ${
+                      portal.isActive ? 'bg-[#10B981]' : 'bg-[#64748B]'
+                    }`}
+                  />
+                  <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                            {locale === 'ar' ? portal.nameAr : portal.nameEn}
+                          </h3>
+                          <p dir="ltr" className="mt-0.5 font-mono text-[11.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                            {portal.code}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${
+                            portal.isActive
+                              ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : 'bg-[#E2E8F0] text-[#334155] dark:bg-[#334155] dark:text-[#94A3B8]'
+                          }`}
+                        >
+                          {portal.isActive
+                            ? t('identity:screens.IdentityCatalogsScreen.portals.active')
+                            : t('identity:screens.IdentityCatalogsScreen.portals.inactive')}
+                        </span>
                       </div>
-                      <span
-                        className={`rounded-full px-3 py-1 text-[12px] font-bold ${
-                          portal.isActive ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#E2E8F0] text-[#334155]'
-                        }`}
-                      >
-                        {portal.isActive
-                          ? t('identity:screens.IdentityCatalogsScreen.portals.active')
-                          : t('identity:screens.IdentityCatalogsScreen.portals.inactive')}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-[13px] text-[#64748B]">
-                      {t(`identity:statuses.portalCategory.${portal.portalCategory}`, {
-                        defaultValue: portal.portalCategory,
-                      })}
-                    </p>
-                  </div>
 
-                  <div className="mt-4 border-t border-[#F1F5F9] pt-3">
+                      <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-2 text-[12.5px] font-semibold text-[#475569] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#CBD5E1]">
+                        {t(`identity:statuses.portalCategory.${portal.portalCategory}`, {
+                          defaultValue: portal.portalCategory,
+                        })}
+                      </div>
+                    </div>
+
                     {isAdminPortal ? (
-                      <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#64748B]">
+                      <div className="flex h-[36px] items-center justify-center gap-1.5 rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] text-[12px] font-semibold text-[#64748B] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#94A3B8]">
                         <AppIcon name="shield" size="sm" />
-                        {t('identity:screens.IdentityCatalogsScreen.portals.adminProtected')}
-                      </span>
+                        <span>{t('identity:screens.IdentityCatalogsScreen.portals.adminProtected')}</span>
+                      </div>
                     ) : (
                       <button
                         type="button"
                         onClick={() => void handleTogglePortal(portal.code, portal.rowVersion)}
-                        className="h-[40px] w-full rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] text-[13px] font-bold text-[#0B1E3D] hover:bg-[#F8FAFC]"
+                        className="inline-flex h-[36px] w-full cursor-pointer items-center justify-center rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] text-[12.5px] font-semibold text-[#14213D] transition-colors hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
                       >
                         {t('identity:screens.IdentityCatalogsScreen.portals.toggleBtn')}
                       </button>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })
           )}
@@ -221,78 +235,86 @@ export function IdentityCatalogsPage() {
                 setEditingNat(null);
                 setNatModalOpen(true);
               }}
-              className="inline-flex h-[44px] items-center gap-2 rounded-[10px] bg-[#0B1E3D] px-4 text-[14px] font-bold text-white hover:bg-[#142F5C]"
+              className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#14B8A6] px-4 text-[13px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
             >
               <AppIcon name="plus" size="sm" />
               <span>{t('identity:screens.IdentityCatalogsScreen.nationalities.addBtn')}</span>
             </button>
           </div>
-          <div className="overflow-hidden rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] shadow-xs">
-            {nationalitiesLoading ? (
-              <div className="p-8 text-center text-[14px] text-[#64748B]">
-                {t('identity:screens.IdentityCatalogsScreen.nationalities.loading')}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-[#E2E8F0] text-start">
-                  <thead className="bg-[#F8FAFC] text-[12px] font-bold text-[#475569]">
-                    <tr>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.nationalities.columns.code')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.nationalities.columns.nameAr')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.nationalities.columns.nameEn')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.nationalities.columns.status')}</th>
-                      <th className="px-4 py-3.5 text-end">{t('identity:screens.IdentityCatalogsScreen.nationalities.columns.actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-[14px]">
-                    {nationalities.map((nat) => (
-                      <tr key={nat.code} className="hover:bg-[#F8FAFC]">
-                        <td dir="ltr" className="px-4 py-3.5 font-bold text-[#0F172A]">
+          {nationalitiesLoading ? (
+            <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[13px] font-semibold text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
+              {t('identity:screens.IdentityCatalogsScreen.nationalities.loading')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {nationalities.map((nat) => (
+                <article
+                  key={nat.code}
+                  className="flex flex-col overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] transition-colors hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#1E293B] dark:hover:border-[#80ACE0]"
+                >
+                  <div
+                    className={`h-[3px] w-full ${
+                      nat.isActive ? 'bg-[#10B981]' : 'bg-[#64748B]'
+                    }`}
+                  />
+                  <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                            {nat.nameAr}
+                          </h3>
+                          <p dir="ltr" className="mt-0.5 truncate text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                            {nat.nameEn}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${
+                            nat.isActive
+                              ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : 'bg-[#E2E8F0] text-[#334155] dark:bg-[#334155] dark:text-[#94A3B8]'
+                          }`}
+                        >
+                          {nat.isActive
+                            ? t('identity:screens.IdentityCatalogsScreen.nationalities.active')
+                            : t('identity:screens.IdentityCatalogsScreen.nationalities.inactive')}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-1.5 dark:border-[#334155] dark:bg-[#0F172A]">
+                        <span className="text-[11.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                          {t('identity:screens.IdentityCatalogsScreen.nationalities.columns.code')}
+                        </span>
+                        <span dir="ltr" className="font-mono text-[12.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
                           {nat.code}
-                        </td>
-                        <td className="px-4 py-3.5 text-[#0F172A]">{nat.nameAr}</td>
-                        <td dir="ltr" className="px-4 py-3.5 text-[#475569]">
-                          {nat.nameEn}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span
-                            className={`rounded-full px-3 py-1 text-[12px] font-bold ${
-                              nat.isActive ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#E2E8F0] text-[#334155]'
-                            }`}
-                          >
-                            {nat.isActive
-                              ? t('identity:screens.IdentityCatalogsScreen.nationalities.active')
-                              : t('identity:screens.IdentityCatalogsScreen.nationalities.inactive')}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-end">
-                          <div className="inline-flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingNat(nat);
-                                setNatModalOpen(true);
-                              }}
-                              className="h-[36px] rounded-[8px] border border-[#CBD5E1] px-3 text-[13px] font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-                            >
-                              {t('identity:screens.IdentityCatalogsScreen.nationalities.editBtn')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleNationality(nat.code)}
-                              className="h-[36px] rounded-[8px] border border-[#CBD5E1] px-3 text-[13px] font-semibold text-[#0B1E3D] hover:bg-[#F1F5F9]"
-                            >
-                              {t('identity:screens.IdentityCatalogsScreen.nationalities.toggleBtn')}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingNat(nat);
+                          setNatModalOpen(true);
+                        }}
+                        className="h-[36px] flex-1 cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[12.5px] font-semibold text-[#14213D] transition-colors hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
+                      >
+                        {t('identity:screens.IdentityCatalogsScreen.nationalities.editBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleNationality(nat.code)}
+                        className="h-[36px] flex-1 cursor-pointer rounded-[6px] bg-[#14B8A6] px-3 text-[12.5px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
+                      >
+                        {t('identity:screens.IdentityCatalogsScreen.nationalities.toggleBtn')}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -302,7 +324,7 @@ export function IdentityCatalogsPage() {
             <select
               value={termsRoleFilter}
               onChange={(e) => setTermsRoleFilter(e.target.value)}
-              className="h-[44px] rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[14px] text-[#0F172A]"
+              className="h-[44px] rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[14px] text-[#14213D]"
             >
               <option value="">{t('identity:screens.IdentityCatalogsScreen.terms.allRoles')}</option>
               <option value="SHIPPER">{t('identity:statuses.role.SHIPPER')}</option>
@@ -313,14 +335,14 @@ export function IdentityCatalogsPage() {
             <button
               type="button"
               onClick={() => setTermsModalOpen(true)}
-              className="inline-flex h-[44px] items-center gap-2 rounded-[10px] bg-[#0B1E3D] px-4 text-[14px] font-bold text-white hover:bg-[#142F5C]"
+              className="inline-flex h-[44px] items-center gap-2 rounded-[6px] bg-[#14B8A6] dark:bg-[#10B981] px-4 text-[14px] font-bold text-white hover:bg-[#142F5C]"
             >
               <AppIcon name="plus" size="sm" />
               <span>{t('identity:screens.IdentityCatalogsScreen.terms.publishBtn')}</span>
             </button>
           </div>
 
-          <div className="overflow-hidden rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] shadow-xs">
+          <div className="overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF]">
             {termsLoading ? (
               <div className="p-8 text-center text-[14px] text-[#64748B]">
                 {t('identity:screens.IdentityCatalogsScreen.terms.loading')}
@@ -340,13 +362,13 @@ export function IdentityCatalogsPage() {
                   <tbody className="divide-y divide-[#E2E8F0] text-[14px]">
                     {terms.map((item) => (
                       <tr key={item.id} className="hover:bg-[#F8FAFC]">
-                        <td className="px-4 py-3.5 font-semibold text-[#0F172A]">
+                        <td className="px-4 py-3.5 font-semibold text-[#14213D]">
                           {t(`identity:statuses.role.${item.targetRole}`, { defaultValue: item.targetRole })}
                         </td>
-                        <td dir="ltr" className="px-4 py-3.5 font-bold text-[#0F172A]">
+                        <td dir="ltr" className="px-4 py-3.5 font-bold text-[#14213D]">
                           {item.versionCode}
                         </td>
-                        <td className="px-4 py-3.5 text-[#0F172A]">
+                        <td className="px-4 py-3.5 text-[#14213D]">
                           {locale === 'ar' ? item.titleAr : item.titleEn}
                         </td>
                         <td className="px-4 py-3.5">

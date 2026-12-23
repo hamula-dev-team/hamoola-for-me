@@ -98,6 +98,7 @@ export function DepartmentsRolesPage() {
   const [newRolePerms, setNewRolePerms] = useState<PermissionCode[]>([]);
   const [createRoleError, setCreateRoleError] = useState<string | null>(null);
   const [isCreatingRole, setIsCreatingRole] = useState(false);
+  const [workspaceTab, setWorkspaceTab] = useState<'roles' | 'settings'>('roles');
 
   useEscapeKey(isCreateDeptOpen && !isCreatingDept, () => setIsCreateDeptOpen(false));
   useEscapeKey(isCreateRoleOpen && !isCreatingRole, () => setIsCreateRoleOpen(false));
@@ -404,7 +405,7 @@ export function DepartmentsRolesPage() {
           <p className="text-[12px] font-semibold text-[#64748B]">
             {t('admin:nav.groups.internalTeam')}
           </p>
-          <h1 className="mt-1 text-[22px] font-bold text-[#0F172A] sm:text-[24px]">
+          <h1 className="mt-1 text-[22px] font-bold text-[#14213D] sm:text-[24px]">
             {t('admin:nav.departments')}
           </h1>
         </div>
@@ -413,7 +414,7 @@ export function DepartmentsRolesPage() {
           <button
             type="button"
             onClick={() => void fetchCatalogs().then((b) => applyCatalogs(b))}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC]"
           >
             <AppIcon name="refreshCw" size="sm" />
             <span>{t('admin:staff.refreshBtn')}</span>
@@ -426,7 +427,7 @@ export function DepartmentsRolesPage() {
                 setCreateDeptError(null);
                 setIsCreateDeptOpen(true);
               }}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-4 py-2 text-[13.5px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+              className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#14B8A6] px-4 text-[13px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
             >
               <AppIcon name="plus" size="sm" />
               <span>{t('admin:departments.addBtn')}</span>
@@ -436,58 +437,132 @@ export function DepartmentsRolesPage() {
       </header>
 
       {isLoading ? (
-        <div className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] font-semibold text-[#64748B]">
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] font-semibold text-[#64748B]">
           {t('admin:roles.loading')}
         </div>
       ) : loadError ? (
-        <div className="rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] p-5 text-[13.5px] font-bold text-[#B91C1C]">
+        <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-5 text-[13.5px] font-bold text-[#B91C1C]">
           {loadError}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <aside className="space-y-2 lg:col-span-3">
+        <div className="space-y-5">
+          {/* Department Tabs (MonsterASP Light & Dark) */}
+          <div
+            role="tablist"
+            aria-label={t('admin:nav.departments')}
+            className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]"
+          >
             {departments.map((dept) => {
               const isSelected = dept.code === selectedDeptCode;
+              const deptRolesCount = roles.filter(
+                (r) => r.departmentCode === dept.code && r.code !== 'SUPER_ADMIN',
+              ).length;
               return (
                 <button
                   key={dept.code}
                   type="button"
+                  role="tab"
+                  aria-selected={isSelected}
                   onClick={() => syncSelection(dept.code, departments, roles)}
                   className={[
-                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-4 py-3 text-start transition-colors',
+                    'inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors',
                     isSelected
-                      ? 'border-[#4338CA] bg-[#EEF2FF] text-[#4338CA]'
-                      : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#CBD5E1]',
+                      ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                      : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
                   ].join(' ')}
                 >
-                  <span className="min-w-0 truncate text-[14px] font-bold">
-                    {isAr ? dept.nameAr : dept.nameEn}
-                  </span>
+                  <span>{isAr ? dept.nameAr : dept.nameEn}</span>
                   {!dept.isActive && (
-                    <span className="shrink-0 rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-bold text-[#DC2626]">
+                    <span className="rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[10.5px] font-bold text-[#DC2626] dark:bg-rose-500/15 dark:text-rose-300">
                       {t('admin:departments.inactiveBadge')}
                     </span>
                   )}
+                  <span
+                    dir="ltr"
+                    className="rounded-full bg-[#FFFFFF]/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#64748B] dark:bg-[#0F172A]/60 dark:text-[#CBD5E1]"
+                  >
+                    {deptRolesCount}
+                  </span>
                 </button>
               );
             })}
-          </aside>
+          </div>
 
           {selectedDept && (
-            <div className="space-y-5 lg:col-span-9">
+            <div className="space-y-4">
+              {/* Workspace Tab Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceTab('roles')}
+                    className={[
+                      'inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors',
+                      workspaceTab === 'roles'
+                        ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                        : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
+                    ].join(' ')}
+                  >
+                    <span>{t('admin:departments.rolesSectionTitle')}</span>
+                    <span
+                      dir="ltr"
+                      className="rounded-full bg-[#FFFFFF]/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#64748B] dark:bg-[#0F172A]/60 dark:text-[#CBD5E1]"
+                    >
+                      {rolesInSelectedDept.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceTab('settings')}
+                    className={[
+                      'inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors',
+                      workspaceTab === 'settings'
+                        ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                        : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
+                    ].join(' ')}
+                  >
+                    <span>{t('admin:staff.detail.meta.department')}</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-[13px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                    {isAr ? selectedDept.nameAr : selectedDept.nameEn}
+                  </span>
+
+                  {workspaceTab === 'roles' && canManage && !isExecutiveDept && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreateRoleError(null);
+                        setNewRoleNameAr('');
+                        setNewRoleNameEn('');
+                        setNewRolePerms([]);
+                        setIsCreateRoleOpen(true);
+                      }}
+                      className="inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-[6px] bg-[#14B8A6] px-3 text-[12.5px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
+                    >
+                      <AppIcon name="plus" size="xs" />
+                      <span>{t('admin:departments.addRoleBtn')}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
               {/* Department Metadata Card */}
+              {workspaceTab === 'settings' && (
               <form
                 onSubmit={handleSaveDepartment}
                 noValidate
-                className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+                className="space-y-4 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 dark:border-[#334155] dark:bg-[#1E293B]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
-                  <h2 className="text-[16.5px] font-bold text-[#0F172A]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5 dark:border-[#334155]">
+                  <h2 className="text-[16px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
                     {isAr ? selectedDept.nameAr : selectedDept.nameEn}
                   </h2>
 
                   <div className="flex items-center gap-2.5">
-                    <span className="text-[12.5px] font-bold text-[#475569]">
+                    <span className="text-[12.5px] font-bold text-[#475569] dark:text-[#94A3B8]">
                       {deptActive
                         ? t('admin:departments.activeLabel')
                         : t('admin:departments.inactiveBadge')}
@@ -503,7 +578,7 @@ export function DepartmentsRolesPage() {
                       }}
                       className={[
                         'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-55',
-                        deptActive ? 'bg-[#4338CA]' : 'bg-[#CBD5E1]',
+                        deptActive ? 'bg-[#14B8A6]' : 'bg-[#CBD5E1] dark:bg-[#475569]',
                       ].join(' ')}
                     >
                       <span
@@ -524,14 +599,14 @@ export function DepartmentsRolesPage() {
                 {deptSaveError && (
                   <div
                     role="alert"
-                    className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-[13px] font-bold text-[#B91C1C]"
+                    className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-[13px] font-bold text-[#B91C1C] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
                   >
                     {deptSaveError}
                   </div>
                 )}
 
                 {deptSaveSuccess && (
-                  <div className="flex items-center gap-2 rounded-[12px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-[13px] font-bold text-[#15803D]">
+                  <div className="flex items-center gap-2 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-[13px] font-bold text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                     <AppIcon name="checkCircle" size="sm" />
                     <span>{t('admin:departments.savedBanner')}</span>
                   </div>
@@ -539,7 +614,7 @@ export function DepartmentsRolesPage() {
 
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                    <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                       {t('admin:departments.fields.nameAr')}
                     </label>
                     <input
@@ -552,12 +627,12 @@ export function DepartmentsRolesPage() {
                         setDeptSaveError(null);
                         setDeptSaveSuccess(false);
                       }}
-                      className="admin-input min-h-[42px] px-3 text-[13.5px] disabled:opacity-65"
+                      className="admin-input min-h-[40px] px-3 text-[13.5px] disabled:opacity-65"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                    <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                       {t('admin:departments.fields.nameEn')}
                     </label>
                     <input
@@ -571,17 +646,17 @@ export function DepartmentsRolesPage() {
                         setDeptSaveError(null);
                         setDeptSaveSuccess(false);
                       }}
-                      className="admin-input min-h-[42px] px-3 text-[13.5px] disabled:opacity-65"
+                      className="admin-input min-h-[40px] px-3 text-[13.5px] disabled:opacity-65"
                     />
                   </div>
                 </div>
 
                 {canManage && (
-                  <div className="flex justify-end border-t border-[#E2E8F0] pt-3.5">
+                  <div className="flex justify-end border-t border-[#E2E8F0] pt-3.5 dark:border-[#334155]">
                     <button
                       type="submit"
                       disabled={isSavingDept}
-                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-60"
+                      className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#0054A6] px-4 text-[13px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#00468C] disabled:opacity-60 dark:bg-[#4F46E5] dark:hover:bg-[#4338CA]"
                     >
                       <AppIcon name="save" size="sm" />
                       <span>
@@ -593,95 +668,81 @@ export function DepartmentsRolesPage() {
                   </div>
                 )}
               </form>
+              )}
 
               {/* Approved Roles inside Selected Department */}
-              <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
-                  <div>
-                    <h3 className="text-[15.5px] font-bold text-[#0F172A]">
-                      {t('admin:departments.rolesSectionTitle')}
-                    </h3>
-                    <p className="mt-0.5 text-[12px] text-[#64748B]">
-                      {isExecutiveDept
-                        ? t('admin:departments.executiveRolesLockedHint')
-                        : t('admin:departments.executivePermsIsolatedHint')}
-                    </p>
+              {workspaceTab === 'roles' && (
+              <section className="space-y-4 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 dark:border-[#334155] dark:bg-[#1E293B]">
+                {/* Role Selector Pills + Hint */}
+                <div className="space-y-2.5 border-b border-[#E2E8F0] pb-3.5 dark:border-[#334155]">
+                  <div className="flex flex-wrap items-center gap-2" role="tablist">
+                    {rolesInSelectedDept.map((role) => {
+                      const isSelectedRole = role.code === selectedRoleCode;
+                      return (
+                        <button
+                          key={role.code}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelectedRole}
+                          onClick={() => syncRoleForm(role)}
+                          className={[
+                            'inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors',
+                            isSelectedRole
+                              ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                              : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#14213D] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
+                          ].join(' ')}
+                        >
+                          <span>{isAr ? role.nameAr : role.nameEn}</span>
+                          {!role.isActive && (
+                            <span className="rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[10.5px] font-bold text-[#DC2626] dark:bg-rose-500/15 dark:text-rose-300">
+                              {t('admin:departments.inactiveBadge')}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {canManage && !isExecutiveDept && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCreateRoleError(null);
-                        setNewRoleNameAr('');
-                        setNewRoleNameEn('');
-                        setNewRolePerms([]);
-                        setIsCreateRoleOpen(true);
-                      }}
-                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#C7D2FE] bg-[#EEF2FF] px-3.5 py-1.5 text-[12.5px] font-bold text-[#4338CA] hover:bg-[#E0E7FF]"
-                    >
-                      <AppIcon name="plus" size="xs" />
-                      <span>{t('admin:departments.addRoleBtn')}</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Role Tabs within Selected Department */}
-                <div className="flex flex-wrap gap-2">
-                  {rolesInSelectedDept.map((role) => {
-                    const isSelectedRole = role.code === selectedRoleCode;
-                    return (
-                      <button
-                        key={role.code}
-                        type="button"
-                        onClick={() => syncRoleForm(role)}
-                        className={[
-                          'inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 py-1.5 text-[13px] font-bold transition-colors',
-                          isSelectedRole
-                            ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1]',
-                        ].join(' ')}
-                      >
-                        <span>{isAr ? role.nameAr : role.nameEn}</span>
-                        {!role.isActive && (
-                          <span className="rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[10.5px] font-bold text-[#DC2626]">
-                            {t('admin:departments.inactiveBadge')}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                  <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                    {isExecutiveDept
+                      ? t('admin:departments.executiveRolesLockedHint')
+                      : t('admin:departments.executivePermsIsolatedHint')}
+                  </p>
                 </div>
 
                 {selectedRole && (
-                  <form onSubmit={handleSaveRole} noValidate className="space-y-4 border-t border-[#E2E8F0] pt-4">
+                  <form onSubmit={handleSaveRole} noValidate className="space-y-4">
                     {roleSaveError && (
                       <div
                         role="alert"
-                        className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-[13px] font-bold text-[#B91C1C]"
+                        className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-[13px] font-bold text-[#B91C1C] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
                       >
                         {roleSaveError}
                       </div>
                     )}
 
                     {roleSaveSuccess && (
-                      <div className="flex items-center gap-2 rounded-[12px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-[13px] font-bold text-[#15803D]">
+                      <div className="flex items-center gap-2 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-[13px] font-bold text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                         <AppIcon name="checkCircle" size="sm" />
                         <span>{t('admin:departments.savedRoleBanner')}</span>
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
+                    {/* Compact Role Identity & Active Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 dark:border-[#334155] dark:bg-[#0F172A]/60">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[14px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                          {isAr ? selectedRole.nameAr : selectedRole.nameEn}
+                        </span>
                         {selectedRole.isSystem && (
-                          <span className="rounded-full bg-[#EEF2FF] px-3 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
+                          <span className="rounded-full bg-[#EAEEF4] px-2.5 py-0.5 text-[11px] font-bold text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]">
                             {t('admin:departments.systemRoleProtectedBadge')}
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center gap-2.5">
-                        <span className="text-[12.5px] font-bold text-[#475569]">
+                        <span className="text-[12.5px] font-bold text-[#475569] dark:text-[#94A3B8]">
                           {t('admin:departments.roleActiveLabel')}
                         </span>
                         <button
@@ -695,7 +756,7 @@ export function DepartmentsRolesPage() {
                           }}
                           className={[
                             'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-55',
-                            roleActive ? 'bg-[#4338CA]' : 'bg-[#CBD5E1]',
+                            roleActive ? 'bg-[#14B8A6]' : 'bg-[#CBD5E1] dark:bg-[#475569]',
                           ].join(' ')}
                         >
                           <span
@@ -715,7 +776,7 @@ export function DepartmentsRolesPage() {
 
                     <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                        <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                           {t('admin:departments.fields.roleNameAr')}
                         </label>
                         <input
@@ -728,12 +789,12 @@ export function DepartmentsRolesPage() {
                             setRoleSaveError(null);
                             setRoleSaveSuccess(false);
                           }}
-                          className="admin-input min-h-[42px] px-3 text-[13.5px] disabled:opacity-65"
+                          className="admin-input min-h-[40px] px-3 text-[13.5px] disabled:opacity-65"
                         />
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                        <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                           {t('admin:departments.fields.roleNameEn')}
                         </label>
                         <input
@@ -747,15 +808,23 @@ export function DepartmentsRolesPage() {
                             setRoleSaveError(null);
                             setRoleSaveSuccess(false);
                           }}
-                          className="admin-input min-h-[42px] px-3 text-[13.5px] disabled:opacity-65"
+                          className="admin-input min-h-[40px] px-3 text-[13.5px] disabled:opacity-65"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-2.5">
-                      <h4 className="text-[13.5px] font-bold text-[#0F172A]">
-                        {t('admin:departments.permissionsTitle')}
-                      </h4>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                          {t('admin:departments.permissionsTitle')}
+                        </h4>
+                        <span
+                          dir="ltr"
+                          className="rounded-full bg-[#EAEEF4] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]"
+                        >
+                          {roleDraftPerms.length}
+                        </span>
+                      </div>
                       <PermissionSwitchboard
                         permissions={permissions}
                         selectedCodes={roleDraftPerms}
@@ -777,11 +846,11 @@ export function DepartmentsRolesPage() {
                     </div>
 
                     {canManage && (
-                      <div className="flex justify-end border-t border-[#E2E8F0] pt-4">
+                      <div className="flex justify-end border-t border-[#E2E8F0] pt-4 dark:border-[#334155]">
                         <button
                           type="submit"
                           disabled={isSavingRole}
-                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13.5px] font-bold text-[#FFFFFF] hover:bg-[#3730A3] disabled:opacity-60"
+                          className="inline-flex h-[40px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#0054A6] px-5 text-[13.5px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#00468C] disabled:opacity-60 dark:bg-[#4F46E5] dark:hover:bg-[#4338CA]"
                         >
                           <AppIcon name="save" size="sm" />
                           <span>
@@ -795,6 +864,7 @@ export function DepartmentsRolesPage() {
                   </form>
                 )}
               </section>
+              )}
             </div>
           )}
         </div>
@@ -806,10 +876,10 @@ export function DepartmentsRolesPage() {
           <form
             onSubmit={handleCreateDepartment}
             noValidate
-            className="max-h-[90vh] w-full max-w-[620px] space-y-4 overflow-y-auto rounded-[18px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xl"
+            className="max-h-[90vh] w-full max-w-[620px] space-y-4 overflow-y-auto rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-              <h2 className="text-[17px] font-bold text-[#0F172A]">
+              <h2 className="text-[17px] font-bold text-[#14213D]">
                 {t('admin:departments.createModalTitle')}
               </h2>
               <button
@@ -822,14 +892,14 @@ export function DepartmentsRolesPage() {
             </div>
 
             {createDeptError && (
-              <div className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C]">
+              <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C]">
                 {createDeptError}
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
                   {t('admin:departments.fields.nameAr')}
                 </label>
                 <input
@@ -844,7 +914,7 @@ export function DepartmentsRolesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
                   {t('admin:departments.fields.nameEn')}
                 </label>
                 <input
@@ -860,7 +930,7 @@ export function DepartmentsRolesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
                   {t('admin:departments.fields.roleNameAr')}
                 </label>
                 <input
@@ -875,7 +945,7 @@ export function DepartmentsRolesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
                   {t('admin:departments.fields.roleNameEn')}
                 </label>
                 <input
@@ -893,7 +963,7 @@ export function DepartmentsRolesPage() {
             </div>
 
             <div className="space-y-2.5">
-              <h3 className="text-[13.5px] font-bold text-[#0F172A]">
+              <h3 className="text-[13.5px] font-bold text-[#14213D]">
                 {t('admin:departments.permissionsTitle')}
               </h3>
               <PermissionSwitchboard
@@ -915,14 +985,14 @@ export function DepartmentsRolesPage() {
               <button
                 type="button"
                 onClick={() => setIsCreateDeptOpen(false)}
-                className="min-h-[42px] cursor-pointer rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569]"
+                className="min-h-[42px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569]"
               >
                 {t('admin:staff.actions.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={isCreatingDept}
-                className="min-h-[42px] cursor-pointer rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#3730A3] disabled:opacity-60"
+                className="min-h-[42px] cursor-pointer rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#00468C] dark:hover:bg-[#7C3AED] disabled:opacity-60"
               >
                 {isCreatingDept ? t('admin:staff.actions.saving') : t('admin:departments.createSubmitBtn')}
               </button>
@@ -933,39 +1003,37 @@ export function DepartmentsRolesPage() {
 
       {/* Create New Approved Role Inside Selected Department Modal */}
       {isCreateRoleOpen && selectedDept && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleCreateRole}
             noValidate
-            className="max-h-[90vh] w-full max-w-[580px] space-y-4 overflow-y-auto rounded-[18px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xl"
+            className="max-h-[90vh] w-full max-w-[580px] space-y-4 overflow-y-auto rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xl dark:border-[#334155] dark:bg-[#1E293B]"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-              <div>
-                <h2 className="text-[17px] font-bold text-[#0F172A]">
-                  {t('admin:departments.createRoleModalTitle')}
-                </h2>
-                <p className="mt-0.5 text-[12.5px] font-semibold text-[#64748B]">
-                  {isAr ? selectedDept.nameAr : selectedDept.nameEn}
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]">
+              <h2 className="flex flex-wrap items-center gap-2 text-[17px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                <span>{t('admin:departments.createRoleModalTitle')}</span>
+                <span className="rounded-full bg-[#EAEEF4] px-2.5 py-0.5 text-[12.5px] font-bold text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]">
+                  ({isAr ? selectedDept.nameAr : selectedDept.nameEn})
+                </span>
+              </h2>
               <button
                 type="button"
                 onClick={() => setIsCreateRoleOpen(false)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] text-[#64748B] hover:bg-[#F1F5F9]"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[#64748B] hover:bg-[#F1F5F9] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
               >
                 <AppIcon name="x" size="sm" />
               </button>
             </div>
 
             {createRoleError && (
-              <div className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C]">
+              <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
                 {createRoleError}
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.roleNameAr')}
                 </label>
                 <input
@@ -976,11 +1044,11 @@ export function DepartmentsRolesPage() {
                     setNewRoleNameAr(e.target.value);
                     setCreateRoleError(null);
                   }}
-                  className="admin-input min-h-[42px] px-3 text-[13.5px]"
+                  className="admin-input min-h-[40px] px-3 text-[13.5px]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#0F172A]">
+                <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.roleNameEn')}
                 </label>
                 <input
@@ -992,15 +1060,23 @@ export function DepartmentsRolesPage() {
                     setNewRoleNameEn(e.target.value);
                     setCreateRoleError(null);
                   }}
-                  className="admin-input min-h-[42px] px-3 text-[13.5px]"
+                  className="admin-input min-h-[40px] px-3 text-[13.5px]"
                 />
               </div>
             </div>
 
             <div className="space-y-2.5">
-              <h3 className="text-[13.5px] font-bold text-[#0F172A]">
-                {t('admin:departments.permissionsTitle')}
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                  {t('admin:departments.permissionsTitle')}
+                </h3>
+                <span
+                  dir="ltr"
+                  className="rounded-full bg-[#EAEEF4] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]"
+                >
+                  {newRolePerms.length}
+                </span>
+              </div>
               <PermissionSwitchboard
                 permissions={permissions}
                 selectedCodes={newRolePerms}
@@ -1016,18 +1092,18 @@ export function DepartmentsRolesPage() {
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-[#E2E8F0] pt-4">
+            <div className="flex justify-end gap-2.5 border-t border-[#E2E8F0] pt-4 dark:border-[#334155]">
               <button
                 type="button"
                 onClick={() => setIsCreateRoleOpen(false)}
-                className="min-h-[42px] cursor-pointer rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569]"
+                className="inline-flex h-[40px] cursor-pointer items-center rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 text-[13px] font-semibold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
               >
                 {t('admin:staff.actions.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={isCreatingRole}
-                className="min-h-[42px] cursor-pointer rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#3730A3] disabled:opacity-60"
+                className="inline-flex h-[40px] cursor-pointer items-center rounded-[6px] bg-[#0054A6] px-5 text-[13px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#00468C] disabled:opacity-60 dark:bg-[#4F46E5] dark:hover:bg-[#4338CA]"
               >
                 {isCreatingRole ? t('admin:staff.actions.saving') : t('admin:departments.createRoleSubmitBtn')}
               </button>

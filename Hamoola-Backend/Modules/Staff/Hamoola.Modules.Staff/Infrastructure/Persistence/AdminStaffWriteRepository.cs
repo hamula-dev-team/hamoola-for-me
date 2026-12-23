@@ -88,6 +88,22 @@ internal sealed class AdminStaffWriteRepository(
 
             var resolvedRoles = resolvedRolesOutcome.Value;
 
+            if (!actorScope.IsSuperAdmin)
+            {
+                var ownershipOutcome = await EnsureActorHoldsGrantedPermissionsAsync(
+                    connection,
+                    dbTx,
+                    request.ActorStaffId,
+                    resolvedRoles,
+                    request.DirectPermissionCodes,
+                    StaffErrors.StaffCreateGrantRequiresOwnership,
+                    cancellationToken);
+                if (ownershipOutcome.IsFailure)
+                {
+                    return Result.Failure<Guid>(ownershipOutcome.Error);
+                }
+            }
+
             var dbNow = await GetDatabaseNowAsync(connection, dbTx, cancellationToken);
             var nextSeq = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
                 $"SELECT nextval('{StaffDbContext.Schema}.{StaffDbContext.EmployeeCodeSequenceName}');",
@@ -331,6 +347,22 @@ internal sealed class AdminStaffWriteRepository(
             var allowsToAdd = effectiveDesiredAllows.Where(p => !currentAllowSet.Contains(p)).ToArray();
             var deniesToAdd = effectiveDesiredDenies.Where(p => !currentDenySet.Contains(p)).ToArray();
 
+            if (!actorScope.IsSuperAdmin)
+            {
+                var ownershipOutcome = await EnsureActorHoldsGrantedPermissionsAsync(
+                    connection,
+                    dbTx,
+                    request.ActorStaffId,
+                    rolesToAdd,
+                    allowsToAdd,
+                    StaffErrors.StaffUpdateAccessGrantRequiresOwnership,
+                    cancellationToken);
+                if (ownershipOutcome.IsFailure)
+                {
+                    return Result.Failure<Guid>(ownershipOutcome.Error);
+                }
+            }
+
             if (rolesToRevoke.Length > 0)
             {
                 await connection.ExecuteAsync(new CommandDefinition(
@@ -406,6 +438,24 @@ internal sealed class AdminStaffWriteRepository(
 
             await InsertDirectPermissionsAsync(connection, dbTx, request.StaffId, allowsToAdd, "ALLOW", request.ActorStaffId, dbNow, cancellationToken);
             await InsertDirectPermissionsAsync(connection, dbTx, request.StaffId, deniesToAdd, "DENY", request.ActorStaffId, dbNow, cancellationToken);
+
+            if (request.StaffId != request.ActorStaffId &&
+                (rolesToAdd.Length > 0 ||
+                 rolesToRevoke.Length > 0 ||
+                 allowsToAdd.Length > 0 ||
+                 allowsToRevoke.Length > 0 ||
+                 deniesToAdd.Length > 0 ||
+                 deniesToRevoke.Length > 0 ||
+                 departmentTransferred))
+            {
+                await RevokeActiveRefreshTokensAsync(
+                    connection,
+                    dbTx,
+                    request.StaffId,
+                    dbNow,
+                    "STAFF_ACCESS_UPDATED",
+                    cancellationToken);
+            }
 
             var metadataJson = JsonSerializer.Serialize(new
             {
@@ -527,6 +577,17 @@ internal sealed class AdminStaffWriteRepository(
                 },
                 transaction: dbTx,
                 cancellationToken: cancellationToken));
+
+            if (!string.Equals(request.TargetStatus, "ACTIVE", StringComparison.Ordinal))
+            {
+                await RevokeActiveRefreshTokensAsync(
+                    connection,
+                    dbTx,
+                    request.StaffId,
+                    dbNow,
+                    "STAFF_STATUS_CHANGED",
+                    cancellationToken);
+            }
 
             var metadataJson = JsonSerializer.Serialize(new
             {

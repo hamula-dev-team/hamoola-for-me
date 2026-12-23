@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
@@ -52,14 +52,14 @@ export function ShippersDirectoryPage() {
       return (
         <div
           dir={isAr ? 'rtl' : 'ltr'}
-          className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center"
+          className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center"
         >
           <p className="text-[14px] font-bold text-[#64748B]">
             {t('profiles.common.notFound')}
           </p>
           <Link
             to="/users"
-            className="mt-4 inline-block rounded-[10px] bg-[#4338CA] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
+            className="mt-4 inline-block rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
           >
             {t('profiles.common.backToUsersList')}
           </Link>
@@ -103,7 +103,7 @@ export function ShippersDirectoryPage() {
         />
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-2 shadow-xs">
+        <div className="flex flex-wrap gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-2">
           {(
             [
               ['DETAILS', t('profiles.shippers.tabs.details')],
@@ -115,9 +115,9 @@ export function ShippersDirectoryPage() {
               key={tabKey}
               type="button"
               onClick={() => setActiveTab(tabKey)}
-              className={`cursor-pointer rounded-[10px] px-4 py-2 text-[13px] font-bold transition-colors ${
+              className={`cursor-pointer rounded-[6px] px-4 py-2 text-[13px] font-bold transition-colors ${
                 activeTab === tabKey
-                  ? 'bg-[#4338CA] text-[#FFFFFF]'
+                  ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
                   : 'text-[#475569] hover:bg-[#F8FAFC]'
               }`}
             >
@@ -129,10 +129,10 @@ export function ShippersDirectoryPage() {
         {activeTab === 'DETAILS' && (
           <div className="space-y-4">
             {shipper.shipperType === 'BUSINESS' && company && (
-              <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
+              <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
                 <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
                   <AppIcon name="building" size="sm" className="text-[#4338CA]" />
-                  <h2 className="text-[15px] font-bold text-[#0F172A]">
+                  <h2 className="text-[15px] font-bold text-[#14213D]">
                     {t('profiles.shippers.companyCardTitle')}
                   </h2>
                 </div>
@@ -156,10 +156,10 @@ export function ShippersDirectoryPage() {
               </section>
             )}
 
-            <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
+            <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
               <div className="mb-4 flex items-center gap-2 border-b border-[#F1F5F9] pb-3">
                 <AppIcon name="user" size="sm" className="text-[#4338CA]" />
-                <h2 className="text-[15px] font-bold text-[#0F172A]">
+                <h2 className="text-[15px] font-bold text-[#14213D]">
                   {shipper.shipperType === 'BUSINESS'
                     ? t('profiles.shippers.repIdentityTitle')
                     : t('profiles.shippers.personalIdentityTitle')}
@@ -209,8 +209,8 @@ export function ShippersDirectoryPage() {
         )}
 
         {activeTab === 'DOCUMENTS' && (
-          <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-            <h2 className="mb-4 text-[15px] font-bold text-[#0F172A]">
+          <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+            <h2 className="mb-4 text-[15px] font-bold text-[#14213D]">
               {t('profiles.common.verifiedDocumentsTitle')}
             </h2>
             <ApprovedDocumentsGrid
@@ -223,8 +223,8 @@ export function ShippersDirectoryPage() {
         )}
 
         {activeTab === 'HISTORY' && (
-          <section className="space-y-3 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
-            <h2 className="text-[15px] font-bold text-[#0F172A]">
+          <section className="space-y-3 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+            <h2 className="text-[15px] font-bold text-[#14213D]">
               {t('profiles.shippers.tabs.history')}
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -314,7 +314,7 @@ export function ShippersDirectoryPage() {
     <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-bold text-[#0F172A]">
+          <h1 className="text-[22px] font-bold text-[#14213D]">
             {t('profiles.shippers.title')}
           </h1>
           <p className="mt-0.5 text-[13px] text-[#64748B]">
@@ -331,7 +331,7 @@ export function ShippersDirectoryPage() {
                 onClick={() => setTypeFilter(key)}
                 className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors ${
                   typeFilter === key
-                    ? 'bg-[#4338CA] text-[#FFFFFF]'
+                    ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
                     : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]'
                 }`}
               >
@@ -351,7 +351,7 @@ export function ShippersDirectoryPage() {
         isAr={isAr}
       />
 
-      <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs">
+      <section className="space-y-4 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
         <div className="relative max-w-[380px]">
           <AppIcon name="search" size="sm" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
           <input
@@ -359,7 +359,7 @@ export function ShippersDirectoryPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('profiles.shippers.searchPlaceholder')}
-            className="w-full rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] py-2 pe-3 ps-9 text-[13px] text-[#0F172A] outline-none focus:border-[#4338CA]"
+            className="w-full rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] py-2 pe-3 ps-9 text-[13px] text-[#14213D] outline-none focus:border-[#0054A6] dark:border-[#7C3AED]"
           />
         </div>
 
@@ -395,7 +395,7 @@ export function ShippersDirectoryPage() {
                   className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
                 >
                   <td className="py-3.5 pe-4 text-start">
-                    <div className="font-bold text-[#0F172A]">
+                    <div className="font-bold text-[#14213D]">
                       {row.displayTitle}
                     </div>
                     {(row.shipper.shipperType === 'BUSINESS' &&
@@ -423,7 +423,7 @@ export function ShippersDirectoryPage() {
                       {formatProfileValue(row.shipper.shipperType, isAr)}
                     </span>
                   </td>
-                  <td className="py-3.5 pe-4 text-start font-semibold text-[#0F172A]">
+                  <td className="py-3.5 pe-4 text-start font-semibold text-[#14213D]">
                     <span dir="ltr" className="inline-block tabular-nums">
                       {row.docCode}
                     </span>
@@ -444,7 +444,7 @@ export function ShippersDirectoryPage() {
                         e.stopPropagation();
                         navigate(`/shippers/${row.shipper.id}`);
                       }}
-                      className="cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
+                      className="cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
                     >
                       {t('profiles.common.openProfileBtn')}
                     </button>

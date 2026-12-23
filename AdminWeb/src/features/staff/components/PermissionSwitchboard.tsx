@@ -11,6 +11,7 @@ interface PermissionSwitchboardProps {
   superAdminLockedCodes?: readonly PermissionCode[];
   targetDepartmentCode?: DepartmentCode;
   viewerIsSuperAdmin?: boolean;
+  viewerPermissions?: readonly PermissionCode[];
   mode: 'employee' | 'department';
   disabled?: boolean;
   protectedCoreLocked?: boolean;
@@ -30,6 +31,7 @@ const CORE_GOVERNANCE_PERMS = new Set<PermissionCode>([
 ]);
 
 const GROUP_ORDER = [
+  'identity',
   'verification',
   'profiles',
   'staff',
@@ -44,6 +46,7 @@ type GroupKey = (typeof GROUP_ORDER)[number];
 function resolveGroupKey(code: string): GroupKey {
   const prefix = code.split('.')[0]?.trim().toLowerCase();
   if (
+    prefix === 'identity' ||
     prefix === 'verification' ||
     prefix === 'profiles' ||
     prefix === 'staff' ||
@@ -77,6 +80,7 @@ export function PermissionSwitchboard({
   superAdminLockedCodes = [],
   targetDepartmentCode,
   viewerIsSuperAdmin = true,
+  viewerPermissions,
   mode,
   disabled = false,
   protectedCoreLocked = false,
@@ -110,6 +114,7 @@ export function PermissionSwitchboard({
   const selectedSet = new Set(selectedCodes);
   const superAdminLockedSet = new Set(superAdminLockedCodes);
   const explicitLockedSet = new Set(protectedLockedCodes);
+  const viewerPermSet = viewerPermissions ? new Set(viewerPermissions) : null;
 
   const grouped = new Map<GroupKey, StaffPermissionCatalogDto[]>();
   for (const perm of activePermissions) {
@@ -135,18 +140,33 @@ export function PermissionSwitchboard({
   return (
     <div className="space-y-3">
       {hasVisibleSuperAdminLocks && (
-        <p className="text-[12px] font-semibold text-[#64748B]">
+        <p className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
           {t('staff.switchboard.superAdminLockHint')}
         </p>
       )}
 
-      {orderedSections.map((section) => (
+      {orderedSections.map((section) => {
+        const enabledInSection = section.items.filter((perm) => {
+          if (mode === 'department') return selectedSet.has(perm.code);
+          const fromRole = roleIncludedCodes?.has(perm.code) ?? false;
+          return (fromRole && !denySet.has(perm.code)) || allowSet.has(perm.code);
+        }).length;
+
+        return (
         <div
           key={section.key}
-          className="space-y-2.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3"
+          className="space-y-2.5 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 dark:border-[#334155] dark:bg-[#0F172A]/60"
         >
-          <div className="text-[12px] font-bold text-[#475569]">
-            {t(`staff.switchboard.groups.${section.key}`)}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold text-[#475569] dark:text-[#94A3B8]">
+              {t(`staff.switchboard.groups.${section.key}`)}
+            </span>
+            <span
+              dir="ltr"
+              className="rounded-full bg-[#EAEEF4] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]"
+            >
+              {enabledInSection} / {section.items.length}
+            </span>
           </div>
 
           <div className={`grid gap-2.5 ${columnsClassName}`}>
@@ -158,10 +178,15 @@ export function PermissionSwitchboard({
                 mode === 'employee' &&
                 !viewerIsSuperAdmin &&
                 superAdminLockedSet.has(perm.code);
+              const isUnheldByViewer =
+                mode === 'employee' &&
+                !viewerIsSuperAdmin &&
+                viewerPermSet !== null &&
+                !viewerPermSet.has(perm.code);
 
               let isChecked = false;
               let badgeLabel: string | null = null;
-              let badgeClass = 'bg-[#F1F5F9] text-[#475569]';
+              let badgeClass = 'bg-[#F1F5F9] text-[#475569] dark:bg-[#334155] dark:text-[#CBD5E1]';
 
               if (mode === 'department') {
                 isChecked = selectedSet.has(perm.code);
@@ -175,35 +200,39 @@ export function PermissionSwitchboard({
                 if (isLockedBySuperAdmin) {
                   badgeLabel = t('staff.switchboard.lockedBySuperAdminTag');
                   badgeClass = isDenied
-                    ? 'bg-[#FEE2E2] text-[#DC2626]'
-                    : 'bg-[#FEF3C7] text-[#92400E]';
+                    ? 'bg-[#FEE2E2] text-[#DC2626] dark:bg-rose-500/15 dark:text-rose-300'
+                    : 'bg-[#FEF3C7] text-[#92400E] dark:bg-amber-500/15 dark:text-amber-300';
+                } else if (isUnheldByViewer) {
+                  badgeLabel = t('staff.switchboard.unheldByActorTag');
+                  badgeClass = 'bg-[#E2E8F0] text-[#475569] dark:bg-[#334155] dark:text-[#94A3B8]';
                 } else if (isDenied && fromRole) {
                   badgeLabel = t('staff.switchboard.revokedTag');
-                  badgeClass = 'bg-[#FEE2E2] text-[#DC2626]';
+                  badgeClass = 'bg-[#FEE2E2] text-[#DC2626] dark:bg-rose-500/15 dark:text-rose-300';
                 } else if (isExtra && !fromRole) {
                   badgeLabel = t('staff.switchboard.addedTag');
-                  badgeClass = 'bg-[#EEF2FF] text-[#4338CA]';
+                  badgeClass = 'bg-[#EEF2FF] text-[#4338CA] dark:bg-indigo-500/15 dark:text-indigo-300';
                 } else if (fromRole && isChecked) {
                   badgeLabel = t('staff.switchboard.fromDeptTag');
-                  badgeClass = 'bg-[#F1F5F9] text-[#475569]';
+                  badgeClass = 'bg-[#F1F5F9] text-[#475569] dark:bg-[#334155] dark:text-[#CBD5E1]';
                 }
               }
 
-              const isControlDisabled = disabled || isLockedCore || isLockedBySuperAdmin;
+              const isControlDisabled =
+                disabled || isLockedCore || isLockedBySuperAdmin || isUnheldByViewer;
 
               return (
                 <div
                   key={perm.code}
                   className={[
-                    'flex min-h-[46px] items-center justify-between gap-3 rounded-[10px] border px-3.5 py-2 transition-colors',
+                    'flex min-h-[46px] items-center justify-between gap-3 rounded-[6px] border px-3.5 py-2 transition-colors',
                     isChecked
-                      ? 'border-[#CBD5E1] bg-[#FFFFFF]'
-                      : 'border-[#E2E8F0] bg-[#F1F5F9]',
+                      ? 'border-[#14B8A6]/45 bg-[#FFFFFF] dark:border-[#14B8A6]/50 dark:bg-[#1E293B]'
+                      : 'border-[#E2E8F0] bg-[#F1F5F9]/75 dark:border-[#334155] dark:bg-[#1E293B]/45',
                     isControlDisabled ? 'opacity-65' : '',
                   ].join(' ')}
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-bold text-[#0F172A]">
+                    <span className="text-[13px] font-semibold text-[#14213D] dark:text-[#F1F5F9]">
                       {isAr ? perm.nameAr : perm.nameEn}
                     </span>
                     {badgeLabel && (
@@ -223,8 +252,8 @@ export function PermissionSwitchboard({
                     disabled={isControlDisabled}
                     onClick={() => onToggle(perm.code)}
                     className={[
-                      'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed',
-                      isChecked ? 'bg-[#4338CA]' : 'bg-[#CBD5E1]',
+                      'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6] disabled:cursor-not-allowed',
+                      isChecked ? 'bg-[#14B8A6]' : 'bg-[#CBD5E1] dark:bg-[#475569]',
                     ].join(' ')}
                   >
                     <span
@@ -244,7 +273,8 @@ export function PermissionSwitchboard({
             })}
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

@@ -428,4 +428,76 @@ internal static class StaffAccessSqlHelper
             new { ExcludeStaffId = excludeStaffId },
             transaction: dbTx,
             cancellationToken: cancellationToken));
+
+    public static async Task<Result> EnsureActorHoldsGrantedPermissionsAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        Guid actorStaffId,
+        IReadOnlyCollection<string> roleCodesToCheck,
+        IReadOnlyCollection<string> directAllowsToCheck,
+        string errorCode,
+        CancellationToken cancellationToken)
+    {
+        if (roleCodesToCheck.Count == 0 && directAllowsToCheck.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        var requiredPermissions = new HashSet<string>(directAllowsToCheck, StringComparer.Ordinal);
+        if (roleCodesToCheck.Count > 0)
+        {
+            var rolePerms = await connection.QueryAsync<string>(new CommandDefinition(
+                """
+                SELECT DISTINCT permission_code
+                FROM rbac.role_permissions
+                WHERE role_code = ANY(@RoleCodes);
+                """,
+                new { RoleCodes = roleCodesToCheck.ToArray() },
+                transaction: dbTx,
+                cancellationToken: cancellationToken));
+
+            foreach (var perm in rolePerms)
+            {
+                requiredPermissions.Add(perm);
+            }
+        }
+
+        if (requiredPermissions.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        var actorEffectivePermissions = (await connection.QueryAsync<string>(new CommandDefinition(
+                """
+                SELECT permission_code
+                FROM staff.get_staff_effective_permissions(@ActorStaffId);
+                """,
+                new { ActorStaffId = actorStaffId },
+                transaction: dbTx,
+                cancellationToken: cancellationToken)))
+            .ToHashSet(StringComparer.Ordinal);
+
+        return requiredPermissions.All(actorEffectivePermissions.Contains)
+            ? Result.Success()
+            : Result.Failure(DomainError.Forbidden(errorCode));
+    }
+
+    public static Task RevokeActiveRefreshTokensAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        Guid staffId,
+        DateTimeOffset revokedAt,
+        string revokeReason,
+        CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE staff.refresh_tokens
+            SET revoked_at = @RevokedAt,
+                revoke_reason = COALESCE(revoke_reason, @RevokeReason)
+            WHERE staff_id = @StaffId
+              AND revoked_at IS NULL;
+            """,
+            new { StaffId = staffId, RevokedAt = revokedAt, RevokeReason = revokeReason },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
 }

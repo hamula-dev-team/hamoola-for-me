@@ -56,6 +56,7 @@ public static class StaffErrors
     public const string StaffCreateRoleDepartmentMismatch = "Staff.Staff.Create.RoleDepartmentMismatch";
     public const string StaffCreateSuperAdminSingletonLocked = "Staff.Staff.Create.SuperAdminSingletonLocked";
     public const string StaffCreateHierarchyForbidden = "Staff.Staff.Create.HierarchyForbidden";
+    public const string StaffCreateGrantRequiresOwnership = "Staff.Staff.Create.GrantRequiresOwnership";
     public const string StaffCreateAuditReasonRequired = "Staff.Staff.Create.AuditReasonRequired";
     public const string StaffCreateForbidden = "Staff.Staff.Create.Forbidden";
     public const string StaffUpdateAccessSuccess = "Staff.Staff.UpdateAccess.Success";
@@ -76,6 +77,7 @@ public static class StaffErrors
     public const string StaffUpdateAccessCannotSelfRevokeSuperAdmin = "Staff.Staff.UpdateAccess.CannotSelfRevokeSuperAdmin";
     public const string StaffUpdateAccessCannotRevokeLastSuperAdmin = "Staff.Staff.UpdateAccess.CannotRevokeLastSuperAdmin";
     public const string StaffUpdateAccessCannotSelfGrantAccess = "Staff.Staff.UpdateAccess.CannotSelfGrantAccess";
+    public const string StaffUpdateAccessGrantRequiresOwnership = "Staff.Staff.UpdateAccess.GrantRequiresOwnership";
     public const string StaffUpdateAccessAuditReasonRequired = "Staff.Staff.UpdateAccess.AuditReasonRequired";
     public const string StaffUpdateAccessForbidden = "Staff.Staff.UpdateAccess.Forbidden";
     public const string StaffChangeStatusSuccess = "Staff.Staff.ChangeStatus.Success";

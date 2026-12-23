@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import type { VerificationRequestItem } from '../../../shared/admin/types.ts';
@@ -78,7 +78,7 @@ export function DocumentViewerPane({
 
   if (!currentDoc) {
     return (
-      <div className="flex h-full items-center justify-center rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 text-[13px] font-semibold text-[#64748B]">
+      <div className="flex h-full items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 text-[13px] font-semibold text-[#64748B]">
         {t('queue.viewer.empty')}
       </div>
     );
@@ -96,9 +96,9 @@ export function DocumentViewerPane({
       : null);
 
   return (
-    <div className="flex min-w-0 flex-col rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-3 shadow-xs sm:p-5 lg:h-full">
+    <div className="flex min-w-0 flex-col rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-3 sm:p-5 lg:h-full">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
-        <h3 className="min-w-0 break-words text-[13px] font-bold text-[#0F172A] sm:text-[14px]">
+        <h3 className="min-w-0 break-words text-[13px] font-bold text-[#14213D] sm:text-[14px]">
           {t('queue.viewer.currentTitlePrefix')}
           <span className="text-[#4338CA]">{currentDocLabel}</span>
         </h3>
@@ -145,7 +145,7 @@ export function DocumentViewerPane({
         </div>
       </div>
 
-      <div className="mt-3 flex min-h-[220px] w-full items-center justify-center overflow-auto rounded-[12px] bg-[#F8FAFC] p-2.5 sm:min-h-[340px] sm:p-4 lg:min-h-0 lg:flex-1">
+      <div className="mt-3 flex min-h-[220px] w-full items-center justify-center overflow-auto rounded-[6px] bg-[#F8FAFC] p-2.5 sm:min-h-[340px] sm:p-4 lg:min-h-0 lg:flex-1">
         {isLoading ? (
           <div className="text-center text-[13px] font-semibold text-[#64748B]">
             {t('queue.viewer.loading')}
@@ -154,7 +154,7 @@ export function DocumentViewerPane({
           <iframe
             src={activeUrl}
             title={currentDocLabel}
-            className="h-[340px] w-full rounded-[12px] border border-[#E2E8F0] bg-[#FFFFFF] sm:h-[440px] lg:h-[520px]"
+            className="h-[340px] w-full rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] sm:h-[440px] lg:h-[520px]"
           />
         ) : activeUrl ? (
           <div className="flex max-h-full w-full items-center justify-center overflow-auto p-1">
@@ -164,11 +164,11 @@ export function DocumentViewerPane({
               style={{
                 transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
               }}
-              className="max-h-[260px] w-auto max-w-full origin-center rounded-[12px] border border-[#E2E8F0] bg-[#FFFFFF] object-contain shadow-sm transition-transform duration-200 sm:max-h-[380px] lg:max-h-[500px]"
+              className="max-h-[260px] w-auto max-w-full origin-center rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] object-contain transition-transform duration-200 sm:max-h-[380px] lg:max-h-[500px]"
             />
           </div>
         ) : (
-          <div className="rounded-[12px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 text-center text-[13px] font-semibold text-[#B91C1C]">
+          <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 text-center text-[13px] font-semibold text-[#B91C1C]">
             {t('queue.viewer.loadError')}
           </div>
         )}
@@ -189,7 +189,7 @@ export function DocumentViewerPane({
                 className={[
                   'max-w-full cursor-pointer rounded-[9px] border px-2.5 py-1.5 text-center text-[11.5px] font-semibold transition-colors sm:px-3 sm:text-[12px]',
                   active
-                    ? 'border-[#4338CA] bg-[#EEF2FF] text-[#312E81]'
+                    ? 'border-[#0054A6] dark:border-[#7C3AED] bg-[#EEF2FF] text-[#312E81]'
                     : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]',
                 ].join(' ')}
               >

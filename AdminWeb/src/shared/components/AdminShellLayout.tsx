@@ -160,63 +160,42 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
     .filter((group) => group.items.length > 0);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col p-4">
-      <div className="shrink-0 space-y-3">
-        <div className="flex items-start justify-between gap-2 rounded-[14px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[#4338CA]">
-                <AppIcon name="userCheck" size="md" />
-              </span>
-              <div className="min-w-0">
-                <div className="truncate text-[14px] font-bold leading-snug text-[#0F172A]">
-                  {displayShortName}
-                </div>
-              </div>
-            </div>
-
-            <NavLink
-              to="/profile"
-              onClick={() => setMobileNavOpen(false)}
-              className={({ isActive }) =>
-                [
-                  'inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-[12.5px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
-                  isActive
-                    ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                    : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#4338CA] hover:text-[#4338CA]',
-                ].join(' ')
-              }
-            >
-              <span>{t('admin:nav.viewMyProfile')}</span>
-            </NavLink>
-          </div>
-
-          <button
-            type="button"
-            aria-label={t('admin:nav.closeMenu')}
-            onClick={() => setMobileNavOpen(false)}
-            className="flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E2E8F0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] lg:hidden"
-          >
-            <AppIcon name="x" size="md" />
-          </button>
+    <div className="flex h-full flex-col px-3 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#CBD5E1]/70 pb-2.5 dark:border-[#334155]">
+        <div className="flex min-w-0 items-center gap-2 px-1">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#0054A6] text-[#FFFFFF]">
+            <AppIcon name="shield" size="sm" />
+          </span>
+          <span className="truncate text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+            {t('common:brand.name', { defaultValue: 'Hamoola' })}
+          </span>
         </div>
+
+        <button
+          type="button"
+          aria-label={t('admin:nav.closeMenu')}
+          onClick={() => setMobileNavOpen(false)}
+          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#64748B] transition-colors hover:bg-[#CBD5E1]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6] dark:text-[#94A3B8] dark:hover:bg-[#334155] lg:hidden"
+        >
+          <AppIcon name="x" size="sm" />
+        </button>
       </div>
 
       <nav
         aria-label={t('common:brand.subtitle')}
-        className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pe-1"
+        className="mt-2.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {visibleNavGroups.map((group, idx) => (
           <div
             key={group.id}
-            className={idx > 0 ? 'border-t border-[#E2E8F0] pt-3' : undefined}
+            className={idx > 0 ? 'border-t border-[#CBD5E1]/60 pt-2 dark:border-[#334155]' : undefined}
           >
             {group.titleKey && (
-              <div className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-[#64748B]">
+              <div className="mb-1 px-2.5 text-[10.5px] font-bold tracking-wide text-[#94A3B8] dark:text-[#64748B]">
                 {t(group.titleKey)}
               </div>
             )}
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {group.items.map((item) => {
                 const isVerificationNav =
                   item.to === '/verification-queue' && canViewVerification;
@@ -241,10 +220,10 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
                     onClick={() => setMobileNavOpen(false)}
                     className={({ isActive }) =>
                       [
-                        'flex min-h-[42px] cursor-pointer items-center gap-2.5 rounded-[12px] px-3 py-2 text-[13.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA]',
+                        'flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#004697]',
                         isActive
-                          ? 'bg-[#4338CA] text-[#FFFFFF]'
-                          : 'text-[#0F172A] hover:bg-[#F1F5F9]',
+                          ? 'bg-[#CBD5E1]/90 font-semibold text-[#004697] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                          : 'font-medium text-[#14213D] hover:bg-[#CBD5E1]/40 dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
                       ].join(' ')
                     }
                   >
@@ -324,14 +303,14 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      <div className="mt-3 shrink-0 border-t border-[#E2E8F0] pt-3">
+      <div className="mt-3 shrink-0 border-t border-[#CBD5E1]/70 pt-3 dark:border-[#334155]">
         <button
           type="button"
           onClick={() => {
             signOut();
             navigate('/login', { replace: true });
           }}
-          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[13.5px] font-bold text-[#DC2626] transition-colors hover:bg-[#FEE2E2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DC2626]"
+          className="flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] font-semibold text-[#DC2626] transition-colors hover:bg-[#FEE2E2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DC2626] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
         >
           <AppIcon name="logOut" size="sm" />
           <span>{t('admin:nav.signOut')}</span>
@@ -341,10 +320,10 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
-      <div className="mx-auto flex min-h-screen max-w-[1440px]">
-        {/* Desktop Sidebar (viewport-sticky so primary nav never scrolls away) */}
-        <aside className="hidden w-72 shrink-0 border-e border-[#E2E8F0] bg-[#FFFFFF] lg:sticky lg:top-0 lg:block lg:h-screen">
+    <div className="min-h-screen bg-[#F6F8FB] text-[#14213D] dark:bg-[#0F172A] dark:text-[#F1F5F9] lg:h-screen lg:overflow-hidden">
+      <div className="flex min-h-screen w-full lg:h-full">
+        {/* Desktop Sidebar (#EAEEF4 light, #1E293B dark) - pinned to viewport edge */}
+        <aside className="hidden w-[228px] shrink-0 border-e border-[#CBD5E1]/70 bg-[#EAEEF4] dark:border-[#334155] dark:bg-[#1E293B] lg:block lg:h-full">
           {sidebarContent}
         </aside>
 
@@ -352,27 +331,46 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
         {mobileNavOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div
-              className="fixed inset-0 bg-black/40"
+              className="fixed inset-0 bg-black/50"
               onClick={() => setMobileNavOpen(false)}
             />
-            <aside className="relative z-10 h-full w-72 bg-[#FFFFFF] shadow-xl">
+            <aside className="relative z-10 h-full w-[240px] shrink-0 bg-[#EAEEF4] dark:bg-[#1E293B]">
               {sidebarContent}
             </aside>
           </div>
         )}
 
-        {/* Main Content Area */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 sm:px-6 lg:px-8">
+        {/* Main Content Area (independent vertical scroll so sidebar never shifts) */}
+        <div className="flex min-w-0 flex-1 flex-col lg:h-full lg:overflow-hidden">
+          <header className="sticky top-0 z-30 flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#D8E0EA] bg-[#FFFFFF] px-4 py-2 dark:border-[#334155] dark:bg-[#1E293B] sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 aria-label={t('admin:nav.openMenu')}
                 onClick={() => setMobileNavOpen(true)}
-                className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border border-[#E2E8F0] text-[#0F172A] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] lg:hidden"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#14213D] transition-colors hover:bg-[#F6F8FB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6] dark:border-[#334155] dark:text-[#F1F5F9] dark:hover:bg-[#334155] lg:hidden"
               >
                 <AppIcon name="menu" size="md" />
               </button>
+
+              <NavLink
+                to="/profile"
+                className={({ isActive }) =>
+                  [
+                    'inline-flex h-[38px] items-center gap-2.5 rounded-[6px] border px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6]',
+                    isActive
+                      ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                      : 'border-[#E2E8F0] bg-[#F6F8FB] text-[#14213D] hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:border-[#80ACE0]',
+                  ].join(' ')
+                }
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0054A6] text-[11px] font-bold text-[#FFFFFF]">
+                  {displayShortName.charAt(0).toUpperCase()}
+                </span>
+                <span className="max-w-[180px] truncate text-[13px] font-semibold">
+                  {displayShortName}
+                </span>
+              </NavLink>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -381,7 +379,9 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
+          <main className="min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+            <div className="mx-auto w-full max-w-[1180px]">{children}</div>
+          </main>
         </div>
       </div>
 

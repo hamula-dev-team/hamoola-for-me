@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import type { DepartmentCode, PermissionCode } from '../../../shared/admin/types.ts';
@@ -45,7 +45,7 @@ export function StaffQuickAccessDrawer({
 }: StaffQuickAccessDrawerProps) {
   const { t, i18n } = useTranslation(['admin', 'common']);
   useActiveWorkScope(Boolean(staffId), 'staff-quick-access-drawer');
-  const { currentStaff } = useAdminStore();
+  const { currentStaff, effectivePermissions } = useAdminStore();
   const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const isAr = !i18n.language.startsWith('en');
 
@@ -225,7 +225,7 @@ export function StaffQuickAccessDrawer({
       >
         <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] px-5 py-4">
           <div className="min-w-0">
-            <h2 className="truncate text-[17px] font-bold text-[#0F172A]">
+            <h2 className="truncate text-[17px] font-bold text-[#14213D]">
               {detail ? (isAr ? detail.fullNameAr : detail.fullNameEn) : t('admin:staff.detail.loading')}
             </h2>
             {detail && (
@@ -238,7 +238,7 @@ export function StaffQuickAccessDrawer({
             type="button"
             aria-label={t('admin:nav.closeMenu')}
             onClick={onClose}
-            className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-[10px] border border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+            className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
           >
             <AppIcon name="x" size="sm" />
           </button>
@@ -254,14 +254,14 @@ export function StaffQuickAccessDrawer({
               {errorMsg && (
                 <div
                   role="alert"
-                  className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C]"
+                  className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C]"
                 >
                   {errorMsg}
                 </div>
               )}
 
               {detail.isSystemProtected ? (
-                <p className="rounded-[12px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3 text-[13px] font-semibold text-[#475569]">
+                <p className="rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3 text-[13px] font-semibold text-[#475569]">
                   {t('admin:staff.detail.protectedNotice')}
                 </p>
               ) : (
@@ -269,7 +269,7 @@ export function StaffQuickAccessDrawer({
                   <div>
                     <label
                       htmlFor="quick-staff-dept"
-                      className="mb-1.5 block text-[13px] font-bold text-[#0F172A]"
+                      className="mb-1.5 block text-[13px] font-bold text-[#14213D]"
                     >
                       {t('admin:staff.createDrawer.departmentLabel')}
                     </label>
@@ -311,7 +311,7 @@ export function StaffQuickAccessDrawer({
                   <div>
                     <label
                       htmlFor="quick-staff-role"
-                      className="mb-1.5 block text-[13px] font-bold text-[#0F172A]"
+                      className="mb-1.5 block text-[13px] font-bold text-[#14213D]"
                     >
                       {t('admin:staff.createDrawer.roleSelectLabel')}
                     </label>
@@ -334,7 +334,7 @@ export function StaffQuickAccessDrawer({
                   </div>
 
                   <div className="space-y-2.5">
-                    <h3 className="text-[13.5px] font-bold text-[#0F172A]">
+                    <h3 className="text-[13.5px] font-bold text-[#14213D]">
                       {t('admin:staff.switchboard.title')}
                     </h3>
                     <PermissionSwitchboard
@@ -345,6 +345,7 @@ export function StaffQuickAccessDrawer({
                       superAdminLockedCodes={detail.superAdminLockedPermissionCodes ?? []}
                       targetDepartmentCode={draftDept}
                       viewerIsSuperAdmin={isSuperAdmin}
+                      viewerPermissions={effectivePermissions.map((e) => e.code)}
                       mode="employee"
                       disabled={!isEditable}
                       onToggle={handleToggle}
@@ -365,7 +366,7 @@ export function StaffQuickAccessDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] cursor-pointer rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
+            className="min-h-[42px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
           >
             {t('admin:staff.actions.cancel')}
           </button>
@@ -374,7 +375,7 @@ export function StaffQuickAccessDrawer({
               type="button"
               disabled={isSaving}
               onClick={() => void handleSave()}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#3730A3] disabled:opacity-60"
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#00468C] dark:hover:bg-[#7C3AED] disabled:opacity-60"
             >
               <AppIcon name="save" size="sm" />
               <span>{isSaving ? t('admin:staff.actions.saving') : t('admin:staff.switchboard.saveBtn')}</span>

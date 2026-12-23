@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+﻿import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SystemSettingItemDto } from '../../../shared/api/systemSettingsApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -65,15 +65,15 @@ export function AuditConfirmModal({
       aria-modal="true"
       aria-labelledby="audit-confirm-title"
     >
-      <div className="w-full max-w-xl rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xl sm:p-6">
+      <div className="w-full max-w-xl rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xl sm:p-6">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] text-[#D97706]">
             <AppIcon name="shieldWarning" size="md" />
           </div>
           <div className="min-w-0 flex-1">
             <h2
               id="audit-confirm-title"
-              className="text-[17px] font-bold text-[#0F172A]"
+              className="text-[17px] font-bold text-[#14213D]"
             >
               {t('admin:systemSettings.modal.title')}
             </h2>
@@ -83,7 +83,7 @@ export function AuditConfirmModal({
           </div>
         </div>
 
-        <div className="mt-4 max-h-56 space-y-2 overflow-y-auto rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+        <div className="mt-4 max-h-56 space-y-2 overflow-y-auto rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
           {changes.map(({ setting, newValue }) => {
             const useArabicTags = !setting.key.endsWith('_en');
             const oldDisplay = formatSettingDisplayValue(
@@ -102,9 +102,9 @@ export function AuditConfirmModal({
             return (
               <div
                 key={setting.key}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-[12.5px]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-[12.5px]"
               >
-                <span className="font-bold text-[#0F172A]">
+                <span className="font-bold text-[#14213D]">
                   {isAr ? setting.nameAr : setting.nameEn}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -143,7 +143,7 @@ export function AuditConfirmModal({
           <div>
             <label
               htmlFor="audit-reason-input"
-              className="mb-1.5 block text-[13px] font-bold text-[#0F172A]"
+              className="mb-1.5 block text-[13px] font-bold text-[#14213D]"
             >
               {t('admin:systemSettings.modal.reasonLabel')}
             </label>
@@ -176,7 +176,7 @@ export function AuditConfirmModal({
           {!reasonErrorKey && serverError && (
             <div
               role="alert"
-              className="rounded-[10px] border border-[#DC2626]/30 bg-[#FEE2E2] px-3.5 py-2.5 text-[12.5px] font-semibold text-[#DC2626]"
+              className="rounded-[6px] border border-[#DC2626]/30 bg-[#FEE2E2] px-3.5 py-2.5 text-[12.5px] font-semibold text-[#DC2626]"
             >
               {serverError}
             </div>
@@ -187,14 +187,14 @@ export function AuditConfirmModal({
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="min-h-[44px] cursor-pointer rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13.5px] font-bold text-[#0F172A] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-[44px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13.5px] font-bold text-[#14213D] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {t('admin:systemSettings.modal.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13.5px] font-bold text-white transition-colors hover:bg-[#3730A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-5 py-2 text-[13.5px] font-bold text-white transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-70"
             >
               <AppIcon name="save" size="sm" />
               <span>

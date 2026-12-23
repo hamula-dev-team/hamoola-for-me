@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useRef, useState } from 'react';
+﻿import { type FormEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import type { DepartmentCode } from '../../../shared/admin/types.ts';
@@ -218,7 +218,7 @@ export function AddStaffDrawer({
           <div>
             <h2
               id="add-staff-drawer-title"
-              className="text-[18px] font-bold text-[#0F172A]"
+              className="text-[18px] font-bold text-[#14213D]"
             >
               {t('admin:staff.createDrawer.title')}
             </h2>
@@ -230,7 +230,7 @@ export function AddStaffDrawer({
             type="button"
             onClick={onClose}
             aria-label={t('admin:staff.actions.cancel')}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]"
           >
             <AppIcon name="x" size="sm" />
           </button>
@@ -241,7 +241,7 @@ export function AddStaffDrawer({
           {serverError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-bold text-[#B91C1C]"
+              className="flex items-start gap-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-bold text-[#B91C1C]"
             >
               <AppIcon name="shieldWarning" size="sm" className="mt-0.5 shrink-0" />
               <span>{serverError}</span>
@@ -251,7 +251,7 @@ export function AddStaffDrawer({
           {/* Arabic + English Full Names */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="staff-create-name-ar" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+              <label htmlFor="staff-create-name-ar" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
                 {t('admin:staff.createDrawer.fullNameArLabel')}
               </label>
               <input
@@ -271,7 +271,7 @@ export function AddStaffDrawer({
             </div>
 
             <div>
-              <label htmlFor="staff-create-name-en" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+              <label htmlFor="staff-create-name-en" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
                 {t('admin:staff.createDrawer.fullNameEnLabel')}
               </label>
               <input
@@ -295,7 +295,7 @@ export function AddStaffDrawer({
           {/* Email + Department */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="staff-create-email" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+              <label htmlFor="staff-create-email" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
                 {t('admin:staff.createDrawer.emailLabel')}
               </label>
               <input
@@ -325,7 +325,7 @@ export function AddStaffDrawer({
             </div>
 
             <div>
-              <label htmlFor="staff-create-dept" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+              <label htmlFor="staff-create-dept" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
                 {t('admin:staff.createDrawer.departmentLabel')}
               </label>
               <select
@@ -348,7 +348,7 @@ export function AddStaffDrawer({
 
           {/* Initial Password */}
           <div>
-            <label htmlFor="staff-create-password" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+            <label htmlFor="staff-create-password" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
               {t('admin:staff.createDrawer.passwordLabel')}
             </label>
             <div className="relative">
@@ -393,7 +393,7 @@ export function AddStaffDrawer({
 
           {/* Approved Role Selector inside Department */}
           <div>
-            <label htmlFor="staff-create-role" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+            <label htmlFor="staff-create-role" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
               {t('admin:staff.createDrawer.roleSelectLabel')}
             </label>
             {departmentRoles.length > 0 ? (
@@ -413,7 +413,7 @@ export function AddStaffDrawer({
                 ))}
               </select>
             ) : (
-              <p className="rounded-[12px] border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-2.5 text-[12.5px] font-bold text-[#92400E]">
+              <p className="rounded-[6px] border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-2.5 text-[12.5px] font-bold text-[#92400E]">
                 {t('admin:staff.createDrawer.noRolesForDepartment')}
               </p>
             )}
@@ -421,7 +421,7 @@ export function AddStaffDrawer({
 
           {/* Audit Reason */}
           <div>
-            <label htmlFor="staff-create-reason" className="mb-1.5 block text-[13px] font-bold text-[#0F172A]">
+            <label htmlFor="staff-create-reason" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
               {t('admin:staff.createDrawer.auditReasonLabel')}
             </label>
             <textarea
@@ -446,14 +446,14 @@ export function AddStaffDrawer({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="min-h-[44px] cursor-pointer rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13.5px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
+              className="min-h-[44px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13.5px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
             >
               {t('admin:staff.actions.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-5 py-2 text-[13.5px] font-bold text-[#FFFFFF] hover:bg-[#3730A3] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-5 py-2 text-[13.5px] font-bold text-[#FFFFFF] hover:bg-[#00468C] dark:hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <AppIcon name="plus" size="sm" />
               <span>

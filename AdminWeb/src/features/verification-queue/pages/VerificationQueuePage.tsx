@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
@@ -242,7 +242,7 @@ export function VerificationQueuePage() {
                       {initialChar}
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate font-bold text-[#0F172A]">
+                      <div className="truncate font-bold text-[#14213D]">
                         {item.applicantName}
                       </div>
                       <div className="text-start text-[12px] text-[#64748B]">
@@ -255,7 +255,7 @@ export function VerificationQueuePage() {
                 </td>
 
                 <td className="whitespace-nowrap py-3.5 pe-4">
-                  <div className="font-semibold text-[#0F172A]">{docTitle}</div>
+                  <div className="font-semibold text-[#14213D]">{docTitle}</div>
                 </td>
 
                 <td className="whitespace-nowrap py-3.5 pe-4">
@@ -304,7 +304,7 @@ export function VerificationQueuePage() {
                       <button
                         type="button"
                         onClick={() => navigate(`/verification-queue/${item.id}`)}
-                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-1.5 text-[12.5px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-1.5 text-[12.5px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
                       >
                         <AppIcon name="eye" size="xs" />
                         <span>{t('queue.actions.inspectReadOnly')}</span>
@@ -314,7 +314,7 @@ export function VerificationQueuePage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleTakeover(item)}
-                        className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[10px] bg-[#4338CA] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3] disabled:opacity-50"
+                        className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED] disabled:opacity-50"
                       >
                         {t('queue.actions.takeoverReview')}
                       </button>
@@ -323,7 +323,7 @@ export function VerificationQueuePage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleStartOrResume(item)}
-                        className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[10px] bg-[#4338CA] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3] disabled:opacity-50"
+                        className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED] disabled:opacity-50"
                       >
                         {t('queue.actions.startReview')}
                       </button>
@@ -400,7 +400,7 @@ export function VerificationQueuePage() {
                       {initialChar}
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate font-bold text-[#0F172A]">
+                      <div className="truncate font-bold text-[#14213D]">
                         {item.applicantName}
                       </div>
                       <div className="text-start text-[12px] text-[#64748B]">
@@ -420,8 +420,8 @@ export function VerificationQueuePage() {
 
                 <td className="py-3.5 pe-3">
                   <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#4338CA]" />
-                    <span className="truncate font-semibold text-[#0F172A]">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0054A6] dark:bg-[#4F46E5]" />
+                    <span className="truncate font-semibold text-[#14213D]">
                       {reviewerName}
                     </span>
                   </div>
@@ -463,7 +463,7 @@ export function VerificationQueuePage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleTakeover(item)}
-                      className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] bg-[#4338CA] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3] disabled:opacity-50"
+                      className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] bg-[#0054A6] dark:bg-[#4F46E5] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED] disabled:opacity-50"
                     >
                       {t('queue.actions.takeoverReview')}
                     </button>
@@ -498,11 +498,11 @@ export function VerificationQueuePage() {
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className="space-y-5 rounded-[18px] bg-[#F8FAFC] p-1"
+      className="space-y-5 rounded-[6px] bg-[#F8FAFC] p-1"
     >
       <header className="flex flex-wrap items-center justify-between gap-4 px-1 pt-1">
         <div>
-          <h1 className="text-[24px] font-bold text-[#0F172A] sm:text-[26px]">
+          <h1 className="text-[24px] font-bold text-[#14213D] sm:text-[26px]">
             {pageTitle}
           </h1>
           {viewMode === 'OVERSIGHT' && (
@@ -515,7 +515,7 @@ export function VerificationQueuePage() {
         <button
           type="button"
           onClick={() => void refreshVerificationData()}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
         >
           <AppIcon name="refreshCw" size="sm" />
           <span>{t('staff.refreshBtn')}</span>
@@ -533,10 +533,10 @@ export function VerificationQueuePage() {
             return (
               <div
                 key={activeReq.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3"
               >
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[#4338CA] px-2.5 py-0.5 text-[11.5px] font-bold text-[#FFFFFF]">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[#0054A6] dark:bg-[#4F46E5] px-2.5 py-0.5 text-[11.5px] font-bold text-[#FFFFFF]">
                     {inReviewIndicatorOn && (
                       <span className="relative flex h-2 w-2 items-center justify-center">
                         <span
@@ -551,7 +551,7 @@ export function VerificationQueuePage() {
                     )}
                     <span>{t('queue.badges.myActiveReview')}</span>
                   </span>
-                  <span className="text-[14px] font-bold text-[#0F172A]">
+                  <span className="text-[14px] font-bold text-[#14213D]">
                     {activeReq.applicantName}
                   </span>
                   <span className="text-[12.5px] font-semibold text-[#475569]">
@@ -576,7 +576,7 @@ export function VerificationQueuePage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/verification-queue/${activeReq.id}`)}
-                  className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[10px] bg-[#4338CA] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3]"
+                  className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED]"
                 >
                   {t('queue.actions.resumeReview')}
                 </button>
@@ -589,7 +589,7 @@ export function VerificationQueuePage() {
       {viewMode === 'OVERSIGHT' && (
         <nav
           aria-label={pageTitle}
-          className="flex flex-wrap items-center gap-2 rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-1.5"
+          className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-1.5"
         >
           {(
             [
@@ -623,9 +623,9 @@ export function VerificationQueuePage() {
                   setScopeTab(tab.key);
                 }}
                 className={[
-                  'inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] px-4 py-2 text-[13px] font-bold tabular-nums transition-colors',
+                  'inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[6px] px-4 py-2 text-[13px] font-bold tabular-nums transition-colors',
                   isTabActive
-                    ? 'bg-[#4338CA] text-[#FFFFFF]'
+                    ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
                     : 'text-[#475569] hover:bg-[#F8FAFC]',
                 ].join(' ')}
               >
@@ -669,11 +669,11 @@ export function VerificationQueuePage() {
         </nav>
       )}
 
-      <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
         {viewMode !== 'OVERSIGHT' && (
           <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
             <div className="flex items-center gap-2.5">
-              <span className="relative flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-[#4338CA]">
+              <span className="relative flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] text-[#4338CA]">
                 <AppIcon name="clipboardCheck" size="sm" />
                 {availableIndicatorOn && availableRequests.length > 0 && (
                   <span className="absolute -top-1 -end-1 flex h-3 w-3 items-center justify-center">
@@ -688,7 +688,7 @@ export function VerificationQueuePage() {
                   </span>
                 )}
               </span>
-              <h2 className="text-[15px] font-bold text-[#0F172A] tabular-nums">
+              <h2 className="text-[15px] font-bold text-[#14213D] tabular-nums">
                 {t('queue.scopeTabLabels.AVAILABLE')}
                 {(queueSummary?.availableCount ?? availableRequests.length) > 0
                   ? ` (${queueSummary?.availableCount ?? availableRequests.length})`

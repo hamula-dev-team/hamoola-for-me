@@ -46,8 +46,7 @@ internal sealed class AdminAuthorizationHandler(IServiceScopeFactory scopeFactor
 
         if (staffContext is null ||
             !staffContext.Staff.CanSignIn() ||
-            staffContext.ActiveRoles.Count == 0 ||
-            staffContext.EffectivePermissions.Count == 0)
+            staffContext.ActiveRoles.Count == 0)
         {
             return;
         }
@@ -55,6 +54,11 @@ internal sealed class AdminAuthorizationHandler(IServiceScopeFactory scopeFactor
         if (staffContext.ActiveRoles.Any(r => string.Equals(r, "SUPER_ADMIN", StringComparison.Ordinal)))
         {
             context.Succeed(requirement);
+            return;
+        }
+
+        if (staffContext.EffectivePermissions.Count == 0)
+        {
             return;
         }
 

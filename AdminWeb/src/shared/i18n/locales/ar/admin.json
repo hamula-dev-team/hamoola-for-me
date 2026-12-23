@@ -60,7 +60,26 @@
     "departmentsSubtitle": "الهيكل التنظيمي المرجعي في قاعدة البيانات وتوزيع الموظفين النشطين",
     "staffInDept": "{{count}} موظف",
     "recentAuditTitle": "أحدث حركات التدقيق الإداري",
-    "noPending": "لا توجد طلبات معلقة حالياً."
+    "noPending": "لا توجد طلبات معلقة حالياً.",
+    "identityHub": {
+      "lookupCardTitle": "البحث السريع عن مستخدم",
+      "searchPlaceholder": "الاسم، الهاتف، أو رمز العميل...",
+      "filters": {
+        "ALL": "الكل",
+        "LOCKED": "مقفلون",
+        "PENDING_DELETION": "بانتظار الحذف"
+      },
+      "emptyList": "لا توجد نتائج",
+      "selectUserHint": "اختر مستخدماً من القائمة للتحكم",
+      "securityCardTitle": "حساب المستخدم والأمان",
+      "accountSafetyTitle": "أمان الحساب",
+      "accessSessionsTitle": "الهاتف والجلسات",
+      "portalsCardTitle": "البوابات المعاملاتية",
+      "openOverview": "ملف المستخدم",
+      "openSessions": "الجلسات وOTP",
+      "openTerms": "موافقات الشروط",
+      "openDeletionQueue": "طلبات الحذف"
+    }
   },
   "queue": {
     "title": "مركز التوثيق",
@@ -554,8 +573,10 @@
       "addedTag": "مضافة",
       "revokedTag": "مسحوبة",
       "lockedBySuperAdminTag": "مقفلة من المدير العام",
+      "unheldByActorTag": "لا تملكها",
       "superAdminLockHint": "الصلاحيات المقفلة تم تعيينها من المدير العام للنظام ولا يمكن تغييرها من هذا الحساب.",
       "groups": {
+        "identity": "إدارة الهوية والحسابات",
         "verification": "التوثيق والاعتماد",
         "profiles": "المستخدمون والملفات المعتمدة",
         "staff": "إدارة الموظفين",

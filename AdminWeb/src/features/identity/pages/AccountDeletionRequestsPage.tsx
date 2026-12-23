@@ -55,27 +55,27 @@ export function AccountDeletionRequestsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-[22px] font-extrabold text-[#0F172A]">
+        <h1 className="text-[20px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
           {t('identity:screens.AccountDeletionRequestsScreen.title')}
         </h1>
-        <p className="mt-1 text-[14px] text-[#64748B]">
+        <p className="mt-0.5 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
           {t('identity:screens.AccountDeletionRequestsScreen.subtitle')}
         </p>
       </div>
 
-      <div className="flex items-center gap-2 border-b border-[#E2E8F0]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]">
         <button
           type="button"
           onClick={() => {
             setTab('pending');
             setPage(1);
           }}
-          className={`border-b-2 px-4 py-3 text-[14px] font-bold transition-colors ${
+          className={`inline-flex h-[36px] cursor-pointer items-center rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors ${
             tab === 'pending'
-              ? 'border-[#0B1E3D] text-[#0B1E3D]'
-              : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
+              ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+              : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]'
           }`}
         >
           {t('identity:screens.AccountDeletionRequestsScreen.tabs.pending')}
@@ -86,10 +86,10 @@ export function AccountDeletionRequestsPage() {
             setTab('history');
             setPage(1);
           }}
-          className={`border-b-2 px-4 py-3 text-[14px] font-bold transition-colors ${
+          className={`inline-flex h-[36px] cursor-pointer items-center rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors ${
             tab === 'history'
-              ? 'border-[#0B1E3D] text-[#0B1E3D]'
-              : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
+              ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+              : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]'
           }`}
         >
           {t('identity:screens.AccountDeletionRequestsScreen.tabs.history')}
@@ -97,113 +97,116 @@ export function AccountDeletionRequestsPage() {
       </div>
 
       {error && (
-        <div className="rounded-[12px] border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] font-semibold text-rose-700">
+        <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-semibold text-[#DC2626] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
           {error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] shadow-xs">
-        {loading ? (
-          <div className="p-10 text-center text-[14px] font-semibold text-[#64748B]">
-            {t('identity:screens.AccountDeletionRequestsScreen.loading')}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="p-10 text-center text-[14px] font-semibold text-[#64748B]">
-            {tab === 'pending'
-              ? t('identity:screens.AccountDeletionRequestsScreen.emptyPending')
-              : t('identity:screens.AccountDeletionRequestsScreen.emptyHistory')}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-[#E2E8F0] text-start">
-              <thead className="bg-[#F8FAFC] text-[12px] font-bold text-[#475569]">
-                <tr>
-                  <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.user')}</th>
-                  <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.phone')}</th>
-                  <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.portal')}</th>
-                  <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.userReason')}</th>
-                  <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.status')}</th>
-                  <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.requestedAt')}</th>
-                  {tab === 'history' ? (
-                    <>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.reviewedAt')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.AccountDeletionRequestsScreen.columns.adminReason')}</th>
-                    </>
-                  ) : (
-                    <th className="px-4 py-3.5 text-end">{t('identity:screens.AccountDeletionRequestsScreen.columns.actions')}</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] text-[14px]">
-                {items.map((item) => (
-                  <tr key={item.requestId} className="hover:bg-[#F8FAFC]">
-                    <td className="px-4 py-3.5">
-                      <div className="font-bold text-[#0F172A]">{item.fullName}</div>
-                      <div dir="ltr" className="text-[12px] tabular-nums text-[#64748B]">
-                        {item.customerCode}
+      {loading ? (
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-[13px] font-semibold text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
+          {t('identity:screens.AccountDeletionRequestsScreen.loading')}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-[13px] font-semibold text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
+          {tab === 'pending'
+            ? t('identity:screens.AccountDeletionRequestsScreen.emptyPending')
+            : t('identity:screens.AccountDeletionRequestsScreen.emptyHistory')}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((item) => {
+            const accentBarClass =
+              item.status === 'PENDING'
+                ? 'bg-[#F59E0B]'
+                : item.status === 'APPROVED'
+                  ? 'bg-[#10B981]'
+                  : item.status === 'REJECTED'
+                    ? 'bg-[#EF4444]'
+                    : 'bg-[#64748B]';
+
+            return (
+              <article
+                key={item.requestId}
+                className="flex flex-col overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] transition-colors hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#1E293B] dark:hover:border-[#80ACE0]"
+              >
+                <div className={`h-[3px] w-full ${accentBarClass}`} />
+
+                <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="truncate text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                          {item.fullName}
+                        </h2>
+                        <p dir="ltr" className="mt-0.5 text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                          {item.customerCode} {item.portalCode ? `· ${item.portalCode}` : ''}
+                        </p>
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span dir="ltr" className="font-semibold tabular-nums text-[#0F172A]">
+                      <DeletionStatusBadge status={item.status} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-2 dark:border-[#334155] dark:bg-[#0F172A]">
+                      <span dir="ltr" className="text-[12px] font-semibold tabular-nums text-[#14213D] dark:text-[#F1F5F9]">
                         {item.countryCode} {item.phoneNumber}
                       </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-[13px] text-[#475569]">
-                      <span dir="ltr">{item.portalCode ?? '—'}</span>
-                    </td>
-                    <td className="px-4 py-3.5 text-[13px] text-[#475569]">
-                      {item.userReason ?? '—'}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <DeletionStatusBadge status={item.status} />
-                    </td>
-                    <td className="px-4 py-3.5 text-[13px] text-[#475569]">
-                      <span dir="ltr" className="tabular-nums">
+                      <span dir="ltr" className="text-[11.5px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
                         {new Date(item.requestedAtUtc).toLocaleString(locale === 'ar' ? 'ar-YE' : 'en-GB')}
                       </span>
-                    </td>
-                    {tab === 'history' ? (
-                      <>
-                        <td className="px-4 py-3.5 text-[13px] text-[#475569]">
-                          {item.reviewedAtUtc ? (
+                    </div>
+
+                    <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-2 text-[12.5px] text-[#475569] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#CBD5E1]">
+                      <span className="font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                        {t('identity:screens.AccountDeletionRequestsScreen.columns.userReason')}:{' '}
+                      </span>
+                      <span>{item.userReason ?? '—'}</span>
+                    </div>
+
+                    {tab === 'history' && (
+                      <div className="space-y-1 rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-2 text-[12px] text-[#475569] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#CBD5E1]">
+                        {item.reviewedAtUtc && (
+                          <div>
+                            <span className="font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                              {t('identity:screens.AccountDeletionRequestsScreen.columns.reviewedAt')}:{' '}
+                            </span>
                             <span dir="ltr" className="tabular-nums">
                               {new Date(item.reviewedAtUtc).toLocaleString(locale === 'ar' ? 'ar-YE' : 'en-GB')}
                             </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-[13px] text-[#475569]">
-                          {item.adminReason ?? '—'}
-                        </td>
-                      </>
-                    ) : (
-                      <td className="px-4 py-3.5 text-end">
-                        <div className="inline-flex flex-wrap justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setActiveModal({ mode: 'reject', item })}
-                            className="h-[38px] rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[13px] font-bold text-[#0F172A] hover:bg-[#F1F5F9]"
-                          >
-                            {t('identity:screens.AccountDeletionRequestsScreen.rejectBtn')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setActiveModal({ mode: 'approve', item })}
-                            className="h-[38px] rounded-[10px] bg-rose-600 px-3 text-[13px] font-bold text-white hover:bg-rose-700"
-                          >
-                            {t('identity:screens.AccountDeletionRequestsScreen.approveBtn')}
-                          </button>
+                          </div>
+                        )}
+                        <div>
+                          <span className="font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                            {t('identity:screens.AccountDeletionRequestsScreen.columns.adminReason')}:{' '}
+                          </span>
+                          <span>{item.adminReason ?? '—'}</span>
                         </div>
-                      </td>
+                      </div>
                     )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                  </div>
+
+                  {tab === 'pending' && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveModal({ mode: 'reject', item })}
+                        className="h-[36px] flex-1 cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[12.5px] font-semibold text-[#14213D] transition-colors hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
+                      >
+                        {t('identity:screens.AccountDeletionRequestsScreen.rejectBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveModal({ mode: 'approve', item })}
+                        className="h-[36px] flex-1 cursor-pointer rounded-[6px] bg-rose-600 px-3 text-[12.5px] font-semibold text-[#FFFFFF] transition-colors hover:bg-rose-700"
+                      >
+                        {t('identity:screens.AccountDeletionRequestsScreen.approveBtn')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       <DeletionActionModal
         isOpen={Boolean(activeModal)}

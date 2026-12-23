@@ -282,10 +282,10 @@ export function UsersDirectoryPage() {
         : [];
 
   return (
-    <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-bold text-[#0F172A]">
+          <h1 className="text-[20px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
             {t('profiles.usersDirectory.title')}
           </h1>
         </div>
@@ -300,19 +300,19 @@ export function UsersDirectoryPage() {
                 key={key}
                 type="button"
                 onClick={() => updateCategoryFilter(key)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors ${
+                className={`inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[6px] border px-3 text-[13px] font-semibold transition-colors ${
                   active
-                    ? 'bg-[#4338CA] text-[#FFFFFF]'
-                    : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]'
+                    ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                    : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]'
                 }`}
               >
                 <span>{t(`profiles.usersDirectory.categories.${key}`)}</span>
                 <span
                   dir="ltr"
-                  className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                     active
-                      ? 'bg-white/20 text-[#FFFFFF]'
-                      : 'bg-[#F1F5F9] text-[#475569]'
+                      ? 'bg-[#0054A6] text-[#FFFFFF]'
+                      : 'bg-[#EAEEF4] text-[#334155] dark:bg-[#334155] dark:text-[#E2E8F0]'
                   }`}
                 >
                   {categoryCounts[key]}
@@ -330,10 +330,10 @@ export function UsersDirectoryPage() {
         isAr={isAr}
       />
 
-      <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs sm:p-5">
+      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-3 dark:border-[#334155] dark:bg-[#1E293B]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-[420px]">
-            <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#64748B]">
+            <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#94A3B8]">
               <AppIcon name="search" size="sm" />
             </span>
             <input
@@ -341,20 +341,20 @@ export function UsersDirectoryPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('profiles.usersDirectory.searchPlaceholder')}
-              className="w-full rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] py-2 pe-3 ps-9 text-[13px] text-[#0F172A] outline-none focus:border-[#4338CA]"
+              className="h-[38px] w-full rounded-[6px] border border-[#CBD5E1] bg-[#F6F8FB] pe-3 ps-9 text-[13px] text-[#14213D] outline-none focus:border-[#0054A6] focus:bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:focus:border-[#80ACE0] dark:focus:bg-[#0F172A]"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             {subTypeOptions.length > 0 && (
-              <label className="inline-flex items-center gap-2 text-[12.5px] font-bold text-[#475569]">
+              <label className="inline-flex items-center gap-2 text-[12.5px] font-bold text-[#475569] dark:text-[#CBD5E1]">
                 <span>{t('profiles.usersDirectory.subTypeLabel')}</span>
                 <select
                   value={subTypeFilter}
                   onChange={(e) =>
                     setSubTypeFilter(e.target.value as UserSubTypeFilter)
                   }
-                  className="cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] font-semibold text-[#0F172A] outline-none focus:border-[#4338CA]"
+                  className="h-[38px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[12.5px] font-semibold text-[#14213D] outline-none focus:border-[#0054A6] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:focus:border-[#80ACE0]"
                 >
                   {subTypeOptions.map((subKey) => (
                     <option key={subKey} value={subKey}>
@@ -367,14 +367,14 @@ export function UsersDirectoryPage() {
               </label>
             )}
 
-            <label className="inline-flex items-center gap-2 text-[12.5px] font-bold text-[#475569]">
+            <label className="inline-flex items-center gap-2 text-[12.5px] font-bold text-[#475569] dark:text-[#CBD5E1]">
               <span>{t('profiles.usersDirectory.statusLabel')}</span>
               <select
                 value={statusFilter}
                 onChange={(e) =>
                   updateStatusFilter(e.target.value as OperationalStatusFilter)
                 }
-                className="cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] font-semibold text-[#0F172A] outline-none focus:border-[#4338CA]"
+                className="h-[38px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[12.5px] font-semibold text-[#14213D] outline-none focus:border-[#0054A6] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:focus:border-[#80ACE0]"
               >
                 {(
                   ['ALL', 'ACTIVE', 'SUSPENDED', 'REVOKED'] as OperationalStatusFilter[]
@@ -387,127 +387,94 @@ export function UsersDirectoryPage() {
             </label>
           </div>
         </div>
+      </section>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-start text-[13px]">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                <th className="py-3 pe-4 text-start font-bold">
-                  {t('profiles.usersDirectory.colAccount')}
-                </th>
-                <th className="py-3 pe-4 text-start font-bold">
-                  {t('profiles.usersDirectory.colCustomerCode')}
-                </th>
-                <th className="py-3 pe-4 text-start font-bold">
-                  {t('profiles.usersDirectory.colCategory')}
-                </th>
-                <th className="py-3 pe-4 text-start font-bold">
-                  {t('profiles.usersDirectory.colIdentifier')}
-                </th>
-                <th className="py-3 pe-4 text-start font-bold">
-                  {t('profiles.common.expiryCol')}
-                </th>
-                <th className="py-3 pe-4 text-start font-bold">
-                  {t('queue.statusCol')}
-                </th>
-                <th className="py-3 text-end font-bold">
-                  {t('queue.actionCol')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
-              {filteredRows.map((row) => (
-                <tr
-                  key={row.rowKey}
-                  onClick={() => navigate(row.detailPath)}
-                  className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
-                >
-                  <td className="py-3.5 pe-4 text-start">
-                    <div className="font-bold text-[#0F172A]">
-                      {row.displayName}
-                    </div>
-                    {(row.secondaryLine || row.phone) && (
-                      <div className="text-[12px] text-[#64748B]">
-                        {row.secondaryLine}
-                        {row.secondaryLine && row.phone ? ' • ' : ''}
-                        {row.phone && (
-                          <span dir="ltr" className="inline-block tabular-nums">
-                            {row.phone}
-                          </span>
-                        )}
+      {filteredRows.length === 0 ? (
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-[13px] font-medium text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
+          {t('profiles.common.emptyList')}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filteredRows.map((row) => {
+            const accentBarClass =
+              row.operationalStatus === 'REVOKED' || row.health === 'EXPIRED'
+                ? 'bg-[#EF4444]'
+                : row.operationalStatus === 'SUSPENDED' || row.health === 'EXPIRING_SOON'
+                  ? 'bg-[#F59E0B]'
+                  : 'bg-[#10B981]';
+            const initial = row.displayName.trim().slice(0, 1).toUpperCase() || '?';
+
+            return (
+              <article
+                key={row.rowKey}
+                className="flex flex-col overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] transition-colors hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#1E293B] dark:hover:border-[#80ACE0]"
+              >
+                <div className={`h-[3px] w-full ${accentBarClass}`} />
+
+                <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0054A6] text-[15px] font-bold text-[#FFFFFF]">
+                        {initial}
                       </div>
-                    )}
-                  </td>
-                  <td className="py-3.5 pe-4 text-start">
-                    {row.customerCode ? (
-                      <span
-                        dir="ltr"
-                        className="inline-block rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA] tabular-nums"
-                      >
-                        {row.customerCode}
-                      </span>
-                    ) : (
-                      <span className="text-[12px] text-[#94A3B8]">—</span>
-                    )}
-                  </td>
-                  <td className="py-3.5 pe-4 text-start">
-                    <span
-                      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${row.badgeTone}`}
-                    >
-                      {formatProfileValue(row.subType, isAr)}
-                    </span>
-                  </td>
-                  <td className="py-3.5 pe-4 text-start">
-                    <div className="font-semibold text-[#0F172A]">
-                      <span dir="ltr" className="inline-block tabular-nums">
-                        {row.identifier}
-                      </span>
-                    </div>
-                    {row.secondaryIdentifier && (
-                      <div className="text-[11.5px] text-[#64748B]">
-                        <span dir="ltr" className="inline-block tabular-nums">
-                          {row.secondaryIdentifier}
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <OperationalStatusBadge
+                          status={row.operationalStatus}
+                          isAr={isAr}
+                        />
+                        <span
+                          className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${row.badgeTone}`}
+                        >
+                          {formatProfileValue(row.subType, isAr)}
                         </span>
                       </div>
-                    )}
-                  </td>
-                  <td className="py-3.5 pe-4 text-start">
-                    <ExpiryDateCell date={row.primaryExpiry} isAr={isAr} />
-                  </td>
-                  <td className="py-3.5 pe-4 text-start">
-                    <OperationalStatusBadge
-                      status={row.operationalStatus}
-                      isAr={isAr}
-                    />
-                  </td>
-                  <td className="py-3.5 text-end">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(row.detailPath);
-                      }}
-                      className="cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
-                    >
-                      {t('profiles.common.openProfileBtn')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {filteredRows.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-8 text-center text-[13px] font-medium text-[#94A3B8]"
+                    </div>
+
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                        {row.displayName}
+                      </h2>
+                      {(row.secondaryLine || row.phone) && (
+                        <p className="mt-0.5 truncate text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                          {row.secondaryLine}
+                          {row.secondaryLine && row.phone ? ' · ' : ''}
+                          {row.phone && (
+                            <span dir="ltr" className="inline-block tabular-nums">
+                              {row.phone}
+                            </span>
+                          )}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-2 dark:border-[#334155] dark:bg-[#0F172A]">
+                      <div className="min-w-0">
+                        <div dir="ltr" className="truncate font-mono text-[12px] font-bold tabular-nums text-[#0054A6] dark:text-[#80ACE0]">
+                          {row.customerCode ?? row.identifier}
+                        </div>
+                        {row.customerCode && row.identifier && (
+                          <div dir="ltr" className="truncate font-mono text-[11px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
+                            {row.identifier}
+                          </div>
+                        )}
+                      </div>
+                      <ExpiryDateCell date={row.primaryExpiry} isAr={isAr} />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate(row.detailPath)}
+                    className="inline-flex h-[36px] w-full cursor-pointer items-center justify-center rounded-[6px] bg-[#14B8A6] px-4 text-[13px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
                   >
-                    {t('profiles.common.emptyList')}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                    {t('profiles.common.openProfileBtn')}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
-      </section>
+      )}
     </div>
   );
 }

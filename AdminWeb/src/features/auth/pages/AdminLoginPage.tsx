@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+﻿import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
@@ -129,7 +129,7 @@ export function AdminLoginPage() {
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="flex items-center gap-3">
               <AppIcon name="hamoulaLogo" size="xl" />
-              <span className="text-[26px] font-bold leading-tight text-[#0F172A]">
+              <span className="text-[26px] font-bold leading-tight text-[#14213D]">
                 {t('common:brand.name')}
               </span>
             </div>
@@ -139,9 +139,9 @@ export function AdminLoginPage() {
           </div>
 
           {/* Centered Login Card (max-width 440px) */}
-          <section className="w-full max-w-[440px] rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-8">
+          <section className="w-full max-w-[440px] rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-8">
             <div className="mb-6 text-center">
-              <h1 className="text-[22px] font-bold leading-snug text-[#0F172A] sm:text-[24px]">
+              <h1 className="text-[22px] font-bold leading-snug text-[#14213D] sm:text-[24px]">
                 {t('auth:screens.AdminLoginScreen.title')}
               </h1>
               <p className="mt-1.5 text-[14px] font-normal text-[#64748B]">
@@ -154,7 +154,7 @@ export function AdminLoginPage() {
               <div ref={emailWrapperRef} className="text-start">
                 <label
                   htmlFor="admin-login-email"
-                  className="mb-1.5 block text-[13px] font-semibold text-[#0F172A]"
+                  className="mb-1.5 block text-[13px] font-semibold text-[#14213D]"
                 >
                   {t('auth:screens.AdminLoginScreen.emailLabel')}
                 </label>
@@ -208,7 +208,7 @@ export function AdminLoginPage() {
               <div ref={passwordWrapperRef} className="text-start">
                 <label
                   htmlFor="admin-login-password"
-                  className="mb-1.5 block text-[13px] font-semibold text-[#0F172A]"
+                  className="mb-1.5 block text-[13px] font-semibold text-[#14213D]"
                 >
                   {t('auth:screens.AdminLoginScreen.passwordLabel')}
                 </label>
@@ -283,7 +283,7 @@ export function AdminLoginPage() {
               {!activeError && serverError && (
                 <div
                   role="alert"
-                  className="rounded-[10px] border border-[#DC2626]/30 bg-[#FEE2E2] px-3.5 py-2.5 text-start text-[12.5px] font-semibold text-[#DC2626]"
+                  className="rounded-[6px] border border-[#DC2626]/30 bg-[#FEE2E2] px-3.5 py-2.5 text-start text-[12.5px] font-semibold text-[#DC2626]"
                 >
                   {serverError}
                 </div>
@@ -294,7 +294,7 @@ export function AdminLoginPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-[#4338CA] px-5 text-[15.5px] font-bold text-white transition-colors hover:bg-[#3730A3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-70"
+                  className="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-5 text-[15.5px] font-bold text-white transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSubmitting
                     ? t('auth:screens.AdminLoginScreen.submittingButton')
@@ -304,7 +304,7 @@ export function AdminLoginPage() {
             </form>
 
             {/* Bottom Security Audit Notice */}
-            <div className="mt-5 flex items-start gap-2.5 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-start">
+            <div className="mt-5 flex items-start gap-2.5 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-start">
               <span className="mt-0.5 shrink-0 text-[#B45309]">
                 <AppIcon name="shieldWarning" size="sm" />
               </span>
