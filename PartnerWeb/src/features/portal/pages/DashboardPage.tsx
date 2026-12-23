@@ -34,6 +34,31 @@ export function DashboardPage() {
         </header>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {user?.verificationStatus !== 'VERIFIED' && (
+            <section className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xs dark:border-[#293548] dark:bg-[#131C31]">
+              <div>
+                <h2 className="text-[16px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+                  {t('portal:screens.DashboardScreen.verificationCardTitle')}
+                </h2>
+                <p className="mt-2 inline-block rounded-full bg-[#EFF6FF] px-3 py-0.5 text-[12px] font-bold text-[#0F4C81] dark:bg-[#172554] dark:text-[#38BDF8]">
+                  {t(statusLabelKey(user?.verificationStatus))}
+                </p>
+              </div>
+              <div className="mt-5">
+                <Link
+                  to="/verify-partner"
+                  className="inline-flex h-10 items-center justify-center rounded-xl bg-[#0F4C81] px-5 text-[13px] font-bold text-white hover:bg-[#0B3B64]"
+                >
+                  {user?.verificationStatus === 'REJECTED'
+                    ? t('portal:screens.DashboardScreen.verificationActionResubmit')
+                    : user?.verificationStatus === 'UNDER_REVIEW'
+                      ? t('portal:screens.DashboardScreen.verificationActionView')
+                      : t('portal:screens.DashboardScreen.verificationActionStart')}
+                </Link>
+              </div>
+            </section>
+          )}
+
           <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xs dark:border-[#293548] dark:bg-[#131C31]">
             <h2 className="text-[16px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
               {t('portal:screens.DashboardScreen.accountSummaryTitle')}

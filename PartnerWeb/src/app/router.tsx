@@ -35,6 +35,10 @@ const DashboardPage = lazy(async () => {
   const m = await import('../features/portal/index.ts');
   return { default: m.DashboardPage };
 });
+const VerifyPartnerPage = lazy(async () => {
+  const m = await import('../features/portal/index.ts');
+  return { default: m.VerifyPartnerPage };
+});
 const AccountSecurityPage = lazy(async () => {
   const m = await import('../features/portal/index.ts');
   return { default: m.AccountSecurityPage };
@@ -191,6 +195,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <DashboardPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/verify-partner"
+            element={
+              <RequireAuth>
+                <VerifyPartnerPage />
               </RequireAuth>
             }
           />
