@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+﻿import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { PermissionCode } from '../../../shared/admin/types.ts';
 import type { DepartmentAccessSummary } from '../domain/staffAccess.ts';
@@ -33,10 +33,10 @@ export function DepartmentExtraPermissionsSection({
   ).length;
 
   return (
-    <div className="rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] p-4">
+    <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[13.5px] font-bold text-[#0F172A]">
+          <p className="text-[13.5px] font-bold text-[#14213D]">
             {t('staff.createDrawer.directPermissionsLabel')}
           </p>
           <p className="mt-0.5 text-[12px] text-[#64748B]">
@@ -62,9 +62,9 @@ export function DepartmentExtraPermissionsSection({
                   <label
                     key={permission.code}
                     className={[
-                      'flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[10px] border px-3.5 py-2 transition-colors',
+                      'flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[6px] border px-3.5 py-2 transition-colors',
                       checked
-                        ? 'border-[#4338CA] bg-[#EEF2FF]'
+                        ? 'border-[#0054A6] dark:border-[#7C3AED] bg-[#EEF2FF]'
                         : 'border-[#E2E8F0] bg-[#FFFFFF] hover:bg-[#F8FAFC]',
                       disabled ? 'cursor-not-allowed opacity-60' : '',
                     ].join(' ')}
@@ -76,7 +76,7 @@ export function DepartmentExtraPermissionsSection({
                       onChange={() => onTogglePermission(permission.code)}
                       className="h-4 w-4 rounded border-[#CBD5E1] accent-[#4338CA] disabled:cursor-not-allowed"
                     />
-                    <span className="text-[13px] font-semibold text-[#0F172A]">
+                    <span className="text-[13px] font-semibold text-[#14213D]">
                       {isAr ? permission.nameAr : permission.nameEn}
                     </span>
                   </label>
@@ -84,14 +84,14 @@ export function DepartmentExtraPermissionsSection({
               })}
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2.5 text-[12.5px] font-bold text-[#15803D]">
+            <div className="flex items-center gap-2 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2.5 text-[12.5px] font-bold text-[#15803D]">
               <AppIcon name="checkCircle" size="sm" className="shrink-0" />
               <span>{t('staff.createDrawer.allDeptPermsAlreadyIncluded')}</span>
             </div>
           )}
 
           {includedDeptItems.length > 0 && (
-            <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+            <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
               <p className="mb-2 text-[11.5px] font-bold text-[#64748B]">
                 {t('staff.createDrawer.alreadyIncludedDeptLabel')}
               </p>
@@ -103,7 +103,7 @@ export function DepartmentExtraPermissionsSection({
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <AppIcon name="checkCircle" size="xs" className="shrink-0 text-[#16A34A]" />
-                      <span className="truncate text-[12.5px] font-semibold text-[#0F172A]">
+                      <span className="truncate text-[12.5px] font-semibold text-[#14213D]">
                         {isAr ? permission.nameAr : permission.nameEn}
                       </span>
                     </div>
@@ -127,7 +127,7 @@ export function DepartmentExtraPermissionsSection({
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#E2E8F0] pt-2.5 text-[12px] font-semibold text-[#64748B]">
         <span>
           {t('staff.createDrawer.summaryRoleCount')}:{' '}
-          <strong dir="ltr" className="tabular-nums text-[#0F172A]">
+          <strong dir="ltr" className="tabular-nums text-[#14213D]">
             {summary.includedPermissions.length}
           </strong>
         </span>

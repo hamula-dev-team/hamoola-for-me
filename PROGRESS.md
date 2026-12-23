@@ -7,10 +7,10 @@
 ---
 
 ## 1. Active Branches & Runtime Daemons
-* `hamoola-for-me` -> **`integration/shehab-mustafa`** (full-repository enterprise merge of **`origin/track/mustafa @ 20aa8d5`** + **`origin/track/shehab @ c402412`** across all 7 Hamoola apps, `.agent/rules/` `00`–`16`, `.agent/skills/`, and root `v2.0` design guidelines; `main`, `dev`, `track/mustafa`, and `track/shehab` untouched).
+* `hamoola-for-me` -> **`integration/shehab-mustafa`** (full-repository enterprise merge of **`origin/track/mustafa @ 20aa8d5`** + **`origin/track/shehab @ 56517772`** across all 7 Hamoola apps, all 12 PostgreSQL 18 schemas, `.agent/rules/` `00`–`16`, `.agent/skills/`, and root `v2.0` design guidelines; `main`, `dev`, `track/mustafa`, and `track/shehab` untouched).
 * `Hamoula-Load-Lifecycle` -> **`docs/ph01-baseline-and-shipper-ui`** (upstream specs + SQL-First migrations `01`..`09` mirrored into `hamoola-for-me/Hamoola-Backend/database/sql/`).
-* Always-on dev daemons: `Hamoola.API (:5232)` (unified 8-module runtime), `AdminWeb (:5173)`, `ShipperWeb (:5174)`, `PartnerWeb (:5175)`.
-* PostgreSQL 18 + PostGIS (`hamoola_db_test`): Mustafa's 4 schemas (`administration`, `transport_requests`, `marketplace`, `finance`) initialized locally; awaiting Shehab's baseline SQL export for his 8 schemas (`identity`, `staff`, `rbac`, `settings`, `audit`, `profiles`, `verification`, `documents`) to wire into `Hamoola-Backend/database/bootstrap-db.ps1`.
+* Always-on dev daemons: `Hamoola.API (:5232)` (unified 8-module runtime, `/health` verified **`200 Healthy`**), `AdminWeb (:5173)`, `ShipperWeb (:5174)`, `PartnerWeb (:5175)`.
+* PostgreSQL 18 + PostGIS (`hamoola_db_test` + clean-slate `bootstrap-db.ps1` verified): **all 12 module schemas initialized live** (`administration`, `audit`, `documents`, `finance`, `identity`, `marketplace`, `profiles`, `rbac`, `settings`, `staff`, `transport_requests`, `verification`) via `00_shehab_identity_baseline.sql` + `01`..`09.sql` (including 8 `identity` + 14 `staff` `__EFMigrationsHistory` baseline rows; `IdentityDbContext_LiveDatabase_HasZeroPendingMigrations` passed).
 
 ## 2. Module Status (`M-DoD`)
 * **`Administration` (`administration`, Mustafa):** `v1 Core Closed` — Geography/Boundaries/TimeZones, Cargo, Vehicles, Currencies, Governance (`AdminWeb`). Pending later: Append-Only Audit UI & licensed dev seeders (`P5`).
@@ -27,7 +27,11 @@
     * Resolved all 88 cross-track conflicts across `.agent/`, `Hamoola-Backend` (`13` projects, `0` build errors, `27/27` ArchitectureTests, `215/215` UnitTests), `AdminWeb` (`L3` green, `33/33` unit tests), `ShipperWeb` (`L3` green, `19/19` unit tests), `PartnerWeb` (`L3` green), `MainWeb`, `DriverApp` (`flutter analyze` + `flutter test` green), and `ShipperApp` (`connectivity_plus: 7.3.1` + 3-state auth router + `/shipments/*`).
     * Wired live cross-team adapters in `Hamoola.API/Integration/` (`IShipperVerificationGate`, `IProviderEligibilityGate`, `IAccountDisplayReader`) + `DevFallbackCurrentActorContext` gated behind `DevAuthFallback:Enabled`.
     * Connected `configureAdminAuthBridge`, `configureShipperAuthBridge`, and `configurePartnerAuthBridge` directly to Shehab's live `sessionManager` token & Single-Flight refresh pipeline across all 3 authenticated web portals.
-* **Next Immediate Step:** Receive Shehab's `pg_dump` baseline SQL for his 8 schemas (`identity`, `staff`, `rbac`, `settings`, `audit`, `profiles`, `verification`, `documents`), wire it into `Hamoola-Backend/database/bootstrap-db.ps1`, run full live DB bootstrap + `Hamoola.IntegrationTests`, and promote `integration/shehab-mustafa` -> `dev` upon joint sign-off.
+  * **Slice 6 (`integration/shehab-mustafa` — Full 12-Schema PostgreSQL 18 Convergence + Shehab `60bb116c` & `56517772`):**
+    * Merged Shehab's `AdminWeb` command hub + `Staff` RBAC hardening (`60bb116c`) and clean PostgreSQL 18 baseline `00_shehab_identity_baseline.sql` (`56517772`).
+    * Upgraded `bootstrap-db.ps1` with Windows PostgreSQL auto-discovery, guarded `07-allow-pin-region-load-stops-and-seed-yemen-capitals.sql` for empty DBs, and added the 22 `identity`/`staff` `__EFMigrationsHistory` baseline rows (`IdentityDbContext_LiveDatabase_HasZeroPendingMigrations` green).
+    * Verified full clean-slate 12-schema bootstrap (`hamoola_full_verify`), updated `hamoola_db_test`, confirmed `AdminWeb` (`33/33` + `vite build`), `Hamoola-Backend` (`27/27` Architecture + `215/215` Unit), and live `GET http://localhost:5232/health` -> **`200 Healthy`**.
+* **Next Immediate Step:** Promote `integration/shehab-mustafa` -> `dev` upon joint sign-off with Shehab (and note that the 16 `Hamoola.IntegrationTests` requiring a seeded `staff.employees` SuperAdmin row pass once a local dev SuperAdmin is seeded).
 * **P2:** Reconcile `PH04–PH05` spec conflicts (`DB-PH03-004`, `DB-PH04-001`, `DB-PH05-001`, current SQL) before any schema/EF work.
 * **P3–P4:** Implement `PH04` (`LoadAwards` & `LoadReversalRequests`) and `PH05` (`Finance Escrow` & `Saga/Outbox`) via Atomic 3-Phase Split.
 * **P5–P7:** `Administration` Append-Only Audit + licensed dev Seeders -> `PH06` `Execution` backend contracts -> Driver UI (`DriverApp` vs `DriverWeb` decision at `PH06–PH07`).

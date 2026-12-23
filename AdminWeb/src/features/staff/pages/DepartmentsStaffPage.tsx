@@ -159,7 +159,7 @@ export function DepartmentsStaffPage() {
             {t('admin:nav.groups.internalTeam')}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[22px] font-bold text-[#0F172A] sm:text-[24px]">
+            <h1 className="text-[22px] font-bold text-[#14213D] sm:text-[24px]">
               {t('admin:nav.staffOnly')}
             </h1>
             <span
@@ -175,7 +175,7 @@ export function DepartmentsStaffPage() {
           <button
             type="button"
             onClick={() => void loadDirectoryAndCatalogs()}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
+            className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-[13px] font-semibold text-[#14213D] transition-colors hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
           >
             <AppIcon name="refreshCw" size="sm" />
             <span>{t('admin:staff.refreshBtn')}</span>
@@ -185,7 +185,7 @@ export function DepartmentsStaffPage() {
             <button
               type="button"
               onClick={() => setIsCreateDrawerOpen(true)}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#4338CA] px-4 py-2 text-[13.5px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+              className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#14B8A6] px-4 text-[13px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
             >
               <AppIcon name="plus" size="sm" />
               <span>{t('admin:staff.actions.addStaff')}</span>
@@ -194,13 +194,69 @@ export function DepartmentsStaffPage() {
         </div>
       </header>
 
-      {/* Compact Toolbar: Search + Department Filter Dropdown + Status Pills */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+      {/* Department Tabs */}
+      <div
+        role="tablist"
+        aria-label={t('admin:staff.createDrawer.departmentLabel')}
+        className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={deptFilter === 'ALL'}
+          onClick={() => setDeptFilter('ALL')}
+          className={[
+            'inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors',
+            deptFilter === 'ALL'
+              ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+              : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
+          ].join(' ')}
+        >
+          <span>{t('admin:staff.showAllDepartments')}</span>
+          <span
+            dir="ltr"
+            className="rounded-full bg-[#FFFFFF]/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#64748B] dark:bg-[#0F172A]/60 dark:text-[#CBD5E1]"
+          >
+            {staffList.length}
+          </span>
+        </button>
+
+        {departments.map((dept) => {
+          const isSelected = deptFilter === dept.code;
+          const count = staffList.filter((s) => s.departmentCode === dept.code).length;
+          return (
+            <button
+              key={dept.code}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setDeptFilter(dept.code)}
+              className={[
+                'inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors',
+                isSelected
+                  ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                  : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
+              ].join(' ')}
+            >
+              <span>{isAr ? dept.nameAr : dept.nameEn}</span>
+              <span
+                dir="ltr"
+                className="rounded-full bg-[#FFFFFF]/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#64748B] dark:bg-[#0F172A]/60 dark:text-[#CBD5E1]"
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Sub-bar under tabs: Search + Status Classification Pills */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-3 dark:border-[#334155] dark:bg-[#1E293B]">
         <div className="relative min-w-[220px] flex-1">
           <label htmlFor="staff-directory-search" className="sr-only">
             {t('admin:staff.searchLabel')}
           </label>
-          <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-[#64748B]">
+          <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-[#64748B] dark:text-[#94A3B8]">
             <AppIcon name="search" size="sm" />
           </span>
           <input
@@ -209,27 +265,21 @@ export function DepartmentsStaffPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('admin:staff.searchPlaceholder')}
-            className="admin-input min-h-[42px] ps-10 pe-3.5 text-[13px] font-medium"
+            className="admin-input min-h-[40px] bg-[#F6F8FB] ps-10 pe-3.5 text-[13px] font-medium dark:bg-[#0F172A]"
           />
         </div>
-
-        <select
-          aria-label={t('admin:staff.createDrawer.departmentLabel')}
-          value={deptFilter}
-          onChange={(e) => setDeptFilter(e.target.value as 'ALL' | DepartmentCode)}
-          className="admin-input min-h-[42px] w-auto min-w-[190px] px-3 text-[13px] font-semibold"
-        >
-          <option value="ALL">{t('admin:staff.showAllDepartments')}</option>
-          {departments.map((dept) => (
-            <option key={dept.code} value={dept.code}>
-              {isAr ? dept.nameAr : dept.nameEn}
-            </option>
-          ))}
-        </select>
 
         <div className="flex flex-wrap items-center gap-1.5">
           {STATUS_FILTER_OPTIONS.map((status) => {
             const isSelected = statusFilter === status;
+            const deptScopedStaff =
+              deptFilter === 'ALL'
+                ? staffList
+                : staffList.filter((s) => s.departmentCode === deptFilter);
+            const statusCount =
+              status === 'ALL'
+                ? deptScopedStaff.length
+                : deptScopedStaff.filter((s) => s.employmentStatus === status).length;
             return (
               <button
                 key={status}
@@ -237,13 +287,19 @@ export function DepartmentsStaffPage() {
                 aria-pressed={isSelected}
                 onClick={() => setStatusFilter(status)}
                 className={[
-                  'min-h-[40px] cursor-pointer rounded-[10px] border px-3 py-1.5 text-[12px] font-bold transition-colors',
+                  'inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[6px] border px-3 text-[12.5px] font-semibold transition-colors',
                   isSelected
-                    ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF]'
-                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]',
+                    ? 'border-[#0054A6] bg-[#EAEEF4] text-[#00468C] dark:border-[#475569] dark:bg-[#475569] dark:text-[#B3CDEC]'
+                    : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#14213D] hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]',
                 ].join(' ')}
               >
-                {t(`admin:staff.statuses.${status}`)}
+                <span>{t(`admin:staff.statuses.${status}`)}</span>
+                <span
+                  dir="ltr"
+                  className="rounded-full bg-[#F1F5F9] px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#64748B] dark:bg-[#0F172A]/60 dark:text-[#CBD5E1]"
+                >
+                  {statusCount}
+                </span>
               </button>
             );
           })}
@@ -251,11 +307,11 @@ export function DepartmentsStaffPage() {
       </section>
 
       {isLoading ? (
-        <div className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] font-semibold text-[#64748B]">
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] font-semibold text-[#64748B]">
           {t('admin:staff.loadingDirectory')}
         </div>
       ) : loadError ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-5">
           <div className="flex items-center gap-2.5 text-[13.5px] font-bold text-[#B91C1C]">
             <AppIcon name="shieldWarning" size="sm" />
             <span>{loadError}</span>
@@ -263,102 +319,106 @@ export function DepartmentsStaffPage() {
           <button
             type="button"
             onClick={() => void loadDirectoryAndCatalogs()}
-            className="min-h-[42px] cursor-pointer rounded-[12px] bg-[#B91C1C] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
+            className="min-h-[42px] cursor-pointer rounded-[6px] bg-[#B91C1C] px-4 py-2 text-[13px] font-bold text-[#FFFFFF]"
           >
             {t('admin:staff.retryBtn')}
           </button>
         </div>
       ) : filteredStaff.length > 0 ? (
-        <section className="overflow-x-auto rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF]">
-          <table className="w-full min-w-[760px] border-collapse text-start text-[13.5px]">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-semibold text-[#64748B]">
-                <th className="px-5 py-3 text-start">{t('admin:staff.table.employee')}</th>
-                <th className="px-4 py-3 text-start">{t('admin:staff.detail.meta.department')}</th>
-                <th className="px-4 py-3 text-start">{t('admin:myProfile.fields.status')}</th>
-                <th className="px-5 py-3 text-end">{t('admin:queue.actionCol')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
-              {filteredStaff.map((staff) => {
-                const displayName = isAr ? staff.fullNameAr : staff.fullNameEn;
-                const deptName = isAr ? staff.departmentNameAr : staff.departmentNameEn;
-                const initial = displayName.trim().slice(0, 1);
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filteredStaff.map((staff) => {
+            const displayName = isAr ? staff.fullNameAr : staff.fullNameEn;
+            const deptName = isAr ? staff.departmentNameAr : staff.departmentNameEn;
+            const initial = displayName.trim().slice(0, 1);
+            const accentBarClass =
+              staff.employmentStatus === 'ACTIVE'
+                ? 'bg-[#10B981]'
+                : staff.employmentStatus === 'ON_LEAVE'
+                  ? 'bg-[#0054A6] dark:bg-[#1F6BC2]'
+                  : staff.employmentStatus === 'SUSPENDED'
+                    ? 'bg-[#F59E0B]'
+                    : 'bg-[#EF4444]';
+            const showQuickPermissions =
+              canManageAccess &&
+              !staff.isSystemProtected &&
+              staff.employmentStatus !== 'TERMINATED';
 
-                return (
-                  <tr
-                    key={staff.id}
-                    className="transition-colors hover:bg-[#F8FAFC]"
-                  >
-                    <td className="px-5 py-3.5 text-start">
-                      <div className="flex items-center gap-3">
-                        <div
-                          aria-hidden="true"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[14px] font-bold text-[#4338CA]"
-                        >
-                          {initial}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-[#0F172A]">{displayName}</span>
-                            <span
-                              dir="ltr"
-                              className="inline-block rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[11px] font-bold text-[#475569] tabular-nums"
-                            >
-                              {staff.employeeCode}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-[12px] text-[#64748B]">
-                            <span dir="ltr" className="inline-block font-mono">
-                              {staff.email}
-                            </span>
-                          </div>
-                        </div>
+            return (
+              <article
+                key={staff.id}
+                className="flex flex-col overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] transition-colors hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#1E293B] dark:hover:border-[#80ACE0]"
+              >
+                <div className={`h-[3px] w-full ${accentBarClass}`} />
+
+                <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div
+                        aria-hidden="true"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0054A6] text-[15px] font-bold text-[#FFFFFF]"
+                      >
+                        {initial}
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-start font-semibold text-[#334155]">
-                      {deptName}
-                    </td>
-                    <td className="px-4 py-3.5 text-start">
                       <span
                         className={`inline-block rounded-full px-3 py-0.5 text-[11.5px] font-bold ${STAFF_STATUS_BADGE_STYLES[staff.employmentStatus]}`}
                       >
                         {t(`admin:staff.statuses.${staff.employmentStatus}`)}
                       </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-end">
-                      <div className="inline-flex items-center gap-2">
-                        {canManageAccess &&
-                          !staff.isSystemProtected &&
-                          staff.employmentStatus !== 'TERMINATED' && (
-                          <button
-                            type="button"
-                            onClick={() => setQuickAccessStaffId(staff.id)}
-                            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-1.5 text-[12.5px] font-bold text-[#4338CA] hover:bg-[#E0E7FF]"
-                          >
-                            <AppIcon name="key" size="xs" />
-                            <span>{t('admin:staff.actions.quickPermissions')}</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/staff/${staff.id}`)}
-                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] font-bold text-[#0F172A] hover:bg-[#F8FAFC]"
-                        >
-                          <span>{t('admin:staff.viewProfile')}</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    </div>
+
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                        {displayName}
+                      </h2>
+                      <p className="mt-0.5 truncate text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                        {deptName}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-2 dark:border-[#334155] dark:bg-[#0F172A]">
+                      <span
+                        dir="ltr"
+                        className="font-mono text-[11.5px] font-semibold tabular-nums text-[#64748B] dark:text-[#94A3B8]"
+                      >
+                        {staff.employeeCode}
+                      </span>
+                      <span
+                        dir="ltr"
+                        className="truncate font-mono text-[12px] font-semibold text-[#14213D] dark:text-[#F1F5F9]"
+                      >
+                        {staff.email}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {showQuickPermissions && (
+                      <button
+                        type="button"
+                        onClick={() => setQuickAccessStaffId(staff.id)}
+                        className="inline-flex h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-[#F6F8FB] px-3 text-[12.5px] font-semibold text-[#00468C] transition-colors hover:bg-[#EAEEF4] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#80ACE0] dark:hover:bg-[#334155]"
+                      >
+                        <AppIcon name="key" size="xs" />
+                        <span>{t('admin:staff.actions.quickPermissions')}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/staff/${staff.id}`)}
+                      className="inline-flex h-[36px] flex-1 cursor-pointer items-center justify-center rounded-[6px] bg-[#14B8A6] px-3 text-[12.5px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
+                    >
+                      <span>{t('admin:staff.viewProfile')}</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </section>
       ) : (
-        <div className="rounded-[16px] border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-8 text-center">
+        <div className="rounded-[6px] border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-8 text-center">
           <AppIcon name="users" size="xl" className="mx-auto text-[#94A3B8]" />
-          <p className="mt-3 text-[14.5px] font-bold text-[#0F172A]">
+          <p className="mt-3 text-[14.5px] font-bold text-[#14213D]">
             {deptFilter !== 'ALL'
               ? t('admin:staff.emptyDepartment')
               : t('admin:staff.emptySearch')}
@@ -367,7 +427,7 @@ export function DepartmentsStaffPage() {
             <button
               type="button"
               onClick={resetFilters}
-              className="mt-4 inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-[13px] font-bold text-[#0F172A]"
+              className="mt-4 inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-[13px] font-bold text-[#14213D]"
             >
               <span>{t('admin:staff.showAllDepartments')}</span>
             </button>

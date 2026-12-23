@@ -36,8 +36,17 @@ if ([string]::IsNullOrWhiteSpace($ConnectionString)) {
 }
 
 $psqlCmd = Get-Command psql -ErrorAction SilentlyContinue
-if ($null -eq $psqlCmd) {
-    throw 'psql CLI was not found on PATH. Install PostgreSQL client tools or add psql bin directory to PATH.'
+$psqlPath = if ($null -ne $psqlCmd) { $psqlCmd.Source } else { $null }
+if ([string]::IsNullOrWhiteSpace($psqlPath)) {
+    $discoveredPsql = Get-ChildItem -Path 'C:\Program Files\PostgreSQL\*\bin\psql.exe' -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending |
+        Select-Object -First 1
+    if ($null -ne $discoveredPsql) {
+        $psqlPath = $discoveredPsql.FullName
+    }
+}
+if ([string]::IsNullOrWhiteSpace($psqlPath)) {
+    throw 'psql CLI was not found on PATH or under C:\Program Files\PostgreSQL\*\bin\. Install PostgreSQL client tools or add psql bin directory to PATH.'
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -55,7 +64,7 @@ Write-Host "Applying $($sqlFiles.Count) SQL-First scripts from $sqlDir ..." -For
 
 foreach ($file in $sqlFiles) {
     Write-Host "  -> $($file.Name)" -ForegroundColor Gray
-    & $psqlCmd.Source $ConnectionString -v ON_ERROR_STOP=1 -f $file.FullName
+    & $psqlPath $ConnectionString -v ON_ERROR_STOP=1 -f $file.FullName
     if ($LASTEXITCODE -ne 0) {
         throw "SQL migration failed with exit code $LASTEXITCODE on file: $($file.Name)"
     }

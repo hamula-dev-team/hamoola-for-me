@@ -73,7 +73,26 @@
     "departmentsSubtitle": "Reference organizational structure and active staff allocation",
     "staffInDept": "{{count}} staff",
     "recentAuditTitle": "Latest Administrative Audit Events",
-    "noPending": "No pending requests right now."
+    "noPending": "No pending requests right now.",
+    "identityHub": {
+      "lookupCardTitle": "Quick User Lookup",
+      "searchPlaceholder": "Name, phone, or customer code...",
+      "filters": {
+        "ALL": "All",
+        "LOCKED": "Locked",
+        "PENDING_DELETION": "Pending Deletion"
+      },
+      "emptyList": "No matching users",
+      "selectUserHint": "Select a user from the list to manage",
+      "securityCardTitle": "Account & Security",
+      "accountSafetyTitle": "Account Safety",
+      "accessSessionsTitle": "Phone & Sessions",
+      "portalsCardTitle": "Transactional Portals",
+      "openOverview": "User Profile",
+      "openSessions": "Sessions & OTP",
+      "openTerms": "Terms",
+      "openDeletionQueue": "Deletion Queue"
+    }
   },
   "queue": {
     "title": "Verification Center",
@@ -567,8 +586,10 @@
       "addedTag": "Added",
       "revokedTag": "Revoked",
       "lockedBySuperAdminTag": "Locked by Super Admin",
+      "unheldByActorTag": "Not held by you",
       "superAdminLockHint": "Locked permissions were configured by the Super Administrator and cannot be altered by an Administrator.",
       "groups": {
+        "identity": "Identity & Accounts",
         "verification": "Verification & KYC",
         "profiles": "Users & Verified Profiles",
         "staff": "Staff Management",

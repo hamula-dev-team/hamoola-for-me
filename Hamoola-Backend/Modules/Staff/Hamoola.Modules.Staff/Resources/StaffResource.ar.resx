@@ -354,6 +354,12 @@
   <data name="Staff.SystemSettings.Update.ReadOnlySetting" xml:space="preserve">
     <value>هذا الإعداد محمي ولا يمكن تعديله.</value>
   </data>
+  <data name="Staff.Staff.Create.GrantRequiresOwnership" xml:space="preserve">
+    <value>لا يمكنك منح دور أو صلاحية لا تمتلكها أنت شخصياً.</value>
+  </data>
+  <data name="Staff.Staff.UpdateAccess.GrantRequiresOwnership" xml:space="preserve">
+    <value>لا يمكنك منح دور أو صلاحية لا تمتلكها أنت شخصياً.</value>
+  </data>
   <data name="Staff.SystemSettings.Update.Success" xml:space="preserve">
     <value>تم تحديث إعداد النظام وتسجيل التغيير بنجاح.</value>
   </data>

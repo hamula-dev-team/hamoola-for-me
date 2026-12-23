@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
@@ -448,11 +448,11 @@ function CaseStageContent({
     : [];
 
   return (
-    <div className="flex h-[100dvh] max-h-[calc(100dvh-12px)] w-full max-w-[1280px] flex-col overflow-hidden rounded-[14px] border border-[#E2E8F0] bg-[#F4F6FA] shadow-2xl sm:h-full sm:max-h-[93vh] sm:rounded-[20px]">
+    <div className="flex h-[100dvh] max-h-[calc(100dvh-12px)] w-full max-w-[1280px] flex-col overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#F4F6FA] shadow-2xl sm:h-full sm:max-h-[93vh] sm:rounded-[6px]">
       {/* Header: Single User Name + Independent Module Tabs */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
-          <h2 className="min-w-0 break-words text-[15px] font-bold text-[#0F172A] sm:text-[16px]">
+          <h2 className="min-w-0 break-words text-[15px] font-bold text-[#14213D] sm:text-[16px]">
             {applicantCase.displayName}
           </h2>
           <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#4338CA]">
@@ -495,9 +495,9 @@ function CaseStageContent({
                 type="button"
                 onClick={() => selectModule(mIdx)}
                 className={[
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-[12.5px] font-bold transition-colors',
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border px-3 py-1.5 text-[12.5px] font-bold transition-colors',
                   isActiveMod
-                    ? 'border-[#4338CA] bg-[#4338CA] text-[#FFFFFF] shadow-xs'
+                    ? 'border-[#0054A6] dark:border-[#7C3AED] bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
                     : isApprovedMod
                       ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
                       : isRejectedMod
@@ -549,14 +549,14 @@ function CaseStageContent({
         <aside
           className={
             showDocumentPane
-              ? 'flex min-w-0 flex-col justify-between rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs sm:p-5 lg:col-span-4 lg:min-h-0 lg:overflow-y-auto'
-              : 'mx-auto flex min-w-0 w-full max-w-[820px] flex-col justify-between rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-xs sm:p-5 lg:col-span-12 lg:min-h-0 lg:overflow-y-auto'
+              ? 'flex min-w-0 flex-col justify-between rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:p-5 lg:col-span-4 lg:min-h-0 lg:overflow-y-auto'
+              : 'mx-auto flex min-w-0 w-full max-w-[820px] flex-col justify-between rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:p-5 lg:col-span-12 lg:min-h-0 lg:overflow-y-auto'
           }
         >
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
               <div className="flex items-center gap-2">
-                <h3 className="text-[15px] font-bold text-[#0F172A]">
+                <h3 className="text-[15px] font-bold text-[#14213D]">
                   {isAr ? activeStep.cardTitleAr : activeStep.cardTitleEn}
                 </h3>
                 {activeModule.status === 'SUBMITTED' &&
@@ -569,7 +569,7 @@ function CaseStageContent({
             </div>
 
             {activeModule.status === 'APPROVED' && (
-              <div className="rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-[12px] font-semibold text-[#166534]">
+              <div className="rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-[12px] font-semibold text-[#166534]">
                 {t('admin:queue.drawer.approvedBanner', {
                   module: shortModuleName,
                   date: activeModule.reviewedAt ?? '—',
@@ -578,7 +578,7 @@ function CaseStageContent({
             )}
 
             {activeModule.status === 'REJECTED' && (
-              <div className="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[12px] text-[#991B1B]">
+              <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[12px] text-[#991B1B]">
                 <span className="font-bold">
                   {t('admin:queue.drawer.rejectedPrefix', {
                     module: shortModuleName,
@@ -591,7 +591,7 @@ function CaseStageContent({
             {activeModule.status === 'SUBMITTED' &&
               !isOwnedActiveReview &&
               activeModule.isAssignedToOther && (
-                <div className="space-y-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-[12px] text-[#334155]">
+                <div className="space-y-2 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-[12px] text-[#334155]">
                   <p className="font-semibold">
                     {t('queue.banners.readOnlyTeamNotice', {
                       reviewer: isAr
@@ -617,7 +617,7 @@ function CaseStageContent({
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => void handlePickOrTakeoverInDrawer(true)}
-                        className="cursor-pointer rounded-[8px] bg-[#4338CA] px-3 py-1.5 text-[11.5px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+                        className="cursor-pointer rounded-[8px] bg-[#0054A6] dark:bg-[#4F46E5] px-3 py-1.5 text-[11.5px] font-bold text-[#FFFFFF] hover:bg-[#00468C] dark:hover:bg-[#7C3AED]"
                       >
                         {t('queue.actions.takeoverReview')}
                       </button>
@@ -630,7 +630,7 @@ function CaseStageContent({
               !isOwnedActiveReview &&
               !activeModule.isAssignedToOther &&
               (canManageQueue || canApproveModule) && (
-                <div className="space-y-2 rounded-[10px] border border-[#E0E7FF] bg-[#EEF2FF]/60 px-3.5 py-3 text-[12px] text-[#312E81]">
+                <div className="space-y-2 rounded-[6px] border border-[#E0E7FF] bg-[#EEF2FF]/60 px-3.5 py-3 text-[12px] text-[#312E81]">
                   <p className="font-semibold">
                     {t('queue.banners.claimRequiredNotice')}
                   </p>
@@ -638,7 +638,7 @@ function CaseStageContent({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => void handlePickOrTakeoverInDrawer(canManageQueue)}
-                    className="cursor-pointer rounded-[8px] bg-[#4338CA] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+                    className="cursor-pointer rounded-[8px] bg-[#0054A6] dark:bg-[#4F46E5] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] hover:bg-[#00468C] dark:hover:bg-[#7C3AED]"
                   >
                     {canManageQueue
                       ? t('queue.actions.takeoverReview')
@@ -648,7 +648,7 @@ function CaseStageContent({
               )}
 
             {activeModule.status === 'SUBMITTED' && needsPersonalIdApproval && (
-              <div className="space-y-2 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-[12px] text-[#92400E]">
+              <div className="space-y-2 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-[12px] text-[#92400E]">
                 <p className="font-semibold">
                   {personalIdModule?.status === 'REJECTED'
                     ? t('admin:queue.drawer.personalIdRejectedHint')
@@ -667,7 +667,7 @@ function CaseStageContent({
             )}
 
             {activeStep.visualCheckHintAr && (
-              <div className="rounded-[12px] border border-[#C7D2FE] bg-[#EEF2FF] p-3.5 text-[12.5px] font-medium leading-relaxed text-[#312E81]">
+              <div className="rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] p-3.5 text-[12.5px] font-medium leading-relaxed text-[#312E81]">
                 {isAr
                   ? activeStep.visualCheckHintAr
                   : activeStep.visualCheckHintEn}
@@ -708,7 +708,7 @@ function CaseStageContent({
                     </div>
 
                     {field.locked || isModuleReadOnly ? (
-                      <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13.5px] font-bold text-[#0F172A]">
+                      <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13.5px] font-bold text-[#14213D]">
                         <span dir={field.dir}>
                           {formatHumanValue(currentValue, isAr)}
                         </span>
@@ -721,10 +721,10 @@ function CaseStageContent({
                           setFieldValue(activeModule.id, field.key, e.target.value)
                         }
                         className={[
-                          'w-full rounded-[10px] border px-3 py-2 text-[13.5px] font-bold outline-none transition-colors',
+                          'w-full rounded-[6px] border px-3 py-2 text-[13.5px] font-bold outline-none transition-colors',
                           isEdited
-                            ? 'border-[#F59E0B] bg-[#FFFBEB] text-[#0F172A]'
-                            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] focus:border-[#4338CA] focus:bg-[#FFFFFF]',
+                            ? 'border-[#F59E0B] bg-[#FFFBEB] text-[#14213D]'
+                            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#14213D] focus:border-[#0054A6] dark:border-[#7C3AED] focus:bg-[#FFFFFF]',
                         ].join(' ')}
                       >
                         {field.options.map((opt) => (
@@ -745,10 +745,10 @@ function CaseStageContent({
                             setFieldValue(activeModule.id, field.key, e.target.value)
                           }
                           className={[
-                            'w-full rounded-[10px] border py-2 pe-3 ps-9 text-[13.5px] font-bold outline-none transition-colors',
+                            'w-full rounded-[6px] border py-2 pe-3 ps-9 text-[13.5px] font-bold outline-none transition-colors',
                             isEdited
-                              ? 'border-[#F59E0B] bg-[#FFFBEB] text-[#0F172A]'
-                              : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] focus:border-[#4338CA] focus:bg-[#FFFFFF]',
+                              ? 'border-[#F59E0B] bg-[#FFFBEB] text-[#14213D]'
+                              : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#14213D] focus:border-[#0054A6] dark:border-[#7C3AED] focus:bg-[#FFFFFF]',
                           ].join(' ')}
                         />
                         <AppIcon
@@ -776,13 +776,13 @@ function CaseStageContent({
       {(formError || showRejectBox) && (
         <div className="shrink-0 border-t border-[#E2E8F0] bg-[#FFFFFF] px-6 py-3">
           {formError && (
-            <div className="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-[12.5px] font-bold text-[#991B1B]">
+            <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-[12.5px] font-bold text-[#991B1B]">
               {formError}
             </div>
           )}
 
           {showRejectBox && (
-            <div className="space-y-2.5 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] p-3">
+            <div className="space-y-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12.5px] font-bold text-[#991B1B]">
                   {t('admin:queue.drawer.rejectTitle', { module: shortModuleName })}
@@ -813,7 +813,7 @@ function CaseStageContent({
                     setRejectError(null);
                   }}
                   placeholder={t('queue.rejectPlaceholder')}
-                  className="w-full min-w-0 rounded-[10px] border border-[#FCA5A5] bg-[#FFFFFF] px-3 py-2 text-[13px] outline-none focus:border-[#DC2626] sm:w-auto sm:min-w-[220px] sm:flex-1"
+                  className="w-full min-w-0 rounded-[6px] border border-[#FCA5A5] bg-[#FFFFFF] px-3 py-2 text-[13px] outline-none focus:border-[#DC2626] sm:w-auto sm:min-w-[220px] sm:flex-1"
                 />
                 <button
                   type="button"
@@ -862,7 +862,7 @@ function CaseStageContent({
               <button
                 type="button"
                 onClick={handleVoluntaryClose}
-                className="cursor-pointer rounded-[10px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#3730A3]"
+                className="cursor-pointer rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED]"
               >
                 {t('queue.actions.closeDrawer')}
               </button>
@@ -872,7 +872,7 @@ function CaseStageContent({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => setShowRejectBox(true)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#FCA5A5] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] disabled:opacity-50"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#FCA5A5] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] disabled:opacity-50"
                 >
                   <AppIcon name="xCircle" size="sm" />
                   <span>{t('queue.actions.reject')}</span>
@@ -885,7 +885,7 @@ function CaseStageContent({
                   disabled={needsPersonalIdApproval || isSubmitting}
                   onClick={handleRequestApproveConfirm}
                   className={[
-                    'inline-flex items-center gap-2 rounded-[10px] px-5 py-2 text-[13px] font-bold shadow-xs transition-colors',
+                    'inline-flex items-center gap-2 rounded-[6px] px-5 py-2 text-[13px] font-bold transition-colors',
                     needsPersonalIdApproval || isSubmitting
                       ? 'cursor-not-allowed bg-[#E2E8F0] text-[#64748B]'
                       : 'cursor-pointer bg-[#16A34A] text-[#FFFFFF] hover:bg-[#15803D]',
@@ -902,7 +902,7 @@ function CaseStageContent({
                   </span>
                 </button>
               ) : (
-                <span className="rounded-[10px] bg-[#E2E8F0] px-3 py-2 text-[12px] font-semibold text-[#64748B]">
+                <span className="rounded-[6px] bg-[#E2E8F0] px-3 py-2 text-[12px] font-semibold text-[#64748B]">
                   {t('queue.noApprovePerm')}
                 </span>
               )}
@@ -912,7 +912,7 @@ function CaseStageContent({
               <button
                 type="button"
                 onClick={onClose}
-                className="cursor-pointer rounded-[10px] bg-[#4338CA] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#3730A3]"
+                className="cursor-pointer rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#00468C] dark:hover:bg-[#7C3AED]"
               >
                 {t('queue.actions.closeDrawer')}
               </button>
@@ -920,7 +920,7 @@ function CaseStageContent({
                 <button
                   type="button"
                   onClick={() => navigate(approvedProfileRoute)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] bg-[#16A34A] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#15803D]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] bg-[#16A34A] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#15803D]"
                 >
                   <AppIcon name="externalLink" size="sm" />
                   <span>{t('admin:queue.drawer.openProfile360')}</span>
@@ -939,10 +939,10 @@ function CaseStageContent({
           aria-modal="true"
           aria-labelledby="approve-confirm-title"
         >
-          <div className="w-full max-w-md rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-2xl">
             <h3
               id="approve-confirm-title"
-              className="text-[17px] font-bold text-[#0F172A]"
+              className="text-[17px] font-bold text-[#14213D]"
             >
               {t('queue.confirmApprove.title')}
             </h3>
@@ -954,7 +954,7 @@ function CaseStageContent({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setShowApproveConfirm(false)}
-                className="min-h-[40px] cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
+                className="min-h-[40px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
               >
                 {t('queue.confirmApprove.cancelBtn')}
               </button>
@@ -962,7 +962,7 @@ function CaseStageContent({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => void handleApproveActiveModule()}
-                className="min-h-[40px] cursor-pointer rounded-[10px] bg-[#16A34A] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#15803D] disabled:opacity-50"
+                className="min-h-[40px] cursor-pointer rounded-[6px] bg-[#16A34A] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#15803D] disabled:opacity-50"
               >
                 {t('queue.confirmApprove.confirmBtn')}
               </button>

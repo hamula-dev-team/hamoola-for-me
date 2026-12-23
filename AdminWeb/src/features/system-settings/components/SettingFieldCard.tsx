@@ -110,8 +110,8 @@ export function SettingFieldCard({
   const renderControl = () => {
     if (setting.valueType === 'BOOLEAN') {
       return (
-        <div className="flex min-h-[42px] items-center justify-between gap-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
-          <span className="text-[13px] font-semibold text-[#0F172A]">
+        <div className="flex min-h-[42px] items-center justify-between gap-3 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
+          <span className="text-[13px] font-semibold text-[#14213D]">
             {draftValue === 'true'
               ? t('admin:systemSettings.boolean.enabled')
               : t('admin:systemSettings.boolean.disabled')}
@@ -128,8 +128,8 @@ export function SettingFieldCard({
               onChange(setting.key, draftValue === 'true' ? 'false' : 'true');
             }}
             className={[
-              'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60',
-              draftValue === 'true' ? 'bg-[#4338CA]' : 'bg-[#CBD5E1]',
+              'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0054A6] disabled:cursor-not-allowed disabled:opacity-60',
+              draftValue === 'true' ? 'bg-[#14B8A6]' : 'bg-[#CBD5E1] dark:bg-[#334155]',
             ].join(' ')}
           >
             <span
@@ -176,8 +176,8 @@ export function SettingFieldCard({
       return (
         <div
           className={[
-            'flex min-h-[42px] items-stretch overflow-hidden rounded-[10px] border bg-[#FFFFFF] transition-colors focus-within:border-[#4338CA] focus-within:ring-2 focus-within:ring-[#4338CA]/20',
-            hasError ? 'border-[#DC2626]' : 'border-[#CBD5E1]',
+            'flex min-h-[42px] items-stretch overflow-hidden rounded-[6px] border bg-[#FFFFFF] transition-colors focus-within:border-[#0054A6] focus-within:ring-2 focus-within:ring-[#0054A6]/20 dark:bg-[#0F172A] dark:focus-within:border-[#80ACE0]',
+            hasError ? 'border-[#DC2626]' : 'border-[#CBD5E1] dark:border-[#334155]',
           ].join(' ')}
         >
           <input
@@ -191,7 +191,7 @@ export function SettingFieldCard({
             aria-describedby={hasError ? errorId : undefined}
             onFocus={() => onFocusField(setting.key)}
             onChange={(e) => onChange(setting.key, e.target.value)}
-            className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-start font-mono text-[14px] font-bold tabular-nums text-[#0F172A] outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-start font-mono text-[14px] font-bold tabular-nums text-[#14213D] outline-none disabled:cursor-not-allowed disabled:opacity-60"
           />
           {unit && (
             <span className="flex shrink-0 items-center border-s border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[12px] font-bold text-[#64748B]">
@@ -207,7 +207,7 @@ export function SettingFieldCard({
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <label
-              className="relative flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF]"
+              className="relative flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF]"
               title={t('admin:systemSettings.colorPicker.chooseColor')}
             >
               <span
@@ -302,18 +302,26 @@ export function SettingFieldCard({
       <div
         ref={(el) => registerRef(setting.key, el)}
         className={[
-          'space-y-3 px-4 py-4 transition-colors sm:px-5',
-          hasError ? 'bg-[#FEF2F2]' : isDirty ? 'bg-[#EEF2FF]' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
+          'flex flex-col overflow-hidden rounded-[6px] border bg-[#FFFFFF] transition-colors dark:bg-[#1E293B] lg:col-span-2',
+          hasError
+            ? 'border-[#EF4444]'
+            : isDirty
+              ? 'border-[#14B8A6]'
+              : 'border-[#E2E8F0] dark:border-[#334155]',
+        ].join(' ')}
       >
+        <div
+          className={`h-[3px] w-full ${
+            hasError ? 'bg-[#EF4444]' : isDirty ? 'bg-[#14B8A6]' : 'bg-[#0054A6]'
+          }`}
+        />
+        <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <label
                 htmlFor={inputId}
-                className="text-[14px] font-bold text-[#0F172A]"
+                className="text-[14px] font-bold text-[#14213D]"
               >
                 {label}
               </label>
@@ -367,13 +375,13 @@ export function SettingFieldCard({
         />
 
         {livePreviewText && (
-          <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[12px]">
+          <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[12px]">
             <span className="shrink-0 font-bold text-[#64748B]">
               {t('admin:systemSettings.templateTokens.previewLabel')}:
             </span>
             <span
               dir={setting.key.endsWith('_en') ? 'ltr' : 'rtl'}
-              className="font-semibold text-[#0F172A]"
+              className="font-semibold text-[#14213D]"
             >
               {livePreviewText}
             </span>
@@ -412,6 +420,7 @@ export function SettingFieldCard({
               : t(error.messageKey)}
           </p>
         )}
+        </div>
       </div>
     );
   }
@@ -420,95 +429,105 @@ export function SettingFieldCard({
     <div
       ref={(el) => registerRef(setting.key, el)}
       className={[
-        'px-4 py-3.5 transition-colors sm:px-5',
-        hasError ? 'bg-[#FEF2F2]' : isDirty ? 'bg-[#EEF2FF]' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+        'flex flex-col overflow-hidden rounded-[6px] border bg-[#FFFFFF] transition-colors dark:bg-[#1E293B]',
+        hasError
+          ? 'border-[#EF4444]'
+          : isDirty
+            ? 'border-[#14B8A6]'
+            : 'border-[#E2E8F0] dark:border-[#334155]',
+      ].join(' ')}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-        <div className="min-w-0 flex-1">
+      <div
+        className={`h-[3px] w-full ${
+          hasError ? 'bg-[#EF4444]' : isDirty ? 'bg-[#14B8A6]' : 'bg-[#0054A6]'
+        }`}
+      />
+      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <label
               htmlFor={inputId}
-              className="text-[14px] font-bold leading-snug text-[#0F172A]"
+              className="text-[14px] font-bold leading-snug text-[#14213D] dark:text-[#F1F5F9]"
             >
               {label}
             </label>
             {isDirty && (
-              <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-bold text-[#4338CA]">
+              <span className="rounded-full bg-[#F0FDFA] px-2 py-0.5 text-[11px] font-bold text-[#0F766E] dark:bg-teal-500/15 dark:text-teal-300">
                 {t('admin:systemSettings.badges.modified')}
               </span>
             )}
             {!setting.isEditable && (
-              <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#64748B]">
+              <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#64748B] dark:bg-[#334155] dark:text-[#94A3B8]">
                 {t('admin:systemSettings.badges.protected')}
               </span>
             )}
           </div>
 
           {description && (
-            <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#64748B]">
+            <p className="mt-1 text-[12.5px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
               {description}
             </p>
           )}
-
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[#64748B]">
-            {isNumeric &&
-              setting.minNumericValue !== null &&
-              setting.maxNumericValue !== null && (
-                <span>
-                  {t('admin:systemSettings.hints.allowedRange')}:{' '}
-                  <span dir="ltr" className="font-mono font-semibold tabular-nums text-[#0F172A]">
-                    {setting.minNumericValue} – {setting.maxNumericValue}
-                  </span>
-                </span>
-              )}
-            <span>
-              {t('admin:systemSettings.hints.defaultValue')}:{' '}
-              <span
-                dir={defaultDisplay.isNumericOrCode ? 'ltr' : undefined}
-                className={
-                  defaultDisplay.isNumericOrCode
-                    ? 'font-mono font-semibold tabular-nums text-[#475569]'
-                    : 'font-semibold text-[#475569]'
-                }
-              >
-                {defaultDisplay.text}
-              </span>
-            </span>
-          </div>
         </div>
 
-        <div className="flex w-full shrink-0 flex-col items-stretch gap-1.5 sm:w-[250px] sm:items-end">
+        <div className="space-y-2">
           <div className="w-full">{renderControl()}</div>
-          {!isReadOnly && differsFromDefault && (
-            <button
-              type="button"
-              onClick={() => {
-                onFocusField(setting.key);
-                onResetToDefault(setting);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1 self-end text-[11.5px] font-bold text-[#4338CA] hover:underline"
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#64748B] dark:text-[#94A3B8]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {isNumeric &&
+                setting.minNumericValue !== null &&
+                setting.maxNumericValue !== null && (
+                  <span>
+                    {t('admin:systemSettings.hints.allowedRange')}:{' '}
+                    <span dir="ltr" className="font-mono font-semibold tabular-nums text-[#14213D] dark:text-[#F1F5F9]">
+                      {setting.minNumericValue} – {setting.maxNumericValue}
+                    </span>
+                  </span>
+                )}
+              <span>
+                {t('admin:systemSettings.hints.defaultValue')}:{' '}
+                <span
+                  dir={defaultDisplay.isNumericOrCode ? 'ltr' : undefined}
+                  className={
+                    defaultDisplay.isNumericOrCode
+                      ? 'font-mono font-semibold tabular-nums text-[#475569] dark:text-[#CBD5E1]'
+                      : 'font-semibold text-[#475569] dark:text-[#CBD5E1]'
+                  }
+                >
+                  {defaultDisplay.text}
+                </span>
+              </span>
+            </div>
+
+            {!isReadOnly && differsFromDefault && (
+              <button
+                type="button"
+                onClick={() => {
+                  onFocusField(setting.key);
+                  onResetToDefault(setting);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-bold text-[#0054A6] hover:underline dark:text-[#80ACE0]"
+              >
+                <AppIcon name="rotateCcw" size="xs" />
+                <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
+              </button>
+            )}
+          </div>
+
+          {hasError && error && (
+            <p
+              id={errorId}
+              role="alert"
+              className="text-[12.5px] font-semibold text-[#DC2626]"
             >
-              <AppIcon name="rotateCcw" size="xs" />
-              <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
-            </button>
+              {error.messageArgs
+                ? t(error.messageKey, error.messageArgs)
+                : t(error.messageKey)}
+            </p>
           )}
         </div>
       </div>
-
-      {hasError && error && (
-        <p
-          id={errorId}
-          role="alert"
-          className="mt-2 text-[12.5px] font-semibold text-[#DC2626]"
-        >
-          {error.messageArgs
-            ? t(error.messageKey, error.messageArgs)
-            : t(error.messageKey)}
-        </p>
-      )}
     </div>
   );
 }

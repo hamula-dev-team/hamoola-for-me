@@ -68,10 +68,12 @@ SET region_id = '2652e919-f65a-599d-a92d-f5b8bda8b76a'::uuid, -- عمران (L1)
     data_source = 'OCHA_HDX',
     updated_at_utc = now()
 WHERE city_id = '01a28180-fce7-7605-9a35-ec4633515161'::uuid
+  AND EXISTS (SELECT 1 FROM administration.regions WHERE region_id = '2652e919-f65a-599d-a92d-f5b8bda8b76a'::uuid)
   AND (region_id <> '2652e919-f65a-599d-a92d-f5b8bda8b76a'::uuid OR center_latitude = 15.369400);
 
 -- 4. Seed missing Yemeni governorate capitals (15 capitals -> covers all 22 governorates with existing 6 cities)
 --    NOTE: We intentionally do NOT bulk-import Yemen-info's 41,494 villages or 2,235 uzaal (no coordinates).
+--    Guarded via INNER JOIN administration.regions so clean-slate bootstrap succeeds before optional OCHA/HDX region import.
 INSERT INTO administration.cities (
     city_id,
     region_id,
@@ -89,7 +91,24 @@ INSERT INTO administration.cities (
     verification_status,
     verification_notes
 )
-VALUES
+SELECT
+    v.city_id,
+    v.region_id,
+    v.name_ar,
+    v.name_en,
+    v.normalized_search_text,
+    v.center_latitude,
+    v.center_longitude,
+    v.geofence_radius_km,
+    v.settlement_kind,
+    v.is_other_option,
+    v.sort_order,
+    v.is_active,
+    v.data_source,
+    v.verification_status,
+    v.verification_notes
+FROM (
+    VALUES
     ('30000000-0000-0000-0000-000000000101'::uuid, 'c47513e0-b3c5-5e52-8a34-9625351c79cc'::uuid, 'الحزم', 'Al-Hazm', 'الحزم حزم al-hazm al hazm الجوف', 16.078340, 45.030692, 12.00, 'City', false, 10, true, 'OCHA_HDX', 'Verified', 'Governorate capital of Al Jawf. Name: YemenOpenSource/Yemen-info (MIT); coordinates: OCHA/HDX Al Hazm ADM2 polygon centroid.'),
     ('30000000-0000-0000-0000-000000000102'::uuid, '5e3ed59d-3d62-5e52-bd30-d48eba4fa19a'::uuid, 'مدينة مأرب', 'Ma''rib City', 'مدينه مارب مارب marib city ma''rib city', 15.424060, 45.298024, 12.00, 'City', false, 11, true, 'OCHA_HDX', 'Verified', 'Governorate capital of Ma''rib. Name: YemenOpenSource/Yemen-info (MIT); coordinates: OCHA/HDX ADM2 polygon centroid.'),
     ('30000000-0000-0000-0000-000000000103'::uuid, 'cfca7b40-6351-5854-ab45-931ff7cf6205'::uuid, 'عتق', 'Ataq', 'عتق ataq شبوه', 14.566640, 46.850137, 12.00, 'City', false, 12, true, 'OCHA_HDX', 'Verified', 'Governorate capital of Shabwah. Name: YemenOpenSource/Yemen-info (MIT); coordinates: OCHA/HDX ADM2 polygon centroid.'),
@@ -105,6 +124,24 @@ VALUES
     ('30000000-0000-0000-0000-000000000113'::uuid, 'ad3d4208-d4fe-519e-aac9-b6a87c25d7ed'::uuid, 'الحوطة', 'Al-Hawtah', 'الحوطه حوطه al-hawtah al hotah لحج', 13.060745, 44.877970, 10.00, 'City', false, 22, true, 'OCHA_HDX', 'Verified', 'Governorate capital of Lahj. Name: YemenOpenSource/Yemen-info (MIT); coordinates: OCHA/HDX ADM2 polygon centroid.'),
     ('30000000-0000-0000-0000-000000000114'::uuid, 'f3ba30b9-9b5b-579a-b0ca-fb981278a1d6'::uuid, 'الجبين', 'Al-Jabin', 'الجبين جبين al-jabin al jabeen ريمه', 14.691035, 43.616892, 8.00, 'City', false, 23, true, 'OCHA_HDX', 'Verified', 'Governorate capital of Raymah. Name: YemenOpenSource/Yemen-info (MIT); coordinates: OCHA/HDX ADM2 polygon centroid.'),
     ('30000000-0000-0000-0000-000000000115'::uuid, '16d7f82e-62b3-545e-ac1e-78e27df05852'::uuid, 'زنجبار', 'Zinjibar', 'زنجبار zinjibar zunjubar ابين', 13.142950, 45.411192, 10.00, 'City', false, 24, true, 'OCHA_HDX', 'Verified', 'Governorate capital of Abyan. Name: YemenOpenSource/Yemen-info (MIT); coordinates: OCHA/HDX ADM2 polygon centroid.')
+) AS v(
+    city_id,
+    region_id,
+    name_ar,
+    name_en,
+    normalized_search_text,
+    center_latitude,
+    center_longitude,
+    geofence_radius_km,
+    settlement_kind,
+    is_other_option,
+    sort_order,
+    is_active,
+    data_source,
+    verification_status,
+    verification_notes
+)
+INNER JOIN administration.regions r ON r.region_id = v.region_id
 ON CONFLICT (city_id) DO NOTHING;
 
 -- 5. Bump CITIES catalog version so mobile/web delta sync receives the cleaned catalog

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DepartmentCode } from '../../../shared/admin/types.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -42,10 +42,10 @@ export function DepartmentAccessPreview({
   }
 
   return (
-    <div className="rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] p-4">
+    <div className="rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <p className="text-[13px] font-bold text-[#0F172A]">
+          <p className="text-[13px] font-bold text-[#14213D]">
             {t('staff.createDrawer.autoRoleLabel')}
           </p>
           <p className="mt-0.5 text-[12px] text-[#475569]">
@@ -57,7 +57,7 @@ export function DepartmentAccessPreview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#4338CA]/30 bg-[#4338CA] px-4 py-1.5 text-[13px] font-bold text-[#FFFFFF]">
+          <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#0054A6] dark:border-[#7C3AED]/30 bg-[#0054A6] dark:bg-[#4F46E5] px-4 py-1.5 text-[13px] font-bold text-[#FFFFFF]">
             <AppIcon name={isProtectedRole ? 'lock' : 'shield'} size="xs" />
             <span>{roleName || '—'}</span>
           </span>
@@ -95,11 +95,11 @@ export function DepartmentAccessPreview({
               return (
                 <div
                   key={perm.code}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-2 text-[12.5px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#C7D2FE] bg-[#FFFFFF] px-3 py-2 text-[12.5px]"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <AppIcon name="checkCircle" size="xs" className="shrink-0 text-[#16A34A]" />
-                    <span className="font-semibold text-[#0F172A]">
+                    <span className="font-semibold text-[#14213D]">
                       {isAr ? perm.nameAr : perm.nameEn}
                     </span>
                   </div>

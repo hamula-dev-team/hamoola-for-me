@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
@@ -44,13 +44,13 @@ export function QueueActionModal({
     >
       <div
         dir={isAr ? 'rtl' : 'ltr'}
-        className="w-full max-w-[520px] rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6"
+        className="w-full max-w-[520px] rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span
               className={[
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border',
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border',
                 isReturn
                   ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
                   : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]',
@@ -61,7 +61,7 @@ export function QueueActionModal({
                 size="md"
               />
             </span>
-            <h3 className="text-[16px] font-bold text-[#0F172A]">
+            <h3 className="text-[16px] font-bold text-[#14213D]">
               {isReturn
                 ? t('queue.modals.returnTitle')
                 : t('queue.modals.closeTitle')}
@@ -79,7 +79,7 @@ export function QueueActionModal({
           </button>
         </div>
 
-        <div className="mt-4 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] font-semibold text-[#334155]">
+        <div className="mt-4 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] font-semibold text-[#334155]">
           <span>
             {applicantName} · {docTitle}
           </span>
@@ -93,7 +93,7 @@ export function QueueActionModal({
         </div>
 
         {isReturn ? (
-          <ul className="mt-4 space-y-2 rounded-[12px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-[13px] text-[#334155]">
+          <ul className="mt-4 space-y-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-[13px] text-[#334155]">
             <li className="flex items-start gap-2">
               <AppIcon
                 name="checkCircle"
@@ -121,7 +121,7 @@ export function QueueActionModal({
           </ul>
         ) : (
           <div className="mt-4 space-y-3">
-            <p className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] leading-relaxed text-[#475569]">
+            <p className="rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] leading-relaxed text-[#475569]">
               {t('queue.modals.closeDescription')}
             </p>
             <div className="space-y-1.5">
@@ -137,14 +137,14 @@ export function QueueActionModal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('queue.modals.closeReasonPlaceholder')}
-                className="w-full rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#0F172A] outline-none focus:border-[#4338CA]"
+                className="w-full rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#14213D] outline-none focus:border-[#0054A6] dark:border-[#7C3AED]"
               />
             </div>
           </div>
         )}
 
         {errorMessage && (
-          <div className="mt-3 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12.5px] font-bold text-[#991B1B]">
+          <div className="mt-3 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[12.5px] font-bold text-[#991B1B]">
             {errorMessage}
           </div>
         )}
@@ -154,7 +154,7 @@ export function QueueActionModal({
             type="button"
             disabled={isSubmitting}
             onClick={onCancel}
-            className="cursor-pointer rounded-[10px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
+            className="cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
           >
             {t('queue.cancel')}
           </button>
@@ -163,9 +163,9 @@ export function QueueActionModal({
             disabled={isSubmitting}
             onClick={() => void onConfirm(reason.trim() || null)}
             className={[
-              'cursor-pointer rounded-[10px] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors disabled:opacity-50',
+              'cursor-pointer rounded-[6px] px-4 py-2 text-[13px] font-bold text-[#FFFFFF] transition-colors disabled:opacity-50',
               isReturn
-                ? 'bg-[#4338CA] hover:bg-[#3730A3]'
+                ? 'bg-[#0054A6] dark:bg-[#4F46E5] hover:bg-[#00468C] dark:hover:bg-[#7C3AED]'
                 : 'bg-[#0F172A] hover:bg-[#1E293B]',
             ].join(' ')}
           >

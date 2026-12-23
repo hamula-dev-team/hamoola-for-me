@@ -332,7 +332,7 @@ export function SystemSettingsPage() {
             {t('admin:systemSettings.breadcrumb')}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[22px] font-bold leading-snug text-[#0F172A] sm:text-[25px]">
+            <h1 className="text-[22px] font-bold leading-snug text-[#14213D] sm:text-[25px]">
               {t('admin:systemSettings.title')}
             </h1>
             <span
@@ -363,7 +363,7 @@ export function SystemSettingsPage() {
           type="button"
           disabled={isLoading}
           onClick={() => void loadSettings()}
-          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#0F172A] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#14213D] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <AppIcon name="refreshCw" size="sm" />
           <span>{t('admin:systemSettings.actions.refresh')}</span>
@@ -382,7 +382,7 @@ export function SystemSettingsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('admin:systemSettings.searchPlaceholder')}
-              className="w-full rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 pe-10 ps-10 text-[13.5px] font-medium text-[#0F172A] outline-none transition-colors focus:border-[#4338CA]"
+              className="w-full rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 pe-10 ps-10 text-[13.5px] font-medium text-[#14213D] outline-none transition-colors focus:border-[#0054A6] dark:focus:border-[#80ACE0]"
             />
             {searchQuery.trim().length > 0 && (
               <button
@@ -406,7 +406,7 @@ export function SystemSettingsPage() {
               className={[
                 'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors',
                 currentCategoryCode === 'ALL'
-                  ? 'bg-[#4338CA] text-[#FFFFFF]'
+                  ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
                   : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]',
               ].join(' ')}
             >
@@ -440,7 +440,7 @@ export function SystemSettingsPage() {
                   className={[
                     'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors',
                     isActive
-                      ? 'bg-[#4338CA] text-[#FFFFFF]'
+                      ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
                       : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]',
                   ].join(' ')}
                 >
@@ -448,7 +448,7 @@ export function SystemSettingsPage() {
                   <span>{title}</span>
                   {hasDirtyInCategory && (
                     <span
-                      className={`h-2 w-2 rounded-full ${isActive ? 'bg-[#FFFFFF]' : 'bg-[#4338CA]'}`}
+                      className={`h-2 w-2 rounded-full ${isActive ? 'bg-[#FFFFFF]' : 'bg-[#0054A6] dark:bg-[#4F46E5]'}`}
                       aria-hidden="true"
                     />
                   )}
@@ -475,14 +475,14 @@ export function SystemSettingsPage() {
           {[1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="h-32 animate-pulse rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF]"
+              className="h-32 animate-pulse rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF]"
             />
           ))}
         </div>
       ) : loadError ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] p-5"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-5"
         >
           <div className="flex items-center gap-3 text-[#DC2626]">
             <AppIcon name="shieldWarning" size="lg" />
@@ -491,16 +491,16 @@ export function SystemSettingsPage() {
           <button
             type="button"
             onClick={() => void loadSettings()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-[#DC2626] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#B91C1C]"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#DC2626] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#B91C1C]"
           >
             <AppIcon name="refreshCw" size="sm" />
             <span>{t('admin:systemSettings.actions.retry')}</span>
           </button>
         </div>
       ) : categories.length === 0 ? (
-        <div className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
           <AppIcon name="settings" size="xl" className="mx-auto text-[#94A3B8]" />
-          <p className="mt-3 text-[15px] font-bold text-[#0F172A]">
+          <p className="mt-3 text-[15px] font-bold text-[#14213D]">
             {t('admin:systemSettings.emptyTitle')}
           </p>
           <p className="mt-1 text-[13px] text-[#64748B]">
@@ -508,9 +508,9 @@ export function SystemSettingsPage() {
           </p>
         </div>
       ) : visibleSections.length === 0 ? (
-        <div className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
           <AppIcon name="search" size="xl" className="mx-auto text-[#94A3B8]" />
-          <p className="mt-3 text-[15px] font-bold text-[#0F172A]">
+          <p className="mt-3 text-[15px] font-bold text-[#14213D]">
             {t('admin:systemSettings.noSearchResultsTitle')}
           </p>
           <p className="mt-1 text-[13px] text-[#64748B]">
@@ -527,24 +527,24 @@ export function SystemSettingsPage() {
             return (
               <section
                 key={section.code}
-                className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] shadow-xs"
+                className="space-y-3"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 sm:px-5">
-                  <div className="flex items-center gap-2 text-[#0F172A]">
-                    <span className="text-[#4338CA]">
+                <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5 dark:border-[#334155]">
+                  <div className="flex items-center gap-2 text-[#14213D] dark:text-[#F1F5F9]">
+                    <span className="text-[#0054A6] dark:text-[#80ACE0]">
                       <AppIcon name={iconName} size="sm" />
                     </span>
-                    <h2 className="text-[14.5px] font-bold">{sectionTitle}</h2>
+                    <h2 className="text-[15px] font-bold">{sectionTitle}</h2>
                   </div>
                   <span
                     dir="ltr"
-                    className="rounded-full bg-[#E2E8F0] px-2.5 py-0.5 font-mono text-[11.5px] font-bold tabular-nums text-[#475569]"
+                    className="rounded-full bg-[#EAEEF4] px-2.5 py-0.5 font-mono text-[11.5px] font-bold tabular-nums text-[#00468C] dark:bg-[#334155] dark:text-[#80ACE0]"
                   >
                     {section.items.length}
                   </span>
                 </div>
 
-                <div className="divide-y divide-[#F1F5F9]">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   {section.items.map((setting) => (
                     <SettingFieldCard
                       key={setting.key}
@@ -570,7 +570,7 @@ export function SystemSettingsPage() {
       {/* Floating Sticky Save Bar */}
       {canManage && dirtyChanges.length > 0 && (
         <div className="sticky bottom-4 z-40">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#334155] bg-[#0F172A] px-4 py-3 text-white shadow-xl sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#334155] bg-[#0F172A] px-4 py-3 text-white shadow-xl sm:px-5">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#F59E0B]" />
@@ -589,14 +589,14 @@ export function SystemSettingsPage() {
               <button
                 type="button"
                 onClick={handleDiscardAll}
-                className="min-h-[42px] cursor-pointer rounded-[10px] border border-[#475569] bg-transparent px-4 py-2 text-[13px] font-bold text-[#E2E8F0] transition-colors hover:bg-[#1E293B]"
+                className="min-h-[42px] cursor-pointer rounded-[6px] border border-[#475569] bg-transparent px-4 py-2 text-[13px] font-bold text-[#E2E8F0] transition-colors hover:bg-[#1E293B]"
               >
                 {t('admin:systemSettings.actions.discardAll')}
               </button>
               <button
                 type="button"
                 onClick={handleOpenReviewModal}
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#4338CA] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#3730A3]"
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED]"
               >
                 <AppIcon name="save" size="sm" />
                 <span>{t('admin:systemSettings.actions.reviewAndSave')}</span>

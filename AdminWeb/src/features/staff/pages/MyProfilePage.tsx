@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -53,45 +53,45 @@ export function MyProfilePage() {
         <p className="text-[12px] font-semibold text-[#64748B]">
           {t('myProfile.breadcrumb')}
         </p>
-        <h1 className="mt-1 text-[24px] font-bold text-[#0F172A]">
+        <h1 className="mt-1 text-[24px] font-bold text-[#14213D]">
           {shortName}
         </h1>
       </header>
 
-      <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
-        <h2 className="mb-4 text-[16px] font-bold text-[#0F172A]">
+      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
+        <h2 className="mb-4 text-[16px] font-bold text-[#14213D]">
           {t('myProfile.identityTitle')}
         </h2>
 
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+          <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
             <dt className="text-[12px] font-semibold text-[#64748B]">
               {t('myProfile.fields.employeeCode')}
             </dt>
-            <dd dir="ltr" className="mt-1 text-start font-mono text-[14px] font-bold text-[#0F172A] tabular-nums">
+            <dd dir="ltr" className="mt-1 text-start font-mono text-[14px] font-bold text-[#14213D] tabular-nums">
               {currentStaff.employeeCode}
             </dd>
           </div>
 
-          <div className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+          <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
             <dt className="text-[12px] font-semibold text-[#64748B]">
               {t('myProfile.fields.email')}
             </dt>
-            <dd dir="ltr" className="mt-1 truncate text-start text-[13.5px] font-semibold text-[#0F172A]">
+            <dd dir="ltr" className="mt-1 truncate text-start text-[13.5px] font-semibold text-[#14213D]">
               {currentStaff.email || '—'}
             </dd>
           </div>
 
-          <div className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+          <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
             <dt className="text-[12px] font-semibold text-[#64748B]">
               {t('myProfile.fields.department')}
             </dt>
-            <dd className="mt-1 text-[14px] font-bold text-[#0F172A]">
+            <dd className="mt-1 text-[14px] font-bold text-[#14213D]">
               {dept ? (isAr ? dept.nameAr : dept.nameEn) : currentStaff.departmentCode}
             </dd>
           </div>
 
-          <div className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+          <div className="rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
             <dt className="text-[12px] font-semibold text-[#64748B]">
               {t('myProfile.fields.status')}
             </dt>
@@ -104,8 +104,8 @@ export function MyProfilePage() {
         </dl>
       </section>
 
-      <section className="rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
-        <h2 className="mb-3 text-[16px] font-bold text-[#0F172A]">
+      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
+        <h2 className="mb-3 text-[16px] font-bold text-[#14213D]">
           {t('myProfile.capabilitiesTitle')}
         </h2>
 
@@ -114,7 +114,7 @@ export function MyProfilePage() {
             {effectivePermDetails.map((perm) => (
               <span
                 key={perm.code}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12.5px] font-semibold text-[#0F172A]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12.5px] font-semibold text-[#14213D]"
               >
                 <AppIcon name="checkCircle" size="xs" className="text-[#16A34A]" />
                 <span>{isAr ? perm.nameAr : perm.nameEn}</span>

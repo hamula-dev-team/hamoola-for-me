@@ -58,16 +58,23 @@
   },
   "screens": {
     "IdentityUsersDirectoryScreen": {
-      "title": "Identity Accounts Directory",
-      "subtitle": "Monitor onboarding and verified users across all portals and manage account security states.",
+      "title": "Identity Accounts",
+      "subtitle": "Manage user accounts, verification status, and account security.",
       "searchPlaceholder": "Search by name, phone number, or customer code...",
       "allRoles": "All Roles",
       "allStatuses": "All Statuses",
       "refresh": "Refresh",
       "loading": "Loading identity accounts...",
       "emptyTitle": "No Matching Accounts",
-      "emptySubtitle": "Try adjusting your search query or active filters.",
+      "emptySubtitle": "Try adjusting your search query or selected tab.",
       "totalCount": "Total accounts: {{count}}",
+      "tabs": {
+        "new": "New Accounts (Unverified)",
+        "verified": "Verified & Active",
+        "pendingDeletion": "Pending Deletion",
+        "restricted": "Locked & Banned",
+        "deleted": "Deleted Archive"
+      },
       "columns": {
         "user": "User",
         "phone": "Phone",
@@ -77,7 +84,7 @@
         "lastLogin": "Last Login",
         "actions": "Action"
       },
-      "viewDetail": "View Profile",
+      "viewDetail": "Open Identity Profile",
       "neverLoggedIn": "Never signed in",
       "prevPage": "Previous",
       "nextPage": "Next",
