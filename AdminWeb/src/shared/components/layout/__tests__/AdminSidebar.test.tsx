@@ -91,4 +91,16 @@ describe('AdminShell Collapsible Mini-Sidebar', () => {
     expect(aside.getAttribute('data-expanded')).toBe('true');
     expect(aside.style.width).toBe('260px');
   });
+
+  it('filters sidebar navigation items instantaneously when typing in the inline search input', () => {
+    renderShell();
+    const aside = screen.getByTestId('desktop-sidebar');
+
+    fireEvent.mouseEnter(aside);
+    const filterInput = screen.getByTestId('sidebar-filter-input');
+    fireEvent.change(filterInput, { target: { value: 'البضائع' } });
+
+    expect(screen.getByText('البضائع والوثائق')).toBeTruthy();
+    expect(screen.queryByText('إدارة الجغرافيا والمواقع')).toBeNull();
+  });
 });
