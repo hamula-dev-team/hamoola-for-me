@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
@@ -107,40 +107,22 @@ export function VerificationQueuePage() {
     [requests],
   );
 
-  const myActiveRequests = useMemo(
+  const inReviewRequests = useMemo(
     () =>
-      viewMode === 'OFFICER'
-        ? requests.filter((r) => r.status === 'SUBMITTED' && r.isAssignedToCaller)
-        : [],
-    [requests, viewMode],
-  );
-
-  const inReviewByStaffRequests = useMemo(
-    () =>
-      viewMode === 'OVERSIGHT'
-        ? requests.filter(
-            (r) =>
-              r.status === 'SUBMITTED' &&
-              (isSuperAdmin
-                ? r.isAssignedToOther
-                : r.isAssignedToCaller || r.isAssignedToOther),
-          )
-        : [],
-    [isSuperAdmin, requests, viewMode],
+      requests.filter(
+        (r) =>
+          r.status === 'SUBMITTED' &&
+          (r.isAssignedToCaller || r.isAssignedToOther),
+      ),
+    [requests],
   );
 
   const rejectedRequests = useMemo(
-    () =>
-      viewMode === 'OVERSIGHT'
-        ? requests.filter((r) => r.status === 'REJECTED')
-        : [],
-    [requests, viewMode],
+    () => requests.filter((r) => r.status === 'REJECTED'),
+    [requests],
   );
 
-  const activeTab: QueueScopeTab = useMemo(() => {
-    if (viewMode !== 'OVERSIGHT') return 'AVAILABLE';
-    return scopeTab;
-  }, [scopeTab, viewMode]);
+  const activeTab: QueueScopeTab = scopeTab;
 
   const allCases = useMemo(
     () => groupRequestsIntoApplicantCases(requests, isAr),
@@ -451,22 +433,36 @@ export function VerificationQueuePage() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="inline-flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleUnlock(item)}
-                      className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] border border-[#C7D2FE] bg-[#EEF2FF] px-3.5 py-1.5 text-[12px] font-bold text-[#4338CA] transition-colors hover:bg-[#E0E7FF] disabled:opacity-50"
-                    >
-                      {t('queue.actions.releaseLock')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleTakeover(item)}
-                      className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] bg-[#0054A6] dark:bg-[#4F46E5] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED] disabled:opacity-50"
-                    >
-                      {t('queue.actions.takeoverReview')}
-                    </button>
+                    {item.isAssignedToCaller && canManage && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => navigate(`/verification-queue/${item.id}`)}
+                        className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[6px] bg-[#0054A6] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] disabled:opacity-50 dark:bg-[#4F46E5] dark:hover:bg-[#7C3AED]"
+                      >
+                        {t('queue.actions.resumeReview')}
+                      </button>
+                    )}
+                    {isSuperAdmin && !item.isAssignedToCaller && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleUnlock(item)}
+                          className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-1.5 text-[12px] font-bold text-[#00468C] transition-colors hover:bg-[#EAEEF4] disabled:opacity-50 dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#B3CDEC] dark:hover:bg-[#334155]"
+                        >
+                          {t('queue.actions.releaseLock')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleTakeover(item)}
+                          className="min-h-[36px] cursor-pointer whitespace-nowrap rounded-[6px] bg-[#0054A6] px-3.5 py-1.5 text-[12px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] disabled:opacity-50 dark:bg-[#4F46E5] dark:hover:bg-[#7C3AED]"
+                        >
+                          {t('queue.actions.takeoverReview')}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -498,206 +494,110 @@ export function VerificationQueuePage() {
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className="space-y-5 rounded-[6px] bg-[#F8FAFC] p-1"
+      className="space-y-5"
     >
-      <header className="flex flex-wrap items-center justify-between gap-4 px-1 pt-1">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4 dark:border-[#334155]">
         <div>
-          <h1 className="text-[24px] font-bold text-[#14213D] sm:text-[26px]">
+          <h1 className="text-[22px] font-bold text-[#14213D] sm:text-[24px] dark:text-[#F1F5F9]">
             {pageTitle}
           </h1>
-          {viewMode === 'OVERSIGHT' && (
-            <p className="mt-0.5 text-[13.5px] text-[#64748B]">
-              {t('queue.oversightSubtitle')}
-            </p>
-          )}
         </div>
 
         <button
           type="button"
           onClick={() => void refreshVerificationData()}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC]"
+          className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-[13px] font-semibold text-[#14213D] transition-colors hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
         >
           <AppIcon name="refreshCw" size="sm" />
           <span>{t('staff.refreshBtn')}</span>
         </button>
       </header>
 
-      {/* Clean Adaptive Tabs Strictly Scoped by User Role */}
-      {viewMode === 'OFFICER' && myActiveRequests.length > 0 && (
-        <div className="space-y-2">
-          {myActiveRequests.map((activeReq) => {
-            const countdown = formatRemainingCountdown(
-              activeReq.assignmentExpiresAt,
-              nowMs,
-            );
-            return (
-              <div
-                key={activeReq.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3"
-              >
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[#0054A6] dark:bg-[#4F46E5] px-2.5 py-0.5 text-[11.5px] font-bold text-[#FFFFFF]">
-                    {inReviewIndicatorOn && (
-                      <span className="relative flex h-2 w-2 items-center justify-center">
-                        <span
-                          className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-85"
-                          style={{ backgroundColor: visualPolicy.inReviewColor }}
-                        />
-                        <span
-                          className="relative inline-flex h-2 w-2 rounded-full"
-                          style={{ backgroundColor: visualPolicy.inReviewColor }}
-                        />
-                      </span>
-                    )}
-                    <span>{t('queue.badges.myActiveReview')}</span>
-                  </span>
-                  <span className="text-[14px] font-bold text-[#14213D]">
-                    {activeReq.applicantName}
-                  </span>
-                  <span className="text-[12.5px] font-semibold text-[#475569]">
-                    {getModuleTabTitle(activeReq, isAr)}
-                  </span>
-                  {countdown && (
-                    <span
-                      dir="ltr"
-                      className={[
-                        'inline-flex items-center gap-1 rounded-[8px] px-2.5 py-0.5 text-[12px] font-bold tabular-nums',
-                        countdown.isWarning
-                          ? 'bg-[#FEF3C7] text-[#B45309]'
-                          : 'bg-[#FFFFFF] text-[#4338CA]',
-                      ].join(' ')}
-                    >
-                      <AppIcon name="clock" size="xs" />
-                      <span>{countdown.formatted}</span>
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => navigate(`/verification-queue/${activeReq.id}`)}
-                  className="min-h-[38px] cursor-pointer whitespace-nowrap rounded-[6px] bg-[#0054A6] dark:bg-[#4F46E5] px-4 py-1.5 text-[12.5px] font-bold text-[#FFFFFF] transition-colors hover:bg-[#00468C] dark:hover:bg-[#7C3AED]"
-                >
-                  {t('queue.actions.resumeReview')}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {viewMode === 'OVERSIGHT' && (
-        <nav
-          aria-label={pageTitle}
-          className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-1.5"
-        >
-          {(
-            [
-              {
-                key: 'AVAILABLE' as const,
-                count: queueSummary?.availableCount ?? availableRequests.length,
-                showPulse: availableIndicatorOn,
-                pulseColor: visualPolicy.availableColor,
-              },
-              {
-                key: 'IN_REVIEW' as const,
-                count: queueSummary?.teamActiveCount ?? inReviewByStaffRequests.length,
-                showPulse: inReviewIndicatorOn,
-                pulseColor: visualPolicy.inReviewColor,
-              },
-              {
-                key: 'REJECTED' as const,
-                count: queueSummary?.rejectedCount ?? rejectedRequests.length,
-                showPulse: false,
-                pulseColor: null,
-              },
-            ] as const
-          ).map((tab) => {
-            const isTabActive = activeTab === tab.key;
-            const hasCount = tab.count > 0;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setScopeTab(tab.key);
-                }}
-                className={[
-                  'inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[6px] px-4 py-2 text-[13px] font-bold tabular-nums transition-colors',
-                  isTabActive
-                    ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
-                    : 'text-[#475569] hover:bg-[#F8FAFC]',
-                ].join(' ')}
-              >
-                {tab.showPulse && tab.pulseColor && hasCount && (
-                  <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-                    <span
-                      className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
-                      style={{ backgroundColor: tab.pulseColor }}
-                    />
-                    <span
-                      className="relative inline-flex h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: tab.pulseColor }}
-                    />
-                  </span>
-                )}
-                <span>
-                  {t(`queue.scopeTabLabels.${tab.key}`)}
-                  {hasCount &&
-                    (tab.key === 'REJECTED' ? (
-                      <>
-                        {' '}
-                        (
-                        <span
-                          style={
-                            rejectedIndicatorOn
-                              ? { color: visualPolicy.rejectedColor }
-                              : undefined
-                          }
-                        >
-                          {tab.count}
-                        </span>
-                        )
-                      </>
-                    ) : (
-                      ` (${tab.count})`
-                    ))}
+      {/* Unified 3-Tab Queue Bar (Available / In Review / Rejected) across all 3 permission levels */}
+      <nav
+        aria-label={pageTitle}
+        className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-1.5 dark:border-[#334155] dark:bg-[#1E293B]"
+      >
+        {(
+          [
+            {
+              key: 'AVAILABLE' as const,
+              count: queueSummary?.availableCount ?? availableRequests.length,
+              showPulse: availableIndicatorOn,
+              pulseColor: visualPolicy.availableColor,
+            },
+            {
+              key: 'IN_REVIEW' as const,
+              count:
+                queueSummary?.teamActiveCount ??
+                inReviewRequests.length,
+              showPulse: inReviewIndicatorOn,
+              pulseColor: visualPolicy.inReviewColor,
+            },
+            {
+              key: 'REJECTED' as const,
+              count: queueSummary?.rejectedCount ?? rejectedRequests.length,
+              showPulse: false,
+              pulseColor: null,
+            },
+          ] as const
+        ).map((tab) => {
+          const isTabActive = activeTab === tab.key;
+          const hasCount = tab.count > 0;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => {
+                setScopeTab(tab.key);
+              }}
+              className={[
+                'inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] px-4 text-[13px] font-semibold tabular-nums transition-colors',
+                isTabActive
+                  ? 'bg-[#0054A6] text-[#FFFFFF] dark:bg-[#4F46E5]'
+                  : 'text-[#475569] hover:bg-[#F6F8FB] dark:text-[#94A3B8] dark:hover:bg-[#334155]',
+              ].join(' ')}
+            >
+              {tab.showPulse && tab.pulseColor && hasCount && (
+                <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+                  <span
+                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                    style={{ backgroundColor: tab.pulseColor }}
+                  />
+                  <span
+                    className="relative inline-flex h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: tab.pulseColor }}
+                  />
                 </span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
-
-      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-        {viewMode !== 'OVERSIGHT' && (
-          <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
-            <div className="flex items-center gap-2.5">
-              <span className="relative flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] text-[#4338CA]">
-                <AppIcon name="clipboardCheck" size="sm" />
-                {availableIndicatorOn && availableRequests.length > 0 && (
-                  <span className="absolute -top-1 -end-1 flex h-3 w-3 items-center justify-center">
-                    <span
-                      className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-80"
-                      style={{ backgroundColor: visualPolicy.availableColor }}
-                    />
-                    <span
-                      className="relative inline-flex h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: visualPolicy.availableColor }}
-                    />
-                  </span>
-                )}
+              )}
+              <span>
+                {t(`queue.scopeTabLabels.${tab.key}`)}
+                {hasCount &&
+                  (tab.key === 'REJECTED' ? (
+                    <>
+                      {' '}
+                      (
+                      <span
+                        style={
+                          rejectedIndicatorOn
+                            ? { color: isTabActive ? '#FFFFFF' : visualPolicy.rejectedColor }
+                            : undefined
+                        }
+                      >
+                        {tab.count}
+                      </span>
+                      )
+                    </>
+                  ) : (
+                    ` (${tab.count})`
+                  ))}
               </span>
-              <h2 className="text-[15px] font-bold text-[#14213D] tabular-nums">
-                {t('queue.scopeTabLabels.AVAILABLE')}
-                {(queueSummary?.availableCount ?? availableRequests.length) > 0
-                  ? ` (${queueSummary?.availableCount ?? availableRequests.length})`
-                  : ''}
-              </h2>
-            </div>
-          </div>
-        )}
+            </button>
+          );
+        })}
+      </nav>
 
+      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 dark:border-[#334155] dark:bg-[#1E293B]">
         {activeTab === 'AVAILABLE' &&
           renderStandardRows(
             availableRequests,
@@ -706,11 +606,9 @@ export function VerificationQueuePage() {
           )}
 
         {activeTab === 'IN_REVIEW' &&
-          viewMode === 'OVERSIGHT' &&
-          renderOversightActiveRows(inReviewByStaffRequests)}
+          renderOversightActiveRows(inReviewRequests)}
 
         {activeTab === 'REJECTED' &&
-          viewMode === 'OVERSIGHT' &&
           renderStandardRows(
             rejectedRequests,
             'queue.emptyScopes.REJECTED',

@@ -12,6 +12,7 @@ import { usePortalShortcuts } from '../../keyboard/usePortalShortcuts.ts';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
 import { AppIcon } from '../icons/AppIcon.tsx';
+import { AdminShellLayout } from '../AdminShellLayout.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
 import { AdminSidebar } from './AdminSidebar.tsx';
@@ -145,6 +146,72 @@ export function AdminShell({
   };
 
   const hasAccess = allowedRoles.includes(role);
+
+  if (adminStore?.isAuthenticated) {
+    return (
+      <AdminShellLayout wideWorkspace={wideWorkspace}>
+        <div className="space-y-4">
+          {(breadcrumb.length > 0 || syncVersionLabel) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]">
+              <nav
+                aria-label={t('shell.breadcrumbAriaLabel')}
+                className="flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] text-[#64748B] dark:text-[#94A3B8]"
+              >
+                {breadcrumb.map((segment, index) => {
+                  const isLast = index === breadcrumb.length - 1;
+                  return (
+                    <span
+                      key={`${segment}-${index}`}
+                      className="flex items-center gap-1.5"
+                    >
+                      {index > 0 && (
+                        <AppIcon
+                          name="chevronRight"
+                          size="xs"
+                          flipInRtl
+                          className="text-[#94A3B8] dark:text-[#64748B]"
+                        />
+                      )}
+                      <span
+                        className={
+                          isLast
+                            ? 'font-bold text-[#14213D] dark:text-[#F1F5F9]'
+                            : 'font-medium text-[#64748B] dark:text-[#94A3B8]'
+                        }
+                      >
+                        {segment}
+                      </span>
+                    </span>
+                  );
+                })}
+              </nav>
+              {syncVersionLabel && (
+                <StatusBadge label={syncVersionLabel} tone="info" showDot />
+              )}
+            </div>
+          )}
+
+          {hasAccess ? (
+            children
+          ) : (
+            <EmptyState
+              icon="lock"
+              title={t('shell.noAccessTitle')}
+              description={t('shell.noAccessDescription')}
+              actionLabel={
+                role === 'FinanceAdmin' ? undefined : t('shell.backToCatalogs')
+              }
+              onAction={
+                role === 'FinanceAdmin'
+                  ? undefined
+                  : () => navigate('/catalogs/cargo-specs')
+              }
+            />
+          )}
+        </div>
+      </AdminShellLayout>
+    );
+  }
 
   return (
     <div className="min-h-screen w-full bg-canvas text-ink">

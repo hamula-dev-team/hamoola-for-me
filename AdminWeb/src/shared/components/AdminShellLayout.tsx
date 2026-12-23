@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatShortPersonName } from '../utils/personName.ts';
@@ -28,7 +28,15 @@ interface NavGroupConfig {
   items: NavItemConfig[];
 }
 
-export function AdminShellLayout({ children }: { children: React.ReactNode }) {
+let savedSidebarScrollTop = 0;
+
+export function AdminShellLayout({
+  children,
+  wideWorkspace = false,
+}: {
+  children: React.ReactNode;
+  wideWorkspace?: boolean;
+}) {
   const { t, i18n } = useTranslation(['admin', 'common']);
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,6 +54,15 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
+  const navRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    el.scrollTop = savedSidebarScrollTop;
+    const activeLink = el.querySelector<HTMLElement>('[aria-current="page"]');
+    activeLink?.scrollIntoView({ block: 'nearest' });
+  }, [location.pathname]);
   const isAr = !i18n.language.startsWith('en');
   const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const isFinanceRole =
@@ -297,6 +314,10 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav
+        ref={navRef}
+        onScroll={(e) => {
+          savedSidebarScrollTop = e.currentTarget.scrollTop;
+        }}
         aria-label={t('common:brand.subtitle')}
         className="mt-2.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
@@ -495,7 +516,9 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
-            <div className="mx-auto w-full max-w-[1180px]">{children}</div>
+            <div className={`mx-auto w-full ${wideWorkspace ? 'max-w-[1800px]' : 'max-w-[1180px]'}`}>
+              {children}
+            </div>
           </main>
         </div>
       </div>
