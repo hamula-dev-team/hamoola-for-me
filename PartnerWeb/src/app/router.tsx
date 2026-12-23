@@ -1,25 +1,73 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  ForgotPasswordPage,
-  LoginPage,
-  PendingDeletionPage,
-  RegisterPage,
-  SecurityBlockPage,
-} from '../features/auth/index.ts';
-import { AccountSecurityPage, DashboardPage } from '../features/portal/index.ts';
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
+import { PlannedFeaturePage } from '../shared/pages/PlannedFeaturePage.tsx';
 import { usePartnerSession } from '../shared/session/partnerSession.ts';
 import { PARTNER_EXPIRED_NOTICE_KEY } from '../shared/session/sessionManager.ts';
+
+const LoginPage = lazy(async () => {
+  const m = await import('../features/auth/index.ts');
+  return { default: m.LoginPage };
+});
+const RegisterPage = lazy(async () => {
+  const m = await import('../features/auth/index.ts');
+  return { default: m.RegisterPage };
+});
+const ForgotPasswordPage = lazy(async () => {
+  const m = await import('../features/auth/index.ts');
+  return { default: m.ForgotPasswordPage };
+});
+const SecurityBlockPage = lazy(async () => {
+  const m = await import('../features/auth/index.ts');
+  return { default: m.SecurityBlockPage };
+});
+const PendingDeletionPage = lazy(async () => {
+  const m = await import('../features/auth/index.ts');
+  return { default: m.PendingDeletionPage };
+});
+const DashboardPage = lazy(async () => {
+  const m = await import('../features/portal/index.ts');
+  return { default: m.DashboardPage };
+});
+const AccountSecurityPage = lazy(async () => {
+  const m = await import('../features/portal/index.ts');
+  return { default: m.AccountSecurityPage };
+});
+const MarketplaceLoadsPage = lazy(async () => {
+  const m = await import('../features/marketplace/index.ts');
+  return { default: m.MarketplaceLoadsPage };
+});
+const MarketplaceLoadDetailsPage = lazy(async () => {
+  const m = await import('../features/marketplace/index.ts');
+  return { default: m.MarketplaceLoadDetailsPage };
+});
+const MyBidsPage = lazy(async () => {
+  const m = await import('../features/marketplace/index.ts');
+  return { default: m.MyBidsPage };
+});
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-canvas">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+    </div>
+  );
+}
 
 function SessionBootstrapScreen() {
   const { t } = useTranslation('common');
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-6 dark:bg-[#0B1120]">
-      <div className="flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-5 py-3.5 text-[14px] font-bold text-[#0F172A] shadow-xs dark:border-[#293548] dark:bg-[#131C31] dark:text-[#F1F5F9]">
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+      <div className="flex items-center gap-3 rounded-2xl border border-line-subtle bg-surface px-5 py-3.5 text-[14px] font-bold text-ink shadow-xs">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-[#0F4C81] border-t-transparent dark:border-[#38BDF8] dark:border-t-transparent"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"
         />
         <span>{t('session.loading')}</span>
       </div>
@@ -37,7 +85,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
     const returnTo = `${location.pathname}${location.search}`;
     let hasExpiredNotice = false;
     try {
-      hasExpiredNotice = window.sessionStorage.getItem(PARTNER_EXPIRED_NOTICE_KEY) === '1';
+      hasExpiredNotice =
+        window.sessionStorage.getItem(PARTNER_EXPIRED_NOTICE_KEY) === '1';
     } catch {
       hasExpiredNotice = false;
     }
@@ -91,62 +140,121 @@ function RootRedirect() {
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<RootRedirect />} />
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
 
-        <Route
-          path="/login"
-          element={
-            <GuestOnly>
-              <LoginPage />
-            </GuestOnly>
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <GuestOnly>
-              <RegisterPage />
-            </GuestOnly>
-          }
-        />
-        <Route
-          path="/forgot-password"
-          element={
-            <GuestOnly>
-              <ForgotPasswordPage />
-            </GuestOnly>
-          }
-        />
-        <Route path="/security-block" element={<SecurityBlockPage />} />
+          <Route
+            path="/login"
+            element={
+              <GuestOnly>
+                <LoginPage />
+              </GuestOnly>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <GuestOnly>
+                <RegisterPage />
+              </GuestOnly>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <GuestOnly>
+                <ForgotPasswordPage />
+              </GuestOnly>
+            }
+          />
+          <Route path="/security-block" element={<SecurityBlockPage />} />
 
-        <Route
-          path="/account/pending-deletion"
-          element={
-            <RequireAuth>
-              <PendingDeletionPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/account/security"
-          element={
-            <RequireAuth>
-              <AccountSecurityPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <RequireAuth>
-              <DashboardPage />
-            </RequireAuth>
-          }
-        />
+          <Route
+            path="/account/pending-deletion"
+            element={
+              <RequireAuth>
+                <PendingDeletionPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/account/security"
+            element={
+              <RequireAuth>
+                <AccountSecurityPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <RequireAuth>
+                <DashboardPage />
+              </RequireAuth>
+            }
+          />
 
-        <Route path="*" element={<RootRedirect />} />
-      </Routes>
+          <Route
+            path="/marketplace/loads"
+            element={
+              <RequireAuth>
+                <MarketplaceLoadsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/marketplace/loads/:publishingCycleId"
+            element={
+              <RequireAuth>
+                <MarketplaceLoadDetailsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/marketplace/my-bids"
+            element={
+              <RequireAuth>
+                <MyBidsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/fleet"
+            element={
+              <RequireAuth>
+                <PlannedFeaturePage titleKey="nav.items.fleet" icon="truck" />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/outbound-loads"
+            element={
+              <RequireAuth>
+                <PlannedFeaturePage
+                  titleKey="nav.items.outboundLoads"
+                  icon="packageBox"
+                />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/wallet"
+            element={
+              <RequireAuth>
+                <PlannedFeaturePage
+                  titleKey="nav.items.wallet"
+                  icon="wallet"
+                />
+              </RequireAuth>
+            }
+          />
+
+          <Route path="*" element={<RootRedirect />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
+
+export { AppRouter as PartnerRouter };

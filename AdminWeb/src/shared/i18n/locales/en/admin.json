@@ -21,16 +21,29 @@
     "groups": {
       "verificationCenter": "Verification & KYC",
       "platformUsers": "Platform Users",
-      "internalTeam": "Team & Governance"
+      "internalTeam": "Team & Governance",
+      "catalogsAndOps": "Catalogs & Load Operations",
+      "financeAndEscrow": "Finance & Escrow"
     },
     "auditLogs": "Audit Logs",
-    "systemSettings": "System Settings",
+    "systemSettings": "Security & Identity Settings",
     "signOut": "Sign Out",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "viewMyProfile": "View My Profile",
     "previewRole": "Preview Staff Role",
-    "effectivePermsCount": "{{count}} active permissions"
+    "effectivePermsCount": "{{count}} active permissions",
+    "opsGovernanceSettings": "Operations & Governance Settings",
+    "governancePolicies": "Governance Policies",
+    "geography": "Geography & Hubs",
+    "geographyTools": "Advanced GIS Tools",
+    "cargoSpecs": "Cargo & Specifications",
+    "vehiclesHandling": "Vehicles & Handling",
+    "loadsMarketplace": "Loads & Marketplace",
+    "currencies": "Currencies & Pricing",
+    "financeProviders": "Payment Providers",
+    "topupsPayouts": "Top-Ups & Payouts",
+    "ledgerSagas": "Ledger & Escrow Sagas"
   },
   "myProfile": {
     "breadcrumb": "Staff Account",

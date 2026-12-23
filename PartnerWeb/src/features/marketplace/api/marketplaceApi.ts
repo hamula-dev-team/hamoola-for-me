@@ -1,0 +1,190 @@
+import {
+  requestPartnerApi,
+  requestPartnerPaginatedApi,
+  type PartnerActorHeadersContext,
+} from '../../../shared/api/httpClient.ts';
+import type {
+  BidDto,
+  MarketplaceLoadSummaryDto,
+  MarketplaceSearchFilters,
+  MarketplaceSearchResult,
+  ReviseBidRequest,
+  SubmitBidRequest,
+  WithdrawBidRequest,
+} from '../types/marketplace.types.ts';
+
+export function serializeMarketplaceSearchFilters(
+  filters: MarketplaceSearchFilters,
+): string {
+  const params = new URLSearchParams();
+
+  if (filters.originRegionId) params.set('originRegionId', filters.originRegionId);
+  if (filters.originCityId) params.set('originCityId', filters.originCityId);
+  if (filters.originDistrictId) params.set('originDistrictId', filters.originDistrictId);
+  if (filters.originHubId) params.set('originHubId', filters.originHubId);
+  if (filters.destinationRegionId) {
+    params.set('destinationRegionId', filters.destinationRegionId);
+  }
+  if (filters.destinationCityId) {
+    params.set('destinationCityId', filters.destinationCityId);
+  }
+  if (filters.destinationDistrictId) {
+    params.set('destinationDistrictId', filters.destinationDistrictId);
+  }
+  if (filters.destinationHubId) {
+    params.set('destinationHubId', filters.destinationHubId);
+  }
+  if (filters.radiusCityId) params.set('radiusCityId', filters.radiusCityId);
+  if (
+    typeof filters.radiusKm === 'number' &&
+    Number.isFinite(filters.radiusKm)
+  ) {
+    params.set('radiusKm', String(filters.radiusKm));
+  }
+  if (filters.currency) params.set('currency', filters.currency);
+  if (filters.truckTypeId) params.set('truckTypeId', filters.truckTypeId);
+  if (filters.pricingMode) params.set('pricingMode', filters.pricingMode);
+  if (filters.pickupDate) params.set('pickupDate', filters.pickupDate);
+  if (typeof filters.page === 'number' && filters.page > 1) {
+    params.set('page', String(filters.page));
+  }
+  if (typeof filters.pageSize === 'number' && filters.pageSize !== 20 && filters.pageSize > 0) {
+    params.set('pageSize', String(filters.pageSize));
+  }
+
+  return params.toString();
+}
+
+export function parseMarketplaceSearchFilters(query: string): MarketplaceSearchFilters {
+  const params = new URLSearchParams(query.startsWith('?') ? query.slice(1) : query);
+  const readText = (key: string) => params.get(key)?.trim() || undefined;
+  const readNumber = (key: string): number | undefined => {
+    const value = params.get(key);
+    if (!value) return undefined;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+
+  return {
+    originRegionId: readText('originRegionId'),
+    originCityId: readText('originCityId'),
+    originDistrictId: readText('originDistrictId'),
+    originHubId: readText('originHubId'),
+    destinationRegionId: readText('destinationRegionId'),
+    destinationCityId: readText('destinationCityId'),
+    destinationDistrictId: readText('destinationDistrictId'),
+    destinationHubId: readText('destinationHubId'),
+    radiusCityId: readText('radiusCityId'),
+    radiusKm: readNumber('radiusKm'),
+    currency: readText('currency'),
+    truckTypeId: readText('truckTypeId'),
+    pricingMode: readText('pricingMode') as MarketplaceSearchFilters['pricingMode'],
+    pickupDate: readText('pickupDate'),
+    page: Math.max(1, Math.floor(readNumber('page') ?? 1)),
+    pageSize: Math.min(100, Math.max(1, Math.floor(readNumber('pageSize') ?? 20))),
+  };
+}
+
+/** Searches active Marketplace load cycles visible to the current TransportPartner actor. */
+export async function searchMarketplaceLoads(
+  filters: MarketplaceSearchFilters,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<MarketplaceSearchResult> {
+  const serialized = serializeMarketplaceSearchFilters(filters);
+  const query = serialized ? `?${serialized}` : '';
+  const { data, meta } = await requestPartnerPaginatedApi<
+    MarketplaceLoadSummaryDto[]
+  >(`/api/v1/marketplace/loads${query}`, { method: 'GET', signal }, actor);
+
+  return {
+    items: Array.isArray(data) ? data : [],
+    meta,
+  };
+}
+
+/** Reads one currently visible load through the safe marketplace projection. */
+export async function getMarketplaceLoadDetails(
+  publishingCycleId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<MarketplaceLoadSummaryDto> {
+  return await requestPartnerApi<MarketplaceLoadSummaryDto>(
+    `/api/v1/marketplace/loads/${encodeURIComponent(publishingCycleId)}`,
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+/** Submits a competitive OpenBidding offer on an active publishing cycle. */
+export async function submitMarketplaceBid(
+  publishingCycleId: string,
+  request: SubmitBidRequest,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<BidDto> {
+  return await requestPartnerApi<BidDto>(
+    `/api/v1/marketplace/cycles/${encodeURIComponent(publishingCycleId)}/bids`,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+    },
+    actor,
+  );
+}
+
+/** Revises a Pending bid using BidVersion optimistic concurrency. */
+export async function reviseMarketplaceBid(
+  bidId: string,
+  request: ReviseBidRequest,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<BidDto> {
+  return await requestPartnerApi<BidDto>(
+    `/api/v1/marketplace/bids/${encodeURIComponent(bidId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(request),
+      signal,
+    },
+    actor,
+  );
+}
+
+/** Withdraws a Pending bid prior to cycle close/cutoff using BidVersion optimistic concurrency. */
+export async function withdrawMarketplaceBid(
+  bidId: string,
+  request: WithdrawBidRequest,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<BidDto> {
+  return await requestPartnerApi<BidDto>(
+    `/api/v1/marketplace/bids/${encodeURIComponent(bidId)}/withdraw`,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+    },
+    actor,
+  );
+}
+
+/** Lists all bids submitted by the current TransportPartner account with revision history. */
+export async function listMyMarketplaceBids(
+  status: string | undefined,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<BidDto[]> {
+  const params = new URLSearchParams();
+  if (status && status.trim().length > 0) {
+    params.set('status', status.trim());
+  }
+  const query = params.toString();
+  const data = await requestPartnerApi<BidDto[]>(
+    `/api/v1/marketplace/my-bids${query ? `?${query}` : ''}`,
+    { method: 'GET', signal },
+    actor,
+  );
+  return Array.isArray(data) ? data : [];
+}

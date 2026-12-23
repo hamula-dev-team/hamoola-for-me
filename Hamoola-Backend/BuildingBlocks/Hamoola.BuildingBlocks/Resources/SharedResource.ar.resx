@@ -51,4 +51,10 @@
   <data name="Common.ValidationFailed" xml:space="preserve">
     <value>تعذر تنفيذ الطلب بسبب بيانات غير صالحة.</value>
   </data>
+  <data name="Common.Account.AccessDenied" xml:space="preserve">
+    <value>هذا الحساب غير مخوّل بتنفيذ هذه العملية.</value>
+  </data>
+  <data name="Common.Account.VerificationRequired" xml:space="preserve">
+    <value>يجب إكمال توثيق الحساب قبل تنفيذ هذه العملية.</value>
+  </data>
 </root>

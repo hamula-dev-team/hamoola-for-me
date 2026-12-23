@@ -8,6 +8,7 @@ import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/home/presentation/widgets/home_tab_view.dart';
 import 'package:shipper_app/features/home/presentation/widgets/secondary_tab_views.dart';
+import 'package:shipper_app/features/shipments/presentation/screens/my_shipments_screen.dart';
 
 /// Main Shipper Home Shell featuring a direction-aware 4-tab bottom navigation bar.
 class HomeShellScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class HomeShellScreen extends StatefulWidget {
 
 class _HomeShellScreenState extends State<HomeShellScreen> {
   int _selectedIndex = 0;
+  bool _shipmentsTabVisited = false;
 
   @override
   void initState() {
@@ -43,6 +45,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     if (_selectedIndex == index) return;
     setState(() {
       _selectedIndex = index;
+      if (index == 1) {
+        _shipmentsTabVisited = true;
+      }
     });
   }
 
@@ -88,7 +93,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   sessionController: widget.sessionController,
                   onOpenShipmentsTab: () => _selectTab(1),
                 ),
-                const MyShipmentsTabView(),
+                if (_shipmentsTabVisited || _selectedIndex == 1)
+                  MyShipmentsScreen(
+                    sessionController: widget.sessionController,
+                  )
+                else
+                  const SizedBox.shrink(),
                 const WalletTabView(),
                 AccountTabView(
                   localeController: widget.localeController,

@@ -3,7 +3,8 @@
     "name": "Hamoola",
     "portalTitle": "Shipper Portal",
     "topBarTitle": "Hamoola - Shipper Portal",
-    "pageTitle": "Hamoola — Shipper Web Portal"
+    "pageTitle": "Hamoola — Shipper Portal",
+    "subtitle": "Shipper Portal"
   },
   "topBar": {
     "aboutPlatform": "About Platform",
@@ -20,7 +21,23 @@
     "accountSecurity": "Security & Sessions",
     "signOut": "Sign Out",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "groups": {
+      "loads": "Loads",
+      "workspace": "Account",
+      "account": "Account & Verification"
+    },
+    "items": {
+      "drafts": "My Drafts",
+      "newLoad": "New Load",
+      "activeLoads": "Published Loads",
+      "savedLocations": "Saved Locations",
+      "wallet": "Wallet",
+      "dashboard": "Account Dashboard",
+      "verifyIdentity": "Verify Identity",
+      "profileDocuments": "Profile & Documents",
+      "accountSecurity": "Security & Sessions"
+    }
   },
   "countries": {
     "YE": "Yemen",
@@ -58,7 +75,16 @@
     "save": "Save",
     "replace": "Replace",
     "remove": "Delete",
-    "retry": "Retry"
+    "retry": "Retry",
+    "saveOfficial": "Save Draft",
+    "publish": "Publish Load",
+    "edit": "Edit",
+    "delete": "Delete",
+    "open": "Open",
+    "confirm": "Confirm",
+    "refresh": "Refresh",
+    "next": "Next",
+    "previous": "Previous"
   },
   "session": {
     "loading": "Verifying your session...",
@@ -155,9 +181,69 @@
       "conflict": "This phone number is already registered.",
       "serverError": "An unexpected server error occurred."
     },
-    "unknown": "An unexpected error occurred."
+    "unknown": "An unexpected error occurred.",
+    "apiUnavailable": "Unable to reach Hamoola right now. Your edits remain safely stored on this device.",
+    "conflict": "This draft changed from another session. Reload before saving.",
+    "draftUnavailable": "This draft is no longer available.",
+    "forbidden": "Your account is not permitted to perform this action.",
+    "unauthorized": "Please sign in to continue.",
+    "notFound": "Requested load was not found.",
+    "validation": "Please review the highlighted details.",
+    "serverError": "Unexpected server error occurred."
   },
   "toast": {
     "dismissAria": "Dismiss notification"
+  },
+  "select": {
+    "searchPlaceholder": "Search options",
+    "choosePlaceholder": "Select an option",
+    "noResults": "No matching results",
+    "clearSelection": "No selection"
+  },
+  "language": {
+    "toggleLabel": "عربي / EN",
+    "toggleAriaLabel": "Switch language between Arabic and English"
+  },
+  "theme": {
+    "lightLabel": "Light",
+    "darkLabel": "Dark",
+    "toggleAriaLabel": "Toggle light and dark theme"
+  },
+  "profiles": {
+    "Individual": "Individual Shipper",
+    "Commercial": "Commercial Shipper",
+    "switchLabel": "Account Type"
+  },
+  "shell": {
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "pinSidebar": "Pin sidebar",
+    "unpinSidebar": "Unpin sidebar",
+    "plannedBadge": "Soon",
+    "plannedTitle": "Coming Next",
+    "plannedDescription": "This section will roll out in the next phase.",
+    "backToDrafts": "Back to My Drafts",
+    "navAriaLabel": "Shipper navigation",
+    "breadcrumbAriaLabel": "Breadcrumb",
+    "indexedDbFallbackNotice": "Local buffer uses in-memory storage for this tab.",
+    "quickSearchPlaceholder": "Quick jump...",
+    "quickSearchTitle": "Quick Jump",
+    "quickSearchInputPlaceholder": "Search pages...",
+    "quickSearchEmpty": "No matching pages found."
+  },
+  "shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "groupGeneral": "Global Navigation",
+    "groupPageContext": "Current Page Actions",
+    "quickJump": "Open Quick Jump",
+    "focusSearch": "Focus search input",
+    "closeTopLayer": "Close active overlay or dropdown",
+    "openHelp": "Show keyboard shortcuts",
+    "saveDraft": "Save current draft (Edit mode)",
+    "mapFullscreen": "Toggle active map fullscreen",
+    "mapMode": "Switch active map view (Map / Satellite)",
+    "hintNavigate": "navigate",
+    "hintSelect": "open",
+    "hintHelp": "shortcuts"
   }
 }

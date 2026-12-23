@@ -1,0 +1,587 @@
+export interface SyncCountryItem {
+  countryId: string;
+  isoAlpha2: string;
+  isoAlpha3: string;
+  dialCode: string;
+  nameAr: string;
+  nameEn: string;
+  sortOrder: number;
+  primaryRegionLabelAr: string;
+  primaryRegionLabelEn: string;
+  secondaryRegionLabelAr: string | null;
+  secondaryRegionLabelEn: string | null;
+}
+
+export interface SyncRegionItem {
+  regionId: string;
+  countryId: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  sortOrder: number;
+  parentRegionId: string | null;
+  adminLevel: number;
+}
+
+export interface SyncCityItem {
+  cityId: string;
+  regionId: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  centerLatitude: number;
+  centerLongitude: number;
+  geofenceRadiusKm: number;
+  isOtherOption: boolean;
+  sortOrder: number;
+  settlementKind: string;
+}
+
+export interface SyncDistrictItem {
+  districtId: string;
+  cityId: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  centerLatitude: number | null;
+  centerLongitude: number | null;
+  geofenceRadiusKm: number | null;
+  isOtherOption: boolean;
+  sortOrder: number;
+  localUnitKind: string;
+}
+
+export interface SyncLogisticsHubItem {
+  hubId: string;
+  regionId: string;
+  cityId: string | null;
+  hubKind: string;
+  nameAr: string;
+  nameEn: string;
+  normalizedSearchText: string;
+  centerLatitude: number;
+  centerLongitude: number;
+  geofenceRadiusKm: number;
+  sortOrder: number;
+}
+
+export interface CachedGeographyCatalog {
+  countries: SyncCountryItem[];
+  regions: SyncRegionItem[];
+  cities: SyncCityItem[];
+  districts: SyncDistrictItem[];
+  logisticsHubs: SyncLogisticsHubItem[];
+}
+
+export interface PublicSpatialResolveDto {
+  matchedInCatalog: boolean;
+  latitude: number;
+  longitude: number;
+  country: {
+    countryId: string;
+    isoAlpha2: string;
+    nameAr: string;
+    nameEn: string;
+    primaryRegionLabelAr: string;
+    primaryRegionLabelEn: string;
+    secondaryRegionLabelAr: string | null;
+    secondaryRegionLabelEn: string | null;
+  } | null;
+  primaryRegion: {
+    regionId: string;
+    nameAr: string;
+    nameEn: string;
+    adminLevel: number;
+  } | null;
+  subRegion: {
+    regionId: string;
+    nameAr: string;
+    nameEn: string;
+    adminLevel: number;
+  } | null;
+  nearestCity: {
+    cityId: string;
+    regionId: string;
+    nameAr: string;
+    nameEn: string;
+    distanceKm: number;
+  } | null;
+  nearbyHubs: Array<{
+    hubId: string;
+    regionId: string;
+    cityId: string | null;
+    hubKind: string;
+    nameAr: string;
+    nameEn: string;
+    distanceKm: number;
+  }>;
+}
+
+export interface CargoCategoryItem {
+  cargoCategoryId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  visibleToIndividualShipper: boolean;
+  requiresCustomDescription: boolean;
+  isRestrictedOrHazardous: boolean;
+  isPhotoRequired?: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface PackagingUnitItem {
+  packagingUnitId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresCustomDescription: boolean;
+  visibleToIndividualShipper: boolean;
+  iconKey: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface DocumentTypeItem {
+  documentTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresCustomDescription: boolean;
+  visibleToIndividualShipper: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface MeasurementUnitItem {
+  unitId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  symbolAr: string;
+  symbolEn: string;
+  unitCategory: string;
+  conversionFactorToBase: number;
+  visibleToIndividualShipper: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface CachedCargoCatalog {
+  cargoCategories: CargoCategoryItem[];
+  measurementUnits: MeasurementUnitItem[];
+  packagingUnits?: PackagingUnitItem[];
+  documentTypes?: DocumentTypeItem[];
+}
+
+export interface VehiclePresetItem {
+  presetId: string;
+  displayNameAr: string;
+  displayNameEn: string;
+  truckTypeId: string;
+  bodyTypeId: string | null;
+  trailerTypeId: string | null;
+  visibleToIndividualShipper: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface TruckTypeItem {
+  truckTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  structuralCategory: string;
+  defaultMinPayloadTons: number;
+  defaultMaxPayloadTons: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface BodyTypeItem {
+  bodyTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresTemperatureControl: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface TrailerTypeItem {
+  trailerTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  maxPayloadTons: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface CachedVehiclesCatalog {
+  presets: VehiclePresetItem[];
+  trucks: TruckTypeItem[];
+  bodies: BodyTypeItem[];
+  trailers: TrailerTypeItem[];
+}
+
+export interface CurrencyItem {
+  currencyCode: string;
+  nameAr: string;
+  nameEn: string;
+  symbolAr: string;
+  symbolEn: string;
+  decimalPlaces: number;
+  minFreightAmount: number;
+  isAllowedForFreight: boolean;
+  isAllowedForCargoValue: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface PublicGovernancePolicyItem {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string | null;
+  descriptionEn: string | null;
+  allowedForIndividualShipper: boolean;
+  isDefaultForIndividualShipper: boolean;
+  allowedForCommercialShipper: boolean;
+  isDefaultForCommercialShipper: boolean;
+  allowedForOutboundPartner: boolean;
+  isDefaultForOutboundPartner: boolean;
+  iconKey?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface PublicGovernanceLimits {
+  minPickupLeadMinutes: number;
+  defaultIndividualPickupWindowMinutes: number;
+  maxPickupAdvanceDays: number;
+  prePickupCutoffMinutes: number;
+  maxActiveDraftsPerOwner: number;
+  maxActivePublishedLoadsPerOwner: number;
+  maxStopsPerLoad: number;
+  allowMultistopForIndividual: boolean;
+  maxItemsPerLoad: number;
+  maxCargoPhotosPerLoad: number;
+  maxSupportingDocsPerLoad: number;
+  maxCargoPhotoSizeMb: number;
+  maxSupportingDocSizeMb: number;
+  minNetworkPhaseMinutes: number;
+  maxNetworkPhaseMinutes: number;
+  defaultNetworkPhaseMinutes: number;
+  minBiddingWindowMinutes: number;
+  maxBiddingWindowMinutes: number;
+  maxPublishingCyclesPerLoad: number;
+  defaultDriverSearchRadiusKm: number;
+  maxDriverSearchRadiusKm: number;
+  requirePreHoldOnInstantBookPublish: boolean;
+  allowOpenBiddingWithZeroBalance: boolean;
+}
+
+export interface PublicGovernanceSync {
+  settingsVersion: number;
+  catalogVersions: Record<string, number>;
+  audiencePolicies: PublicGovernancePolicyItem[];
+  distributionPolicies: PublicGovernancePolicyItem[];
+  pricingModePolicies: PublicGovernancePolicyItem[];
+  limits: PublicGovernanceLimits;
+}
+
+export interface ShipperCatalogBundle {
+  geography: CachedGeographyCatalog;
+  cargo: CachedCargoCatalog;
+  vehicles: CachedVehiclesCatalog;
+  currencies: CurrencyItem[];
+  governance?: PublicGovernanceSync | null;
+}
+
+export interface UpsertLoadLocationItem {
+  locationType: 'Pickup' | 'Dropoff';
+  sequenceOrder: number;
+  regionId: string;
+  cityId: string | null;
+  logisticsHubId: string | null;
+  districtId: string | null;
+  customCityName: string | null;
+  customDistrictName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  coordinatePrecision: 'ExactPin' | 'CityCenterApprox' | null;
+  facilityName: string | null;
+  addressLine: string | null;
+  locationLandmarkNotes: string | null;
+  windowStartUtc: string | null;
+  windowEndUtc: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+}
+
+export interface UpsertLoadDraftRequest {
+  loadSource: 'ShipperLoad';
+  bookingModel: string;
+  idempotencyKey: string | null;
+  shipperReferenceNumber: string | null;
+  primaryCargoCategoryId: string | null;
+  customCargoCategoryName: string | null;
+  weightInputMode: 'EstimatedTotalWeightAllowed' | 'ItemizedWeightRequired';
+  enteredWeightValue: number | null;
+  preferredWeightUnitId: string | null;
+  estimatedTotalWeightKg: number | null;
+  estimatedTotalVolumeCbm: number | null;
+  pickupWindowStartUtc: string | null;
+  pickupWindowEndUtc: string | null;
+  deliveryDeadlineUtc: string | null;
+  truckTypeSelectionMode: 'Standard' | 'CustomCombination';
+  selectedPresetId: string | null;
+  truckTypeId: string | null;
+  customTruckSpecification: string | null;
+  bodyTypeId: string | null;
+  trailerTypeId: string | null;
+  requiredTempMinC: number | null;
+  requiredTempMaxC: number | null;
+  tempControlMode: 'Continuous' | 'StartStop' | null;
+  requiresSpecialPermit: boolean;
+  handlingInstructions: string | null;
+  declaredCargoValue: number | null;
+  declaredCargoCurrencyCode: string | null;
+  isNegotiable: boolean;
+  freightPriceAmount: number | null;
+  loadCurrency: string | null;
+  locations: UpsertLoadLocationItem[] | null;
+  items?: UpsertLoadItemRequest[] | null;
+  rowVersion: string | null;
+}
+
+export interface UpsertLoadItemRequest {
+  itemOrder: number;
+  pickupLocationId: string | null;
+  dropoffLocationId: string | null;
+  itemDescription: string | null;
+  quantity: number | null;
+  packagingUnitId: string | null;
+  customPackagingUnitName: string | null;
+  unitWeightKg: number | null;
+  lengthCm: number | null;
+  widthCm: number | null;
+  heightCm: number | null;
+  unitVolumeCbm: number | null;
+  isStackable: boolean;
+  notes: string | null;
+}
+
+export interface LoadItemDto extends UpsertLoadItemRequest {
+  loadItemId: string;
+  totalItemWeightKg: number | null;
+}
+
+export interface LoadLocationDto extends UpsertLoadLocationItem {
+  loadLocationId: string;
+}
+
+export interface LoadDetailDto {
+  loadId: string;
+  publicLoadNumber: string;
+  ownerAccountId: string;
+  loadSource: string;
+  bookingModel: string;
+  loadStatus: string;
+  draftVersion: number;
+  estimatedDistanceKm: number | null;
+  firstPublishedAtUtc: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+  rowVersion: string;
+  locations: LoadLocationDto[];
+  shipperReferenceNumber: string | null;
+  primaryCargoCategoryId: string | null;
+  customCargoCategoryName: string | null;
+  weightInputMode: 'EstimatedTotalWeightAllowed' | 'ItemizedWeightRequired' | null;
+  enteredWeightValue: number | null;
+  preferredWeightUnitId: string | null;
+  estimatedTotalWeightKg: number | null;
+  estimatedTotalVolumeCbm: number | null;
+  pickupWindowStartUtc: string | null;
+  pickupWindowEndUtc: string | null;
+  deliveryDeadlineUtc: string | null;
+  truckTypeSelectionMode: 'Standard' | 'CustomCombination';
+  selectedPresetId: string | null;
+  truckTypeId: string | null;
+  customTruckSpecification: string | null;
+  bodyTypeId: string | null;
+  trailerTypeId: string | null;
+  requiredTempMinC: number | null;
+  requiredTempMaxC: number | null;
+  tempControlMode: 'Continuous' | 'StartStop' | null;
+  requiresSpecialPermit: boolean;
+  handlingInstructions: string | null;
+  declaredCargoValue: number | null;
+  declaredCargoCurrencyCode: string | null;
+  isNegotiable: boolean;
+  freightPriceAmount: number | null;
+  loadCurrency: string | null;
+  isReadyToPublish: boolean;
+  items?: LoadItemDto[];
+  attachments?: LoadAttachmentDto[];
+}
+
+export interface LoadAttachmentDto {
+  attachmentId: string;
+  attachmentCategory: 'CargoPhoto' | 'SupportingDocument';
+  documentTypeId: string | null;
+  customDocumentTypeName: string | null;
+  displayOrder: number;
+  originalFileName: string;
+  mimeType: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  uploadStatus: string;
+  scanStatus: string;
+  createdAtUtc: string;
+  contentUrl: string;
+  loadRowVersion?: string | null;
+  loadDraftVersion?: number | null;
+}
+
+export interface AttachmentDeletionResultDto {
+  deleted: boolean;
+  loadRowVersion: string;
+  loadDraftVersion: number;
+}
+
+export interface LoadListItemDto {
+  loadId: string;
+  publicLoadNumber: string;
+  ownerAccountId: string;
+  loadSource: string;
+  bookingModel: string;
+  loadStatus: string;
+  draftVersion: number;
+  shipperReferenceNumber: string | null;
+  primaryCargoCategoryId: string | null;
+  customCargoCategoryName: string | null;
+  estimatedTotalWeightKg: number | null;
+  pickupWindowStartUtc: string | null;
+  pickupWindowEndUtc: string | null;
+  isNegotiable: boolean;
+  freightPriceAmount: number | null;
+  loadCurrency: string | null;
+  estimatedDistanceKm: number | null;
+  stopCount: number;
+  originRegionId: string | null;
+  originCityId: string | null;
+  originHubId: string | null;
+  originCustomCityName: string | null;
+  destinationRegionId: string | null;
+  destinationCityId: string | null;
+  destinationHubId: string | null;
+  destinationCustomCityName: string | null;
+  isReadyToPublish: boolean;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+  rowVersion: string;
+  itemsCount?: number;
+}
+
+export interface PagedLoadsDto {
+  items: LoadListItemDto[];
+  meta: {
+    page: number;
+    pageSize: number;
+    totalCount: number;
+    hasNextPage: boolean;
+  };
+}
+
+export interface PublishLoadRequest {
+  pricingMode: 'OpenBidding' | 'FixedPriceInstantBook';
+  audience: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly';
+  distributionScope: 'OpenMarketplaceOnly';
+  biddingDeadlineUtc: string | null;
+  idempotencyKey: string | null;
+  rowVersion: string | null;
+}
+
+export interface PublishLoadResponseDto {
+  loadId: string;
+  publicLoadNumber: string;
+  publishingCycleId: string;
+  cycleNumber: number;
+  outboxSuggestionsQueued: number;
+  publishedAtUtc: string;
+}
+
+export interface OwnerPublishingCycleSummaryDto {
+  publishingCycleId: string;
+  cycleNumber: number;
+  cycleVersion: number;
+  cycleStatus: string;
+  pricingMode: string;
+  audience: string;
+  distributionScope: string;
+  currentDistributionPhase: string;
+  originalBiddingDeadlineUtc: string | null;
+  biddingDeadlineUtc: string | null;
+  biddingExtensionCount: number;
+  publishedAtUtc: string;
+  closedAtUtc: string | null;
+  closeReasonCode: string | null;
+}
+
+export interface OwnerCycleHoldSummaryDto {
+  holdId: string;
+  holdCategory: string;
+  reasonCode: string;
+  reasonNotes: string;
+  placedAtUtc: string;
+}
+
+/** Shipper-facing bid DTO: strictly omits BidRevisionHistory (only isEdited & lastRevisedAtUtc). */
+export interface OwnerMarketplaceBidDto {
+  bidId: string;
+  publishingCycleId: string;
+  bidderAccountId: string;
+  bidderDisplayName: string;
+  bidderType: string;
+  submittedInPhase: string;
+  isNetworkMemberAtSubmission: boolean;
+  bidStatus: string;
+  bidVersion: number;
+  offeredAmount: number;
+  currencyCode: string;
+  proposedVehicleSummary: string | null;
+  driverNotes: string | null;
+  isEdited: boolean;
+  lastRevisedAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export interface OwnerMarketplaceOverviewDto {
+  loadId: string;
+  currentCycle: OwnerPublishingCycleSummaryDto;
+  activeHolds: OwnerCycleHoldSummaryDto[];
+  bids: OwnerMarketplaceBidDto[];
+}
+
+export interface CloseLoadBiddingRequest {
+  cycleVersion: number;
+  reasonNotes?: string | null;
+}
+
+export interface OwnerCycleStatusResult {
+  publishingCycleId: string;
+  cycleNumber: number;
+  cycleVersion: number;
+  cycleStatus: string;
+  closedAtUtc: string;
+}
+
+export interface ExternalMapCandidate {
+  id: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+}

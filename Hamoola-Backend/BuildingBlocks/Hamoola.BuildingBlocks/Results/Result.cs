@@ -1,8 +1,6 @@
 namespace Hamoola.BuildingBlocks.Results;
 
-/// <summary>
-/// Represents the outcome of an operation without a return payload.
-/// </summary>
+/// <summary>Non-generic operation outcome representing success or a structured <see cref="DomainError"/>.</summary>
 public class Result
 {
     protected Result(bool isSuccess, DomainError error)
@@ -43,9 +41,7 @@ public class Result
     public static Result<TValue> Failure<TValue>(DomainError error) => new(default, false, error);
 }
 
-/// <summary>
-/// Represents the outcome of an operation carrying a typed return payload.
-/// </summary>
+/// <summary>Generic operation outcome carrying a typed value on success or a <see cref="DomainError"/> on failure.</summary>
 public sealed class Result<TValue> : Result
 {
     private readonly TValue? _value;
@@ -60,4 +56,10 @@ public sealed class Result<TValue> : Result
     public TValue Value => IsSuccess
         ? _value!
         : throw new InvalidOperationException("Cannot access Value on a failed result.");
+
+    /// <summary>Creates a successful typed result carrying <paramref name="value"/>.</summary>
+    public static Result<TValue> Success(TValue value) => new(value, true, DomainError.None);
+
+    /// <summary>Creates a failed typed result carrying <paramref name="error"/>.</summary>
+    public static new Result<TValue> Failure(DomainError error) => new(default, false, error);
 }

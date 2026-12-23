@@ -1,20 +1,17 @@
 namespace Hamoola.BuildingBlocks.Contracts;
 
-/// <summary>
-/// Unified HTTP API response envelope carrying outcome flags, typed payload, status code key, localized message, field validation errors, metadata, and distributed trace identifier.
-/// </summary>
+/// <summary>Unified HTTP response envelope shared across all Hamoola API endpoints.</summary>
+/// <typeparam name="T">Payload type carried in <see cref="Data"/> on success.</typeparam>
 public sealed record ApiResponse<T>(
     bool Success,
     T? Data,
-    string? Code,
-    string? Message,
+    string? Code = null,
+    string? Message = null,
     IReadOnlyDictionary<string, string[]>? ValidationErrors = null,
     object? Meta = null,
     string? TraceId = null)
 {
-    /// <summary>
-    /// Creates a successful <see cref="ApiResponse{T}"/> envelope.
-    /// </summary>
+    /// <summary>Creates a successful API response envelope.</summary>
     public static ApiResponse<T> Ok(
         T data,
         string? message = null,
@@ -23,9 +20,7 @@ public sealed record ApiResponse<T>(
         string? code = null)
         => new(true, data, code, message, null, meta, traceId);
 
-    /// <summary>
-    /// Creates a failed <see cref="ApiResponse{T}"/> envelope.
-    /// </summary>
+    /// <summary>Creates a standardized error response envelope.</summary>
     public static ApiResponse<T> Fail(
         string code,
         string message,
@@ -39,9 +34,7 @@ public sealed record ApiResponse<T>(
 /// </summary>
 public static class ApiResponse
 {
-    /// <summary>
-    /// Creates a successful response envelope carrying <paramref name="data"/>.
-    /// </summary>
+    /// <summary>Creates a successful response envelope carrying <paramref name="data"/>.</summary>
     public static ApiResponse<T> Ok<T>(
         T data,
         string? message = null,
@@ -50,9 +43,7 @@ public static class ApiResponse
         string? code = null)
         => ApiResponse<T>.Ok(data, message, meta, traceId, code);
 
-    /// <summary>
-    /// Creates a failed untyped response envelope.
-    /// </summary>
+    /// <summary>Creates a failed untyped response envelope.</summary>
     public static ApiResponse<object?> Fail(
         string code,
         string message,

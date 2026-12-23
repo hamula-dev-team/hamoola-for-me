@@ -21,16 +21,29 @@
     "groups": {
       "verificationCenter": "التوثيق والاعتماد",
       "platformUsers": "حسابات المنصة والمستخدمون",
-      "internalTeam": "الفريق والحوكمة"
+      "internalTeam": "الفريق والحوكمة",
+      "catalogsAndOps": "الكتالوجات وسوق الشحن",
+      "financeAndEscrow": "المالية والضمان (Escrow)"
     },
     "auditLogs": "سجل التدقيق",
-    "systemSettings": "إعدادات النظام",
+    "systemSettings": "إعدادات الأمان والهوية",
     "signOut": "تسجيل الخروج",
     "openMenu": "فتح القائمة",
     "closeMenu": "إغلاق القائمة",
     "viewMyProfile": "عرض ملفي الشخصي",
     "previewRole": "معاينة صلاحيات موظف",
-    "effectivePermsCount": "{{count}} صلاحية فعّالة"
+    "effectivePermsCount": "{{count}} صلاحية فعّالة",
+    "opsGovernanceSettings": "إعدادات التشغيل والحوكمة",
+    "governancePolicies": "السياسات والحوكمة",
+    "geography": "الدول والمناطق والمدن",
+    "geographyTools": "أدوات الخرائط المتقدمة",
+    "cargoSpecs": "فئات البضائع والمواصفات",
+    "vehiclesHandling": "الشاحنات ومعدات المناولة",
+    "loadsMarketplace": "سوق الشحنات والمزادات",
+    "currencies": "العملات والتسعير",
+    "financeProviders": "مزودو الدفع والحسابات",
+    "topupsPayouts": "طلبات الشحن والسحب",
+    "ledgerSagas": "دفتر الأستاذ والضمان المالي"
   },
   "myProfile": {
     "breadcrumb": "حساب الموظف",

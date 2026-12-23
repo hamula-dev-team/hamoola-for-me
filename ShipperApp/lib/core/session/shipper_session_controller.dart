@@ -266,6 +266,7 @@ class ShipperSessionController extends ChangeNotifier
   SessionAuthStatus _authStatus;
   String? _userId;
   String? _portalAccountId;
+  String _fallbackAccountId = 'shipper-default-account';
   String? _customerCode;
   String? _shipperName;
   String? _firstName;
@@ -297,6 +298,22 @@ class ShipperSessionController extends ChangeNotifier
   bool get sessionExpiredRedirect => _sessionExpiredRedirect;
   String? get customerCode => _customerCode;
   String? get shipperName => _shipperName;
+
+  /// Active shipper account identifier used to scope local SQLite shipment drafts.
+  String get accountId {
+    final portal = (_portalAccountId ?? '').trim();
+    if (portal.isNotEmpty) return portal;
+    final user = (_userId ?? '').trim();
+    if (user.isNotEmpty) return user;
+    return _fallbackAccountId;
+  }
+
+  void setAccountId(String accountId) {
+    final trimmed = accountId.trim();
+    if (trimmed.isEmpty || _fallbackAccountId == trimmed) return;
+    _fallbackAccountId = trimmed;
+    notifyListeners();
+  }
   String? get firstName => _firstName;
   String? get secondName => _secondName;
   String? get thirdName => _thirdName;

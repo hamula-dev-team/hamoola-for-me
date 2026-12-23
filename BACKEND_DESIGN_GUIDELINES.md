@@ -1,123 +1,169 @@
-# Hamoola Backend Design System & Architecture Guidelines
+# Hamoola Backend Design System & Engineering Guidelines (`Source of Truth`)
 
-المعيار الموحد لبناء خدمات **`Hamoola-Backend`** (`.NET 10` In-Process Modular Monolith + `PostgreSQL 18` + `EF Core 10`) وضمان التطابق الكامل بين مساري الفريق (`Shehab` & `Mustafa`) عند التطوير والدمج.
-
----
-
-## 1. المبادئ الحاكمة: البساطة المتزنة (`Proportional Simplicity`)
-
-- **«فرّق تسد» بدون تعقيد مصطنع:** اكتب كوداً نظيفاً، احترافياً، مقروءاً، وقابلاً للتوسع مع تجنب `Over-engineering`.
-- **منع الفئات الضخمة (`God Classes`):** أي Service أو Handler واحد يجب ألا يتجاوز **`150–200` سطر**. قسّم العمليات الكبيرة إلى شرائح واضحة (`Commands` / `Queries` / `FeatureServices`) حسب السياق الفعلي.
-- **منع التقطيع الشكلي المبالغ فيه:** لا تنشئ 6 طبقات أو 6 ملفات طقوسية لعملية `CRUD` بسيطة، ولا تضف `MediatR` دون حاجة؛ استعمل **`CQRS-Lite`** بحقن الـ Handler أو الخدمة مباشرة في Minimal API Endpoints.
-- **منع التكرار:** استخلص المنطق المشترك مثل فحص `RowVersion` (`xmin`), فحص التكرار, تدوين التدقيق, وتحويل `Result` إلى استجابة HTTP عبر **`EndpointResultMapper`** بدلاً من تكراره.
+> **Version:** `1.0 — Proportional Modular Monolith (.NET 10 + PostgreSQL 18)`  
+> **Scope:** `Hamoola-Backend` (`Hamoola.API`, `Hamoola.BuildingBlocks`, all `Hamoola.Modules.*`, and `tests/*`)
 
 ---
 
-## 2. الأنماط المعتمدة (`SOLID` & Patterns)
+## 1. Authority & Rule Integration
 
-1. **`Vertical Feature Slices` + `CQRS-Lite`:** كل ميزة معزولة في شريحة (`Command`/`Query` + `Handler` + `Request`/`Dto`) تُحقن مباشرة في `MapGroup` داخل `APIs/`.
-2. **`Result` / `Result<T>` + `DomainError`:** جميع أخطاء الأعمال والتحقق المتوقعة تُرجَع عبر `Result` دون رمي استثناءات منطقية؛ تُحفظ الاستثناءات للأعطال التقنية غير المتوقعة ويعالجها **`GlobalExceptionHandler`**.
-3. **`Encapsulated Domain Entities`:** خصائص بـ `private set`، وإنشاء عبر `Create(...)`، ومعرّفات **`Guid.CreateVersion7()`** (`UUIDv7` لتوافق فهارس B-Tree في PostgreSQL 18).
-4. **`Anti-Corruption Layer (ACL)`:** عزل كل التكاملات الخارجية (OTP / SMS Gateway / البريد / مزودي الدفع أو KYC) خلف واجهات في `Application/Abstractions` وتنفيذها في `Infrastructure/`.
-
----
-
-## 3. سياسة التعليقات والتوثيق (`XML Docs` & `Why` Comments)
-
-- **`XML Docs` (`/// <summary>`) إلزامية على:**
-  - جميع نقاط النهاية (`Endpoints`) وعقود الطلبات والاستجابات (`*Request`, `*Dto`) حتى تظهر تلقائياً في `Swagger / OpenAPI`.
-  - واجهات `Hamoola.BuildingBlocks` و`Application/Contracts/`.
-  - قواعد الـ `Domain` غير البديهية.
-- **التعليقات داخل الدوال (`//`):** تشرح **«لماذا» (`Why`)** فقط (سبب قيد، لماذا وُضع قفل `FOR UPDATE`، لماذا فُصل تحقق تزامن) وتُمنع التعليقات التي تترجم السطر حرفياً.
+This guide is a **project-wide standard shared identically by Hamoola's engineering team (`Mustafa` & `Shehab`)**—including modules where both collaborate within separate functional boundaries (such as `Administration`)—so all modules integrate into one cohesive `Hamoola-Backend` Modular Monolith with zero merge conflicts. It operationalizes:
+1. **Architecture & Clean Code:** [`.agent/rules/01-backend-architecture.md`](./.agent/rules/01-backend-architecture.md)
+2. **PostgreSQL 18 + EF Core 10 Hybrid Persistence:** [`.agent/rules/10-hybrid-postgresql-efcore-governance.md`](./.agent/rules/10-hybrid-postgresql-efcore-governance.md)
+3. **Zero-Hardcoded Copy & Bilingual Localization (`en`/`ar`):** [`.agent/rules/05-localization-and-rtl.md`](./.agent/rules/05-localization-and-rtl.md)
+4. **Two-Track Boundaries, Cross-Team Alignment & Package Gate:** [`.agent/rules/00-workspace-boundaries.md`](./.agent/rules/00-workspace-boundaries.md) and [`.agent/rules/07-dependency-and-installation-gate.md`](./.agent/rules/07-dependency-and-installation-gate.md)
 
 ---
 
-## 4. هيكل المجلدات القياسي لكل وحدة (`Modules/<ModuleName>/Hamoola.Modules.<ModuleName>/`)
+## 2. Core Engineering Philosophy: Proportional Simplicity («فرّق تسد» بدون تعقيد مصطنع)
+
+Hamoola is a pioneering freight & escrow platform that must scale cleanly **without enterprise bloat**:
+- **Never write God Classes:** A single service or handler must not exceed ~`150–200` lines or mix unrelated entities/responsibilities (split cleanly by entity or use-case slice).
+- **Never create ceremonial boilerplate:** Do **not** split a simple CRUD endpoint into 6 single-line files (`Command` + `Handler` + `Validator` + `Mapper` + `Interface` + `Adapter`) when cohesive, focused services/handlers (e.g., `CountriesService`, `RegionsService`, `CatalogMutationSupport`) are clearer, easier to trace, and strictly typed.
+- **Extract shared mechanics immediately:** Repeated logic (`rowVersion`/`xmin` optimistic concurrency checks, `CatalogVersions` bumping, `AdminAuditLog` recording, `DbUpdateException` translation, `Result` HTTP mapping) belongs in a single reusable helper—never copy-pasted across features.
+- **Escalate patterns only when complexity demands them:**
+  - Simple/medium features: Direct typed `Handler` / focused `FeatureService` injected into Minimal API endpoints (`CQRS-Lite` without MediatR).
+  - Contention/Financial hot spots (bidding, load awarding, escrow holds, ledger postings): Dedicated Command Handler + short explicit DB transaction (`SELECT ... FOR UPDATE` / `Idempotency-Key` / `Transactional Outbox`).
+
+---
+
+## 3. Clean Code, SOLID & Pragmatic Design Patterns
+
+- **Single Responsibility (`S`):** One cohesive feature/aggregate capability per service/handler class.
+- **Open/Closed (`O`):** Parameterize behavior through dictionaries, strategy maps, and configuration rather than sprawling `if/else` chains.
+- **Interface Segregation & Dependency Inversion (`I`/`D`):** Inter-module communication uses narrow contracts (`I*Reader`, `I*Gate`, `I*Coordinator`). Modules depend on `Abstractions` (`IAdministrationDbContext`), implemented as `internal sealed` in `Infrastructure`.
+- **Selected Patterns:**
+  - **Result Pattern (`Result` / `Result<T>` + `DomainError`):** Expected business/validation failures return structured errors cleanly (`400/401/403/404/409/422`); unhandled faults throw and are caught centrally by `GlobalExceptionHandler` (`500` with `traceId`).
+  - **Encapsulated Domain Models:** Use `private set`, domain factory methods (`Create(...)`, `Update(...)`), deterministic `Guid.CreateVersion7()`, and domain guards. Never expose EF entities directly from HTTP endpoints.
+  - **Adapter / Anti-Corruption Layer (`ACL`):** Wrap external providers (SMS, maps, payment gateways) behind application interfaces in `Infrastructure`.
+
+---
+
+## 4. Commenting & XML Documentation Standard
+
+- **Mandatory XML Docs (`/// <summary>`):**
+  - Every `Endpoint` extension / route group summary, public `Request` and `Response/DTO` record, `BuildingBlocks` contract, inter-module `Application/Contracts/*` interface, and non-trivial `Domain` invariant method.
+  - XML doc files are included in Swagger/OpenAPI so API documentation stays self-updating.
+- **Inline Comments (`// Why, not What`):**
+  - Explain **why** a constraint, double-check, lock, or optimization exists (e.g., why unique conflicts are checked both before and on `SaveChangesAsync`, or why `AsNoTracking` + subquery projection is used). Never narrate obvious code syntax.
+
+---
+
+## 5. Module Folder Topology & Naming Standards
 
 ```text
 Modules/<ModuleName>/Hamoola.Modules.<ModuleName>/
-├── Domain/
-│   └── <SubArea>/              # Pure C# Entities, ValueObjects, Enums, Domain Errors (Zero EF/Npgsql/HTTP)
-├── Application/
-│   ├── Abstractions/           # Ports (I*Repository, I*Reader, IExternal*Client)
-│   ├── Contracts/              # Narrow Cross-Module Interfaces (I*Reader, I*Gate, I*Coordinator)
-│   └── Features/
-│       └── <Area>/<Slice>/     # *Command, *Query, *Handler, *Dto (Zero Infrastructure/HttpContext/IFormFile)
-├── Infrastructure/
-│   └── Persistence/
-│       ├── <Module>DbContext.cs
-│       ├── Configurations/     # IEntityTypeConfiguration<T>
-│       ├── ReadModels/         # Keyless Views / Tuned SQL Read Projections
-│       ├── Migrations/         # Module-isolated EF Migrations
-│       └── *Repository.cs      # internal sealed implementations
-├── APIs/
-│   ├── <Module>ModuleExtensions.cs
-│   └── Endpoints/              # Thin Minimal API *Endpoints & *Request records via EndpointResultMapper
-└── Resources/
-    ├── <Module>Resource.cs
-    ├── <Module>Resource.resx     # Default English (en)
-    └── <Module>Resource.ar.resx  # Arabic (Accept-Language: ar)
+  Domain/
+    <SubArea>/              # Entities, ValueObjects, Enums, Normalizers
+  Application/
+    Abstractions/           # I<Module>DbContext, internal module support interfaces
+    Contracts/              # Narrow public interfaces shared across modules
+    Features/<Area>/<Slice>/
+      <Slice>Dtos.cs        # Typed Request & Response DTOs (with XML docs)
+      <Entity>Service.cs    # Or <Action>Handler.cs for heavy flows (<= 200 lines)
+      <Slice>Support.cs     # Cohesive validation / guard helpers when non-trivial
+  Infrastructure/
+    Persistence/
+      <Module>DbContext.cs
+      Configurations/       # Fluent API IEntityTypeConfiguration<T>
+      ReadModels/           # .HasNoKey().ToView(...) read models
+      Migrations/           # Module-scoped EF migrations
+      Services/             # Cross-module contract implementations & Dapper/SQL readers
+  APIs/
+    <Feature>Endpoints.cs   # Thin Minimal API route bindings + EndpointResultMapper
+  Resources/
+    <Module>Resource.cs     # Marker class for IStringLocalizer<T>
+    <Module>Resource.resx   # English (Default / Fallback)
+    <Module>Resource.ar.resx# Arabic translations
 ```
 
-### اللواحق الموحدة (`Naming Suffixes`)
-`*Command` | `*Query` | `*Handler` | `*Service` | `*Request` | `*Dto` | `*Endpoints` | `*Configuration` | `*ReadModel` | `*Resource`
+### Naming Conventions
+- **Files & C# Types (`PascalCase`):** Filename always matches primary type name. Use consistent suffixes: `*Request`, `*Dto`, `*Command`, `*Query`, `*Handler`, `*Service`, `*Endpoints`, `*Configuration`, `*ReadModel`, `*Resource`.
+- **Methods & Async (`PascalCase` + `Async`):** Verb-first clear names (`CreateCountryAsync`, `ToggleActiveAsync`) with `CancellationToken ct` as final parameter on all async I/O.
+- **Variables & Parameters (`camelCase`):** Descriptive names, zero cryptic abbreviations (`countryId`, `expectedRowVersion`, `normalizedSearch`).
+- **Database (`PostgreSQL snake_case`):** Handled automatically by `UseSnakeCaseNamingConvention()`. Date/times end in `*_utc` (`timestamptz`); optimistic concurrency maps `RowVersion` (`uint`) to PostgreSQL `xmin`.
 
 ---
 
-## 5. حدود الوحدات ومناطق الملكية (`Shehab` <-> `Mustafa`)
+## 6. Unified API Contract: Routing, Requests, Responses & Errors
 
-| المسار / المالك | الوحدات والمخططات المملوكة | النطاق الوظيفي |
-| :--- | :--- | :--- |
-| **شهاب (`Shehab`)** | `Identity` (`identity` بما فيها `nationalities`), `Staff` (`staff`, `rbac`, `settings`, `audit`), `Profiles` (`profiles` بدون `vehicles`), `Verification` (`verification`, `documents`) | التسجيل، OTP، الجنسيات المعتمدة، الدخول والجلسات، التوثيق KYC/KYB ومرفقاته (`documents.attachments`)، ملفات الحسابات الموثقة، إدارة الموظفين (`staff.employees`) والأقسام والأدوار والصلاحيات (`rbac.*` بصيغة `view`/`manage`) والتدقيق العام (`audit.logs`)، وإعدادات الهوية وطابور التوثيق (`settings.entries`). |
-| **مصطفى (`Mustafa`)** | `Administration` (`administration`), `TransportRequests` (`transport_requests`), `Marketplace` (`marketplace`), `Execution`, `Finance` | دورة الحمولة الكاملة `PH01–PH09`، كتالوجات التشغيل والمركبات الموحدة (`administration.truck_types`, `body_types`...)، سياسات المنصة والمزايدة (`administration.system_settings`)، السوق والترسية، التنفيذ، والضمان المالي. |
+### RESTful Endpoint Routing (`/api/v{version}/{scope}/{area}/{resource}`)
+- Always **plural**, **lowercase `kebab-case`**:
+  - Admin catalogs: `/api/v1/admin/catalogs/geography/countries`, `/regions`, `/cities`, `/districts`
+  - Public/Mobile catalog sync: `/api/v1/public/catalogs/geography/sync`
+  - Load lifecycle & market: `/api/v1/shipper/loads`, `/api/v1/transporter/bids`, `/api/v1/wallet/transactions`
+- Standard verbs: `GET` (query/list), `POST` (create or state transition e.g. `/publish`), `PUT` (full update with `rowVersion`), `PATCH` (partial mutation e.g. `/active`, `/reorder`).
 
-*(تم عزل مخططات شهاب إلى 8 مخططات نظيفة: `identity`, `staff`, `rbac`, `settings`, `audit`, `verification`, `documents`, `profiles` مع حذف `vehicles` و`fleet` و`catalog` وإزالة جداول التبعيات، وإبقاء `administration` فارغاً بالكامل لمصطفى).*
+### Unified `Request` & Concurrency Standard
+- `camelCase` JSON payloads.
+- Optimistic concurrency tokens use the consistent property name **`rowVersion`** (`string?`) across API requests/DTOs (`RowVersion` in C#, mapped to `xmin` in PostgreSQL).
+- Financial/critical mutations accept `Idempotency-Key` headers per `10-hybrid-postgresql-efcore-governance.md`.
 
----
-
-## 6. العقود الموحدة في `Hamoola.BuildingBlocks` و`Hamoola.API`
-
-### أ) غلاف الاستجابة (`ApiResponse<T>`) و`DomainError`
-- شكل JSON القياسي (`camelCase`):
+### Unified `ApiResponse<T>` Envelope (`camelCase`)
+- **Success (`200 OK` / `201 Created`):**
   ```json
   {
     "success": true,
-    "data": {},
-    "code": "Module.Area.Feature.Success",
-    "message": "Localized message",
+    "data": { },
+    "code": null,
+    "message": null,
     "validationErrors": null,
     "meta": null,
     "traceId": "00-..."
   }
   ```
-- المصانع: `ApiResponse<T>.Ok(data, message?, meta?, traceId?, code?)` و`ApiResponse<T>.Fail(code, message, validationErrors?, traceId?)`.
-- أخطاء الأعمال عبر `DomainError(string Code, ErrorKind Kind = ErrorKind.Unprocessable, IReadOnlyDictionary<string, string[]>? FieldErrors = null, params object[] Args)` حيث `ErrorKind` يدعم `Validation=400`, `Unauthorized=401`, `Forbidden=403`, `NotFound=404`, `Conflict=409`, `Unprocessable=422`, `TooManyRequests=429`, `ServiceUnavailable=503`.
-- تحويل موحّد عبر `EndpointResultMapper` يقرأ من `IStringLocalizer<TModuleResource>` ثم `IStringLocalizer<SharedResource>` مع تمرير `traceId`.
-
-### ب) التوطين (`.resx` + `en` افتراضي)
-- الإنجليزية (`*.resx`) هي الافتراضية (`DefaultRequestCulture("en")`).
-- العربية (`*.ar.resx`) تُخدم عبر `Accept-Language: ar`.
-- `Hamoola.ArchitectureTests` يتحقق آلياً من تطابق `100%` للمفاتيح بين `*.resx` و`*.ar.resx`.
-
-### ج) هوية الفاعل الموحدة (`ICurrentActorContext` & `HamoolaActorRoles`) & `JWT Claims`
-- الـ Claims القياسية في كل Access Token:
-  - `"sub"` ← `ActorUserId` (`users.id` للعميل، و`staff_members.id` للموظف).
-  - `"account_id"` ← `AccountId` (`Guid?`: معرّف `user_portal_accounts.id` للعميل، و`null` للموظف الإداري).
-  - `"role"` ← `ActorRole` من قيم `HamoolaActorRoles`:
-    - العملاء: `ShipperOwner`, `PartnerDispatcher`, `IndependentDriver`, `FleetDriver` (والسائق غير الموثق `DRIVER` يأخذ `IndependentDriver` مع ضبط `verification_status`).
-    - الموظفون: `SuperAdmin`, `FinanceAdmin`, `Admin` (بينما التوثيق والصلاحيات الـ 17 التفصيلية تُدار داخل وحدة `Staff`).
-  - Claims إضافية متفق عليها: `"account_type"` (`SHIPPER_INDIVIDUAL`, `SHIPPER_BUSINESS`, ...), `"verification_status"` (`UNVERIFIED`, `UNDER_REVIEW`, `VERIFIED`, `REJECTED`), `"token_purpose"` (`access` / `admin_access`), وClaims مساندة للإدارة (`"employee_code"`, `"department_code"`, `"staff_role"`).
-
-### د) التزامن والمسارات وPostgreSQL 18
-- **المسارات:** `/api/v1/{scope}/{area}/{resource-plural}` بصيغة `kebab-case`.
-- **التزامن التفاؤلي:** حقل **`rowVersion`** (`string?`) في عقود `Request`/`Dto` مرتبطاً بـ `uint RowVersion` ← عمود نظام PostgreSQL **`xmin`** (`UseXminAsConcurrencyToken()` / `.IsRowVersion()`).
-- **التواريخ والتسمية:** أسماء الجداول والأعمدة بـ `snake_case` عبر `UseSnakeCaseNamingConvention()`. أعمدة التوقيت `timestamptz` بصيغة `*_utc` لكل الجداول والميجريشنات الجديدة (مع الإبقاء على `created_at`/`updated_at` للجداول القائمة المستقرة).
-- **تجربة المطور (`Hamoola.API`):** `UseExceptionHandler()` + `GlobalExceptionHandler` + `AddProblemDetails()` + `UseRequestLocalization("en", "ar")` + `SwaggerGen` مع ملفات XML و`Accept-Language` Filter، و`"launchBrowser": true` + `"launchUrl": "swagger"` في `launchSettings.json`.
+- **Failure (`400 / 401 / 403 / 404 / 409 / 422 / 500`):**
+  ```json
+  {
+    "success": false,
+    "data": null,
+    "code": "Administration.Geography.Countries.DuplicateIso",
+    "message": "Country ISO code (ISO-2 or ISO-3) is already registered.",
+    "validationErrors": null,
+    "meta": null,
+    "traceId": "00-..."
+  }
+  ```
+- Note on validation parity: Backend always enforces full authoritative validation (`400/422`) regardless of client state, while Web/Mobile present sequential single-error alerts per [`.agent/rules/09-sequential-validation-and-feedback.md`](./.agent/rules/09-sequential-validation-and-feedback.md).
 
 ---
 
-## 7. حوكمة الجلسات والـ `Refresh Tokens` (المرجع القياسي — قاعدة `13`)
+## 7. `.resx` Bilingual Localization Standard (`en` Default + `ar`)
 
-- **جداول معزولة ومهجّرة لكل مسار:** `staff.refresh_tokens` داخل `StaffDbContext` و`identity.refresh_tokens` داخل `IdentityDbContext` بتخزين بصمة `SHA-256` (`token_hash`)، وعائلة التدوير (`token_family_id`)، وتمييز المنصة والجهاز (`client_platform`, `device_id`)، وإبطال فوري عند التجميد أو كشف إعادة الاستخدام (`REUSE_DETECTED`).
-- **التبادل الهجين الآمن:** كوكي `HttpOnly; SameSite=Lax` معزولة المسار لبوابات الويب (`hamoola_staff_rt` و`hamoola_identity_rt` مع CORS `AllowCredentials`)، وتمرير `RefreshToken` في JSON لتطبيقات فلاتر عند إرسال `X-Client-Platform: mobile`.
-- **الضبط المركزي:** تُقرأ المدد من `settings.entries` (`staff.auth.refresh_token_hours` و`identity.auth.refresh_token_days`).
+- **Zero hardcoded Arabic or English messages** inside `Domain` or `Application`.
+- `Domain`/`Application` emit deterministic hierarchical codes: `<Module>.<Area>.<Feature>.<Case>` (e.g., `Administration.Geography.Countries.NotFound`, `Common.Concurrency.Conflict`) plus optional formatting arguments (`Args`).
+- `UseRequestLocalization` configures **`en` as DefaultRequestCulture** and supports **`en`, `ar`** via `Accept-Language`.
+- Endpoint responses resolve localized text through `IStringLocalizer<TResource>` inside `EndpointResultMapper` and `GlobalExceptionHandler`. Generic keys (`Common.*`, `Auth.*`, `Concurrency.*`) live in `Hamoola.BuildingBlocks/Resources/SharedResource.*.resx`.
+
+---
+
+## 8. Swagger & Developer Experience Standard
+
+- Development profile (`Hamoola.API/Properties/launchSettings.json`) sets `"launchBrowser": true` and `"launchUrl": "swagger"` (IDE/developer runs open `/swagger` automatically; automated background daemons may pass `--no-launch-profile` when desired).
+- `AddSwaggerGen` loads project XML documentation files and exposes a lightweight `IOperationFilter` for `Accept-Language` (`en` / `ar`) and Development-only `X-Dev-Actor-Role` headers so every slice is interactively testable in seconds.
+
+---
+
+## 9. Hybrid PostgreSQL 18 + EF Core 10, Cross-Team Alignment & Handoff
+
+- Follow the 5-step workflow in [`.agent/rules/10-hybrid-postgresql-efcore-governance.md`](./.agent/rules/10-hybrid-postgresql-efcore-governance.md): inspect live DB -> analyze & decompose -> implement SQL + EF Core + Application -> verify live -> deliver complete handoff manifest.
+- **Cross-Team Alignment Before Coding (`Mustafa <-> Shehab`):** Never guess shared schema/table/column names, JWT claim names, role strings, `BuildingBlocks` contracts, `appsettings` keys, or event payloads owned by the sibling track—ask first per `.agent/rules/00-workspace-boundaries.md` §3.
+- **Mandatory Post-Slice Endpoint Summary:** Every backend feature handoff must list every endpoint added/updated (`HTTP Method + Route`, `Auth/Roles`, `Request/Query Inputs`, `Response DTO & Status/Error Codes`, and `Concurrency / Audit` behavior).
+- Tests belong under `Hamoola-Backend/tests/` (`Hamoola.UnitTests`, `Hamoola.IntegrationTests`, `Hamoola.ArchitectureTests`) following `<FeatureOrMethod>_<Scenario>_<ExpectedOutcome>`, with new NuGet test packages approved via [`.agent/rules/07-dependency-and-installation-gate.md`](./.agent/rules/07-dependency-and-installation-gate.md).
+
+---
+
+## 10. Pagination, Performance, Outbox Scalability & Quality Gates
+
+1. **Unified Pagination, Filtering & Payload Bounds:**
+   - Operational and growing list endpoints (loads, bids, wallet transactions, audit logs, dense catalogs) must support server-side pagination (`page`, `pageSize` capped at `100`, or cursor pagination for live feeds) and emit standard pagination metadata inside `ApiResponse.meta` (`totalCount`, `page`, `pageSize`, `hasNextPage`).
+   - Execute text search (`pg_trgm` / `ILike`) and geospatial predicates (`ST_Covers`, `ST_DWithin`) inside PostgreSQL—never fetch full tables into C# memory to filter or sort.
+2. **Query Discipline & Caching:**
+   - Keep `.AsNoTracking()` + direct DTO `.Select(...)` projections on read paths; prevent `N+1` round-trips inside loops; never hydrate heavy geometries (`boundary_geom`) or binary blobs in list or mobile sync endpoints.
+   - Slowly changing reference data uses `administration.catalog_versions` delta-version sync (`Public*SyncService`) or short-lived cache (`IMemoryCache`/`HybridCache`) with explicit invalidation upon write.
+3. **Outbox Scalability & Idempotency:**
+   - Use **Transactional Outbox** (`<module>.outbox_messages`) owned by the producing module for reliable cross-module events (`<Subject>V1`, e.g., `CustomLocationSuggestedV1`). Every consumer must be idempotent against duplicate redeliveries.
+4. **Cross-System Naming Parity, Security & Closure Gates:**
+   - Maintain single-root naming parity (`PostgreSQL snake_case` <-> `C# PascalCase` <-> `JSON camelCase`) and canonical glossary alignment per [`.agent/rules/00-workspace-boundaries.md`](./.agent/rules/00-workspace-boundaries.md) §5.
+   - Validate uploaded files (`KYC`, `ePOD`, `GeoJSON`, media) for size/MIME/filename safety, enforce rate-limiting & explicit CORS policies, and keep `IntegrationTests` isolated from polluting the developer's active dev database (`01-backend-architecture.md` §5, `10-hybrid-postgresql-efcore-governance.md` §1.6).
+   - Every slice closes only after passing `dotnet build` (`0` errors, `0` new warnings), `Hamoola.UnitTests`, `Hamoola.ArchitectureTests` (enforcing clean layer dependency direction), and live PostgreSQL + API integration checks.

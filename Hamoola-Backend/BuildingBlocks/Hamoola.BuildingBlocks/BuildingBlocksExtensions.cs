@@ -45,6 +45,13 @@ public static class BuildingBlocksExtensions
 
         services.AddOptions<DatabaseOptions>()
             .Bind(configuration.GetSection(DatabaseOptions.SectionName))
+            .PostConfigure(options =>
+            {
+                if (string.IsNullOrWhiteSpace(options.ConnectionString))
+                {
+                    options.ConnectionString = DatabaseConnectionResolver.Resolve(configuration) ?? string.Empty;
+                }
+            })
             .ValidateDataAnnotations()
             .ValidateOnStart();
 

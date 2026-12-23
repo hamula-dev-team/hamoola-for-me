@@ -18,14 +18,19 @@ public interface ICurrentActorContext
     string? ActorRole { get; }
 
     /// <summary>Granular portal account type (e.g., <c>SHIPPER_INDIVIDUAL</c>, <c>SHIPPER_BUSINESS</c>).</summary>
-    string? AccountType { get; }
+    string? AccountType => null;
 
     /// <summary>Portal account verification lifecycle status (<c>UNVERIFIED</c>, <c>UNDER_REVIEW</c>, <c>VERIFIED</c>, <c>REJECTED</c>).</summary>
-    string? VerificationStatus { get; }
+    string? VerificationStatus => null;
 
     /// <summary>Scoped token purpose (<c>access</c> or <c>admin_access</c>).</summary>
-    string? TokenPurpose { get; }
+    string? TokenPurpose => null;
 
     /// <summary>Checks whether <see cref="ActorRole"/> matches any of the supplied <paramref name="roles"/>.</summary>
-    bool IsInRole(params string[] roles);
+    bool IsInRole(params string[] roles) =>
+        !string.IsNullOrWhiteSpace(ActorRole)
+        && roles.Any(r => string.Equals(r, ActorRole, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Alias for <see cref="IsInRole"/> kept for cross-module contract compatibility.</summary>
+    bool IsInAnyRole(params string[] allowedRoles) => IsInRole(allowedRoles);
 }

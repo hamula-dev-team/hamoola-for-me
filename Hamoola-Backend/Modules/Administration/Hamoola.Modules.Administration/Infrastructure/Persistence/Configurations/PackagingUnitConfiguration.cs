@@ -1,0 +1,32 @@
+using Hamoola.Modules.Administration.Domain.CargoCatalogs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Hamoola.Modules.Administration.Infrastructure.Persistence.Configurations;
+
+internal sealed class PackagingUnitConfiguration : IEntityTypeConfiguration<PackagingUnit>
+{
+    public void Configure(EntityTypeBuilder<PackagingUnit> builder)
+    {
+        builder.ToTable("packaging_units");
+        builder.HasKey(x => x.PackagingUnitId);
+
+        builder.Property(x => x.PackagingUnitId).HasColumnName("packaging_unit_id").ValueGeneratedNever();
+        builder.Property(x => x.Code).HasColumnName("code").IsRequired();
+        builder.Property(x => x.NameAr).HasColumnName("name_ar").IsRequired();
+        builder.Property(x => x.NameEn).HasColumnName("name_en").IsRequired();
+        builder.Property(x => x.RequiresCustomDescription).HasColumnName("requires_custom_description").IsRequired();
+        builder.Property(x => x.VisibleToIndividualShipper).HasColumnName("visible_to_individual_shipper").IsRequired();
+        builder.Property(x => x.IconKey).HasColumnName("icon_key").IsRequired();
+        builder.Property(x => x.SortOrder).HasColumnName("sort_order").IsRequired();
+        builder.Property(x => x.IsActive).HasColumnName("is_active").IsRequired();
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc").IsRequired();
+
+        builder.Property(x => x.RowVersion)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate()
+            .IsConcurrencyToken();
+    }
+}

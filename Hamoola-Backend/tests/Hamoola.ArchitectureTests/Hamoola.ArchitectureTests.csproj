@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
@@ -13,16 +14,20 @@
     <ProjectReference Include="..\..\Modules\Identity\Hamoola.Modules.Identity\Hamoola.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\Modules\Profiles\Hamoola.Modules.Profiles\Hamoola.Modules.Profiles.csproj" />
     <ProjectReference Include="..\..\Modules\Verification\Hamoola.Modules.Verification\Hamoola.Modules.Verification.csproj" />
+    <ProjectReference Include="..\..\Modules\Administration\Hamoola.Modules.Administration\Hamoola.Modules.Administration.csproj" />
+    <ProjectReference Include="..\..\Modules\TransportRequests\Hamoola.Modules.TransportRequests\Hamoola.Modules.TransportRequests.csproj" />
+    <ProjectReference Include="..\..\Modules\Marketplace\Hamoola.Modules.Marketplace\Hamoola.Modules.Marketplace.csproj" />
+    <ProjectReference Include="..\..\Modules\Finance\Hamoola.Modules.Finance\Hamoola.Modules.Finance.csproj" />
     <ProjectReference Include="..\..\Hamoola.API\Hamoola.API.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
 </Project>

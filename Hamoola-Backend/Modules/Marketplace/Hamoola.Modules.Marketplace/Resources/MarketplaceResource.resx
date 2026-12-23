@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Marketplace.Publishing.InvalidPolicyOption" xml:space="preserve">
+    <value>Invalid pricing mode, audience, or distribution scope specified for publishing.</value>
+  </data>
+  <data name="Marketplace.Publishing.OriginCityOrHubRequired" xml:space="preserve">
+    <value>Published snapshot requires an origin City or Logistics Hub reference.</value>
+  </data>
+  <data name="Marketplace.Publishing.DestinationCityOrHubRequired" xml:space="preserve">
+    <value>Published snapshot requires a destination City or Logistics Hub reference.</value>
+  </data>
+  <data name="Marketplace.Publishing.ActiveCycleAlreadyExists" xml:space="preserve">
+    <value>An active publishing cycle already exists for this load.</value>
+  </data>
+  <data name="Marketplace.Publishing.PreHoldRequired" xml:space="preserve">
+    <value>Instant-book publishing currently requires a wallet pre-hold, which will be enabled after the Finance module is activated.</value>
+  </data>
+  <data name="Marketplace.Search.CoordinatePairRequired" xml:space="preserve">
+    <value>Both nearLatitude and nearLongitude must be supplied together for spatial filtering.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidCoordinates" xml:space="preserve">
+    <value>Search coordinates must be within valid latitude [-90, 90] and longitude [-180, 180] bounds.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidRadiusKm" xml:space="preserve">
+    <value>Choose an available search radius: 25, 50, 100, 250, or 500 km.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityRequired" xml:space="preserve">
+    <value>A reference city and search radius must be supplied together.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusCityInvalid" xml:space="preserve">
+    <value>The reference city is not valid for proximity search.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidPickupDate" xml:space="preserve">
+    <value>Pickup date is invalid. Use YYYY-MM-DD.</value>
+  </data>
+  <data name="Marketplace.Search.FleetDriverForbidden" xml:space="preserve">
+    <value>Fleet drivers cannot browse the open marketplace; assigned jobs appear exclusively in the jobs queue.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotFound" xml:space="preserve">
+    <value>The requested operational load was not found.</value>
+  </data>
+  <data name="Marketplace.Operations.LoadNotHoldable" xml:space="preserve">
+    <value>Holds can only be placed on loads in Published or Suspended status.</value>
+  </data>
+  <data name="Marketplace.Holds.InvalidCategory" xml:space="preserve">
+    <value>Invalid hold category specified. Allowed categories for Admin operations are Operational and Financial.</value>
+  </data>
+  <data name="Marketplace.Holds.ReasonRequired" xml:space="preserve">
+    <value>Hold reason code and detailed notes are required.</value>
+  </data>
+  <data name="Marketplace.Holds.DuplicateActiveReason" xml:space="preserve">
+    <value>An active hold with the same category and reason code already exists on this load.</value>
+  </data>
+  <data name="Marketplace.Holds.NotFound" xml:space="preserve">
+    <value>The specified hold record was not found on this load.</value>
+  </data>
+  <data name="Marketplace.Holds.AlreadyLifted" xml:space="preserve">
+    <value>This hold has already been lifted.</value>
+  </data>
+  <data name="Marketplace.Holds.LiftNotesRequired" xml:space="preserve">
+    <value>Lift notes are required to lift an active hold.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotFound" xml:space="preserve">
+    <value>The specified publishing cycle was not found for this load.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotActive" xml:space="preserve">
+    <value>This action is only permitted on Published or Suspended publishing cycles.</value>
+  </data>
+  <data name="Marketplace.Cycles.NotSuspended" xml:space="preserve">
+    <value>Only a Suspended publishing cycle can be resumed.</value>
+  </data>
+  <data name="Marketplace.Cycles.CloseReasonRequired" xml:space="preserve">
+    <value>A reason code is required to administratively close a publishing cycle.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidBidderType" xml:space="preserve">
+    <value>Bidder type must be either IndependentDriver or TransportPartner.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidPhase" xml:space="preserve">
+    <value>Invalid distribution phase for bid submission.</value>
+  </data>
+  <data name="Marketplace.Bids.AmountMustBePositive" xml:space="preserve">
+    <value>Offered bid amount must be greater than zero.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleRequiredForDriver" xml:space="preserve">
+    <value>Independent drivers must select a proposed vehicle when submitting a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.VehicleForbiddenForPartner" xml:space="preserve">
+    <value>Transport partners must not attach a specific vehicle ID when submitting a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.NotPending" xml:space="preserve">
+    <value>Only Pending bids can be revised, withdrawn, or moderated.</value>
+  </data>
+  <data name="Marketplace.Bids.NoChangesDetected" xml:space="preserve">
+    <value>At least one field must change when revising a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.ModerationReasonRequired" xml:space="preserve">
+    <value>A moderation reason is required to disqualify a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.NotFound" xml:space="preserve">
+    <value>The requested bid was not found.</value>
+  </data>
+  <data name="Marketplace.Bids.OwnerCannotBidOnOwnLoad" xml:space="preserve">
+    <value>A load owner cannot submit a bid on their own load.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpenBidding" xml:space="preserve">
+    <value>Bids can only be submitted on OpenBidding publishing cycles.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleSuspended" xml:space="preserve">
+    <value>This publishing cycle is currently suspended and cannot accept or revise bids.</value>
+  </data>
+  <data name="Marketplace.Bids.CycleNotOpen" xml:space="preserve">
+    <value>This publishing cycle is no longer open.</value>
+  </data>
+  <data name="Marketplace.Bids.BiddingDeadlineExpired" xml:space="preserve">
+    <value>The bidding deadline for this publishing cycle has already expired.</value>
+  </data>
+  <data name="Marketplace.Bids.AudienceNotAllowed" xml:space="preserve">
+    <value>Your provider account type is not eligible for this load's target audience.</value>
+  </data>
+  <data name="Marketplace.Bids.PrivateNetworkMembersOnly" xml:space="preserve">
+    <value>This load is currently exclusive to members of the owner's private network.</value>
+  </data>
+  <data name="Marketplace.Bids.BidderDisqualifiedOnCycle" xml:space="preserve">
+    <value>Your account was disqualified from bidding on this publishing cycle.</value>
+  </data>
+  <data name="Marketplace.Bids.ActivePendingBidAlreadyExists" xml:space="preserve">
+    <value>You already have an active Pending bid on this publishing cycle; revise it instead.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxPendingBidsReached" xml:space="preserve">
+    <value>You have reached the maximum number of simultaneous pending bids allowed.</value>
+  </data>
+  <data name="Marketplace.Bids.MaxRevisionsReached" xml:space="preserve">
+    <value>This bid has reached the maximum number of allowed revisions.</value>
+  </data>
+  <data name="Marketplace.Bids.WithdrawCutoffPassed" xml:space="preserve">
+    <value>The cutoff window for withdrawing this bid has passed.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeLockedByLoad" xml:space="preserve">
+    <value>The load already specifies a fixed truck type that cannot be changed in a bid.</value>
+  </data>
+  <data name="Marketplace.Bids.TruckTypeRequiredForBodyOrTrailer" xml:space="preserve">
+    <value>A truck type is required when proposing a body or trailer type.</value>
+  </data>
+  <data name="Marketplace.Bids.InvalidTruckSpecification" xml:space="preserve">
+    <value>The proposed truck, body, or trailer specification is inactive or incompatible.</value>
+  </data>
+  <data name="Marketplace.Cycles.CloseBiddingOpenBiddingOnly" xml:space="preserve">
+    <value>Manual bidding close is only supported on OpenBidding publishing cycles.</value>
+  </data>
+  <data name="Marketplace.Cycles.SuspendedMustLiftHoldFirst" xml:space="preserve">
+    <value>This publishing cycle is suspended by an active hold and cannot be closed manually by the owner.</value>
+  </data>
+  <data name="Marketplace.Publishing.ActiveHoldBlocksRepublish" xml:space="preserve">
+    <value>This load cannot be republished while an operational, financial, or compliance hold is active.</value>
+  </data>
+  <data name="Marketplace.Publishing.CycleNotRepublishable" xml:space="preserve">
+    <value>The load can only be republished after its previous cycle has expired, closed manually, or been closed by administration.</value>
+  </data>
+  <data name="Marketplace.Publishing.MaxCyclesReached" xml:space="preserve">
+    <value>This load has reached the maximum number of publishing cycles allowed.</value>
+  </data>
+</root>

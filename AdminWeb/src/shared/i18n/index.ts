@@ -1,16 +1,49 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import arAdmin from './locales/ar/admin.json' with { type: 'json' };
-import arAuth from './locales/ar/auth.json' with { type: 'json' };
-import arCommon from './locales/ar/common.json' with { type: 'json' };
-import arIdentity from './locales/ar/identity.json' with { type: 'json' };
-import enAdmin from './locales/en/admin.json' with { type: 'json' };
-import enAuth from './locales/en/auth.json' with { type: 'json' };
-import enCommon from './locales/en/common.json' with { type: 'json' };
-import enIdentity from './locales/en/identity.json' with { type: 'json' };
+import arAdmin from './locales/ar/admin.json';
+import arAuth from './locales/ar/auth.json';
+import arCatalogs from './locales/ar/catalogs.json';
+import arCommon from './locales/ar/common.json';
+import arCurrencies from './locales/ar/currencies.json';
+import arGeography from './locales/ar/geography.json';
+import arIdentity from './locales/ar/identity.json';
+import arLedgerSagas from './locales/ar/ledgerSagas.json';
+import arLoadsMarketplace from './locales/ar/loadsMarketplace.json';
+import arPolicies from './locales/ar/policies.json';
+import arProviders from './locales/ar/providers.json';
+import arSettings from './locales/ar/settings.json';
+import arTopupsPayouts from './locales/ar/topupsPayouts.json';
+import arVehicles from './locales/ar/vehicles.json';
+import enAdmin from './locales/en/admin.json';
+import enAuth from './locales/en/auth.json';
+import enCatalogs from './locales/en/catalogs.json';
+import enCommon from './locales/en/common.json';
+import enCurrencies from './locales/en/currencies.json';
+import enGeography from './locales/en/geography.json';
+import enIdentity from './locales/en/identity.json';
+import enLedgerSagas from './locales/en/ledgerSagas.json';
+import enLoadsMarketplace from './locales/en/loadsMarketplace.json';
+import enPolicies from './locales/en/policies.json';
+import enProviders from './locales/en/providers.json';
+import enSettings from './locales/en/settings.json';
+import enTopupsPayouts from './locales/en/topupsPayouts.json';
+import enVehicles from './locales/en/vehicles.json';
 
 export type SupportedLocale = 'ar' | 'en';
+export const ADMIN_LANG_STORAGE_KEY = 'hamoola.adminweb.lang';
+
+function readInitialLocale(): SupportedLocale {
+  try {
+    const saved = window.localStorage.getItem(ADMIN_LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'ar') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage read errors; keep Arabic default.
+  }
+  return 'ar';
+}
 
 export function syncDocumentDirection(locale: SupportedLocale): void {
   if (typeof document === 'undefined') {
@@ -22,6 +55,8 @@ export function syncDocumentDirection(locale: SupportedLocale): void {
   document.title = i18n.t('common:brand.pageTitle');
 }
 
+const initialLocale = readInitialLocale();
+
 void i18n.use(initReactI18next).init({
   resources: {
     ar: {
@@ -29,28 +64,68 @@ void i18n.use(initReactI18next).init({
       auth: arAuth,
       admin: arAdmin,
       identity: arIdentity,
+      catalogs: arCatalogs,
+      currencies: arCurrencies,
+      geography: arGeography,
+      ledgerSagas: arLedgerSagas,
+      loadsMarketplace: arLoadsMarketplace,
+      policies: arPolicies,
+      providers: arProviders,
+      settings: arSettings,
+      topupsPayouts: arTopupsPayouts,
+      vehicles: arVehicles,
     },
     en: {
       common: enCommon,
       auth: enAuth,
       admin: enAdmin,
       identity: enIdentity,
+      catalogs: enCatalogs,
+      currencies: enCurrencies,
+      geography: enGeography,
+      ledgerSagas: enLedgerSagas,
+      loadsMarketplace: enLoadsMarketplace,
+      policies: enPolicies,
+      providers: enProviders,
+      settings: enSettings,
+      topupsPayouts: enTopupsPayouts,
+      vehicles: enVehicles,
     },
   },
-  lng: 'ar',
+  lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'common',
-  ns: ['common', 'auth', 'admin', 'identity'],
+  ns: [
+    'common',
+    'auth',
+    'admin',
+    'identity',
+    'catalogs',
+    'currencies',
+    'geography',
+    'ledgerSagas',
+    'loadsMarketplace',
+    'policies',
+    'providers',
+    'settings',
+    'topupsPayouts',
+    'vehicles',
+  ],
   interpolation: {
     escapeValue: false,
   },
 });
 
-syncDocumentDirection('ar');
+syncDocumentDirection(initialLocale);
 
 i18n.on('languageChanged', (lng) => {
   const normalized: SupportedLocale = lng.startsWith('en') ? 'en' : 'ar';
   syncDocumentDirection(normalized);
+  try {
+    window.localStorage.setItem(ADMIN_LANG_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage persistence errors cleanly.
+  }
 });
 
 export default i18n;

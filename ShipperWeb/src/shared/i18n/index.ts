@@ -1,15 +1,18 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+
 import arAuth from './locales/ar/auth.json';
 import arCommon from './locales/ar/common.json';
+import arLoads from './locales/ar/loads.json';
 import arVerification from './locales/ar/verification.json';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
+import enLoads from './locales/en/loads.json';
 import enVerification from './locales/en/verification.json';
 
 export type SupportedLocale = 'ar' | 'en';
-
-const STORAGE_KEY = 'hamoola_shipperweb_lang';
+export const SHIPPER_LANG_STORAGE_KEY = 'hamoola.shipperweb.lang';
+const LEGACY_LANG_STORAGE_KEY = 'hamoola_shipperweb_lang';
 
 function resolveInitialLanguage(): SupportedLocale {
   try {
@@ -18,7 +21,9 @@ function resolveInitialLanguage(): SupportedLocale {
     if (fromQuery === 'ar' || fromQuery === 'en') {
       return fromQuery;
     }
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const saved =
+      window.localStorage.getItem(SHIPPER_LANG_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_LANG_STORAGE_KEY);
     if (saved === 'ar' || saved === 'en') {
       return saved;
     }
@@ -28,16 +33,19 @@ function resolveInitialLanguage(): SupportedLocale {
   return 'ar';
 }
 
-export function applyDocumentLocale(lang: SupportedLocale) {
+export function syncDocumentDirection(locale: SupportedLocale): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.lang = locale;
+  document.documentElement.dir = dir;
   document.title =
-    lang === 'ar' ? arCommon.brand.pageTitle : enCommon.brand.pageTitle;
+    locale === 'ar' ? arCommon.brand.pageTitle : enCommon.brand.pageTitle;
 }
 
-const initialLng = resolveInitialLanguage();
-applyDocumentLocale(initialLng);
+export const applyDocumentLocale = syncDocumentDirection;
+
+const initialLocale = resolveInitialLanguage();
+syncDocumentDirection(initialLocale);
 
 void i18n.use(initReactI18next).init({
   resources: {
@@ -45,16 +53,19 @@ void i18n.use(initReactI18next).init({
       common: arCommon,
       auth: arAuth,
       verification: arVerification,
+      loads: arLoads,
     },
     en: {
       common: enCommon,
       auth: enAuth,
       verification: enVerification,
+      loads: enLoads,
     },
   },
-  lng: initialLng,
+  lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'auth',
+  ns: ['common', 'auth', 'verification', 'loads'],
   interpolation: {
     escapeValue: false,
   },
@@ -62,11 +73,12 @@ void i18n.use(initReactI18next).init({
 
 i18n.on('languageChanged', (lng) => {
   const normalized: SupportedLocale = lng.startsWith('en') ? 'en' : 'ar';
-  applyDocumentLocale(normalized);
+  syncDocumentDirection(normalized);
   try {
-    window.localStorage.setItem(STORAGE_KEY, normalized);
+    window.localStorage.setItem(SHIPPER_LANG_STORAGE_KEY, normalized);
+    window.localStorage.setItem(LEGACY_LANG_STORAGE_KEY, normalized);
   } catch {
-    // Ignore storage errors.
+    // Ignore storage persistence errors cleanly.
   }
 });
 

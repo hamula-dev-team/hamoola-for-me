@@ -1,0 +1,307 @@
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Http;
+using Hamoola.BuildingBlocks.Resources;
+using Hamoola.Modules.Administration.Application.Features.CargoCatalogs;
+using Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Contracts;
+using Hamoola.Modules.Administration.Resources;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
+
+namespace Hamoola.Modules.Administration.APIs;
+
+/// <summary>Minimal API endpoints for Cargo Categories, Measurement Units, Packaging Units &amp; Document Types.</summary>
+internal static class CargoCatalogEndpoints
+{
+    public static RouteGroupBuilder MapCargoCatalogEndpoints(this RouteGroupBuilder adminGroup)
+    {
+        var catalogs = adminGroup.MapGroup("/catalogs")
+            .WithTags("Administration - Cargo & Units");
+
+        catalogs.MapGet("/versions", async (
+            CargoCategoriesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetVersionsAsync(ct), http, loc, shared))
+            .WithName("GetCargoCatalogVersions")
+            .WithSummary("Retrieves version counters for CargoCategories, MeasurementUnits, PackagingUnits, and DocumentTypes.")
+            .Produces<ApiResponse<CargoCatalogVersionsDto>>(StatusCodes.Status200OK);
+
+        // Cargo Categories
+        catalogs.MapGet("/cargo-categories", async (
+            CargoCategoriesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(ct), http, loc, shared))
+            .WithName("ListCargoCategories")
+            .WithSummary("Lists all cargo categories ordered by sortOrder.")
+            .Produces<ApiResponse<IReadOnlyList<CargoCategoryDto>>>(StatusCodes.Status200OK);
+
+        catalogs.MapPost("/cargo-categories", async (
+            CargoCategoryUpsertRequest request,
+            CargoCategoriesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.CreateAsync(request, ct),
+                c => $"/api/v1/admin/catalogs/cargo-categories/{c.CargoCategoryId}",
+                http, loc, shared))
+            .WithName("CreateCargoCategory")
+            .WithSummary("Creates a new cargo category entry.")
+            .Produces<ApiResponse<CargoCategoryDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<CargoCategoryDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPut("/cargo-categories/{id:guid}", async (
+            Guid id,
+            CargoCategoryUpsertRequest request,
+            CargoCategoriesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateAsync(id, request, ct), http, loc, shared))
+            .WithName("UpdateCargoCategory")
+            .WithSummary("Updates an existing cargo category with optimistic concurrency check.")
+            .Produces<ApiResponse<CargoCategoryDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<CargoCategoryDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPatch("/cargo-categories/{id:guid}/active", async (
+            Guid id,
+            CatalogToggleActiveRequest request,
+            CargoCategoriesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ToggleActiveAsync(id, request, ct), http, loc, shared))
+            .WithName("ToggleCargoCategoryActive")
+            .WithSummary("Activates or deactivates a cargo category while guarding OTHER and last individual option.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status422UnprocessableEntity);
+
+        catalogs.MapPut("/cargo-categories/reorder", async (
+            CatalogReorderRequest request,
+            CargoCategoriesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReorderAsync(request, ct), http, loc, shared))
+            .WithName("ReorderCargoCategories")
+            .WithSummary("Reorders cargo categories while keeping protected OTHER last.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        // Measurement Units
+        catalogs.MapGet("/measurement-units", async (
+            MeasurementUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(ct), http, loc, shared))
+            .WithName("ListMeasurementUnits")
+            .WithSummary("Lists all weight and volume measurement units.")
+            .Produces<ApiResponse<IReadOnlyList<MeasurementUnitDto>>>(StatusCodes.Status200OK);
+
+        catalogs.MapPost("/measurement-units", async (
+            MeasurementUnitUpsertRequest request,
+            MeasurementUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.CreateAsync(request, ct),
+                u => $"/api/v1/admin/catalogs/measurement-units/{u.UnitId}",
+                http, loc, shared))
+            .WithName("CreateMeasurementUnit")
+            .WithSummary("Creates a new weight or volume measurement unit.")
+            .Produces<ApiResponse<MeasurementUnitDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<MeasurementUnitDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPut("/measurement-units/{id:guid}", async (
+            Guid id,
+            MeasurementUnitUpsertRequest request,
+            MeasurementUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateAsync(id, request, ct), http, loc, shared))
+            .WithName("UpdateMeasurementUnit")
+            .WithSummary("Updates a measurement unit while keeping base units (KG/CBM) anchored to 1.000000.")
+            .Produces<ApiResponse<MeasurementUnitDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<MeasurementUnitDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        catalogs.MapPatch("/measurement-units/{id:guid}/active", async (
+            Guid id,
+            CatalogToggleActiveRequest request,
+            MeasurementUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ToggleActiveAsync(id, request, ct), http, loc, shared))
+            .WithName("ToggleMeasurementUnitActive")
+            .WithSummary("Activates or deactivates a measurement unit while protecting base units KG & CBM.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status422UnprocessableEntity);
+
+        catalogs.MapPut("/measurement-units/reorder", async (
+            CatalogReorderRequest request,
+            MeasurementUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReorderAsync(request, ct), http, loc, shared))
+            .WithName("ReorderMeasurementUnits")
+            .WithSummary("Updates display sort order for measurement units.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        // Packaging Units
+        catalogs.MapGet("/packaging-units", async (
+            PackagingUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(ct), http, loc, shared))
+            .WithName("ListPackagingUnits")
+            .WithSummary("Lists all packaging & handling units.")
+            .Produces<ApiResponse<IReadOnlyList<PackagingUnitDto>>>(StatusCodes.Status200OK);
+
+        catalogs.MapPost("/packaging-units", async (
+            PackagingUnitUpsertRequest request,
+            PackagingUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.CreateAsync(request, ct),
+                p => $"/api/v1/admin/catalogs/packaging-units/{p.PackagingUnitId}",
+                http, loc, shared))
+            .WithName("CreatePackagingUnit")
+            .WithSummary("Creates a new packaging unit entry.")
+            .Produces<ApiResponse<PackagingUnitDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<PackagingUnitDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPut("/packaging-units/{id:guid}", async (
+            Guid id,
+            PackagingUnitUpsertRequest request,
+            PackagingUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateAsync(id, request, ct), http, loc, shared))
+            .WithName("UpdatePackagingUnit")
+            .WithSummary("Updates an existing packaging unit.")
+            .Produces<ApiResponse<PackagingUnitDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<PackagingUnitDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPatch("/packaging-units/{id:guid}/active", async (
+            Guid id,
+            CatalogToggleActiveRequest request,
+            PackagingUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ToggleActiveAsync(id, request, ct), http, loc, shared))
+            .WithName("TogglePackagingUnitActive")
+            .WithSummary("Activates or deactivates a packaging unit while guarding OTHER and last individual option.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status422UnprocessableEntity);
+
+        catalogs.MapPut("/packaging-units/reorder", async (
+            CatalogReorderRequest request,
+            PackagingUnitsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReorderAsync(request, ct), http, loc, shared))
+            .WithName("ReorderPackagingUnits")
+            .WithSummary("Reorders packaging units while keeping protected OTHER last.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        // Document Types
+        catalogs.MapGet("/document-types", async (
+            DocumentTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(ct), http, loc, shared))
+            .WithName("ListDocumentTypes")
+            .WithSummary("Lists all operational & customs freight document types.")
+            .Produces<ApiResponse<IReadOnlyList<DocumentTypeDto>>>(StatusCodes.Status200OK);
+
+        catalogs.MapPost("/document-types", async (
+            DocumentTypeUpsertRequest request,
+            DocumentTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.CreateAsync(request, ct),
+                d => $"/api/v1/admin/catalogs/document-types/{d.DocumentTypeId}",
+                http, loc, shared))
+            .WithName("CreateDocumentType")
+            .WithSummary("Creates a new freight document type entry.")
+            .Produces<ApiResponse<DocumentTypeDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<DocumentTypeDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPut("/document-types/{id:guid}", async (
+            Guid id,
+            DocumentTypeUpsertRequest request,
+            DocumentTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateAsync(id, request, ct), http, loc, shared))
+            .WithName("UpdateDocumentType")
+            .WithSummary("Updates an existing freight document type.")
+            .Produces<ApiResponse<DocumentTypeDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<DocumentTypeDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPatch("/document-types/{id:guid}/active", async (
+            Guid id,
+            CatalogToggleActiveRequest request,
+            DocumentTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ToggleActiveAsync(id, request, ct), http, loc, shared))
+            .WithName("ToggleDocumentTypeActive")
+            .WithSummary("Activates or deactivates a document type while guarding OTHER and last individual option.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status422UnprocessableEntity);
+
+        catalogs.MapPut("/document-types/reorder", async (
+            CatalogReorderRequest request,
+            DocumentTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReorderAsync(request, ct), http, loc, shared))
+            .WithName("ReorderDocumentTypes")
+            .WithSummary("Reorders document types while keeping protected OTHER last.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        return adminGroup;
+    }
+}

@@ -1,0 +1,34 @@
+using Hamoola.Modules.Finance.Domain.Ledger;
+using Hamoola.Modules.Finance.Domain.Providers;
+using Hamoola.Modules.Finance.Domain.Transfers;
+using Hamoola.Modules.Finance.Domain.Wallets;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.Finance.Application.Abstractions;
+
+internal interface IFinanceDbContext
+{
+    DbSet<Wallet> Wallets { get; }
+    DbSet<LedgerAccount> LedgerAccounts { get; }
+    DbSet<LedgerCommit> LedgerCommits { get; }
+    DbSet<LedgerEntry> LedgerEntries { get; }
+    DbSet<FinancialProvider> FinancialProviders { get; }
+    DbSet<FinancialProviderConfiguration> FinancialProviderConfigurations { get; }
+    DbSet<PlatformFinancialAccount> PlatformFinancialAccounts { get; }
+    DbSet<UserFinancialAccount> UserFinancialAccounts { get; }
+    DbSet<WalletTopUpRequest> WalletTopUpRequests { get; }
+    DbSet<PayoutRequest> PayoutRequests { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
+
+internal interface ILedgerSequenceGenerator
+{
+    Task<long> NextSequenceAsync(CancellationToken ct = default);
+}
+
+internal interface IFinanceTransactionRunner
+{
+    Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct = default);
+    Task LockWalletsAsync(IReadOnlyCollection<Guid> walletIds, CancellationToken ct = default);
+}

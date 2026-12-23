@@ -43,6 +43,16 @@ export function PartnerShellLayout({ children }: { children: ReactNode }) {
       icon: 'layout-dashboard' as const,
     },
     {
+      to: '/marketplace/loads',
+      label: t('common:nav.items.marketplaceLoads'),
+      icon: 'search' as const,
+    },
+    {
+      to: '/marketplace/my-bids',
+      label: t('common:nav.items.myBids'),
+      icon: 'coins' as const,
+    },
+    {
       to: '/account/security',
       label: t('portal:screens.PartnerShell.navSecurity'),
       icon: 'shield-check' as const,

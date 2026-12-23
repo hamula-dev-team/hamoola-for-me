@@ -413,6 +413,9 @@ public sealed class IdentityUnitTests
         public Task<IReadOnlyList<NationalityDto>> GetNationalitiesAsync(bool includeInactive, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<NationalityDto>>([]);
 
+        public Task<IReadOnlyList<CountryCatalogDto>> GetCountriesAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<CountryCatalogDto>>([]);
+
         public Task<NationalityDto?> GetNationalityByCodeAsync(string code, CancellationToken cancellationToken)
             => Task.FromResult<NationalityDto?>(null);
     }

@@ -1,0 +1,261 @@
+{
+  "pageTitle": "Loads & Marketplace",
+  "syncLabel": "Synced",
+  "tabs": {
+    "loads": "Loads Registry",
+    "reversals": "Award Reversals",
+    "disputes": "Disputes & Review"
+  },
+  "kpi": {
+    "publishedLoads": "Published Loads",
+    "publishedLoadsSub": "{{bidding}} bidding • {{instant}} instant book",
+    "heldLoads": "Suspended / Held",
+    "heldLoadsSub": "{{operational}} ops • {{financial}} finance • {{compliance}} CR",
+    "pendingReversals": "Reversal Requests",
+    "pendingReversalsSub": "{{pendingDecision}} awaiting Sovereign decision",
+    "openDisputes": "Open Disputes",
+    "openDisputesSub": "{{validity}} award review • {{other}} execution & POD"
+  },
+  "filters": {
+    "ariaLabel": "Filter loads, reversals, and disputes",
+    "searchPlaceholder": "Search by load code, shipper, carrier, or city...",
+    "all": "All",
+    "published": "Published",
+    "suspended": "Suspended / Held",
+    "escrowOrTransit": "Escrow Funded",
+    "disputed": "Disputed",
+    "closedOrCancelled": "Closed / Cancelled",
+    "awaitingAdminDecision": "Awaiting Decision",
+    "escalatedOrDisputed": "Escalated / Disputed",
+    "resolved": "Resolved",
+    "openReview": "Under Review",
+    "recommended": "Ready for Settlement"
+  },
+  "columns": {
+    "loadNumber": "Load Code",
+    "route": "Route",
+    "cargoSpec": "Cargo & Weight",
+    "price": "Price",
+    "status": "Status",
+    "reversalPair": "Award & Parties",
+    "reversalReason": "Reason & Deadline",
+    "reversalStatus": "Status",
+    "disputeCode": "Dispute & Load",
+    "disputeCategory": "Category",
+    "disputeClaim": "Claim & Escrow",
+    "disputeStatus": "Stage",
+    "actions": "Action"
+  },
+  "sources": {
+    "ShipperLoad": "Shipper Load",
+    "Outbound": "Partner Outbound"
+  },
+  "units": {
+    "weightTon": "{{value}} t"
+  },
+  "pricingModes": {
+    "OpenBidding": "Open Bidding",
+    "FixedPriceInstantBook": "Instant Book"
+  },
+  "loadStatuses": {
+    "Draft": "Draft",
+    "Published": "Published",
+    "Suspended": "Suspended",
+    "EscrowFunded": "Escrow Funded",
+    "InTransit": "In Transit",
+    "Completed": "Completed",
+    "Cancelled": "Cancelled",
+    "Disputed": "Disputed"
+  },
+  "cycleStatuses": {
+    "Published": "Published",
+    "Suspended": "Suspended",
+    "Awarded": "Awarded",
+    "BiddingExpired": "Expired",
+    "BiddingClosed": "Closed",
+    "ClosedByMaterialEdit": "Closed (Material Edit)",
+    "ClosedByAdmin": "Closed by Admin"
+  },
+  "holdCategories": {
+    "Operational": "Operational Hold",
+    "Financial": "Financial Hold",
+    "Compliance_CR": "CR Compliance Hold"
+  },
+  "bidStatuses": {
+    "Pending": "Pending",
+    "Accepted": "Accepted",
+    "Withdrawn": "Withdrawn",
+    "Rejected": "Rejected",
+    "NotSelected": "Not Selected",
+    "ExpiredOrClosed": "Expired",
+    "DisqualifiedByAdmin": "Disqualified"
+  },
+  "scanStatuses": {
+    "Pending": "Scanning",
+    "Clean": "Clean",
+    "Quarantined": "Quarantined"
+  },
+  "reversalStatuses": {
+    "PendingCounterpartyResponse": "Awaiting Counterparty",
+    "MutuallyAgreedPendingAdmin": "Mutually Agreed",
+    "RejectedByCounterparty": "Rejected by Counterparty",
+    "EscalatedToAdminOnTimeout": "Timed-Out Escalation",
+    "DisputedToAdmin": "Disputed to Admin",
+    "ApprovedCancelledBySuperAdmin": "Approved • Cancelled",
+    "RejectedBySuperAdmin": "Rejected • Active"
+  },
+  "financialDecisions": {
+    "NoFinancialImpact": "No Financial Impact",
+    "FullRefundToOwner": "Full Refund to Shipper",
+    "PartialCompensationToProvider": "Partial Compensation to Carrier",
+    "PenaltyAppliedToRequester": "Penalty on Requester",
+    "CommissionProtectionApplied": "Commission Protection Applied"
+  },
+  "postOutcomes": {
+    "CancelledPermanently": "Cancel Load Permanently",
+    "EligibleForRepublish": "Eligible for Republish"
+  },
+  "disputeCategories": {
+    "AwardValidity": "Award Validity",
+    "ExecutionException": "Execution Exception",
+    "DeliveryProof": "Delivery Proof",
+    "FinancialClaim": "Financial Claim"
+  },
+  "disputeStatuses": {
+    "OpenPendingAdminReview": "Pending Review",
+    "UnderInvestigation": "Under Investigation",
+    "RecommendedForSuperAdmin": "Recommended to SuperAdmin",
+    "ResolvedWithSettlement": "Settled",
+    "RejectedClosed": "Rejected / Closed"
+  },
+  "disputeOutcomes": {
+    "NoFinancialImpact": "No Financial Impact",
+    "FullRefundToOwner": "Full Refund to Shipper",
+    "FullReleaseToProvider": "Full Release to Carrier",
+    "SplitSettlement": "Split Escrow Settlement"
+  },
+  "badges": {
+    "sovereignControl": "Sovereign Control • SuperAdmin",
+    "financialHoldOnly": "Financial Hold Access Only",
+    "customCatalogNotice": "Contains custom catalog values pending promotion",
+    "crValid": "Commercial Registration: Valid",
+    "crExpiredNotice": "CR expired — renewal verification belongs to Accounts Team before lift",
+    "withinFreeWindow": "Within free cancellation window",
+    "afterFreeWindow": "Outside free window (suggested rate {{rate}}%)"
+  },
+  "actions": {
+    "inspect": "Inspect",
+    "placeOperationalHold": "Place Operational Hold",
+    "placeFinancialHold": "Place Financial Hold",
+    "liftOperationalHold": "Lift Operational Hold",
+    "liftFinancialHold": "Lift Financial Hold",
+    "closeCycle": "Close Cycle by Admin",
+    "disqualifyBid": "Disqualify Bid",
+    "quarantineAttachment": "Quarantine File",
+    "saveTriage": "Save Admin Triage Notes",
+    "approveReversal": "Approve Reversal & Settlement",
+    "rejectReversal": "Reject & Keep Award",
+    "submitRecommendation": "Submit Recommendation",
+    "executeSettlement": "Execute Final Settlement",
+    "rejectDispute": "Reject & Close Dispute",
+    "cancel": "Cancel",
+    "confirmExecute": "Confirm & Execute",
+    "submitting": "Submitting...",
+    "confirmHoldTitle": "Confirm Load Hold",
+    "confirmHoldDesc": "Active publishing cycle will be suspended immediately until this hold is lifted.",
+    "confirmCloseCycleTitle": "Confirm Administrative Cycle Closure",
+    "confirmCloseCycleDesc": "This publishing cycle will terminate immediately and notify marketplace participants.",
+    "confirmDisqualifyBidTitle": "Confirm Bid Disqualification",
+    "confirmDisqualifyBidDesc": "This bid will be permanently disqualified and logged in AdminAuditLog.",
+    "confirmReversalTitle": "Confirm Sovereign Reversal Decision",
+    "confirmReversalDesc": "The award reversal will execute through EscrowDispositionOperations.",
+    "confirmSettlementTitle": "Confirm Final Dispute Settlement",
+    "confirmSettlementDesc": "EscrowDisposition will be committed to the double-entry ledger."
+  },
+  "drawer": {
+    "closeAria": "Close inspect drawer",
+    "subtabs": {
+      "summaryHolds": "Summary & Holds",
+      "cyclesBids": "Cycles & Bids",
+      "attachmentsAudit": "Files & Audit"
+    },
+    "ownerLabel": "Owner",
+    "routeAndCargo": "Route & Cargo",
+    "activeHoldsTitle": "Active Holds & Restrictions",
+    "noActiveHolds": "No active holds on this load.",
+    "holdReasonLabel": "Hold / Lift Reason (>= 5 chars)",
+    "holdReasonPlaceholder": "Enter clear operational or financial reason...",
+    "cyclesTitle": "Publishing Cycles",
+    "antiSnipingCount": "Anti-sniping extensions: {{count}}",
+    "closeCycleReasonLabel": "Cycle Close Reason (>= 5 chars)",
+    "bidsTitle": "Submitted Bids",
+    "bidRevisionsCount": "{{count}} revisions",
+    "bidRevisionsHiddenForFinance": "Bid revision history is hidden for FinanceAdmin.",
+    "noBids": "No bids submitted yet.",
+    "disqualifyReasonLabel": "Disqualification Reason (>= 10 chars)",
+    "attachmentsTitle": "Cargo Photos & Documents",
+    "noAttachments": "No attachments uploaded for this load.",
+    "quarantineReasonLabel": "Quarantine Reason (>= 5 chars)",
+    "statusHistoryTitle": "Load Status History",
+    "noStatusHistory": "No transitions recorded yet.",
+    "reversalTitle": "Inspect Reversal Request",
+    "escrowProtected": "Protected Escrow",
+    "requesterSide": "Requester",
+    "counterpartySide": "Counterparty",
+    "triageSectionTitle": "Admin Triage Notes",
+    "triageNotesLabel": "Triage Notes (>= 5 chars)",
+    "sovereignReversalTitle": "Sovereign Reversal Decision",
+    "financialDecisionLabel": "Financial Decision",
+    "compensationLabel": "Provider Compensation ({{currency}})",
+    "cancellationFeeLabel": "Cancellation / Commission Fee ({{currency}})",
+    "postOutcomeLabel": "Post-Reversal Load Outcome",
+    "decisionNotesLabel": "Final Decision Notes (>= 10 chars)",
+    "disputeTitle": "Dispute Case {{code}}",
+    "adminRecommendationTitle": "Admin Investigation & Recommendation",
+    "investigationNotesLabel": "Investigation Notes (>= 5 chars)",
+    "recommendedOutcomeLabel": "Recommended Outcome",
+    "ownerAmountLabel": "Recommended Owner Refund ({{currency}})",
+    "providerAmountLabel": "Recommended Provider Payout ({{currency}})",
+    "sovereignSettlementTitle": "Sovereign Escrow Settlement",
+    "finalOutcomeLabel": "Final Settlement Outcome",
+    "resolutionNotesLabel": "Settlement Notes (>= 10 chars)",
+    "selfExecutionBlocked": "You cannot decide a reversal or dispute involving your own account."
+  },
+  "empty": {
+    "noBackendTitle": "Unable to load data",
+    "noBackendDescription": "Check your connection and retry.",
+    "noLoadsTitle": "No loads recorded yet",
+    "noLoadsDescription": "Published and draft loads will appear here automatically.",
+    "noReversalsTitle": "No reversal requests",
+    "noReversalsDescription": "Post-award cancellation and escalation requests appear here.",
+    "noDisputesTitle": "No open disputes",
+    "noDisputesDescription": "Funded loads and awards currently have zero open disputes.",
+    "noFilterMatchesTitle": "No matching records",
+    "noFilterMatchesDescription": "Try adjusting your search query or filter chips."
+  },
+  "validation": {
+    "reasonRequired": "Please provide a reason or note.",
+    "reasonMin5": "Reason must be at least 5 characters.",
+    "sovereignReasonMin10": "Sovereign action requires at least 10 characters.",
+    "postOutcomeRequired": "Please select post-reversal load outcome.",
+    "amountNonNegative": "Amount must be zero or positive.",
+    "monetaryAmountRequired": "Enter a positive compensation or fee amount.",
+    "splitPositiveRequired": "Enter at least one positive allocation amount.",
+    "exceedsEscrowTotal": "Total allocation exceeds protected escrow amount."
+  },
+  "toasts": {
+    "operationalHoldPlaced": "Operational hold placed and cycle suspended.",
+    "financialHoldPlaced": "Financial hold placed and cycle suspended.",
+    "holdLifted": "Hold lifted cleanly.",
+    "cycleClosed": "Publishing cycle closed by Admin.",
+    "bidDisqualified": "Bid disqualified and logged.",
+    "attachmentQuarantined": "Attachment quarantined from marketplace.",
+    "triageSaved": "Admin triage notes saved.",
+    "reversalApproved": "Reversal approved and EscrowDisposition queued.",
+    "reversalRejected": "Reversal rejected; award remains active.",
+    "recommendationSubmitted": "Recommendation submitted to SuperAdmin.",
+    "disputeSettled": "Dispute settled via EscrowDisposition.",
+    "disputeRejected": "Dispute rejected and closed.",
+    "conflictReloaded": "Record changed elsewhere — data reloaded."
+  }
+}

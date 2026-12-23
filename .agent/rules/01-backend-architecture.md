@@ -1,37 +1,32 @@
 ---
 trigger: glob
-globs: "Hamoola-Backend/**/*.cs, Hamoola-Backend/**/*.csproj"
+globs: "**/Hamoola-Backend/**/*.cs, **/Hamoola-Backend/**/*.csproj, **/Hamoola-Backend/**/*.resx"
 ---
 
-# SYSTEM RULES: Hamoola-Backend Architecture Standard
+# SYSTEM RULES: Hamoola-Backend Architecture & Security Standard
 
-Enforce an **In-Process Modular Monolith** built on **Clean Architecture**, **DDD**, **Schema-per-Module isolation**, and **Proportional Simplicity** (see [BACKEND_DESIGN_GUIDELINES.md](../../BACKEND_DESIGN_GUIDELINES.md)), aligned with the workspace-wide **Hybrid PostgreSQL 18 + EF Core 10 Governance** (`10-hybrid-postgresql-efcore-governance.md`) and Git branch gate (`00-main-branch-gate.md`).
+Enforce an **In-Process Modular Monolith** governed by [`BACKEND_DESIGN_GUIDELINES.md`](../../BACKEND_DESIGN_GUIDELINES.md) and [`10-hybrid-postgresql-efcore-governance.md`](./10-hybrid-postgresql-efcore-governance.md) built on **Clean Architecture**, **SOLID**, **Schema-per-Module isolation**, and **Proportional Simplicity**:
 
-1. **Unified Project Topology:**
-   - `Hamoola.API`: Composition Root only (`AddBuildingBlocks`, `AddHamoolaJwtAuthentication`, `Add<Module>Module`, `Map<Module>ModuleEndpoints`, `AddProblemDetails`, `AddExceptionHandler<GlobalExceptionHandler>`, `UseExceptionHandler`, `UseRequestLocalization("en", "ar")`, `AddSwaggerGen` with XML Docs & `Accept-Language` filter). Never import `Modules.*.Infrastructure` or `DbContext` in `Program.cs`.
-   - `launchSettings.json`: Keep `"launchBrowser": true` and `"launchUrl": "swagger"` in `Development` profiles.
-   - `Hamoola.BuildingBlocks`: Domain-agnostic primitives only (`ApiResponse<T>`, `DomainError`/`ErrorKind`, `Result`/`Result<T>`, `EndpointResultMapper`, `SharedResource`, `ICurrentActorContext`, `HamoolaActorRoles`, narrow cross-module `Contracts/`, `Options/`, `TimeProvider`). Zero EF Core, Npgsql, Dapper, or `Hamoola.Modules.*` dependencies.
-   - Isolated Modules (`Identity`, `Staff`, `Profiles`, `Verification`, `Administration`, plus `TransportRequests`, `Marketplace`, `Execution`, `Finance`): Autonomous Bounded Contexts.
-
+1. **Topology & Composition Root:**
+   - `Hamoola.API`: Host setup only (`UseRequestLocalization`, `UseExceptionHandler`, `UseSwagger`/`UseSwaggerUI` in Development, `Add<Module>Module`, `Map<Module>ModuleEndpoints`). Never reference `Modules.*.Infrastructure` or `DbContext` in `Program.cs`. Enable XML docs & `launchBrowser: true` (`launchUrl: "swagger"`).
+   - `Hamoola.BuildingBlocks`: Domain-agnostic technical primitives only (`ApiResponse<T>`, `Result`/`DomainError`, `EndpointResultMapper`, `SharedResource.*.resx`, `ICurrentActorContext`). Zero entities, business rules, or EF Core/Npgsql dependencies.
+   - `Hamoola.Modules.<ModuleName>`: Autonomous Bounded Contexts (`Administration` [shared strictly by slice: Catalogs/Policies vs Accounts/Employees/Permissions], `Identity`, `UserManagement`, `TransportRequests`, `Marketplace`, `Execution`, `Finance`, `Notifications`).
 2. **Inward Layer Dependencies (`APIs` -> `Application` <- `Infrastructure`, both -> `Domain`):**
-   - `Domain/<SubArea>/`: Pure C# entities (`private set`, `Create(...)`, `Guid.CreateVersion7()`), value objects, enums, guards. Zero dependencies on EF Core, Npgsql, Dapper, ASP.NET Core, `HttpContext`, or outer layers.
-   - `Application/`: `Abstractions/`, `Contracts/` (`I*Reader`, `I*Gate`, `I*Coordinator`), and `Features/<Area>/<Slice>/` (`CQRS-Lite` Handlers/Services). Zero references to `Infrastructure`, `APIs`, `HttpContext`, or `IFormFile`, and zero hardcoded user-facing strings.
-   - `Infrastructure/Persistence/`: `<Module>DbContext`, `Configurations/`, `ReadModels/`, `Migrations/`, and `internal sealed` repositories/ACL clients.
-   - `APIs/`: Thin Minimal API `*Endpoints` using `EndpointResultMapper`, `*Request` records, and `ICurrentActorContext`. Never inject `DbContext` or return `Domain` entities directly.
-
-3. **Module, Data & Hybrid EF Core 10 + PostgreSQL 18 Governance:**
-   - **Baseline Balance (85–90% EF Core 10):** Keep domain rules, workflows, state machines, cross-module contracts, `DbContext`-per-module, `Schema`-per-module isolation, `UseSnakeCaseNamingConvention()`, `Guid.CreateVersion7()` / `uuidv7()`, `.AsNoTracking()`, selective DTO projections, and `IEntityTypeConfiguration<T>` aligned.
-   - **Timestamps & Schema Ownership:** Enforce `timestamptz` (`*_utc` on new tables and migrations only; preserve stable `created_at`/`updated_at` on the 37 pre-alignment tables unless explicitly migrated). Zero cross-schema FKs (except explicitly approved intra-team FKs inside `administration.*` catalogs).
-   - **Hot Read Paths & Stored-Object Ceiling:** Inter-module calls occur in-process via narrow `Contracts` (`I*Reader`, `I*Gate`, `I*Coordinator`) or approved read-only `Views` / `Materialized Views` (`.HasNoKey().ToView(...)`) with zero circular dependencies. Restrict `Dapper`/SQL to latency-critical reads and short explicit `SELECT ... FOR UPDATE` hot spots; never dump general business workflows, external API calls, or notifications into PL/pgSQL.
-   - **Events & Outbox:** Dispatch domain/integration events only after commit or via Transactional Outbox—never from triggers or pre-commit paths.
-
-4. **SOLID, Documentation & Testing Hygiene:**
-   - **Proportional SOLID (No Over-Fragmentation):** Apply SRP, OCP, LSP, ISP, and DIP according to each role's actual responsibility rather than forcing a uniform line cap across every file type:
-     - _Application Handlers / Use Cases & Domain Services:_ Keep cohesive and focused (`<= 150–200` lines as a soft guide, not a rigid split trigger if extracting helpers only adds pass-through boilerplate).
-     - _DTOs, Requests, Contracts, EF Core `Configurations/`, & Read/Write Repositories:_ May exceed 200 lines when naturally housing schemas, mappings, queries, or atomic data operations; split them only by distinct bounded capability or when a single method becomes hard to read/test (e.g., mixed auth + SQL + mapping in one block).
-   - **Explicit Contracts & Anti-Bloat:** No generic `IRepository<T>` wrappers, no God classes mixing orchestration with transport/UI state, and no fat interfaces forcing no-op or `NotSupportedException` fakes.
-   - **Concurrency, Async & Hygiene:** No `.Result`/`.Wait()`, mandatory `CancellationToken` on I/O, `.AsNoTracking()` on read queries, `DomainError` + `Result` for expected failures (`400/401/403/404/409/422/429/503`), `rowVersion` (`uint` <-> PostgreSQL `xmin` via `UseXminAsConcurrencyToken()`) on mutable APIs (`409 Conflict` on mismatch), `IOptions<T>` with `.ValidateDataAnnotations().ValidateOnStart()`, and zero PII/secrets/OTPs in logs.
-   - **Documentation & Tests:** Mandatory XML Docs (`/// <summary>`) on all `Endpoints`, `*Request`, `*Dto`, public contracts in `BuildingBlocks`/`Contracts/`, and non-obvious domain rules (`<GenerateDocumentationFile>true</GenerateDocumentationFile>`); inline `//` comments explain _Why_ only. Tests live under `Hamoola-Backend/tests/` (`Hamoola.UnitTests`, `Hamoola.IntegrationTests`, `Hamoola.ArchitectureTests` including `.resx` parity checks) named `<MethodOrFeature>_<Scenario>_<ExpectedOutcome>`.
-
-5. **Mandatory Endpoint Summary on Delivery:**
-   - After every backend endpoint/feature implementation or update, ALWAYS provide a concise **Endpoint Summary** listing for each endpoint: `Method + Route` (`kebab-case`), `Auth / Roles / Permissions`, `Request / Query / rowVersion`, `Response DTO & Status/Error Codes`, and `DB / Concurrency / Audit` notes.
+   - `Domain`: Pure C# entities, aggregates, value objects, enums, factories, invariants. Zero dependencies on EF Core, Npgsql, ASP.NET Core, `HttpContext`, or outer layers.
+   - `Application`: Feature-sliced use cases (`Application/Features/<Area>/<Slice>/`), typed `Request`/`Dto` contracts, and abstractions (`I*DbContext`, `I*Reader`, `I*Coordinator`). Zero references to `Infrastructure`, `APIs`, `HttpContext`, or `IFormFile`, and **zero hardcoded user-facing error strings**.
+   - `Infrastructure`: `<ModuleName>DbContext`, EF `IEntityTypeConfiguration<T>`, `Persistence/Migrations/`, and `internal sealed` implementations of `Application` interfaces (Dapper/SQL readers, Outbox).
+   - `APIs`: Thin endpoints mapping HTTP requests via `EndpointResultMapper` + `IStringLocalizer` and `Resources/`. Never inject `DbContext` or return `Domain` entities directly.
+3. **Proportional Divide & Conquer & DRY:**
+   - Keep feature services/handlers focused (`<= 150–200` lines per class); split when spanning multiple entities/responsibilities without pointless single-line boilerplate files for simple CRUD.
+   - Extract shared mechanics (`rowVersion`/`xmin` checks, `CatalogVersions` bumping, `AdminAuditLog`, unique-constraint translation) into cohesive helpers.
+   - Require `/// <summary>` XML docs on endpoints, DTOs/Requests, `BuildingBlocks` contracts, inter-module `Contracts`, and non-trivial `Domain` rules; comment *why*, not *what*.
+4. **Module Isolation, Queries & Scalability:**
+   - Dedicated `DbContext`, PostgreSQL `Schema`, and `Migrations/` per module (`ADR-DB-001` allows `Cross-Schema FK` `ON DELETE RESTRICT` only toward approved static `administration.*` catalogs; dynamic settings snapshot via `SettingsVersionSnapshot`).
+   - Inter-module calls occur in-process strictly via narrow `Application/Contracts` (`I*Reader`, `I*Gate`, `I*Coordinator`) with zero circular dependencies, or asynchronously via module-owned **Transactional Outbox** (`<Subject>V1`) with idempotent consumers.
+   - Enforce `.AsNoTracking()` + `.Select(...)` DTO projection, no `N+1` loops, no `.Result`/`.Wait()`, mandatory `CancellationToken ct` on I/O, server-side pagination (`page`, `pageSize <= 100`, `ApiResponse.meta`), PostgreSQL-side filtering (`ILike`, `pg_trgm`, `PostGIS`), and exclusion of heavy `boundary_geom` from list/sync DTOs.
+5. **Security, Uploads, Secrets & Test Isolation:**
+   - Enforce `GlobalExceptionHandler` (`IExceptionHandler`) returning unified `500 ApiResponse` (`Common.UnexpectedError` + `traceId`).
+   - Never log secrets, JWTs, OTPs, connection strings, or raw PII. Validate `IOptions<T>` on startup, enforce explicit CORS allowlists, apply rate-limiting on auth/OTP/public endpoints, and validate uploaded files (`KYC`, `ePOD`, `GeoJSON`, media) for size limits, allowed MIME/magic-bytes, and sanitized filenames outside `Application`.
+   - Tests live under `Hamoola-Backend/tests/` (`Hamoola.UnitTests`, `Hamoola.IntegrationTests`, `Hamoola.ArchitectureTests`) named `<MethodOrFeature>_<Scenario>_<ExpectedOutcome>`. Integration tests must run inside isolated/test databases or rolled-back transactions—never leaving synthetic test rows in the developer's active dev DB.
+6. **Workflow, Alignment & Handoff:**
+   - Inspect existing `Domain` / `Application` / `APIs` / `Resources` first, verify undocumented cross-team contracts (`00-workspace-boundaries.md` §3), implement slice-by-slice with `.resx`/`.ar.resx` keys, verify via `dotnet build` (`0` errors / `0` new warnings) + `Hamoola.UnitTests` + `Hamoola.ArchitectureTests` (+ live DB/API checks when touching persistence/endpoints), and include a complete **Endpoint Summary** + file manifest on handoff.

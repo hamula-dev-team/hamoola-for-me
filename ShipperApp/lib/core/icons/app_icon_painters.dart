@@ -43,8 +43,6 @@ class AppVectorIconPainter extends CustomPainter {
         _paintBell(canvas, size);
       case AppIconName.shieldAlert:
         _paintShieldAlert(canvas, size);
-      case AppIconName.wifiOff:
-        _paintWifiOff(canvas, size);
       case AppIconName.packagePlus:
         _paintPackagePlus(canvas, size);
       case AppIconName.emptyBox:
@@ -67,14 +65,54 @@ class AppVectorIconPainter extends CustomPainter {
         _paintFlagOman(canvas, size);
       case AppIconName.arrowBack:
         _paintArrowBack(canvas, size);
+      case AppIconName.arrowForward:
+        _paintArrowForward(canvas, size);
       case AppIconName.chevronEnd:
         _paintChevronEnd(canvas, size);
+      case AppIconName.search:
+        _paintSearch(canvas, size);
+      case AppIconName.sliders:
+        _paintSliders(canvas, size);
+      case AppIconName.folderDraft:
+        _paintFolderDraft(canvas, size);
+      case AppIconName.plus:
+        _paintPlus(canvas, size);
+      case AppIconName.minus:
+        _paintMinus(canvas, size);
+      case AppIconName.edit:
+        _paintEdit(canvas, size);
+      case AppIconName.trash:
+        _paintTrash(canvas, size);
+      case AppIconName.mapPin:
+        _paintMapPin(canvas, size);
+      case AppIconName.clock:
+        _paintClock(canvas, size);
+      case AppIconName.calendar:
+        _paintCalendar(canvas, size);
+      case AppIconName.camera:
+        _paintCamera(canvas, size);
+      case AppIconName.paperclip:
+        _paintPaperclip(canvas, size);
+      case AppIconName.crosshair:
+        _paintCrosshair(canvas, size);
+      case AppIconName.checkCircle:
+        _paintCheckCircle(canvas, size);
+      case AppIconName.wifiOff:
+        _paintWifiOff(canvas, size);
+      case AppIconName.refresh:
+        _paintRefresh(canvas, size);
+      case AppIconName.send:
+        _paintSend(canvas, size);
+      case AppIconName.warningTriangle:
+        _paintWarningTriangle(canvas, size);
+      case AppIconName.cloudOff:
+        _paintCloudOff(canvas, size);
+      case AppIconName.cloudSystem:
+        _paintCloudSystem(canvas, size);
       case AppIconName.chevronUp:
         _paintChevronUp(canvas, size);
       case AppIconName.copy:
         _paintCopy(canvas, size);
-      case AppIconName.mapPin:
-        _paintMapPin(canvas, size);
       case AppIconName.archive:
         _paintArchive(canvas, size);
       case AppIconName.keyRound:
@@ -95,10 +133,6 @@ class AppVectorIconPainter extends CustomPainter {
         _paintPalette(canvas, size);
       case AppIconName.logOut:
         _paintLogOut(canvas, size);
-      case AppIconName.calendar:
-        _paintCalendar(canvas, size);
-      case AppIconName.camera:
-        _paintCamera(canvas, size);
     }
   }
 
@@ -1012,46 +1046,7 @@ class AppVectorIconPainter extends CustomPainter {
     );
   }
 
-  void _paintWifiOff(Canvas canvas, Size size) {
-    final sx = size.width / 24.0;
-    final sy = size.height / 24.0;
-    canvas.save();
-    canvas.scale(sx, sy);
-
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.9
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    // Outer & middle disconnected signal arcs + slash
-    canvas.drawArc(
-      const Rect.fromLTWH(2.5, 5.0, 19.0, 14.0),
-      -2.45,
-      1.75,
-      false,
-      stroke,
-    );
-    canvas.drawArc(
-      const Rect.fromLTWH(6.0, 9.2, 12.0, 9.5),
-      -2.4,
-      1.65,
-      false,
-      stroke,
-    );
-    canvas.drawCircle(
-      const Offset(12.0, 18.4),
-      1.25,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawLine(const Offset(3.2, 3.2), const Offset(20.8, 20.8), stroke);
-    canvas.restore();
-  }
-
-  Paint _strokePaint([double width = 1.75]) => Paint()
+  Paint _strokePaint([double width = 1.9]) => Paint()
     ..color = color
     ..style = PaintingStyle.stroke
     ..strokeWidth = width
@@ -1061,27 +1056,389 @@ class AppVectorIconPainter extends CustomPainter {
   void _paintArrowBack(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24.0, size.height / 24.0);
-    final p = _strokePaint();
-    canvas.drawLine(const Offset(19, 12), const Offset(5, 12), p);
-    final path = Path()
-      ..moveTo(12, 5)
-      ..lineTo(5, 12)
-      ..lineTo(12, 19);
-    canvas.drawPath(path, p);
+    final p = _strokePaint(2.0);
+    canvas.drawLine(const Offset(19.0, 12.0), const Offset(5.0, 12.0), p);
+    final head = Path()
+      ..moveTo(11.0, 6.0)
+      ..lineTo(5.0, 12.0)
+      ..lineTo(11.0, 18.0);
+    canvas.drawPath(head, p);
+    canvas.restore();
+  }
+
+  void _paintArrowForward(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(2.0);
+    canvas.drawLine(const Offset(5.0, 12.0), const Offset(19.0, 12.0), p);
+    final head = Path()
+      ..moveTo(13.0, 6.0)
+      ..lineTo(19.0, 12.0)
+      ..lineTo(13.0, 18.0);
+    canvas.drawPath(head, p);
     canvas.restore();
   }
 
   void _paintChevronEnd(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24.0, size.height / 24.0);
-    final p = _strokePaint();
     final path = Path()
-      ..moveTo(9, 6)
-      ..lineTo(15, 12)
-      ..lineTo(9, 18);
-    canvas.drawPath(path, p);
+      ..moveTo(9.0, 6.0)
+      ..lineTo(15.0, 12.0)
+      ..lineTo(9.0, 18.0);
+    canvas.drawPath(path, _strokePaint(2.1));
     canvas.restore();
   }
+
+  void _paintSearch(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.9);
+    canvas.drawCircle(const Offset(10.8, 10.8), 6.4, p);
+    canvas.drawLine(const Offset(15.5, 15.5), const Offset(20.2, 20.2), p);
+    canvas.restore();
+  }
+
+  void _paintSliders(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    canvas.drawLine(const Offset(4.0, 7.0), const Offset(20.0, 7.0), p);
+    canvas.drawLine(const Offset(4.0, 12.0), const Offset(20.0, 12.0), p);
+    canvas.drawLine(const Offset(4.0, 17.0), const Offset(20.0, 17.0), p);
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(const Offset(9.0, 7.0), 2.1, fill);
+    canvas.drawCircle(const Offset(15.0, 12.0), 2.1, fill);
+    canvas.drawCircle(const Offset(10.5, 17.0), 2.1, fill);
+    canvas.restore();
+  }
+
+  void _paintFolderDraft(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final folder = Path()
+      ..moveTo(3.2, 6.4)
+      ..quadraticBezierTo(3.2, 4.8, 4.8, 4.8)
+      ..lineTo(9.4, 4.8)
+      ..lineTo(11.4, 7.2)
+      ..lineTo(19.2, 7.2)
+      ..quadraticBezierTo(20.8, 7.2, 20.8, 8.8)
+      ..lineTo(20.8, 17.6)
+      ..quadraticBezierTo(20.8, 19.2, 19.2, 19.2)
+      ..lineTo(4.8, 19.2)
+      ..quadraticBezierTo(3.2, 19.2, 3.2, 17.6)
+      ..close();
+    canvas.drawPath(folder, p);
+    canvas.drawLine(const Offset(8.0, 12.0), const Offset(16.0, 12.0), p);
+    canvas.drawLine(const Offset(8.0, 15.2), const Offset(13.5, 15.2), p);
+    canvas.restore();
+  }
+
+  void _paintPlus(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(2.2);
+    canvas.drawLine(const Offset(12.0, 5.0), const Offset(12.0, 19.0), p);
+    canvas.drawLine(const Offset(5.0, 12.0), const Offset(19.0, 12.0), p);
+    canvas.restore();
+  }
+
+  void _paintMinus(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    canvas.drawLine(
+      const Offset(5.0, 12.0),
+      const Offset(19.0, 12.0),
+      _strokePaint(2.2),
+    );
+    canvas.restore();
+  }
+
+  void _paintEdit(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final pen = Path()
+      ..moveTo(14.8, 4.6)
+      ..lineTo(19.4, 9.2)
+      ..lineTo(8.8, 19.8)
+      ..lineTo(4.2, 19.8)
+      ..lineTo(4.2, 15.2)
+      ..close();
+    canvas.drawPath(pen, p);
+    canvas.drawLine(const Offset(12.6, 6.8), const Offset(17.2, 11.4), p);
+    canvas.restore();
+  }
+
+  void _paintTrash(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    canvas.drawLine(const Offset(4.5, 6.8), const Offset(19.5, 6.8), p);
+    final handle = Path()
+      ..moveTo(9.2, 6.8)
+      ..lineTo(9.2, 4.5)
+      ..lineTo(14.8, 4.5)
+      ..lineTo(14.8, 6.8);
+    canvas.drawPath(handle, p);
+    final bin = Path()
+      ..moveTo(6.4, 6.8)
+      ..lineTo(7.4, 19.2)
+      ..quadraticBezierTo(7.5, 20.2, 8.6, 20.2)
+      ..lineTo(15.4, 20.2)
+      ..quadraticBezierTo(16.5, 20.2, 16.6, 19.2)
+      ..lineTo(17.6, 6.8);
+    canvas.drawPath(bin, p);
+    canvas.drawLine(const Offset(10.2, 10.4), const Offset(10.4, 16.6), p);
+    canvas.drawLine(const Offset(13.8, 10.4), const Offset(13.6, 16.6), p);
+    canvas.restore();
+  }
+
+  void _paintMapPin(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final pin = Path()
+      ..moveTo(12.0, 21.0)
+      ..cubicTo(7.2, 16.2, 5.2, 12.8, 5.2, 9.6)
+      ..cubicTo(5.2, 5.8, 8.2, 3.0, 12.0, 3.0)
+      ..cubicTo(15.8, 3.0, 18.8, 5.8, 18.8, 9.6)
+      ..cubicTo(18.8, 12.8, 16.8, 16.2, 12.0, 21.0)
+      ..close();
+    canvas.drawPath(pin, p);
+    canvas.drawCircle(const Offset(12.0, 9.5), 2.5, p);
+    canvas.restore();
+  }
+
+  void _paintClock(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    canvas.drawCircle(const Offset(12.0, 12.0), 8.6, p);
+    canvas.drawLine(const Offset(12.0, 7.2), const Offset(12.0, 12.2), p);
+    canvas.drawLine(const Offset(12.0, 12.2), const Offset(15.6, 14.2), p);
+    canvas.restore();
+  }
+
+  void _paintCalendar(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(3.6, 5.4, 16.8, 15.0),
+        const Radius.circular(2.4),
+      ),
+      p,
+    );
+    canvas.drawLine(const Offset(3.6, 9.8), const Offset(20.4, 9.8), p);
+    canvas.drawLine(const Offset(8.2, 3.4), const Offset(8.2, 6.6), p);
+    canvas.drawLine(const Offset(15.8, 3.4), const Offset(15.8, 6.6), p);
+    canvas.restore();
+  }
+
+  void _paintCamera(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final body = Path()
+      ..moveTo(4.0, 8.2)
+      ..quadraticBezierTo(4.0, 6.8, 5.4, 6.8)
+      ..lineTo(7.8, 6.8)
+      ..lineTo(9.4, 4.6)
+      ..lineTo(14.6, 4.6)
+      ..lineTo(16.2, 6.8)
+      ..lineTo(18.6, 6.8)
+      ..quadraticBezierTo(20.0, 6.8, 20.0, 8.2)
+      ..lineTo(20.0, 17.8)
+      ..quadraticBezierTo(20.0, 19.2, 18.6, 19.2)
+      ..lineTo(5.4, 19.2)
+      ..quadraticBezierTo(4.0, 19.2, 4.0, 17.8)
+      ..close();
+    canvas.drawPath(body, p);
+    canvas.drawCircle(const Offset(12.0, 12.8), 3.4, p);
+    canvas.restore();
+  }
+
+  void _paintPaperclip(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final clip = Path()
+      ..moveTo(15.6, 7.6)
+      ..lineTo(8.8, 14.4)
+      ..cubicTo(7.4, 15.8, 7.4, 18.0, 8.8, 19.4)
+      ..cubicTo(10.2, 20.8, 12.4, 20.8, 13.8, 19.4)
+      ..lineTo(19.6, 13.6)
+      ..cubicTo(21.6, 11.6, 21.6, 8.2, 19.6, 6.2)
+      ..cubicTo(17.6, 4.2, 14.2, 4.2, 12.2, 6.2)
+      ..lineTo(6.2, 12.2)
+      ..cubicTo(4.8, 13.6, 4.8, 15.8, 6.2, 17.2);
+    canvas.drawPath(clip, p);
+    canvas.restore();
+  }
+
+  void _paintCrosshair(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    canvas.drawCircle(const Offset(12.0, 12.0), 6.2, p);
+    canvas.drawLine(const Offset(12.0, 2.8), const Offset(12.0, 6.2), p);
+    canvas.drawLine(const Offset(12.0, 17.8), const Offset(12.0, 21.2), p);
+    canvas.drawLine(const Offset(2.8, 12.0), const Offset(6.2, 12.0), p);
+    canvas.drawLine(const Offset(17.8, 12.0), const Offset(21.2, 12.0), p);
+    canvas.drawCircle(
+      const Offset(12.0, 12.0),
+      2.0,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+    canvas.restore();
+  }
+
+  void _paintCheckCircle(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.9);
+    canvas.drawCircle(const Offset(12.0, 12.0), 8.8, p);
+    final check = Path()
+      ..moveTo(8.4, 12.2)
+      ..lineTo(10.8, 14.6)
+      ..lineTo(15.8, 9.4);
+    canvas.drawPath(check, p);
+    canvas.restore();
+  }
+
+  void _paintWifiOff(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    canvas.drawArc(
+      const Rect.fromLTWH(2.6, 5.2, 18.8, 15.0),
+      -2.45,
+      1.76,
+      false,
+      p,
+    );
+    canvas.drawArc(
+      const Rect.fromLTWH(6.2, 9.2, 11.6, 10.4),
+      -2.35,
+      1.56,
+      false,
+      p,
+    );
+    canvas.drawCircle(
+      const Offset(12.0, 18.2),
+      1.5,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawLine(const Offset(3.4, 3.6), const Offset(20.6, 20.6), p);
+    canvas.restore();
+  }
+
+  void _paintRefresh(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.9);
+    canvas.drawArc(
+      const Rect.fromLTWH(4.0, 4.0, 16.0, 16.0),
+      -0.4,
+      4.9,
+      false,
+      p,
+    );
+    final arrow = Path()
+      ..moveTo(15.6, 4.2)
+      ..lineTo(20.2, 4.6)
+      ..lineTo(19.4, 9.2);
+    canvas.drawPath(arrow, p);
+    canvas.restore();
+  }
+
+  void _paintSend(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final plane = Path()
+      ..moveTo(21.0, 3.5)
+      ..lineTo(10.2, 14.3)
+      ..moveTo(21.0, 3.5)
+      ..lineTo(14.4, 21.0)
+      ..lineTo(10.2, 14.3)
+      ..lineTo(3.2, 10.1)
+      ..close();
+    canvas.drawPath(plane, p);
+    canvas.restore();
+  }
+
+  void _paintWarningTriangle(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final tri = Path()
+      ..moveTo(12.0, 3.8)
+      ..lineTo(21.0, 19.6)
+      ..quadraticBezierTo(21.3, 20.4, 20.3, 20.4)
+      ..lineTo(3.7, 20.4)
+      ..quadraticBezierTo(2.7, 20.4, 3.0, 19.6)
+      ..close();
+    canvas.drawPath(tri, p);
+    canvas.drawLine(const Offset(12.0, 9.6), const Offset(12.0, 14.2), p);
+    canvas.drawCircle(
+      const Offset(12.0, 17.1),
+      1.05,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+    canvas.restore();
+  }
+
+  void _paintCloudSystem(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final cloud = Path()
+      ..moveTo(7.0, 18.2)
+      ..lineTo(17.4, 18.2)
+      ..cubicTo(19.9, 18.2, 21.6, 16.4, 21.6, 14.1)
+      ..cubicTo(21.6, 11.9, 20.0, 10.2, 17.8, 10.0)
+      ..cubicTo(17.1, 6.8, 14.3, 4.8, 11.2, 5.2)
+      ..cubicTo(8.3, 5.6, 6.2, 7.8, 6.0, 10.6)
+      ..cubicTo(3.9, 11.0, 2.4, 12.7, 2.4, 14.7)
+      ..cubicTo(2.4, 16.7, 4.3, 18.2, 7.0, 18.2)
+      ..close();
+    canvas.drawPath(cloud, p);
+    canvas.restore();
+  }
+
+  void _paintCloudOff(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
+    final p = _strokePaint(1.85);
+    final leftArc = Path()
+      ..moveTo(8.4, 18.2)
+      ..lineTo(6.8, 18.2)
+      ..cubicTo(4.3, 18.2, 2.4, 16.7, 2.4, 14.6)
+      ..cubicTo(2.4, 12.6, 3.9, 10.9, 6.0, 10.5)
+      ..cubicTo(6.1, 9.5, 6.5, 8.6, 7.1, 7.9);
+    canvas.drawPath(leftArc, p);
+    final rightArc = Path()
+      ..moveTo(10.8, 5.4)
+      ..cubicTo(14.1, 4.9, 17.1, 6.8, 17.8, 10.0)
+      ..cubicTo(20.0, 10.2, 21.6, 11.9, 21.6, 14.1)
+      ..cubicTo(21.6, 15.6, 20.8, 16.9, 19.5, 17.6);
+    canvas.drawPath(rightArc, p);
+    canvas.drawLine(const Offset(3.4, 3.6), const Offset(20.6, 20.4), p);
+    canvas.restore();
+  }
+
 
   void _paintChevronUp(Canvas canvas, Size size) {
     canvas.save();
@@ -1094,6 +1451,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.drawPath(path, p);
     canvas.restore();
   }
+
 
   void _paintCopy(Canvas canvas, Size size) {
     canvas.save();
@@ -1119,20 +1477,6 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _paintMapPin(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 24.0, size.height / 24.0);
-    final p = _strokePaint();
-    final pin = Path()
-      ..moveTo(20, 10)
-      ..cubicTo(20, 14.99, 14.46, 20.19, 12.6, 21.8)
-      ..quadraticBezierTo(12, 22.25, 11.4, 21.8)
-      ..cubicTo(9.54, 20.19, 4, 14.99, 4, 10)
-      ..arcToPoint(const Offset(20, 10), radius: const Radius.circular(8));
-    canvas.drawPath(pin, p);
-    canvas.drawCircle(const Offset(12, 10), 2.8, p);
-    canvas.restore();
-  }
 
   void _paintArchive(Canvas canvas, Size size) {
     canvas.save();
@@ -1157,6 +1501,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.restore();
   }
 
+
   void _paintKeyRound(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24.0, size.height / 24.0);
@@ -1173,6 +1518,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.restore();
   }
 
+
   void _paintFingerprint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24.0, size.height / 24.0);
@@ -1183,6 +1529,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.drawLine(const Offset(12, 12.5), const Offset(12, 18.5), p);
     canvas.restore();
   }
+
 
   void _paintFileText(Canvas canvas, Size size) {
     canvas.save();
@@ -1205,6 +1552,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.restore();
   }
 
+
   void _paintHeadphones(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24.0, size.height / 24.0);
@@ -1220,6 +1568,7 @@ class AppVectorIconPainter extends CustomPainter {
     );
     canvas.restore();
   }
+
 
   void _paintMessageSquare(Canvas canvas, Size size) {
     canvas.save();
@@ -1242,6 +1591,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.restore();
   }
 
+
   void _paintShare(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24.0, size.height / 24.0);
@@ -1253,6 +1603,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.drawLine(const Offset(8.3, 13.2), const Offset(15.7, 17.3), p);
     canvas.restore();
   }
+
 
   void _paintPhoneCall(Canvas canvas, Size size) {
     canvas.save();
@@ -1274,6 +1625,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.drawArc(const Rect.fromLTWH(13.5, 3.5, 7, 7), -1.57, 1.57, false, p);
     canvas.restore();
   }
+
 
   void _paintPalette(Canvas canvas, Size size) {
     canvas.save();
@@ -1297,6 +1649,7 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.restore();
   }
 
+
   void _paintLogOut(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 24.0, size.height / 24.0);
@@ -1318,43 +1671,6 @@ class AppVectorIconPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _paintCalendar(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 24.0, size.height / 24.0);
-    final p = _strokePaint();
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 5, 17, 15.5), const Radius.circular(2.4)),
-      p,
-    );
-    canvas.drawLine(const Offset(3.5, 10), const Offset(20.5, 10), p);
-    canvas.drawLine(const Offset(8, 3), const Offset(8, 6.8), p);
-    canvas.drawLine(const Offset(16, 3), const Offset(16, 6.8), p);
-    canvas.restore();
-  }
-
-  void _paintCamera(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 24.0, size.height / 24.0);
-    final p = _strokePaint();
-    final body = Path()
-      ..moveTo(4.5, 7.5)
-      ..lineTo(8, 7.5)
-      ..lineTo(9.5, 5)
-      ..lineTo(14.5, 5)
-      ..lineTo(16, 7.5)
-      ..lineTo(19.5, 7.5)
-      ..quadraticBezierTo(21, 7.5, 21, 9)
-      ..lineTo(21, 18)
-      ..quadraticBezierTo(21, 19.5, 19.5, 19.5)
-      ..lineTo(4.5, 19.5)
-      ..quadraticBezierTo(3, 19.5, 3, 18)
-      ..lineTo(3, 9)
-      ..quadraticBezierTo(3, 7.5, 4.5, 7.5)
-      ..close();
-    canvas.drawPath(body, p);
-    canvas.drawCircle(const Offset(12, 13.5), 3.3, p);
-    canvas.restore();
-  }
 
   @override
   bool shouldRepaint(covariant AppVectorIconPainter oldDelegate) {

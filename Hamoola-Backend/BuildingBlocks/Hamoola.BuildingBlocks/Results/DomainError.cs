@@ -34,7 +34,8 @@ public enum ErrorKind
 }
 
 /// <summary>
-/// Represents an expected domain or application failure identified strictly by a hierarchical localization key.
+/// Structured domain or application failure carrying only deterministic localization keys and format arguments.
+/// User-facing Arabic/English copy is resolved at the API boundary via .resx resources.
 /// </summary>
 public sealed record DomainError(
     string Code,

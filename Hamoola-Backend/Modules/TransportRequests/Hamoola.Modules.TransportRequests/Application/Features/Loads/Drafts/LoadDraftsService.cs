@@ -1,0 +1,1019 @@
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Governance;
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
+using Hamoola.Modules.TransportRequests.Domain.Loads;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts;
+
+/// <summary>Creates, lists, updates, soft-deletes, and queries shipper/partner load drafts and locations.</summary>
+internal sealed class LoadDraftsService(
+    ITransportRequestsDbContext db,
+    ICurrentActorContext actor,
+    IGeographyReferenceReader geoReader,
+    IGovernancePolicyReader governanceReader,
+    LoadLocationResolver locationResolver,
+    LoadItemsProcessor itemsProcessor,
+    ILoadAttachmentStorage attachmentStorage,
+    TimeProvider timeProvider)
+{
+    public async Task<Result<PagedLoadsDto>> ListAsync(
+        string? status,
+        string? search,
+        string? sortBy,
+        int? page,
+        int? pageSize,
+        CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<PagedLoadsDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var (normalizedPage, normalizedSize) = PaginationMeta.Normalize(page, pageSize);
+        var query = db.Loads.AsNoTracking().Where(x => !x.IsDeleted);
+
+        // Enforce strict Owner-Only isolation for shippers & partners (PH01-F02 v1)
+        if (!actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
+        {
+            var ownerAccountId = actor.AccountId ?? actor.ActorUserId.Value;
+            query = query.Where(x => x.OwnerAccountId == ownerAccountId && x.LoadSource == "ShipperLoad");
+        }
+
+        var trimmedStatus = status?.Trim();
+        if (!string.IsNullOrWhiteSpace(trimmedStatus)
+            && !string.Equals(trimmedStatus, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var statuses = trimmedStatus.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (statuses.Length == 1)
+            {
+                var singleStatus = statuses[0];
+                query = query.Where(x => x.LoadStatus == singleStatus);
+            }
+            else if (statuses.Length > 1)
+            {
+                query = query.Where(x => statuses.Contains(x.LoadStatus));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x =>
+                x.PublicLoadNumber.Contains(term)
+                || (x.ShipperReferenceNumber != null && x.ShipperReferenceNumber.Contains(term))
+                || (x.CustomCargoCategoryName != null && x.CustomCargoCategoryName.Contains(term))
+                || db.LoadLocations.Any(l =>
+                    l.LoadId == x.LoadId
+                    && ((l.CustomCityName != null && l.CustomCityName.Contains(term))
+                        || (l.FacilityName != null && l.FacilityName.Contains(term))
+                        || (l.AddressLine != null && l.AddressLine.Contains(term)))));
+        }
+
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "updatedasc" => query.OrderBy(x => x.UpdatedAtUtc),
+            "createddesc" => query.OrderByDescending(x => x.CreatedAtUtc),
+            _ => query.OrderByDescending(x => x.UpdatedAtUtc),
+        };
+
+        var totalCount = await query.CountAsync(ct);
+        var pageLoads = await query
+            .Skip((normalizedPage - 1) * normalizedSize)
+            .Take(normalizedSize)
+            .ToListAsync(ct);
+
+        var loadIds = pageLoads.Select(x => x.LoadId).ToList();
+        var stopsByLoad = (await db.LoadLocations
+                .AsNoTracking()
+                .Where(l => loadIds.Contains(l.LoadId))
+                .OrderBy(l => l.SequenceOrder)
+                .ToListAsync(ct))
+            .GroupBy(l => l.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var itemsByLoad = (await db.LoadItems
+                .AsNoTracking()
+                .Where(i => loadIds.Contains(i.LoadId))
+                .OrderBy(i => i.ItemOrder)
+                .ToListAsync(ct))
+            .GroupBy(i => i.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var attachmentsByLoad = (await db.LoadAttachments
+                .AsNoTracking()
+                .Where(a => loadIds.Contains(a.LoadId) && !a.IsDeleted && a.UploadStatus == "Uploaded")
+                .ToListAsync(ct))
+            .GroupBy(a => a.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var photoRequiredByCategory = await BuildPhotoRequiredMapAsync(
+            pageLoads.Select(l => l.PrimaryCargoCategoryId),
+            ct);
+
+        var items = pageLoads.Select(load =>
+        {
+            var stops = stopsByLoad.TryGetValue(load.LoadId, out var list) ? list : [];
+            var loadItems = itemsByLoad.TryGetValue(load.LoadId, out var itemList) ? itemList : [];
+            var loadAttachments = attachmentsByLoad.TryGetValue(load.LoadId, out var attList) ? attList : [];
+            var isPhotoRequired = load.PrimaryCargoCategoryId.HasValue
+                && photoRequiredByCategory.TryGetValue(load.PrimaryCargoCategoryId.Value, out var req)
+                && req;
+            var origin = stops.FirstOrDefault(s => s.LocationType == "Pickup");
+            var dest = stops.LastOrDefault(s => s.LocationType == "Dropoff");
+
+            return new LoadListItemDto(
+                load.LoadId,
+                load.PublicLoadNumber ?? string.Empty,
+                load.OwnerAccountId,
+                load.LoadSource,
+                load.BookingModel,
+                load.LoadStatus,
+                load.DraftVersion,
+                load.ShipperReferenceNumber,
+                load.PrimaryCargoCategoryId,
+                load.CustomCargoCategoryName,
+                load.EstimatedTotalWeightKg,
+                load.PickupWindowStartUtc,
+                load.PickupWindowEndUtc,
+                load.IsNegotiable,
+                load.FreightPriceAmount,
+                load.LoadCurrency,
+                load.EstimatedDistanceKm,
+                stops.Count,
+                origin?.RegionId,
+                origin?.CityId,
+                origin?.LogisticsHubId,
+                origin?.CustomCityName,
+                dest?.RegionId,
+                dest?.CityId,
+                dest?.LogisticsHubId,
+                dest?.CustomCityName,
+                IsReadyToPublish(load, stops, loadItems, loadAttachments, isPhotoRequired),
+                load.CreatedAtUtc,
+                load.UpdatedAtUtc,
+                load.RowVersion.ToString(),
+                loadItems.Count);
+        }).ToList();
+
+        var hasNextPage = (normalizedPage * normalizedSize) < totalCount;
+        return Result<PagedLoadsDto>.Success(new PagedLoadsDto(
+            items,
+            new PaginationMeta(normalizedPage, normalizedSize, totalCount, hasNextPage)));
+    }
+
+    public async Task<Result<LoadDetailDto>> CreateDraftAsync(
+        UpsertLoadDraftRequest request,
+        CancellationToken ct)
+    {
+        if (EnsureCreatorAuthorized(request.LoadSource) is { } authErr)
+        {
+            return Result<LoadDetailDto>.Failure(authErr);
+        }
+
+        if (ValidateDraftConstraints(request) is { } constraintErr)
+        {
+            return Result<LoadDetailDto>.Failure(constraintErr);
+        }
+
+        if (await ValidateCatalogReferencesAsync(request, ct) is { } catalogErr)
+        {
+            return Result<LoadDetailDto>.Failure(catalogErr);
+        }
+
+        var ownerAccountId = actor.AccountId ?? actor.ActorUserId!.Value;
+        var source = request.LoadSource.Trim();
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, source);
+
+        if (request.Locations is { Count: > 0 }
+            && GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
+        {
+            return Result<LoadDetailDto>.Failure(stopGovErr);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var existing = await db.Loads
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    x => x.OwnerAccountId == ownerAccountId
+                      && x.IdempotencyKey == request.IdempotencyKey.Trim()
+                      && !x.IsDeleted,
+                    ct);
+            if (existing is not null)
+            {
+                return await GetByIdAsync(existing.LoadId, draftOnly: false, ct);
+            }
+        }
+
+        var activeDraftCount = await db.Loads
+            .AsNoTracking()
+            .CountAsync(x => x.OwnerAccountId == ownerAccountId && !x.IsDeleted && x.LoadStatus == "Draft", ct);
+        if (activeDraftCount >= gov.SystemSettings.MaxActiveDraftsPerOwner)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.MaxDraftsReached", ErrorKind.Unprocessable));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var load = Load.CreateDraft(
+            ownerAccountId,
+            source,
+            request.BookingModel,
+            request.IdempotencyKey,
+            nowUtc);
+
+        List<LoadLocation> resolvedLocations = [];
+        if (request.Locations is { Count: > 0 })
+        {
+            var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct);
+            if (!locResult.IsSuccess)
+            {
+                return Result<LoadDetailDto>.Failure(locResult.Error!);
+            }
+            resolvedLocations = locResult.Value!.Select(b => b.Entity).ToList();
+        }
+
+        List<LoadItem> resolvedItems = [];
+        if (request.Items is { Count: > 0 })
+        {
+            var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
+                load.LoadId,
+                request.Items,
+                resolvedLocations,
+                gov.SystemSettings.MaxItemsPerLoad,
+                ct);
+            if (!itemsResult.IsSuccess)
+            {
+                return Result<LoadDetailDto>.Failure(itemsResult.Error!);
+            }
+            resolvedItems = itemsResult.Value!;
+        }
+
+        var distanceKm = LoadLocationResolver.ComputeApproximateDistanceKm(resolvedLocations);
+        load.UpdateDraftDetails(
+            request.ShipperReferenceNumber,
+            request.ExternalClientName,
+            request.ExternalClientReference,
+            request.PrimaryCargoCategoryId,
+            request.CustomCargoCategoryName,
+            request.WeightInputMode,
+            request.EnteredWeightValue,
+            request.PreferredWeightUnitId,
+            request.EstimatedTotalWeightKg,
+            request.EstimatedTotalVolumeCbm,
+            request.PickupWindowStartUtc,
+            request.PickupWindowEndUtc,
+            request.DeliveryDeadlineUtc,
+            distanceKm,
+            request.TruckTypeSelectionMode,
+            request.SelectedPresetId,
+            request.TruckTypeId,
+            request.CustomTruckSpecification,
+            request.BodyTypeId,
+            request.TrailerTypeId,
+            request.RequiredTempMinC,
+            request.RequiredTempMaxC,
+            request.TempControlMode,
+            request.RequiresSpecialPermit,
+            request.HandlingInstructions,
+            request.DeclaredCargoValue,
+            request.DeclaredCargoCurrencyCode,
+            request.IsNegotiable,
+            request.FreightPriceAmount,
+            request.LoadCurrency,
+            nowUtc,
+            isInitialCreate: true);
+
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(resolvedItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+
+        db.Loads.Add(load);
+        db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            load.LoadId,
+            fromStatus: null,
+            toStatus: load.LoadStatus,
+            changedByAccountId: ownerAccountId,
+            changedByActorUserId: actor.ActorUserId,
+            actorRole: actor.ActorRole ?? string.Empty,
+            reasonCode: "DRAFT_CREATED",
+            reasonNotes: null,
+            occurredAtUtc: nowUtc));
+        if (resolvedLocations.Count > 0)
+        {
+            db.LoadLocations.AddRange(resolvedLocations);
+        }
+        if (resolvedItems.Count > 0)
+        {
+            db.LoadItems.AddRange(resolvedItems);
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        var isPhotoRequired = await IsCategoryPhotoRequiredAsync(load.PrimaryCargoCategoryId, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, resolvedLocations, resolvedItems, [], isPhotoRequired));
+    }
+
+    public async Task<Result<LoadDetailDto>> UpdateDraftAsync(
+        Guid loadId,
+        UpsertLoadDraftRequest request,
+        CancellationToken ct)
+    {
+        var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        if (EnsureOwnerAuthorized(load) is { } ownerErr)
+        {
+            return Result<LoadDetailDto>.Failure(ownerErr);
+        }
+
+        if (load.LoadStatus != "Draft")
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+        }
+
+        if (ValidateDraftConstraints(request) is { } constraintErr)
+        {
+            return Result<LoadDetailDto>.Failure(constraintErr);
+        }
+
+        if (await ValidateCatalogReferencesAsync(request, ct) is { } catalogErr)
+        {
+            return Result<LoadDetailDto>.Failure(catalogErr);
+        }
+
+        var gov = (request.Locations is { Count: > 0 } || request.Items is not null)
+            ? await governanceReader.GetPublishingContextAsync(ct)
+            : null;
+        if (request.Locations is { Count: > 0 })
+        {
+            var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+            if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov!.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
+            {
+                return Result<LoadDetailDto>.Failure(stopGovErr);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
+        {
+            db.RowVersionEntry(load).OriginalValue = token;
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        List<LoadLocation> currentStops;
+
+        if (request.Locations is not null)
+        {
+            var existingStops = await db.LoadLocations.Where(l => l.LoadId == load.LoadId).ToListAsync(ct);
+            db.LoadLocations.RemoveRange(existingStops);
+
+            if (request.Locations.Count > 0)
+            {
+                var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct);
+                if (!locResult.IsSuccess)
+                {
+                    return Result<LoadDetailDto>.Failure(locResult.Error!);
+                }
+                currentStops = locResult.Value!.Select(b => b.Entity).ToList();
+                db.LoadLocations.AddRange(currentStops);
+            }
+            else
+            {
+                currentStops = [];
+            }
+        }
+        else
+        {
+            currentStops = await db.LoadLocations
+                .AsNoTracking()
+                .Where(l => l.LoadId == load.LoadId)
+                .OrderBy(l => l.SequenceOrder)
+                .ToListAsync(ct);
+        }
+
+        List<LoadItem> currentItems;
+        if (request.Items is not null)
+        {
+            var existingItems = await db.LoadItems.Where(i => i.LoadId == load.LoadId).ToListAsync(ct);
+            db.LoadItems.RemoveRange(existingItems);
+
+            if (request.Items.Count > 0)
+            {
+                var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
+                    load.LoadId,
+                    request.Items,
+                    currentStops,
+                    gov!.SystemSettings.MaxItemsPerLoad,
+                    ct);
+                if (!itemsResult.IsSuccess)
+                {
+                    return Result<LoadDetailDto>.Failure(itemsResult.Error!);
+                }
+                currentItems = itemsResult.Value!;
+                db.LoadItems.AddRange(currentItems);
+            }
+            else
+            {
+                currentItems = [];
+            }
+        }
+        else
+        {
+            currentItems = await db.LoadItems
+                .AsNoTracking()
+                .Where(i => i.LoadId == load.LoadId)
+                .OrderBy(i => i.ItemOrder)
+                .ToListAsync(ct);
+        }
+
+        var distanceKm = request.Locations is not null
+            ? LoadLocationResolver.ComputeApproximateDistanceKm(currentStops)
+            : load.EstimatedDistanceKm;
+
+        load.UpdateDraftDetails(
+            request.ShipperReferenceNumber,
+            request.ExternalClientName,
+            request.ExternalClientReference,
+            request.PrimaryCargoCategoryId,
+            request.CustomCargoCategoryName,
+            request.WeightInputMode,
+            request.EnteredWeightValue,
+            request.PreferredWeightUnitId,
+            request.EstimatedTotalWeightKg,
+            request.EstimatedTotalVolumeCbm,
+            request.PickupWindowStartUtc,
+            request.PickupWindowEndUtc,
+            request.DeliveryDeadlineUtc,
+            distanceKm,
+            request.TruckTypeSelectionMode,
+            request.SelectedPresetId,
+            request.TruckTypeId,
+            request.CustomTruckSpecification,
+            request.BodyTypeId,
+            request.TrailerTypeId,
+            request.RequiredTempMinC,
+            request.RequiredTempMaxC,
+            request.TempControlMode,
+            request.RequiresSpecialPermit,
+            request.HandlingInstructions,
+            request.DeclaredCargoValue,
+            request.DeclaredCargoCurrencyCode,
+            request.IsNegotiable,
+            request.FreightPriceAmount,
+            request.LoadCurrency,
+            nowUtc,
+            isInitialCreate: false);
+
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(currentItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, currentItems, attachments, isPhotoRequired));
+    }
+
+    public async Task<Result> DeleteDraftAsync(
+        Guid loadId,
+        string? rowVersion,
+        string? reason,
+        CancellationToken ct)
+    {
+        var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        if (EnsureOwnerAuthorized(load) is { } ownerErr)
+        {
+            return Result.Failure(ownerErr);
+        }
+
+        if (load.LoadStatus != "Draft")
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+        }
+
+        if (!string.IsNullOrWhiteSpace(rowVersion) && uint.TryParse(rowVersion, out var token))
+        {
+            db.RowVersionEntry(load).OriginalValue = token;
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var attachments = await db.LoadAttachments
+            .Where(a => a.LoadId == loadId && !a.IsDeleted)
+            .ToListAsync(ct);
+        foreach (var attachment in attachments)
+        {
+            attachment.MarkSoftDeleted(nowUtc);
+        }
+
+        load.SoftDeleteDraft(actor.ActorUserId!.Value, reason, nowUtc);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        foreach (var attachment in attachments)
+        {
+            await attachmentStorage.DeleteIfExistsAsync(
+                attachment.StorageBucket,
+                attachment.StorageObjectKey,
+                CancellationToken.None);
+        }
+
+        return Result.Success();
+    }
+
+    public async Task<Result<LoadDetailDto>> ReplaceLocationsAsync(
+        Guid loadId,
+        ReplaceLoadLocationsRequest request,
+        CancellationToken ct)
+    {
+        var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        if (EnsureOwnerAuthorized(load) is { } ownerErr)
+        {
+            return Result<LoadDetailDto>.Failure(ownerErr);
+        }
+
+        if (load.LoadStatus != "Draft")
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
+        {
+            db.RowVersionEntry(load).OriginalValue = token;
+        }
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+        if (GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, request.Locations.Count) is { } stopGovErr)
+        {
+            return Result<LoadDetailDto>.Failure(stopGovErr);
+        }
+
+        var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct);
+        if (!locResult.IsSuccess)
+        {
+            return Result<LoadDetailDto>.Failure(locResult.Error!);
+        }
+
+        var existingStops = await db.LoadLocations.Where(l => l.LoadId == load.LoadId).ToListAsync(ct);
+        db.LoadLocations.RemoveRange(existingStops);
+
+        var nextStops = locResult.Value!.Select(b => b.Entity).ToList();
+        db.LoadLocations.AddRange(nextStops);
+
+        var nowUtc = timeProvider.GetUtcNow();
+        load.BumpLocationsUpdated(LoadLocationResolver.ComputeApproximateDistanceKm(nextStops), nowUtc);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var currentItems = await db.LoadItems
+            .AsNoTracking()
+            .Where(i => i.LoadId == load.LoadId)
+            .OrderBy(i => i.ItemOrder)
+            .ToListAsync(ct);
+
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, nextStops, currentItems, attachments, isPhotoRequired));
+    }
+
+    public async Task<Result<LoadDetailDto>> ReplaceItemsAsync(
+        Guid loadId,
+        ReplaceLoadItemsRequest request,
+        CancellationToken ct)
+    {
+        var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        if (EnsureOwnerAuthorized(load) is { } ownerErr)
+        {
+            return Result<LoadDetailDto>.Failure(ownerErr);
+        }
+
+        if (load.LoadStatus != "Draft")
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.RowVersion) && uint.TryParse(request.RowVersion, out var token))
+        {
+            db.RowVersionEntry(load).OriginalValue = token;
+        }
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var currentStops = await db.LoadLocations
+            .AsNoTracking()
+            .Where(l => l.LoadId == load.LoadId)
+            .OrderBy(l => l.SequenceOrder)
+            .ToListAsync(ct);
+
+        var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
+            load.LoadId,
+            request.Items,
+            currentStops,
+            gov.SystemSettings.MaxItemsPerLoad,
+            ct);
+        if (!itemsResult.IsSuccess)
+        {
+            return Result<LoadDetailDto>.Failure(itemsResult.Error!);
+        }
+
+        var existingItems = await db.LoadItems.Where(i => i.LoadId == load.LoadId).ToListAsync(ct);
+        db.LoadItems.RemoveRange(existingItems);
+
+        var nextItems = itemsResult.Value!;
+        if (nextItems.Count > 0)
+        {
+            db.LoadItems.AddRange(nextItems);
+        }
+
+        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(nextItems);
+        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+        load.BumpItemsUpdated(timeProvider.GetUtcNow());
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, nextItems, attachments, isPhotoRequired));
+    }
+
+    public async Task<Result<LoadDetailDto>> GetByIdAsync(Guid loadId, bool draftOnly, CancellationToken ct)
+    {
+        var load = await db.Loads.AsNoTracking().FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        if (EnsureOwnerOrAdminAuthorized(load) is { } authErr)
+        {
+            return Result<LoadDetailDto>.Failure(authErr);
+        }
+
+        if (draftOnly && load.LoadStatus != "Draft")
+        {
+            return Result<LoadDetailDto>.Failure(
+                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+        }
+
+        var stops = await db.LoadLocations
+            .AsNoTracking()
+            .Where(l => l.LoadId == loadId)
+            .OrderBy(l => l.SequenceOrder)
+            .ToListAsync(ct);
+
+        var loadItems = await db.LoadItems
+            .AsNoTracking()
+            .Where(i => i.LoadId == loadId)
+            .OrderBy(i => i.ItemOrder)
+            .ToListAsync(ct);
+
+        var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, stops, loadItems, attachments, isPhotoRequired));
+    }
+
+    private async Task<bool> IsCategoryPhotoRequiredAsync(Guid? cargoCategoryId, CancellationToken ct)
+    {
+        if (!cargoCategoryId.HasValue) return false;
+        var cat = await geoReader.GetActiveCargoCategoryAsync(cargoCategoryId.Value, ct);
+        return cat?.IsPhotoRequired ?? false;
+    }
+
+    private async Task<Dictionary<Guid, bool>> BuildPhotoRequiredMapAsync(
+        IEnumerable<Guid?> categoryIds,
+        CancellationToken ct)
+    {
+        var map = new Dictionary<Guid, bool>();
+        foreach (var id in categoryIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct())
+        {
+            var cat = await geoReader.GetActiveCargoCategoryAsync(id, ct);
+            map[id] = cat?.IsPhotoRequired ?? false;
+        }
+        return map;
+    }
+
+    private async Task<(IReadOnlyList<LoadAttachment> Attachments, bool IsPhotoRequired)> LoadAttachmentsAndPhotoFlagAsync(
+        Load load,
+        CancellationToken ct)
+    {
+        var attachments = await db.LoadAttachments
+            .AsNoTracking()
+            .Where(a => a.LoadId == load.LoadId && !a.IsDeleted && a.UploadStatus == "Uploaded")
+            .OrderBy(a => a.AttachmentCategory)
+            .ThenBy(a => a.DisplayOrder)
+            .ThenBy(a => a.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        var isPhotoRequired = await IsCategoryPhotoRequiredAsync(load.PrimaryCargoCategoryId, ct);
+        return (attachments, isPhotoRequired);
+    }
+
+    private DomainError? EnsureCreatorAuthorized(string loadSource)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized);
+        }
+
+        var source = loadSource.Trim();
+        if (source == "ShipperLoad" && !actor.IsInAnyRole(HamoolaActorRoles.ShipperOwner))
+        {
+            return new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+        }
+
+        if (source == "Outbound" && !actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher))
+        {
+            return new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+        }
+
+        if (source != "ShipperLoad" && source != "Outbound")
+        {
+            return new DomainError("TransportRequests.Loads.InvalidSource", ErrorKind.Validation);
+        }
+
+        return null;
+    }
+
+    private DomainError? EnsureOwnerAuthorized(Load load)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized);
+        }
+
+        var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
+        return load.OwnerAccountId == actorAccount
+            ? null
+            : new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+    }
+
+    private DomainError? EnsureOwnerOrAdminAuthorized(Load load)
+    {
+        if (actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
+        {
+            return null;
+        }
+        return EnsureOwnerAuthorized(load);
+    }
+
+    private static DomainError? ValidateDraftConstraints(UpsertLoadDraftRequest request)
+    {
+        if ((request.PickupWindowStartUtc.HasValue && request.PickupWindowEndUtc.HasValue
+                && request.PickupWindowEndUtc.Value < request.PickupWindowStartUtc.Value)
+            || (request.PickupWindowStartUtc.HasValue && request.DeliveryDeadlineUtc.HasValue
+                && request.DeliveryDeadlineUtc.Value < request.PickupWindowStartUtc.Value))
+        {
+            return new DomainError("TransportRequests.Loads.InvalidTimeWindows", ErrorKind.Unprocessable);
+        }
+
+        var hasAnyTemp = request.RequiredTempMinC.HasValue
+            || request.RequiredTempMaxC.HasValue
+            || !string.IsNullOrWhiteSpace(request.TempControlMode);
+
+        if (hasAnyTemp)
+        {
+            var mode = request.TempControlMode?.Trim();
+            if (!request.RequiredTempMinC.HasValue
+                || (mode != "Continuous" && mode != "StartStop")
+                || (request.RequiredTempMaxC.HasValue && request.RequiredTempMaxC.Value < request.RequiredTempMinC.Value))
+            {
+                return new DomainError("TransportRequests.Loads.InvalidTemperatureRange", ErrorKind.Unprocessable);
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<DomainError?> ValidateCatalogReferencesAsync(UpsertLoadDraftRequest request, CancellationToken ct)
+    {
+        if (request.PrimaryCargoCategoryId.HasValue
+            && !await geoReader.IsActiveCargoCategoryAsync(request.PrimaryCargoCategoryId.Value, ct))
+        {
+            return new DomainError("TransportRequests.Loads.CargoCategoryNotActive", ErrorKind.Unprocessable);
+        }
+
+        if (request.PreferredWeightUnitId.HasValue
+            && !await geoReader.IsActiveWeightUnitAsync(request.PreferredWeightUnitId.Value, ct))
+        {
+            return new DomainError("TransportRequests.Loads.WeightUnitNotActive", ErrorKind.Unprocessable);
+        }
+
+        if (request.SelectedPresetId.HasValue
+            && !await geoReader.IsActiveVehiclePresetAsync(request.SelectedPresetId.Value, ct))
+        {
+            return new DomainError("TransportRequests.Loads.VehiclePresetNotActive", ErrorKind.Unprocessable);
+        }
+
+        if (request.TruckTypeId.HasValue
+            && !await geoReader.IsActiveTruckSpecAsync(request.TruckTypeId.Value, request.BodyTypeId, request.TrailerTypeId, ct))
+        {
+            return new DomainError("TransportRequests.Loads.TruckSpecNotActive", ErrorKind.Unprocessable);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.LoadCurrency)
+            && !await geoReader.IsActiveCurrencyAsync(request.LoadCurrency, ct))
+        {
+            return new DomainError("TransportRequests.Loads.CurrencyNotActive", ErrorKind.Unprocessable);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.DeclaredCargoCurrencyCode)
+            && !await geoReader.IsActiveCurrencyAsync(request.DeclaredCargoCurrencyCode, ct))
+        {
+            return new DomainError("TransportRequests.Loads.CurrencyNotActive", ErrorKind.Unprocessable);
+        }
+
+        return null;
+    }
+
+    internal static bool IsReadyToPublish(
+        Load load,
+        IReadOnlyList<LoadLocation> stops,
+        IReadOnlyList<LoadItem> items,
+        IReadOnlyList<LoadAttachment>? attachments = null,
+        bool isPhotoRequired = false)
+    {
+        if (load.LoadStatus != "Draft" || stops.Count < 2)
+        {
+            return false;
+        }
+
+        var hasPickup = stops.Any(s => s.LocationType == "Pickup");
+        var hasDropoff = stops.Any(s => s.LocationType == "Dropoff");
+        if (!hasPickup || !hasDropoff)
+        {
+            return false;
+        }
+
+        if (!LoadItemsProcessor.AreItemsReadyForPublish(load.WeightInputMode, items))
+        {
+            return false;
+        }
+
+        if (isPhotoRequired)
+        {
+            var hasCleanPhoto = (attachments ?? []).Any(a =>
+                !a.IsDeleted
+                && a.AttachmentCategory == "CargoPhoto"
+                && a.UploadStatus == "Uploaded"
+                && a.ScanStatus == "Clean");
+            if (!hasCleanPhoto)
+            {
+                return false;
+            }
+        }
+
+        if (load.PrimaryCargoCategoryId is null
+            || string.IsNullOrWhiteSpace(load.WeightInputMode)
+            || load.EstimatedTotalWeightKg is null or <= 0
+            || load.PickupWindowStartUtc is null
+            || load.PickupWindowEndUtc is null
+            || string.IsNullOrWhiteSpace(load.LoadCurrency))
+        {
+            return false;
+        }
+
+        if (!load.IsNegotiable
+            && (load.FreightPriceAmount is null or <= 0
+                || load.TruckTypeId is null
+                || (load.BodyTypeId is null && load.TrailerTypeId is null && string.IsNullOrWhiteSpace(load.CustomTruckSpecification))))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    internal static LoadDetailDto ToDto(
+        Load load,
+        IReadOnlyList<LoadLocation> stops,
+        IReadOnlyList<LoadItem> items,
+        IReadOnlyList<LoadAttachment>? attachments = null,
+        bool isPhotoRequired = false) => new(
+        LoadId: load.LoadId,
+        PublicLoadNumber: load.PublicLoadNumber ?? string.Empty,
+        OwnerAccountId: load.OwnerAccountId,
+        LoadSource: load.LoadSource,
+        BookingModel: load.BookingModel,
+        LoadStatus: load.LoadStatus,
+        DraftVersion: load.DraftVersion,
+        EstimatedDistanceKm: load.EstimatedDistanceKm,
+        FirstPublishedAtUtc: load.FirstPublishedAtUtc,
+        CreatedAtUtc: load.CreatedAtUtc,
+        UpdatedAtUtc: load.UpdatedAtUtc,
+        RowVersion: load.RowVersion.ToString(),
+        Locations: stops.OrderBy(s => s.SequenceOrder).Select(s => new LoadLocationDto(
+            s.LoadLocationId,
+            s.LocationType,
+            s.SequenceOrder,
+            s.RegionId,
+            s.CityId,
+            s.LogisticsHubId,
+            s.DistrictId,
+            s.CustomCityName,
+            s.CustomDistrictName,
+            s.Latitude,
+            s.Longitude,
+            s.CoordinatePrecision,
+            s.FacilityName,
+            s.AddressLine,
+            s.LocationLandmarkNotes,
+            s.WindowStartUtc,
+            s.WindowEndUtc,
+            s.ContactName,
+            s.ContactPhone)).ToList(),
+        ShipperReferenceNumber: load.ShipperReferenceNumber,
+        ExternalClientName: load.ExternalClientName,
+        ExternalClientReference: load.ExternalClientReference,
+        PrimaryCargoCategoryId: load.PrimaryCargoCategoryId,
+        CustomCargoCategoryName: load.CustomCargoCategoryName,
+        WeightInputMode: load.WeightInputMode,
+        EnteredWeightValue: load.EnteredWeightValue,
+        PreferredWeightUnitId: load.PreferredWeightUnitId,
+        EstimatedTotalWeightKg: load.EstimatedTotalWeightKg,
+        EstimatedTotalVolumeCbm: load.EstimatedTotalVolumeCbm,
+        PickupWindowStartUtc: load.PickupWindowStartUtc,
+        PickupWindowEndUtc: load.PickupWindowEndUtc,
+        DeliveryDeadlineUtc: load.DeliveryDeadlineUtc,
+        TruckTypeSelectionMode: load.TruckTypeSelectionMode,
+        SelectedPresetId: load.SelectedPresetId,
+        TruckTypeId: load.TruckTypeId,
+        CustomTruckSpecification: load.CustomTruckSpecification,
+        BodyTypeId: load.BodyTypeId,
+        TrailerTypeId: load.TrailerTypeId,
+        RequiredTempMinC: load.RequiredTempMinC,
+        RequiredTempMaxC: load.RequiredTempMaxC,
+        TempControlMode: load.TempControlMode,
+        RequiresSpecialPermit: load.RequiresSpecialPermit,
+        HandlingInstructions: load.HandlingInstructions,
+        DeclaredCargoValue: load.DeclaredCargoValue,
+        DeclaredCargoCurrencyCode: load.DeclaredCargoCurrencyCode,
+        IsNegotiable: load.IsNegotiable,
+        FreightPriceAmount: load.FreightPriceAmount,
+        LoadCurrency: load.LoadCurrency,
+        IsReadyToPublish: IsReadyToPublish(load, stops, items, attachments, isPhotoRequired),
+        Items: items.OrderBy(i => i.ItemOrder).Select(LoadItemsProcessor.ToDto).ToList(),
+        Attachments: (attachments ?? []).Select(LoadAttachmentsService.ToDto).ToList());
+}

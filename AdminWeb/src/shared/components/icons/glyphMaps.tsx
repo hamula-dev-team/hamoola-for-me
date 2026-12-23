@@ -3,7 +3,7 @@ import type { AppIconName } from './iconNames.ts';
 
 type IconGlyphRenderer = () => ReactNode;
 
-export const ICON_GLYPH_REGISTRY: Record<AppIconName, IconGlyphRenderer> = {
+export const ICON_GLYPH_REGISTRY: Partial<Record<AppIconName, IconGlyphRenderer>> = {
   hamoulaLogo: () => (
     <>
       <rect x="2.2" y="5.2" width="12.2" height="10.6" rx="2.2" fill="var(--admin-text-primary, #0F172A)" />

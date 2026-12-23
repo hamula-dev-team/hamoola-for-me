@@ -1,0 +1,254 @@
+{
+  "search": {
+    "pageTitle": "Available Marketplace Loads",
+    "pageSubtitle": "Browse published freight cycles by corridor, truck type, and geospatial proximity.",
+    "resultsHeading": "Results on this page ({{count}})",
+    "viewMode": "Results view",
+    "listView": "List",
+    "mapView": "Map",
+    "appliedFilters": "Applied filters",
+    "removeFilter": "Remove filter: {{filter}}",
+    "clearAll": "Clear all",
+    "refresh": "Refresh Results",
+    "kpi": {
+      "totalMatching": "Total Available Loads",
+      "openBidding": "Open Bidding (Page)",
+      "fixedPrice": "Fixed Price (Page)",
+      "currentPage": "Current Page"
+    },
+    "filters": {
+      "heading": "Marketplace Filters",
+      "toggleGeo": "Geo-Radius Filter",
+      "hideGeo": "Hide Geo-Radius",
+      "originRegion": "Origin Region",
+      "originCity": "Origin City",
+      "originDistrict": "Origin District",
+      "originHub": "Origin Hub",
+      "destinationRegion": "Destination Region",
+      "destinationCity": "Destination City",
+      "destinationDistrict": "Destination District",
+      "destinationHub": "Destination Hub",
+      "pricingMode": "Pricing Mode",
+      "truckType": "Truck Type",
+      "currency": "Currency",
+      "pickupDate": "Pickup date",
+      "pickupLocation": "Pickup location",
+      "deliveryLocation": "Delivery location",
+      "allLocations": "All locations",
+      "swapRoute": "Swap pickup and delivery locations",
+      "regionKind": "Region",
+      "moreFilters": "More filters",
+      "allRegions": "All Regions",
+      "allCities": "All Cities",
+      "allDistricts": "All Districts",
+      "allHubs": "All Hubs",
+      "allPricingModes": "All Modes",
+      "allTruckTypes": "All Truck Types",
+      "allCurrencies": "All Currencies",
+      "radiusCity": "Reference city",
+      "chooseRadiusCity": "Choose a reference city",
+      "chooseRadius": "Choose a radius",
+      "radiusKm": "Search radius",
+      "km": "km",
+      "apply": "Search Loads",
+      "reset": "Reset"
+    },
+    "validation": {
+      "radiusPairRequired": "Choose both a reference city and a search radius.",
+      "invalidRadius": "Choose an available radius: 25, 50, 100, 250, or 500 km."
+    },
+    "card": {
+      "originLabel": "Origin",
+      "destinationLabel": "Destination",
+      "openBiddingPrice": "Open for Bids",
+      "indicativeBudget": "Indicative budget",
+      "fixedPrice": "Fixed price",
+      "bookingUnavailable": "Booking is not available for this fixed price yet.",
+      "priceUnavailable": "Price unavailable",
+      "weightUnit": "kg",
+      "distanceUnit": "km",
+      "stopsCount": "{{count}} stops",
+      "pickupWindow": "Pickup Window",
+      "publishedAt": "Published",
+      "biddingDeadline": "Bidding closes",
+      "ownBidStatus": "Your bid status",
+      "ownBidPending": "You have a pending bid",
+      "inspectDetails": "Load Details"
+    },
+    "map": {
+      "pageNote": "Map shows {{count}} results from page {{page}} only.",
+      "approximateNotice": "Approximate points from public city and hub catalogs",
+      "noPublicCoordinates": "No approved public points are available for loads on this page.",
+      "loading": "Loading map…",
+      "loadError": "The map could not load. Check your connection and try again.",
+      "retry": "Retry",
+      "ariaLabel": "Map of approximate pickup and delivery points"
+    },
+    "pricingModes": {
+      "OpenBidding": "Open Bidding",
+      "FixedPriceInstantBook": "Fixed Price (Instant Book)"
+    },
+    "audiences": {
+      "AllProviders": "All Carriers",
+      "TransportPartnersOnly": "Transport Partners Only",
+      "IndependentDriversOnly": "Independent Drivers"
+    },
+    "pagination": {
+      "showing": "Page {{page}} — Showing {{count}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "empty": {
+      "title": "No Matching Loads Available",
+      "description": "Try broadening your route filters or resetting to inspect all published loads.",
+      "resetAction": "Show All Loads"
+    },
+    "error": {
+      "title": "Unable to Load Marketplace",
+      "description": "Check platform connectivity or retry in a moment.",
+      "forbiddenTitle": "Access Not Permitted",
+      "forbiddenDescription": "Your active account role is not authorized to search marketplace loads."
+    }
+  },
+  "details": {
+    "title": "Published Load Snapshot",
+    "backToResults": "Back to Search Results",
+    "loading": "Loading load details...",
+    "notFoundTitle": "Load Unavailable",
+    "notFoundDescription": "The load may have closed or may no longer be available to your account.",
+    "errorTitle": "Unable to Load Load Details",
+    "errorDescription": "Check platform connectivity or retry.",
+    "forbiddenTitle": "Access Not Permitted",
+    "forbiddenDescription": "Your active account role is not authorized to view this load's details.",
+    "retry": "Retry",
+    "privacyNotice": "Private shipper facility contacts stay masked until award and escrow funding are completed.",
+    "summaryHeading": "Operational Summary",
+    "routeHeading": "Route & Stops",
+    "cargoCategory": "Cargo category",
+    "itemsHeading": "Cargo Items",
+    "photosCount": "Attached Cargo Photos: {{count}}",
+    "noItems": "No itemized cargo lines included in this publishing snapshot.",
+    "stackableYes": "Stackable",
+    "stackableNo": "Non-stackable",
+    "itemQuantity": "Qty",
+    "itemWeight": "Weight",
+    "itemVolume": "Volume",
+    "volumeUnit": "m³",
+    "coordinatesLabel": "Approx. Coordinates",
+    "stopTypes": {
+      "Origin": "Origin",
+      "Pickup": "Pickup Stop",
+      "Dropoff": "Dropoff Stop",
+      "Destination": "Destination"
+    },
+    "submitBid": "Submit Bid"
+  },
+  "bidding": {
+    "submitTitle": "Submit Price Bid",
+    "reviewTitle": "Review Offer Before Submission",
+    "reviseTitle": "Revise Bid",
+    "withdrawTitle": "Withdraw Bid",
+    "loadNumber": "Load Number",
+    "currencyLabel": "Currency",
+    "currentVersion": "Current Version",
+    "offeredAmount": "Offered Freight Amount",
+    "offeredAmountPlaceholder": "Enter bid amount",
+    "truckType": "Proposed Truck Type",
+    "bodyType": "Proposed Body Type",
+    "trailerType": "Proposed Trailer Type",
+    "keepUnspecified": "Match load spec / Unspecified",
+    "none": "None",
+    "vehicleSummary": "Vehicle Summary (Plate / Model)",
+    "vehicleSummaryPlaceholder": "e.g., Mercedes Actros 2023 — Plate 4120",
+    "driverNotes": "Carrier Notes for Shipper",
+    "driverNotesPlaceholder": "Availability window or loading notes...",
+    "changeReason": "Revision Reason (Optional)",
+    "changeReasonPlaceholder": "e.g., Updated quote after corridor review",
+    "withdrawalReason": "Withdrawal Reason (Optional)",
+    "withdrawalReasonPlaceholder": "e.g., Truck availability changed",
+    "withdrawConfirmText": "This pending bid will be permanently withdrawn from the active publishing cycle (subject to system withdrawal cutoff rules).",
+    "submitAction": "Submit Bid",
+    "reviewAction": "Review Offer",
+    "confirmSubmitAction": "Confirm and Submit Offer",
+    "editBid": "Edit Offer",
+    "reviewHint": "Check the route and amount before submitting. The offer will be sent to the shipper for review.",
+    "reviseAction": "Save Revision",
+    "withdrawAction": "Confirm Withdrawal",
+    "submitting": "Processing...",
+    "submitSuccess": "Bid submitted successfully.",
+    "reviseSuccess": "Bid revised and logged in revision history.",
+    "withdrawSuccess": "Bid withdrawn successfully.",
+    "validation": {
+      "amountRequired": "Enter an offered amount greater than zero.",
+      "truckRequiredForAttachment": "Select a truck type before specifying a body or trailer type."
+    }
+  },
+  "myBids": {
+    "pageTitle": "My Bids & Revisions",
+    "pageSubtitle": "Track submitted Open Bidding quotes, revise amounts with version concurrency, or withdraw before cutoff.",
+    "refresh": "Refresh Bids",
+    "browseMarketplace": "Browse Marketplace",
+    "kpi": {
+      "total": "Total Bids",
+      "pending": "Pending",
+      "accepted": "Accepted",
+      "closedOrModerated": "Closed / Disqualified / Withdrawn"
+    },
+    "filters": {
+      "all": "All",
+      "Pending": "Pending",
+      "Accepted": "Accepted",
+      "Withdrawn": "Withdrawn",
+      "Rejected": "Rejected",
+      "DisqualifiedByAdmin": "Disqualified",
+      "Expired": "Expired",
+      "ExpiredOrClosed": "Expired or closed"
+    },
+    "statuses": {
+      "Pending": "Pending",
+      "Accepted": "Accepted",
+      "Withdrawn": "Withdrawn",
+      "Rejected": "Rejected",
+      "DisqualifiedByAdmin": "Disqualified by Admin",
+      "Expired": "Expired",
+      "ExpiredOrClosed": "Expired or closed"
+    },
+    "phases": {
+      "PrivateNetwork": "Private Network",
+      "OpenMarketplace": "Open Marketplace"
+    },
+    "card": {
+      "bidAmount": "Offered Amount",
+      "version": "v{{version}}",
+      "editedBadge": "Edited",
+      "submittedPhase": "Submission Phase",
+      "submittedAt": "Submitted",
+      "lastRevised": "Last Revised",
+      "vehicleLabel": "Proposed Vehicle",
+      "notesLabel": "Notes",
+      "moderationReason": "Admin Moderation Reason",
+      "withdrawalReason": "Withdrawal Reason",
+      "revise": "Revise Bid",
+      "withdraw": "Withdraw Bid",
+      "showRevisions": "Revisions ({{count}})",
+      "hideRevisions": "Hide Revisions"
+    },
+    "revisions": {
+      "heading": "Bid Revision History",
+      "revisionBadge": "Revision #{{num}}",
+      "versionTransition": "v{{prev}} -> v{{next}}",
+      "changedFields": "Changed Fields"
+    },
+    "empty": {
+      "title": "No Bids Submitted Yet",
+      "description": "Explore available Open Bidding loads in the marketplace to submit your first quote.",
+      "action": "Go to Marketplace Loads"
+    },
+    "error": {
+      "title": "Unable to Load Your Bids",
+      "description": "Check platform connectivity and try again.",
+      "forbiddenTitle": "Access Not Permitted",
+      "forbiddenDescription": "Your active account role is not authorized to view carrier bids."
+    }
+  }
+}

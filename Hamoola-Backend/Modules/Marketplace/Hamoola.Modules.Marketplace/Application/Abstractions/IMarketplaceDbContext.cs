@@ -1,0 +1,39 @@
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
+using Hamoola.Modules.Marketplace.Domain.Publishing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.Marketplace.Application.Abstractions;
+
+internal interface IMarketplaceDbContext
+{
+    DbSet<LoadPublishingCycle> LoadPublishingCycles { get; }
+    DbSet<LoadPublishingSnapshot> LoadPublishingSnapshots { get; }
+    DbSet<LoadHold> LoadHolds { get; }
+    DbSet<Bid> Bids { get; }
+    DbSet<BidRevisionHistory> BidRevisionHistory { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
+
+internal sealed record MarketplaceSearchVisibilityContext(
+    IReadOnlyList<string>? AllowedAudiences,
+    bool IncludeAllDistributionPhases,
+    DateTimeOffset NowUtc,
+    Guid? OwnBidderAccountId = null,
+    IReadOnlyList<Guid>? MemberNetworkOwnerAccountIds = null);
+
+internal interface IMarketplaceSearchQuery
+{
+    Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)> SearchPublishedLoadsAsync(
+        MarketplaceSearchFilters filters,
+        IReadOnlyList<Guid>? expandedOriginRegionIds,
+        IReadOnlyList<Guid>? expandedDestRegionIds,
+        MarketplaceSearchVisibilityContext visibility,
+        CancellationToken ct);
+
+    Task<MarketplaceLoadSummaryDto?> GetPublishedLoadDetailsAsync(
+        Guid publishingCycleId,
+        MarketplaceSearchVisibilityContext visibility,
+        CancellationToken ct);
+}

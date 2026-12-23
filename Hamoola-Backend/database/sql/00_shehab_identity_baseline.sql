@@ -5839,6 +5839,38 @@ INSERT INTO settings.entries VALUES ('identity.auth.max_active_sessions_partner'
 ALTER TABLE settings.entries ENABLE TRIGGER ALL;
 
 --
+-- EF Core Migrations History Baseline (8 Identity + 14 Staff)
+-- Ensures `dotnet ef database update` recognizes baseline DDL as already applied.
+--
+INSERT INTO identity."__EFMigrationsHistory" (migration_id, product_version) VALUES
+    ('20261215220418_InitialIdentitySchema', '10.0.0'),
+    ('20261215232957_AddOtpConsumedAt', '10.0.0'),
+    ('20261218033250_AddIdentityRefreshTokens', '10.0.0'),
+    ('20261219011153_AddCustomerCodeAndRefreshAbsoluteDeadline', '10.0.0'),
+    ('20261221234922_AddIdentityAccountDeletionAndSecurityControls', '10.0.0'),
+    ('20261222002742_AddPrimaryDeviceAndDeviceVerificationOtp', '10.0.0'),
+    ('20261222004240_RenameDeletionRequestTimestampsToUtc', '10.0.0'),
+    ('20261222213953_AddNationalityDialCodesAndPhoneBounds', '10.0.0')
+ON CONFLICT (migration_id) DO NOTHING;
+
+INSERT INTO staff."__EFMigrationsHistory" (migration_id, product_version) VALUES
+    ('20261215222918_InitialAdministrationSettings', '10.0.0'),
+    ('20261215230631_AddOtpDeliveryProviderCheck', '10.0.0'),
+    ('20261215231437_AddSmsTemplateAndGatewayChecks', '10.0.0'),
+    ('20261216001356_AddAdminStaffModel', '10.0.0'),
+    ('20261216025311_AddAdminEmployeeCodeSequence', '10.0.0'),
+    ('20261216032518_FreezeSuspendedStaffAccessInTrigger', '10.0.0'),
+    ('20261216141954_AddDepartmentDefaultRoleAndExecutiveSupervisor', '10.0.0'),
+    ('20261217040000_AddVerificationQueuePermissionAndSettings', '10.0.0'),
+    ('20261218033254_AddStaffRefreshTokensAndSettings', '10.0.0'),
+    ('20261218150000_AddDepartmentRoleHierarchyAndAdminIsolation', '10.0.0'),
+    ('20261218160000_UnlockAdminRoleAndFreezeSuperAdmin', '10.0.0'),
+    ('20261218160321_DropEmployeeJobTitles', '10.0.0'),
+    ('20261221235527_AddIdentityPermissionsAndMaxSessionsSettings', '10.0.0'),
+    ('20261222231241_HardenSuperAdminAndEffectivePermissions', '10.0.0')
+ON CONFLICT (migration_id) DO NOTHING;
+
+--
 -- PostgreSQL database dump complete
 --
 

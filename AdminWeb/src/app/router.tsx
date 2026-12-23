@@ -1,51 +1,173 @@
-import type { ReactNode } from 'react';
+import { type ComponentType, type ReactNode, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AuditLogsPage } from '../features/audit-logs/index.ts';
-import { AdminLoginPage } from '../features/auth/index.ts';
-import { AdminDashboardPage } from '../features/dashboard/index.ts';
 import {
-  AccountDeletionRequestsPage,
-  IdentityCatalogsPage,
-  IdentityUserDetailPage,
-  IdentityUsersDirectoryPage,
-} from '../features/identity/index.ts';
-import {
-  DriversDirectoryPage,
-  PartnersDirectoryPage,
-  ShippersDirectoryPage,
-  UsersDirectoryPage,
-} from '../features/profiles/index.ts';
-import { DepartmentsRolesPage, PermissionsCatalogPage } from '../features/roles/index.ts';
-import {
-  DepartmentsStaffPage,
-  MyProfilePage,
-  StaffDetailPage,
-} from '../features/staff/index.ts';
-import { SystemSettingsPage } from '../features/system-settings/index.ts';
-import { VerificationQueuePage } from '../features/verification-queue/index.ts';
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
 import { useAdminStore } from '../shared/admin/adminStore.ts';
 import type { PermissionCode } from '../shared/admin/types.ts';
 import { ADMIN_EXPIRED_NOTICE_KEY } from '../shared/auth/sessionManager.ts';
 import { AdminShellLayout } from '../shared/components/AdminShellLayout.tsx';
 
+function lazyFeaturePage<TModule extends Record<string, unknown>>(
+  loader: () => Promise<TModule>,
+  exportName: keyof TModule,
+) {
+  return lazy(() =>
+    loader().then((mod) => ({
+      default: mod[exportName] as ComponentType<Record<string, never>>,
+    })),
+  );
+}
+
+const AdminLoginPage = lazyFeaturePage(
+  () => import('../features/auth/index.ts'),
+  'AdminLoginPage',
+);
+const AdminDashboardPage = lazyFeaturePage(
+  () => import('../features/dashboard/index.ts'),
+  'AdminDashboardPage',
+);
+const MyProfilePage = lazyFeaturePage(
+  () => import('../features/staff/index.ts'),
+  'MyProfilePage',
+);
+const DepartmentsStaffPage = lazyFeaturePage(
+  () => import('../features/staff/index.ts'),
+  'DepartmentsStaffPage',
+);
+const StaffDetailPage = lazyFeaturePage(
+  () => import('../features/staff/index.ts'),
+  'StaffDetailPage',
+);
+const DepartmentsRolesPage = lazyFeaturePage(
+  () => import('../features/roles/index.ts'),
+  'DepartmentsRolesPage',
+);
+const PermissionsCatalogPage = lazyFeaturePage(
+  () => import('../features/roles/index.ts'),
+  'PermissionsCatalogPage',
+);
+const AuditLogsPage = lazyFeaturePage(
+  () => import('../features/audit-logs/index.ts'),
+  'AuditLogsPage',
+);
+const SecuritySystemSettingsPage = lazyFeaturePage(
+  () => import('../features/system-settings/index.ts'),
+  'SystemSettingsPage',
+);
+const VerificationQueuePage = lazyFeaturePage(
+  () => import('../features/verification-queue/index.ts'),
+  'VerificationQueuePage',
+);
+const UsersDirectoryPage = lazyFeaturePage(
+  () => import('../features/profiles/index.ts'),
+  'UsersDirectoryPage',
+);
+const ShippersDirectoryPage = lazyFeaturePage(
+  () => import('../features/profiles/index.ts'),
+  'ShippersDirectoryPage',
+);
+const DriversDirectoryPage = lazyFeaturePage(
+  () => import('../features/profiles/index.ts'),
+  'DriversDirectoryPage',
+);
+const PartnersDirectoryPage = lazyFeaturePage(
+  () => import('../features/profiles/index.ts'),
+  'PartnersDirectoryPage',
+);
+const IdentityUsersDirectoryPage = lazyFeaturePage(
+  () => import('../features/identity/index.ts'),
+  'IdentityUsersDirectoryPage',
+);
+const IdentityUserDetailPage = lazyFeaturePage(
+  () => import('../features/identity/index.ts'),
+  'IdentityUserDetailPage',
+);
+const AccountDeletionRequestsPage = lazyFeaturePage(
+  () => import('../features/identity/index.ts'),
+  'AccountDeletionRequestsPage',
+);
+const IdentityCatalogsPage = lazyFeaturePage(
+  () => import('../features/identity/index.ts'),
+  'IdentityCatalogsPage',
+);
+const GeographyCatalogPage = lazyFeaturePage(
+  () => import('../features/geography-catalog/index.ts'),
+  'GeographyCatalogPage',
+);
+const AdvancedGeographyToolsPage = lazyFeaturePage(
+  () => import('../features/geography-catalog/index.ts'),
+  'AdvancedGeographyToolsPage',
+);
+const CargoCatalogsPage = lazyFeaturePage(
+  () => import('../features/cargo-catalogs/index.ts'),
+  'CargoCatalogsPage',
+);
+const VehiclesCatalogPage = lazyFeaturePage(
+  () => import('../features/vehicles-handling/index.ts'),
+  'VehiclesCatalogPage',
+);
+const LoadsMarketplacePage = lazyFeaturePage(
+  () => import('../features/operations-loads-marketplace/index.ts'),
+  'LoadsMarketplacePage',
+);
+const CurrenciesPricingPage = lazyFeaturePage(
+  () => import('../features/currencies-pricing/index.ts'),
+  'CurrenciesPricingPage',
+);
+const FinanceProvidersPage = lazyFeaturePage(
+  () => import('../features/finance-providers/index.ts'),
+  'FinanceProvidersPage',
+);
+const TopUpsPayoutsPage = lazyFeaturePage(
+  () => import('../features/finance-topups-payouts/index.ts'),
+  'TopUpsPayoutsPage',
+);
+const LedgerSagasPage = lazyFeaturePage(
+  () => import('../features/finance-ledger-sagas/index.ts'),
+  'LedgerSagasPage',
+);
+const GovernancePoliciesPage = lazyFeaturePage(
+  () => import('../features/governance-policies/index.ts'),
+  'GovernancePoliciesPage',
+);
+const OperationsGovernanceSettingsPage = lazyFeaturePage(
+  () => import('../features/governance-settings/index.ts'),
+  'SystemSettingsPage',
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-8">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+    </div>
+  );
+}
+
 function ProtectedModule({
   anyPermission,
   requireSuperAdmin = false,
+  withShell = true,
   children,
 }: {
   anyPermission?: PermissionCode[];
   requireSuperAdmin?: boolean;
+  withShell?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation('auth');
   const location = useLocation();
-  const { isAuthenticated, isAuthChecking, currentStaff, hasPermission } = useAdminStore();
+  const { isAuthenticated, isAuthChecking, currentStaff, hasPermission } =
+    useAdminStore();
 
   if (isAuthChecking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F1F5F9] px-4">
-        <div className="rounded-[14px] border border-[#E2E8F0] bg-[#FFFFFF] px-6 py-4 text-[14px] font-semibold text-[#475569] shadow-sm">
+      <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
+        <div className="rounded-[14px] border border-line-subtle bg-surface px-6 py-4 text-[14px] font-semibold text-ink-secondary shadow-xs">
           {t('screens.AdminLoginScreen.sessionChecking')}
         </div>
       </div>
@@ -56,7 +178,8 @@ function ProtectedModule({
     const returnTo = `${location.pathname}${location.search}`;
     let hasExpiredNotice = false;
     try {
-      hasExpiredNotice = window.sessionStorage.getItem(ADMIN_EXPIRED_NOTICE_KEY) === '1';
+      hasExpiredNotice =
+        window.sessionStorage.getItem(ADMIN_EXPIRED_NOTICE_KEY) === '1';
     } catch {
       hasExpiredNotice = false;
     }
@@ -66,16 +189,26 @@ function ProtectedModule({
         : `/login?returnTo=${encodeURIComponent(returnTo)}`;
       return <Navigate to={target} replace />;
     }
-    return <Navigate to={hasExpiredNotice ? '/login?reason=session_expired' : '/login'} replace />;
+    return (
+      <Navigate
+        to={hasExpiredNotice ? '/login?reason=session_expired' : '/login'}
+        replace
+      />
+    );
   }
 
   if (requireSuperAdmin && !currentStaff.roles.includes('SUPER_ADMIN')) {
     return <Navigate to="/dashboard" replace />;
   }
-  if (anyPermission && !currentStaff.roles.includes('SUPER_ADMIN') && !anyPermission.some((p) => hasPermission(p))) {
+  if (
+    anyPermission &&
+    !currentStaff.roles.includes('SUPER_ADMIN') &&
+    !anyPermission.some((p) => hasPermission(p))
+  ) {
     return <Navigate to="/dashboard" replace />;
   }
-  return <AdminShellLayout>{children}</AdminShellLayout>;
+
+  return withShell ? <AdminShellLayout>{children}</AdminShellLayout> : children;
 }
 
 function PublicLoginRoute() {
@@ -86,201 +219,314 @@ function PublicLoginRoute() {
   return <AdminLoginPage />;
 }
 
-/** Root router enforcing authenticated AdminWeb entry through /login. */
+/** Root router unifying Identity, Verification, Staff, RBAC, Catalogs, Marketplace, Finance & Governance. */
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="/login" element={<PublicLoginRoute />} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedModule>
-              <AdminDashboardPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <ProtectedModule>
-              <MyProfilePage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/verification-queue"
-          element={
-            <ProtectedModule anyPermission={['verification.view']}>
-              <VerificationQueuePage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/verification-queue/:requestId"
-          element={
-            <ProtectedModule anyPermission={['verification.view']}>
-              <VerificationQueuePage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/users"
-          element={
-            <ProtectedModule
-              anyPermission={['profiles.manage', 'profiles.view']}
-            >
-              <UsersDirectoryPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/shippers"
-          element={<Navigate to="/users?type=SHIPPERS" replace />}
-        />
-        <Route
-          path="/shippers/:shipperId"
-          element={
-            <ProtectedModule
-              anyPermission={['profiles.manage', 'profiles.view']}
-            >
-              <ShippersDirectoryPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/drivers"
-          element={<Navigate to="/users?type=DRIVERS" replace />}
-        />
-        <Route
-          path="/drivers/:driverId"
-          element={
-            <ProtectedModule
-              anyPermission={['profiles.manage', 'profiles.view']}
-            >
-              <DriversDirectoryPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/partners"
-          element={<Navigate to="/users?type=PARTNERS" replace />}
-        />
-        <Route
-          path="/partners/:partnerId"
-          element={
-            <ProtectedModule
-              anyPermission={['profiles.manage', 'profiles.view']}
-            >
-              <PartnersDirectoryPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/entities"
-          element={<Navigate to="/users" replace />}
-        />
-        <Route
-          path="/staff"
-          element={
-            <ProtectedModule anyPermission={['staff.view']}>
-              <DepartmentsStaffPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/staff/:staffId"
-          element={
-            <ProtectedModule anyPermission={['staff.view']}>
-              <StaffDetailPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/departments"
-          element={
-            <ProtectedModule requireSuperAdmin anyPermission={['rbac.view', 'rbac.manage']}>
-              <DepartmentsRolesPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/permissions"
-          element={
-            <ProtectedModule requireSuperAdmin anyPermission={['rbac.view', 'rbac.manage']}>
-              <PermissionsCatalogPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/roles"
-          element={
-            <ProtectedModule requireSuperAdmin anyPermission={['rbac.view', 'rbac.manage']}>
-              <Navigate to="/departments" replace />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/audit-logs"
-          element={
-            <ProtectedModule
-              anyPermission={['audit.view']}
-            >
-              <AuditLogsPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/system-settings"
-          element={
-            <ProtectedModule
-              anyPermission={['settings.view']}
-            >
-              <SystemSettingsPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/identity/users"
-          element={
-            <ProtectedModule anyPermission={['identity.users.view']}>
-              <IdentityUsersDirectoryPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/identity/users/:userId"
-          element={
-            <ProtectedModule anyPermission={['identity.users.view']}>
-              <IdentityUserDetailPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/identity/deletion-requests"
-          element={
-            <ProtectedModule anyPermission={['identity.deletion.manage']}>
-              <AccountDeletionRequestsPage />
-            </ProtectedModule>
-          }
-        />
-        <Route
-          path="/identity/catalogs"
-          element={
-            <ProtectedModule
-              anyPermission={[
-                'identity.portals.manage',
-                'identity.catalogs.manage',
-                'identity.terms.manage',
-              ]}
-            >
-              <IdentityCatalogsPage />
-            </ProtectedModule>
-          }
-        />
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/login" element={<PublicLoginRoute />} />
+
+          {/* Identity, Verification, Staff, RBAC & Security Settings (AdminShellLayout) */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedModule>
+                <AdminDashboardPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedModule>
+                <MyProfilePage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/verification-queue"
+            element={
+              <ProtectedModule anyPermission={['verification.view']}>
+                <VerificationQueuePage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/verification-queue/:requestId"
+            element={
+              <ProtectedModule anyPermission={['verification.view']}>
+                <VerificationQueuePage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <ProtectedModule anyPermission={['profiles.manage', 'profiles.view']}>
+                <UsersDirectoryPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/shippers"
+            element={<Navigate to="/users?type=SHIPPERS" replace />}
+          />
+          <Route
+            path="/shippers/:shipperId"
+            element={
+              <ProtectedModule anyPermission={['profiles.manage', 'profiles.view']}>
+                <ShippersDirectoryPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/drivers"
+            element={<Navigate to="/users?type=DRIVERS" replace />}
+          />
+          <Route
+            path="/drivers/:driverId"
+            element={
+              <ProtectedModule anyPermission={['profiles.manage', 'profiles.view']}>
+                <DriversDirectoryPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/partners"
+            element={<Navigate to="/users?type=PARTNERS" replace />}
+          />
+          <Route
+            path="/partners/:partnerId"
+            element={
+              <ProtectedModule anyPermission={['profiles.manage', 'profiles.view']}>
+                <PartnersDirectoryPage />
+              </ProtectedModule>
+            }
+          />
+          <Route path="/entities" element={<Navigate to="/users" replace />} />
+          <Route
+            path="/staff"
+            element={
+              <ProtectedModule anyPermission={['staff.view']}>
+                <DepartmentsStaffPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/staff/:staffId"
+            element={
+              <ProtectedModule anyPermission={['staff.view']}>
+                <StaffDetailPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/departments"
+            element={
+              <ProtectedModule
+                requireSuperAdmin
+                anyPermission={['rbac.view', 'rbac.manage']}
+              >
+                <DepartmentsRolesPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/permissions"
+            element={
+              <ProtectedModule
+                requireSuperAdmin
+                anyPermission={['rbac.view', 'rbac.manage']}
+              >
+                <PermissionsCatalogPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/roles"
+            element={
+              <ProtectedModule
+                requireSuperAdmin
+                anyPermission={['rbac.view', 'rbac.manage']}
+              >
+                <Navigate to="/departments" replace />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/audit-logs"
+            element={
+              <ProtectedModule anyPermission={['audit.view']}>
+                <AuditLogsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/system-settings"
+            element={
+              <ProtectedModule anyPermission={['settings.view']}>
+                <SecuritySystemSettingsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/identity/users"
+            element={
+              <ProtectedModule anyPermission={['identity.users.view']}>
+                <IdentityUsersDirectoryPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/identity/users/:userId"
+            element={
+              <ProtectedModule anyPermission={['identity.users.view']}>
+                <IdentityUserDetailPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/identity/deletion-requests"
+            element={
+              <ProtectedModule anyPermission={['identity.deletion.manage']}>
+                <AccountDeletionRequestsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/identity/catalogs"
+            element={
+              <ProtectedModule
+                anyPermission={[
+                  'identity.portals.manage',
+                  'identity.catalogs.manage',
+                  'identity.terms.manage',
+                ]}
+              >
+                <IdentityCatalogsPage />
+              </ProtectedModule>
+            }
+          />
+
+          {/* Catalogs, Load Lifecycle Marketplace, Finance & Operations Governance (self-hosted AdminShell) */}
+          <Route
+            path="/catalogs/geography"
+            element={
+              <ProtectedModule withShell={false}>
+                <GeographyCatalogPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/catalogs/geography/suggestions"
+            element={
+              <ProtectedModule withShell={false}>
+                <GeographyCatalogPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/catalogs/geography/readiness"
+            element={
+              <ProtectedModule withShell={false}>
+                <GeographyCatalogPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/catalogs/geography/maps-center"
+            element={
+              <ProtectedModule withShell={false}>
+                <AdvancedGeographyToolsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/governance/geography-tools"
+            element={
+              <ProtectedModule requireSuperAdmin withShell={false}>
+                <AdvancedGeographyToolsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/catalogs/cargo-specs"
+            element={
+              <ProtectedModule withShell={false}>
+                <CargoCatalogsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/catalogs/vehicles-handling"
+            element={
+              <ProtectedModule withShell={false}>
+                <VehiclesCatalogPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/operations/loads-marketplace"
+            element={
+              <ProtectedModule withShell={false}>
+                <LoadsMarketplacePage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/currencies"
+            element={
+              <ProtectedModule withShell={false}>
+                <CurrenciesPricingPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/providers"
+            element={
+              <ProtectedModule withShell={false}>
+                <FinanceProvidersPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/topups-payouts"
+            element={
+              <ProtectedModule withShell={false}>
+                <TopUpsPayoutsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/ledger-sagas"
+            element={
+              <ProtectedModule withShell={false}>
+                <LedgerSagasPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/governance/policies"
+            element={
+              <ProtectedModule requireSuperAdmin withShell={false}>
+                <GovernancePoliciesPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/governance/settings"
+            element={
+              <ProtectedModule requireSuperAdmin withShell={false}>
+                <OperationsGovernanceSettingsPage />
+              </ProtectedModule>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

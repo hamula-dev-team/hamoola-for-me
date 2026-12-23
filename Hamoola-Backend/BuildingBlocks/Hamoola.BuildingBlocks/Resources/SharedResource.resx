@@ -51,4 +51,10 @@
   <data name="Common.ValidationFailed" xml:space="preserve">
     <value>The request failed validation.</value>
   </data>
+  <data name="Common.Account.AccessDenied" xml:space="preserve">
+    <value>This account is not allowed to perform this operation.</value>
+  </data>
+  <data name="Common.Account.VerificationRequired" xml:space="preserve">
+    <value>Account verification must be completed before performing this operation.</value>
+  </data>
 </root>

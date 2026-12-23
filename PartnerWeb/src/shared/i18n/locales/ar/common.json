@@ -1,7 +1,9 @@
 {
   "brand": {
     "name": "حمولة",
-    "portalName": "بوابة شركات النقل"
+    "portalName": "بوابة شركات النقل",
+    "subtitle": "بوابة الناقل",
+    "pageTitle": "حمولة — بوابة الناقل"
   },
   "actions": {
     "save": "حفظ",
@@ -13,7 +15,10 @@
     "continue": "متابعة",
     "logout": "تسجيل الخروج",
     "toggleTheme": "تبديل المظهر",
-    "toggleLanguage": "English"
+    "toggleLanguage": "English",
+    "open": "فتح",
+    "retry": "إعادة المحاولة",
+    "refresh": "تحديث"
   },
   "session": {
     "loading": "جارٍ التحقق من الجلسة...",
@@ -66,6 +71,80 @@
       "conflict": "تم تعديل البيانات من جلسة أخرى. يرجى التحديث والمحاولة مجدداً.",
       "serverError": "حدث خطأ في الخادم. يرجى المحاولة لاحقاً."
     },
-    "unknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
+    "unknown": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.",
+    "apiUnavailable": "تعذر الاتصال بالمنصة حالياً. يرجى المحاولة بعد قليل.",
+    "conflict": "تغيّرت حالة العرض أو دورة النشر من جلسة أخرى. حدّث البيانات قبل المتابعة.",
+    "forbidden": "غير مخوّل لتنفيذ هذا الإجراء.",
+    "unauthorized": "يرجى تسجيل الدخول للمتابعة.",
+    "notFound": "السجل المطلوب غير موجود.",
+    "validation": "يرجى التحقق من البيانات المدخلة.",
+    "serverError": "حدث خطأ غير متوقع."
+  },
+  "select": {
+    "searchPlaceholder": "ابحث في الخيارات",
+    "noResults": "لا توجد نتائج مطابقة"
+  },
+  "language": {
+    "toggleLabel": "عربي / EN",
+    "toggleAriaLabel": "تبديل اللغة بين العربية والإنجليزية"
+  },
+  "theme": {
+    "lightLabel": "فاتح",
+    "darkLabel": "داكن",
+    "toggleAriaLabel": "تبديل المظهر بين الفاتح والداكن"
+  },
+  "accounts": {
+    "switchLabel": "حساب الناقل (التطوير)",
+    "roleBadge": "شريك نقل",
+    "partnerAlpha": "ناقل تجريبي أ",
+    "partnerBeta": "ناقل تجريبي ب"
+  },
+  "shell": {
+    "openMenu": "فتح القائمة الجانبية",
+    "closeMenu": "إغلاق القائمة الجانبية",
+    "pinSidebar": "تثبيت القائمة",
+    "unpinSidebar": "إلغاء التثبيت",
+    "plannedBadge": "قريباً",
+    "plannedTitle": "قيد الإعداد",
+    "plannedDescription": "ستتوفر هذه الخدمة في المرحلة التالية.",
+    "backToMarketplace": "العودة إلى سوق الحمولات",
+    "navAriaLabel": "القائمة الرئيسية للناقل",
+    "breadcrumbAriaLabel": "مسار الصفحة",
+    "quickSearchPlaceholder": "بحث سريع...",
+    "quickSearchTitle": "الانتقال السريع",
+    "quickSearchInputPlaceholder": "ابحث عن صفحة...",
+    "quickSearchEmpty": "لا توجد صفحات مطابقة.",
+    "marketplaceReadyTitle": "سوق الحمولات جاهز للربط",
+    "marketplaceReadyDescription": "تم تأسيس بنية بوابة الناقل. في الدفعات التالية سنفعّل البحث الجغرافي، عرض تفاصيل الحمولة، وتقديم وتعديل وسحب العروض.",
+    "myBidsReadyTitle": "متابعة عروضي",
+    "myBidsReadyDescription": "ستظهر هنا قائمة العروض المقدّمة، سجل المراجعات، وإجراءات التعديل والسحب فور ربط مسارات المزايدة."
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "groupGeneral": "التنقل العام",
+    "groupPageContext": "إجراءات الصفحة الحالية",
+    "quickJump": "الانتقال السريع بين الصفحات",
+    "focusSearch": "التركيز على حقل البحث",
+    "closeTopLayer": "إغلاق النافذة أو القائمة النشطة",
+    "openHelp": "عرض دليل الاختصارات",
+    "hintNavigate": "للتنقل",
+    "hintSelect": "للفتح",
+    "hintHelp": "للاختصارات"
+  },
+  "nav": {
+    "groups": {
+      "marketplace": "السوق والعروض",
+      "operations": "الأسطول والحساب",
+      "account": "الحساب والأمان"
+    },
+    "items": {
+      "marketplaceLoads": "سوق الحمولات",
+      "myBids": "عروضي",
+      "fleet": "الأسطول والسائقون",
+      "outboundLoads": "حمولات العملاء",
+      "wallet": "المحفظة",
+      "dashboard": "لوحة الحساب",
+      "accountSecurity": "الأمان والجلسات"
+    }
   }
 }

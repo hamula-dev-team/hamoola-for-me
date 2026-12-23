@@ -1,0 +1,89 @@
+namespace Hamoola.Modules.Finance.Application.Features.Wallets;
+
+/// <summary>AdminWeb wallet moderation request requiring optimistic concurrency version and reason.</summary>
+public sealed record WalletModerationRequest(
+    int ConcurrencyVersion,
+    string Reason);
+
+/// <summary>AdminWeb manual wallet adjustment request posted as a balanced double-entry <c>Adjustment</c> commit.</summary>
+public sealed record WalletAdjustmentRequest(
+    int ConcurrencyVersion,
+    string Direction,
+    decimal Amount,
+    string Reason);
+
+/// <summary>AdminWeb request to reverse a posted ledger commit.</summary>
+public sealed record ReverseLedgerCommitRequest(
+    string Reason);
+
+/// <summary>Operational wallet DTO aligned with <c>AdminWeb/src/features/finance-ledger-sagas</c>.</summary>
+public sealed record WalletRecordDto(
+    Guid WalletId,
+    Guid OwnerAccountId,
+    string OwnerDisplayName,
+    string? OwnerRoleLabel,
+    string CurrencyCode,
+    decimal AvailableBalance,
+    decimal HeldBalance,
+    string WalletStatus,
+    DateTimeOffset? FrozenAtUtc,
+    string? FreezeReason,
+    DateTimeOffset? ClosedAtUtc,
+    string? CloseReason,
+    bool HasOpenObligations,
+    bool IsSelfOwnedWallet,
+    long LastAppliedLedgerSequence,
+    int ConcurrencyVersion,
+    DateTimeOffset BalanceUpdatedAtUtc);
+
+/// <summary>Result comparing cached wallet balances against authoritative ledger sums.</summary>
+public sealed record WalletReconciliationResultDto(
+    Guid WalletId,
+    bool IsBalanced,
+    decimal ProjectedAvailable,
+    decimal LedgerAvailable,
+    decimal ProjectedHeld,
+    decimal LedgerHeld,
+    decimal AvailableDelta,
+    decimal HeldDelta,
+    DateTimeOffset CheckedAtUtc);
+
+/// <summary>Append-only ledger entry DTO aligned with <c>AdminWeb/src/features/finance-ledger-sagas</c>.</summary>
+public sealed record LedgerEntryDto(
+    Guid LedgerEntryId,
+    int LineNumber,
+    Guid LedgerAccountId,
+    string AccountCode,
+    string AccountName,
+    string AccountType,
+    Guid? WalletId,
+    string BalanceBucket,
+    string EntrySide,
+    decimal Amount,
+    string CurrencyCode,
+    long LedgerSequence,
+    string? EntryMemo);
+
+/// <summary>Immutable double-entry ledger commit DTO aligned with <c>AdminWeb/src/features/finance-ledger-sagas</c>.</summary>
+public sealed record LedgerCommitDto(
+    Guid LedgerCommitId,
+    string CommitReference,
+    string SourceOperationType,
+    Guid SourceOperationId,
+    string? SourceOperationCode,
+    string CommitType,
+    string CurrencyCode,
+    decimal TotalDebitAmount,
+    decimal TotalCreditAmount,
+    long PostedSequence,
+    Guid? ReversesLedgerCommitId,
+    string? ReversesCommitReference,
+    Guid? ReversedByLedgerCommitId,
+    string? ReversedByCommitReference,
+    bool IsReversalDisabled,
+    bool IsSelfOwnedCommit,
+    Guid CreatedByActorUserId,
+    string? CreatedByActorName,
+    DateTimeOffset PostedAtUtc,
+    string? Notes,
+    IReadOnlyList<LedgerEntryDto>? Entries);

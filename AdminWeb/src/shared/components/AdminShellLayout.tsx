@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatShortPersonName } from '../utils/personName.ts';
 import { useAdminStore } from '../admin/adminStore.ts';
 import { resolveQueueVisualPolicy } from '../admin/queueVisualPolicy.ts';
 import type { PermissionCode } from '../admin/types.ts';
+import { filterNavGroupsForRole } from '../config/navigationMap.ts';
+import { usePortalShortcuts } from '../keyboard/usePortalShortcuts.ts';
 import { AppIcon } from './icons/AppIcon.tsx';
 import type { AppIconName } from './icons/iconNames.ts';
 import { LanguageSwitcherPill } from './LanguageSwitcherPill.tsx';
 import { ThemeToggleIconButton } from './ThemeToggleIconButton.tsx';
+import { KeyboardShortcutsModal } from './layout/KeyboardShortcutsModal.tsx';
+import { QuickJumpModal } from './layout/QuickJumpModal.tsx';
 
 interface NavItemConfig {
   to: string;
@@ -39,8 +43,45 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isAckingNotice, setIsAckingNotice] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState('');
   const isAr = !i18n.language.startsWith('en');
   const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
+  const isFinanceRole =
+    isSuperAdmin ||
+    currentStaff.roles.includes('FINANCE_AUDITOR') ||
+    currentStaff.departmentCode === 'FINANCE';
+  const portalRole = isSuperAdmin
+    ? 'SuperAdmin'
+    : isFinanceRole
+      ? 'FinanceAdmin'
+      : 'Admin';
+
+  const quickItems = useMemo(() => {
+    const groups = filterNavGroupsForRole(portalRole, {
+      isSuperAdmin,
+      hasPermission,
+    });
+    const all = groups.flatMap((g) => g.items);
+    const q = quickQuery.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((item) =>
+      t(`common:${item.labelKey}`).toLowerCase().includes(q),
+    );
+  }, [portalRole, isSuperAdmin, hasPermission, quickQuery, t]);
+
+  usePortalShortcuts({
+    onToggleQuickJump: () => {
+      setShortcutsHelpOpen(false);
+      setQuickQuery('');
+      setQuickJumpOpen((prev) => !prev);
+    },
+    onOpenShortcutsHelp: () => {
+      setQuickJumpOpen(false);
+      setShortcutsHelpOpen(true);
+    },
+  });
   const canViewVerification = hasPermission('verification.view');
   const activeNotice = pendingNotices[0] ?? null;
   const visualPolicy = resolveQueueVisualPolicy(queueSummary?.visualPolicy);
@@ -144,8 +185,82 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
           icon: 'settings',
           anyPermission: ['settings.view'],
         },
+        {
+          to: '/governance/policies',
+          labelKey: 'admin:nav.governancePolicies',
+          icon: 'shieldCheck',
+          requireSuperAdmin: true,
+        },
+        {
+          to: '/governance/settings',
+          labelKey: 'admin:nav.opsGovernanceSettings',
+          icon: 'sliders',
+          requireSuperAdmin: true,
+        },
       ],
     },
+    {
+      id: 'catalogsAndOps',
+      titleKey: 'admin:nav.groups.catalogsAndOps',
+      items: [
+        {
+          to: '/catalogs/geography',
+          labelKey: 'admin:nav.geography',
+          icon: 'mapPin',
+        },
+        {
+          to: '/catalogs/cargo-specs',
+          labelKey: 'admin:nav.cargoSpecs',
+          icon: 'packageBox',
+        },
+        {
+          to: '/catalogs/vehicles-handling',
+          labelKey: 'admin:nav.vehiclesHandling',
+          icon: 'truck',
+        },
+        {
+          to: '/operations/loads-marketplace',
+          labelKey: 'admin:nav.loadsMarketplace',
+          icon: 'layers',
+        },
+        {
+          to: '/governance/geography-tools',
+          labelKey: 'admin:nav.geographyTools',
+          icon: 'globe',
+          requireSuperAdmin: true,
+        },
+      ],
+    },
+    ...(isFinanceRole
+      ? [
+          {
+            id: 'financeAndEscrow',
+            titleKey: 'admin:nav.groups.financeAndEscrow',
+            items: [
+              {
+                to: '/finance/currencies',
+                labelKey: 'admin:nav.currencies',
+                icon: 'coins' as AppIconName,
+              },
+              {
+                to: '/finance/providers',
+                labelKey: 'admin:nav.financeProviders',
+                icon: 'wallet' as AppIconName,
+              },
+              {
+                to: '/finance/topups-payouts',
+                labelKey: 'admin:nav.topupsPayouts',
+                icon: 'refresh' as AppIconName,
+              },
+              {
+                to: '/finance/ledger-sagas',
+                labelKey: 'admin:nav.ledgerSagas',
+                icon: 'shieldCheck' as AppIconName,
+              },
+            ],
+          },
+        ]
+      : []),
   ];
 
   const visibleNavGroups = navGroups
@@ -441,6 +556,24 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      <QuickJumpModal
+        open={quickJumpOpen}
+        query={quickQuery}
+        items={quickItems}
+        onChangeQuery={setQuickQuery}
+        onSelectPath={(path) => {
+          setQuickJumpOpen(false);
+          navigate(path);
+        }}
+        onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
+        onClose={() => setQuickJumpOpen(false)}
+      />
+
+      <KeyboardShortcutsModal
+        open={shortcutsHelpOpen}
+        onClose={() => setShortcutsHelpOpen(false)}
+      />
     </div>
   );
 }
