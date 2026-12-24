@@ -20,13 +20,13 @@ export function formatCompactDateTime(iso: string, lang: 'ar' | 'en'): string {
 
   const pad = (n: number) => String(n).padStart(2, '0');
   const datePart = `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
-  const rawHour = d.getHours();
-  const minute = pad(d.getMinutes());
-  const hour12 = pad(rawHour % 12 === 0 ? 12 : rawHour % 12);
-  const period =
-    lang === 'ar' ? (rawHour >= 12 ? 'م' : 'ص') : rawHour >= 12 ? 'PM' : 'AM';
+  const timePart = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(d);
 
-  return `${datePart} · ${hour12}:${minute} ${period}`;
+  return `${datePart} · ${timePart}`;
 }
 
 export function formatDraftRouteSummary(

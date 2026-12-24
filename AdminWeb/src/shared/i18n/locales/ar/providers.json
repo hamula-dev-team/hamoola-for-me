@@ -141,6 +141,9 @@
     "isAllowedForPayoutSource": "يُستخدم كمصدر للصرف الخارجي",
     "auditReason": "سبب التعديل المالي / نشر الإصدار",
     "auditReasonPlaceholder": "اكتب سبب التعديل لتوثيقه في سجل التدقيق المالي...",
+    "nameArPlaceholder": "بنك الكريمي للتمويل الأصغر الإسلامي",
+    "accountDisplayNameArPlaceholder": "حساب حمولة الرئيسي — الكريمي (ريال يمني)",
+    "accountHolderPlaceholder": "شركة حمولة للخدمات اللوجستية المحدودة",
     "sortOrder": "ترتيب العرض",
     "isActive": "الحالة مفعّلة",
     "selectPlaceholder": "اختر من القائمة..."

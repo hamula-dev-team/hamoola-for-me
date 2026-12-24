@@ -218,7 +218,7 @@ export function ActiveLoadsPage() {
                         </td>
                         <td className="px-4 py-3.5 tabular-nums">
                           {item.estimatedTotalWeightKg
-                            ? `${item.estimatedTotalWeightKg.toLocaleString()} ${lang === 'en' ? 'kg' : 'كجم'}`
+                            ? `${item.estimatedTotalWeightKg.toLocaleString()} ${t('common:units.kg')}`
                             : '—'}
                         </td>
                         <td className="px-4 py-3.5">

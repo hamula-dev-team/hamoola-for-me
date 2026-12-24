@@ -110,14 +110,19 @@ export function MarketplaceMapView({ items, catalogs, lang, page, onInspect, onB
         clusterRadius: 42,
         clusterMaxZoom: 13,
       });
+      const rootStyle = getComputedStyle(document.documentElement);
+      const primaryColor = rootStyle.getPropertyValue('--color-primary').trim();
+      const copperColor = rootStyle.getPropertyValue('--color-copper').trim();
+      const onAccentColor = rootStyle.getPropertyValue('--color-on-accent').trim();
+
       map.addLayer({
         id: 'marketplace-clusters',
         type: 'circle',
         source: 'marketplace-endpoints',
         filter: ['has', 'point_count'],
         paint: {
-          'circle-color': '#0f5c6e',
-          'circle-stroke-color': '#ffffff',
+          'circle-color': primaryColor,
+          'circle-stroke-color': onAccentColor,
           'circle-stroke-width': 2,
           'circle-radius': ['step', ['get', 'point_count'], 17, 8, 21, 25, 26],
         },
@@ -128,7 +133,7 @@ export function MarketplaceMapView({ items, catalogs, lang, page, onInspect, onB
         source: 'marketplace-endpoints',
         filter: ['has', 'point_count'],
         layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12 },
-        paint: { 'text-color': '#ffffff' },
+        paint: { 'text-color': onAccentColor },
       });
       map.addLayer({
         id: 'marketplace-endpoint-points',
@@ -136,8 +141,8 @@ export function MarketplaceMapView({ items, catalogs, lang, page, onInspect, onB
         source: 'marketplace-endpoints',
         filter: ['!', ['has', 'point_count']],
         paint: {
-          'circle-color': ['case', ['==', ['get', 'publishingCycleId'], selectedId ?? ''], '#bd6a3b', '#0f5c6e'],
-          'circle-stroke-color': '#ffffff',
+          'circle-color': ['case', ['==', ['get', 'publishingCycleId'], selectedId ?? ''], copperColor, primaryColor],
+          'circle-stroke-color': onAccentColor,
           'circle-stroke-width': 2,
           'circle-radius': 8,
         },
@@ -187,7 +192,10 @@ export function MarketplaceMapView({ items, catalogs, lang, page, onInspect, onB
     source?.setData(featureCollection);
     const map = mapRef.current;
     if (map?.getLayer('marketplace-endpoint-points')) {
-      map.setPaintProperty('marketplace-endpoint-points', 'circle-color', ['case', ['==', ['get', 'publishingCycleId'], selectedId ?? ''], '#bd6a3b', '#0f5c6e']);
+      const rootStyle = getComputedStyle(document.documentElement);
+      const primaryColor = rootStyle.getPropertyValue('--color-primary').trim();
+      const copperColor = rootStyle.getPropertyValue('--color-copper').trim();
+      map.setPaintProperty('marketplace-endpoint-points', 'circle-color', ['case', ['==', ['get', 'publishingCycleId'], selectedId ?? ''], copperColor, primaryColor]);
     }
   }, [featureCollection, selectedId]);
 

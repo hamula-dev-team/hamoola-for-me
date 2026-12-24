@@ -46,7 +46,7 @@ export function ProviderBrandBadge({
   }
 
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-white p-1">
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
       <PaymentBrandIcon
         providerCode={providerCode}
         logoUrl={logoUrl}

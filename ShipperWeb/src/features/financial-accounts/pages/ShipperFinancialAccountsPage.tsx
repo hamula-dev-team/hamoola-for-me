@@ -8,9 +8,14 @@ import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandI
 import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import {
+  useEscapeLayer,
+  useFocusRestore,
+} from '../../../shared/keyboard/useEscapeLayer.ts';
 import { shipperWalletApi } from '../../wallet/api/walletApi.ts';
 import type {
   FinancialProviderDto,
@@ -74,6 +79,8 @@ export function ShipperFinancialAccountsPage() {
   const [isDefaultForTopup, setIsDefaultForTopup] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isFormDirty, setIsFormDirty] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
 
   // Deactivate confirmation state
   const [deactivateTarget, setDeactivateTarget] = useState<UserFinancialAccountDto | null>(null);
@@ -209,6 +216,8 @@ export function ShipperFinancialAccountsPage() {
     setSupportsTopup(true);
     setSupportsPayout(true);
     setIsDefaultForTopup(accounts.length === 0);
+    setIsFormDirty(false);
+    setDiscardConfirmOpen(false);
     setDrawerMode('create');
   };
 
@@ -218,8 +227,26 @@ export function ShipperFinancialAccountsPage() {
     setAliasName(acc.accountAliasName ?? '');
     setSupportsTopup(acc.supportsTopup);
     setSupportsPayout(acc.supportsPayout);
+    setIsFormDirty(false);
+    setDiscardConfirmOpen(false);
     setDrawerMode('edit');
   };
+
+  const requestCloseDialog = () => {
+    if (saving) return;
+    if (isFormDirty) {
+      setDiscardConfirmOpen(true);
+      return;
+    }
+    setDrawerMode('closed');
+  };
+
+  useFocusRestore(drawerMode !== 'closed');
+  useEscapeLayer({
+    active: drawerMode !== 'closed' && !discardConfirmOpen && deactivateTarget === null,
+    canDismiss: !saving,
+    onDismiss: requestCloseDialog,
+  });
 
   const handleSaveDrawer = async (e: FormEvent) => {
     e.preventDefault();
@@ -426,9 +453,9 @@ export function ShipperFinancialAccountsPage() {
             />
           </div>
 
-          <select
+          <SearchableSelect
             value={currencyFilter}
-            onChange={(e) => setCurrencyFilter(e.target.value)}
+            onValueChange={setCurrencyFilter}
             aria-label={t('financialAccounts:filters.allCurrencies')}
             className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
           >
@@ -438,11 +465,11 @@ export function ShipperFinancialAccountsPage() {
                 {cur}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
 
-          <select
+          <SearchableSelect
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onValueChange={setStatusFilter}
             aria-label={t('financialAccounts:filters.allStatuses')}
             className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
           >
@@ -452,7 +479,7 @@ export function ShipperFinancialAccountsPage() {
               {t('financialAccounts:statuses.PendingVerification')}
             </option>
             <option value="Rejected">{t('financialAccounts:statuses.Rejected')}</option>
-          </select>
+          </SearchableSelect>
         </section>
 
         {/* Accounts Cards Grid */}
@@ -488,7 +515,7 @@ export function ShipperFinancialAccountsPage() {
                   <div className="space-y-3.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-white p-1.5">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-logo-plate p-1.5">
                           <PaymentBrandIcon
                             providerCode={acc.providerCode}
                             logoUrl={acc.providerLogoUrl}
@@ -666,14 +693,16 @@ export function ShipperFinancialAccountsPage() {
         )}
       </div>
 
-      {/* Add / Edit Slide-Over Modal */}
+      {/* Add / Edit Centered Dialog */}
       {drawerMode !== 'closed' && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-scrim"
-          onClick={() => setDrawerMode('closed')}
+          className="shipper-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={requestCloseDialog}
         >
           <div
-            className="flex h-full w-full max-w-xl flex-col overflow-y-auto border-s border-line-subtle bg-surface p-6 shadow-2xl"
+            className="shipper-modal-panel flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-y-auto rounded-[20px] border border-line-subtle bg-surface p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-line-subtle pb-4">
@@ -684,7 +713,7 @@ export function ShipperFinancialAccountsPage() {
               </h2>
               <button
                 type="button"
-                onClick={() => setDrawerMode('closed')}
+                onClick={requestCloseDialog}
                 aria-label={t('financialAccounts:actions.cancel')}
                 className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle text-ink-muted hover:text-ink"
               >
@@ -692,7 +721,11 @@ export function ShipperFinancialAccountsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveDrawer} className="mt-5 flex-1 space-y-5">
+            <form
+              onSubmit={handleSaveDrawer}
+              onChange={() => setIsFormDirty(true)}
+              className="mt-5 flex-1 space-y-5"
+            >
               {formError && (
                 <div className="rounded-[10px] border border-danger-border bg-danger-soft px-3.5 py-2.5 text-[13px] font-semibold text-danger-strong">
                   {formError}
@@ -748,7 +781,7 @@ export function ShipperFinancialAccountsPage() {
                                 : 'border-line-subtle bg-surface-subtle hover:border-primary/40'
                             }`}
                           >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-line-subtle bg-white p-0.5">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-line-subtle bg-logo-plate p-0.5">
                               <PaymentBrandIcon
                                 providerCode={prov.providerCode}
                                 logoUrl={prov.logoUrl}
@@ -771,9 +804,12 @@ export function ShipperFinancialAccountsPage() {
                       <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
                         {t('financialAccounts:drawer.currency')}
                       </label>
-                      <select
+                      <SearchableSelect
                         value={currencyCode}
-                        onChange={(e) => setCurrencyCode(e.target.value)}
+                        onValueChange={(value) => {
+                          setCurrencyCode(value);
+                          setIsFormDirty(true);
+                        }}
                         className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
                       >
                         {(selectedProvider?.supportedCurrencies ?? ['YER', 'SAR', 'USD']).map(
@@ -783,16 +819,19 @@ export function ShipperFinancialAccountsPage() {
                             </option>
                           ),
                         )}
-                      </select>
+                      </SearchableSelect>
                     </div>
 
                     <div>
                       <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
                         {t('financialAccounts:drawer.identifierType')}
                       </label>
-                      <select
+                      <SearchableSelect
                         value={identifierType}
-                        onChange={(e) => setIdentifierType(e.target.value)}
+                        onValueChange={(value) => {
+                          setIdentifierType(value);
+                          setIsFormDirty(true);
+                        }}
                         className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
                       >
                         {IDENTIFIER_TYPES.map((type) => (
@@ -800,7 +839,7 @@ export function ShipperFinancialAccountsPage() {
                             {t(`financialAccounts:identifierTypes.${type}`)}
                           </option>
                         ))}
-                      </select>
+                      </SearchableSelect>
                     </div>
                   </div>
 
@@ -886,18 +925,18 @@ export function ShipperFinancialAccountsPage() {
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-line-subtle pt-4">
+              <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line-subtle pt-4">
                 <button
                   type="button"
-                  onClick={() => setDrawerMode('closed')}
-                  className="h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-semibold text-ink-secondary"
+                  onClick={requestCloseDialog}
+                  className="shipper-btn-press h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-semibold text-ink-secondary"
                 >
                   {t('financialAccounts:actions.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-10 cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+                  className="shipper-btn-press h-10 cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
                 >
                   {saving
                     ? t('financialAccounts:actions.saving')
@@ -910,6 +949,21 @@ export function ShipperFinancialAccountsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={discardConfirmOpen}
+        tone="warning"
+        title={t('common:unsavedChanges.title')}
+        description={t('common:unsavedChanges.description')}
+        confirmLabel={t('common:unsavedChanges.discard')}
+        cancelLabel={t('common:unsavedChanges.keepEditing')}
+        onConfirm={() => {
+          setDiscardConfirmOpen(false);
+          setIsFormDirty(false);
+          setDrawerMode('closed');
+        }}
+        onCancel={() => setDiscardConfirmOpen(false)}
+      />
 
       <ConfirmDialog
         open={deactivateTarget !== null}

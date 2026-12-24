@@ -60,6 +60,7 @@
   --shipper-notice-text: #78350F;
   --shipper-on-accent: #FFFFFF;
   --shipper-scrim: rgba(17, 19, 28, 0.45);
+  --shipper-logo-plate: #FFFFFF;
   --shipper-focus-ring: rgba(15, 92, 110, 0.18);
   --motion-fast: 150ms;
   --motion-standard: 220ms;
@@ -128,6 +129,7 @@ html.dark {
   --shipper-notice-text: #FDE68A;
   --shipper-on-accent: #091318;
   --shipper-scrim: rgba(2, 4, 10, 0.74);
+  --shipper-logo-plate: #F8FAFC;
   --shipper-focus-ring: rgba(45, 212, 191, 0.26);
 }
 
@@ -177,6 +179,7 @@ html.dark {
   --color-notice-strong: var(--shipper-notice-text);
   --color-on-accent: var(--shipper-on-accent);
   --color-scrim: var(--shipper-scrim);
+  --color-logo-plate: var(--shipper-logo-plate);
 }
 
 @layer base {
@@ -486,7 +489,7 @@ html.dark {
 .hamoola-toast-viewport {
   position: fixed;
   inset-block-end: 24px;
-  inset-inline-start: 24px;
+  inset-inline-end: 24px;
   z-index: 60;
   display: flex;
   flex-direction: column;

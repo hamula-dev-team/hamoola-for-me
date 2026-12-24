@@ -62,6 +62,7 @@
     "nameAr": "Name (Arabic)",
     "nameEn": "Name (English)",
     "symbolAr": "Symbol (Arabic)",
+    "symbolArPlaceholder": "ر.ي",
     "symbolEn": "Symbol (English)",
     "decimalPlaces": "Decimal Places",
     "decimalPlacesHint": "Locked after initial save to protect ledger balances.",

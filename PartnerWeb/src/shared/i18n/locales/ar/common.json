@@ -144,9 +144,15 @@
       "fleet": "الأسطول والسائقون",
       "outboundLoads": "حمولات العملاء",
       "wallet": "المحفظة والأرصدة",
-      "financialAccounts": "إدارة الحسابات المالية",
+      "financialAccounts": "الحسابات المالية",
       "dashboard": "لوحة الحساب",
       "accountSecurity": "الأمان والجلسات"
     }
+  },
+  "unsavedChanges": {
+    "title": "تغييرات غير محفوظة",
+    "description": "لديك تعديلات لم تُحفظ بعد. هل تريد تجاهلها وإغلاق النافذة؟",
+    "discard": "تجاهل التغييرات",
+    "keepEditing": "متابعة التعديل"
   }
 }

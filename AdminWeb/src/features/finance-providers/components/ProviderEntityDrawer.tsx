@@ -514,7 +514,7 @@ function ProviderEntityDrawerBody({
                 name="nameAr"
                 type="text"
                 dir="rtl"
-                placeholder="بنك الكريمي للتمويل الأصغر الإسلامي"
+                placeholder={t('providers:form.nameArPlaceholder')}
                 value={providerForm.nameAr}
                 onChange={(e) => {
                   markDirty();
@@ -1113,7 +1113,7 @@ function ProviderEntityDrawerBody({
                 name="accountDisplayNameAr"
                 type="text"
                 dir="rtl"
-                placeholder="حساب حمولة الرئيسي — الكريمي (ريال يمني)"
+                placeholder={t('providers:form.accountDisplayNameArPlaceholder')}
                 value={accountForm.accountDisplayNameAr}
                 onChange={(e) => {
                   markDirty();
@@ -1158,7 +1158,7 @@ function ProviderEntityDrawerBody({
                 id="acc-holder"
                 name="accountHolderName"
                 type="text"
-                placeholder="شركة حمولة للخدمات اللوجستية المحدودة"
+                placeholder={t('providers:form.accountHolderPlaceholder')}
                 value={accountForm.accountHolderName}
                 onChange={(e) => {
                   markDirty();

@@ -141,6 +141,9 @@
     "isAllowedForPayoutSource": "Allowed as Payout Source",
     "auditReason": "Financial Audit Reason",
     "auditReasonPlaceholder": "Document why these financial settings/accounts are changing...",
+    "nameArPlaceholder": "Al-Kuraimi Islamic Microfinance Bank",
+    "accountDisplayNameArPlaceholder": "Hamoola Main Treasury — Kuraimi (YER)",
+    "accountHolderPlaceholder": "Hamoola Logistics Ltd.",
     "sortOrder": "Sort Order",
     "isActive": "Active",
     "selectPlaceholder": "Select an option..."

@@ -345,6 +345,7 @@
       "disputeSummary": "Claim Summary",
       "disputeSummaryPlaceholder": "Describe the facts and claim clearly...",
       "submitDisputeAction": "Submit Dispute",
+      "minDetailsError": "Please enter at least 5 characters.",
       "bidEditedBadge": "Edited Bid",
       "lastRevisedAt": "Last revised: {{date}}",
       "submittedAt": "Submitted: {{date}}",

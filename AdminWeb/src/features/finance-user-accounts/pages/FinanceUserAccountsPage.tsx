@@ -5,6 +5,7 @@ import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
@@ -231,9 +232,9 @@ export function FinanceUserAccountsPage() {
             />
           </div>
 
-          <select
+          <SearchableSelect
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onValueChange={setStatusFilter}
             aria-label={t('userAccounts:filters.allStatuses')}
             className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
           >
@@ -243,11 +244,11 @@ export function FinanceUserAccountsPage() {
             </option>
             <option value="Verified">{t('userAccounts:statuses.Verified')}</option>
             <option value="Rejected">{t('userAccounts:statuses.Rejected')}</option>
-          </select>
+          </SearchableSelect>
 
-          <select
+          <SearchableSelect
             value={currencyFilter}
-            onChange={(e) => setCurrencyFilter(e.target.value)}
+            onValueChange={setCurrencyFilter}
             aria-label={t('userAccounts:filters.allCurrencies')}
             className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
           >
@@ -257,7 +258,7 @@ export function FinanceUserAccountsPage() {
                 {cur}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </section>
 
         {/* Verification Table */}
@@ -311,7 +312,7 @@ export function FinanceUserAccountsPage() {
 
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2.5">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-line-subtle bg-white p-1">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-line-subtle bg-logo-plate p-1">
                               <PaymentBrandIcon
                                 providerCode={acc.providerCode}
                                 logoUrl={acc.providerLogoUrl}

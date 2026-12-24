@@ -17,6 +17,10 @@ import {
 } from '../api/marketplaceApi.ts';
 import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { BidCard } from '../components/BidCard.tsx';
+import {
+  OpenDisputeModal,
+  ReversalRequestModal,
+} from '../components/AwardActionModals.tsx';
 import { ReviseBidModal } from '../components/ReviseBidModal.tsx';
 import { WithdrawBidModal } from '../components/WithdrawBidModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
@@ -60,6 +64,8 @@ export function MyBidsPage() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [revisingBid, setRevisingBid] = useState<BidDto | null>(null);
   const [withdrawingBid, setWithdrawingBid] = useState<BidDto | null>(null);
+  const [reversalAward, setReversalAward] = useState<LoadAwardDto | null>(null);
+  const [disputeAward, setDisputeAward] = useState<LoadAwardDto | null>(null);
 
   const actor = useMemo(
     () => ({
@@ -135,16 +141,19 @@ export function MyBidsPage() {
     setRefreshTick((n) => n + 1);
   }, []);
 
-  const handleRequestReversal = async (award: LoadAwardDto) => {
-    const details = window.prompt(t('marketplace:awards.reversalPrompt'));
-    if (!details || details.trim().length < 5) return;
-    setAwardBusyId(award.awardId);
+  const handleRequestReversal = async (
+    reasonCode: string,
+    reasonDetails: string,
+  ) => {
+    if (!reversalAward) return;
+    setAwardBusyId(reversalAward.awardId);
     try {
       await submitAwardReversal(
-        award.awardId,
-        { reasonCode: 'Other', reasonDetails: details.trim() },
+        reversalAward.awardId,
+        { reasonCode, reasonDetails },
         actor,
       );
+      setReversalAward(null);
       pushToast('success', t('marketplace:awards.reversalSuccess'));
       triggerReload();
     } catch (err) {
@@ -159,19 +168,22 @@ export function MyBidsPage() {
     }
   };
 
-  const handleOpenDispute = async (award: LoadAwardDto) => {
-    const summary = window.prompt(t('marketplace:awards.disputePrompt'));
-    if (!summary || summary.trim().length < 5) return;
-    setAwardBusyId(award.awardId);
+  const handleOpenDispute = async (
+    disputeCategory: string,
+    claimSummary: string,
+  ) => {
+    if (!disputeAward) return;
+    setAwardBusyId(disputeAward.awardId);
     try {
       const created = await openAwardDispute(
         {
-          awardId: award.awardId,
-          disputeCategory: 'FinancialClaim',
-          claimSummary: summary.trim(),
+          awardId: disputeAward.awardId,
+          disputeCategory,
+          claimSummary,
         },
         actor,
       );
+      setDisputeAward(null);
       pushToast(
         'success',
         t('marketplace:awards.disputeSuccess', { code: created.disputeCode }),
@@ -287,7 +299,13 @@ export function MyBidsPage() {
             }`}
           >
             <span>{t('marketplace:awards.tabBids')}</span>
-            <span className="rounded-full bg-black/15 px-2 py-0.5 text-[11.5px] tabular-nums">
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11.5px] tabular-nums ${
+                activeTab === 'bids'
+                  ? 'bg-on-accent/20 text-on-accent'
+                  : 'bg-surface-subtle text-ink-secondary'
+              }`}
+            >
               {bids.length}
             </span>
           </button>
@@ -301,7 +319,13 @@ export function MyBidsPage() {
             }`}
           >
             <span>{t('marketplace:awards.tabAwards')}</span>
-            <span className="rounded-full bg-black/15 px-2 py-0.5 text-[11.5px] tabular-nums">
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11.5px] tabular-nums ${
+                activeTab === 'awards'
+                  ? 'bg-on-accent/20 text-on-accent'
+                  : 'bg-surface-subtle text-ink-secondary'
+              }`}
+            >
               {awards.length}
             </span>
           </button>
@@ -355,7 +379,7 @@ export function MyBidsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => void handleRequestReversal(award)}
+                          onClick={() => setReversalAward(award)}
                           disabled={awardBusyId === award.awardId}
                           className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center rounded-[10px] border border-warning-border bg-warning-soft px-3 text-[12.5px] font-bold text-warning-strong hover:bg-warning hover:text-on-accent disabled:opacity-50"
                         >
@@ -363,7 +387,7 @@ export function MyBidsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleOpenDispute(award)}
+                          onClick={() => setDisputeAward(award)}
                           disabled={awardBusyId === award.awardId}
                           className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center rounded-[10px] border border-danger-border bg-danger-soft px-3 text-[12.5px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent disabled:opacity-50"
                         >
@@ -526,6 +550,26 @@ export function MyBidsPage() {
           triggerReload();
         }}
         onConflictRefresh={triggerReload}
+      />
+
+      <ReversalRequestModal
+        key={reversalAward ? `reversal-${reversalAward.awardId}` : 'reversal-closed'}
+        open={Boolean(reversalAward)}
+        busy={Boolean(reversalAward && awardBusyId === reversalAward.awardId)}
+        onClose={() => setReversalAward(null)}
+        onSubmit={(reasonCode, reasonDetails) =>
+          void handleRequestReversal(reasonCode, reasonDetails)
+        }
+      />
+
+      <OpenDisputeModal
+        key={disputeAward ? `dispute-${disputeAward.awardId}` : 'dispute-closed'}
+        open={Boolean(disputeAward)}
+        busy={Boolean(disputeAward && awardBusyId === disputeAward.awardId)}
+        onClose={() => setDisputeAward(null)}
+        onSubmit={(category, summary) =>
+          void handleOpenDispute(category, summary)
+        }
       />
 
       <ToastBanner

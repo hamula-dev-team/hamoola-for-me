@@ -247,5 +247,18 @@
     "hintNavigate": "navigate",
     "hintSelect": "open",
     "hintHelp": "shortcuts"
+  },
+  "unsavedChanges": {
+    "title": "Unsaved Changes",
+    "description": "You have unsaved edits. Discard them and close this dialog?",
+    "discard": "Discard Changes",
+    "keepEditing": "Keep Editing"
+  },
+  "units": {
+    "kg": "kg"
+  },
+  "time": {
+    "am": "AM",
+    "pm": "PM"
   }
 }

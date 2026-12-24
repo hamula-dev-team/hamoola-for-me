@@ -148,5 +148,11 @@
       "dashboard": "Account Dashboard",
       "accountSecurity": "Security & Sessions"
     }
+  },
+  "unsavedChanges": {
+    "title": "Unsaved Changes",
+    "description": "You have unsaved edits. Discard them and close this dialog?",
+    "discard": "Discard Changes",
+    "keepEditing": "Keep Editing"
   }
 }

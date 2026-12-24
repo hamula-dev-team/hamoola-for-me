@@ -7,6 +7,7 @@ import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
 import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
@@ -531,7 +532,7 @@ export function ShipperWalletPage() {
                             : 'border-line-subtle bg-surface-subtle hover:border-primary/40'
                         }`}
                       >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-white p-1">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
                           <PaymentBrandIcon
                             providerCode={provider?.providerCode ?? ''}
                             logoUrl={provider?.logoUrl}
@@ -564,9 +565,9 @@ export function ShipperWalletPage() {
                 <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
                   {t('wallet:topupForm.chooseSenderAccount')}
                 </label>
-                <select
+                <SearchableSelect
                   value={selectedSenderAccountId}
-                  onChange={(e) => setSelectedSenderAccountId(e.target.value)}
+                  onValueChange={setSelectedSenderAccountId}
                   className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
                 >
                   <option value="">{t('wallet:topupForm.noSenderSelected')}</option>
@@ -575,7 +576,7 @@ export function ShipperWalletPage() {
                       {(acc.accountAliasName || (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn))} — •••• {acc.accountNumberOrIdentifier.slice(-4)} ({acc.currencyCode})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             )}
 
@@ -700,9 +701,9 @@ export function ShipperWalletPage() {
                   <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
                     {t('wallet:payoutForm.chooseBeneficiary')}
                   </label>
-                  <select
+                  <SearchableSelect
                     value={payoutAccountId}
-                    onChange={(e) => setPayoutAccountId(e.target.value)}
+                    onValueChange={setPayoutAccountId}
                     className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
                   >
                     {verifiedPayoutAccounts.map((acc) => (
@@ -710,7 +711,7 @@ export function ShipperWalletPage() {
                         {(acc.accountAliasName || (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn))} — •••• {acc.accountNumberOrIdentifier.slice(-4)} ({acc.currencyCode})
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
@@ -810,7 +811,7 @@ export function ShipperWalletPage() {
                     className="flex flex-wrap items-center justify-between gap-3 py-3.5"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-white p-1">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
                         <PaymentBrandIcon
                           providerCode={req.providerCode}
                           logoUrl={req.providerLogoUrl}
@@ -864,7 +865,7 @@ export function ShipperWalletPage() {
                     className="flex flex-wrap items-center justify-between gap-3 py-3.5"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-white p-1">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
                         <PaymentBrandIcon
                           providerCode={req.providerCode}
                           logoUrl={req.providerLogoUrl}

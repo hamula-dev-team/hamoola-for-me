@@ -278,7 +278,7 @@ function CurrencyDrawerBody({
               name="symbolAr"
               type="text"
               dir="rtl"
-              placeholder="ر.س"
+              placeholder={t('currencies:form.symbolArPlaceholder')}
               value={form.symbolAr}
               onChange={(e) => {
                 markDirty();

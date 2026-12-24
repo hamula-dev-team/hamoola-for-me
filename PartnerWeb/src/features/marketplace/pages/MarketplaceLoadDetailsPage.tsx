@@ -14,6 +14,10 @@ import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import {
+  useEscapeLayer,
+  useFocusRestore,
+} from '../../../shared/keyboard/useEscapeLayer.ts';
+import {
   getMarketplaceLoadDetails,
   instantBookMarketplaceCycle,
 } from '../api/marketplaceApi.ts';
@@ -55,6 +59,13 @@ export function MarketplaceLoadDetailsPage() {
   const [biddingLoad, setBiddingLoad] = useState<MarketplaceLoadSummaryDto | null>(null);
   const [confirmInstantBook, setConfirmInstantBook] = useState(false);
   const [bookingBusy, setBookingBusy] = useState(false);
+
+  useFocusRestore(confirmInstantBook);
+  useEscapeLayer({
+    active: confirmInstantBook,
+    canDismiss: !bookingBusy,
+    onDismiss: () => setConfirmInstantBook(false),
+  });
 
   const actor = useMemo<PartnerActorHeadersContext>(
     () => ({ actorUserId, partnerAccountId, accountType, actorRole }),
@@ -382,11 +393,17 @@ export function MarketplaceLoadDetailsPage() {
       />
       {confirmInstantBook && load && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="partner-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (!bookingBusy) setConfirmInstantBook(false);
+          }}
         >
-          <div className="w-full max-w-md rounded-[20px] border border-line bg-surface p-6 shadow-xl">
+          <div
+            className="partner-modal-panel max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-[20px] border border-line bg-surface p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3 className="text-[17px] font-bold text-ink">
               {t('marketplace:awards.instantBookConfirmTitle')}
             </h3>
@@ -396,12 +413,12 @@ export function MarketplaceLoadDetailsPage() {
                 amount: formatMoneyAmount(load.freightPriceAmount ?? 0, load.loadCurrency, lang),
               })}
             </p>
-            <div className="mt-5 flex items-center justify-end gap-2.5">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmInstantBook(false)}
                 disabled={bookingBusy}
-                className="min-h-[42px] cursor-pointer rounded-[12px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink"
+                className="partner-btn-press min-h-[42px] cursor-pointer rounded-[12px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink disabled:opacity-50"
               >
                 {t('common:actions.cancel')}
               </button>
@@ -409,7 +426,7 @@ export function MarketplaceLoadDetailsPage() {
                 type="button"
                 onClick={() => void handleInstantBookConfirm()}
                 disabled={bookingBusy}
-                className="min-h-[42px] cursor-pointer rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+                className="partner-btn-press min-h-[42px] cursor-pointer rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
               >
                 {t('marketplace:awards.instantBookConfirmAction')}
               </button>

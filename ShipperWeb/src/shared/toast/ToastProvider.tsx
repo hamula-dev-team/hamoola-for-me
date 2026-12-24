@@ -27,28 +27,24 @@ const ICON_BY_VARIANT: Record<ToastVariant, AppIconName> = {
 
 const VARIANT_CLASSES: Record<ToastVariant, { container: string; icon: string; bar: string }> = {
   error: {
-    container:
-      'border-[#FECACA] bg-white text-[#0F172A] dark:border-[#F87171]/40 dark:bg-[#131C31] dark:text-[#F1F5F9]',
-    icon: 'text-[#DC2626] dark:text-[#F87171]',
-    bar: 'bg-[#DC2626] dark:bg-[#F87171]',
+    container: 'border-danger-border bg-surface text-ink',
+    icon: 'text-danger-strong',
+    bar: 'bg-danger',
   },
   warning: {
-    container:
-      'border-[#FDE68A] bg-white text-[#0F172A] dark:border-[#FBBF24]/40 dark:bg-[#131C31] dark:text-[#F1F5F9]',
-    icon: 'text-[#B45309] dark:text-[#FBBF24]',
-    bar: 'bg-[#F59E0B] dark:bg-[#FBBF24]',
+    container: 'border-warning-border bg-surface text-ink',
+    icon: 'text-warning-strong',
+    bar: 'bg-warning',
   },
   success: {
-    container:
-      'border-[#BBF7D0] bg-white text-[#0F172A] dark:border-[#4ADE80]/40 dark:bg-[#131C31] dark:text-[#F1F5F9]',
-    icon: 'text-[#15803D] dark:text-[#4ADE80]',
-    bar: 'bg-[#15803D] dark:bg-[#4ADE80]',
+    container: 'border-success-border bg-surface text-ink',
+    icon: 'text-success-strong',
+    bar: 'bg-success',
   },
   info: {
-    container:
-      'border-[#BFDBFE] bg-white text-[#0F172A] dark:border-[#38BDF8]/40 dark:bg-[#131C31] dark:text-[#F1F5F9]',
-    icon: 'text-[#0F4C81] dark:text-[#38BDF8]',
-    bar: 'bg-[#0F4C81] dark:bg-[#38BDF8]',
+    container: 'border-primary-border bg-surface text-ink',
+    icon: 'text-primary-text',
+    bar: 'bg-primary',
   },
 };
 
@@ -92,7 +88,7 @@ function ToastItemCard({
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className={[
-        'hamoola-toast-item relative overflow-hidden rounded-[12px] border shadow-lg',
+        'hamoola-toast-item relative overflow-hidden rounded-[14px] border shadow-lg',
         toast.exiting ? 'hamoola-toast-exit' : 'hamoola-toast-enter',
         styles.container,
       ].join(' ')}
@@ -111,7 +107,7 @@ function ToastItemCard({
           type="button"
           aria-label={t('toast.dismissAria')}
           onClick={() => onBeginExit(toast.id)}
-          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] dark:text-[#94A3B8] dark:hover:bg-[#1E293B] dark:hover:text-[#F1F5F9] dark:focus-visible:ring-[#38BDF8]"
+          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <AppIcon name="close" size="xs" />
         </button>

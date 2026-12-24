@@ -345,6 +345,7 @@
       "disputeSummary": "ملخص النزاع",
       "disputeSummaryPlaceholder": "اكتب ملخص المطالبة والوقائع بوضوح...",
       "submitDisputeAction": "تسجيل النزاع",
+      "minDetailsError": "يرجى إدخال 5 أحرف على الأقل.",
       "bidEditedBadge": "تم تعديل العرض",
       "lastRevisedAt": "آخر تعديل: {{date}}",
       "submittedAt": "قُدّم: {{date}}",

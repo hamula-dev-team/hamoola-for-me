@@ -34,7 +34,7 @@
       "activeLoads": "حمولاتي المنشورة",
       "savedLocations": "مواقعي المحفوظة",
       "wallet": "المحفظة والضمان",
-      "financialAccounts": "إدارة الحسابات المالية",
+      "financialAccounts": "الحسابات المالية",
       "dashboard": "لوحة الحساب",
       "verifyIdentity": "توثيق الهوية",
       "profileDocuments": "الملف والمستندات",
@@ -247,5 +247,18 @@
     "hintNavigate": "للتنقل",
     "hintSelect": "للفتح",
     "hintHelp": "للاختصارات"
+  },
+  "unsavedChanges": {
+    "title": "تغييرات غير محفوظة",
+    "description": "لديك تعديلات لم تُحفظ بعد. هل تريد تجاهلها وإغلاق النافذة؟",
+    "discard": "تجاهل التغييرات",
+    "keepEditing": "متابعة التعديل"
+  },
+  "units": {
+    "kg": "كجم"
+  },
+  "time": {
+    "am": "ص",
+    "pm": "م"
   }
 }

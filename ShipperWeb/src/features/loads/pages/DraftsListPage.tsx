@@ -263,7 +263,7 @@ export function DraftsListPage() {
                           <div className="font-semibold text-ink">{cargoName}</div>
                           <div className="text-[12px] text-ink-muted tabular-nums">
                             {item.estimatedTotalWeightKg
-                              ? `${item.estimatedTotalWeightKg.toLocaleString()} ${lang === 'en' ? 'kg' : 'كجم'}`
+                              ? `${item.estimatedTotalWeightKg.toLocaleString()} ${t('common:units.kg')}`
                               : '—'}
                           </div>
                         </td>

@@ -132,7 +132,7 @@ export function PaymentIconPicker({ value, onChange }: PaymentIconPickerProps) {
                     : 'border-line-subtle bg-surface hover:border-primary/50'
                 }`}
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-white p-0.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-logo-plate p-0.5">
                   <PaymentIcon
                     name={icon.slug}
                     size={28}
