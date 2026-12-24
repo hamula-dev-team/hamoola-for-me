@@ -139,7 +139,7 @@ export function PartnerSidebar({
 
       <nav
         aria-label={t('shell.navAriaLabel')}
-        className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-2.5 py-3.5"
+        className="sidebar-scroll flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-2.5 py-3.5"
       >
         {visibleGroups.map((group, idx) => (
           <div key={group.id}>

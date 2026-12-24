@@ -99,6 +99,174 @@ public sealed class FinanceProvidersAndTransfersTests
     }
 
     [Fact]
+    public void FinancialProviderConfiguration_CalculateFee_And_ValidateBounds_Work()
+    {
+        var fixedCfg = FinancialProviderConfiguration.CreateVersion(
+            Guid.CreateVersion7(), 1, "ManualReceiptOnly", "Fixed", 500m,
+            5000m, 100000m, null, false, true, Guid.CreateVersion7(), FixedNowUtc,
+            "Initial tariff setup").Value!;
+
+        Assert.Equal(500m, fixedCfg.CalculateFee(50000m));
+        Assert.True(fixedCfg.ValidateAmountBounds(5000m).IsSuccess);
+        Assert.Equal("Finance.Transfers.AmountBelowMinimum", fixedCfg.ValidateAmountBounds(4999m).Error!.Code);
+        Assert.Equal("Finance.Transfers.AmountAboveMaximum", fixedCfg.ValidateAmountBounds(100001m).Error!.Code);
+
+        var pctCfg = FinancialProviderConfiguration.CreateVersion(
+            Guid.CreateVersion7(), 1, "ManualReceiptOnly", "Percentage", 1.5m,
+            null, null, null, false, true, Guid.CreateVersion7(), FixedNowUtc,
+            "Percentage tariff").Value!;
+
+        Assert.Equal(150m, pctCfg.CalculateFee(10000m));
+        Assert.True(pctCfg.ValidateAmountBounds(1m).IsSuccess);
+
+        var noneCfg = FinancialProviderConfiguration.CreateVersion(
+            Guid.CreateVersion7(), 1, "ManualReceiptOnly", "None", 250m,
+            null, null, null, false, true, Guid.CreateVersion7(), FixedNowUtc).Value!;
+
+        Assert.Equal(0m, noneCfg.CalculateFee(10000m));
+    }
+
+    [Fact]
+    public async Task PostgreSql_ConfigVersioning_EnforcesAuditReason_Bounds_Fees_AndBalancedThreeLineLedger()
+    {
+        var options = new DbContextOptionsBuilder<FinanceDbContext>()
+            .UseNpgsql(ConnStr)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new FinanceDbContext(options);
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        try
+        {
+            var customerAccountId = Guid.CreateVersion7();
+            var customerUserId = Guid.CreateVersion7();
+            var financeAdminA = Guid.CreateVersion7();
+            var financeAdminB = Guid.CreateVersion7();
+
+            var time = new FixedTime(FixedNowUtc);
+            var seqGen = new PostgresLedgerSequenceGenerator(db);
+            var txRunner = new PostgresFinanceTransactionRunner(db);
+            var ledger = new DoubleEntryLedgerService(db, seqGen, txRunner, time);
+            var reader = new FallbackFinanceAccountDisplayReader();
+
+            var actor = new MutableActor(financeAdminA, HamoolaActorRoles.FinanceAdmin);
+            var providersSvc = new FinanceProvidersService(db, actor, ledger, time);
+            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, time);
+            var walletsSvc = new WalletsAndLedgerService(db, actor, reader, ledger, time);
+
+            var kuraimi = (await providersSvc.ListProvidersAsync()).Value!
+                .Single(p => p.ProviderCode == "AL_KURAIMI_BANK");
+
+            // Reject missing/short audit reason
+            var missingReason = await providersSvc.PublishConfigVersionAsync(
+                kuraimi.ProviderId,
+                new PublishProviderConfigRequest("ManualReceiptOnly", "Fixed", 500m, 5000m, 100000m, null, false, true, "bad"));
+            Assert.False(missingReason.IsSuccess);
+            Assert.Equal("Finance.Providers.AuditReasonRequired", missingReason.Error!.Code);
+
+            // Publish valid new version with fixed 500 YER fee & bounds [5000, 100000]
+            var published = await providersSvc.PublishConfigVersionAsync(
+                kuraimi.ProviderId,
+                new PublishProviderConfigRequest("ManualReceiptOnly", "Fixed", 500m, 5000m, 100000m, null, false, true, "تعديل رسوم السحب حسب تعرفة البنك"));
+            Assert.True(published.IsSuccess);
+            Assert.Equal("تعديل رسوم السحب حسب تعرفة البنك", published.Value!.AuditReason);
+
+            var platAcc = (await providersSvc.CreatePlatformAccountAsync(
+                new CreatePlatformFinancialAccountRequest(
+                    kuraimi.ProviderId, "YER", "BankAccountNumber",
+                    "حساب الكريمي رسوم - اختبار", "Kuraimi Fee Test", "Hamoola LLC",
+                    $"TEST-FEE-{Guid.CreateVersion7():N}"[..18], null, null,
+                    true, true, 1, true))).Value!;
+
+            actor.ActorUserId = customerUserId;
+            actor.AccountId = customerAccountId;
+            actor.ActorRole = HamoolaActorRoles.ShipperOwner;
+
+            // FundingOptions returns ActiveConfigs with the new fee & bounds
+            var opts = (await providersSvc.ListFundingOptionsAsync()).Value!;
+            var activeCfg = opts.ActiveConfigs.Single(c => c.FinancialProviderId == kuraimi.ProviderId);
+            Assert.Equal(published.Value.ProviderConfigId, activeCfg.ProviderConfigId);
+            Assert.Equal(500m, activeCfg.FeeValue);
+
+            // Top-up below minimum rejected
+            var lowTopUp = await transfersSvc.SubmitMyTopUpAsync(new SubmitTopUpRequest(
+                platAcc.PlatformAccountId, null, "BankTransfer", 1000m,
+                $"REF-LOW-{Guid.CreateVersion7():N}"[..16], "receipts/low.jpg", null, null,
+                $"idem-low-{Guid.CreateVersion7():N}"));
+            Assert.False(lowTopUp.IsSuccess);
+            Assert.Equal("Finance.Transfers.AmountBelowMinimum", lowTopUp.Error!.Code);
+
+            // Valid top-up 50,000 YER links ProviderConfigId
+            var topUp = await transfersSvc.SubmitMyTopUpAsync(new SubmitTopUpRequest(
+                platAcc.PlatformAccountId, null, "BankTransfer", 50000m,
+                $"REF-FEE-{Guid.CreateVersion7():N}"[..16], "receipts/ok.jpg", null, null,
+                $"idem-ok-{Guid.CreateVersion7():N}"));
+            Assert.True(topUp.IsSuccess);
+
+            actor.ActorUserId = financeAdminB;
+            actor.AccountId = financeAdminB;
+            actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
+            Assert.True((await transfersSvc.ApproveTopUpAsync(
+                topUp.Value!.TopupRequestId,
+                new ApproveTopUpRequest(topUp.Value.RequestVersion, "Verified"))).IsSuccess);
+
+            actor.ActorUserId = customerUserId;
+            actor.AccountId = customerAccountId;
+            actor.ActorRole = HamoolaActorRoles.ShipperOwner;
+
+            var userAcc = (await transfersSvc.CreateMyFinancialAccountAsync(
+                new CreateUserFinancialAccountRequest(
+                    kuraimi.ProviderId, "YER", "BankAccountNumber",
+                    "حساب اختبار الرسوم", "شركة حمولة التجريبية للنقل",
+                    $"301{Random.Shared.Next(100000, 999999)}", true, true, true))).Value!;
+            (await db.UserFinancialAccounts.SingleAsync(u => u.UserFinancialAccountId == userAcc.UserFinancialAccountId))
+                .Verify(financeAdminB, FixedNowUtc);
+            await db.SaveChangesAsync();
+
+            // Payout 20,000 YER deducts 500 YER fee -> 19,500 YER net
+            var payout = await transfersSvc.SubmitMyPayoutAsync(new SubmitPayoutRequest(
+                userAcc.UserFinancialAccountId, "BankTransfer", 20000m,
+                $"idem-fee-pay-{Guid.CreateVersion7():N}"));
+            Assert.True(payout.IsSuccess);
+            Assert.Equal(500m, payout.Value!.ProviderFeeAmount);
+            Assert.Equal(19500m, payout.Value.NetDisbursementAmount);
+
+            // Disburse posts balanced 3-line ledger commit
+            actor.ActorUserId = financeAdminB;
+            actor.AccountId = financeAdminB;
+            actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
+
+            var disbursed = await transfersSvc.DisbursePayoutAsync(
+                payout.Value.PayoutRequestId,
+                new DisbursePayoutRequest(payout.Value.RequestVersion, platAcc.PlatformAccountId, "FEE-DISB-01", null, "Disbursed with fee"));
+            Assert.True(disbursed.IsSuccess);
+
+            var lines = await db.LedgerEntries
+                .AsNoTracking()
+                .Where(e => e.LedgerCommitId == disbursed.Value!.SettlementLedgerCommitId)
+                .ToListAsync();
+            Assert.Equal(3, lines.Count);
+            Assert.Equal(20000m, lines.Where(l => l.EntrySide == "Debit").Sum(l => l.Amount));
+            Assert.Equal(20000m, lines.Where(l => l.EntrySide == "Credit").Sum(l => l.Amount));
+
+            var feeAcc = await db.LedgerAccounts
+                .AsNoTracking()
+                .SingleAsync(a => a.AccountCode == DoubleEntryLedgerService.PlatformFeeRevenueCode && a.CurrencyCode == "YER");
+            Assert.Contains(lines, l => l.LedgerAccountId == feeAcc.LedgerAccountId && l.Amount == 500m && l.EntrySide == "Credit");
+
+            var rec = await walletsSvc.ReconcileWalletAsync(payout.Value.WalletId);
+            Assert.True(rec.Value!.IsBalanced);
+            Assert.Equal(30000m, rec.Value.LedgerAvailable);
+            Assert.Equal(0m, rec.Value.LedgerHeld);
+        }
+        finally
+        {
+            await tx.RollbackAsync();
+        }
+    }
+
+    [Fact]
     public async Task PostgreSql_Providers_TopUp_Payout_Disburse_Reject_AndRoleGuards_WorkWithRollback()
     {
         var options = new DbContextOptionsBuilder<FinanceDbContext>()

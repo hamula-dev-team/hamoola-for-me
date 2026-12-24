@@ -73,7 +73,7 @@ export function validateProviderForm(
 /** Rule 09 sequential single-error validator for Versioned Provider Configuration form. */
 export function validateProviderConfigForm(
   input: ProviderConfigFormInput,
-  isNewVersionPublish: boolean,
+  _isNewVersionPublish = true,
 ): ProvidersFieldError | null {
   if (!input.financialProviderId.trim()) {
     return {
@@ -119,20 +119,18 @@ export function validateProviderConfigForm(
       messageKey: 'validation.maxOperationRange',
     };
   }
-  if (isNewVersionPublish) {
-    const reason = input.auditReason.trim();
-    if (!reason) {
-      return {
-        field: 'auditReason',
-        messageKey: 'validation.auditReasonRequired',
-      };
-    }
-    if (reason.length < 5) {
-      return {
-        field: 'auditReason',
-        messageKey: 'validation.auditReasonMinLength',
-      };
-    }
+  const reason = input.auditReason.trim();
+  if (!reason) {
+    return {
+      field: 'auditReason',
+      messageKey: 'validation.auditReasonRequired',
+    };
+  }
+  if (reason.length < 5) {
+    return {
+      field: 'auditReason',
+      messageKey: 'validation.auditReasonMinLength',
+    };
   }
   return null;
 }

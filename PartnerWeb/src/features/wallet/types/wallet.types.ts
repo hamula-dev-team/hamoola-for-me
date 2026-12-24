@@ -61,9 +61,21 @@ export interface PlatformFinancialAccountDto {
   isAllowedForPayoutSource: boolean;
 }
 
+export interface ActiveProviderConfigSummaryDto {
+  providerConfigId: string;
+  financialProviderId: string;
+  configVersion: number;
+  integrationMode: string;
+  feeType: 'None' | 'Fixed' | 'Percentage';
+  feeValue: number;
+  minOperationAmount?: number | null;
+  maxOperationAmount?: number | null;
+}
+
 export interface FundingOptionsDto {
   providers: FinancialProviderDto[];
   platformAccounts: PlatformFinancialAccountDto[];
+  activeConfigs?: ActiveProviderConfigSummaryDto[];
 }
 
 export interface UserFinancialAccountDto {

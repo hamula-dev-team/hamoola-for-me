@@ -138,6 +138,7 @@ internal static class AdminFinanceProvidersEndpoints
             .Produces<ApiResponse<FinancialProviderConfigDto>>(StatusCodes.Status201Created)
             .Produces<ApiResponse<FinancialProviderConfigDto>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<FinancialProviderConfigDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<FinancialProviderConfigDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<FinancialProviderConfigDto>>(StatusCodes.Status422UnprocessableEntity);
 
         group.MapGet("/platform-accounts", async (

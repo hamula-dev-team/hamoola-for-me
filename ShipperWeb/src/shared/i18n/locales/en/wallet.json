@@ -54,7 +54,21 @@
     "selectAccount": "Please choose a Hamoula receiving account first.",
     "selectBeneficiary": "Please choose a verified beneficiary account first.",
     "amountPositive": "Please enter a valid amount greater than zero.",
-    "referenceRequired": "Please enter the transfer reference number."
+    "referenceRequired": "Please enter the transfer reference number.",
+    "belowMinimum": "Amount is below the allowed minimum ({{min}} {{currency}}).",
+    "aboveMaximum": "Amount exceeds the allowed maximum ({{max}} {{currency}}).",
+    "feeExceedsAmount": "Withdrawal amount must be greater than the provider fee."
+  },
+  "feePreview": {
+    "title": "Summary before submitting",
+    "requestedAmount": "Requested amount",
+    "providerFee": "Provider fee",
+    "noFee": "No fee",
+    "netAmount": "Net received",
+    "allowedRange": "Allowed: {{min}} – {{max}} {{currency}}",
+    "minOnly": "Min amount: {{min}} {{currency}}",
+    "maxOnly": "Max amount: {{max}} {{currency}}",
+    "note": "Fees follow the approved provider tariff and are deducted from the withdrawal."
   },
   "toasts": {
     "topupSubmitted": "Your wallet top-up request was submitted for Finance review.",

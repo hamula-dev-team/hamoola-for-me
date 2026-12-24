@@ -2,6 +2,7 @@ import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
 import {
   FormFieldShell,
@@ -262,8 +263,7 @@ function ProviderEntityDrawerBody({
           .reduce((max, c) => Math.max(max, c.configVersion), 0)
       : 0;
   const nextConfigVersion = selectedConfigLatestVersion + 1;
-  const isPublishingOverExistingConfig =
-    mode.kind === 'config' && nextConfigVersion > 1;
+  const isPublishingOverExistingConfig = true;
 
   const accountItem: PlatformFinancialAccountDto | undefined =
     mode.kind === 'account' ? mode.item : undefined;
@@ -364,35 +364,40 @@ function ProviderEntityDrawerBody({
       : t('providers:drawer.createAccount');
   };
 
-  return (
-    <SlideOverDrawer
-      open
-      title={getTitle()}
-      closeAriaLabel={t('providers:drawer.closeAria')}
-      onClose={onRequestClose}
-      footer={
-        <div className="flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onRequestClose}
-            className="h-10 rounded-[10px] border border-line bg-surface px-4 text-[13.5px] font-semibold text-ink-secondary transition hover:bg-surface-subtle cursor-pointer"
-          >
-            {t('common:actions.cancel')}
-          </button>
-          <button
-            type="submit"
-            form="provider-entity-drawer-form"
-            disabled={saving}
-            className="admin-btn-press inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary px-5 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
-          >
-            <AppIcon name="check" size="xs" />
-            <span>
-              {saving ? t('common:actions.save') : t('common:actions.save')}
-            </span>
-          </button>
-        </div>
-      }
-    >
+  const footerContent = (
+    <div className="flex items-center justify-end gap-2.5">
+      <button
+        type="button"
+        onClick={onRequestClose}
+        className="h-10 rounded-[10px] border border-line bg-surface px-4 text-[13.5px] font-semibold text-ink-secondary transition hover:bg-surface-subtle cursor-pointer"
+      >
+        {t('common:actions.cancel')}
+      </button>
+      <button
+        type="submit"
+        form="provider-entity-drawer-form"
+        disabled={saving}
+        className="admin-btn-press inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary px-5 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
+      >
+        <AppIcon name="check" size="xs" />
+        <span>
+          {mode.kind === 'config'
+            ? t('providers:drawer.publishConfigButton')
+            : t('common:actions.save')}
+        </span>
+      </button>
+    </div>
+  );
+
+  const selectedConfigProvider =
+    mode.kind === 'config'
+      ? providers.find((p) => p.providerId === configForm.financialProviderId)
+      : undefined;
+  const configSubtitle = selectedConfigProvider
+    ? `${isArabic ? selectedConfigProvider.nameAr : selectedConfigProvider.nameEn} • v${nextConfigVersion}`
+    : `v${nextConfigVersion}`;
+
+  const formContent = (
       <form
         id="provider-entity-drawer-form"
         onSubmit={handleSubmit}
@@ -721,147 +726,146 @@ function ProviderEntityDrawerBody({
         {/* TAB 2: VERSIONED PROVIDER CONFIGURATION FORM */}
         {mode.kind === 'config' && (
           <>
-            <div className="flex items-start gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-primary-text">
-              <AppIcon name="info" size="sm" />
-              <span>
-                {t('providers:drawer.configVersionHint', {
-                  nextVersion: nextConfigVersion,
-                })}
-              </span>
-            </div>
-
-            <FormFieldShell
-              id="cfg-provider"
-              label={t('providers:fields.selectProvider')}
-              error={errFor('financialProviderId')}
-            >
-              <SearchableSelect
-                id="cfg-provider"
-                name="financialProviderId"
-                disabled={Boolean(mode.baseConfig)}
-                value={configForm.financialProviderId}
-                onValueChange={(value) => {
-                  markDirty();
-                  setConfigForm((p) => ({
-                    ...p,
-                    financialProviderId: value,
-                  }));
-                }}
-                className={`admin-input ${errFor('financialProviderId') ? 'admin-input--error' : ''}`}
-              >
-                <option value="">{t('providers:fields.selectPlaceholder')}</option>
-                {providers.map((p) => (
-                  <option key={p.providerId} value={p.providerId}>
-                    {isArabic ? p.nameAr : p.nameEn} ({p.providerCode})
-                  </option>
-                ))}
-              </SearchableSelect>
-            </FormFieldShell>
-
-            <FormFieldShell
-              id="cfg-mode"
-              label={t('providers:fields.integrationMode')}
-            >
-              <SearchableSelect
-                id="cfg-mode"
-                name="integrationMode"
-                value={configForm.integrationMode}
-                onValueChange={(value) => {
-                  const nextMode = value as IntegrationMode;
-                  markDirty();
-                  setConfigForm((p) => ({
-                    ...p,
-                    integrationMode: nextMode,
-                    vaultSecretRef:
-                      nextMode === 'ManualReceiptOnly' ? '' : p.vaultSecretRef,
-                    webhookEnabled:
-                      nextMode === 'ManualReceiptOnly'
-                        ? false
-                        : p.webhookEnabled,
-                  }));
-                }}
-                className="admin-input"
-              >
-                {INTEGRATION_MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {t(`providers:modes.${m}`)}
-                  </option>
-                ))}
-              </SearchableSelect>
-            </FormFieldShell>
-
-            {configForm.integrationMode !== 'ManualReceiptOnly' && (
-              <div className="space-y-3 rounded-[12px] border border-info-border bg-info-soft p-3.5">
-                <FormFieldShell
-                  id="cfg-vault-ref"
-                  label={t('providers:fields.vaultSecretRef')}
-                  hint={t('providers:drawer.noSecretWarning')}
-                  error={errFor('vaultSecretRef')}
-                >
-                  <input
-                    id="cfg-vault-ref"
-                    name="vaultSecretRef"
-                    type="text"
-                    dir="ltr"
-                    placeholder="kv://prod/hamoola/kurimi-api"
-                    value={configForm.vaultSecretRef}
-                    onChange={(e) => {
-                      markDirty();
-                      setConfigForm((p) => ({
-                        ...p,
-                        vaultSecretRef: e.target.value,
-                      }));
-                    }}
-                    className={`admin-input bg-surface font-mono text-[12.5px] ${errFor('vaultSecretRef') ? 'admin-input--error' : ''}`}
-                  />
-                </FormFieldShell>
-
-                <ToggleFieldRow
-                  id="cfg-webhook"
-                  label={t('providers:fields.webhookEnabled')}
-                  checked={configForm.webhookEnabled}
-                  onChange={(next) => {
-                    markDirty();
-                    setConfigForm((p) => ({ ...p, webhookEnabled: next }));
-                  }}
-                />
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {!mode.baseConfig && (
               <FormFieldShell
-                id="cfg-fee-type"
-                label={t('providers:fields.feeType')}
+                id="cfg-provider"
+                label={t('providers:fields.selectProvider')}
+                error={errFor('financialProviderId')}
               >
                 <SearchableSelect
-                  id="cfg-fee-type"
-                  name="feeType"
-                  value={configForm.feeType}
+                  id="cfg-provider"
+                  name="financialProviderId"
+                  value={configForm.financialProviderId}
                   onValueChange={(value) => {
-                    const nextType = value as FeeType;
                     markDirty();
                     setConfigForm((p) => ({
                       ...p,
-                      feeType: nextType,
-                      feeValue: nextType === 'None' ? '0' : p.feeValue,
+                      financialProviderId: value,
                     }));
                   }}
-                  className="admin-input"
+                  className={`admin-input ${errFor('financialProviderId') ? 'admin-input--error' : ''}`}
                 >
-                  {FEE_TYPES.map((ft) => (
-                    <option key={ft} value={ft}>
-                      {t(`providers:feeTypes.${ft}`)}
+                  <option value="">{t('providers:fields.selectPlaceholder')}</option>
+                  {providers.map((p) => (
+                    <option key={p.providerId} value={p.providerId}>
+                      {isArabic ? p.nameAr : p.nameEn}
                     </option>
                   ))}
                 </SearchableSelect>
               </FormFieldShell>
+            )}
 
-              {configForm.feeType !== 'None' && (
-                <FormFieldShell
-                  id="cfg-fee-value"
-                  label={t('providers:fields.feeValue')}
-                  error={errFor('feeValue')}
-                >
+            <FormFieldShell
+              id="cfg-mode"
+              label={t('providers:fields.integrationMode')}
+              isGroup
+            >
+              <div
+                id="cfg-mode"
+                role="radiogroup"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+              >
+                {INTEGRATION_MODES.map((m) => {
+                  const isAvailable = m === 'ManualReceiptOnly';
+                  const selected = configForm.integrationMode === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={!isAvailable}
+                      onClick={() => {
+                        if (!isAvailable) return;
+                        markDirty();
+                        setConfigForm((p) => ({
+                          ...p,
+                          integrationMode: m,
+                          vaultSecretRef: '',
+                          webhookEnabled: false,
+                        }));
+                      }}
+                      className={`flex flex-col items-start justify-between gap-2 rounded-[12px] border p-3 text-start transition ${
+                        !isAvailable
+                          ? 'cursor-not-allowed border-dashed border-line bg-surface-subtle opacity-65'
+                          : selected
+                            ? 'cursor-pointer border-primary bg-primary-soft ring-1 ring-primary'
+                            : 'cursor-pointer border-line bg-surface hover:border-primary/40'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="text-[12.5px] font-bold text-ink">
+                          {t(`providers:modes.${m}`)}
+                        </span>
+                        {selected && isAvailable && (
+                          <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-on-accent">
+                            <AppIcon name="check" size="xs" />
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                          isAvailable
+                            ? 'bg-surface text-primary-text border border-primary-border'
+                            : 'bg-canvas text-ink-muted'
+                        }`}
+                      >
+                        {isAvailable
+                          ? t('providers:modeBadges.availableNow')
+                          : t('providers:modeBadges.comingSoon')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </FormFieldShell>
+
+            <FormFieldShell
+              id="cfg-fee-type"
+              label={t('providers:fields.feeType')}
+              isGroup
+            >
+              <div
+                id="cfg-fee-type"
+                role="radiogroup"
+                className="grid grid-cols-3 gap-1 rounded-[12px] border border-line bg-surface-subtle p-1"
+              >
+                {FEE_TYPES.map((ft) => {
+                  const selected = configForm.feeType === ft;
+                  return (
+                    <button
+                      key={ft}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        markDirty();
+                        setConfigForm((p) => ({
+                          ...p,
+                          feeType: ft,
+                          feeValue: ft === 'None' ? '0' : p.feeValue,
+                        }));
+                      }}
+                      className={`h-9 cursor-pointer rounded-[9px] text-[12.5px] font-bold transition ${
+                        selected
+                          ? 'bg-primary text-on-accent shadow-xs'
+                          : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                      }`}
+                    >
+                      {t(`providers:feeTypes.${ft}`)}
+                    </button>
+                  );
+                })}
+              </div>
+            </FormFieldShell>
+
+            {configForm.feeType !== 'None' && (
+              <FormFieldShell
+                id="cfg-fee-value"
+                label={t('providers:fields.feeValue')}
+                error={errFor('feeValue')}
+              >
+                <div className="relative">
                   <input
                     id="cfg-fee-value"
                     name="feeValue"
@@ -877,11 +881,14 @@ function ProviderEntityDrawerBody({
                         feeValue: e.target.value,
                       }));
                     }}
-                    className={`admin-input font-mono ${errFor('feeValue') ? 'admin-input--error' : ''}`}
+                    className={`admin-input pe-14 font-mono ${errFor('feeValue') ? 'admin-input--error' : ''}`}
                   />
-                </FormFieldShell>
-              )}
-            </div>
+                  <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11.5px] font-bold text-ink-muted">
+                    {configForm.feeType === 'Percentage' ? '%' : 'YER'}
+                  </span>
+                </div>
+              </FormFieldShell>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <FormFieldShell
@@ -933,39 +940,33 @@ function ProviderEntityDrawerBody({
               </FormFieldShell>
             </div>
 
-            <ToggleFieldRow
-              id="cfg-is-active"
-              label={t('providers:fields.isActive')}
-              checked={configForm.isActive}
-              onChange={(next) => {
-                markDirty();
-                setConfigForm((p) => ({ ...p, isActive: next }));
-              }}
-            />
+            <div className="flex items-start gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-primary-text">
+              <AppIcon name="info" size="sm" />
+              <span>{t('providers:drawer.configVersionHint')}</span>
+            </div>
 
-            {isPublishingOverExistingConfig && (
-              <FormFieldShell
+            <FormFieldShell
+              id="cfg-audit-reason"
+              label={t('providers:fields.auditReason')}
+              error={errFor('auditReason')}
+            >
+              <textarea
                 id="cfg-audit-reason"
-                label={t('providers:fields.auditReason')}
-                error={errFor('auditReason')}
-              >
-                <textarea
-                  id="cfg-audit-reason"
-                  name="configAuditReason"
-                  rows={2}
-                  value={configForm.auditReason}
-                  placeholder={t('providers:fields.auditReasonPlaceholder')}
-                  onChange={(e) => {
-                    markDirty();
-                    setConfigForm((p) => ({
-                      ...p,
-                      auditReason: e.target.value,
-                    }));
-                  }}
-                  className={`admin-input resize-none ${errFor('auditReason') ? 'admin-input--error' : ''}`}
-                />
-              </FormFieldShell>
-            )}
+                name="configAuditReason"
+                rows={2}
+                required
+                value={configForm.auditReason}
+                placeholder={t('providers:fields.auditReasonPlaceholder')}
+                onChange={(e) => {
+                  markDirty();
+                  setConfigForm((p) => ({
+                    ...p,
+                    auditReason: e.target.value,
+                  }));
+                }}
+                className={`admin-input resize-none ${errFor('auditReason') ? 'admin-input--error' : ''}`}
+              />
+            </FormFieldShell>
           </>
         )}
 
@@ -1355,6 +1356,33 @@ function ProviderEntityDrawerBody({
           </>
         )}
       </form>
+  );
+
+  if (mode.kind === 'config') {
+    return (
+      <CenteredModal
+        open
+        size="md"
+        title={getTitle()}
+        subtitle={configSubtitle}
+        closeAriaLabel={t('providers:drawer.closeAria')}
+        onClose={onRequestClose}
+        footer={footerContent}
+      >
+        {formContent}
+      </CenteredModal>
+    );
+  }
+
+  return (
+    <SlideOverDrawer
+      open
+      title={getTitle()}
+      closeAriaLabel={t('providers:drawer.closeAria')}
+      onClose={onRequestClose}
+      footer={footerContent}
+    >
+      {formContent}
     </SlideOverDrawer>
   );
 }

@@ -135,6 +135,21 @@
   <data name="Finance.Providers.VaultSecretRefRequired" xml:space="preserve">
     <value>A vault secret reference is required for API or hybrid integration modes.</value>
   </data>
+  <data name="Finance.Providers.AuditReasonRequired" xml:space="preserve">
+    <value>Please provide a clear reason (at least 5 characters) for publishing this configuration version.</value>
+  </data>
+  <data name="Finance.Providers.ConfigVersionConflict" xml:space="preserve">
+    <value>Another configuration version was published at the same time. Please refresh and try again.</value>
+  </data>
+  <data name="Finance.Transfers.AmountBelowMinimum" xml:space="preserve">
+    <value>The entered amount is below the minimum allowed for this provider.</value>
+  </data>
+  <data name="Finance.Transfers.AmountAboveMaximum" xml:space="preserve">
+    <value>The entered amount exceeds the maximum allowed for this provider.</value>
+  </data>
+  <data name="Finance.Payouts.FeeExceedsAmount" xml:space="preserve">
+    <value>The requested payout amount must be greater than the provider fee.</value>
+  </data>
   <data name="Finance.Accounts.NotFound" xml:space="preserve">
     <value>The requested financial account was not found.</value>
   </data>

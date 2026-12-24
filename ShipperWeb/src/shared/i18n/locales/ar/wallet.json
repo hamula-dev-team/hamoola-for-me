@@ -54,7 +54,21 @@
     "selectAccount": "يرجى اختيار حساب حمولة الاستلامي أولاً.",
     "selectBeneficiary": "يرجى اختيار حساب مستفيد موثّق أولاً.",
     "amountPositive": "يرجى إدخال مبلغ صحيح أكبر من صفر.",
-    "referenceRequired": "يرجى إدخال رقم الحوالة أو المرجع البنكي."
+    "referenceRequired": "يرجى إدخال رقم الحوالة أو المرجع البنكي.",
+    "belowMinimum": "المبلغ أقل من الحد الأدنى المسموح به ({{min}} {{currency}}).",
+    "aboveMaximum": "المبلغ أكبر من الحد الأقصى المسموح به ({{max}} {{currency}}).",
+    "feeExceedsAmount": "يجب أن يكون مبلغ السحب أكبر من رسوم المزود."
+  },
+  "feePreview": {
+    "title": "ملخص العملية قبل الإرسال",
+    "requestedAmount": "المبلغ المطلوب",
+    "providerFee": "رسوم المزود",
+    "noFee": "بدون رسوم",
+    "netAmount": "الصافي المستلم",
+    "allowedRange": "المسموح: {{min}} – {{max}} {{currency}}",
+    "minOnly": "أقل مبلغ: {{min}} {{currency}}",
+    "maxOnly": "أعلى مبلغ: {{max}} {{currency}}",
+    "note": "الرسوم حسب تعرفة المزود المعتمدة وتُخصم من مبلغ السحب."
   },
   "toasts": {
     "topupSubmitted": "تم استلام طلب شحن المحفظة بنجاح وهو الآن قيد المراجعة المالية.",

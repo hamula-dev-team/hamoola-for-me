@@ -186,6 +186,13 @@ internal sealed class FinanceProvidersService(
             return Result<FinancialProviderConfigDto>.Failure(new DomainError("Finance.Providers.NotFound", ErrorKind.NotFound));
         }
 
+        var trimmedReason = request.AuditReason?.Trim() ?? string.Empty;
+        if (trimmedReason.Length < 5)
+        {
+            return Result<FinancialProviderConfigDto>.Failure(
+                new DomainError("Finance.Providers.AuditReasonRequired", ErrorKind.Validation));
+        }
+
         var existing = await db.FinancialProviderConfigurations
             .Where(c => c.FinancialProviderId == providerId)
             .ToListAsync(ct);
@@ -205,7 +212,8 @@ internal sealed class FinanceProvidersService(
             request.WebhookEnabled,
             request.IsActive,
             guard.Value,
-            nowUtc);
+            nowUtc,
+            trimmedReason);
 
         if (!created.IsSuccess) return Result<FinancialProviderConfigDto>.Failure(created.Error!);
 
@@ -215,7 +223,16 @@ internal sealed class FinanceProvidersService(
         }
 
         db.FinancialProviderConfigurations.Add(created.Value!);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
+        {
+            return Result<FinancialProviderConfigDto>.Failure(
+                new DomainError("Finance.Providers.ConfigVersionConflict", ErrorKind.Conflict));
+        }
+
         return Result<FinancialProviderConfigDto>.Success(MapConfig(created.Value!));
     }
 
@@ -406,10 +423,28 @@ internal sealed class FinanceProvidersService(
             .ThenBy(a => a.AccountDisplayNameAr)
             .ToListAsync(ct);
 
+        var activeProviderIds = providers.Select(p => p.ProviderId).ToList();
+        var activeConfigs = activeProviderIds.Count == 0
+            ? []
+            : await db.FinancialProviderConfigurations
+                .AsNoTracking()
+                .Where(c => activeProviderIds.Contains(c.FinancialProviderId) && c.IsCurrent && c.IsActive)
+                .Select(c => new ActiveProviderConfigSummaryDto(
+                    c.ProviderConfigId,
+                    c.FinancialProviderId,
+                    c.ConfigVersion,
+                    c.IntegrationMode,
+                    c.FeeType,
+                    c.FeeValue,
+                    c.MinOperationAmount,
+                    c.MaxOperationAmount))
+                .ToListAsync(ct);
+
         var mappedAccounts = await MapPlatformAccountsAsync(accounts, ct);
         return Result<FundingOptionsDto>.Success(new FundingOptionsDto(
             providers.Select(MapProvider).ToList(),
-            mappedAccounts));
+            mappedAccounts,
+            activeConfigs));
     }
 
     private Result<Guid> EnsureFinanceAdmin()
@@ -503,6 +538,7 @@ internal sealed class FinanceProvidersService(
         c.VaultSecretRef,
         c.WebhookEnabled,
         c.IsActive,
+        c.AuditReason,
         c.CreatedAtUtc);
 
     private static PlatformFinancialAccountDto MapPlatformAccount(

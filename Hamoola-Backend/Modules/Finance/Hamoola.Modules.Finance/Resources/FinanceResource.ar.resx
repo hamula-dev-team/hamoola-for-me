@@ -135,6 +135,21 @@
   <data name="Finance.Providers.VaultSecretRefRequired" xml:space="preserve">
     <value>المرجع السري (Vault Secret Ref) إلزامي لأنماط التكامل عبر API أو الهجين.</value>
   </data>
+  <data name="Finance.Providers.AuditReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب واضح للتعديل (5 أحرف على الأقل).</value>
+  </data>
+  <data name="Finance.Providers.ConfigVersionConflict" xml:space="preserve">
+    <value>تم نشر إصدار آخر في نفس اللحظة. يرجى التحديث والمحاولة مجدداً.</value>
+  </data>
+  <data name="Finance.Transfers.AmountBelowMinimum" xml:space="preserve">
+    <value>المبلغ أقل من الحد الأدنى المسموح به لهذا المزود.</value>
+  </data>
+  <data name="Finance.Transfers.AmountAboveMaximum" xml:space="preserve">
+    <value>المبلغ أكبر من الحد الأقصى المسموح به لهذا المزود.</value>
+  </data>
+  <data name="Finance.Payouts.FeeExceedsAmount" xml:space="preserve">
+    <value>يجب أن يكون مبلغ السحب أكبر من رسوم المزود.</value>
+  </data>
   <data name="Finance.Accounts.NotFound" xml:space="preserve">
     <value>الحساب المالي المطلوب غير موجود.</value>
   </data>

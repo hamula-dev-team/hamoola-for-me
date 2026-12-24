@@ -51,6 +51,7 @@ export interface FinancialProviderConfigDto {
   vaultSecretRef: string | null;
   webhookEnabled: boolean;
   isActive: boolean;
+  auditReason?: string | null;
   createdAtUtc?: string | null;
 }
 

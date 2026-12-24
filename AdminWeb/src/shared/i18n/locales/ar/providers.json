@@ -2,15 +2,15 @@
   "pageTitle": "البنوك والمحافظ",
   "syncLabel": "محدّث",
   "tabs": {
-    "providers": "البنوك والمحافظ والمزودون",
-    "configs": "الإعدادات والرسوم المؤرخة",
-    "accounts": "حسابات حمولة الرسمية"
+    "providers": "البنوك والمحافظ",
+    "configs": "إصدارات الرسوم",
+    "accounts": "حسابات حمولة"
   },
   "kpi": {
     "activeProviders": "المزودون النشطون",
     "activeProvidersSub": "{{banks}} بنك • {{wallets}} محفظة إلكترونية",
-    "apiConnected": "قنوات مربوطة آلياً",
-    "apiConnectedSub": "{{manual}} وضع إيصال يدوي فقط",
+    "apiConnected": "قنوات تلقائية",
+    "apiConnectedSub": "{{manual}} يدوي فقط",
     "activeAccounts": "حسابات حمولة النشطة",
     "activeAccountsSub": "{{currencies}}",
     "noActiveAccounts": "لا توجد حسابات مفعّلة بعد",
@@ -35,7 +35,7 @@
   },
   "addButtons": {
     "providers": "إضافة بنك أو محفظة",
-    "configs": "نشر إصدار إعدادات جديد",
+    "configs": "نشر إصدار جديد",
     "accounts": "إضافة حساب رسمي لحمولة"
   },
   "categories": {
@@ -45,9 +45,13 @@
     "RemittanceNetwork": "شبكة حوالات"
   },
   "modes": {
-    "ManualReceiptOnly": "إيصال تحويل يدوي فقط",
-    "ApiGateway": "ربط بوابة دفع آلية",
-    "Hybrid": "هجين (آلي + إيصال يدوي)"
+    "ManualReceiptOnly": "إيصال تحويل يدوي",
+    "ApiGateway": "الدفع التلقائي المباشر",
+    "Hybrid": "الطريقتين معاً"
+  },
+  "modeBadges": {
+    "availableNow": "متاح الآن",
+    "comingSoon": "قريباً"
   },
   "feeTypes": {
     "None": "بدون رسوم",
@@ -60,11 +64,12 @@
     "categoryCountry": "التصنيف والدولة",
     "currencies": "العملات المدعومة",
     "capabilities": "قنوات الشحن والصرف",
-    "integrationMode": "نمط التكامل",
+    "integrationMode": "طريقة الربط",
     "version": "الإصدار",
     "fee": "الرسوم",
-    "bounds": "حدود العملية",
-    "vaultRef": "مرجع الخزنة الآمن",
+    "bounds": "أقل / أعلى مبلغ",
+    "vaultRef": "سبب التعديل",
+    "auditReason": "سبب التعديل",
     "accountName": "حساب حمولة الاستلامي",
     "accountNumber": "رقم الحساب / المعرّف",
     "ledgerLink": "حساب الأستاذ (1:1)",
@@ -94,15 +99,16 @@
     "closeAria": "إغلاق لوحة التحرير المالية",
     "createProvider": "إضافة بنك أو محفظة مالية",
     "editProvider": "تعديل المزود: {{name}}",
-    "createConfig": "نشر إصدار إعدادات مزود جديد",
-    "editConfig": "إصدار إعدادات جديد لـ: {{name}}",
+    "createConfig": "نشر إصدار جديد",
+    "editConfig": "نشر إصدار جديد",
     "createAccount": "إضافة حساب رسمي لحمولة",
     "editAccount": "تعديل حساب حمولة: {{name}}",
     "immutableCodeNote": "رمز المزود ثابت بعد الإنشاء لحماية السجلات والحسابات المرتبطة.",
     "immutableAccountKeysNote": "المزود والعملة مقفلان بعد إنشاء الحساب لمنع كسر المطابقة المحاسبية (1:1).",
     "autoLedgerNotice": "يربط الخادم كل حساب استلام تلقائياً بحساب أستاذ محاسبي مقابل (1:1) بنفس العملة دون اختيار يدوي.",
     "linkedLedgerReadonly": "حساب الأستاذ المرتبط (للقراءة فقط)",
-    "configVersionHint": "كل حفظ هنا ينشر إصداراً مؤرخاً جديداً (v{{nextVersion}}) مع إبقاء الإصدارات السابقة للتدقيق المحاسبي.",
+    "configVersionHint": "تُخصم الرسوم من مبلغ السحب، ويرى المستخدم الرسوم والصافي قبل الإرسال.",
+    "publishConfigButton": "حفظ ونشر الإصدار",
     "noSecretWarning": "أدخل اسم مرجع الخزنة فقط — يُمنع إدخال مفاتيح الربط السرية مباشرة."
   },
   "fields": {
@@ -121,11 +127,11 @@
     "supportsApiPayout": "يدعم الصرف الآلي",
     "isApiEnabled": "الربط الآلي مفعل تشغيلياً",
     "selectProvider": "اختر البنك أو المحفظة",
-    "integrationMode": "نمط التكامل المعتمد",
+    "integrationMode": "طريقة الربط",
     "feeType": "نوع الرسوم",
     "feeValue": "قيمة الرسوم",
-    "minOperationAmount": "الحد الأدنى للعملية (اختياري)",
-    "maxOperationAmount": "الحد الأقصى للعملية (اختياري)",
+    "minOperationAmount": "أقل مبلغ",
+    "maxOperationAmount": "أعلى مبلغ",
     "vaultSecretRef": "مرجع السر في الخزنة",
     "webhookEnabled": "تفعيل استقبال الإشعارات الفورية",
     "currencyCode": "عملة الحساب",
@@ -139,8 +145,8 @@
     "dailyCollectionLimit": "السقف اليومي للتحصيل (اختياري)",
     "isAllowedForTopup": "متاح لاستقبال شحن المحافظ",
     "isAllowedForPayoutSource": "يُستخدم كمصدر للصرف الخارجي",
-    "auditReason": "سبب التعديل المالي / نشر الإصدار",
-    "auditReasonPlaceholder": "اكتب سبب التعديل لتوثيقه في سجل التدقيق المالي...",
+    "auditReason": "سبب التعديل",
+    "auditReasonPlaceholder": "مثال: تعديل رسوم السحب حسب تعرفة البنك الجديدة",
     "nameArPlaceholder": "بنك الكريمي للتمويل الأصغر الإسلامي",
     "accountDisplayNameArPlaceholder": "حساب حمولة الرئيسي — الكريمي (ريال يمني)",
     "accountHolderPlaceholder": "شركة حمولة للخدمات اللوجستية المحدودة",
@@ -149,7 +155,7 @@
     "selectPlaceholder": "اختر من القائمة..."
   },
   "actions": {
-    "publishNewVersion": "نشر إصدار جديد"
+    "publishNewVersion": "إصدار جديد"
   },
   "confirm": {
     "deactivateTitle": "تأكيد تعطيل «{{name}}»",

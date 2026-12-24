@@ -25,6 +25,7 @@ internal sealed class FinancialProviderConfigEntityConfiguration : IEntityTypeCo
         builder.Property(c => c.WebhookEnabled).IsRequired();
         builder.Property(c => c.IsActive).IsRequired();
         builder.Property(c => c.CreatedByFinanceAdminUserId).IsRequired();
+        builder.Property(c => c.AuditReason);
         builder.Property(c => c.CreatedAtUtc).IsRequired();
         builder.Property(c => c.UpdatedAtUtc).IsRequired();
 

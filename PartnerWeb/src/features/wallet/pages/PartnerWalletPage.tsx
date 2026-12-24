@@ -12,6 +12,7 @@ import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { partnerWalletApi } from '../api/walletApi.ts';
+import { computeProviderFeePreview } from '../utils/providerFeePreview.ts';
 import type {
   FundingOptionsDto,
   LedgerEntryDto,
@@ -107,6 +108,68 @@ export function PartnerWalletPage() {
     () => new Map(fundingOptions.providers.map((p) => [p.providerId, p])),
     [fundingOptions.providers],
   );
+
+  const activeConfigsByProviderId = useMemo(
+    () =>
+      new Map(
+        (fundingOptions.activeConfigs ?? []).map((c) => [c.financialProviderId, c]),
+      ),
+    [fundingOptions.activeConfigs],
+  );
+
+  const selectedTopUpPlatformAccount = useMemo(
+    () =>
+      fundingOptions.platformAccounts.find(
+        (a) => a.platformAccountId === selectedPlatformAccountId,
+      ),
+    [fundingOptions.platformAccounts, selectedPlatformAccountId],
+  );
+
+  const topUpBoundsPreview = useMemo(() => {
+    const cfg = selectedTopUpPlatformAccount
+      ? activeConfigsByProviderId.get(selectedTopUpPlatformAccount.financialProviderId)
+      : undefined;
+    return computeProviderFeePreview(Number(topupAmount), cfg);
+  }, [activeConfigsByProviderId, selectedTopUpPlatformAccount, topupAmount]);
+
+  const selectedPayoutAccount = useMemo(
+    () => accounts.find((a) => a.userFinancialAccountId === payoutAccountId),
+    [accounts, payoutAccountId],
+  );
+
+  const payoutPreview = useMemo(() => {
+    const cfg = selectedPayoutAccount
+      ? activeConfigsByProviderId.get(selectedPayoutAccount.financialProviderId)
+      : undefined;
+    return computeProviderFeePreview(Number(payoutAmount), cfg);
+  }, [activeConfigsByProviderId, payoutAmount, selectedPayoutAccount]);
+
+  const formatBoundsHint = (
+    minAmount: number | null,
+    maxAmount: number | null,
+    currency: string,
+  ): string | null => {
+    if (minAmount !== null && maxAmount !== null) {
+      return t('wallet:feePreview.allowedRange', {
+        min: new Intl.NumberFormat(lang === 'ar' ? 'ar-YE' : 'en-US').format(minAmount),
+        max: new Intl.NumberFormat(lang === 'ar' ? 'ar-YE' : 'en-US').format(maxAmount),
+        currency,
+      });
+    }
+    if (minAmount !== null) {
+      return t('wallet:feePreview.minOnly', {
+        min: new Intl.NumberFormat(lang === 'ar' ? 'ar-YE' : 'en-US').format(minAmount),
+        currency,
+      });
+    }
+    if (maxAmount !== null) {
+      return t('wallet:feePreview.maxOnly', {
+        max: new Intl.NumberFormat(lang === 'ar' ? 'ar-YE' : 'en-US').format(maxAmount),
+        currency,
+      });
+    }
+    return null;
+  };
 
   const topupEligibleAccounts = useMemo(
     () => accounts.filter((a) => a.isActive && a.supportsTopup),
@@ -266,6 +329,24 @@ export function PartnerWalletPage() {
     const platformAcc = fundingOptions.platformAccounts.find(
       (a) => a.platformAccountId === selectedPlatformAccountId,
     );
+    if (platformAcc && topUpBoundsPreview.belowMin && topUpBoundsPreview.minAmount !== null) {
+      setTopupError(
+        t('wallet:validation.belowMinimum', {
+          min: topUpBoundsPreview.minAmount,
+          currency: platformAcc.currencyCode,
+        }),
+      );
+      return;
+    }
+    if (platformAcc && topUpBoundsPreview.aboveMax && topUpBoundsPreview.maxAmount !== null) {
+      setTopupError(
+        t('wallet:validation.aboveMaximum', {
+          max: topUpBoundsPreview.maxAmount,
+          currency: platformAcc.currencyCode,
+        }),
+      );
+      return;
+    }
     const provider = platformAcc
       ? providersById.get(platformAcc.financialProviderId)
       : undefined;
@@ -325,6 +406,28 @@ export function PartnerWalletPage() {
     }
 
     const account = accounts.find((a) => a.userFinancialAccountId === payoutAccountId);
+    if (account && payoutPreview.belowMin && payoutPreview.minAmount !== null) {
+      setPayoutError(
+        t('wallet:validation.belowMinimum', {
+          min: payoutPreview.minAmount,
+          currency: account.currencyCode,
+        }),
+      );
+      return;
+    }
+    if (account && payoutPreview.aboveMax && payoutPreview.maxAmount !== null) {
+      setPayoutError(
+        t('wallet:validation.aboveMaximum', {
+          max: payoutPreview.maxAmount,
+          currency: account.currencyCode,
+        }),
+      );
+      return;
+    }
+    if (payoutPreview.feeExceedsAmount) {
+      setPayoutError(t('wallet:validation.feeExceedsAmount'));
+      return;
+    }
     const payoutMethod =
       account?.providerCategory === 'MobileEWallet'
         ? 'WalletTransfer'
@@ -601,6 +704,20 @@ export function PartnerWalletPage() {
                   required
                   className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13.5px] text-ink tabular-nums"
                 />
+                {selectedTopUpPlatformAccount &&
+                  formatBoundsHint(
+                    topUpBoundsPreview.minAmount,
+                    topUpBoundsPreview.maxAmount,
+                    selectedTopUpPlatformAccount.currencyCode,
+                  ) && (
+                    <p className="mt-1 text-[11.5px] font-medium text-ink-muted tabular-nums">
+                      {formatBoundsHint(
+                        topUpBoundsPreview.minAmount,
+                        topUpBoundsPreview.maxAmount,
+                        selectedTopUpPlatformAccount.currencyCode,
+                      )}
+                    </p>
+                  )}
               </div>
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
@@ -698,38 +815,119 @@ export function PartnerWalletPage() {
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                    {t('wallet:payoutForm.chooseAccount')}
-                  </label>
-                  <SearchableSelect
-                    value={payoutAccountId}
-                    onValueChange={setPayoutAccountId}
-                    className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
-                  >
-                    {verifiedPayoutAccounts.map((acc) => (
-                      <option key={acc.userFinancialAccountId} value={acc.userFinancialAccountId}>
-                        {(acc.accountAliasName || (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn))} — •••• {acc.accountNumberOrIdentifier.slice(-4)} ({acc.currencyCode})
-                      </option>
-                    ))}
-                  </SearchableSelect>
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="space-y-3 lg:col-span-7">
+                  <div>
+                    <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                      {t('wallet:payoutForm.chooseAccount')}
+                    </label>
+                    <SearchableSelect
+                      value={payoutAccountId}
+                      onValueChange={setPayoutAccountId}
+                      className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
+                    >
+                      {verifiedPayoutAccounts.map((acc) => (
+                        <option key={acc.userFinancialAccountId} value={acc.userFinancialAccountId}>
+                          {(acc.accountAliasName || (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn))} — •••• {acc.accountNumberOrIdentifier.slice(-4)} ({acc.currencyCode})
+                        </option>
+                      ))}
+                    </SearchableSelect>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                      {t('wallet:payoutForm.amount')}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="1"
+                        step="any"
+                        dir="ltr"
+                        value={payoutAmount}
+                        onChange={(e) => setPayoutAmount(e.target.value)}
+                        required
+                        className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 pe-14 text-[13.5px] text-ink tabular-nums"
+                      />
+                      {selectedPayoutAccount && (
+                        <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11.5px] font-bold text-ink-muted">
+                          {selectedPayoutAccount.currencyCode}
+                        </span>
+                      )}
+                    </div>
+                    {selectedPayoutAccount &&
+                      formatBoundsHint(
+                        payoutPreview.minAmount,
+                        payoutPreview.maxAmount,
+                        selectedPayoutAccount.currencyCode,
+                      ) && (
+                        <p className="mt-1 text-[11.5px] font-medium text-ink-muted tabular-nums">
+                          {formatBoundsHint(
+                            payoutPreview.minAmount,
+                            payoutPreview.maxAmount,
+                            selectedPayoutAccount.currencyCode,
+                          )}
+                        </p>
+                      )}
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                    {t('wallet:payoutForm.amount')}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="any"
-                    dir="ltr"
-                    value={payoutAmount}
-                    onChange={(e) => setPayoutAmount(e.target.value)}
-                    required
-                    className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13.5px] text-ink tabular-nums"
-                  />
-                </div>
+
+                {selectedPayoutAccount && (
+                  <aside className="flex flex-col justify-between rounded-[14px] border border-line-subtle bg-surface-subtle p-4 lg:col-span-5">
+                    <div className="space-y-2.5">
+                      <p className="flex items-center gap-2 text-[12.5px] font-bold text-ink">
+                        <AppIcon name="fileText" size="xs" />
+                        <span>{t('wallet:feePreview.title')}</span>
+                      </p>
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="text-ink-muted">
+                          {t('wallet:feePreview.requestedAmount')}
+                        </span>
+                        <span dir="ltr" className="font-semibold text-ink tabular-nums">
+                          {formatMoney(payoutPreview.amount, selectedPayoutAccount.currencyCode, lang)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="text-ink-muted">
+                          {t('wallet:feePreview.providerFee')}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className={`font-semibold tabular-nums ${
+                            payoutPreview.feeAmount > 0 ? 'text-warning-strong' : 'text-ink-muted'
+                          }`}
+                        >
+                          {payoutPreview.feeAmount > 0
+                            ? `- ${formatMoney(payoutPreview.feeAmount, selectedPayoutAccount.currencyCode, lang)}`
+                            : t('wallet:feePreview.noFee')}
+                        </span>
+                      </div>
+                      <div className="border-t border-dashed border-line pt-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[13.5px] font-bold text-ink">
+                            {t('wallet:feePreview.netAmount')}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className={`text-[18px] font-extrabold tabular-nums ${
+                              payoutPreview.feeExceedsAmount
+                                ? 'text-danger-strong'
+                                : 'text-primary-text'
+                            }`}
+                          >
+                            {formatMoney(
+                              Math.max(0, payoutPreview.netAmount),
+                              selectedPayoutAccount.currencyCode,
+                              lang,
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">
+                      {t('wallet:feePreview.note')}
+                    </p>
+                  </aside>
+                )}
               </div>
             )}
 

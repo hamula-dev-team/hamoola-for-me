@@ -38,6 +38,7 @@ public sealed class FinancialProviderConfiguration
     public bool WebhookEnabled { get; private set; }
     public bool IsActive { get; private set; } = true;
     public Guid CreatedByFinanceAdminUserId { get; private set; }
+    public string? AuditReason { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
@@ -53,7 +54,8 @@ public sealed class FinancialProviderConfiguration
         bool webhookEnabled,
         bool isActive,
         Guid createdByActorUserId,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? auditReason = null)
     {
         if (configVersion < 1)
         {
@@ -104,9 +106,40 @@ public sealed class FinancialProviderConfiguration
             WebhookEnabled = integrationMode != "ManualReceiptOnly" && webhookEnabled,
             IsActive = isActive,
             CreatedByFinanceAdminUserId = createdByActorUserId,
+            AuditReason = string.IsNullOrWhiteSpace(auditReason) ? null : auditReason.Trim(),
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
         });
+    }
+
+    public decimal CalculateFee(decimal amount)
+    {
+        if (amount <= 0m || FeeType == "None" || FeeValue <= 0m)
+        {
+            return 0m;
+        }
+
+        return FeeType switch
+        {
+            "Fixed" => decimal.Round(FeeValue, 4, MidpointRounding.ToEven),
+            "Percentage" => decimal.Round(amount * FeeValue / 100m, 4, MidpointRounding.ToEven),
+            _ => 0m,
+        };
+    }
+
+    public Result ValidateAmountBounds(decimal amount)
+    {
+        if (MinOperationAmount.HasValue && amount < MinOperationAmount.Value)
+        {
+            return Result.Failure(new DomainError("Finance.Transfers.AmountBelowMinimum", ErrorKind.Unprocessable));
+        }
+
+        if (MaxOperationAmount.HasValue && amount > MaxOperationAmount.Value)
+        {
+            return Result.Failure(new DomainError("Finance.Transfers.AmountAboveMaximum", ErrorKind.Unprocessable));
+        }
+
+        return Result.Success();
     }
 
     public void MarkSuperseded(DateTimeOffset nowUtc)

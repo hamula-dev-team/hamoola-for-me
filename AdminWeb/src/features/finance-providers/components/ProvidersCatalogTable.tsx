@@ -429,7 +429,7 @@ export function ProvidersCatalogTable({
                   {t('providers:columns.bounds')}
                 </th>
                 <th className="px-4 py-3 text-start">
-                  {t('providers:columns.vaultRef')}
+                  {t('providers:columns.auditReason')}
                 </th>
                 <th className="w-40 px-4 py-3 text-end">
                   {t('providers:columns.actions')}
@@ -529,8 +529,10 @@ export function ProvidersCatalogTable({
                       {boundsDisplay}
                     </td>
 
-                    <td className="px-4 py-3.5 font-mono text-[12px] text-ink-secondary">
-                      {cfg.vaultSecretRef || t('providers:badges.noValue')}
+                    <td className="max-w-[240px] px-4 py-3.5 text-[12.5px] text-ink-secondary">
+                      <span className="line-clamp-2" title={cfg.auditReason || cfg.vaultSecretRef || undefined}>
+                        {cfg.auditReason || cfg.vaultSecretRef || t('providers:badges.noValue')}
+                      </span>
                     </td>
 
                     <td className="px-4 py-3.5 text-end">

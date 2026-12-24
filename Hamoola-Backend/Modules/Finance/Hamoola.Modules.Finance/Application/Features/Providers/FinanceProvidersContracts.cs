@@ -34,7 +34,18 @@ public sealed record FinancialProviderConfigDto(
     string? VaultSecretRef,
     bool WebhookEnabled,
     bool IsActive,
+    string? AuditReason,
     DateTimeOffset CreatedAtUtc);
+
+public sealed record ActiveProviderConfigSummaryDto(
+    Guid ProviderConfigId,
+    Guid FinancialProviderId,
+    int ConfigVersion,
+    string IntegrationMode,
+    string FeeType,
+    decimal FeeValue,
+    decimal? MinOperationAmount,
+    decimal? MaxOperationAmount);
 
 public sealed record PlatformFinancialAccountDto(
     Guid PlatformAccountId,
@@ -134,4 +145,5 @@ public sealed record ReorderFinanceEntitiesRequest(IReadOnlyList<Guid> OrderedId
 
 public sealed record FundingOptionsDto(
     IReadOnlyList<FinancialProviderDto> Providers,
-    IReadOnlyList<PlatformFinancialAccountDto> PlatformAccounts);
+    IReadOnlyList<PlatformFinancialAccountDto> PlatformAccounts,
+    IReadOnlyList<ActiveProviderConfigSummaryDto> ActiveConfigs);

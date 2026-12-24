@@ -2,15 +2,15 @@
   "pageTitle": "Banks & Wallets",
   "syncLabel": "Synced",
   "tabs": {
-    "providers": "Banks, E-Wallets & Providers",
-    "configs": "Versioned Settings & Fees",
-    "accounts": "Hamoula Platform Accounts"
+    "providers": "Banks & Wallets",
+    "configs": "Fee Versions",
+    "accounts": "Hamoula Accounts"
   },
   "kpi": {
     "activeProviders": "Active Providers",
     "activeProvidersSub": "{{banks}} banks • {{wallets}} mobile wallets",
-    "apiConnected": "API-Connected Channels",
-    "apiConnectedSub": "{{manual}} manual receipt only",
+    "apiConnected": "Direct Auto Channels",
+    "apiConnectedSub": "{{manual}} manual only",
     "activeAccounts": "Active Platform Accounts",
     "activeAccountsSub": "{{currencies}}",
     "noActiveAccounts": "No active accounts yet",
@@ -35,7 +35,7 @@
   },
   "addButtons": {
     "providers": "Add Bank or E-Wallet",
-    "configs": "Publish Config Version",
+    "configs": "Publish New Version",
     "accounts": "Add Platform Account"
   },
   "categories": {
@@ -45,9 +45,13 @@
     "RemittanceNetwork": "Remittance Network"
   },
   "modes": {
-    "ManualReceiptOnly": "Manual Receipt Only",
-    "ApiGateway": "API Gateway",
-    "Hybrid": "Hybrid (API + Manual)"
+    "ManualReceiptOnly": "Manual Transfer Receipt",
+    "ApiGateway": "Direct Bank Payment",
+    "Hybrid": "Both Methods"
+  },
+  "modeBadges": {
+    "availableNow": "Available",
+    "comingSoon": "Soon"
   },
   "feeTypes": {
     "None": "No Fee",
@@ -60,11 +64,12 @@
     "categoryCountry": "Category & Country",
     "currencies": "Supported Currencies",
     "capabilities": "Top-Up & Payout Capabilities",
-    "integrationMode": "Integration Mode",
+    "integrationMode": "Connection",
     "version": "Version",
     "fee": "Fee",
-    "bounds": "Operation Bounds",
-    "vaultRef": "Vault Secret Ref",
+    "bounds": "Min / Max",
+    "vaultRef": "Change Reason",
+    "auditReason": "Change Reason",
     "accountName": "Platform Account",
     "accountNumber": "Account / Identifier",
     "ledgerLink": "Ledger Account (1:1)",
@@ -94,15 +99,16 @@
     "closeAria": "Close finance configuration drawer",
     "createProvider": "Add Financial Provider",
     "editProvider": "Edit Provider: {{name}}",
-    "createConfig": "Publish Provider Config Version",
-    "editConfig": "New Config Version for: {{name}}",
+    "createConfig": "Publish New Version",
+    "editConfig": "Publish New Version",
     "createAccount": "Add Platform Financial Account",
     "editAccount": "Edit Platform Account: {{name}}",
     "immutableCodeNote": "Provider code is locked after creation to protect linked accounts and audits.",
     "immutableAccountKeysNote": "Provider and currency are locked after account creation to preserve 1:1 ledger matching.",
     "autoLedgerNotice": "The backend automatically provisions and links a matching 1:1 ledger account in the same currency without manual UUID selection.",
     "linkedLedgerReadonly": "Linked Ledger Account (Read-Only)",
-    "configVersionHint": "Saving publishes an immutable versioned config (v{{nextVersion}}) while preserving prior versions for financial audit.",
+    "configVersionHint": "Fees are deducted from the withdrawal amount; users preview fee and net payout before submitting.",
+    "publishConfigButton": "Save & Publish Version",
     "noSecretWarning": "Enter a Key Vault reference path only (e.g. kv://prod/kurimi-key) — never raw API secrets."
   },
   "fields": {
@@ -121,11 +127,11 @@
     "supportsApiPayout": "Supports API Payout",
     "isApiEnabled": "API Integration Enabled",
     "selectProvider": "Financial Provider",
-    "integrationMode": "Integration Mode",
+    "integrationMode": "Connection Method",
     "feeType": "Fee Type",
     "feeValue": "Fee Value",
-    "minOperationAmount": "Min Operation Amount (Optional)",
-    "maxOperationAmount": "Max Operation Amount (Optional)",
+    "minOperationAmount": "Min Amount",
+    "maxOperationAmount": "Max Amount",
     "vaultSecretRef": "Vault Secret Reference",
     "webhookEnabled": "Webhook Listener Enabled",
     "currencyCode": "Account Currency",
@@ -139,8 +145,8 @@
     "dailyCollectionLimit": "Daily Collection Limit (Optional)",
     "isAllowedForTopup": "Allowed for Wallet Top-Ups",
     "isAllowedForPayoutSource": "Allowed as Payout Source",
-    "auditReason": "Financial Audit Reason",
-    "auditReasonPlaceholder": "Document why these financial settings/accounts are changing...",
+    "auditReason": "Change Reason",
+    "auditReasonPlaceholder": "e.g. Updated withdrawal fee per bank tariff",
     "nameArPlaceholder": "Al-Kuraimi Islamic Microfinance Bank",
     "accountDisplayNameArPlaceholder": "Hamoola Main Treasury — Kuraimi (YER)",
     "accountHolderPlaceholder": "Hamoola Logistics Ltd.",

@@ -464,18 +464,22 @@ internal sealed class TopUpsPayoutsService(
             }
         }
 
+        var activeConfig = await db.FinancialProviderConfigurations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.FinancialProviderId == platformAccount.FinancialProviderId && c.IsCurrent && c.IsActive, ct);
+
+        if (activeConfig is not null)
+        {
+            var boundsCheck = activeConfig.ValidateAmountBounds(request.Amount);
+            if (!boundsCheck.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(boundsCheck.Error!);
+        }
+
         var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
             guard.Value.AccountId,
             platformAccount.CurrencyCode,
             guard.Value.ActorUserId,
             ct);
         if (!ensured.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(ensured.Error!);
-
-        var activeConfigId = await db.FinancialProviderConfigurations
-            .AsNoTracking()
-            .Where(c => c.FinancialProviderId == platformAccount.FinancialProviderId && c.IsCurrent && c.IsActive)
-            .Select(c => (Guid?)c.ProviderConfigId)
-            .FirstOrDefaultAsync(ct);
 
         var created = WalletTopUpRequest.Create(
             ensured.Value.Wallet.WalletId,
@@ -484,7 +488,7 @@ internal sealed class TopUpsPayoutsService(
             request.UserFinancialAccountId,
             platformAccount.PlatformAccountId,
             platformAccount.FinancialProviderId,
-            activeConfigId,
+            activeConfig?.ProviderConfigId,
             request.TopupMethod,
             platformAccount.CurrencyCode,
             request.Amount,
@@ -670,6 +674,23 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.NotVerifiedForPayout", ErrorKind.Unprocessable));
         }
 
+        var activeConfig = await db.FinancialProviderConfigurations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.FinancialProviderId == beneficiary.FinancialProviderId && c.IsCurrent && c.IsActive, ct);
+
+        if (activeConfig is not null)
+        {
+            var boundsCheck = activeConfig.ValidateAmountBounds(request.RequestedAmount);
+            if (!boundsCheck.IsSuccess) return Result<PayoutRequestDto>.Failure(boundsCheck.Error!);
+        }
+
+        var providerFee = activeConfig?.CalculateFee(request.RequestedAmount) ?? 0m;
+        if (request.RequestedAmount - providerFee <= 0m)
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Payouts.FeeExceedsAmount", ErrorKind.Unprocessable));
+        }
+
         var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
             guard.Value.AccountId,
             beneficiary.CurrencyCode,
@@ -704,11 +725,11 @@ internal sealed class TopUpsPayoutsService(
             guard.Value.ActorUserId,
             beneficiary.UserFinancialAccountId,
             beneficiary.FinancialProviderId,
-            providerConfigId: null,
+            providerConfigId: activeConfig?.ProviderConfigId,
             request.PayoutMethod,
             beneficiary.CurrencyCode,
             request.RequestedAmount,
-            providerFeeAmount: 0m,
+            providerFeeAmount: providerFee,
             holdRes.Value!.LedgerCommitId,
             request.IdempotencyKey,
             timeProvider.GetUtcNow());
@@ -822,6 +843,31 @@ internal sealed class TopUpsPayoutsService(
             ct);
         if (!ensured.IsSuccess) return Result<PayoutRequestDto>.Failure(ensured.Error!);
 
+        var settleLines = new List<PostLedgerLineCommand>
+        {
+            new(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Debit", payout.RequestedAmount, "Settle held payout"),
+            new(platAccount.LinkedLedgerAccountId, "NotApplicable", "Credit", payout.NetDisbursementAmount, "Platform disbursement"),
+        };
+
+        if (payout.ProviderFeeAmount > 0m)
+        {
+            var feeAccountRes = await ledgerService.EnsureSystemLedgerAccountAsync(
+                DoubleEntryLedgerService.PlatformFeeRevenueCode,
+                "Platform Fee Revenue",
+                payout.CurrencyCode,
+                "Credit",
+                guard.Value,
+                ct);
+            if (!feeAccountRes.IsSuccess) return Result<PayoutRequestDto>.Failure(feeAccountRes.Error!);
+
+            settleLines.Add(new(
+                feeAccountRes.Value!.LedgerAccountId,
+                "NotApplicable",
+                "Credit",
+                payout.ProviderFeeAmount,
+                "Provider payout fee"));
+        }
+
         var settleRes = await ledgerService.PostBalancedCommitAsync(
             new PostLedgerCommitCommand(
                 IdempotencyScope: "PayoutSettled",
@@ -832,11 +878,7 @@ internal sealed class TopUpsPayoutsService(
                 CurrencyCode: payout.CurrencyCode,
                 CreatedByActorUserId: guard.Value,
                 Notes: request.ReviewNotes ?? $"Disbursed ref {request.ExternalPayoutReference.Trim()}",
-                Lines:
-                [
-                    new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Debit", payout.RequestedAmount, "Settle held payout"),
-                    new PostLedgerLineCommand(platAccount.LinkedLedgerAccountId, "NotApplicable", "Credit", payout.RequestedAmount, "Platform disbursement"),
-                ],
+                Lines: settleLines,
                 AllowDebitWhenFrozen: true),
             ct);
 
