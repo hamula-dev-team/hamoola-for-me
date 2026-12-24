@@ -1,21 +1,52 @@
 {
   "title": "Customer Financial Accounts",
   "subtitle": "Manage user profiles, linked bank/wallet accounts, and ownership proofs before approval.",
+  "roles": {
+    "TRANSPORT_PARTNER": "Transport Partner",
+    "SHIPPER_BUSINESS": "Business Shipper",
+    "SHIPPER_INDIVIDUAL": "Individual Shipper",
+    "INDEPENDENT_DRIVER": "Independent Driver",
+    "FLEET_DRIVER": "Fleet Driver",
+    "SUPER_ADMIN": "Super Admin",
+    "FINANCE_ADMIN": "Finance Admin"
+  },
+  "viewMode": {
+    "label": "View Mode",
+    "cards": "Cards",
+    "table": "Table"
+  },
+  "table": {
+    "user": "User",
+    "accounts": "Financial Accounts",
+    "readiness": "Readiness",
+    "actions": "Action"
+  },
   "stats": {
     "totalUsers": "Total Users",
     "pending": "Pending Verification",
     "verifiedReady": "Verified Ready",
     "riskAlerts": "Risk Alerts"
   },
+  "profileStats": {
+    "total": "Total",
+    "verified": "Verified",
+    "pending": "Pending",
+    "issues": "Rejected / Disabled"
+  },
   "filters": {
     "allProviders": "All Banks & Wallets",
     "allStatuses": "All Statuses",
     "allCurrencies": "All Currencies",
-    "searchPlaceholder": "Search by user name, account number, or provider..."
+    "searchPlaceholder": "Search by user name, account alias, number, or provider..."
   },
   "labels": {
     "customer": "Customer",
-    "accountCount": "{{count}} active accounts"
+    "accountCount_one": "1 active account",
+    "accountCount_other": "{{count}} active accounts",
+    "accountCount": "{{count}} active accounts",
+    "moreAccounts_one": "+ 1 more account",
+    "moreAccounts_other": "+ {{count}} more accounts",
+    "moreAccounts": "+ {{count}} more accounts"
   },
   "readiness": {
     "NoAccount": "No Account",
@@ -26,6 +57,14 @@
   "ownership": {
     "Company": "Company Name",
     "RegisteredOwner": "Registered Owner"
+  },
+  "identifierTypes": {
+    "BankAccountNumber": "Bank Account Number",
+    "WalletMobileNumber": "Wallet Mobile Number",
+    "AlternativeAlias": "Alternative Alias",
+    "CustomerHasibId": "Hasib Customer ID",
+    "RemittanceRecipient": "Remittance Recipient",
+    "IBAN": "IBAN"
   },
   "nameMatch": {
     "Exact": "Name Match",
@@ -67,17 +106,25 @@
   },
   "actions": {
     "refresh": "Refresh",
+    "backToList": "Back to Users",
     "openProfile": "Open Profile",
+    "reviewProfile": "Review Profile",
     "reviewProof": "Review Proof",
+    "reviewAndVerify": "Review & Verify",
+    "viewDetailsAndProof": "View Details & Proof",
     "manageAccount": "Manage Account",
     "verify": "Verify Account",
     "reject": "Reject",
+    "rejectShort": "Reject",
     "confirmReject": "Confirm Rejection",
     "disable": "Disable Account",
+    "disableShort": "Disable",
     "confirmDisable": "Confirm Disable",
     "reopen": "Reopen for Review",
     "reveal": "Show",
     "hide": "Hide",
+    "copy": "Copy",
+    "copied": "Copied",
     "back": "Back",
     "cancel": "Close",
     "selfOwnedLocked": "Self-review forbidden"
@@ -85,8 +132,12 @@
   "badges": {
     "supportsTopup": "Top-Up",
     "supportsPayout": "Payout",
+    "defaultTopup": "Default Top-Up",
+    "defaultPayout": "Default Payout",
     "duplicateAlert": "Duplicate ID",
-    "proofAttached": "Proof Attached"
+    "proofAttached": "Proof Attached",
+    "remittanceProof": "Remittance — 4-Part Name",
+    "noProofFile": "No Proof File"
   },
   "statuses": {
     "PendingVerification": "Pending Verification",
@@ -118,6 +169,7 @@
   },
   "empty": {
     "title": "No Matching Financial Accounts",
+    "profileNotFound": "Financial profile not found",
     "desc": "Bank accounts and e-wallets added by users will appear here automatically."
   }
 }

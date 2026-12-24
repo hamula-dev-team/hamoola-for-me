@@ -38,6 +38,7 @@ function matchTone(match: NameMatchStatus): StatusBadgeTone {
 
 export interface AccountProofReviewModalProps {
   account: AdminUserFinancialAccountDto;
+  initialMode?: 'review' | 'reject' | 'disable';
   isArabic: boolean;
   busy: boolean;
   serverError: string | null;
@@ -50,6 +51,7 @@ export interface AccountProofReviewModalProps {
 
 export function AccountProofReviewModal({
   account,
+  initialMode = 'review',
   isArabic,
   busy,
   serverError,
@@ -64,7 +66,7 @@ export function AccountProofReviewModal({
   const [identifierMatched, setIdentifierMatched] = useState(false);
   const [proofAuthentic, setProofAuthentic] = useState(false);
   const [notes, setNotes] = useState('');
-  const [mode, setMode] = useState<'review' | 'reject' | 'disable'>('review');
+  const [mode, setMode] = useState<'review' | 'reject' | 'disable'>(initialMode);
   const [reason, setReason] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 

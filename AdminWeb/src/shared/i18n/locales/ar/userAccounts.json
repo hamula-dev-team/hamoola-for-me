@@ -1,21 +1,58 @@
 {
   "title": "حسابات المستخدمين المالية",
   "subtitle": "إدارة ملفات المستخدمين وحساباتهم البنكية والمحافظ وإثباتات الملكية قبل اعتمادها.",
+  "roles": {
+    "TRANSPORT_PARTNER": "شريك نقل",
+    "SHIPPER_BUSINESS": "شاحن تجاري",
+    "SHIPPER_INDIVIDUAL": "شاحن عادي",
+    "INDEPENDENT_DRIVER": "سائق مستقل",
+    "FLEET_DRIVER": "سائق أسطول",
+    "SUPER_ADMIN": "المشرف الأعلى",
+    "FINANCE_ADMIN": "المشرف المالي"
+  },
+  "viewMode": {
+    "label": "طريقة العرض",
+    "cards": "بطاقات",
+    "table": "جدول"
+  },
+  "table": {
+    "user": "المستخدم",
+    "accounts": "الحسابات المالية",
+    "readiness": "الجاهزية",
+    "actions": "الإجراء"
+  },
   "stats": {
     "totalUsers": "إجمالي المستخدمين",
     "pending": "بانتظار التوثيق",
     "verifiedReady": "جاهز وموثّق",
     "riskAlerts": "تنبيهات مخاطر"
   },
+  "profileStats": {
+    "total": "الإجمالي",
+    "verified": "موثّق",
+    "pending": "قيد المراجعة",
+    "issues": "مرفوض / معطّل"
+  },
   "filters": {
     "allProviders": "جميع البنوك والمحافظ",
     "allStatuses": "جميع الحالات",
     "allCurrencies": "جميع العملات",
-    "searchPlaceholder": "ابحث باسم المستخدم أو رقم الحساب أو المزوّد..."
+    "searchPlaceholder": "ابحث باسم المستخدم أو اسم الحساب أو رقم الحساب أو المزوّد..."
   },
   "labels": {
     "customer": "مستخدم",
-    "accountCount": "{{count}} حسابات نشطة"
+    "accountCount_one": "حساب نشط واحد",
+    "accountCount_two": "حسابان نشطان",
+    "accountCount_few": "{{count}} حسابات نشطة",
+    "accountCount_many": "{{count}} حساباً نشطاً",
+    "accountCount_other": "{{count}} حساب نشط",
+    "accountCount": "{{count}} حسابات نشطة",
+    "moreAccounts_one": "+ حساب إضافي واحد",
+    "moreAccounts_two": "+ حسابان إضافيان",
+    "moreAccounts_few": "+ {{count}} حسابات إضافية",
+    "moreAccounts_many": "+ {{count}} حساباً إضافياً",
+    "moreAccounts_other": "+ {{count}} حساب إضافي",
+    "moreAccounts": "+ {{count}} حسابات إضافية"
   },
   "readiness": {
     "NoAccount": "بدون حساب",
@@ -26,6 +63,14 @@
   "ownership": {
     "Company": "باسم الشركة",
     "RegisteredOwner": "باسم المالك"
+  },
+  "identifierTypes": {
+    "BankAccountNumber": "رقم حساب بنكي",
+    "WalletMobileNumber": "رقم جوال المحفظة",
+    "AlternativeAlias": "الرقم البديل",
+    "CustomerHasibId": "معرّف حاسب",
+    "RemittanceRecipient": "مستلم حوالة",
+    "IBAN": "رقم الآيبان"
   },
   "nameMatch": {
     "Exact": "الاسم مطابق",
@@ -67,17 +112,25 @@
   },
   "actions": {
     "refresh": "تحديث",
+    "backToList": "العودة لقائمة المستخدمين",
     "openProfile": "فتح الملف",
+    "reviewProfile": "مراجعة الملف",
     "reviewProof": "فحص الإثبات",
+    "reviewAndVerify": "مراجعة وتوثيق",
+    "viewDetailsAndProof": "عرض الإثبات والتفاصيل",
     "manageAccount": "إدارة الحساب",
     "verify": "توثيق الحساب",
     "reject": "رفض بسبب",
+    "rejectShort": "رفض",
     "confirmReject": "تأكيد الرفض",
     "disable": "تعطيل الحساب",
+    "disableShort": "تعطيل",
     "confirmDisable": "تأكيد التعطيل",
     "reopen": "إعادة للمراجعة",
     "reveal": "إظهار",
     "hide": "إخفاء",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
     "back": "رجوع",
     "cancel": "إغلاق",
     "selfOwnedLocked": "لا يمكن مراجعة حسابك الشخصي"
@@ -85,8 +138,12 @@
   "badges": {
     "supportsTopup": "شحن",
     "supportsPayout": "سحب",
+    "defaultTopup": "افتراضي للشحن",
+    "defaultPayout": "افتراضي للسحب",
     "duplicateAlert": "رقم مكرر",
-    "proofAttached": "مرفق إثبات"
+    "proofAttached": "مستند إثبات مرفق",
+    "remittanceProof": "حوالة — اسم رباعي",
+    "noProofFile": "بدون مرفق إثبات"
   },
   "statuses": {
     "PendingVerification": "بانتظار التوثيق",
@@ -118,6 +175,7 @@
   },
   "empty": {
     "title": "لا توجد حسابات مطابقة للبحث",
+    "profileNotFound": "تعذّر العثور على الملف المالي",
     "desc": "ستظهر هنا تلقائياً حسابات البنوك والمحافظ التي يضيفها المستخدمون."
   }
 }
