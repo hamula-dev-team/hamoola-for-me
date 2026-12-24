@@ -176,6 +176,39 @@
     "ledgerAccount": "Ledger Account (1:1)",
     "dailyLimit": "Daily Limit"
   },
+  "treasury": {
+    "coverageCount": "{{configured}} of {{total}} currencies",
+    "notConfiguredYet": "No treasury account configured for this currency yet",
+    "addCurrencyAccount": "Add {{currency}} Account",
+    "allCurrencies": "All Currencies",
+    "topupShort": "Top-up",
+    "payoutShort": "Payout"
+  },
+  "pages": {
+    "backToCatalog": "Back to Banks & Wallets",
+    "createProviderTitle": "Add Bank or E-Wallet",
+    "createProviderSub": "Configure provider identity, official logo, supported currencies, and channels.",
+    "editProviderTitle": "Edit Provider",
+    "createAccountTitle": "Add Official Hamoula Account",
+    "createAccountSub": "Each currency account is automatically linked 1:1 to a dedicated ledger account.",
+    "editAccountTitle": "Edit Hamoula Account",
+    "sections": {
+      "identity": "Identity & Classification",
+      "logoAndCurrencies": "Official Logo & Supported Currencies",
+      "channels": "Top-Up & Payout Channels",
+      "providerCurrency": "Provider & Currency",
+      "accountDetails": "Official Account Details",
+      "limitsPermissions": "Daily Limit & Permissions",
+      "audit": "Financial Audit Reason",
+      "livePreview": "User-Facing Account Preview"
+    },
+    "duplicateCurrencyWarning": "An account already exists for this provider in {{currency}}. Only add a distinct account number if it is a separate sub-account.",
+    "notFound": "Requested record could not be found.",
+    "saveProvider": "Save Provider",
+    "saveAccount": "Save Account",
+    "previewEmptyName": "Hamoula Treasury Account",
+    "previewEmptyHolder": "Hamoula Logistics Ltd."
+  },
   "confirm": {
     "deactivateTitle": "Confirm Deactivation: \"{{name}}\"",
     "deactivateProviderDesc": "This provider will be hidden from new top-ups and payouts without impacting pending requests.",

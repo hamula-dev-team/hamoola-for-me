@@ -1,8 +1,8 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
-import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import {
   FilterChips,
   type FilterChipOption,
@@ -11,29 +11,20 @@ import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
-import { currenciesApi } from '../../currencies-pricing/index.ts';
-import { geographyApi } from '../../geography-catalog/index.ts';
 import { providersApi } from '../api/providersApi.ts';
 import {
   ProviderDeactivateModal,
   type ProviderDeactivateTarget,
 } from '../components/ProviderDeactivateModal.tsx';
-import {
-  ProviderEntityDrawer,
-  type ProviderDrawerPayload,
-} from '../components/ProviderEntityDrawer.tsx';
 import { ProvidersCardsGrid } from '../components/ProvidersCardsGrid.tsx';
 import { ProvidersCatalogTable } from '../components/ProvidersCatalogTable.tsx';
-import {
-  FALLBACK_COUNTRY_OPTIONS,
-  FALLBACK_CURRENCY_OPTIONS,
-  type CountryOption,
-  type CurrencyOption,
-  type FinancialProviderConfigDto,
-  type FinancialProviderDto,
-  type PlatformFinancialAccountDto,
-  type ProviderDrawerMode,
-  type ProvidersTabKey,
+import { PublishConfigModal } from '../components/PublishConfigModal.tsx';
+import type {
+  FinancialProviderConfigDto,
+  FinancialProviderDto,
+  PlatformFinancialAccountDto,
+  ProviderConfigFormInput,
+  ProvidersTabKey,
 } from '../types/providers.types.ts';
 
 const PROVIDER_TABS: readonly ProvidersTabKey[] = [
@@ -42,36 +33,50 @@ const PROVIDER_TABS: readonly ProvidersTabKey[] = [
   'accounts',
 ] as const;
 
-/** Screen: Yemeni & Regional Financial Providers, Versioned Settings & Hamoula Platform Accounts. */
+function parseTabParam(raw: string | null): ProvidersTabKey {
+  if (raw === 'configs' || raw === 'accounts') return raw;
+  return 'providers';
+}
+
+/** Screen: Yemeni & Regional Financial Providers, Versioned Settings & Multi-Currency Hamoula Treasury Accounts. */
 export function FinanceProvidersPage() {
   const { t, i18n } = useTranslation(['providers', 'common']);
   const isArabic = i18n.language === 'ar';
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<ProvidersTabKey>('providers');
+  const activeTab = parseTabParam(searchParams.get('tab'));
+  const setActiveTab = (tab: ProvidersTabKey) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', tab);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [activeChip, setActiveChip] = useState<string>('all');
+  const [currencyFilter, setCurrencyFilter] = useState<string>('ALL');
 
   const [providers, setProviders] = useState<FinancialProviderDto[]>([]);
   const [configs, setConfigs] = useState<FinancialProviderConfigDto[]>([]);
   const [accounts, setAccounts] = useState<PlatformFinancialAccountDto[]>([]);
   const [version, setVersion] = useState<number | undefined>(undefined);
-  const [currencyOptions, setCurrencyOptions] = useState<
-    readonly CurrencyOption[]
-  >(FALLBACK_CURRENCY_OPTIONS);
-  const [countryOptions, setCountryOptions] = useState<
-    readonly CountryOption[]
-  >(FALLBACK_COUNTRY_OPTIONS);
 
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
 
-  const [drawerMode, setDrawerMode] = useState<ProviderDrawerMode | null>(null);
-  const [drawerDirty, setDrawerDirty] = useState(false);
-  const [drawerSaving, setDrawerSaving] = useState(false);
-  const [drawerError, setDrawerError] = useState<string | null>(null);
-  const [unsavedPromptOpen, setUnsavedPromptOpen] = useState(false);
+  const [configModal, setConfigModal] = useState<{
+    open: boolean;
+    baseConfig?: FinancialProviderConfigDto;
+  }>({ open: false });
+  const [configSaving, setConfigSaving] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   const [deactivateTarget, setDeactivateTarget] =
     useState<ProviderDeactivateTarget | null>(null);
@@ -82,15 +87,12 @@ export function FinanceProvidersPage() {
   useEffect(() => {
     let cancelled = false;
     async function loadInitial() {
-      const [verRes, pRes, cRes, aRes, curRes, cntRes] =
-        await Promise.allSettled([
-          providersApi.getVersion(),
-          providersApi.listProviders(),
-          providersApi.listConfigs(),
-          providersApi.listPlatformAccounts(),
-          currenciesApi.listCurrencies(),
-          geographyApi.listCountries(),
-        ]);
+      const [verRes, pRes, cRes, aRes] = await Promise.allSettled([
+        providersApi.getVersion(),
+        providersApi.listProviders(),
+        providersApi.listConfigs(),
+        providersApi.listPlatformAccounts(),
+      ]);
       if (cancelled) return;
 
       const coreUnavailable = [verRes, pRes, cRes, aRes].some(
@@ -105,31 +107,6 @@ export function FinanceProvidersPage() {
       if (pRes.status === 'fulfilled') setProviders(pRes.value);
       if (cRes.status === 'fulfilled') setConfigs(cRes.value);
       if (aRes.status === 'fulfilled') setAccounts(aRes.value);
-
-      if (curRes.status === 'fulfilled' && curRes.value.length > 0) {
-        setCurrencyOptions(
-          curRes.value
-            .filter((c) => c.isActive)
-            .map((c) => ({
-              code: c.currencyCode,
-              labelAr: c.nameAr,
-              labelEn: c.nameEn,
-            })),
-        );
-      }
-
-      if (cntRes.status === 'fulfilled' && cntRes.value.length > 0) {
-        setCountryOptions(
-          cntRes.value
-            .filter((c) => c.isActive)
-            .map((c) => ({
-              iso2: c.isoAlpha2,
-              labelAr: c.nameAr,
-              labelEn: c.nameEn,
-            })),
-        );
-      }
-
       setLoading(false);
     }
     void loadInitial();
@@ -140,16 +117,12 @@ export function FinanceProvidersPage() {
 
   const refreshAll = async () => {
     setLoading(true);
-    const [verRes, pRes, cRes, aRes, curRes, cntRes] = await Promise.allSettled(
-      [
-        providersApi.getVersion(),
-        providersApi.listProviders(),
-        providersApi.listConfigs(),
-        providersApi.listPlatformAccounts(),
-        currenciesApi.listCurrencies(),
-        geographyApi.listCountries(),
-      ],
-    );
+    const [verRes, pRes, cRes, aRes] = await Promise.allSettled([
+      providersApi.getVersion(),
+      providersApi.listProviders(),
+      providersApi.listConfigs(),
+      providersApi.listPlatformAccounts(),
+    ]);
 
     const coreUnavailable = [verRes, pRes, cRes, aRes].some(
       (r) =>
@@ -163,30 +136,6 @@ export function FinanceProvidersPage() {
     if (pRes.status === 'fulfilled') setProviders(pRes.value);
     if (cRes.status === 'fulfilled') setConfigs(cRes.value);
     if (aRes.status === 'fulfilled') setAccounts(aRes.value);
-
-    if (curRes.status === 'fulfilled' && curRes.value.length > 0) {
-      setCurrencyOptions(
-        curRes.value
-          .filter((c) => c.isActive)
-          .map((c) => ({
-            code: c.currencyCode,
-            labelAr: c.nameAr,
-            labelEn: c.nameEn,
-          })),
-      );
-    }
-
-    if (cntRes.status === 'fulfilled' && cntRes.value.length > 0) {
-      setCountryOptions(
-        cntRes.value
-          .filter((c) => c.isActive)
-          .map((c) => ({
-            iso2: c.isoAlpha2,
-            labelAr: c.nameAr,
-            labelEn: c.nameEn,
-          })),
-      );
-    }
     setLoading(false);
   };
 
@@ -281,6 +230,9 @@ export function FinanceProvidersPage() {
   });
 
   const filteredAccounts = accounts.filter((acc) => {
+    if (currencyFilter !== 'ALL' && acc.currencyCode !== currencyFilter) {
+      return false;
+    }
     const prov = providerMap.get(acc.financialProviderId);
     if (query) {
       if (
@@ -331,104 +283,60 @@ export function FinanceProvidersPage() {
     ];
   })();
 
-  const hasActiveFilters = Boolean(search.trim()) || activeChip !== 'all';
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    activeChip !== 'all' ||
+    (activeTab === 'accounts' && currencyFilter !== 'ALL');
 
-  const nextSortOrder =
-    activeTab === 'providers'
-      ? providers.reduce((max, p) => Math.max(max, p.sortOrder), 0) + 1
-      : accounts.reduce((max, a) => Math.max(max, a.sortOrder), 0) + 1;
-
-  const openCreateDrawer = (tab: ProvidersTabKey = activeTab) => {
-    setDrawerError(null);
-    setDrawerDirty(false);
-    if (tab === 'providers') setDrawerMode({ kind: 'provider' });
-    else if (tab === 'configs') setDrawerMode({ kind: 'config' });
-    else setDrawerMode({ kind: 'account' });
-  };
-
-  const requestCloseDrawer = () => {
-    if (drawerDirty) {
-      setUnsavedPromptOpen(true);
+  const openCreateAction = (tab: ProvidersTabKey = activeTab) => {
+    if (tab === 'providers') {
+      navigate('/finance/providers/new');
       return;
     }
-    setDrawerMode(null);
-    setDrawerError(null);
+    if (tab === 'configs') {
+      setConfigError(null);
+      setConfigModal({ open: true });
+      return;
+    }
+    navigate('/finance/providers/accounts/new');
   };
 
-  const handleSaveDrawer = async (payload: ProviderDrawerPayload) => {
-    setDrawerSaving(true);
-    setDrawerError(null);
+  const handlePublishConfig = async (input: ProviderConfigFormInput) => {
+    setConfigSaving(true);
+    setConfigError(null);
     try {
-      if (payload.kind === 'provider') {
-        const saved = payload.id
-          ? await providersApi.updateProvider(payload.id, payload.input)
-          : await providersApi.createProvider(payload.input);
-        const label = isArabic ? saved.nameAr : saved.nameEn;
-        pushToast(
-          'success',
-          t(
-            payload.id
-              ? 'providers:toasts.providerUpdated'
-              : 'providers:toasts.providerCreated',
-            { name: label },
-          ),
-        );
-      } else if (payload.kind === 'config') {
-        const saved = await providersApi.publishConfigVersion(payload.input);
-        const prov = providerMap.get(saved.financialProviderId);
-        const provName = prov
-          ? isArabic
-            ? prov.nameAr
-            : prov.nameEn
-          : saved.financialProviderId;
-        pushToast(
-          'success',
-          t('providers:toasts.configPublished', {
-            name: provName,
-            version: saved.configVersion,
-          }),
-        );
-      } else {
-        const saved = payload.id
-          ? await providersApi.updatePlatformAccount(
-              payload.id,
-              payload.input,
-              payload.auditReason,
-            )
-          : await providersApi.createPlatformAccount(payload.input);
-        const label = isArabic
-          ? saved.accountDisplayNameAr
-          : saved.accountDisplayNameEn;
-        pushToast(
-          'success',
-          t(
-            payload.id
-              ? 'providers:toasts.accountUpdated'
-              : 'providers:toasts.accountCreated',
-            { name: label },
-          ),
-        );
-      }
-
-      setDrawerDirty(false);
-      setDrawerMode(null);
+      const saved = await providersApi.publishConfigVersion(input);
+      const prov = providerMap.get(saved.financialProviderId);
+      const provName = prov
+        ? isArabic
+          ? prov.nameAr
+          : prov.nameEn
+        : saved.financialProviderId;
+      pushToast(
+        'success',
+        t('providers:toasts.configPublished', {
+          name: provName,
+          version: saved.configVersion,
+        }),
+      );
+      setConfigModal({ open: false });
       await refreshAll();
     } catch (err) {
       if (err instanceof CatalogApiError) {
         if (err.kind === 'apiUnavailable') {
-          setDrawerError(t('common:errors.network.apiUnavailable'));
+          setConfigError(t('common:errors.network.apiUnavailable'));
         } else if (err.kind === 'conflict') {
-          setDrawerError(t('common:errors.http.conflict'));
+          setConfigError(t('common:errors.http.conflict'));
         } else if (err.kind === 'forbidden') {
-          setDrawerError(t('common:errors.http.forbidden'));
+          setConfigError(t('common:errors.http.forbidden'));
         } else {
-          setDrawerError(err.message || t('common:errors.unknown'));
+          setConfigError(err.message || t('common:errors.unknown'));
         }
       } else {
-        setDrawerError(t('common:errors.unknown'));
+        setConfigError(t('common:errors.unknown'));
       }
     } finally {
-      setDrawerSaving(false);
+      setConfigSaving(false);
     }
   };
 
@@ -597,7 +505,7 @@ export function FinanceProvidersPage() {
 
             <button
               type="button"
-              onClick={() => openCreateDrawer(activeTab)}
+              onClick={() => openCreateAction(activeTab)}
               className="admin-btn-press inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary px-4 text-[13.5px] font-bold text-on-accent shadow-xs hover:bg-primary-hover cursor-pointer"
             >
               <AppIcon name="plus" size="xs" />
@@ -724,13 +632,38 @@ export function FinanceProvidersPage() {
 
         {/* Crisp Elevated Filter Chips, Search & View Mode Switcher */}
         <section className="admin-surface-card flex flex-col gap-3 p-3.5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <FilterChips
               options={filterChipOptions}
               value={activeChip}
               onChange={setActiveChip}
               ariaLabel={t('providers:filters.ariaLabel')}
             />
+            {activeTab === 'accounts' && (
+              <>
+                <span className="hidden h-6 w-px bg-line sm:inline-block" aria-hidden="true" />
+                <div
+                  role="group"
+                  aria-label={t('providers:treasury.allCurrencies')}
+                  className="inline-flex items-center gap-1 rounded-[10px] border border-line-subtle bg-surface-subtle p-1"
+                >
+                {(['ALL', 'YER', 'SAR', 'USD'] as const).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setCurrencyFilter(code)}
+                    className={`cursor-pointer rounded-[7px] px-2.5 py-1 text-[11.5px] font-bold transition ${
+                      currencyFilter === code
+                        ? 'bg-primary text-on-accent shadow-xs'
+                        : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                    } ${code === 'ALL' ? '' : 'font-mono'}`}
+                  >
+                    {code === 'ALL' ? t('providers:treasury.allCurrencies') : code}
+                  </button>
+                ))}
+              </div>
+              </>
+            )}
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -795,31 +728,35 @@ export function FinanceProvidersPage() {
             configs={filteredConfigs}
             accounts={filteredAccounts}
             allAccounts={accounts}
+            currencyFilter={currencyFilter}
             loading={loading}
             apiUnavailable={apiUnavailable}
             hasActiveFilters={hasActiveFilters}
             togglingId={togglingId}
-            onEditProvider={(item) => {
-              setDrawerError(null);
-              setDrawerDirty(false);
-              setDrawerMode({ kind: 'provider', item });
-            }}
+            onEditProvider={(item) =>
+              navigate(`/finance/providers/${encodeURIComponent(item.providerId)}/edit`)
+            }
             onToggleProvider={handleToggleProvider}
             onPublishConfig={(baseConfig) => {
-              setDrawerError(null);
-              setDrawerDirty(false);
-              setDrawerMode({ kind: 'config', baseConfig });
+              setConfigError(null);
+              setConfigModal({ open: true, baseConfig });
             }}
-            onEditAccount={(item) => {
-              setDrawerError(null);
-              setDrawerDirty(false);
-              setDrawerMode({ kind: 'account', item });
-            }}
+            onAddAccount={(providerId, currencyCode) =>
+              navigate(
+                `/finance/providers/accounts/new?providerId=${encodeURIComponent(providerId)}&currency=${encodeURIComponent(currencyCode)}`,
+              )
+            }
+            onEditAccount={(item) =>
+              navigate(
+                `/finance/providers/accounts/${encodeURIComponent(item.platformAccountId)}/edit`,
+              )
+            }
             onToggleAccount={handleToggleAccount}
-            onAddNew={() => openCreateDrawer(activeTab)}
+            onAddNew={() => openCreateAction(activeTab)}
             onClearFilters={() => {
               setSearch('');
               setActiveChip('all');
+              setCurrencyFilter('ALL');
             }}
             onRetry={() => void refreshAll()}
           />
@@ -835,49 +772,46 @@ export function FinanceProvidersPage() {
             apiUnavailable={apiUnavailable}
             hasActiveFilters={hasActiveFilters}
             togglingId={togglingId}
-            onEditProvider={(item) => {
-              setDrawerError(null);
-              setDrawerDirty(false);
-              setDrawerMode({ kind: 'provider', item });
-            }}
+            onEditProvider={(item) =>
+              navigate(`/finance/providers/${encodeURIComponent(item.providerId)}/edit`)
+            }
             onToggleProvider={handleToggleProvider}
             onReorderProviders={(ids) => void handleReorder('providers', ids)}
             onPublishConfig={(baseConfig) => {
-              setDrawerError(null);
-              setDrawerDirty(false);
-              setDrawerMode({ kind: 'config', baseConfig });
+              setConfigError(null);
+              setConfigModal({ open: true, baseConfig });
             }}
-            onEditAccount={(item) => {
-              setDrawerError(null);
-              setDrawerDirty(false);
-              setDrawerMode({ kind: 'account', item });
-            }}
+            onEditAccount={(item) =>
+              navigate(
+                `/finance/providers/accounts/${encodeURIComponent(item.platformAccountId)}/edit`,
+              )
+            }
             onToggleAccount={handleToggleAccount}
             onReorderAccounts={(ids) => void handleReorder('accounts', ids)}
-            onAddNew={() => openCreateDrawer(activeTab)}
+            onAddNew={() => openCreateAction(activeTab)}
             onClearFilters={() => {
               setSearch('');
               setActiveChip('all');
+              setCurrencyFilter('ALL');
             }}
             onRetry={() => void refreshAll()}
           />
         )}
       </div>
 
-      {/* Create / Edit / Publish Version Slide-Over Drawer */}
-      <ProviderEntityDrawer
-        mode={drawerMode}
+      {/* Centered Dialog for Short Fee/Connection Version Publish Form */}
+      <PublishConfigModal
+        open={configModal.open}
+        baseConfig={configModal.baseConfig}
         providers={providers}
         configs={configs}
-        currencyOptions={currencyOptions}
-        countryOptions={countryOptions}
-        nextSortOrder={nextSortOrder}
-        activePlatformTopupCount={activeTopupAccounts.length}
-        saving={drawerSaving}
-        serverError={drawerError}
-        onDirtyChange={setDrawerDirty}
-        onSubmit={(payload) => void handleSaveDrawer(payload)}
-        onRequestClose={requestCloseDrawer}
+        saving={configSaving}
+        serverError={configError}
+        onSubmit={(input) => void handlePublishConfig(input)}
+        onClose={() => {
+          setConfigModal({ open: false });
+          setConfigError(null);
+        }}
       />
 
       {/* Smart Guard Audited Deactivation Modal */}
@@ -896,23 +830,6 @@ export function FinanceProvidersPage() {
           }
         }}
         onCancel={() => setDeactivateTarget(null)}
-      />
-
-      {/* Unsaved Drawer Edits Guard */}
-      <ConfirmDialog
-        open={unsavedPromptOpen}
-        tone="warning"
-        title={t('providers:confirm.unsavedTitle')}
-        description={t('providers:confirm.unsavedDescription')}
-        confirmLabel={t('common:actions.discard')}
-        cancelLabel={t('common:actions.keepEditing')}
-        onConfirm={() => {
-          setUnsavedPromptOpen(false);
-          setDrawerDirty(false);
-          setDrawerMode(null);
-          setDrawerError(null);
-        }}
-        onCancel={() => setUnsavedPromptOpen(false)}
       />
 
       <ToastBanner

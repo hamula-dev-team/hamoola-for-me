@@ -200,18 +200,22 @@ html.dark {
   }
 }
 
-.admin-input {
-  width: 100%;
-  min-height: 50px;
-  border-radius: 12px;
-  background-color: var(--admin-surface);
-  color: var(--admin-text-primary);
-  border: 1.2px solid var(--admin-border-default);
-  outline: none;
-  transition: border-color var(--motion-fast) var(--ease-snappy),
-    box-shadow var(--motion-fast) var(--ease-snappy),
-    background-color var(--motion-fast) var(--ease-snappy),
-    color var(--motion-fast) var(--ease-snappy);
+@layer components {
+  .admin-input {
+    width: 100%;
+    min-height: 50px;
+    padding-inline: 0.875rem;
+    padding-block: 0.5rem;
+    border-radius: 12px;
+    background-color: var(--admin-surface);
+    color: var(--admin-text-primary);
+    border: 1.2px solid var(--admin-border-default);
+    outline: none;
+    transition: border-color var(--motion-fast) var(--ease-snappy),
+      box-shadow var(--motion-fast) var(--ease-snappy),
+      background-color var(--motion-fast) var(--ease-snappy),
+      color var(--motion-fast) var(--ease-snappy);
+  }
 }
 
 .admin-input::placeholder {

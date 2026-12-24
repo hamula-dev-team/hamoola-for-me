@@ -6,9 +6,9 @@ import type {
   PlatformFinancialAccountDto,
   ProvidersTabKey,
 } from '../types/providers.types.ts';
-import { PlatformAccountCard } from './PlatformAccountCard.tsx';
 import { ProviderCatalogCard } from './ProviderCatalogCard.tsx';
 import { ProviderConfigCard } from './ProviderConfigCard.tsx';
+import { ProviderTreasuryCard } from './ProviderTreasuryCard.tsx';
 
 export interface ProvidersCardsGridProps {
   tab: ProvidersTabKey;
@@ -17,6 +17,7 @@ export interface ProvidersCardsGridProps {
   configs: FinancialProviderConfigDto[];
   accounts: PlatformFinancialAccountDto[];
   allAccounts: PlatformFinancialAccountDto[];
+  currencyFilter?: string;
   loading: boolean;
   apiUnavailable: boolean;
   hasActiveFilters: boolean;
@@ -24,6 +25,7 @@ export interface ProvidersCardsGridProps {
   onEditProvider: (provider: FinancialProviderDto) => void;
   onToggleProvider: (provider: FinancialProviderDto) => void;
   onPublishConfig: (baseConfig: FinancialProviderConfigDto) => void;
+  onAddAccount: (providerId: string, currencyCode: string) => void;
   onEditAccount: (account: PlatformFinancialAccountDto) => void;
   onToggleAccount: (account: PlatformFinancialAccountDto) => void;
   onAddNew: () => void;
@@ -31,7 +33,7 @@ export interface ProvidersCardsGridProps {
   onRetry: () => void;
 }
 
-/** Elevated responsive card grid orchestrator for Providers, Fee Versions & Platform Accounts. */
+/** Elevated responsive card grid orchestrator for Providers, Fee Versions & Grouped Multi-Currency Treasury Accounts. */
 export function ProvidersCardsGrid({
   tab,
   providers,
@@ -39,6 +41,7 @@ export function ProvidersCardsGrid({
   configs,
   accounts,
   allAccounts,
+  currencyFilter = 'ALL',
   loading,
   apiUnavailable,
   hasActiveFilters,
@@ -46,6 +49,7 @@ export function ProvidersCardsGrid({
   onEditProvider,
   onToggleProvider,
   onPublishConfig,
+  onAddAccount,
   onEditAccount,
   onToggleAccount,
   onAddNew,
@@ -70,14 +74,14 @@ export function ProvidersCardsGrid({
       ? providers.length
       : tab === 'configs'
         ? configs.length
-        : accounts.length;
+        : allProviders.length;
 
   if (loading) {
     const gridClass =
       tab === 'accounts'
-        ? 'grid grid-cols-1 gap-4 xl:grid-cols-2'
+        ? 'grid grid-cols-1 gap-4'
         : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3';
-    const skeletonCount = tab === 'accounts' ? 4 : 6;
+    const skeletonCount = tab === 'accounts' ? 3 : 6;
     return (
       <div className={gridClass}>
         {Array.from({ length: skeletonCount }).map((_, idx) => (
@@ -182,24 +186,73 @@ export function ProvidersCardsGrid({
     );
   }
 
-  const sortedAccounts = [...accounts].sort((a, b) => a.sortOrder - b.sortOrder);
+  // Tab 3: Grouped Multi-Currency Treasury Cards (1 card per provider, YER / SAR / USD slots inside)
+  const filteredAccountMap = new Map<string, Map<string, PlatformFinancialAccountDto>>();
+  for (const acc of accounts) {
+    const byCurr = filteredAccountMap.get(acc.financialProviderId) ?? new Map();
+    if (!byCurr.has(acc.currencyCode)) {
+      byCurr.set(acc.currencyCode, acc);
+    }
+    filteredAccountMap.set(acc.financialProviderId, byCurr);
+  }
+
+  const allAccountMap = new Map<string, Map<string, PlatformFinancialAccountDto>>();
+  for (const acc of allAccounts) {
+    const byCurr = allAccountMap.get(acc.financialProviderId) ?? new Map();
+    if (!byCurr.has(acc.currencyCode)) {
+      byCurr.set(acc.currencyCode, acc);
+    }
+    allAccountMap.set(acc.financialProviderId, byCurr);
+  }
+
+  const sortedProviders = [...allProviders].sort((a, b) => a.sortOrder - b.sortOrder);
+  const visibleTreasuryProviders = sortedProviders.filter((prov) => {
+    const matchesCurrencyFilter =
+      currencyFilter === 'ALL' || prov.supportedCurrencies.includes(currencyFilter);
+    if (!matchesCurrencyFilter) return false;
+    if (!hasActiveFilters) return true;
+    return (
+      filteredAccountMap.has(prov.providerId) ||
+      providers.some((p) => p.providerId === prov.providerId)
+    );
+  });
+
+  if (visibleTreasuryProviders.length === 0) {
+    return (
+      <div className="admin-surface-card p-8">
+        <EmptyState
+          icon="search"
+          title={t('providers:empty.noFilterMatchesTitle')}
+          description={t('providers:empty.noFilterMatchesDescription')}
+          actionLabel={t('common:actions.resetFilters')}
+          onAction={onClearFilters}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      {sortedAccounts.map((acc) => {
-        const isLastPlatformTopup =
-          acc.isActive &&
-          acc.isAllowedForTopup &&
-          activePlatformTopupCount <= 1;
+    <div className="space-y-4">
+      {visibleTreasuryProviders.map((prov) => {
+        const slots =
+          currencyFilter === 'ALL'
+            ? prov.supportedCurrencies
+            : prov.supportedCurrencies.filter((c) => c === currencyFilter);
+        const providerAccounts =
+          allAccountMap.get(prov.providerId) ??
+          new Map<string, PlatformFinancialAccountDto>();
         return (
-          <PlatformAccountCard
-            key={acc.platformAccountId}
-            account={acc}
-            provider={providerMap.get(acc.financialProviderId)}
+          <ProviderTreasuryCard
+            key={prov.providerId}
+            provider={prov}
+            currencySlots={slots}
+            accountsByCurrency={providerAccounts}
             isArabic={isArabic}
-            isLastPlatformTopup={isLastPlatformTopup}
-            toggling={togglingId === acc.platformAccountId}
-            onEdit={onEditAccount}
-            onToggle={onToggleAccount}
+            activePlatformTopupCount={activePlatformTopupCount}
+            togglingId={togglingId}
+            onAddAccount={onAddAccount}
+            onEditAccount={onEditAccount}
+            onToggleAccount={onToggleAccount}
           />
         );
       })}

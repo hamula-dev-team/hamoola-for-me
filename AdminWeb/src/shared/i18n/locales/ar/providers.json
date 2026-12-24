@@ -176,6 +176,39 @@
     "ledgerAccount": "حساب الأستاذ (1:1)",
     "dailyLimit": "السقف اليومي"
   },
+  "treasury": {
+    "coverageCount": "{{configured}} من {{total}} عملات",
+    "notConfiguredYet": "لا يوجد حساب مضاف لهذه العملة بعد",
+    "addCurrencyAccount": "إضافة حساب {{currency}}",
+    "allCurrencies": "كل العملات",
+    "topupShort": "شحن",
+    "payoutShort": "صرف"
+  },
+  "pages": {
+    "backToCatalog": "العودة إلى البنوك والمحافظ",
+    "createProviderTitle": "إضافة بنك أو محفظة جديدة",
+    "createProviderSub": "أدخل بيانات المزود والشعار الرسمي والعملات وقنوات التشغيل.",
+    "editProviderTitle": "تعديل بيانات المزود",
+    "createAccountTitle": "إضافة حساب رسمي لحمولة",
+    "createAccountSub": "يُربط كل حساب عملة تلقائياً بحساب أستاذ مستقل (1:1) بنفس العملة.",
+    "editAccountTitle": "تعديل حساب حمولة",
+    "sections": {
+      "identity": "الهوية والتصنيف",
+      "logoAndCurrencies": "الشعار الرسمي والعملات المدعومة",
+      "channels": "قنوات الشحن والصرف",
+      "providerCurrency": "المزود والعملة",
+      "accountDetails": "بيانات الحساب الرسمية",
+      "limitsPermissions": "السقف اليومي والصلاحيات",
+      "audit": "التدقيق المالي للتعديل الحساس",
+      "livePreview": "معاينة ظهور الحساب للمستخدم"
+    },
+    "duplicateCurrencyWarning": "يوجد حساب قائم بالفعل لهذا المزود بعملة {{currency}}. أضف رقماً/معرّفاً مختلفاً فقط إذا كان حساباً فرعياً مستقلاً.",
+    "notFound": "تعذّر العثور على السجل المطلوب.",
+    "saveProvider": "حفظ المزود",
+    "saveAccount": "حفظ حساب حمولة",
+    "previewEmptyName": "اسم حساب حمولة",
+    "previewEmptyHolder": "شركة حمولة للخدمات اللوجستية"
+  },
   "confirm": {
     "deactivateTitle": "تأكيد تعطيل «{{name}}»",
     "deactivateProviderDesc": "سيتم إخفاء هذا المزود من عمليات الشحن والسحب الجديدة دون المساس بالحوالات قيد المراجعة.",

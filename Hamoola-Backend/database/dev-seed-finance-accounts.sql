@@ -267,4 +267,85 @@ BEGIN
     WHERE wallet_id = v_wallet_id;
 END $$;
 
+-- 5. Seed SAR & USD Hamoula Treasury Accounts (1:1 System Ledger) for Top 3 Flagship Channels
+--    (AL_KURAIMI_BANK, JAIB_WALLET, JAWALI_WALLET) — demonstrates multi-currency slots alongside
+--    empty "+ Add SAR/USD Account" slots on the remaining 11 multi-currency providers.
+INSERT INTO finance.ledger_accounts (
+    ledger_account_id,
+    account_code,
+    account_name,
+    account_type,
+    wallet_id,
+    currency_code,
+    normal_balance,
+    account_status,
+    created_by_actor_user_id
+)
+SELECT
+    gen_random_uuid(),
+    v.ledger_code,
+    v.ledger_name,
+    'System',
+    NULL,
+    v.currency_code,
+    'Debit',
+    'Active',
+    '10000000-0000-0000-0000-000000000001'::uuid
+FROM (VALUES
+    ('SYS:PLAT:AL_KURAIMI_BANK:DEV01_SAR', 'Platform Account — Hamoola Treasury Kuraimi Bank (SAR)',  'SAR'),
+    ('SYS:PLAT:AL_KURAIMI_BANK:DEV01_USD', 'Platform Account — Hamoola Treasury Kuraimi Bank (USD)',  'USD'),
+    ('SYS:PLAT:JAIB_WALLET:DEV02_SAR',     'Platform Account — Hamoola Treasury Jaib Wallet (SAR)',   'SAR'),
+    ('SYS:PLAT:JAIB_WALLET:DEV02_USD',     'Platform Account — Hamoola Treasury Jaib Wallet (USD)',   'USD'),
+    ('SYS:PLAT:JAWALI_WALLET:DEV03_SAR',   'Platform Account — Hamoola Treasury Jawali Wallet (SAR)', 'SAR'),
+    ('SYS:PLAT:JAWALI_WALLET:DEV03_USD',   'Platform Account — Hamoola Treasury Jawali Wallet (USD)', 'USD')
+) AS v(ledger_code, ledger_name, currency_code)
+ON CONFLICT (account_code, currency_code) DO NOTHING;
+
+INSERT INTO finance.platform_financial_accounts (
+    platform_account_id,
+    financial_provider_id,
+    linked_ledger_account_id,
+    currency_code,
+    identifier_type,
+    account_display_name_ar,
+    account_display_name_en,
+    account_holder_name,
+    account_number_or_identifier,
+    branch_or_routing_notes,
+    is_allowed_for_topup,
+    is_allowed_for_payout_source,
+    daily_collection_limit,
+    sort_order,
+    is_active,
+    managed_by_finance_admin_user_id
+)
+SELECT
+    v.platform_account_id::uuid,
+    p.provider_id,
+    la.ledger_account_id,
+    v.currency_code,
+    v.identifier_type,
+    v.name_ar,
+    v.name_en,
+    'شركة حمولة للخدمات اللوجستية',
+    v.identifier,
+    v.notes,
+    true,
+    true,
+    v.daily_limit,
+    v.sort_order,
+    true,
+    '10000000-0000-0000-0000-000000000001'::uuid
+FROM (VALUES
+    ('91000000-0000-0000-0000-000000000101', 'AL_KURAIMI_BANK', 'SYS:PLAT:AL_KURAIMI_BANK:DEV01_SAR', 'SAR', 'BankAccountNumber',  'حساب خزينة حمولة — بنك الكريمي (ريال سعودي)', 'Hamoola Treasury — Kuraimi Bank (SAR)',  '3001234568', 'حساب التحصيل بالريال السعودي',  200000.0000, 17),
+    ('91000000-0000-0000-0000-000000000102', 'AL_KURAIMI_BANK', 'SYS:PLAT:AL_KURAIMI_BANK:DEV01_USD', 'USD', 'BankAccountNumber',  'حساب خزينة حمولة — بنك الكريمي (دولار أمريكي)','Hamoola Treasury — Kuraimi Bank (USD)',  '3001234569', 'حساب التحصيل بالدولار الأمريكي', 50000.0000, 18),
+    ('91000000-0000-0000-0000-000000000103', 'JAIB_WALLET',     'SYS:PLAT:JAIB_WALLET:DEV02_SAR',     'SAR', 'WalletMobileNumber', 'محفظة خزينة حمولة — جيب (ريال سعودي)',         'Hamoola Treasury — Jaib Wallet (SAR)',   '777100201',  'محفظة التحصيل بالريال السعودي',  100000.0000, 19),
+    ('91000000-0000-0000-0000-000000000104', 'JAIB_WALLET',     'SYS:PLAT:JAIB_WALLET:DEV02_USD',     'USD', 'WalletMobileNumber', 'محفظة خزينة حمولة — جيب (دولار أمريكي)',        'Hamoola Treasury — Jaib Wallet (USD)',   '777100204',  'محفظة التحصيل بالدولار الأمريكي', 25000.0000, 20),
+    ('91000000-0000-0000-0000-000000000105', 'JAWALI_WALLET',   'SYS:PLAT:JAWALI_WALLET:DEV03_SAR',   'SAR', 'WalletMobileNumber', 'محفظة خزينة حمولة — جوالي (ريال سعودي)',       'Hamoola Treasury — Jawali Wallet (SAR)', '777100206',  'محفظة التحصيل بالريال السعودي',  100000.0000, 21),
+    ('91000000-0000-0000-0000-000000000106', 'JAWALI_WALLET',   'SYS:PLAT:JAWALI_WALLET:DEV03_USD',   'USD', 'WalletMobileNumber', 'محفظة خزينة حمولة — جوالي (دولار أمريكي)',      'Hamoola Treasury — Jawali Wallet (USD)', '777100207',  'محفظة التحصيل بالدولار الأمريكي', 25000.0000, 22)
+) AS v(platform_account_id, provider_code, ledger_code, currency_code, identifier_type, name_ar, name_en, identifier, notes, daily_limit, sort_order)
+JOIN finance.financial_providers p ON p.provider_code = v.provider_code
+JOIN finance.ledger_accounts la ON la.account_code = v.ledger_code AND la.currency_code = v.currency_code
+ON CONFLICT DO NOTHING;
+
 COMMIT;
