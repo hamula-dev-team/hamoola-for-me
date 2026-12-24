@@ -1,8 +1,9 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
+import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import {
   FilterChips,
   type FilterChipOption,
@@ -11,20 +12,30 @@ import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
+import { currenciesApi } from '../../currencies-pricing/index.ts';
+import { geographyApi } from '../../geography-catalog/index.ts';
 import { providersApi } from '../api/providersApi.ts';
+import { PlatformAccountFormModal } from '../components/PlatformAccountFormModal.tsx';
 import {
   ProviderDeactivateModal,
   type ProviderDeactivateTarget,
 } from '../components/ProviderDeactivateModal.tsx';
+import { ProviderFormModal } from '../components/ProviderFormModal.tsx';
 import { ProvidersCardsGrid } from '../components/ProvidersCardsGrid.tsx';
 import { ProvidersCatalogTable } from '../components/ProvidersCatalogTable.tsx';
 import { PublishConfigModal } from '../components/PublishConfigModal.tsx';
-import type {
-  FinancialProviderConfigDto,
-  FinancialProviderDto,
-  PlatformFinancialAccountDto,
-  ProviderConfigFormInput,
-  ProvidersTabKey,
+import {
+  FALLBACK_COUNTRY_OPTIONS,
+  FALLBACK_CURRENCY_OPTIONS,
+  type CountryOption,
+  type CurrencyOption,
+  type FinancialProviderConfigDto,
+  type FinancialProviderDto,
+  type PlatformAccountFormInput,
+  type PlatformFinancialAccountDto,
+  type ProviderConfigFormInput,
+  type ProviderFormInput,
+  type ProvidersTabKey,
 } from '../types/providers.types.ts';
 
 const PROVIDER_TABS: readonly ProvidersTabKey[] = [
@@ -42,7 +53,6 @@ function parseTabParam(raw: string | null): ProvidersTabKey {
 export function FinanceProvidersPage() {
   const { t, i18n } = useTranslation(['providers', 'common']);
   const isArabic = i18n.language === 'ar';
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const activeTab = parseTabParam(searchParams.get('tab'));
@@ -67,9 +77,33 @@ export function FinanceProvidersPage() {
   const [configs, setConfigs] = useState<FinancialProviderConfigDto[]>([]);
   const [accounts, setAccounts] = useState<PlatformFinancialAccountDto[]>([]);
   const [version, setVersion] = useState<number | undefined>(undefined);
+  const [currencyOptions, setCurrencyOptions] =
+    useState<readonly CurrencyOption[]>(FALLBACK_CURRENCY_OPTIONS);
+  const [countryOptions, setCountryOptions] =
+    useState<readonly CountryOption[]>(FALLBACK_COUNTRY_OPTIONS);
 
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
+
+  const [providerModal, setProviderModal] = useState<{
+    open: boolean;
+    editingProvider?: FinancialProviderDto;
+  }>({ open: false });
+  const [providerSaving, setProviderSaving] = useState(false);
+  const [providerError, setProviderError] = useState<string | null>(null);
+  const [providerDirty, setProviderDirty] = useState(false);
+
+  const [accountModal, setAccountModal] = useState<{
+    open: boolean;
+    editingAccount?: PlatformFinancialAccountDto;
+    preselectedProviderId?: string;
+    preselectedCurrency?: string;
+  }>({ open: false });
+  const [accountSaving, setAccountSaving] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [accountDirty, setAccountDirty] = useState(false);
+
+  const [unsavedTarget, setUnsavedTarget] = useState<'provider' | 'account' | null>(null);
 
   const [configModal, setConfigModal] = useState<{
     open: boolean;
@@ -87,12 +121,15 @@ export function FinanceProvidersPage() {
   useEffect(() => {
     let cancelled = false;
     async function loadInitial() {
-      const [verRes, pRes, cRes, aRes] = await Promise.allSettled([
-        providersApi.getVersion(),
-        providersApi.listProviders(),
-        providersApi.listConfigs(),
-        providersApi.listPlatformAccounts(),
-      ]);
+      const [verRes, pRes, cRes, aRes, curRes, cntRes] =
+        await Promise.allSettled([
+          providersApi.getVersion(),
+          providersApi.listProviders(),
+          providersApi.listConfigs(),
+          providersApi.listPlatformAccounts(),
+          currenciesApi.listCurrencies(),
+          geographyApi.listCountries(),
+        ]);
       if (cancelled) return;
 
       const coreUnavailable = [verRes, pRes, cRes, aRes].some(
@@ -107,6 +144,20 @@ export function FinanceProvidersPage() {
       if (pRes.status === 'fulfilled') setProviders(pRes.value);
       if (cRes.status === 'fulfilled') setConfigs(cRes.value);
       if (aRes.status === 'fulfilled') setAccounts(aRes.value);
+      if (curRes.status === 'fulfilled' && curRes.value.length > 0) {
+        setCurrencyOptions(
+          curRes.value
+            .filter((c) => c.isActive)
+            .map((c) => ({ code: c.currencyCode, labelAr: c.nameAr, labelEn: c.nameEn })),
+        );
+      }
+      if (cntRes.status === 'fulfilled' && cntRes.value.length > 0) {
+        setCountryOptions(
+          cntRes.value
+            .filter((c) => c.isActive)
+            .map((c) => ({ iso2: c.isoAlpha2, labelAr: c.nameAr, labelEn: c.nameEn })),
+        );
+      }
       setLoading(false);
     }
     void loadInitial();
@@ -288,9 +339,14 @@ export function FinanceProvidersPage() {
     activeChip !== 'all' ||
     (activeTab === 'accounts' && currencyFilter !== 'ALL');
 
+  const nextProviderOrder = providers.reduce((max, p) => Math.max(max, p.sortOrder), 0) + 1;
+  const nextAccountOrder = accounts.reduce((max, a) => Math.max(max, a.sortOrder), 0) + 1;
+
   const openCreateAction = (tab: ProvidersTabKey = activeTab) => {
     if (tab === 'providers') {
-      navigate('/finance/providers/new');
+      setProviderError(null);
+      setProviderDirty(false);
+      setProviderModal({ open: true });
       return;
     }
     if (tab === 'configs') {
@@ -298,7 +354,71 @@ export function FinanceProvidersPage() {
       setConfigModal({ open: true });
       return;
     }
-    navigate('/finance/providers/accounts/new');
+    setAccountError(null);
+    setAccountDirty(false);
+    setAccountModal({ open: true });
+  };
+
+  const handleSaveProvider = async (id: string | undefined, input: ProviderFormInput) => {
+    setProviderSaving(true);
+    setProviderError(null);
+    try {
+      const saved = id
+        ? await providersApi.updateProvider(id, input)
+        : await providersApi.createProvider(input);
+      pushToast(
+        'success',
+        t(id ? 'providers:toasts.providerUpdated' : 'providers:toasts.providerCreated', {
+          name: isArabic ? saved.nameAr : saved.nameEn,
+        }),
+      );
+      setProviderDirty(false);
+      setProviderModal({ open: false });
+      await refreshAll();
+    } catch (err) {
+      setProviderError(
+        err instanceof CatalogApiError
+          ? err.kind === 'apiUnavailable'
+            ? t('common:errors.network.apiUnavailable')
+            : err.message || t('common:errors.unknown')
+          : t('common:errors.unknown'),
+      );
+    } finally {
+      setProviderSaving(false);
+    }
+  };
+
+  const handleSaveAccount = async (
+    id: string | undefined,
+    input: PlatformAccountFormInput,
+    auditReason?: string,
+  ) => {
+    setAccountSaving(true);
+    setAccountError(null);
+    try {
+      const saved = id
+        ? await providersApi.updatePlatformAccount(id, input, auditReason)
+        : await providersApi.createPlatformAccount(input);
+      pushToast(
+        'success',
+        t(id ? 'providers:toasts.accountUpdated' : 'providers:toasts.accountCreated', {
+          name: isArabic ? saved.accountDisplayNameAr : saved.accountDisplayNameEn,
+        }),
+      );
+      setAccountDirty(false);
+      setAccountModal({ open: false });
+      await refreshAll();
+    } catch (err) {
+      setAccountError(
+        err instanceof CatalogApiError
+          ? err.kind === 'apiUnavailable'
+            ? t('common:errors.network.apiUnavailable')
+            : err.message || t('common:errors.unknown')
+          : t('common:errors.unknown'),
+      );
+    } finally {
+      setAccountSaving(false);
+    }
   };
 
   const handlePublishConfig = async (input: ProviderConfigFormInput) => {
@@ -733,24 +853,30 @@ export function FinanceProvidersPage() {
             apiUnavailable={apiUnavailable}
             hasActiveFilters={hasActiveFilters}
             togglingId={togglingId}
-            onEditProvider={(item) =>
-              navigate(`/finance/providers/${encodeURIComponent(item.providerId)}/edit`)
-            }
+            onEditProvider={(item) => {
+              setProviderError(null);
+              setProviderDirty(false);
+              setProviderModal({ open: true, editingProvider: item });
+            }}
             onToggleProvider={handleToggleProvider}
             onPublishConfig={(baseConfig) => {
               setConfigError(null);
               setConfigModal({ open: true, baseConfig });
             }}
-            onAddAccount={(providerId, currencyCode) =>
-              navigate(
-                `/finance/providers/accounts/new?providerId=${encodeURIComponent(providerId)}&currency=${encodeURIComponent(currencyCode)}`,
-              )
-            }
-            onEditAccount={(item) =>
-              navigate(
-                `/finance/providers/accounts/${encodeURIComponent(item.platformAccountId)}/edit`,
-              )
-            }
+            onAddAccount={(providerId, currencyCode) => {
+              setAccountError(null);
+              setAccountDirty(false);
+              setAccountModal({
+                open: true,
+                preselectedProviderId: providerId,
+                preselectedCurrency: currencyCode,
+              });
+            }}
+            onEditAccount={(item) => {
+              setAccountError(null);
+              setAccountDirty(false);
+              setAccountModal({ open: true, editingAccount: item });
+            }}
             onToggleAccount={handleToggleAccount}
             onAddNew={() => openCreateAction(activeTab)}
             onClearFilters={() => {
@@ -772,20 +898,22 @@ export function FinanceProvidersPage() {
             apiUnavailable={apiUnavailable}
             hasActiveFilters={hasActiveFilters}
             togglingId={togglingId}
-            onEditProvider={(item) =>
-              navigate(`/finance/providers/${encodeURIComponent(item.providerId)}/edit`)
-            }
+            onEditProvider={(item) => {
+              setProviderError(null);
+              setProviderDirty(false);
+              setProviderModal({ open: true, editingProvider: item });
+            }}
             onToggleProvider={handleToggleProvider}
             onReorderProviders={(ids) => void handleReorder('providers', ids)}
             onPublishConfig={(baseConfig) => {
               setConfigError(null);
               setConfigModal({ open: true, baseConfig });
             }}
-            onEditAccount={(item) =>
-              navigate(
-                `/finance/providers/accounts/${encodeURIComponent(item.platformAccountId)}/edit`,
-              )
-            }
+            onEditAccount={(item) => {
+              setAccountError(null);
+              setAccountDirty(false);
+              setAccountModal({ open: true, editingAccount: item });
+            }}
             onToggleAccount={handleToggleAccount}
             onReorderAccounts={(ids) => void handleReorder('accounts', ids)}
             onAddNew={() => openCreateAction(activeTab)}
@@ -798,6 +926,51 @@ export function FinanceProvidersPage() {
           />
         )}
       </div>
+
+      {/* Centered Rectangular Modal: Add / Edit Bank, Wallet or Remittance Network */}
+      <ProviderFormModal
+        open={providerModal.open}
+        editingProvider={providerModal.editingProvider}
+        currencyOptions={currencyOptions}
+        countryOptions={countryOptions}
+        nextSortOrder={nextProviderOrder}
+        saving={providerSaving}
+        serverError={providerError}
+        onDirtyChange={setProviderDirty}
+        onSubmit={(id, input) => void handleSaveProvider(id, input)}
+        onClose={() => {
+          if (providerDirty) {
+            setUnsavedTarget('provider');
+            return;
+          }
+          setProviderModal({ open: false });
+          setProviderError(null);
+        }}
+      />
+
+      {/* Centered Rectangular Modal: Add / Edit Official Hamoula Treasury Account */}
+      <PlatformAccountFormModal
+        open={accountModal.open}
+        editingAccount={accountModal.editingAccount}
+        preselectedProviderId={accountModal.preselectedProviderId}
+        preselectedCurrency={accountModal.preselectedCurrency}
+        providers={providers}
+        allAccounts={accounts}
+        currencyOptions={currencyOptions}
+        nextSortOrder={nextAccountOrder}
+        saving={accountSaving}
+        serverError={accountError}
+        onDirtyChange={setAccountDirty}
+        onSubmit={(id, input, reason) => void handleSaveAccount(id, input, reason)}
+        onClose={() => {
+          if (accountDirty) {
+            setUnsavedTarget('account');
+            return;
+          }
+          setAccountModal({ open: false });
+          setAccountError(null);
+        }}
+      />
 
       {/* Centered Dialog for Short Fee/Connection Version Publish Form */}
       <PublishConfigModal
@@ -812,6 +985,29 @@ export function FinanceProvidersPage() {
           setConfigModal({ open: false });
           setConfigError(null);
         }}
+      />
+
+      <ConfirmDialog
+        open={unsavedTarget !== null}
+        tone="warning"
+        title={t('providers:confirm.unsavedTitle')}
+        description={t('providers:confirm.unsavedDescription')}
+        confirmLabel={t('common:actions.discard')}
+        cancelLabel={t('common:actions.keepEditing')}
+        onConfirm={() => {
+          const target = unsavedTarget;
+          setUnsavedTarget(null);
+          if (target === 'provider') {
+            setProviderDirty(false);
+            setProviderModal({ open: false });
+            setProviderError(null);
+          } else if (target === 'account') {
+            setAccountDirty(false);
+            setAccountModal({ open: false });
+            setAccountError(null);
+          }
+        }}
+        onCancel={() => setUnsavedTarget(null)}
       />
 
       {/* Smart Guard Audited Deactivation Modal */}

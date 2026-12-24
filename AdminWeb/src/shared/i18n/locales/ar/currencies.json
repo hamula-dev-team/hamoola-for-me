@@ -5,6 +5,14 @@
     "addCurrency": "إضافة عملة جديدة",
     "saving": "جاري الحفظ..."
   },
+  "viewMode": {
+    "label": "طريقة العرض",
+    "cards": "بطاقات",
+    "table": "جدول"
+  },
+  "cards": {
+    "symbolLabel": "الرمز"
+  },
   "kpi": {
     "activeCurrencies": "العملات المفعّلة",
     "activeCurrenciesSub": "{{codes}}",

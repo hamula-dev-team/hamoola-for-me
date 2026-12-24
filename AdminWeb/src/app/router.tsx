@@ -123,14 +123,6 @@ const FinanceProvidersPage = lazyFeaturePage(
   () => import('../features/finance-providers/index.ts'),
   'FinanceProvidersPage',
 );
-const ProviderFormPage = lazyFeaturePage(
-  () => import('../features/finance-providers/index.ts'),
-  'ProviderFormPage',
-);
-const PlatformAccountFormPage = lazyFeaturePage(
-  () => import('../features/finance-providers/index.ts'),
-  'PlatformAccountFormPage',
-);
 const FinanceUserAccountsPage = lazyFeaturePage(
   () => import('../features/finance-user-accounts/index.ts'),
   'FinanceUserAccountsPage',
@@ -504,38 +496,6 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <FinanceProvidersPage />
-              </ProtectedModule>
-            }
-          />
-          <Route
-            path="/finance/providers/new"
-            element={
-              <ProtectedModule withShell={false}>
-                <ProviderFormPage />
-              </ProtectedModule>
-            }
-          />
-          <Route
-            path="/finance/providers/:providerId/edit"
-            element={
-              <ProtectedModule withShell={false}>
-                <ProviderFormPage />
-              </ProtectedModule>
-            }
-          />
-          <Route
-            path="/finance/providers/accounts/new"
-            element={
-              <ProtectedModule withShell={false}>
-                <PlatformAccountFormPage />
-              </ProtectedModule>
-            }
-          />
-          <Route
-            path="/finance/providers/accounts/:platformAccountId/edit"
-            element={
-              <ProtectedModule withShell={false}>
-                <PlatformAccountFormPage />
               </ProtectedModule>
             }
           />

@@ -218,15 +218,14 @@ export function ProviderTreasuryCard({
                   </button>
                 </div>
 
-                {/* Ledger Link & Balance */}
+                {/* Ledger Link Badge (full internal code in tooltip) & Balance */}
                 <div className="flex items-center justify-between gap-2 text-[11.5px]">
                   <span
-                    dir="ltr"
-                    className="truncate font-mono font-semibold text-ink-muted"
+                    className="inline-flex items-center gap-1 rounded-md border border-line-subtle bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink-muted"
                     title={acc.linkedLedgerAccountCode ?? acc.linkedLedgerAccountId}
                   >
-                    {acc.linkedLedgerAccountCode ??
-                      `#${acc.linkedLedgerAccountId.slice(0, 8)}`}
+                    <AppIcon name="lock" size="xs" />
+                    <span>{t('providers:treasury.ledgerLinked')}</span>
                   </span>
                   <span
                     dir="ltr"

@@ -182,7 +182,9 @@
     "addCurrencyAccount": "إضافة حساب {{currency}}",
     "allCurrencies": "كل العملات",
     "topupShort": "شحن",
-    "payoutShort": "صرف"
+    "payoutShort": "صرف",
+    "ledgerLinked": "مرتبط محاسبياً",
+    "autoLedgerShort": "يرتبط تلقائياً بحساب محاسبي مستقل بنفس العملة"
   },
   "pages": {
     "backToCatalog": "العودة إلى البنوك والمحافظ",

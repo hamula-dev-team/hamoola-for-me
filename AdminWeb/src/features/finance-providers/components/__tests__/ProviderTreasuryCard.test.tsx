@@ -69,7 +69,7 @@ describe('ProviderTreasuryCard', () => {
     );
 
     expect(screen.getByText('3001234567')).toBeTruthy();
-    expect(screen.getByText('SYS:PLAT:AL_KURAIMI_BANK:DEV01')).toBeTruthy();
+    expect(screen.getByTitle('SYS:PLAT:AL_KURAIMI_BANK:DEV01')).toBeTruthy();
 
     const addSar = screen.getByRole('button', { name: /SAR/i });
     fireEvent.click(addSar);

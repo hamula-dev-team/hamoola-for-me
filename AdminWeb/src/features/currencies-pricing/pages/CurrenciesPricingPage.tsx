@@ -13,8 +13,9 @@ import { useToastNotifications } from '../../../shared/hooks/useToastNotificatio
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { currenciesApi } from '../api/currenciesApi.ts';
 import { CurrenciesTable } from '../components/CurrenciesTable.tsx';
+import { CurrencyCardsGrid } from '../components/CurrencyCardsGrid.tsx';
 import { CurrencyDeactivateModal } from '../components/CurrencyDeactivateModal.tsx';
-import { CurrencyDrawer } from '../components/CurrencyDrawer.tsx';
+import { CurrencyFormModal } from '../components/CurrencyFormModal.tsx';
 import type {
   CurrencyDto,
   CurrencyFormInput,
@@ -37,6 +38,7 @@ export function CurrenciesPricingPage() {
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
 
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [activeChip, setActiveChip] = useState<CurrencyFilterChip>('all');
@@ -418,57 +420,111 @@ export function CurrenciesPricingPage() {
           />
         </section>
 
-        {/* Filter Chips + Search Bar */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <FilterChips
-            options={filterChipOptions}
-            value={activeChip}
-            onChange={setActiveChip}
-            ariaLabel={t('currencies:filters.ariaLabel')}
-          />
-
-          <div className="relative min-w-[260px]">
-            <label htmlFor="cur-search" className="sr-only">
-              {t('currencies:filters.searchPlaceholder')}
-            </label>
-            <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-faint">
-              <AppIcon name="search" size="xs" />
-            </span>
-            <input
-              id="cur-search"
-              name="currenciesSearch"
-              type="search"
-              data-shortcut-search="true"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('currencies:filters.searchPlaceholder')}
-              className="admin-input h-10 ps-9 text-[13.5px]"
+        {/* Crisp Elevated Filter Chips, Search & View Mode Switcher */}
+        <section className="admin-surface-card flex flex-col gap-3 p-3.5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1">
+            <FilterChips
+              options={filterChipOptions}
+              value={activeChip}
+              onChange={setActiveChip}
+              ariaLabel={t('currencies:filters.ariaLabel')}
             />
           </div>
-        </div>
 
-        {/* Full-Width 100% Currencies Table */}
-        <CurrenciesTable
-          rows={filteredCurrencies}
-          loading={loading}
-          apiUnavailable={apiUnavailable}
-          hasActiveFilters={hasActiveFilters}
-          activeFreightCount={activeFreightList.length}
-          togglingCode={togglingCode}
-          onEdit={openEditDrawer}
-          onToggleActive={handleToggleRequest}
-          onReorder={(codes) => void handleReorder(codes)}
-          onAddNew={openCreateDrawer}
-          onClearFilters={() => {
-            setSearch('');
-            setActiveChip('all');
-          }}
-          onRetry={() => void refreshCurrencies()}
-        />
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative min-w-[240px] flex-1 sm:w-64 sm:flex-none">
+              <label htmlFor="cur-search" className="sr-only">
+                {t('currencies:filters.searchPlaceholder')}
+              </label>
+              <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-ink-muted">
+                <AppIcon name="search" size="xs" />
+              </span>
+              <input
+                id="cur-search"
+                name="currenciesSearch"
+                type="search"
+                data-shortcut-search="true"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('currencies:filters.searchPlaceholder')}
+                className="admin-input h-10 ps-10 pe-3 text-[13px]"
+              />
+            </div>
+
+            <div
+              role="group"
+              aria-label={t('currencies:viewMode.label')}
+              className="inline-flex shrink-0 items-center self-start rounded-[10px] border border-line bg-surface-subtle p-1 sm:self-auto"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === 'cards'}
+                onClick={() => setViewMode('cards')}
+                className={`cursor-pointer rounded-[7px] px-3 py-1.5 text-[12px] font-bold transition ${
+                  viewMode === 'cards'
+                    ? 'bg-primary text-on-accent shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {t('currencies:viewMode.cards')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'table'}
+                onClick={() => setViewMode('table')}
+                className={`cursor-pointer rounded-[7px] px-3 py-1.5 text-[12px] font-bold transition ${
+                  viewMode === 'table'
+                    ? 'bg-primary text-on-accent shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {t('currencies:viewMode.table')}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Elevated Cards Grid (Default) or Full-Width Table */}
+        {viewMode === 'cards' ? (
+          <CurrencyCardsGrid
+            rows={filteredCurrencies}
+            loading={loading}
+            apiUnavailable={apiUnavailable}
+            hasActiveFilters={hasActiveFilters}
+            activeFreightCount={activeFreightList.length}
+            togglingCode={togglingCode}
+            onEdit={openEditDrawer}
+            onToggleActive={handleToggleRequest}
+            onAddNew={openCreateDrawer}
+            onClearFilters={() => {
+              setSearch('');
+              setActiveChip('all');
+            }}
+            onRetry={() => void refreshCurrencies()}
+          />
+        ) : (
+          <CurrenciesTable
+            rows={filteredCurrencies}
+            loading={loading}
+            apiUnavailable={apiUnavailable}
+            hasActiveFilters={hasActiveFilters}
+            activeFreightCount={activeFreightList.length}
+            togglingCode={togglingCode}
+            onEdit={openEditDrawer}
+            onToggleActive={handleToggleRequest}
+            onReorder={(codes) => void handleReorder(codes)}
+            onAddNew={openCreateDrawer}
+            onClearFilters={() => {
+              setSearch('');
+              setActiveChip('all');
+            }}
+            onRetry={() => void refreshCurrencies()}
+          />
+        )}
       </div>
 
-      {/* Create / Edit Slide-Over Drawer */}
-      <CurrencyDrawer
+      {/* Centered Wide Modal Dialog (Rule 11 compliant, zero scroll on desktop) */}
+      <CurrencyFormModal
         open={drawerOpen}
         editingCurrency={editingCurrency}
         nextSortOrder={nextSortOrder}

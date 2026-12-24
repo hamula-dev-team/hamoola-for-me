@@ -182,7 +182,9 @@
     "addCurrencyAccount": "Add {{currency}} Account",
     "allCurrencies": "All Currencies",
     "topupShort": "Top-up",
-    "payoutShort": "Payout"
+    "payoutShort": "Payout",
+    "ledgerLinked": "Ledger linked",
+    "autoLedgerShort": "Auto-linked 1:1 to a dedicated ledger account"
   },
   "pages": {
     "backToCatalog": "Back to Banks & Wallets",

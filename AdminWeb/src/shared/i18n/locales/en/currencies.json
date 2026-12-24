@@ -5,6 +5,14 @@
     "addCurrency": "Add Currency",
     "saving": "Saving..."
   },
+  "viewMode": {
+    "label": "View Mode",
+    "cards": "Cards",
+    "table": "Table"
+  },
+  "cards": {
+    "symbolLabel": "Symbol"
+  },
   "kpi": {
     "activeCurrencies": "Active Currencies",
     "activeCurrenciesSub": "{{codes}}",

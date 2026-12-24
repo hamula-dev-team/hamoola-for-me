@@ -7,7 +7,7 @@ export interface CenteredModalProps {
   title: string;
   subtitle?: string;
   closeAriaLabel: string;
-  size?: 'md' | 'lg' | 'xl';
+  size?: 'md' | 'lg' | 'xl' | '2xl';
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -17,9 +17,10 @@ const SIZE_CLASSES: Record<NonNullable<CenteredModalProps['size']>, string> = {
   md: 'max-w-2xl',
   lg: 'max-w-4xl',
   xl: 'max-w-[1080px]',
+  '2xl': 'max-w-[1180px]',
 };
 
-/** Centered wide rectangular modal dialog for two-column GIS and boundary workflows. */
+/** Centered wide rectangular modal dialog for balanced, low-scroll desktop forms. */
 export function CenteredModal({
   open,
   title,
@@ -46,17 +47,17 @@ export function CenteredModal({
 
   return (
     <div
-      className="admin-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-3 backdrop-blur-[1.5px] sm:p-5"
+      className="admin-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-3 backdrop-blur-[1.5px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className={`admin-surface-card flex max-h-[92vh] w-full ${SIZE_CLASSES[size]} flex-col overflow-hidden rounded-[20px] border border-line-subtle bg-surface shadow-2xl`}
+        className={`admin-surface-card flex max-h-[94vh] w-full ${SIZE_CLASSES[size]} flex-col overflow-hidden rounded-[20px] border border-line-subtle bg-surface shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line-subtle px-5 py-3.5 sm:px-6">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line-subtle px-5 py-3 sm:px-6">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <h2 className="text-[18px] font-bold text-ink">{title}</h2>
             {subtitle && (
