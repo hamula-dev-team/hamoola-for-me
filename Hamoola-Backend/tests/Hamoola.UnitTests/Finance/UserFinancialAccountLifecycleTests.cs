@@ -98,4 +98,48 @@ public sealed class UserFinancialAccountLifecycleTests
         Assert.False(account.IsDefaultForTopup);
         Assert.False(account.IsDefaultForPayout);
     }
+
+    [Fact]
+    public void Disable_ClearsDefaults_AndRequiresReason_ThenReopenResetsToPending()
+    {
+        var account = CreateSampleAccount();
+        account.Verify(AdminId, Now.AddMinutes(1), "DocumentProof", "Matched bank screenshot", coolingOffHours: 24);
+        Assert.True(account.SetDefaultForPayout(true, Now.AddMinutes(2)).IsSuccess);
+        Assert.Equal(Now.AddMinutes(1).AddHours(24), account.PayoutEligibleAfterUtc);
+
+        var shortReason = account.Disable(AdminId, "no", Now.AddMinutes(3));
+        Assert.False(shortReason.IsSuccess);
+        Assert.Equal("Finance.Accounts.DisableReasonRequired", shortReason.Error!.Code);
+
+        var disabled = account.Disable(AdminId, "اشتباه تكرار رقم الحساب", Now.AddMinutes(4));
+        Assert.True(disabled.IsSuccess);
+        Assert.Equal("Disabled", account.VerificationStatus);
+        Assert.False(account.IsDefaultForTopup);
+        Assert.False(account.IsDefaultForPayout);
+        Assert.Null(account.PayoutEligibleAfterUtc);
+
+        var reopened = account.ReopenForReview(AdminId, Now.AddMinutes(5), "proof.png", "BankAppScreenshot", "Company");
+        Assert.True(reopened.IsSuccess);
+        Assert.Equal("PendingVerification", account.VerificationStatus);
+        Assert.Equal("Company", account.OwnershipRelation);
+        Assert.Null(account.DisableReason);
+    }
+
+    [Fact]
+    public void Create_RejectsInvalidOwnershipRelation_OrMissingProofTypeWhenKeyProvided()
+    {
+        var badRelation = UserFinancialAccount.Create(
+            OwnerId, ProviderId, "YER", "BankAccountNumber", null,
+            "مؤسسة الأمل للتجارة", "3012345678", true, true, true, Now,
+            ownershipRelation: "AuthorizedRepresentative");
+        Assert.False(badRelation.IsSuccess);
+        Assert.Equal("Finance.Accounts.InvalidOwnershipRelation", badRelation.Error!.Code);
+
+        var missingType = UserFinancialAccount.Create(
+            OwnerId, ProviderId, "YER", "BankAccountNumber", null,
+            "مؤسسة الأمل للتجارة", "3012345678", true, true, true, Now,
+            proofAttachmentKey: "proof.png", proofDocumentType: null);
+        Assert.False(missingType.IsSuccess);
+        Assert.Equal("Finance.Accounts.ProofDocumentTypeRequired", missingType.Error!.Code);
+    }
 }

@@ -55,7 +55,7 @@ Use this skill when implementing UI screens, components, themes, maps, or locali
 * **Local `AppIcon` Registry (`xs: 14`, `sm: 16`, `md: 20`, `lg: 24`, `xl: 32`, `2xl: 48`):**
   * **Brand Mark (`hamoulaLogo`):** Geometric hexagonal corridor-arrow "ح" emblem (`#3B2878` + `#EF7800` core, synced with `public/favicon.svg`).
   * **Tier 1:** Monochrome `1.75px` rounded UI controls & rotatable map markers inheriting `currentColor`.
-  * **Tier 2:** Full-color national flags (`YE`, `SA`, `AE`) and authentic Yemeni/regional bank & e-wallet marks (`ProviderBrandBadge`).
+  * **Tier 2:** Full-color national flags (`YE`, `SA`, `AE`) and authentic Yemeni/regional bank & e-wallet marks (`PaymentBrandIcon` / `ProviderBrandBadge`). **Mandatory everywhere a financial provider or account appears**—cards, table rows, centered dialogs, **and both open list rows & closed selected triggers of dropdowns** (via `SearchableSelect` `items` with `leading`, inside a `bg-logo-plate` rounded frame: `24px` in selects, `32–40px` in cards/dialogs; see `DESIGN_GUIDELINES.md` §10).
   * **Tier 3:** Studio transparent `WebP` vehicle/cargo renders (`media_url` + local `AppIcon` fallback) + tokenized geometric spot illustrations.
 
 ---

@@ -187,7 +187,43 @@
     <value>Finance administrators cannot verify or reject their own financial account.</value>
   </data>
   <data name="Finance.Accounts.RejectionReasonRequired" xml:space="preserve">
-    <value>A clear rejection reason is required when rejecting a financial account.</value>
+    <value>A clear rejection reason (at least 5 characters) is required when rejecting a financial account.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidOwnershipRelation" xml:space="preserve">
+    <value>Ownership relation must be either Company or RegisteredOwner.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidVerificationMethod" xml:space="preserve">
+    <value>Unsupported account verification method.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidProofDocumentType" xml:space="preserve">
+    <value>Unsupported ownership proof document type.</value>
+  </data>
+  <data name="Finance.Accounts.ProofDocumentTypeRequired" xml:space="preserve">
+    <value>Please select the ownership proof document type for the attached file.</value>
+  </data>
+  <data name="Finance.Accounts.ProofRequired" xml:space="preserve">
+    <value>Please upload a clear proof of ownership (in-app screenshot, bank statement, or official bank letter).</value>
+  </data>
+  <data name="Finance.Accounts.ProofInvalidFileType" xml:space="preserve">
+    <value>Only PNG, JPG, WEBP, or PDF ownership proof files are accepted.</value>
+  </data>
+  <data name="Finance.Accounts.ProofInvalidSize" xml:space="preserve">
+    <value>Proof file size must be between 1 byte and 5 MB.</value>
+  </data>
+  <data name="Finance.Accounts.ProofNotFound" xml:space="preserve">
+    <value>The requested ownership proof file was not found.</value>
+  </data>
+  <data name="Finance.Accounts.DisableReasonRequired" xml:space="preserve">
+    <value>A clear reason (at least 5 characters) is required to disable a financial account.</value>
+  </data>
+  <data name="Finance.Accounts.CannotReopenStatus" xml:space="preserve">
+    <value>Only rejected or disabled financial accounts can be reopened for review.</value>
+  </data>
+  <data name="Finance.Accounts.MinimumOneRequired" xml:space="preserve">
+    <value>You must keep at least one active financial account. Add another account first before deactivating this one.</value>
+  </data>
+  <data name="Finance.Accounts.VerifyChecklistRequired" xml:space="preserve">
+    <value>Please confirm all three ownership verification checklist items before approving this account.</value>
   </data>
   <data name="Finance.Accounts.NotVerifiedForDefaultPayout" xml:space="preserve">
     <value>An account must be verified and support payouts before being set as default for payouts.</value>

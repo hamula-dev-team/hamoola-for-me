@@ -75,3 +75,11 @@ This guide is a **project-wide engineering standard shared identically across Ha
 - **Web (Always Required):** Zero hardcoded UI colors, `0` `oxlint` warnings/errors, `tsc --noEmit` passes, `vite build` passes cleanly, and **`Vitest` unit/hook tests** pass for touched logic/schemas/hooks.
 - **Web (Required on Feature Closure, New Screens, or Shared Layout/Route Changes):** **`Playwright E2E` + live Chrome verification** across happy paths, `422`/`409` errors, Arabic `RTL` / English `LTR`, Light/Dark modes, Desktop (`1440px`) / Mobile (`390px`), and role isolation (cleaning up synthetic E2E test records afterward).
 - **Mobile (`ChangeNotifier` + `go_router` + `http` + `sqflite`):** `flutter analyze` (`0` issues), `flutter test` unit/controller/widget/`sqflite` suites pass after final edits, and zero hardcoded strings, insecure token storage, or broken RTL layouts remain.
+
+---
+
+## 8. Financial Provider & Account Dropdowns (`Rich Icon Standard`)
+
+- Never render plain text-only `<option>` elements inside `SearchableSelect` for banks, e-wallets, remittance networks, or saved user/platform financial accounts.
+- Pass structured `items: SearchableSelectItem[]` with `leading: <PaymentBrandIcon ... />` (inside a `bg-logo-plate` rounded frame) so the icon renders consistently in **both** the closed selected control and every row of the open dropdown menu across `AdminWeb`, `ShipperWeb`, and `PartnerWeb`.
+- Keep each portal's `SearchableSelect.tsx` strictly local and backward-compatible with existing `<option>` callers (`00-workspace-boundaries.md`).

@@ -9,6 +9,8 @@ using Hamoola.Modules.Finance.Domain.Transfers;
 using Hamoola.Modules.Finance.Infrastructure.Identity;
 using Hamoola.Modules.Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace Hamoola.UnitTests.Finance;
@@ -36,6 +38,28 @@ public sealed class FinanceProvidersAndTransfersTests
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
+
+    private sealed class TempHostEnv : IHostEnvironment, IDisposable
+    {
+        public TempHostEnv()
+        {
+            ContentRootPath = Path.Combine(Path.GetTempPath(), $"hamoola-proof-test-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(ContentRootPath);
+        }
+        public string EnvironmentName { get; set; } = "Testing";
+        public string ApplicationName { get; set; } = "Hamoola.UnitTests";
+        public string ContentRootPath { get; set; }
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public void Dispose()
+        {
+            if (Directory.Exists(ContentRootPath))
+            {
+                try { Directory.Delete(ContentRootPath, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static readonly byte[] MinimalPngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
 
     [Fact]
     public void UserFinancialAccount_RemittanceRecipient_RequiresFourWordNameAndMaxNineDigits()
@@ -151,8 +175,10 @@ public sealed class FinanceProvidersAndTransfersTests
             var reader = new FallbackFinanceAccountDisplayReader();
 
             var actor = new MutableActor(financeAdminA, HamoolaActorRoles.FinanceAdmin);
+            using var env = new TempHostEnv();
+            var proofStorage = new AccountProofStorageService(env);
             var providersSvc = new FinanceProvidersService(db, actor, ledger, time);
-            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, time);
+            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, proofStorage, time);
             var walletsSvc = new WalletsAndLedgerService(db, actor, reader, ledger, time);
 
             var kuraimi = (await providersSvc.ListProvidersAsync()).Value!
@@ -215,11 +241,17 @@ public sealed class FinanceProvidersAndTransfersTests
             actor.AccountId = customerAccountId;
             actor.ActorRole = HamoolaActorRoles.ShipperOwner;
 
+            var proofUpload = await proofStorage.SaveProofAsync(new MemoryStream(MinimalPngBytes), "bank-proof.png", MinimalPngBytes.Length);
+            Assert.True(proofUpload.IsSuccess);
+
             var userAcc = (await transfersSvc.CreateMyFinancialAccountAsync(
                 new CreateUserFinancialAccountRequest(
                     kuraimi.ProviderId, "YER", "BankAccountNumber",
                     "حساب اختبار الرسوم", "شركة حمولة التجريبية للنقل",
-                    $"301{Random.Shared.Next(100000, 999999)}", true, true, true))).Value!;
+                    $"301{Random.Shared.Next(100000, 999999)}", true, true, true,
+                    OwnershipRelation: "Company",
+                    ProofAttachmentKey: proofUpload.Value!.ProofAttachmentKey,
+                    ProofDocumentType: "BankAppScreenshot"))).Value!;
             (await db.UserFinancialAccounts.SingleAsync(u => u.UserFinancialAccountId == userAcc.UserFinancialAccountId))
                 .Verify(financeAdminB, FixedNowUtc);
             await db.SaveChangesAsync();
@@ -291,8 +323,10 @@ public sealed class FinanceProvidersAndTransfersTests
             var reader = new FallbackFinanceAccountDisplayReader();
 
             var actor = new MutableActor(financeAdminA, HamoolaActorRoles.FinanceAdmin);
+            using var env = new TempHostEnv();
+            var proofStorage = new AccountProofStorageService(env);
             var providersSvc = new FinanceProvidersService(db, actor, ledger, time);
-            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, time);
+            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, proofStorage, time);
             var walletsSvc = new WalletsAndLedgerService(db, actor, reader, ledger, time);
 
             // 1. Seeded 16 Yemeni providers load via ListProvidersAsync
@@ -397,6 +431,9 @@ public sealed class FinanceProvidersAndTransfersTests
             actor.AccountId = customerAccountId;
             actor.ActorRole = HamoolaActorRoles.ShipperOwner;
 
+            var proofUpload2 = await proofStorage.SaveProofAsync(new MemoryStream(MinimalPngBytes), "bank-proof2.png", MinimalPngBytes.Length);
+            Assert.True(proofUpload2.IsSuccess);
+
             var userAccRes = await transfersSvc.CreateMyFinancialAccountAsync(
                 new CreateUserFinancialAccountRequest(
                     FinancialProviderId: kuraimi.ProviderId,
@@ -407,9 +444,17 @@ public sealed class FinanceProvidersAndTransfersTests
                     AccountNumberOrIdentifier: $"300{Random.Shared.Next(100000, 999999)}",
                     SupportsTopup: true,
                     SupportsPayout: true,
-                    IsDefaultForTopup: true));
+                    IsDefaultForTopup: true,
+                    OwnershipRelation: "Company",
+                    ProofAttachmentKey: proofUpload2.Value!.ProofAttachmentKey,
+                    ProofDocumentType: "BankAppScreenshot"));
             Assert.True(userAccRes.IsSuccess);
             Assert.Equal("PendingVerification", userAccRes.Value!.VerificationStatus);
+
+            // MinimumOneRequired: cannot deactivate user's only active financial account
+            var deactLast = await transfersSvc.DeactivateMyFinancialAccountAsync(userAccRes.Value.UserFinancialAccountId);
+            Assert.False(deactLast.IsSuccess);
+            Assert.Equal("Finance.Accounts.MinimumOneRequired", deactLast.Error!.Code);
 
             var trackedUserAcc = await db.UserFinancialAccounts
                 .SingleAsync(u => u.UserFinancialAccountId == userAccRes.Value.UserFinancialAccountId);
@@ -508,6 +553,109 @@ public sealed class FinanceProvidersAndTransfersTests
             Assert.Equal(ErrorKind.Forbidden, (await providersSvc.ListProvidersAsync()).Error!.Kind);
             Assert.Equal(ErrorKind.Forbidden, (await transfersSvc.ListTopUpsForAdminAsync()).Error!.Kind);
             Assert.Equal(ErrorKind.Forbidden, (await transfersSvc.ListPayoutsForAdminAsync()).Error!.Kind);
+        }
+        finally
+        {
+            await tx.RollbackAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ProofStorage_NameMatcher_Checklist_Disable_Reopen_AndDuplicateDetection_Work()
+    {
+        using var env = new TempHostEnv();
+        var storage = new AccountProofStorageService(env);
+
+        // Reject fake PNG (invalid magic bytes) and path traversal
+        var fakeBytes = "NOT_A_PNG"u8.ToArray();
+        var badMagic = await storage.SaveProofAsync(new MemoryStream(fakeBytes), "fake.png", fakeBytes.Length);
+        Assert.False(badMagic.IsSuccess);
+        Assert.Equal("Finance.Accounts.ProofInvalidFileType", badMagic.Error!.Code);
+
+        var traversal = storage.OpenProof("../appsettings.json");
+        Assert.False(traversal.IsSuccess);
+
+        // Arabic name matcher
+        Assert.Equal("Exact", ArabicNameMatcher.EvaluateMatch("أحمد محمد علي الشرعبي", "احمد محمد على الشرعبى"));
+        Assert.Equal("Partial", ArabicNameMatcher.EvaluateMatch("أحمد محمد علي", "أحمد محمد صالح الحداد"));
+        Assert.Equal("Mismatch", ArabicNameMatcher.EvaluateMatch("مؤسسة الأمل للتجارة", "خالد حسين باوزير"));
+
+        var options = new DbContextOptionsBuilder<FinanceDbContext>()
+            .UseNpgsql(ConnStr)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new FinanceDbContext(options);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var userA = Guid.CreateVersion7();
+            var userB = Guid.CreateVersion7();
+            var adminId = Guid.CreateVersion7();
+            var time = new FixedTime(FixedNowUtc);
+            var ledger = new DoubleEntryLedgerService(db, new PostgresLedgerSequenceGenerator(db), new PostgresFinanceTransactionRunner(db), time);
+            var actor = new MutableActor(userA, HamoolaActorRoles.PartnerDispatcher);
+            var providersSvc = new FinanceProvidersService(db, actor, ledger, time);
+            var transfersSvc = new TopUpsPayoutsService(db, actor, new FallbackFinanceAccountDisplayReader(), ledger, storage, time);
+
+            actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
+            var kuraimi = (await providersSvc.ListProvidersAsync()).Value!.Single(p => p.ProviderCode == "AL_KURAIMI_BANK");
+
+            var proof = await storage.SaveProofAsync(new MemoryStream(MinimalPngBytes), "app.png", MinimalPngBytes.Length);
+            Assert.True(proof.IsSuccess);
+
+            var sharedAccountNum = $"399{Random.Shared.Next(100000, 999999)}";
+            actor.ActorUserId = userA;
+            actor.AccountId = userA;
+            actor.ActorRole = HamoolaActorRoles.PartnerDispatcher;
+
+            var accA = (await transfersSvc.CreateMyFinancialAccountAsync(new CreateUserFinancialAccountRequest(
+                kuraimi.ProviderId, "YER", "BankAccountNumber", null,
+                "سالم عبدالله حسين اليافعي", sharedAccountNum, true, true, true,
+                "RegisteredOwner", proof.Value!.ProofAttachmentKey, "BankAppScreenshot"))).Value!;
+
+            actor.ActorUserId = userB;
+            actor.AccountId = userB;
+            actor.ActorRole = HamoolaActorRoles.ShipperOwner;
+
+            var accB = (await transfersSvc.CreateMyFinancialAccountAsync(new CreateUserFinancialAccountRequest(
+                kuraimi.ProviderId, "YER", "BankAccountNumber", null,
+                "خالد محمد علي الحداد", sharedAccountNum, true, true, true,
+                "RegisteredOwner", proof.Value!.ProofAttachmentKey, "BankAppScreenshot"))).Value!;
+
+            // Admin checks checklist enforcement & cross-user duplicate flag
+            actor.ActorUserId = adminId;
+            actor.AccountId = adminId;
+            actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
+
+            var missingChecklist = await transfersSvc.VerifyUserFinancialAccountAsync(
+                accA.UserFinancialAccountId,
+                new VerifyUserFinancialAccountRequest("DocumentProof", "check", NameMatched: true, IdentifierMatched: false, ProofAuthenticAndUnique: true));
+            Assert.False(missingChecklist.IsSuccess);
+            Assert.Equal("Finance.Accounts.VerifyChecklistRequired", missingChecklist.Error!.Code);
+
+            var profiles = (await transfersSvc.ListUserFinancialProfilesForAdminAsync(null)).Value!;
+            var profA = profiles.Single(p => p.OwnerAccountId == userA);
+            Assert.True(profA.HasDuplicateAlert);
+            Assert.Equal("PendingOnly", profA.ReadinessStatus);
+
+            var verified = await transfersSvc.VerifyUserFinancialAccountAsync(
+                accA.UserFinancialAccountId,
+                new VerifyUserFinancialAccountRequest("DocumentProof", "Verified proof", true, true, true));
+            Assert.True(verified.IsSuccess);
+            Assert.Equal("Verified", verified.Value!.VerificationStatus);
+
+            // Disable then Reopen
+            var disabled = await transfersSvc.DisableUserFinancialAccountAsync(
+                accA.UserFinancialAccountId,
+                new DisableUserFinancialAccountRequest("تجميد مؤقت للاشتباه بتكرار الرقم"));
+            Assert.True(disabled.IsSuccess);
+            Assert.Equal("Disabled", disabled.Value!.VerificationStatus);
+
+            var reopened = await transfersSvc.ReopenUserFinancialAccountAsync(accA.UserFinancialAccountId);
+            Assert.True(reopened.IsSuccess);
+            Assert.Equal("PendingVerification", reopened.Value!.VerificationStatus);
+            Assert.NotNull(accB);
         }
         finally
         {

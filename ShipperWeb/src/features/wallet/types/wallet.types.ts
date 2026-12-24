@@ -85,6 +85,12 @@ export interface FundingOptionsDto {
   activeConfigs?: ActiveProviderConfigSummaryDto[];
 }
 
+export interface UploadAccountProofResultDto {
+  proofAttachmentKey: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
 export interface UserFinancialAccountDto {
   userFinancialAccountId: string;
   ownerAccountId: string;
@@ -108,6 +114,15 @@ export interface UserFinancialAccountDto {
   verifiedAtUtc?: string | null;
   isActive: boolean;
   updatedAtUtc: string;
+  ownershipRelation?: 'Company' | 'RegisteredOwner';
+  verificationMethod?: string | null;
+  proofAttachmentKey?: string | null;
+  proofDocumentType?: string | null;
+  proofPreviewUrl?: string | null;
+  proofSubmittedAtUtc?: string | null;
+  disableReason?: string | null;
+  disabledAtUtc?: string | null;
+  payoutEligibleAfterUtc?: string | null;
 }
 
 export interface WalletTopUpRequestDto {
@@ -191,6 +206,15 @@ export interface CreateUserFinancialAccountRequest {
   supportsTopup: boolean;
   supportsPayout: boolean;
   isDefaultForTopup: boolean;
+  ownershipRelation?: 'Company' | 'RegisteredOwner';
+  proofAttachmentKey?: string | null;
+  proofDocumentType?: string | null;
+}
+
+export interface ResubmitUserFinancialAccountRequest {
+  ownershipRelation?: 'Company' | 'RegisteredOwner';
+  proofAttachmentKey?: string | null;
+  proofDocumentType?: string | null;
 }
 
 export interface UpdateUserFinancialAccountRequest {

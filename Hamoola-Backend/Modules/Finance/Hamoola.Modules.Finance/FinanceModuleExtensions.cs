@@ -46,6 +46,7 @@ public static class FinanceModuleExtensions
         services.AddScoped<DoubleEntryLedgerService>();
         services.AddScoped<WalletsAndLedgerService>();
         services.AddScoped<FinanceProvidersService>();
+        services.AddScoped<AccountProofStorageService>();
         services.AddScoped<TopUpsPayoutsService>();
         services.AddScoped<IFinanceWalletReader, FinanceWalletReader>();
         services.AddScoped<IFinanceEscrowGateway, FinanceEscrowGateway>();

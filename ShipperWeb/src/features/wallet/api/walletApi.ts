@@ -7,10 +7,12 @@ import type {
   FundingOptionsDto,
   LedgerEntryDto,
   PayoutRequestDto,
+  ResubmitUserFinancialAccountRequest,
   SetDefaultUserFinancialAccountRequest,
   SubmitPayoutRequest,
   SubmitTopUpRequest,
   UpdateUserFinancialAccountRequest,
+  UploadAccountProofResultDto,
   UserFinancialAccountDto,
   WalletRecordDto,
   WalletTopUpRequestDto,
@@ -68,6 +70,31 @@ export const shipperWalletApi = {
   ): Promise<UserFinancialAccountDto> {
     return requestShipperApi<UserFinancialAccountDto>(
       '/api/v1/finance/my-financial-accounts',
+      { method: 'POST', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  uploadMyAccountProof(
+    file: File,
+    actor: RequestActorContext,
+  ): Promise<UploadAccountProofResultDto> {
+    const form = new FormData();
+    form.append('file', file);
+    return requestShipperApi<UploadAccountProofResultDto>(
+      '/api/v1/finance/my-financial-accounts/proofs',
+      { method: 'POST', body: form },
+      actor,
+    );
+  },
+
+  resubmitMyFinancialAccount(
+    accountId: string,
+    payload: ResubmitUserFinancialAccountRequest,
+    actor: RequestActorContext,
+  ): Promise<UserFinancialAccountDto> {
+    return requestShipperApi<UserFinancialAccountDto>(
+      `/api/v1/finance/my-financial-accounts/${encodeURIComponent(accountId)}/resubmit`,
       { method: 'POST', body: JSON.stringify(payload) },
       actor,
     );

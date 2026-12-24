@@ -71,8 +71,36 @@
     "capabilities": "Allowed Operations on This Account",
     "supportsTopup": "Use as sender account for wallet top-ups",
     "supportsPayout": "Use as beneficiary account for balance withdrawals/refunds (after verification)",
-    "setDefaultTopup": "Set as default top-up account for this currency"
+    "setDefaultTopup": "Set as default top-up account for this currency",
+    "ownershipLabel": "Account Ownership",
+    "ownershipCompany": "Company Name",
+    "ownershipOwner": "Registered Owner",
+    "proofSectionTitle": "Ownership Proof",
+    "proofDocType": "Proof Document Type",
+    "proofFileLabel": "Attach image or PDF (up to 5MB)",
+    "proofUploadHint": "Upload an uncropped bank/wallet app screenshot, statement, or bank letter. Never upload debit card photos.",
+    "proofRemittanceHint": "Remittance profiles are verified via 4-part legal name and phone (optional ID attachment).",
+    "proofUploading": "Uploading proof...",
+    "proofUploaded": "Proof attached successfully",
+    "resubmitTitle": "Resubmit Proof for Review"
   },
+  "proofTypes": {
+    "BankAppScreenshot": "Bank App Screenshot",
+    "BankStatement": "Bank Statement",
+    "BankLetter": "Official Bank Letter",
+    "DepositSlip": "Deposit Slip",
+    "WalletProfileScreenshot": "Wallet Profile Screenshot",
+    "NationalIdMatch": "National ID Match"
+  },
+  "readiness": {
+    "noAccountTitle": "Add Your First Financial Account",
+    "noAccountDesc": "Maintain at least one verified financial account to complete financial readiness.",
+    "pendingOnlyTitle": "Account Verification Pending",
+    "pendingOnlyDesc": "Finance is reviewing your ownership proof; you may add another account anytime."
+  },
+  "disableLabel": "Disable Reason",
+  "resubmitAction": "Update Proof",
+  "minimumOneHint": "Keep at least one active account; add a replacement first.",
   "confirmDeactivate": {
     "title": "Confirm Account Deactivation",
     "message": "This account will be archived and removed from defaults. Accounts linked to active pending top-ups or payouts cannot be deactivated.",
@@ -83,7 +111,8 @@
     "providerRequired": "Please select a financial provider first.",
     "holderRequired": "Please enter the account holder name.",
     "numberRequired": "Please enter the account number or identifier.",
-    "capabilityRequired": "Select top-up, payout, or both capabilities."
+    "capabilityRequired": "Select top-up, payout, or both capabilities.",
+    "proofRequired": "Please attach a clear proof of ownership first."
   },
   "toasts": {
     "created": "Financial account added and queued for Finance verification.",

@@ -187,7 +187,43 @@
     <value>لا يُسمح للمشرف المالي بتوثيق أو رفض حساب مالي يعود لنفس حسابه.</value>
   </data>
   <data name="Finance.Accounts.RejectionReasonRequired" xml:space="preserve">
-    <value>يجب إدخال سبب واضح لرفض توثيق الحساب المالي.</value>
+    <value>يجب إدخال سبب واضح لرفض توثيق الحساب المالي (5 أحرف على الأقل).</value>
+  </data>
+  <data name="Finance.Accounts.InvalidOwnershipRelation" xml:space="preserve">
+    <value>نوع ملكية الحساب يجب أن يكون باسم الشركة أو باسم المالك المسجل فقط.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidVerificationMethod" xml:space="preserve">
+    <value>طريقة توثيق الحساب المحددة غير مدعومة.</value>
+  </data>
+  <data name="Finance.Accounts.InvalidProofDocumentType" xml:space="preserve">
+    <value>نوع مستند إثبات الملكية غير مدعوم.</value>
+  </data>
+  <data name="Finance.Accounts.ProofDocumentTypeRequired" xml:space="preserve">
+    <value>يرجى تحديد نوع مستند إثبات الملكية المرفق.</value>
+  </data>
+  <data name="Finance.Accounts.ProofRequired" xml:space="preserve">
+    <value>يرجى إرفاق إثبات واضح لملكية الحساب (لقطة تطبيق البنك/المحفظة، كشف حساب، أو خطاب بنكي رسمي).</value>
+  </data>
+  <data name="Finance.Accounts.ProofInvalidFileType" xml:space="preserve">
+    <value>يُقبل فقط ملف إثبات بصيغة PNG أو JPG أو WEBP أو PDF.</value>
+  </data>
+  <data name="Finance.Accounts.ProofInvalidSize" xml:space="preserve">
+    <value>حجم ملف الإثبات يجب ألا يتجاوز 5 ميجابايت.</value>
+  </data>
+  <data name="Finance.Accounts.ProofNotFound" xml:space="preserve">
+    <value>ملف إثبات الملكية المطلوب غير موجود.</value>
+  </data>
+  <data name="Finance.Accounts.DisableReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب واضح لتعطيل الحساب المالي (5 أحرف على الأقل).</value>
+  </data>
+  <data name="Finance.Accounts.CannotReopenStatus" xml:space="preserve">
+    <value>يمكن إعادة الحسابات المرفوضة أو المعطّلة فقط إلى المراجعة.</value>
+  </data>
+  <data name="Finance.Accounts.MinimumOneRequired" xml:space="preserve">
+    <value>يجب الاحتفاظ بحساب مالي نشط واحد على الأقل. أضف حساباً بديلاً أولاً ثم عطّل هذا الحساب.</value>
+  </data>
+  <data name="Finance.Accounts.VerifyChecklistRequired" xml:space="preserve">
+    <value>يرجى تأكيد جميع بنود التحقق الثلاثة (مطابقة الاسم، مطابقة الرقم والعملة، وصحة الإثبات وعدم التكرار) قبل التوثيق.</value>
   </data>
   <data name="Finance.Accounts.NotVerifiedForDefaultPayout" xml:space="preserve">
     <value>لا يمكن تعيين الحساب كافتراضي للسحب قبل توثيقه وتفعيل قدرة السحب عليه.</value>

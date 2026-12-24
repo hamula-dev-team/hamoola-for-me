@@ -159,19 +159,55 @@ internal static class AdminFinanceTopUpsPayoutsEndpoints
             .Produces<ApiResponse<IReadOnlyList<AdminUserFinancialAccountDto>>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<IReadOnlyList<AdminUserFinancialAccountDto>>>(StatusCodes.Status403Forbidden);
 
-        group.MapPost("/user-accounts/{accountId:guid}/verify", async (
-            Guid accountId,
+        group.MapGet("/user-financial-profiles", async (
+            string? readinessStatus,
             TopUpsPayoutsService svc,
             HttpContext http,
             IStringLocalizer<FinanceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
-            EndpointResultMapper.ToOk(await svc.VerifyUserFinancialAccountAsync(accountId, ct), http, loc, shared))
+            EndpointResultMapper.ToOk(
+                await svc.ListUserFinancialProfilesForAdminAsync(readinessStatus, ct),
+                http,
+                loc,
+                shared))
+            .WithName("AdminListUserFinancialProfiles")
+            .WithSummary("Lists aggregated user financial account profiles with readiness and risk indicators.")
+            .Produces<ApiResponse<IReadOnlyList<UserFinancialProfileSummaryDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<UserFinancialProfileSummaryDto>>>(StatusCodes.Status403Forbidden);
+
+        group.MapGet("/user-financial-profiles/{ownerAccountId:guid}", async (
+            Guid ownerAccountId,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.GetUserFinancialProfileDetailAsync(ownerAccountId, ct),
+                http,
+                loc,
+                shared))
+            .WithName("AdminGetUserFinancialProfileDetail")
+            .WithSummary("Returns a single user's aggregated financial profile and all linked accounts with risk indicators.")
+            .Produces<ApiResponse<UserFinancialProfileDetailDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<UserFinancialProfileDetailDto>>(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/user-accounts/{accountId:guid}/verify", async (
+            Guid accountId,
+            VerifyUserFinancialAccountRequest? request,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.VerifyUserFinancialAccountAsync(accountId, request, ct), http, loc, shared))
             .WithName("AdminVerifyUserFinancialAccount")
-            .WithSummary("Marks a customer financial account as Verified for payouts (Maker-Checker enforced).")
+            .WithSummary("Marks a customer financial account as Verified for payouts (Maker-Checker & checklist enforced).")
             .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
-            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status404NotFound);
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
 
         group.MapPost("/user-accounts/{accountId:guid}/reject", async (
             Guid accountId,
@@ -188,6 +224,37 @@ internal static class AdminFinanceTopUpsPayoutsEndpoints
             .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status404NotFound)
             .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/user-accounts/{accountId:guid}/disable", async (
+            Guid accountId,
+            DisableUserFinancialAccountRequest request,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.DisableUserFinancialAccountAsync(accountId, request, ct), http, loc, shared))
+            .WithName("AdminDisableUserFinancialAccount")
+            .WithSummary("Administratively disables a customer financial account with a mandatory reason.")
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/user-accounts/{accountId:guid}/reopen", async (
+            Guid accountId,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReopenUserFinancialAccountAsync(accountId, ct), http, loc, shared))
+            .WithName("AdminReopenUserFinancialAccount")
+            .WithSummary("Reopens a rejected or disabled customer financial account back to PendingVerification.")
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status409Conflict);
 
         return endpoints;
     }

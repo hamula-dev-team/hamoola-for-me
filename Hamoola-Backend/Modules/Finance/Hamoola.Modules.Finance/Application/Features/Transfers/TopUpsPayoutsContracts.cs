@@ -1,5 +1,10 @@
 namespace Hamoola.Modules.Finance.Application.Features.Transfers;
 
+public sealed record UploadAccountProofResultDto(
+    string ProofAttachmentKey,
+    string ContentType,
+    long SizeBytes);
+
 public sealed record UserFinancialAccountDto(
     Guid UserFinancialAccountId,
     Guid OwnerAccountId,
@@ -22,7 +27,16 @@ public sealed record UserFinancialAccountDto(
     string? RejectionReason,
     DateTimeOffset? VerifiedAtUtc,
     bool IsActive,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string OwnershipRelation = "RegisteredOwner",
+    string? VerificationMethod = null,
+    string? ProofAttachmentKey = null,
+    string? ProofDocumentType = null,
+    string? ProofPreviewUrl = null,
+    DateTimeOffset? ProofSubmittedAtUtc = null,
+    string? DisableReason = null,
+    DateTimeOffset? DisabledAtUtc = null,
+    DateTimeOffset? PayoutEligibleAfterUtc = null);
 
 public sealed record AdminUserFinancialAccountDto(
     Guid UserFinancialAccountId,
@@ -51,7 +65,46 @@ public sealed record AdminUserFinancialAccountDto(
     bool IsSelfOwned,
     bool IsActive,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string OwnershipRelation = "RegisteredOwner",
+    string? VerificationMethod = null,
+    string? ProofAttachmentKey = null,
+    string? ProofDocumentType = null,
+    string? ProofPreviewUrl = null,
+    DateTimeOffset? ProofSubmittedAtUtc = null,
+    string? VerificationNotes = null,
+    string? DisableReason = null,
+    DateTimeOffset? DisabledAtUtc = null,
+    Guid? DisabledByActorUserId = null,
+    DateTimeOffset? PayoutEligibleAfterUtc = null,
+    string NameMatchStatus = "Unknown",
+    bool HasCrossUserDuplicateIdentifier = false,
+    bool? OwnerIsCrValid = null);
+
+public sealed record UserFinancialProfileSummaryDto(
+    Guid OwnerAccountId,
+    string OwnerDisplayName,
+    string? OwnerRoleLabel,
+    bool? IsCrValid,
+    string ReadinessStatus,
+    int TotalActiveAccounts,
+    int VerifiedCount,
+    int PendingCount,
+    int RejectedCount,
+    int DisabledCount,
+    bool HasDuplicateAlert,
+    bool HasNameMismatchAlert,
+    string? PrimaryProviderCode,
+    string? PrimaryProviderCategory,
+    string? PrimaryProviderNameAr,
+    string? PrimaryProviderNameEn,
+    string? PrimaryProviderLogoUrl,
+    string? PrimaryCurrencyCode,
+    DateTimeOffset? LatestUpdatedAtUtc);
+
+public sealed record UserFinancialProfileDetailDto(
+    UserFinancialProfileSummaryDto Summary,
+    IReadOnlyList<AdminUserFinancialAccountDto> Accounts);
 
 public sealed record CreateUserFinancialAccountRequest(
     Guid FinancialProviderId,
@@ -62,19 +115,40 @@ public sealed record CreateUserFinancialAccountRequest(
     string AccountNumberOrIdentifier,
     bool SupportsTopup,
     bool SupportsPayout,
-    bool IsDefaultForTopup);
+    bool IsDefaultForTopup,
+    string? OwnershipRelation = null,
+    string? ProofAttachmentKey = null,
+    string? ProofDocumentType = null);
 
 public sealed record UpdateUserFinancialAccountRequest(
     string? AccountAliasName,
     bool SupportsTopup,
     bool SupportsPayout);
 
+public sealed record ResubmitUserFinancialAccountRequest(
+    string? OwnershipRelation,
+    string? ProofAttachmentKey,
+    string? ProofDocumentType);
+
 public sealed record SetDefaultUserFinancialAccountRequest(
     bool? IsDefaultForTopup,
     bool? IsDefaultForPayout);
 
+public sealed record VerifyUserFinancialAccountRequest(
+    string? VerificationMethod = null,
+    string? VerificationNotes = null,
+    bool NameMatched = false,
+    bool IdentifierMatched = false,
+    bool ProofAuthenticAndUnique = false);
+
 public sealed record RejectUserFinancialAccountRequest(
     string RejectionReason);
+
+public sealed record DisableUserFinancialAccountRequest(
+    string DisableReason);
+
+public sealed record ReopenUserFinancialAccountRequest(
+    string? Notes = null);
 
 public sealed record SubmitTopUpRequest(
     Guid PlatformFinancialAccountId,

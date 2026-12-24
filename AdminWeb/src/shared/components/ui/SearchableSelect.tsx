@@ -4,12 +4,25 @@ import { useTranslation } from 'react-i18next';
 import { useEscapeLayer } from '../../keyboard/useEscapeLayer.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 
+export interface SearchableSelectItem {
+  value: string;
+  label: string;
+  subtitle?: string;
+  keywords?: string;
+  leading?: ReactNode;
+  badge?: ReactNode;
+  disabled?: boolean;
+}
+
 interface SearchableSelectProps {
   id?: string;
   name?: string;
   value: string | number | null | undefined;
   onValueChange: (value: string) => void;
-  children: ReactNode;
+  children?: ReactNode;
+  /** Structured items supporting rich leading icons (e.g. PaymentBrandIcon), subtitles, and badges. */
+  items?: readonly SearchableSelectItem[];
+  emptyPrompt?: string;
   disabled?: boolean;
   className?: string;
   onFocus?: () => void;
@@ -30,9 +43,9 @@ function searchableText(value: string): string {
     .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
 }
 
-/** Portal-local searchable selection, with a floating list for drawers and dialogs. */
+/** Portal-local searchable selection, supporting both plain `<option>` children and rich icon `items`. */
 export function SearchableSelect({
-  id, name, value, onValueChange, children, disabled = false, className, onFocus,
+  id, name, value, onValueChange, children, items, emptyPrompt, disabled = false, className, onFocus,
   'aria-label': ariaLabel, 'data-validation-field': validationField,
 }: SearchableSelectProps) {
   const { t } = useTranslation('common');
@@ -42,16 +55,23 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const options = Children.toArray(children).flatMap((child) => {
-    if (!isValidElement<{ value: string | number; children: ReactNode; disabled?: boolean }>(child)
-      || child.type !== 'option') return [];
-    return [{ value: String(child.props.value), label: textContent(child.props.children), disabled: Boolean(child.props.disabled) }];
-  });
+
+  const options: SearchableSelectItem[] = items
+    ? [...items]
+    : Children.toArray(children).flatMap((child) => {
+        if (!isValidElement<{ value: string | number; children: ReactNode; disabled?: boolean }>(child)
+          || child.type !== 'option') return [];
+        return [{ value: String(child.props.value), label: textContent(child.props.children), disabled: Boolean(child.props.disabled) }];
+      });
+
   const selected = options.find((option) => option.value === String(value ?? ''));
-  const emptyLabel = options.find((option) => option.value === '')?.label;
+  const hasLeading = Boolean(!open && selected?.leading);
+  const emptyLabel = emptyPrompt || options.find((option) => option.value === '')?.label;
   const normalized = searchableText(query);
   const filtered = normalized
-    ? options.filter((option) => option.value !== '' && searchableText(option.label).includes(normalized))
+    ? options.filter((option) =>
+        option.value !== '' &&
+        searchableText(`${option.label} ${option.subtitle ?? ''} ${option.keywords ?? ''}`).includes(normalized))
     : options;
   const activeIndex = Math.min(active, filtered.length - 1);
   const close = () => { setOpen(false); setQuery(''); };
@@ -79,14 +99,14 @@ export function SearchableSelect({
       const rect = input.getBoundingClientRect();
       const below = window.innerHeight - rect.bottom - 8;
       const above = rect.top - 8;
-      const flip = below < Math.min(240, list.scrollHeight) && above > below;
-      const width = Math.min(rect.width, window.innerWidth - 16);
+      const flip = below < Math.min(280, list.scrollHeight) && above > below;
+      const width = Math.min(Math.max(rect.width, 220), window.innerWidth - 16);
       Object.assign(list.style, {
         width: `${width}px`,
         left: `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`,
         top: flip ? 'auto' : `${rect.bottom + 4}px`,
         bottom: flip ? `${window.innerHeight - rect.top + 4}px` : 'auto',
-        maxHeight: `${Math.max(48, Math.min(240, flip ? above : below))}px`,
+        maxHeight: `${Math.max(60, Math.min(280, flip ? above : below))}px`,
       });
     };
     position();
@@ -108,12 +128,17 @@ export function SearchableSelect({
       if (!event.currentTarget.contains(event.relatedTarget)) close();
     }}>
       {name && <input type="hidden" name={name} value={value ?? ''} disabled={disabled} />}
+      {hasLeading && (
+        <span className="pointer-events-none absolute start-2.5 top-1/2 z-10 flex -translate-y-1/2 items-center">
+          {selected?.leading}
+        </span>
+      )}
       <input ref={inputRef} id={id} role="combobox" type="text" autoComplete="off"
         aria-label={ariaLabel} aria-autocomplete="list" aria-expanded={open && !disabled}
         aria-controls={open && !disabled ? listId : undefined}
         aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         data-validation-field={validationField} disabled={disabled}
-        className={`${className ?? 'admin-input px-3'} w-full pe-9`}
+        className={`${className ?? 'admin-input px-3'} w-full pe-9 ${hasLeading ? 'ps-11' : ''}`}
         value={open && !disabled ? query : (selected?.label ?? '')}
         placeholder={open ? t('select.searchPlaceholder') : (emptyLabel || t('select.searchPlaceholder'))}
         onFocus={() => { onFocus?.(); if (!disabled) show(); }}
@@ -144,10 +169,21 @@ export function SearchableSelect({
           {filtered.map((option, index) => (
             <li key={option.value} id={`${listId}-${index}`} role="option"
               aria-selected={option.value === String(value ?? '')} aria-disabled={option.disabled || undefined}
-              className={`rounded-[8px] px-3 py-2 text-start text-[13.5px] ${index === activeIndex ? 'bg-primary-soft text-primary-text' : 'text-ink'} ${option.disabled ? 'opacity-50' : 'cursor-pointer'}`}
+              className={`flex items-center justify-between gap-2.5 rounded-[8px] px-2.5 py-2 text-start text-[13.5px] ${index === activeIndex ? 'bg-primary-soft text-primary-text' : 'text-ink'} ${option.disabled ? 'opacity-50' : 'cursor-pointer hover:bg-surface-subtle'}`}
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => { if (!option.disabled) setActive(index); }}
-              onClick={() => choose(index)}>{option.label}</li>
+              onClick={() => choose(index)}>
+              <span className="flex min-w-0 items-center gap-2.5">
+                {option.leading && <span className="shrink-0">{option.leading}</span>}
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{option.label}</span>
+                  {option.subtitle && (
+                    <span className="block truncate text-[11.5px] font-normal text-ink-muted">{option.subtitle}</span>
+                  )}
+                </span>
+              </span>
+              {option.badge && <span className="shrink-0">{option.badge}</span>}
+            </li>
           ))}
           {filtered.length === 0 && <li className="px-3 py-2 text-[13px] text-ink-muted">{t('select.noResults')}</li>}
         </ul>, document.body,

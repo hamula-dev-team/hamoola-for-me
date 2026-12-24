@@ -24,11 +24,25 @@ internal sealed class UserFinancialAccountConfiguration : IEntityTypeConfigurati
         builder.Property(a => a.SupportsPayout).IsRequired();
         builder.Property(a => a.IsDefaultForTopup).IsRequired();
         builder.Property(a => a.IsDefaultForPayout).IsRequired();
+
+        builder.Property(a => a.OwnershipRelation).HasMaxLength(32).HasDefaultValue("RegisteredOwner").IsRequired();
         builder.Property(a => a.VerificationStatus).HasMaxLength(32).IsRequired();
+        builder.Property(a => a.VerificationMethod).HasMaxLength(32);
+        builder.Property(a => a.ProofAttachmentKey).HasMaxLength(255);
+        builder.Property(a => a.ProofDocumentType).HasMaxLength(40);
+        builder.Property(a => a.ProofSubmittedAtUtc);
         builder.Property(a => a.VerifiedAtUtc);
         builder.Property(a => a.VerifiedByFinanceAdminUserId);
+        builder.Property(a => a.VerificationNotes);
         builder.Property(a => a.RejectionReason);
+
+        builder.Property(a => a.DisabledAtUtc);
+        builder.Property(a => a.DisabledByActorUserId);
+        builder.Property(a => a.DisableReason);
+        builder.Property(a => a.PayoutEligibleAfterUtc);
+
         builder.Property(a => a.IsActive).IsRequired();
+        builder.Property(a => a.UpdatedByActorUserId);
         builder.Property(a => a.CreatedAtUtc).IsRequired();
         builder.Property(a => a.UpdatedAtUtc).IsRequired();
 

@@ -1,24 +1,34 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
-import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
+import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
+import {
+  SearchableSelect,
+  type SearchableSelectItem,
+} from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { adminUserAccountsApi } from '../api/userAccountsApi.ts';
-import type { AdminUserFinancialAccountDto } from '../types/userAccounts.types.ts';
+import { AccountProofReviewModal } from '../components/AccountProofReviewModal.tsx';
+import { UserFinancialProfileModal } from '../components/UserFinancialProfileModal.tsx';
+import type {
+  AdminUserFinancialAccountDto,
+  UserFinancialProfileSummaryDto,
+  VerifyAccountChecklistPayload,
+} from '../types/userAccounts.types.ts';
 
-function resolveStatusTone(status: string): StatusBadgeTone {
+function readinessTone(status: string): StatusBadgeTone {
   switch (status) {
-    case 'Verified':
+    case 'VerifiedReady':
       return 'success';
-    case 'PendingVerification':
-      return 'info';
-    case 'Rejected':
+    case 'PendingOnly':
+      return 'warning';
+    case 'AllDisabledOrRejected':
       return 'danger';
     default:
       return 'neutral';
@@ -30,36 +40,38 @@ export function FinanceUserAccountsPage() {
   const isArabic = i18n.language !== 'en';
 
   const [accounts, setAccounts] = useState<AdminUserFinancialAccountDto[]>([]);
+  const [profiles, setProfiles] = useState<UserFinancialProfileSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [currencyFilter, setCurrencyFilter] = useState<string>('ALL');
+  const [readinessFilter, setReadinessFilter] = useState('ALL');
+  const [providerFilter, setProviderFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  // Reject modal state
-  const [rejectTarget, setRejectTarget] = useState<AdminUserFinancialAccountDto | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
-  const [rejectError, setRejectError] = useState<string | null>(null);
+  const [openProfileId, setOpenProfileId] = useState<string | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<AdminUserFinancialAccountDto | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
-  const loadAccounts = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setLoading(true);
     try {
-      const list = await adminUserAccountsApi.list(undefined, controller.signal);
-      if (!controller.signal.aborted) setAccounts(list);
+      const [accList, profList] = await Promise.all([
+        adminUserAccountsApi.list(undefined, controller.signal),
+        adminUserAccountsApi.listProfiles(undefined, controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      setAccounts(accList);
+      setProfiles(profList);
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;
       pushToast(
         'error',
-        err instanceof CatalogApiError
-          ? err.message
-          : t('userAccounts:errors.loadFailed'),
+        err instanceof CatalogApiError ? err.message : t('userAccounts:errors.loadFailed'),
       );
     } finally {
       if (!controller.signal.aborted) setLoading(false);
@@ -71,15 +83,18 @@ export function FinanceUserAccountsPage() {
     abortRef.current = controller;
     void (async () => {
       try {
-        const list = await adminUserAccountsApi.list(undefined, controller.signal);
-        if (!controller.signal.aborted) setAccounts(list);
+        const [accList, profList] = await Promise.all([
+          adminUserAccountsApi.list(undefined, controller.signal),
+          adminUserAccountsApi.listProfiles(undefined, controller.signal),
+        ]);
+        if (controller.signal.aborted) return;
+        setAccounts(accList);
+        setProfiles(profList);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
         pushToast(
           'error',
-          err instanceof CatalogApiError
-            ? err.message
-            : t('userAccounts:errors.loadFailed'),
+          err instanceof CatalogApiError ? err.message : t('userAccounts:errors.loadFailed'),
         );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -90,81 +105,101 @@ export function FinanceUserAccountsPage() {
 
   const stats = useMemo(
     () => ({
-      total: accounts.length,
-      pending: accounts.filter((a) => a.verificationStatus === 'PendingVerification').length,
-      verified: accounts.filter((a) => a.verificationStatus === 'Verified').length,
-      rejected: accounts.filter((a) => a.verificationStatus === 'Rejected').length,
+      totalUsers: profiles.length,
+      pendingAccounts: accounts.filter((a) => a.verificationStatus === 'PendingVerification').length,
+      verifiedReady: profiles.filter((p) => p.readinessStatus === 'VerifiedReady').length,
+      riskAlerts: profiles.filter((p) => p.hasDuplicateAlert || p.hasNameMismatchAlert).length,
     }),
-    [accounts],
+    [accounts, profiles],
   );
 
-  const currencies = useMemo(
-    () => Array.from(new Set(accounts.map((a) => a.currencyCode))),
-    [accounts],
-  );
+  // Rich icon dropdown items for provider filtering (DESIGN_GUIDELINES.md §10)
+  const providerItems = useMemo<SearchableSelectItem[]>(() => {
+    const map = new Map<string, AdminUserFinancialAccountDto>();
+    for (const a of accounts) {
+      if (!map.has(a.providerCode)) map.set(a.providerCode, a);
+    }
+    const items: SearchableSelectItem[] = [
+      { value: 'ALL', label: t('userAccounts:filters.allProviders') },
+    ];
+    for (const acc of map.values()) {
+      const label = isArabic ? acc.providerNameAr : acc.providerNameEn;
+      items.push({
+        value: acc.providerCode,
+        label,
+        keywords: `${acc.providerCode} ${acc.providerNameAr} ${acc.providerNameEn}`,
+        leading: (
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-line-subtle bg-logo-plate p-0.5">
+            <PaymentBrandIcon
+              providerCode={acc.providerCode}
+              logoUrl={acc.providerLogoUrl}
+              alt={label}
+              size={18}
+              fallback={<AppIcon name="wallet" size="xs" />}
+            />
+          </span>
+        ),
+      });
+    }
+    return items;
+  }, [accounts, isArabic, t]);
 
-  const filtered = useMemo(() => {
+  const accountsByOwner = useMemo(() => {
+    const map = new Map<string, AdminUserFinancialAccountDto[]>();
+    for (const a of accounts) {
+      const existing = map.get(a.ownerAccountId) ?? [];
+      existing.push(a);
+      map.set(a.ownerAccountId, existing);
+    }
+    return map;
+  }, [accounts]);
+
+  const filteredProfiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return accounts.filter((a) => {
-      if (statusFilter !== 'ALL' && a.verificationStatus !== statusFilter) return false;
-      if (currencyFilter !== 'ALL' && a.currencyCode !== currencyFilter) return false;
+    return profiles.filter((p) => {
+      if (readinessFilter !== 'ALL' && p.readinessStatus !== readinessFilter) return false;
+      const owned = accountsByOwner.get(p.ownerAccountId) ?? [];
+      if (providerFilter !== 'ALL' && !owned.some((a) => a.providerCode === providerFilter)) {
+        return false;
+      }
       if (!q) return true;
       return (
-        a.ownerDisplayName.toLowerCase().includes(q) ||
-        a.accountHolderName.toLowerCase().includes(q) ||
-        a.accountNumberOrIdentifier.toLowerCase().includes(q) ||
-        a.providerNameAr.toLowerCase().includes(q) ||
-        a.providerNameEn.toLowerCase().includes(q)
+        p.ownerDisplayName.toLowerCase().includes(q) ||
+        (p.ownerRoleLabel ?? '').toLowerCase().includes(q) ||
+        owned.some(
+          (a) =>
+            a.accountHolderName.toLowerCase().includes(q) ||
+            a.accountNumberOrIdentifier.toLowerCase().includes(q) ||
+            a.providerNameAr.toLowerCase().includes(q) ||
+            a.providerNameEn.toLowerCase().includes(q),
+        )
       );
     });
-  }, [accounts, currencyFilter, searchQuery, statusFilter]);
+  }, [accountsByOwner, profiles, providerFilter, readinessFilter, searchQuery]);
 
-  const handleVerify = async (acc: AdminUserFinancialAccountDto) => {
-    setBusyId(acc.userFinancialAccountId);
+  const runAction = async (
+    action: () => Promise<AdminUserFinancialAccountDto>,
+    successMsg: string,
+  ) => {
+    setBusy(true);
+    setModalError(null);
     try {
-      await adminUserAccountsApi.verify(acc.userFinancialAccountId);
-      pushToast('success', t('userAccounts:toasts.verified'));
-      await loadAccounts();
+      await action();
+      pushToast('success', successMsg);
+      setReviewTarget(null);
+      await loadAll();
     } catch (err) {
-      pushToast(
-        'error',
-        err instanceof CatalogApiError
-          ? err.message
-          : t('userAccounts:errors.actionFailed'),
+      setModalError(
+        err instanceof CatalogApiError ? err.message : t('userAccounts:errors.actionFailed'),
       );
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   };
 
-  const handleSubmitReject = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!rejectTarget) return;
-    if (!rejectReason.trim()) {
-      setRejectError(t('userAccounts:rejectModal.reasonRequired'));
-      return;
-    }
-    setBusyId(rejectTarget.userFinancialAccountId);
-    setRejectError(null);
-    try {
-      await adminUserAccountsApi.reject(
-        rejectTarget.userFinancialAccountId,
-        rejectReason,
-      );
-      pushToast('success', t('userAccounts:toasts.rejected'));
-      setRejectTarget(null);
-      setRejectReason('');
-      await loadAccounts();
-    } catch (err) {
-      setRejectError(
-        err instanceof CatalogApiError
-          ? err.message
-          : t('userAccounts:errors.actionFailed'),
-      );
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const openProfile = openProfileId
+    ? profiles.find((p) => p.ownerAccountId === openProfileId) ?? null
+    : null;
 
   return (
     <AdminShell
@@ -182,46 +217,64 @@ export function FinanceUserAccountsPage() {
       <div className="space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-[22px] font-bold text-ink">
-              {t('userAccounts:title')}
-            </h1>
-            <p className="mt-1 text-[13.5px] text-ink-muted">
-              {t('userAccounts:subtitle')}
-            </p>
+            <h1 className="text-[22px] font-bold text-ink">{t('userAccounts:title')}</h1>
+            <p className="mt-1 text-[13.5px] text-ink-muted">{t('userAccounts:subtitle')}</p>
           </div>
           <button
             type="button"
-            onClick={() => void loadAccounts()}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-secondary hover:bg-surface-subtle"
+            onClick={() => void loadAll()}
+            className="admin-btn-press inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-secondary hover:bg-surface-subtle"
           >
             <AppIcon name="refresh" size="xs" />
             <span>{t('userAccounts:actions.refresh')}</span>
           </button>
         </header>
 
-        {/* KPI Cards */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: t('userAccounts:stats.total'), value: stats.total, tone: 'text-ink' },
-            { label: t('userAccounts:stats.pending'), value: stats.pending, tone: 'text-primary-text' },
-            { label: t('userAccounts:stats.verified'), value: stats.verified, tone: 'text-success-strong' },
-            { label: t('userAccounts:stats.rejected'), value: stats.rejected, tone: 'text-danger-strong' },
-          ].map((k) => (
-            <div
-              key={k.label}
-              className="rounded-[14px] border border-line-subtle bg-surface px-4 py-3.5"
-            >
-              <p className="text-[12px] font-semibold text-ink-muted">{k.label}</p>
-              <p className={`mt-1 text-[22px] font-extrabold tabular-nums ${k.tone}`}>
-                {k.value}
-              </p>
-            </div>
-          ))}
+        {/* 4 Interactive KPIs */}
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <KpiCard
+            label={t('userAccounts:stats.totalUsers')}
+            value={stats.totalUsers}
+            icon="users"
+            tone="default"
+            loading={loading}
+            active={readinessFilter === 'ALL'}
+            onClick={() => setReadinessFilter('ALL')}
+          />
+          <KpiCard
+            label={t('userAccounts:stats.pending')}
+            value={stats.pendingAccounts}
+            icon="clock"
+            tone="indigo"
+            loading={loading}
+            active={readinessFilter === 'PendingOnly'}
+            onClick={() =>
+              setReadinessFilter((prev) => (prev === 'PendingOnly' ? 'ALL' : 'PendingOnly'))
+            }
+          />
+          <KpiCard
+            label={t('userAccounts:stats.verifiedReady')}
+            value={stats.verifiedReady}
+            icon="shieldCheck"
+            tone="emerald"
+            loading={loading}
+            active={readinessFilter === 'VerifiedReady'}
+            onClick={() =>
+              setReadinessFilter((prev) => (prev === 'VerifiedReady' ? 'ALL' : 'VerifiedReady'))
+            }
+          />
+          <KpiCard
+            label={t('userAccounts:stats.riskAlerts')}
+            value={stats.riskAlerts}
+            icon="shieldWarning"
+            tone={stats.riskAlerts > 0 ? 'amber' : 'default'}
+            loading={loading}
+          />
         </section>
 
-        {/* Filters */}
-        <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line-subtle bg-surface p-3.5">
-          <div className="flex min-w-[240px] flex-1 items-center gap-2 rounded-[10px] border border-line bg-surface-subtle px-3 py-2">
+        {/* Filter Bar with Rich Icon Provider Dropdown */}
+        <section className="flex flex-col gap-3 rounded-[16px] border border-line-subtle bg-surface p-3.5 lg:flex-row lg:items-center">
+          <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-[10px] border border-line bg-surface-subtle px-3 py-2">
             <AppIcon name="search" size="xs" className="text-ink-muted" />
             <input
               type="search"
@@ -232,39 +285,44 @@ export function FinanceUserAccountsPage() {
             />
           </div>
 
-          <SearchableSelect
-            value={statusFilter}
-            onValueChange={setStatusFilter}
-            aria-label={t('userAccounts:filters.allStatuses')}
-            className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
-          >
-            <option value="ALL">{t('userAccounts:filters.allStatuses')}</option>
-            <option value="PendingVerification">
-              {t('userAccounts:statuses.PendingVerification')}
-            </option>
-            <option value="Verified">{t('userAccounts:statuses.Verified')}</option>
-            <option value="Rejected">{t('userAccounts:statuses.Rejected')}</option>
-          </SearchableSelect>
+          <div className="w-full lg:w-64">
+            <SearchableSelect
+              value={providerFilter}
+              onValueChange={setProviderFilter}
+              items={providerItems}
+              aria-label={t('userAccounts:filters.allProviders')}
+              className="h-10 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
+            />
+          </div>
 
-          <SearchableSelect
-            value={currencyFilter}
-            onValueChange={setCurrencyFilter}
-            aria-label={t('userAccounts:filters.allCurrencies')}
-            className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
-          >
-            <option value="ALL">{t('userAccounts:filters.allCurrencies')}</option>
-            {currencies.map((cur) => (
-              <option key={cur} value={cur}>
-                {cur}
+          <div className="w-full lg:w-52">
+            <SearchableSelect
+              value={readinessFilter}
+              onValueChange={setReadinessFilter}
+              aria-label={t('userAccounts:filters.allStatuses')}
+              className="h-10 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
+            >
+              <option value="ALL">{t('userAccounts:filters.allStatuses')}</option>
+              <option value="VerifiedReady">{t('userAccounts:readiness.VerifiedReady')}</option>
+              <option value="PendingOnly">{t('userAccounts:readiness.PendingOnly')}</option>
+              <option value="AllDisabledOrRejected">
+                {t('userAccounts:readiness.AllDisabledOrRejected')}
               </option>
-            ))}
-          </SearchableSelect>
+            </SearchableSelect>
+          </div>
         </section>
 
-        {/* Verification Table */}
+        {/* Clean User Profile Cards Grid */}
         {loading ? (
-          <div className="h-64 animate-pulse rounded-[16px] border border-line-subtle bg-surface" />
-        ) : filtered.length === 0 ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-48 animate-pulse rounded-[16px] border border-line-subtle bg-surface"
+              />
+            ))}
+          </div>
+        ) : filteredProfiles.length === 0 ? (
           <div className="rounded-[16px] border border-line-subtle bg-surface p-8">
             <EmptyState
               icon="wallet"
@@ -273,211 +331,160 @@ export function FinanceUserAccountsPage() {
             />
           </div>
         ) : (
-          <div className="overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] border-collapse text-start">
-                <thead>
-                  <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                    <th className="px-4 py-3 text-start">{t('userAccounts:columns.owner')}</th>
-                    <th className="px-4 py-3 text-start">{t('userAccounts:columns.provider')}</th>
-                    <th className="px-4 py-3 text-start">
-                      {t('userAccounts:columns.holderAndNumber')}
-                    </th>
-                    <th className="px-4 py-3 text-start">
-                      {t('userAccounts:columns.capabilities')}
-                    </th>
-                    <th className="px-4 py-3 text-start">{t('userAccounts:columns.status')}</th>
-                    <th className="px-4 py-3 text-end">{t('userAccounts:columns.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line-subtle">
-                  {filtered.map((acc) => {
-                    const providerName = isArabic ? acc.providerNameAr : acc.providerNameEn;
-                    const isBusy = busyId === acc.userFinancialAccountId;
-                    return (
-                      <tr
-                        key={acc.userFinancialAccountId}
-                        className="transition-colors hover:bg-surface-subtle/60"
-                      >
-                        <td className="px-4 py-3.5">
-                          <p className="text-[13.5px] font-bold text-ink">
-                            {acc.ownerDisplayName}
-                          </p>
-                          {acc.ownerRoleLabel && (
-                            <p className="text-[11.5px] font-semibold text-ink-muted">
-                              {acc.ownerRoleLabel}
-                            </p>
-                          )}
-                        </td>
+          <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredProfiles.map((prof) => {
+              const owned = accountsByOwner.get(prof.ownerAccountId) ?? [];
+              const firstPending = owned.find((a) => a.verificationStatus === 'PendingVerification');
+              return (
+                <article
+                  key={prof.ownerAccountId}
+                  className="admin-surface-card flex flex-col justify-between gap-4 p-4 transition hover:border-primary/40"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="truncate text-[14.5px] font-bold text-ink">
+                          {prof.ownerDisplayName}
+                        </h2>
+                        <p className="mt-0.5 text-[12px] text-ink-muted">
+                          {prof.ownerRoleLabel || t('userAccounts:labels.customer')}
+                        </p>
+                      </div>
+                      <StatusBadge
+                        label={t(`userAccounts:readiness.${prof.readinessStatus}`)}
+                        tone={readinessTone(prof.readinessStatus)}
+                      />
+                    </div>
 
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-2.5">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-line-subtle bg-logo-plate p-1">
+                    {/* Linked Account Mini Brand Icons Strip (DESIGN_GUIDELINES.md §10) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {owned.slice(0, 4).map((acc) => {
+                        const provName = isArabic ? acc.providerNameAr : acc.providerNameEn;
+                        return (
+                          <span
+                            key={acc.userFinancialAccountId}
+                            title={`${provName} • ${acc.currencyCode}`}
+                            className="inline-flex items-center gap-1.5 rounded-[9px] border border-line-subtle bg-surface-subtle px-2 py-1 text-[11px] font-semibold text-ink-secondary"
+                          >
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-line-subtle bg-logo-plate p-0.5">
                               <PaymentBrandIcon
                                 providerCode={acc.providerCode}
                                 logoUrl={acc.providerLogoUrl}
-                                alt={providerName}
-                                size={26}
+                                alt={provName}
+                                size={14}
                                 fallback={<AppIcon name="wallet" size="xs" />}
                               />
                             </span>
-                            <div>
-                              <p className="text-[13px] font-bold text-ink">{providerName}</p>
-                              <span
-                                dir="ltr"
-                                className="rounded bg-primary-soft px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-primary-text"
-                              >
-                                {acc.currencyCode}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
+                            <span className="max-w-[140px] truncate">{provName}</span>
+                          </span>
+                        );
+                      })}
+                      {owned.length > 4 && (
+                        <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-bold text-ink-muted tabular-nums">
+                          +{owned.length - 4}
+                        </span>
+                      )}
+                    </div>
 
-                        <td className="px-4 py-3.5">
-                          <p className="text-[13px] font-bold text-ink">{acc.accountHolderName}</p>
-                          <p
-                            dir="ltr"
-                            className="font-mono text-[12.5px] font-semibold text-primary-text tabular-nums"
-                          >
-                            {acc.accountNumberOrIdentifier}
-                          </p>
-                          {acc.rejectionReason && (
-                            <p className="mt-1 text-[11.5px] text-danger-strong">
-                              {acc.rejectionReason}
-                            </p>
-                          )}
-                        </td>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {prof.verifiedCount > 0 && (
+                        <StatusBadge
+                          label={`${prof.verifiedCount} ${t('userAccounts:statuses.Verified')}`}
+                          tone="success"
+                        />
+                      )}
+                      {prof.pendingCount > 0 && (
+                        <StatusBadge
+                          label={`${prof.pendingCount} ${t('userAccounts:statuses.PendingVerification')}`}
+                          tone="warning"
+                        />
+                      )}
+                      {prof.hasDuplicateAlert && (
+                        <StatusBadge label={t('userAccounts:badges.duplicateAlert')} tone="danger" />
+                      )}
+                      {prof.hasNameMismatchAlert && (
+                        <StatusBadge label={t('userAccounts:nameMatch.Mismatch')} tone="danger" />
+                      )}
+                    </div>
+                  </div>
 
-                        <td className="px-4 py-3.5">
-                          <div className="flex flex-wrap gap-1">
-                            {acc.supportsTopup && (
-                              <span className="rounded-full border border-line-subtle bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
-                                {t('userAccounts:badges.supportsTopup')}
-                              </span>
-                            )}
-                            {acc.supportsPayout && (
-                              <span className="rounded-full border border-line-subtle bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
-                                {t('userAccounts:badges.supportsPayout')}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <StatusBadge
-                            label={t(`userAccounts:statuses.${acc.verificationStatus}`, {
-                              defaultValue: acc.verificationStatus,
-                            })}
-                            tone={resolveStatusTone(acc.verificationStatus)}
-                          />
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center justify-end gap-2">
-                            {acc.isSelfOwned ? (
-                              <span className="text-[11.5px] font-semibold text-ink-muted">
-                                {t('userAccounts:actions.selfOwnedLocked')}
-                              </span>
-                            ) : (
-                              <>
-                                {acc.verificationStatus !== 'Verified' && (
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => void handleVerify(acc)}
-                                    className="h-8 cursor-pointer rounded-[8px] bg-primary px-3 text-[12px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
-                                  >
-                                    {t('userAccounts:actions.verify')}
-                                  </button>
-                                )}
-                                {acc.verificationStatus !== 'Rejected' && (
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => {
-                                      setRejectTarget(acc);
-                                      setRejectReason('');
-                                      setRejectError(null);
-                                    }}
-                                    className="h-8 cursor-pointer rounded-[8px] border border-danger-border bg-danger-soft/50 px-3 text-[12px] font-bold text-danger-strong hover:bg-danger-soft disabled:opacity-50"
-                                  >
-                                    {t('userAccounts:actions.reject')}
-                                  </button>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                  <div className="flex items-center gap-2 border-t border-line-subtle pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setOpenProfileId(prof.ownerAccountId)}
+                      className="admin-btn-press h-9 flex-1 cursor-pointer rounded-[10px] bg-primary px-3 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
+                    >
+                      {t('userAccounts:actions.openProfile')}
+                    </button>
+                    {firstPending && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalError(null);
+                          setReviewTarget(firstPending);
+                        }}
+                        className="admin-btn-press h-9 cursor-pointer rounded-[10px] border border-warning-border bg-warning-soft px-3 text-[12px] font-bold text-warning-strong"
+                      >
+                        {t('userAccounts:actions.reviewProof')}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
         )}
       </div>
 
-      {/* Reject Reason Modal */}
-      {rejectTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setRejectTarget(null)}
-        >
-          <form
-            onSubmit={handleSubmitReject}
-            className="w-full max-w-md space-y-4 rounded-[16px] border border-line-subtle bg-surface p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div>
-              <h2 className="text-[16px] font-bold text-ink">
-                {t('userAccounts:rejectModal.title')}
-              </h2>
-              <p className="mt-1 text-[13px] text-ink-muted">
-                {t('userAccounts:rejectModal.subtitle')}
-              </p>
-            </div>
+      {openProfile && (
+        <UserFinancialProfileModal
+          summary={openProfile}
+          accounts={accountsByOwner.get(openProfile.ownerAccountId) ?? []}
+          isArabic={isArabic}
+          onInspectAccount={(acc) => {
+            setModalError(null);
+            setReviewTarget(acc);
+          }}
+          onClose={() => setOpenProfileId(null)}
+        />
+      )}
 
-            {rejectError && (
-              <div className="rounded-[10px] border border-danger-border bg-danger-soft px-3 py-2 text-[12.5px] font-semibold text-danger-strong">
-                {rejectError}
-              </div>
-            )}
-
-            <div>
-              <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                {t('userAccounts:rejectModal.reasonLabel')}
-              </label>
-              <textarea
-                rows={3}
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder={t('userAccounts:rejectModal.reasonPlaceholder')}
-                required
-                className="w-full rounded-[10px] border border-line bg-surface-subtle p-3 text-[13px] text-ink"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRejectTarget(null)}
-                className="h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-semibold text-ink-secondary"
-              >
-                {t('userAccounts:actions.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={busyId !== null}
-                className="h-10 cursor-pointer rounded-[10px] bg-danger px-4 text-[13px] font-bold text-on-accent hover:bg-danger-hover disabled:opacity-50"
-              >
-                {t('userAccounts:actions.confirmReject')}
-              </button>
-            </div>
-          </form>
-        </div>
+      {reviewTarget && (
+        <AccountProofReviewModal
+          key={reviewTarget.userFinancialAccountId}
+          account={reviewTarget}
+          isArabic={isArabic}
+          busy={busy}
+          serverError={modalError}
+          onVerify={(acc, payload: VerifyAccountChecklistPayload) =>
+            void runAction(
+              () => adminUserAccountsApi.verify(acc.userFinancialAccountId, payload),
+              t('userAccounts:toasts.verified'),
+            )
+          }
+          onReject={(acc, reason) =>
+            void runAction(
+              () => adminUserAccountsApi.reject(acc.userFinancialAccountId, reason),
+              t('userAccounts:toasts.rejected'),
+            )
+          }
+          onDisable={(acc, reason) =>
+            void runAction(
+              () => adminUserAccountsApi.disable(acc.userFinancialAccountId, reason),
+              t('userAccounts:toasts.disabled'),
+            )
+          }
+          onReopen={(acc) =>
+            void runAction(
+              () => adminUserAccountsApi.reopen(acc.userFinancialAccountId),
+              t('userAccounts:toasts.reopened'),
+            )
+          }
+          onClose={() => {
+            setModalError(null);
+            setReviewTarget(null);
+          }}
+        />
       )}
     </AdminShell>
   );

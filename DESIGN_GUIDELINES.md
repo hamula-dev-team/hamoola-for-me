@@ -148,6 +148,14 @@ Apply this standard across the web portals and mobile apps wherever the role sup
 - Use a centered dialog for short, focused forms or read-only details that fit comfortably. Use a dedicated page for complex forms, multi-step work, extensive specifications or tasks that need sustained attention. Avoid side drawers as the primary create, edit or specification view. Contextual navigation and supplementary panels may still use side rails.
 - Size dialogs to the available viewport and use a responsive single-column layout on narrow screens. Keep the title and actions visible where practical. Avoid unnecessary scrolling and nested scroll areas, but allow content to scroll when it cannot fit at the user's screen size or zoom. Preserve focus, keyboard navigation, dismissal and unsaved-change protection.
 - Use short, meaningful labels that describe the task. Remove repeated headings and filler help. Show option labels in the active language only, without translations in parentheses or internal codes. Keep explicitly requested bilingual data-entry fields and technical code fields available to administrators. Use localized resources for interface copy and respect RTL/LTR.
+
+## 10. Financial Provider & Account Icon Mandate (`Permanent Standard`)
+
+Wherever a financial provider or financial account (`Bank`, `MobileEWallet`, `RemittanceNetwork`) appears across any Hamoola web portal or mobile app, render its official local brand icon (`PaymentBrandIcon` powered by Codava marks or verified uploaded logo, with clean `AppIcon` fallback):
+
+- **Mandatory Locations:** Every **Card**, **Table Row**, **Centered Dialog / Modal**, **Detail Summary**, **AND every Select / Dropdown** (both inside each option row of the open list **and** inside the closed selected trigger value). Text-only `<option>` rows for banks, e-wallets, remittance networks, or user/platform financial accounts are prohibited.
+- **Visual Plate & Sizing:** Place icons inside a rounded neutral safe plate (`bg-logo-plate`, `1px` `border-line-subtle`) so both dark and light brand marks remain high-contrast in Light and Dark themes and across RTL/LTR: `24px` (`h-6 w-6`) inside dropdown options/triggers, `32px–40px` inside cards, dialogs, and summary headers.
+- **Localized Display:** Show provider/account name in the active language alongside the currency code (`YER`, `SAR`, `USD`) and masked identifier where applicable (`en-US`, `tabular-nums`).
 - When migrating an existing screen, review its fields, validation and permissions before changing the container. Verify both languages, light/dark themes, narrow and wide screens, keyboard use and the save/cancel flow. Roll out screen by screen.
 
 The first AdminWeb rollout covers country and cargo-category forms. Both use centered dialogs, with responsive fields and localized option labels. Other forms remain scheduled for individual review.

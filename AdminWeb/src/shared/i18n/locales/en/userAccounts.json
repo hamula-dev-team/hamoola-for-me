@@ -1,36 +1,92 @@
 {
   "title": "Customer Financial Accounts",
-  "subtitle": "Review and verify bank accounts, e-wallets, and remittance profiles added by Shippers and Partners before enabling payouts.",
+  "subtitle": "Manage user profiles, linked bank/wallet accounts, and ownership proofs before approval.",
   "stats": {
-    "total": "Total Accounts",
+    "totalUsers": "Total Users",
     "pending": "Pending Verification",
-    "verified": "Verified",
-    "rejected": "Rejected"
+    "verifiedReady": "Verified Ready",
+    "riskAlerts": "Risk Alerts"
   },
   "filters": {
+    "allProviders": "All Banks & Wallets",
     "allStatuses": "All Statuses",
     "allCurrencies": "All Currencies",
-    "searchPlaceholder": "Search by platform owner, account holder, provider, or number..."
+    "searchPlaceholder": "Search by user name, account number, or provider..."
   },
-  "columns": {
-    "owner": "Platform Owner",
-    "provider": "Provider & Currency",
-    "holderAndNumber": "Holder Name & Identifier",
-    "capabilities": "Capabilities",
-    "status": "Verification",
-    "actions": "Actions"
+  "labels": {
+    "customer": "Customer",
+    "accountCount": "{{count}} active accounts"
+  },
+  "readiness": {
+    "NoAccount": "No Account",
+    "PendingOnly": "Pending Review",
+    "VerifiedReady": "Verified Ready",
+    "AllDisabledOrRejected": "Needs Replacement"
+  },
+  "ownership": {
+    "Company": "Company Name",
+    "RegisteredOwner": "Registered Owner"
+  },
+  "nameMatch": {
+    "Exact": "Name Match",
+    "Partial": "Partial Match",
+    "Mismatch": "Name Mismatch",
+    "Unknown": "Unknown"
+  },
+  "proof": {
+    "title": "Ownership Proof",
+    "docType": "Proof Type",
+    "openFull": "Open full-size image",
+    "openPdf": "Open PDF proof",
+    "missing": "No ownership proof file attached yet.",
+    "remittanceNoFile": "Remittance profiles are verified via 4-part name and verified phone."
+  },
+  "proofTypes": {
+    "BankAppScreenshot": "Bank App Screenshot",
+    "BankStatement": "Bank Statement",
+    "BankLetter": "Official Bank Letter",
+    "DepositSlip": "Deposit Slip",
+    "WalletProfileScreenshot": "Wallet Profile Screenshot",
+    "NationalIdMatch": "National ID Match"
+  },
+  "review": {
+    "ownerLegalName": "Legal Name in Hamoola",
+    "holderName": "Account Holder Name",
+    "identifier": "Account / Wallet Number",
+    "currency": "Currency"
+  },
+  "checklist": {
+    "title": "Mandatory Verification Checklist",
+    "nameMatched": "Account holder name matches legal name or commercial registration.",
+    "identifierMatched": "Account number and currency match the proof document verbatim.",
+    "proofAuthentic": "Proof is clear, unedited (not a debit card photo), and not suspiciously duplicated.",
+    "notesPlaceholder": "Reviewer note (optional)"
+  },
+  "alerts": {
+    "crossUserDuplicate": "Warning: This exact identifier is actively registered under another user."
   },
   "actions": {
     "refresh": "Refresh",
+    "openProfile": "Open Profile",
+    "reviewProof": "Review Proof",
+    "manageAccount": "Manage Account",
     "verify": "Verify Account",
     "reject": "Reject",
     "confirmReject": "Confirm Rejection",
-    "cancel": "Cancel",
+    "disable": "Disable Account",
+    "confirmDisable": "Confirm Disable",
+    "reopen": "Reopen for Review",
+    "reveal": "Show",
+    "hide": "Hide",
+    "back": "Back",
+    "cancel": "Close",
     "selfOwnedLocked": "Self-review forbidden"
   },
   "badges": {
     "supportsTopup": "Top-Up",
-    "supportsPayout": "Payout"
+    "supportsPayout": "Payout",
+    "duplicateAlert": "Duplicate ID",
+    "proofAttached": "Proof Attached"
   },
   "statuses": {
     "PendingVerification": "Pending Verification",
@@ -39,22 +95,29 @@
     "Disabled": "Disabled"
   },
   "rejectModal": {
-    "title": "Reject Financial Account Verification",
-    "subtitle": "Provide a clear reason visible to the user on their Financial Accounts screen.",
     "reasonLabel": "Mandatory Rejection Reason",
-    "reasonPlaceholder": "e.g., Bank account holder name does not match verified KYC identity.",
-    "reasonRequired": "Please enter a rejection reason first."
+    "reasonPlaceholder": "e.g., Holder name mismatch or unclear proof screenshot.",
+    "reasonRequired": "Please enter a clear rejection reason (at least 5 characters).",
+    "currentReason": "Previous Rejection Reason"
+  },
+  "disableModal": {
+    "reasonLabel": "Mandatory Disable Reason",
+    "reasonPlaceholder": "e.g., Closed bank account or suspected duplicate identifier.",
+    "reasonRequired": "Please enter a clear disable reason (at least 5 characters).",
+    "currentReason": "Current Disable Reason"
   },
   "toasts": {
-    "verified": "Financial account verified and enabled for payouts.",
-    "rejected": "Financial account rejected with reason recorded."
+    "verified": "Financial account verified successfully.",
+    "rejected": "Financial account rejected with reason recorded.",
+    "disabled": "Financial account disabled and cleared as default.",
+    "reopened": "Financial account reopened for review."
   },
   "errors": {
-    "loadFailed": "Failed to load customer financial accounts.",
+    "loadFailed": "Failed to load user financial account profiles.",
     "actionFailed": "Failed to execute the requested action."
   },
   "empty": {
     "title": "No Matching Financial Accounts",
-    "desc": "Bank accounts and e-wallets added by Shippers and Partners will appear here automatically."
+    "desc": "Bank accounts and e-wallets added by users will appear here automatically."
   }
 }

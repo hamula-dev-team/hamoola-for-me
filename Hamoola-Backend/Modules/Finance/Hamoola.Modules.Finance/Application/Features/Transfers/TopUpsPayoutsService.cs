@@ -16,6 +16,7 @@ internal sealed class TopUpsPayoutsService(
     ICurrentActorContext actor,
     IAccountDisplayReader accountDisplayReader,
     DoubleEntryLedgerService ledgerService,
+    AccountProofStorageService proofStorage,
     TimeProvider timeProvider)
 {
     public async Task<Result<IReadOnlyList<UserFinancialAccountDto>>> ListMyFinancialAccountsAsync(CancellationToken ct = default)
@@ -71,9 +72,28 @@ internal sealed class TopUpsPayoutsService(
             request.SupportsTopup,
             request.SupportsPayout,
             request.IsDefaultForTopup,
-            nowUtc);
+            nowUtc,
+            ownershipRelation: request.OwnershipRelation ?? "RegisteredOwner",
+            proofAttachmentKey: request.ProofAttachmentKey,
+            proofDocumentType: request.ProofDocumentType,
+            actorUserId: guard.Value.ActorUserId);
 
         if (!created.IsSuccess) return Result<UserFinancialAccountDto>.Failure(created.Error!);
+
+        // Proof of ownership is required for banks/e-wallets; remittance uses 4-part name + verified phone.
+        var requiresProofFile = request.IdentifierType != "RemittanceRecipient";
+        if (requiresProofFile && string.IsNullOrWhiteSpace(request.ProofAttachmentKey))
+        {
+            return Result<UserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.ProofRequired", ErrorKind.Validation));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ProofAttachmentKey)
+            && !proofStorage.Exists(request.ProofAttachmentKey))
+        {
+            return Result<UserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.ProofNotFound", ErrorKind.Validation));
+        }
 
         if (created.Value!.IsDefaultForTopup)
         {
@@ -125,7 +145,8 @@ internal sealed class TopUpsPayoutsService(
             request.AccountAliasName,
             request.SupportsTopup,
             request.SupportsPayout,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            guard.Value.ActorUserId);
         if (!res.IsSuccess) return Result<UserFinancialAccountDto>.Failure(res.Error!);
 
         await db.SaveChangesAsync(ct);
@@ -133,6 +154,98 @@ internal sealed class TopUpsPayoutsService(
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.ProviderId == account.FinancialProviderId, ct);
         return Result<UserFinancialAccountDto>.Success(MapUserAccount(account, provider));
+    }
+
+    public async Task<Result<UserFinancialAccountDto>> ResubmitMyFinancialAccountAsync(
+        Guid accountId,
+        ResubmitUserFinancialAccountRequest request,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureCustomerAccess();
+        if (!guard.IsSuccess) return Result<UserFinancialAccountDto>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a =>
+                a.UserFinancialAccountId == accountId
+                && a.OwnerAccountId == guard.Value.AccountId
+                && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<UserFinancialAccountDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        if (account.IdentifierType != "RemittanceRecipient"
+            && string.IsNullOrWhiteSpace(request.ProofAttachmentKey)
+            && string.IsNullOrWhiteSpace(account.ProofAttachmentKey))
+        {
+            return Result<UserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.ProofRequired", ErrorKind.Validation));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ProofAttachmentKey)
+            && !proofStorage.Exists(request.ProofAttachmentKey))
+        {
+            return Result<UserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.ProofNotFound", ErrorKind.Validation));
+        }
+
+        var reopenRes = account.ReopenForReview(
+            guard.Value.ActorUserId,
+            timeProvider.GetUtcNow(),
+            request.ProofAttachmentKey,
+            request.ProofDocumentType,
+            request.OwnershipRelation);
+        if (!reopenRes.IsSuccess) return Result<UserFinancialAccountDto>.Failure(reopenRes.Error!);
+
+        await db.SaveChangesAsync(ct);
+        var provider = await db.FinancialProviders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.ProviderId == account.FinancialProviderId, ct);
+        return Result<UserFinancialAccountDto>.Success(MapUserAccount(account, provider));
+    }
+
+    public async Task<Result<UploadAccountProofResultDto>> UploadMyAccountProofAsync(
+        Stream content,
+        string fileName,
+        long contentLength,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureCustomerAccess();
+        if (!guard.IsSuccess) return Result<UploadAccountProofResultDto>.Failure(guard.Error!);
+
+        return await proofStorage.SaveProofAsync(content, fileName, contentLength, ct);
+    }
+
+    public async Task<Result<(Stream Stream, string ContentType)>> OpenAccountProofAsync(
+        Guid accountId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (actor.IsInAnyRole(HamoolaActorRoles.FleetDriver))
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Access.FleetDriverForbidden", ErrorKind.Forbidden));
+        }
+
+        var account = await db.UserFinancialAccounts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.UserFinancialAccountId == accountId, ct);
+        if (account is null || string.IsNullOrWhiteSpace(account.ProofAttachmentKey))
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Accounts.ProofNotFound", ErrorKind.NotFound));
+        }
+
+        var isFinanceStaff = actor.IsInAnyRole(HamoolaActorRoles.FinanceAdmin, HamoolaActorRoles.SuperAdmin);
+        var ownerId = actor.AccountId ?? actor.ActorUserId.Value;
+        if (!isFinanceStaff && account.OwnerAccountId != ownerId)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Access.FinanceAdminRequired", ErrorKind.Forbidden));
+        }
+
+        return proofStorage.OpenProof(account.ProofAttachmentKey);
     }
 
     public async Task<Result<UserFinancialAccountDto>> SetMyDefaultFinancialAccountAsync(
@@ -229,7 +342,15 @@ internal sealed class TopUpsPayoutsService(
             return Result<bool>.Failure(new DomainError("Finance.Accounts.InUseByPendingTransfer", ErrorKind.Conflict));
         }
 
-        account.Deactivate(timeProvider.GetUtcNow());
+        var activeCount = await db.UserFinancialAccounts
+            .AsNoTracking()
+            .CountAsync(a => a.OwnerAccountId == guard.Value.AccountId && a.IsActive, ct);
+        if (activeCount <= 1)
+        {
+            return Result<bool>.Failure(new DomainError("Finance.Accounts.MinimumOneRequired", ErrorKind.Unprocessable));
+        }
+
+        account.Deactivate(timeProvider.GetUtcNow(), guard.Value.ActorUserId);
         await db.SaveChangesAsync(ct);
         return Result<bool>.Success(true);
     }
@@ -268,8 +389,89 @@ internal sealed class TopUpsPayoutsService(
         return Result<IReadOnlyList<AdminUserFinancialAccountDto>>.Success(dtos);
     }
 
+    public async Task<Result<IReadOnlyList<UserFinancialProfileSummaryDto>>> ListUserFinancialProfilesForAdminAsync(
+        string? readinessStatus,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<IReadOnlyList<UserFinancialProfileSummaryDto>>.Failure(guard.Error!);
+
+        var accounts = await db.UserFinancialAccounts
+            .AsNoTracking()
+            .Where(a => a.IsActive)
+            .OrderByDescending(a => a.UpdatedAtUtc)
+            .Take(500)
+            .ToListAsync(ct);
+
+        var mappedAccounts = await MapAdminUserAccountsAsync(accounts, guard.Value, ct);
+        var summaries = mappedAccounts
+            .GroupBy(a => a.OwnerAccountId)
+            .Select(g => BuildProfileSummary(g.Key, g.ToList()))
+            .OrderByDescending(s => s.PendingCount > 0)
+            .ThenByDescending(s => s.HasDuplicateAlert || s.HasNameMismatchAlert)
+            .ThenByDescending(s => s.LatestUpdatedAtUtc)
+            .ToList();
+
+        if (!string.IsNullOrWhiteSpace(readinessStatus) && !string.Equals(readinessStatus, "ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            summaries = summaries
+                .Where(s => string.Equals(s.ReadinessStatus, readinessStatus.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        return Result<IReadOnlyList<UserFinancialProfileSummaryDto>>.Success(summaries);
+    }
+
+    public async Task<Result<UserFinancialProfileDetailDto>> GetUserFinancialProfileDetailAsync(
+        Guid ownerAccountId,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<UserFinancialProfileDetailDto>.Failure(guard.Error!);
+
+        var accounts = await db.UserFinancialAccounts
+            .AsNoTracking()
+            .Where(a => a.OwnerAccountId == ownerAccountId && a.IsActive)
+            .OrderByDescending(a => a.VerificationStatus == "PendingVerification")
+            .ThenByDescending(a => a.IsDefaultForPayout)
+            .ThenByDescending(a => a.UpdatedAtUtc)
+            .ToListAsync(ct);
+
+        if (accounts.Count == 0)
+        {
+            var owners = await accountDisplayReader.GetAccountSummariesAsync([ownerAccountId], ct);
+            owners.TryGetValue(ownerAccountId, out var owner);
+            var emptySummary = new UserFinancialProfileSummaryDto(
+                ownerAccountId,
+                owner?.DisplayName ?? ownerAccountId.ToString("N")[..8],
+                owner?.RoleLabel,
+                owner?.IsCrValid,
+                ReadinessStatus: "NoAccount",
+                TotalActiveAccounts: 0,
+                VerifiedCount: 0,
+                PendingCount: 0,
+                RejectedCount: 0,
+                DisabledCount: 0,
+                HasDuplicateAlert: false,
+                HasNameMismatchAlert: false,
+                PrimaryProviderCode: null,
+                PrimaryProviderCategory: null,
+                PrimaryProviderNameAr: null,
+                PrimaryProviderNameEn: null,
+                PrimaryProviderLogoUrl: null,
+                PrimaryCurrencyCode: null,
+                LatestUpdatedAtUtc: null);
+            return Result<UserFinancialProfileDetailDto>.Success(new UserFinancialProfileDetailDto(emptySummary, []));
+        }
+
+        var mapped = await MapAdminUserAccountsAsync(accounts, guard.Value, ct);
+        return Result<UserFinancialProfileDetailDto>.Success(
+            new UserFinancialProfileDetailDto(BuildProfileSummary(ownerAccountId, mapped), mapped));
+    }
+
     public async Task<Result<AdminUserFinancialAccountDto>> VerifyUserFinancialAccountAsync(
         Guid accountId,
+        VerifyUserFinancialAccountRequest? request = null,
         CancellationToken ct = default)
     {
         var guard = EnsureFinanceAdmin();
@@ -289,7 +491,22 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.SelfReviewForbidden", ErrorKind.Forbidden));
         }
 
-        account.Verify(guard.Value, timeProvider.GetUtcNow());
+        if (request is not null
+            && (!request.NameMatched || !request.IdentifierMatched || !request.ProofAuthenticAndUnique))
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.VerifyChecklistRequired", ErrorKind.Validation));
+        }
+
+        var method = !string.IsNullOrWhiteSpace(request?.VerificationMethod)
+            ? request!.VerificationMethod!
+            : account.IdentifierType == "RemittanceRecipient"
+                ? "PhoneAndIdentityMatch"
+                : "DocumentProof";
+
+        var verifyRes = account.Verify(guard.Value, timeProvider.GetUtcNow(), method, request?.VerificationNotes);
+        if (!verifyRes.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(verifyRes.Error!);
+
         await db.SaveChangesAsync(ct);
 
         var mapped = await MapAdminUserAccountsAsync([account], guard.Value, ct);
@@ -326,6 +543,110 @@ internal sealed class TopUpsPayoutsService(
         return Result<AdminUserFinancialAccountDto>.Success(mapped[0]);
     }
 
+    public async Task<Result<AdminUserFinancialAccountDto>> DisableUserFinancialAccountAsync(
+        Guid accountId,
+        DisableUserFinancialAccountRequest request,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a => a.UserFinancialAccountId == accountId && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        if (account.OwnerAccountId == guard.Value
+            || (actor.AccountId.HasValue && account.OwnerAccountId == actor.AccountId.Value))
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.SelfReviewForbidden", ErrorKind.Forbidden));
+        }
+
+        var disableRes = account.Disable(guard.Value, request.DisableReason, timeProvider.GetUtcNow());
+        if (!disableRes.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(disableRes.Error!);
+
+        await db.SaveChangesAsync(ct);
+        var mapped = await MapAdminUserAccountsAsync([account], guard.Value, ct);
+        return Result<AdminUserFinancialAccountDto>.Success(mapped[0]);
+    }
+
+    public async Task<Result<AdminUserFinancialAccountDto>> ReopenUserFinancialAccountAsync(
+        Guid accountId,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(guard.Error!);
+
+        var account = await db.UserFinancialAccounts
+            .FirstOrDefaultAsync(a => a.UserFinancialAccountId == accountId && a.IsActive, ct);
+        if (account is null)
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
+        }
+
+        if (account.OwnerAccountId == guard.Value
+            || (actor.AccountId.HasValue && account.OwnerAccountId == actor.AccountId.Value))
+        {
+            return Result<AdminUserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.SelfReviewForbidden", ErrorKind.Forbidden));
+        }
+
+        var reopenRes = account.ReopenForReview(guard.Value, timeProvider.GetUtcNow());
+        if (!reopenRes.IsSuccess) return Result<AdminUserFinancialAccountDto>.Failure(reopenRes.Error!);
+
+        await db.SaveChangesAsync(ct);
+        var mapped = await MapAdminUserAccountsAsync([account], guard.Value, ct);
+        return Result<AdminUserFinancialAccountDto>.Success(mapped[0]);
+    }
+
+    private static UserFinancialProfileSummaryDto BuildProfileSummary(
+        Guid ownerAccountId,
+        IReadOnlyList<AdminUserFinancialAccountDto> accounts)
+    {
+        var first = accounts[0];
+        var primary = accounts.FirstOrDefault(a => a.IsDefaultForPayout)
+            ?? accounts.FirstOrDefault(a => a.IsDefaultForTopup)
+            ?? accounts.FirstOrDefault(a => a.VerificationStatus == "Verified")
+            ?? first;
+
+        var verified = accounts.Count(a => a.VerificationStatus == "Verified");
+        var pending = accounts.Count(a => a.VerificationStatus == "PendingVerification");
+        var rejected = accounts.Count(a => a.VerificationStatus == "Rejected");
+        var disabled = accounts.Count(a => a.VerificationStatus == "Disabled");
+
+        var readiness = verified > 0
+            ? "VerifiedReady"
+            : pending > 0
+                ? "PendingOnly"
+                : disabled > 0 || rejected > 0
+                    ? "AllDisabledOrRejected"
+                    : "NoAccount";
+
+        return new UserFinancialProfileSummaryDto(
+            ownerAccountId,
+            first.OwnerDisplayName,
+            first.OwnerRoleLabel,
+            first.OwnerIsCrValid,
+            readiness,
+            accounts.Count,
+            verified,
+            pending,
+            rejected,
+            disabled,
+            accounts.Any(a => a.HasCrossUserDuplicateIdentifier),
+            accounts.Any(a => a.NameMatchStatus == "Mismatch"),
+            primary.ProviderCode,
+            primary.ProviderCategory,
+            primary.ProviderNameAr,
+            primary.ProviderNameEn,
+            primary.ProviderLogoUrl,
+            primary.CurrencyCode,
+            accounts.Max(a => a.UpdatedAtUtc));
+    }
+
     private static UserFinancialAccountDto MapUserAccount(
         UserFinancialAccount a,
         Domain.Providers.FinancialProvider? p) => new(
@@ -350,7 +671,16 @@ internal sealed class TopUpsPayoutsService(
         a.RejectionReason,
         a.VerifiedAtUtc,
         a.IsActive,
-        a.UpdatedAtUtc);
+        a.UpdatedAtUtc,
+        a.OwnershipRelation,
+        a.VerificationMethod,
+        a.ProofAttachmentKey,
+        a.ProofDocumentType,
+        string.IsNullOrWhiteSpace(a.ProofAttachmentKey) ? null : $"/api/v1/finance/accounts/{a.UserFinancialAccountId}/proof",
+        a.ProofSubmittedAtUtc,
+        a.DisableReason,
+        a.DisabledAtUtc,
+        a.PayoutEligibleAfterUtc);
 
     private async Task<IReadOnlyList<AdminUserFinancialAccountDto>> MapAdminUserAccountsAsync(
         IReadOnlyList<UserFinancialAccount> accounts,
@@ -360,6 +690,7 @@ internal sealed class TopUpsPayoutsService(
         if (accounts.Count == 0) return [];
         var ownerIds = accounts.Select(a => a.OwnerAccountId).Distinct().ToList();
         var providerIds = accounts.Select(a => a.FinancialProviderId).Distinct().ToList();
+        var normalizedIds = accounts.Select(a => a.AccountNumberOrIdentifier.Trim().ToUpperInvariant()).Distinct().ToList();
 
         var owners = await accountDisplayReader.GetAccountSummariesAsync(ownerIds, ct);
         var providers = await db.FinancialProviders
@@ -367,10 +698,32 @@ internal sealed class TopUpsPayoutsService(
             .Where(p => providerIds.Contains(p.ProviderId))
             .ToDictionaryAsync(p => p.ProviderId, ct);
 
+        // Cross-user duplicate identifier lookup (fraud/shared-account indicator)
+        var dupCandidates = await db.UserFinancialAccounts
+            .AsNoTracking()
+            .Where(x => x.IsActive
+                && providerIds.Contains(x.FinancialProviderId)
+                && normalizedIds.Contains(x.AccountNumberOrIdentifier.Trim().ToUpper()))
+            .Select(x => new
+            {
+                x.FinancialProviderId,
+                x.CurrencyCode,
+                NormId = x.AccountNumberOrIdentifier.Trim().ToUpper(),
+                x.OwnerAccountId,
+            })
+            .ToListAsync(ct);
+
+        var dupSet = dupCandidates
+            .GroupBy(x => (x.FinancialProviderId, x.CurrencyCode, x.NormId))
+            .Where(g => g.Select(x => x.OwnerAccountId).Distinct().Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet();
+
         return accounts.Select(a =>
         {
             owners.TryGetValue(a.OwnerAccountId, out var owner);
             providers.TryGetValue(a.FinancialProviderId, out var p);
+            var key = (a.FinancialProviderId, a.CurrencyCode, a.AccountNumberOrIdentifier.Trim().ToUpperInvariant());
             return new AdminUserFinancialAccountDto(
                 a.UserFinancialAccountId,
                 a.OwnerAccountId,
@@ -398,7 +751,21 @@ internal sealed class TopUpsPayoutsService(
                 a.OwnerAccountId == currentAdminUserId || (actor.AccountId.HasValue && a.OwnerAccountId == actor.AccountId.Value),
                 a.IsActive,
                 a.CreatedAtUtc,
-                a.UpdatedAtUtc);
+                a.UpdatedAtUtc,
+                a.OwnershipRelation,
+                a.VerificationMethod,
+                a.ProofAttachmentKey,
+                a.ProofDocumentType,
+                string.IsNullOrWhiteSpace(a.ProofAttachmentKey) ? null : $"/api/v1/finance/accounts/{a.UserFinancialAccountId}/proof",
+                a.ProofSubmittedAtUtc,
+                a.VerificationNotes,
+                a.DisableReason,
+                a.DisabledAtUtc,
+                a.DisabledByActorUserId,
+                a.PayoutEligibleAfterUtc,
+                ArabicNameMatcher.EvaluateMatch(owner?.DisplayName, a.AccountHolderName),
+                dupSet.Contains(key),
+                owner?.IsCrValid);
         }).ToList();
     }
 

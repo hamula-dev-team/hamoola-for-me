@@ -31,6 +31,15 @@ const IDENTIFIER_TYPES = [
   'IBAN',
 ] as const;
 
+const PROOF_DOCUMENT_TYPES = [
+  'BankAppScreenshot',
+  'BankStatement',
+  'BankLetter',
+  'DepositSlip',
+  'WalletProfileScreenshot',
+  'NationalIdMatch',
+] as const;
+
 function resolveVerificationTone(status: string): StatusBadgeTone {
   switch (status) {
     case 'Verified':
@@ -77,6 +86,10 @@ export function ShipperFinancialAccountsPage() {
   const [supportsTopup, setSupportsTopup] = useState(true);
   const [supportsPayout, setSupportsPayout] = useState(true);
   const [isDefaultForTopup, setIsDefaultForTopup] = useState(false);
+  const [ownershipRelation, setOwnershipRelation] = useState<'Company' | 'RegisteredOwner'>('RegisteredOwner');
+  const [proofDocumentType, setProofDocumentType] = useState<string>('BankAppScreenshot');
+  const [proofAttachmentKey, setProofAttachmentKey] = useState<string | null>(null);
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [isFormDirty, setIsFormDirty] = useState(false);
@@ -216,6 +229,9 @@ export function ShipperFinancialAccountsPage() {
     setSupportsTopup(true);
     setSupportsPayout(true);
     setIsDefaultForTopup(accounts.length === 0);
+    setOwnershipRelation('RegisteredOwner');
+    setProofDocumentType('BankAppScreenshot');
+    setProofAttachmentKey(null);
     setIsFormDirty(false);
     setDiscardConfirmOpen(false);
     setDrawerMode('create');
@@ -227,6 +243,9 @@ export function ShipperFinancialAccountsPage() {
     setAliasName(acc.accountAliasName ?? '');
     setSupportsTopup(acc.supportsTopup);
     setSupportsPayout(acc.supportsPayout);
+    setOwnershipRelation(acc.ownershipRelation ?? 'RegisteredOwner');
+    setProofDocumentType(acc.proofDocumentType ?? 'BankAppScreenshot');
+    setProofAttachmentKey(null);
     setIsFormDirty(false);
     setDiscardConfirmOpen(false);
     setDrawerMode('edit');
@@ -271,6 +290,10 @@ export function ShipperFinancialAccountsPage() {
           setFormError(t('financialAccounts:validation.numberRequired'));
           return;
         }
+        if (identifierType !== 'RemittanceRecipient' && !proofAttachmentKey) {
+          setFormError(t('financialAccounts:validation.proofRequired'));
+          return;
+        }
         await shipperWalletApi.createMyFinancialAccount(
           {
             financialProviderId: providerId,
@@ -282,11 +305,29 @@ export function ShipperFinancialAccountsPage() {
             supportsTopup,
             supportsPayout,
             isDefaultForTopup: supportsTopup && isDefaultForTopup,
+            ownershipRelation,
+            proofAttachmentKey,
+            proofDocumentType: proofAttachmentKey ? proofDocumentType : null,
           },
           actor,
         );
         pushToast('success', t('financialAccounts:toasts.created'));
       } else if (drawerMode === 'edit' && editingAccount) {
+        if (
+          proofAttachmentKey &&
+          (editingAccount.verificationStatus === 'Rejected' ||
+            editingAccount.verificationStatus === 'Disabled')
+        ) {
+          await shipperWalletApi.resubmitMyFinancialAccount(
+            editingAccount.userFinancialAccountId,
+            {
+              ownershipRelation,
+              proofAttachmentKey,
+              proofDocumentType,
+            },
+            actor,
+          );
+        }
         await shipperWalletApi.updateMyFinancialAccount(
           editingAccount.userFinancialAccountId,
           {
@@ -421,6 +462,42 @@ export function ShipperFinancialAccountsPage() {
         </header>
 
         {/* KPI Strip */}
+        {!loading && accounts.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-warning-border bg-warning-soft px-4 py-3.5">
+            <div className="flex items-start gap-2.5">
+              <AppIcon name="shieldWarning" size="sm" className="mt-0.5 text-warning-strong" />
+              <div>
+                <p className="text-[13.5px] font-bold text-warning-strong">
+                  {t('financialAccounts:readiness.noAccountTitle')}
+                </p>
+                <p className="text-[12.5px] text-ink-secondary">
+                  {t('financialAccounts:readiness.noAccountDesc')}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={openCreateDrawer}
+              className="shipper-btn-press h-9 cursor-pointer rounded-[10px] bg-primary px-4 text-[12.5px] font-bold text-on-accent"
+            >
+              {t('financialAccounts:actions.addAccount')}
+            </button>
+          </div>
+        )}
+        {!loading && accounts.length > 0 && stats.verified === 0 && (
+          <div className="flex items-start gap-2.5 rounded-[16px] border border-primary-border bg-primary-soft/50 px-4 py-3">
+            <AppIcon name="clock" size="sm" className="mt-0.5 text-primary-text" />
+            <div>
+              <p className="text-[13px] font-bold text-primary-text">
+                {t('financialAccounts:readiness.pendingOnlyTitle')}
+              </p>
+              <p className="text-[12px] text-ink-secondary">
+                {t('financialAccounts:readiness.pendingOnlyDesc')}
+              </p>
+            </div>
+          </div>
+        )}
+
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             { label: t('financialAccounts:stats.total'), value: stats.total, tone: 'text-ink' },
@@ -637,6 +714,12 @@ export function ShipperFinancialAccountsPage() {
                         {acc.rejectionReason}
                       </div>
                     )}
+                    {acc.verificationStatus === 'Disabled' && acc.disableReason && (
+                      <div className="rounded-[10px] border border-warning-border bg-warning-soft px-3 py-2 text-[12px] text-warning-strong">
+                        <strong>{t('financialAccounts:disableLabel')}:</strong>{' '}
+                        {acc.disableReason}
+                      </div>
+                    )}
                   </div>
 
                   {/* Card Actions */}
@@ -678,9 +761,10 @@ export function ShipperFinancialAccountsPage() {
                       </button>
                       <button
                         type="button"
-                        disabled={isBusy}
+                        disabled={isBusy || accounts.length <= 1}
+                        title={accounts.length <= 1 ? t('financialAccounts:minimumOneHint') : undefined}
                         onClick={() => setDeactivateTarget(acc)}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-danger-border bg-danger-soft/40 px-2.5 text-[11.5px] font-semibold text-danger-strong hover:bg-danger-soft"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-danger-border bg-danger-soft/40 px-2.5 text-[11.5px] font-semibold text-danger-strong hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <span>{t('financialAccounts:actions.deactivate')}</span>
                       </button>
@@ -874,7 +958,109 @@ export function ShipperFinancialAccountsPage() {
                       className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 font-mono text-[13px] text-ink"
                     />
                   </div>
+
+                  {/* Ownership Relation (V1: Company or Registered Owner) */}
+                  <div>
+                    <p className="mb-1.5 text-[12.5px] font-bold text-ink-secondary">
+                      {t('financialAccounts:drawer.ownershipLabel')}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['Company', 'RegisteredOwner'] as const).map((rel) => (
+                        <button
+                          key={rel}
+                          type="button"
+                          onClick={() => {
+                            setOwnershipRelation(rel);
+                            setIsFormDirty(true);
+                          }}
+                          className={`h-9 cursor-pointer rounded-[10px] border text-[12.5px] font-bold transition ${
+                            ownershipRelation === rel
+                              ? 'border-primary bg-primary-soft text-primary-text'
+                              : 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                          }`}
+                        >
+                          {t(
+                            rel === 'Company'
+                              ? 'financialAccounts:drawer.ownershipCompany'
+                              : 'financialAccounts:drawer.ownershipOwner',
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </>
+              )}
+
+              {/* Ownership Proof Upload */}
+              {(drawerMode === 'create' ||
+                editingAccount?.verificationStatus === 'Rejected' ||
+                editingAccount?.verificationStatus === 'Disabled') && (
+                <div className="space-y-2.5 rounded-[12px] border border-primary-border/60 bg-primary-soft/25 p-3.5">
+                  <p className="text-[12.5px] font-bold text-ink">
+                    {t('financialAccounts:drawer.proofSectionTitle')}
+                  </p>
+                  <p className="text-[11.5px] text-ink-secondary">
+                    {identifierType === 'RemittanceRecipient'
+                      ? t('financialAccounts:drawer.proofRemittanceHint')
+                      : t('financialAccounts:drawer.proofUploadHint')}
+                  </p>
+                  <SearchableSelect
+                    value={proofDocumentType}
+                    onValueChange={(value) => {
+                      setProofDocumentType(value);
+                      setIsFormDirty(true);
+                    }}
+                    className="h-9 w-full rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink"
+                  >
+                    {PROOF_DOCUMENT_TYPES.map((dt) => (
+                      <option key={dt} value={dt}>
+                        {t(`financialAccounts:proofTypes.${dt}`)}
+                      </option>
+                    ))}
+                  </SearchableSelect>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink hover:border-primary/50">
+                      <AppIcon name="fileText" size="xs" />
+                      <span>
+                        {uploadingProof
+                          ? t('financialAccounts:drawer.proofUploading')
+                          : t('financialAccounts:drawer.proofFileLabel')}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,.pdf"
+                        className="hidden"
+                        disabled={uploadingProof}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUploadingProof(true);
+                          setFormError(null);
+                          void shipperWalletApi
+                            .uploadMyAccountProof(file, actor)
+                            .then((res) => {
+                              setProofAttachmentKey(res.proofAttachmentKey);
+                              setIsFormDirty(true);
+                            })
+                            .catch((err) => {
+                              setFormError(
+                                err instanceof ShipperApiError
+                                  ? err.message
+                                  : t('financialAccounts:errors.actionFailed'),
+                              );
+                            })
+                            .finally(() => setUploadingProof(false));
+                        }}
+                      />
+                    </label>
+                    {proofAttachmentKey && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-[11.5px] font-bold text-success-strong">
+                        <AppIcon name="check" size="xs" />
+                        <span>{t('financialAccounts:drawer.proofUploaded')}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
               )}
 
               <div>

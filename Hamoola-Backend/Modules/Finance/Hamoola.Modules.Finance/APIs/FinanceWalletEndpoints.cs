@@ -135,11 +135,74 @@ internal static class FinanceWalletEndpoints
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(await svc.DeactivateMyFinancialAccountAsync(accountId, ct), http, loc, shared))
             .WithName("DeactivateMyFinancialAccount")
-            .WithSummary("Deactivates a saved financial account if no pending top-up or payout references it.")
+            .WithSummary("Deactivates a saved financial account if not the last active account and no pending transfer references it.")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<bool>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<bool>>(StatusCodes.Status404NotFound)
-            .Produces<ApiResponse<bool>>(StatusCodes.Status409Conflict);
+            .Produces<ApiResponse<bool>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/my-financial-accounts/proofs", async (
+            IFormFile file,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await svc.UploadMyAccountProofAsync(stream, file.FileName, file.Length, ct);
+            return EndpointResultMapper.ToCreated(
+                result,
+                r => $"/api/v1/finance/my-financial-accounts/proofs/{r.ProofAttachmentKey}",
+                http,
+                loc,
+                shared);
+        })
+            .DisableAntiforgery()
+            .WithName("UploadMyFinancialAccountProof")
+            .WithSummary("Uploads an ownership proof file (PNG, JPG, WEBP, or PDF up to 5 MB) for a financial account.")
+            .Produces<ApiResponse<UploadAccountProofResultDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<UploadAccountProofResultDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<UploadAccountProofResultDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/my-financial-accounts/{accountId:guid}/resubmit", async (
+            Guid accountId,
+            ResubmitUserFinancialAccountRequest request,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ResubmitMyFinancialAccountAsync(accountId, request, ct), http, loc, shared))
+            .WithName("ResubmitMyFinancialAccount")
+            .WithSummary("Resubmits a rejected or disabled financial account with updated ownership proof for review.")
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/accounts/{accountId:guid}/proof", async (
+            Guid accountId,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var res = await svc.OpenAccountProofAsync(accountId, ct);
+            if (!res.IsSuccess)
+            {
+                return EndpointResultMapper.ToOk(res, http, loc, shared);
+            }
+            return Results.Stream(res.Value.Stream, res.Value.ContentType, enableRangeProcessing: false);
+        })
+            .WithName("GetFinancialAccountProof")
+            .WithSummary("Streams the ownership proof document for the account owner or FinanceAdmin/SuperAdmin only.")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
 
         group.MapGet("/my-topups", async (
             TopUpsPayoutsService svc,

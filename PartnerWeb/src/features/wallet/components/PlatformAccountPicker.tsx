@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
-import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
+import {
+  SearchableSelect,
+  type SearchableSelectItem,
+} from '../../../shared/components/ui/SearchableSelect.tsx';
 import type {
   FinancialProviderDto,
   PlatformFinancialAccountDto,
@@ -121,7 +124,7 @@ export function PlatformAccountPicker({
         })}
       </div>
 
-      {/* Flexible searchable dropdown */}
+      {/* Flexible searchable dropdown with mandatory provider brand icons */}
       <div>
         <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
           {t('wallet:topupForm.chooseAccount')}
@@ -130,8 +133,7 @@ export function PlatformAccountPicker({
           value={selected?.platformAccountId ?? ''}
           onValueChange={onChange}
           className="h-11 w-full rounded-[12px] border border-line bg-surface-subtle px-3 text-[13.5px] font-semibold text-ink"
-        >
-          {filtered.map((acc) => {
+          items={filtered.map((acc): SearchableSelectItem => {
             const prov = providersById.get(acc.financialProviderId);
             const label = prov
               ? lang === 'ar'
@@ -140,13 +142,33 @@ export function PlatformAccountPicker({
               : lang === 'ar'
                 ? acc.accountDisplayNameAr
                 : acc.accountDisplayNameEn;
-            return (
-              <option key={acc.platformAccountId} value={acc.platformAccountId}>
-                {label} — {acc.currencyCode}
-              </option>
-            );
+            return {
+              value: acc.platformAccountId,
+              label,
+              subtitle: acc.accountNumberOrIdentifier,
+              keywords: `${prov?.providerCode ?? ''} ${acc.currencyCode} ${acc.accountDisplayNameAr} ${acc.accountDisplayNameEn}`,
+              leading: (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-line-subtle bg-logo-plate p-0.5">
+                  <PaymentBrandIcon
+                    providerCode={prov?.providerCode ?? ''}
+                    logoUrl={prov?.logoUrl}
+                    alt={label}
+                    size={18}
+                    fallback={<AppIcon name="building" size="xs" />}
+                  />
+                </span>
+              ),
+              badge: (
+                <span
+                  dir="ltr"
+                  className="rounded bg-primary-soft px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-primary-text"
+                >
+                  {acc.currencyCode}
+                </span>
+              ),
+            };
           })}
-        </SearchableSelect>
+        />
       </div>
 
       {/* Single compact selected account receipt strip */}
