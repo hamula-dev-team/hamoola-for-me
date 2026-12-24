@@ -10,6 +10,7 @@ export interface ProviderBrandBadgeProps {
   category: ProviderCategory;
   logoUrl?: string | null;
   alt: string;
+  size?: 'md' | 'lg';
 }
 
 /**
@@ -22,11 +23,19 @@ export function ProviderBrandBadge({
   category,
   logoUrl,
   alt,
+  size = 'md',
 }: ProviderBrandBadgeProps) {
   const style = resolveProviderBrandStyle(providerCode, category);
   const hasBrandImage = Boolean(
     resolveCodavaSlug(providerCode, logoUrl) || logoUrl?.trim(),
   );
+
+  const boxClass =
+    size === 'lg'
+      ? 'h-12 w-12 rounded-[14px] p-1.5 shadow-2xs'
+      : 'h-10 w-10 rounded-[10px] p-1';
+  const iconPx = size === 'lg' ? 36 : 32;
+  const monogramText = size === 'lg' ? 'text-[13px]' : 'text-[12px]';
 
   const monogramFallback = (
     <div
@@ -35,7 +44,7 @@ export function ProviderBrandBadge({
         color: style.fg,
         borderColor: style.border,
       }}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border font-mono text-[12px] font-extrabold tracking-tight"
+      className={`flex shrink-0 items-center justify-center border font-mono font-extrabold tracking-tight ${boxClass} ${monogramText}`}
     >
       {style.monogram}
     </div>
@@ -46,12 +55,14 @@ export function ProviderBrandBadge({
   }
 
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
+    <div
+      className={`flex shrink-0 items-center justify-center overflow-hidden border border-line-subtle bg-logo-plate ${boxClass}`}
+    >
       <PaymentBrandIcon
         providerCode={providerCode}
         logoUrl={logoUrl}
         alt={alt}
-        size={32}
+        size={iconPx}
         className="h-full w-full object-contain"
         fallback={monogramFallback}
       />

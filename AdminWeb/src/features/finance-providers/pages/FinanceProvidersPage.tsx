@@ -22,6 +22,7 @@ import {
   ProviderEntityDrawer,
   type ProviderDrawerPayload,
 } from '../components/ProviderEntityDrawer.tsx';
+import { ProvidersCardsGrid } from '../components/ProvidersCardsGrid.tsx';
 import { ProvidersCatalogTable } from '../components/ProvidersCatalogTable.tsx';
 import {
   FALLBACK_COUNTRY_OPTIONS,
@@ -47,6 +48,7 @@ export function FinanceProvidersPage() {
   const isArabic = i18n.language === 'ar';
 
   const [activeTab, setActiveTab] = useState<ProvidersTabKey>('providers');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [activeChip, setActiveChip] = useState<string>('all');
@@ -720,73 +722,146 @@ export function FinanceProvidersPage() {
           </nav>
         </div>
 
-        {/* Filter Chips & Search */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <FilterChips
-            options={filterChipOptions}
-            value={activeChip}
-            onChange={setActiveChip}
-            ariaLabel={t('providers:filters.ariaLabel')}
-          />
-
-          <div className="relative min-w-[260px]">
-            <label htmlFor="prv-search" className="sr-only">
-              {t('providers:filters.searchPlaceholder')}
-            </label>
-            <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-faint">
-              <AppIcon name="search" size="xs" />
-            </span>
-            <input
-              id="prv-search"
-              name="providersSearch"
-              type="search"
-              data-shortcut-search="true"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('providers:filters.searchPlaceholder')}
-              className="admin-input h-10 ps-9 text-[13.5px]"
+        {/* Crisp Elevated Filter Chips, Search & View Mode Switcher */}
+        <section className="admin-surface-card flex flex-col gap-3 p-3.5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1">
+            <FilterChips
+              options={filterChipOptions}
+              value={activeChip}
+              onChange={setActiveChip}
+              ariaLabel={t('providers:filters.ariaLabel')}
             />
           </div>
-        </div>
 
-        {/* Full-Width 100% Catalog Table */}
-        <ProvidersCatalogTable
-          tab={activeTab}
-          providers={filteredProviders}
-          allProviders={providers}
-          configs={filteredConfigs}
-          accounts={filteredAccounts}
-          allAccounts={accounts}
-          loading={loading}
-          apiUnavailable={apiUnavailable}
-          hasActiveFilters={hasActiveFilters}
-          togglingId={togglingId}
-          onEditProvider={(item) => {
-            setDrawerError(null);
-            setDrawerDirty(false);
-            setDrawerMode({ kind: 'provider', item });
-          }}
-          onToggleProvider={handleToggleProvider}
-          onReorderProviders={(ids) => void handleReorder('providers', ids)}
-          onPublishConfig={(baseConfig) => {
-            setDrawerError(null);
-            setDrawerDirty(false);
-            setDrawerMode({ kind: 'config', baseConfig });
-          }}
-          onEditAccount={(item) => {
-            setDrawerError(null);
-            setDrawerDirty(false);
-            setDrawerMode({ kind: 'account', item });
-          }}
-          onToggleAccount={handleToggleAccount}
-          onReorderAccounts={(ids) => void handleReorder('accounts', ids)}
-          onAddNew={() => openCreateDrawer(activeTab)}
-          onClearFilters={() => {
-            setSearch('');
-            setActiveChip('all');
-          }}
-          onRetry={() => void refreshAll()}
-        />
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative min-w-[240px] flex-1 sm:w-64 sm:flex-none">
+              <label htmlFor="prv-search" className="sr-only">
+                {t('providers:filters.searchPlaceholder')}
+              </label>
+              <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-ink-muted">
+                <AppIcon name="search" size="xs" />
+              </span>
+              <input
+                id="prv-search"
+                name="providersSearch"
+                type="search"
+                data-shortcut-search="true"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('providers:filters.searchPlaceholder')}
+                className="admin-input h-10 ps-10 pe-3 text-[13px]"
+              />
+            </div>
+
+            <div
+              role="group"
+              aria-label={t('providers:viewMode.label')}
+              className="inline-flex shrink-0 items-center self-start rounded-[10px] border border-line bg-surface-subtle p-1 sm:self-auto"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === 'cards'}
+                onClick={() => setViewMode('cards')}
+                className={`cursor-pointer rounded-[7px] px-3 py-1.5 text-[12px] font-bold transition ${
+                  viewMode === 'cards'
+                    ? 'bg-primary text-on-accent shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {t('providers:viewMode.cards')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'table'}
+                onClick={() => setViewMode('table')}
+                className={`cursor-pointer rounded-[7px] px-3 py-1.5 text-[12px] font-bold transition ${
+                  viewMode === 'table'
+                    ? 'bg-primary text-on-accent shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {t('providers:viewMode.table')}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Elevated Cards Grid (Default) or Full-Width Table */}
+        {viewMode === 'cards' ? (
+          <ProvidersCardsGrid
+            tab={activeTab}
+            providers={filteredProviders}
+            allProviders={providers}
+            configs={filteredConfigs}
+            accounts={filteredAccounts}
+            allAccounts={accounts}
+            loading={loading}
+            apiUnavailable={apiUnavailable}
+            hasActiveFilters={hasActiveFilters}
+            togglingId={togglingId}
+            onEditProvider={(item) => {
+              setDrawerError(null);
+              setDrawerDirty(false);
+              setDrawerMode({ kind: 'provider', item });
+            }}
+            onToggleProvider={handleToggleProvider}
+            onPublishConfig={(baseConfig) => {
+              setDrawerError(null);
+              setDrawerDirty(false);
+              setDrawerMode({ kind: 'config', baseConfig });
+            }}
+            onEditAccount={(item) => {
+              setDrawerError(null);
+              setDrawerDirty(false);
+              setDrawerMode({ kind: 'account', item });
+            }}
+            onToggleAccount={handleToggleAccount}
+            onAddNew={() => openCreateDrawer(activeTab)}
+            onClearFilters={() => {
+              setSearch('');
+              setActiveChip('all');
+            }}
+            onRetry={() => void refreshAll()}
+          />
+        ) : (
+          <ProvidersCatalogTable
+            tab={activeTab}
+            providers={filteredProviders}
+            allProviders={providers}
+            configs={filteredConfigs}
+            accounts={filteredAccounts}
+            allAccounts={accounts}
+            loading={loading}
+            apiUnavailable={apiUnavailable}
+            hasActiveFilters={hasActiveFilters}
+            togglingId={togglingId}
+            onEditProvider={(item) => {
+              setDrawerError(null);
+              setDrawerDirty(false);
+              setDrawerMode({ kind: 'provider', item });
+            }}
+            onToggleProvider={handleToggleProvider}
+            onReorderProviders={(ids) => void handleReorder('providers', ids)}
+            onPublishConfig={(baseConfig) => {
+              setDrawerError(null);
+              setDrawerDirty(false);
+              setDrawerMode({ kind: 'config', baseConfig });
+            }}
+            onEditAccount={(item) => {
+              setDrawerError(null);
+              setDrawerDirty(false);
+              setDrawerMode({ kind: 'account', item });
+            }}
+            onToggleAccount={handleToggleAccount}
+            onReorderAccounts={(ids) => void handleReorder('accounts', ids)}
+            onAddNew={() => openCreateDrawer(activeTab)}
+            onClearFilters={() => {
+              setSearch('');
+              setActiveChip('all');
+            }}
+            onRetry={() => void refreshAll()}
+          />
+        )}
       </div>
 
       {/* Create / Edit / Publish Version Slide-Over Drawer */}

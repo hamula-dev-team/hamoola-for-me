@@ -155,7 +155,26 @@
     "selectPlaceholder": "اختر من القائمة..."
   },
   "actions": {
-    "publishNewVersion": "إصدار جديد"
+    "publishNewVersion": "إصدار جديد",
+    "copy": "نسخ",
+    "copied": "تم النسخ"
+  },
+  "viewMode": {
+    "label": "طريقة العرض",
+    "cards": "بطاقات",
+    "table": "جدول"
+  },
+  "cards": {
+    "channels": "القنوات المدعومة",
+    "connectionMode": "طريقة الربط",
+    "fees": "الرسوم",
+    "minMax": "الحد الأدنى / الأقصى",
+    "notSpecified": "غير محدد",
+    "auditReason": "سبب التعديل",
+    "accountIdentifier": "رقم الحساب / المعرّف",
+    "holderName": "اسم صاحب الحساب",
+    "ledgerAccount": "حساب الأستاذ (1:1)",
+    "dailyLimit": "السقف اليومي"
   },
   "confirm": {
     "deactivateTitle": "تأكيد تعطيل «{{name}}»",

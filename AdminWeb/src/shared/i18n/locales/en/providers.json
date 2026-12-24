@@ -155,7 +155,26 @@
     "selectPlaceholder": "Select an option..."
   },
   "actions": {
-    "publishNewVersion": "New Version"
+    "publishNewVersion": "New Version",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "viewMode": {
+    "label": "View Mode",
+    "cards": "Cards",
+    "table": "Table"
+  },
+  "cards": {
+    "channels": "Supported Channels",
+    "connectionMode": "Connection Method",
+    "fees": "Fees",
+    "minMax": "Min / Max Amount",
+    "notSpecified": "Not specified",
+    "auditReason": "Change Reason",
+    "accountIdentifier": "Account / Identifier",
+    "holderName": "Account Holder",
+    "ledgerAccount": "Ledger Account (1:1)",
+    "dailyLimit": "Daily Limit"
   },
   "confirm": {
     "deactivateTitle": "Confirm Deactivation: \"{{name}}\"",
