@@ -1,0 +1,89 @@
+import { type ReactNode, useEffect } from 'react';
+import { useEscapeLayer, useFocusRestore } from '../../keyboard/useEscapeLayer.ts';
+import { AppIcon } from '../icons/AppIcon.tsx';
+
+export interface CenteredModalProps {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  closeAriaLabel: string;
+  size?: 'md' | 'lg';
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}
+
+const SIZE_CLASSES: Record<NonNullable<CenteredModalProps['size']>, string> = {
+  md: 'max-w-[580px]',
+  lg: 'max-w-3xl',
+};
+
+/** Clean centered modal dialog for focused financial forms and actions. */
+export function CenteredModal({
+  open,
+  title,
+  subtitle,
+  closeAriaLabel,
+  size = 'md',
+  onClose,
+  children,
+  footer,
+}: CenteredModalProps) {
+  useEscapeLayer({ active: open, onDismiss: onClose });
+  useFocusRestore(open);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-3 backdrop-blur-[2px] sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+    >
+      <div
+        className={`flex max-h-[90vh] w-full ${SIZE_CLASSES[size]} flex-col overflow-hidden rounded-[20px] border border-line-subtle bg-surface shadow-2xl`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line-subtle px-5 py-4 sm:px-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <h2 className="text-[17px] font-bold text-ink">{title}</h2>
+            {subtitle && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-secondary">
+                <span className="h-1.5 w-1.5 rounded-full bg-copper-accent" />
+                <span>{subtitle}</span>
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={closeAriaLabel}
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface text-ink-secondary transition hover:border-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <AppIcon name="close" size="sm" />
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+
+        {footer && (
+          <footer className="shrink-0 border-t border-line-subtle bg-surface-subtle px-5 py-3.5 sm:px-6">
+            {footer}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}

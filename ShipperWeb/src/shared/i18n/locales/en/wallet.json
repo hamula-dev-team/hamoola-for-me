@@ -1,19 +1,36 @@
 {
-  "title": "Wallet & Escrow Balance",
-  "subtitle": "Monitor available and escrow-held balances, submit wallet top-ups, or withdraw available surplus funds.",
+  "title": "Wallet",
+  "subtitle": "Your balances, linked accounts, and activity.",
   "actions": {
     "refresh": "Refresh",
-    "manageAccounts": "Manage Financial Accounts",
-    "newTopUp": "Top Up Wallet",
-    "requestWithdrawal": "Withdraw Available",
-    "submitTopUp": "Submit Top-Up Request",
-    "submitWithdrawal": "Submit Withdrawal Request",
+    "manageAccounts": "Manage All",
+    "addAccount": "Add Account",
+    "newTopUp": "Top Up",
+    "requestWithdrawal": "Withdraw",
+    "submitTopUp": "Submit Top-Up",
+    "submitWithdrawal": "Submit Withdrawal",
     "submitting": "Submitting...",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "closeAria": "Close modal"
   },
   "balances": {
     "available": "Available Balance",
-    "heldEscrow": "Held in Escrow"
+    "heldEscrow": "Held in Escrow",
+    "pendingReview": "Pending Review",
+    "pendingReviewSub": "Awaiting finance review",
+    "heldSub": "Reserved for escrow or payouts",
+    "walletActive": "Active",
+    "myAccounts": "My Financial Accounts",
+    "defaultBadge": "Default",
+    "verifiedBadge": "Verified",
+    "pendingBadge": "Pending",
+    "rejectedBadge": "Rejected"
+  },
+  "categories": {
+    "all": "All",
+    "Bank": "Banks",
+    "MobileEWallet": "Wallets",
+    "RemittanceNetwork": "Remittance"
   },
   "tabs": {
     "topups": "Top-Up Requests",
@@ -21,22 +38,25 @@
     "ledger": "Ledger Statement"
   },
   "topupForm": {
-    "title": "Submit Wallet Top-Up Request (Manual Transfer)",
-    "chooseAccount": "Select the official Hamoula receiving account",
-    "chooseSenderAccount": "Your saved sender account (Optional — faster matching)",
+    "title": "Top Up Wallet",
+    "manualBadge": "Manual Receipt",
+    "chooseAccount": "Hamoula Receiving Account",
+    "chooseSenderAccount": "Your Sender Account (Optional)",
     "noSenderSelected": "Do not link a saved account",
     "noReceivingAccounts": "No active platform receiving accounts are currently configured.",
     "amount": "Transferred Amount",
-    "externalRef": "Transfer / Bank Reference Number",
-    "senderHint": "Sender Name or Last 4 Digits (Optional)",
-    "notes": "Additional Notes (Optional)"
+    "externalRef": "Reference Number",
+    "senderHint": "Sender name or last 4 digits (Optional)",
+    "notes": "Notes (Optional)",
+    "copyNumber": "Copy Number",
+    "copied": "Copied"
   },
   "payoutForm": {
-    "title": "Request Available Balance Withdrawal / Refund",
-    "escrowNotice": "Only Available balance can be withdrawn; funds held in active shipment Escrow remain protected automatically.",
-    "chooseBeneficiary": "Select your verified beneficiary account",
-    "noVerifiedAccounts": "No verified payout accounts yet. Add an account in Financial Accounts and wait for Finance verification.",
-    "amount": "Withdrawal Amount"
+    "title": "Withdraw Funds",
+    "escrowNotice": "Only Available balance can be withdrawn; escrow-held funds remain protected automatically.",
+    "chooseBeneficiary": "Beneficiary Account",
+    "noVerifiedAccounts": "No verified payout accounts yet. Add an account and wait for verification.",
+    "amount": "Requested Amount"
   },
   "statuses": {
     "Active": "Active",

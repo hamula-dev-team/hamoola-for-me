@@ -1,19 +1,36 @@
 {
-  "title": "Wallet & Balances",
-  "subtitle": "Monitor available and held balances, top up your wallet for deposits or fees, and withdraw earnings to verified accounts.",
+  "title": "Wallet",
+  "subtitle": "Your balances, linked accounts, and activity.",
   "actions": {
     "refresh": "Refresh",
-    "manageAccounts": "Manage Financial Accounts",
-    "newTopUp": "Top Up Wallet",
-    "requestPayout": "Request Payout",
-    "submitTopUp": "Submit Top-Up Request",
-    "submitPayout": "Submit Payout Request",
+    "manageAccounts": "Manage All",
+    "addAccount": "Add Account",
+    "newTopUp": "Top Up",
+    "requestPayout": "Withdraw",
+    "submitTopUp": "Submit Top-Up",
+    "submitPayout": "Submit Withdrawal",
     "submitting": "Submitting...",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "closeAria": "Close modal"
   },
   "balances": {
     "available": "Available Balance",
-    "held": "Held (Payouts / Deposits)"
+    "held": "Held in Escrow",
+    "pendingReview": "Pending Review",
+    "pendingReviewSub": "Awaiting finance review",
+    "heldSub": "Reserved for escrow or payouts",
+    "walletActive": "Active",
+    "myAccounts": "My Financial Accounts",
+    "defaultBadge": "Default",
+    "verifiedBadge": "Verified",
+    "pendingBadge": "Pending",
+    "rejectedBadge": "Rejected"
+  },
+  "categories": {
+    "all": "All",
+    "Bank": "Banks",
+    "MobileEWallet": "Wallets",
+    "RemittanceNetwork": "Remittance"
   },
   "tabs": {
     "payouts": "Payout Requests",
@@ -21,21 +38,24 @@
     "ledger": "Ledger Statement"
   },
   "topupForm": {
-    "title": "Submit Wallet Top-Up Request (Manual Transfer)",
-    "chooseAccount": "Select the official Hamoula receiving account",
-    "chooseSenderAccount": "Your saved sender account (Optional — faster matching)",
+    "title": "Top Up Wallet",
+    "manualBadge": "Manual Receipt",
+    "chooseAccount": "Hamoula Receiving Account",
+    "chooseSenderAccount": "Your Sender Account (Optional)",
     "noSenderSelected": "Do not link a saved account",
     "noReceivingAccounts": "No active platform receiving accounts are currently configured.",
     "amount": "Transferred Amount",
-    "externalRef": "Transfer / Bank Reference Number",
-    "senderHint": "Sender Name or Last 4 Digits (Optional)",
-    "notes": "Additional Notes (Optional)"
+    "externalRef": "Reference Number",
+    "senderHint": "Sender name or last 4 digits (Optional)",
+    "notes": "Notes (Optional)",
+    "copyNumber": "Copy Number",
+    "copied": "Copied"
   },
   "payoutForm": {
-    "title": "Request Earnings Payout",
-    "chooseAccount": "Select your verified beneficiary account",
-    "noVerifiedAccounts": "No verified payout accounts yet. Add an account in Financial Accounts and wait for verification.",
-    "amount": "Requested Payout Amount"
+    "title": "Withdraw Funds",
+    "chooseAccount": "Beneficiary Account",
+    "noVerifiedAccounts": "No verified payout accounts yet. Add an account and wait for verification.",
+    "amount": "Requested Amount"
   },
   "statuses": {
     "Active": "Active",

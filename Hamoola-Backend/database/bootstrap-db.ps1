@@ -85,6 +85,15 @@ if ($SeedDevAccounts) {
         }
         Write-Host 'Development login accounts seeded successfully.' -ForegroundColor Green
     }
+    $devFinanceSeedPath = Join-Path $scriptDir 'dev-seed-finance-accounts.sql'
+    if (Test-Path $devFinanceSeedPath) {
+        Write-Host 'Applying local development finance accounts (dev-seed-finance-accounts.sql) ...' -ForegroundColor Yellow
+        & $psqlPath $ConnectionString -v ON_ERROR_STOP=1 -f $devFinanceSeedPath
+        if ($LASTEXITCODE -ne 0) {
+            throw "Dev finance account seeder failed with exit code $LASTEXITCODE."
+        }
+        Write-Host 'Development finance accounts seeded successfully.' -ForegroundColor Green
+    }
 }
 
 if ($ApplyEfMigrations) {

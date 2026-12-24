@@ -1,19 +1,36 @@
 {
-  "title": "المحفظة والأرصدة",
-  "subtitle": "تابع أرصدتك المتاحة والمحجوزة، اشحن محفظتك لتغطية الضمانات أو العمولات، واسحب مستحقاتك إلى حساباتك الموثّقة.",
+  "title": "المحفظة",
+  "subtitle": "أرصدتك وحساباتك المالية وسجل الحركات.",
   "actions": {
     "refresh": "تحديث",
-    "manageAccounts": "إدارة الحسابات المالية",
+    "manageAccounts": "إدارة الكل",
+    "addAccount": "إضافة حساب",
     "newTopUp": "شحن المحفظة",
-    "requestPayout": "طلب سحب رصيد",
+    "requestPayout": "طلب سحب",
     "submitTopUp": "إرسال طلب الشحن",
-    "submitPayout": "تأكيد طلب السحب",
+    "submitPayout": "إرسال طلب السحب",
     "submitting": "جارٍ الإرسال...",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "closeAria": "إغلاق النافذة"
   },
   "balances": {
     "available": "الرصيد المتاح",
-    "held": "محجوز لطلبات السحب / الضمان"
+    "held": "محجوز في الضمان",
+    "pendingReview": "طلبات قيد المراجعة",
+    "pendingReviewSub": "بانتظار مراجعة المالية",
+    "heldSub": "مبالغ محجوزة للضمان أو السحب",
+    "walletActive": "نشطة",
+    "myAccounts": "حساباتي المالية",
+    "defaultBadge": "افتراضي",
+    "verifiedBadge": "موثّق",
+    "pendingBadge": "قيد المراجعة",
+    "rejectedBadge": "مرفوض"
+  },
+  "categories": {
+    "all": "الكل",
+    "Bank": "بنوك",
+    "MobileEWallet": "محافظ",
+    "RemittanceNetwork": "حوالات"
   },
   "tabs": {
     "payouts": "طلبات السحب",
@@ -21,21 +38,24 @@
     "ledger": "سجل الحركات المالية"
   },
   "topupForm": {
-    "title": "تقديم طلب شحن محفظة (إيصال تحويل)",
-    "chooseAccount": "اختر حساب حمولة الرسمي الذي حوّلت إليه",
-    "chooseSenderAccount": "حسابك المرسل المحفوظ (اختياري — لتسريع المطابقة)",
+    "title": "شحن المحفظة",
+    "manualBadge": "إيصال يدوي",
+    "chooseAccount": "حساب حمولة المستلم",
+    "chooseSenderAccount": "حسابك المرسل (اختياري)",
     "noSenderSelected": "بدون ربط بحساب محفوظ",
     "noReceivingAccounts": "لا توجد حسابات استلام نشطة مهيأة حالياً من الإدارة المالية.",
     "amount": "المبلغ المحوّل",
-    "externalRef": "رقم الحوالة / المرجع البنكي",
+    "externalRef": "رقم الحوالة",
     "senderHint": "اسم المحوّل أو آخر 4 أرقام (اختياري)",
-    "notes": "ملاحظات إضافية (اختياري)"
+    "notes": "ملاحظات (اختياري)",
+    "copyNumber": "نسخ الرقم",
+    "copied": "تم النسخ"
   },
   "payoutForm": {
-    "title": "تقديم طلب سحب رصيد",
-    "chooseAccount": "اختر الحساب البنكي أو المحفظة الموثّقة",
-    "noVerifiedAccounts": "لا توجد حسابات موثّقة للسحب بعد. أضف حساباً من «إدارة الحسابات المالية» وانتظر توثيقه.",
-    "amount": "المبلغ المطلوب سحبه"
+    "title": "طلب سحب",
+    "chooseAccount": "الحساب المستلم",
+    "noVerifiedAccounts": "لا توجد حسابات موثّقة للسحب بعد. أضف حساباً وانتظر توثيقه.",
+    "amount": "المبلغ المطلوب"
   },
   "statuses": {
     "Active": "نشطة",
