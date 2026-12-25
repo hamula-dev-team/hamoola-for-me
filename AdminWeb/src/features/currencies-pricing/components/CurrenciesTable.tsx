@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import {
   formatCurrencyValue,
   type CurrencyDto,
@@ -42,8 +48,45 @@ export function CurrenciesTable({
   const isArabic = i18n.language === 'ar';
   const [draggingCode, setDraggingCode] = useState<string | null>(null);
   const [dragOverCode, setDragOverCode] = useState<string | null>(null);
+  const table = useTablePreferences('currencies');
 
-  const sortedRows = [...rows].sort((a, b) => a.sortOrder - b.sortOrder);
+  const columns = useMemo(
+    () => [
+      { key: 'order', label: t('currencies:columns.order') },
+      { key: 'currency', label: t('currencies:columns.currency'), locked: true },
+      { key: 'symbol', label: t('currencies:columns.symbol') },
+      { key: 'decimals', label: t('currencies:columns.decimals') },
+      { key: 'minFreight', label: t('currencies:columns.minFreight') },
+      { key: 'minTopup', label: t('currencies:columns.minTopup') },
+      { key: 'usage', label: t('currencies:columns.usage') },
+      { key: 'status', label: t('currencies:columns.status') },
+      { key: 'actions', label: t('currencies:columns.actions'), locked: true },
+    ],
+    [t],
+  );
+
+  const baseSorted = useMemo(() => [...rows].sort((a, b) => a.sortOrder - b.sortOrder), [rows]);
+  const sortedRows = useMemo(
+    () =>
+      table.sortState.direction
+        ? sortTableRows(
+            baseSorted,
+            table.sortState,
+            {
+              order: (r) => r.sortOrder,
+              currency: (r) => (isArabic ? r.nameAr : r.nameEn),
+              symbol: (r) => (isArabic ? r.symbolAr : r.symbolEn),
+              decimals: (r) => r.decimalPlaces,
+              minFreight: (r) => r.minFreightAmount,
+              minTopup: (r) => r.minTopupAmount,
+              status: (r) => Number(r.isActive),
+            },
+            isArabic ? 'ar' : 'en',
+          )
+        : baseSorted,
+    [baseSorted, isArabic, table.sortState],
+  );
+  const canDrag = !hasActiveFilters && !table.sortState.direction;
 
   if (loading) {
     return (
@@ -132,41 +175,101 @@ export function CurrenciesTable({
 
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] border-collapse text-start">
+      <TableToolbar
+        density={table.density}
+        onChangeDensity={table.setDensity}
+        columns={columns}
+        hiddenColumns={table.hiddenColumns}
+        onToggleColumn={table.toggleColumnVisibility}
+        onShowAllColumns={table.showAllColumns}
+        hasCustomWidths={table.hasCustomWidths}
+        onResetWidths={table.resetColumnWidths}
+        totalCount={sortedRows.length}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[880px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-              <th className="w-16 px-4 py-3 text-start">
-                {t('currencies:columns.order')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('currencies:columns.currency')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('currencies:columns.symbol')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('currencies:columns.decimals')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('currencies:columns.minFreight')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('currencies:columns.minTopup')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('currencies:columns.usage')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('currencies:columns.status')}
-              </th>
-              <th className="w-36 px-4 py-3 text-end">
+            <tr>
+              {table.isColumnVisible('order') && (
+                <ResizableSortableTh
+                  columnKey="order"
+                  label={t('currencies:columns.order')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.order}
+                  onResize={table.setColumnWidth}
+                  className="w-16"
+                />
+              )}
+              <ResizableSortableTh
+                columnKey="currency"
+                label={t('currencies:columns.currency')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.currency}
+                onResize={table.setColumnWidth}
+                align="start"
+              />
+              {table.isColumnVisible('symbol') && (
+                <ResizableSortableTh
+                  columnKey="symbol"
+                  label={t('currencies:columns.symbol')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.symbol}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('decimals') && (
+                <ResizableSortableTh
+                  columnKey="decimals"
+                  label={t('currencies:columns.decimals')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.decimals}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('minFreight') && (
+                <ResizableSortableTh
+                  columnKey="minFreight"
+                  label={t('currencies:columns.minFreight')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.minFreight}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('minTopup') && (
+                <ResizableSortableTh
+                  columnKey="minTopup"
+                  label={t('currencies:columns.minTopup')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.minTopup}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('usage') && (
+                <th scope="col">{t('currencies:columns.usage')}</th>
+              )}
+              {table.isColumnVisible('status') && (
+                <ResizableSortableTh
+                  columnKey="status"
+                  label={t('currencies:columns.status')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.status}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              <th scope="col" className="col-sticky-end w-36">
                 {t('currencies:columns.actions')}
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-line-subtle">
+          <tbody>
             {sortedRows.map((row) => {
               const primaryName = isArabic ? row.nameAr : row.nameEn;
               const symbol = isArabic ? row.symbolAr : row.symbolEn;
@@ -180,12 +283,12 @@ export function CurrenciesTable({
               return (
                 <tr
                   key={row.currencyCode}
-                  draggable={!hasActiveFilters}
+                  draggable={canDrag}
                   onDragStart={() => {
-                    if (!hasActiveFilters) setDraggingCode(row.currencyCode);
+                    if (canDrag) setDraggingCode(row.currencyCode);
                   }}
                   onDragOver={(e) => {
-                    if (!hasActiveFilters) {
+                    if (canDrag) {
                       e.preventDefault();
                       setDragOverCode(row.currencyCode);
                     }
@@ -195,37 +298,37 @@ export function CurrenciesTable({
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
-                    if (!hasActiveFilters) handleDropOn(row.currencyCode);
+                    if (canDrag) handleDropOn(row.currencyCode);
                   }}
                   onDragEnd={() => {
                     setDraggingCode(null);
                     setDragOverCode(null);
                   }}
-                  className={`transition-colors ${
-                    row.isActive ? 'hover:bg-surface-subtle' : 'bg-surface-subtle/60 opacity-75'
-                  } ${draggingCode === row.currencyCode ? 'opacity-50' : ''} ${
+                  className={`${row.isActive ? '' : 'opacity-75'} ${draggingCode === row.currencyCode ? 'opacity-50' : ''} ${
                     dragOverCode === row.currencyCode
                       ? 'outline-2 outline-dashed outline-primary'
                       : ''
                   }`}
                 >
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
-                      <span
-                        aria-label={t('currencies:columns.dragAria')}
-                        className={`text-ink-faint ${
-                          hasActiveFilters
-                            ? 'cursor-not-allowed opacity-40'
-                            : 'cursor-grab'
-                        }`}
-                      >
-                        <AppIcon name="gripVertical" size="xs" />
-                      </span>
-                      <span>{row.sortOrder}</span>
-                    </div>
-                  </td>
+                  {table.isColumnVisible('order') && (
+                    <td>
+                      <div className="inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
+                        <span
+                          aria-label={t('currencies:columns.dragAria')}
+                          className={`text-ink-faint ${
+                            !canDrag
+                              ? 'cursor-not-allowed opacity-40'
+                              : 'cursor-grab'
+                          }`}
+                        >
+                          <AppIcon name="gripVertical" size="xs" />
+                        </span>
+                        <span>{row.sortOrder}</span>
+                      </div>
+                    </td>
+                  )}
 
-                  <td className="px-4 py-3.5">
+                  <td className="col-start">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-[10px] border border-primary-border bg-primary-soft font-mono text-[13px] font-extrabold tracking-wide text-primary-text">
                         {row.currencyCode}
@@ -238,79 +341,91 @@ export function CurrenciesTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5 text-[13.5px] font-bold text-ink">
-                    <span>{symbol}</span>
-                  </td>
+                  {table.isColumnVisible('symbol') && (
+                    <td className="text-[13.5px] font-bold text-ink">
+                      <span>{symbol}</span>
+                    </td>
+                  )}
 
-                  <td className="px-4 py-3.5">
-                    <StatusBadge
-                      label={
-                        row.decimalPlaces === 0
-                          ? t('currencies:badges.decimalsZero')
-                          : t('currencies:badges.decimalsCount', {
-                              count: row.decimalPlaces,
-                            })
-                      }
-                      tone={row.decimalPlaces === 0 ? 'warning' : 'neutral'}
-                    />
-                  </td>
-
-                  <td className="px-4 py-3.5 font-mono text-[13.5px] font-bold text-ink tabular-nums">
-                    {formatCurrencyValue(
-                      row.minFreightAmount,
-                      row.decimalPlaces,
-                      symbol,
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3.5 font-mono text-[13.5px] font-bold text-ink tabular-nums">
-                    {formatCurrencyValue(
-                      row.minTopupAmount,
-                      row.decimalPlaces,
-                      symbol,
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {row.isAllowedForFreight && (
-                        <StatusBadge
-                          label={t('currencies:badges.freight')}
-                          tone="info"
-                        />
-                      )}
-                      {row.isAllowedForCargoValue && (
-                        <StatusBadge
-                          label={t('currencies:badges.cargoValue')}
-                          tone="success"
-                        />
-                      )}
-                    </div>
-                  </td>
-
-                  <td className="px-4 py-3.5">
-                    {isLastFreightProtected ? (
-                      <StatusBadge
-                        label={t('currencies:badges.lastFreightLocked')}
-                        tone="info"
-                        locked
-                        title={t('currencies:validation.lastFreightProtected')}
-                      />
-                    ) : (
+                  {table.isColumnVisible('decimals') && (
+                    <td>
                       <StatusBadge
                         label={
-                          row.isActive
-                            ? t('currencies:badges.active')
-                            : t('currencies:badges.inactive')
+                          row.decimalPlaces === 0
+                            ? t('currencies:badges.decimalsZero')
+                            : t('currencies:badges.decimalsCount', {
+                                count: row.decimalPlaces,
+                              })
                         }
-                        tone={row.isActive ? 'success' : 'neutral'}
-                        showDot
+                        tone={row.decimalPlaces === 0 ? 'warning' : 'neutral'}
                       />
-                    )}
-                  </td>
+                    </td>
+                  )}
 
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center justify-end gap-2">
+                  {table.isColumnVisible('minFreight') && (
+                    <td dir="ltr" className="font-mono text-[13.5px] font-bold text-ink tabular-nums whitespace-nowrap">
+                      {formatCurrencyValue(
+                        row.minFreightAmount,
+                        row.decimalPlaces,
+                        symbol,
+                      )}
+                    </td>
+                  )}
+
+                  {table.isColumnVisible('minTopup') && (
+                    <td dir="ltr" className="font-mono text-[13.5px] font-bold text-ink tabular-nums whitespace-nowrap">
+                      {formatCurrencyValue(
+                        row.minTopupAmount,
+                        row.decimalPlaces,
+                        symbol,
+                      )}
+                    </td>
+                  )}
+
+                  {table.isColumnVisible('usage') && (
+                    <td>
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
+                        {row.isAllowedForFreight && (
+                          <StatusBadge
+                            label={t('currencies:badges.freight')}
+                            tone="info"
+                          />
+                        )}
+                        {row.isAllowedForCargoValue && (
+                          <StatusBadge
+                            label={t('currencies:badges.cargoValue')}
+                            tone="success"
+                          />
+                        )}
+                      </div>
+                    </td>
+                  )}
+
+                  {table.isColumnVisible('status') && (
+                    <td>
+                      {isLastFreightProtected ? (
+                        <StatusBadge
+                          label={t('currencies:badges.lastFreightLocked')}
+                          tone="info"
+                          locked
+                          title={t('currencies:validation.lastFreightProtected')}
+                        />
+                      ) : (
+                        <StatusBadge
+                          label={
+                            row.isActive
+                              ? t('currencies:badges.active')
+                              : t('currencies:badges.inactive')
+                          }
+                          tone={row.isActive ? 'success' : 'neutral'}
+                          showDot
+                        />
+                      )}
+                    </td>
+                  )}
+
+                  <td className="col-sticky-end">
+                    <div className="flex items-center justify-center gap-2">
                       <button
                         type="button"
                         onClick={() => onEdit(row)}

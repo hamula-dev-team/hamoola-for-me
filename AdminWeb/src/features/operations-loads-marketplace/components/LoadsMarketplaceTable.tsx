@@ -1,10 +1,17 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import {
   StatusBadge,
   type StatusBadgeTone,
 } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import {
   formatMoney,
   type DisputeStatus,
@@ -96,7 +103,62 @@ export function LoadsMarketplaceTable({
   onClearFilters,
   onRetry,
 }: LoadsMarketplaceTableProps) {
-  const { t } = useTranslation(['loadsMarketplace', 'common']);
+  const { t, i18n } = useTranslation(['loadsMarketplace', 'common']);
+  const isArabic = i18n.language === 'ar';
+  const loadsTable = useTablePreferences('loads-marketplace');
+  const reversalsTable = useTablePreferences('loads-reversals');
+  const disputesTable = useTablePreferences('loads-disputes');
+
+  const sortedLoads = useMemo(
+    () =>
+      sortTableRows(
+        loads,
+        loadsTable.sortState,
+        {
+          loadNumber: (r) => r.publicLoadNumber,
+          route: (r) => `${r.originLabel} ${r.destinationLabel}`,
+          cargo: (r) => r.estimatedTotalWeightKg,
+          price: (r) => r.freightPriceAmount ?? 0,
+          status: (r) => t(`loadsMarketplace:loadStatuses.${r.loadStatus}`),
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [isArabic, loads, loadsTable.sortState, t],
+  );
+
+  const sortedReversals = useMemo(
+    () =>
+      sortTableRows(
+        reversals,
+        reversalsTable.sortState,
+        {
+          loadNumber: (r) => r.publicLoadNumber,
+          pair: (r) => r.requestedByDisplayName,
+          reason: (r) => r.reasonDetails,
+          price: (r) => r.escrowTotalAmount,
+          status: (r) => t(`loadsMarketplace:reversalStatuses.${r.requestStatus}`),
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [isArabic, reversals, reversalsTable.sortState, t],
+  );
+
+  const sortedDisputes = useMemo(
+    () =>
+      sortTableRows(
+        disputes,
+        disputesTable.sortState,
+        {
+          code: (d) => d.disputeCode,
+          category: (d) => t(`loadsMarketplace:disputeCategories.${d.disputeCategory}`),
+          claim: (d) => d.claimSummary,
+          price: (d) => d.escrowTotalAmount,
+          status: (d) => t(`loadsMarketplace:disputeStatuses.${d.disputeStatus}`),
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [disputes, disputesTable.sortState, isArabic, t],
+  );
 
   if (loading) {
     return (
@@ -172,35 +234,110 @@ export function LoadsMarketplaceTable({
     );
   }
 
+  const activeTable =
+    tab === 'loads' ? loadsTable : tab === 'reversals' ? reversalsTable : disputesTable;
+  const activeCount =
+    tab === 'loads' ? sortedLoads.length : tab === 'reversals' ? sortedReversals.length : sortedDisputes.length;
+  const activeColumns =
+    tab === 'loads'
+      ? [
+          { key: 'loadNumber', label: t('loadsMarketplace:columns.loadNumber'), locked: true },
+          { key: 'route', label: t('loadsMarketplace:columns.route'), locked: true },
+          { key: 'cargo', label: t('loadsMarketplace:columns.cargoSpec') },
+          { key: 'price', label: t('loadsMarketplace:columns.price') },
+          { key: 'status', label: t('loadsMarketplace:columns.status') },
+          { key: 'actions', label: t('loadsMarketplace:columns.actions'), locked: true },
+        ]
+      : tab === 'reversals'
+        ? [
+            { key: 'loadNumber', label: t('loadsMarketplace:columns.loadNumber'), locked: true },
+            { key: 'pair', label: t('loadsMarketplace:columns.reversalPair') },
+            { key: 'reason', label: t('loadsMarketplace:columns.reversalReason') },
+            { key: 'price', label: t('loadsMarketplace:columns.price') },
+            { key: 'status', label: t('loadsMarketplace:columns.reversalStatus') },
+            { key: 'actions', label: t('loadsMarketplace:columns.actions'), locked: true },
+          ]
+        : [
+            { key: 'code', label: t('loadsMarketplace:columns.disputeCode'), locked: true },
+            { key: 'category', label: t('loadsMarketplace:columns.disputeCategory') },
+            { key: 'claim', label: t('loadsMarketplace:columns.disputeClaim') },
+            { key: 'price', label: t('loadsMarketplace:columns.price') },
+            { key: 'status', label: t('loadsMarketplace:columns.disputeStatus') },
+            { key: 'actions', label: t('loadsMarketplace:columns.actions'), locked: true },
+          ];
+
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="overflow-x-auto">
+      <TableToolbar
+        density={activeTable.density}
+        onChangeDensity={activeTable.setDensity}
+        columns={activeColumns}
+        hiddenColumns={activeTable.hiddenColumns}
+        onToggleColumn={activeTable.toggleColumnVisibility}
+        onShowAllColumns={activeTable.showAllColumns}
+        hasCustomWidths={activeTable.hasCustomWidths}
+        onResetWidths={activeTable.resetColumnWidths}
+        totalCount={activeCount}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
         {tab === 'loads' && (
-          <table className="w-full min-w-[780px] border-collapse text-start text-[13.5px]">
+          <table className="admin-data-table min-w-[780px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-muted">
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.loadNumber')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.route')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.cargoSpec')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.price')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.status')}
-                </th>
-                <th className="px-4 py-3.5 text-end">
+              <tr>
+                <ResizableSortableTh
+                  columnKey="loadNumber"
+                  label={t('loadsMarketplace:columns.loadNumber')}
+                  sortState={loadsTable.sortState}
+                  onToggleSort={loadsTable.toggleSort}
+                  width={loadsTable.columnWidths.loadNumber}
+                  onResize={loadsTable.setColumnWidth}
+                />
+                <ResizableSortableTh
+                  columnKey="route"
+                  label={t('loadsMarketplace:columns.route')}
+                  sortState={loadsTable.sortState}
+                  onToggleSort={loadsTable.toggleSort}
+                  width={loadsTable.columnWidths.route}
+                  onResize={loadsTable.setColumnWidth}
+                  align="start"
+                />
+                {loadsTable.isColumnVisible('cargo') && (
+                  <ResizableSortableTh
+                    columnKey="cargo"
+                    label={t('loadsMarketplace:columns.cargoSpec')}
+                    sortState={loadsTable.sortState}
+                    onToggleSort={loadsTable.toggleSort}
+                    width={loadsTable.columnWidths.cargo}
+                    onResize={loadsTable.setColumnWidth}
+                  />
+                )}
+                {loadsTable.isColumnVisible('price') && (
+                  <ResizableSortableTh
+                    columnKey="price"
+                    label={t('loadsMarketplace:columns.price')}
+                    sortState={loadsTable.sortState}
+                    onToggleSort={loadsTable.toggleSort}
+                    width={loadsTable.columnWidths.price}
+                    onResize={loadsTable.setColumnWidth}
+                  />
+                )}
+                {loadsTable.isColumnVisible('status') && (
+                  <ResizableSortableTh
+                    columnKey="status"
+                    label={t('loadsMarketplace:columns.status')}
+                    sortState={loadsTable.sortState}
+                    onToggleSort={loadsTable.toggleSort}
+                    width={loadsTable.columnWidths.status}
+                    onResize={loadsTable.setColumnWidth}
+                  />
+                )}
+                <th scope="col" className="col-sticky-end">
                   {t('loadsMarketplace:columns.actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {loads.map((row) => {
+            <tbody>
+              {sortedLoads.map((row) => {
                 const currency = row.currencyCode ?? 'SAR';
                 const weightTon = Math.round(
                   (row.estimatedTotalWeightKg / 1000) * 10,
@@ -212,15 +349,12 @@ export function LoadsMarketplaceTable({
                     : t('loadsMarketplace:pricingModes.OpenBidding');
 
                 return (
-                  <tr
-                    key={row.loadId}
-                    className="transition-colors hover:bg-surface-subtle/60"
-                  >
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="flex flex-col gap-0.5">
+                  <tr key={row.loadId}>
+                    <td>
+                      <div className="flex flex-col items-center gap-0.5">
                         <span
                           dir="ltr"
-                          className="w-fit font-bold text-ink tabular-nums"
+                          className="font-mono font-bold text-ink tabular-nums"
                         >
                           {row.publicLoadNumber}
                         </span>
@@ -230,7 +364,7 @@ export function LoadsMarketplaceTable({
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 align-middle">
+                    <td className="col-start">
                       <div className="flex flex-col gap-0.5">
                         <span className="font-semibold text-ink">
                           {row.originLabel} ← {row.destinationLabel}
@@ -242,65 +376,71 @@ export function LoadsMarketplaceTable({
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 align-middle text-ink-secondary">
-                      <div>
-                        {row.cargoCategoryName} •{' '}
-                        <span className="tabular-nums">
-                          {t('loadsMarketplace:units.weightTon', {
-                            value: weightTon,
-                          })}
-                        </span>
-                      </div>
-                      {row.truckSpecificationLabel && (
-                        <div className="text-[12px] text-ink-muted">
-                          {row.truckSpecificationLabel}
+                    {loadsTable.isColumnVisible('cargo') && (
+                      <td className="text-ink-secondary">
+                        <div>
+                          {row.cargoCategoryName} •{' '}
+                          <span className="tabular-nums">
+                            {t('loadsMarketplace:units.weightTon', {
+                              value: weightTon,
+                            })}
+                          </span>
                         </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 align-middle">
-                      <div
-                        dir="ltr"
-                        className="w-fit font-bold text-ink tabular-nums"
-                      >
-                        {priceLabel}
-                      </div>
-                      <div className="text-[11.5px] text-ink-muted">
-                        {row.isNegotiable
-                          ? t('loadsMarketplace:pricingModes.OpenBidding')
-                          : t(
-                              'loadsMarketplace:pricingModes.FixedPriceInstantBook',
+                        {row.truckSpecificationLabel && (
+                          <div className="text-[12px] text-ink-muted">
+                            {row.truckSpecificationLabel}
+                          </div>
+                        )}
+                      </td>
+                    )}
+                    {loadsTable.isColumnVisible('price') && (
+                      <td>
+                        <div
+                          dir="ltr"
+                          className="font-mono font-bold text-ink tabular-nums whitespace-nowrap"
+                        >
+                          {priceLabel}
+                        </div>
+                        <div className="text-[11.5px] text-ink-muted">
+                          {row.isNegotiable
+                            ? t('loadsMarketplace:pricingModes.OpenBidding')
+                            : t(
+                                'loadsMarketplace:pricingModes.FixedPriceInstantBook',
+                              )}
+                        </div>
+                      </td>
+                    )}
+                    {loadsTable.isColumnVisible('status') && (
+                      <td>
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <StatusBadge
+                            label={t(
+                              `loadsMarketplace:loadStatuses.${row.loadStatus}`,
                             )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <StatusBadge
-                          label={t(
-                            `loadsMarketplace:loadStatuses.${row.loadStatus}`,
+                            tone={resolveLoadTone(row.loadStatus)}
+                            showDot
+                            pulseDot={row.loadStatus === 'Disputed'}
+                          />
+                          {row.hasActiveFinancialHold && (
+                            <StatusBadge
+                              label={t(
+                                'loadsMarketplace:holdCategories.Financial',
+                              )}
+                              tone="danger"
+                            />
                           )}
-                          tone={resolveLoadTone(row.loadStatus)}
-                          showDot
-                          pulseDot={row.loadStatus === 'Disputed'}
-                        />
-                        {row.hasActiveFinancialHold && (
-                          <StatusBadge
-                            label={t(
-                              'loadsMarketplace:holdCategories.Financial',
-                            )}
-                            tone="danger"
-                          />
-                        )}
-                        {row.hasActiveComplianceHold && (
-                          <StatusBadge
-                            label={t(
-                              'loadsMarketplace:holdCategories.Compliance_CR',
-                            )}
-                            tone="warning"
-                          />
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-end align-middle">
+                          {row.hasActiveComplianceHold && (
+                            <StatusBadge
+                              label={t(
+                                'loadsMarketplace:holdCategories.Compliance_CR',
+                              )}
+                              tone="warning"
+                            />
+                          )}
+                        </div>
+                      </td>
+                    )}
+                    <td className="col-sticky-end">
                       <button
                         type="button"
                         onClick={() => onInspectLoad(row)}
@@ -318,39 +458,70 @@ export function LoadsMarketplaceTable({
         )}
 
         {tab === 'reversals' && (
-          <table className="w-full min-w-[780px] border-collapse text-start text-[13.5px]">
+          <table className="admin-data-table min-w-[780px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-muted">
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.loadNumber')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.reversalPair')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.reversalReason')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.price')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.reversalStatus')}
-                </th>
-                <th className="px-4 py-3.5 text-end">
+              <tr>
+                <ResizableSortableTh
+                  columnKey="loadNumber"
+                  label={t('loadsMarketplace:columns.loadNumber')}
+                  sortState={reversalsTable.sortState}
+                  onToggleSort={reversalsTable.toggleSort}
+                  width={reversalsTable.columnWidths.loadNumber}
+                  onResize={reversalsTable.setColumnWidth}
+                />
+                {reversalsTable.isColumnVisible('pair') && (
+                  <ResizableSortableTh
+                    columnKey="pair"
+                    label={t('loadsMarketplace:columns.reversalPair')}
+                    sortState={reversalsTable.sortState}
+                    onToggleSort={reversalsTable.toggleSort}
+                    width={reversalsTable.columnWidths.pair}
+                    onResize={reversalsTable.setColumnWidth}
+                  />
+                )}
+                {reversalsTable.isColumnVisible('reason') && (
+                  <ResizableSortableTh
+                    columnKey="reason"
+                    label={t('loadsMarketplace:columns.reversalReason')}
+                    sortState={reversalsTable.sortState}
+                    onToggleSort={reversalsTable.toggleSort}
+                    width={reversalsTable.columnWidths.reason}
+                    onResize={reversalsTable.setColumnWidth}
+                    align="start"
+                  />
+                )}
+                {reversalsTable.isColumnVisible('price') && (
+                  <ResizableSortableTh
+                    columnKey="price"
+                    label={t('loadsMarketplace:columns.price')}
+                    sortState={reversalsTable.sortState}
+                    onToggleSort={reversalsTable.toggleSort}
+                    width={reversalsTable.columnWidths.price}
+                    onResize={reversalsTable.setColumnWidth}
+                  />
+                )}
+                {reversalsTable.isColumnVisible('status') && (
+                  <ResizableSortableTh
+                    columnKey="status"
+                    label={t('loadsMarketplace:columns.reversalStatus')}
+                    sortState={reversalsTable.sortState}
+                    onToggleSort={reversalsTable.toggleSort}
+                    width={reversalsTable.columnWidths.status}
+                    onResize={reversalsTable.setColumnWidth}
+                  />
+                )}
+                <th scope="col" className="col-sticky-end">
                   {t('loadsMarketplace:columns.actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {reversals.map((req) => (
-                <tr
-                  key={req.reversalRequestId}
-                  className="transition-colors hover:bg-surface-subtle/60"
-                >
-                  <td className="px-4 py-3.5 align-middle">
+            <tbody>
+              {sortedReversals.map((req) => (
+                <tr key={req.reversalRequestId}>
+                  <td>
                     <span
                       dir="ltr"
-                      className="font-bold text-ink tabular-nums"
+                      className="font-mono font-bold text-ink tabular-nums"
                     >
                       {req.publicLoadNumber}
                     </span>
@@ -358,54 +529,62 @@ export function LoadsMarketplaceTable({
                       {req.routeLabel}
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 align-middle text-ink-secondary">
-                    <div className="font-semibold text-ink">
-                      {req.requestedByDisplayName}
-                    </div>
-                    <div className="text-[12px] text-ink-muted">
-                      ← {req.counterpartyDisplayName}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <div className="line-clamp-1 max-w-[240px] font-medium text-ink">
-                      {req.reasonDetails}
-                    </div>
-                    <div className="text-[11.5px] text-ink-muted">
-                      {req.isWithinFreeReversalWindow
-                        ? t('loadsMarketplace:badges.withinFreeWindow')
-                        : t('loadsMarketplace:badges.afterFreeWindow', {
-                            rate: Math.round(
-                              req.suggestedCompensationRateSnapshot * 100,
-                            ),
-                          })}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <span
-                      dir="ltr"
-                      className="font-bold text-ink tabular-nums"
-                    >
-                      {formatMoney(
-                        req.escrowTotalAmount,
-                        decimalsMap,
-                        req.currencyCode,
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <StatusBadge
-                      label={t(
-                        `loadsMarketplace:reversalStatuses.${req.requestStatus}`,
-                      )}
-                      tone={resolveReversalTone(req.requestStatus)}
-                      showDot
-                      pulseDot={
-                        req.requestStatus === 'EscalatedToAdminOnTimeout' ||
-                        req.requestStatus === 'DisputedToAdmin'
-                      }
-                    />
-                  </td>
-                  <td className="px-4 py-3.5 text-end align-middle">
+                  {reversalsTable.isColumnVisible('pair') && (
+                    <td className="text-ink-secondary">
+                      <div className="font-semibold text-ink">
+                        {req.requestedByDisplayName}
+                      </div>
+                      <div className="text-[12px] text-ink-muted">
+                        ← {req.counterpartyDisplayName}
+                      </div>
+                    </td>
+                  )}
+                  {reversalsTable.isColumnVisible('reason') && (
+                    <td className="col-start">
+                      <div className="line-clamp-1 max-w-[240px] font-medium text-ink">
+                        {req.reasonDetails}
+                      </div>
+                      <div className="text-[11.5px] text-ink-muted">
+                        {req.isWithinFreeReversalWindow
+                          ? t('loadsMarketplace:badges.withinFreeWindow')
+                          : t('loadsMarketplace:badges.afterFreeWindow', {
+                              rate: Math.round(
+                                req.suggestedCompensationRateSnapshot * 100,
+                              ),
+                            })}
+                      </div>
+                    </td>
+                  )}
+                  {reversalsTable.isColumnVisible('price') && (
+                    <td>
+                      <span
+                        dir="ltr"
+                        className="font-mono font-bold text-ink tabular-nums whitespace-nowrap"
+                      >
+                        {formatMoney(
+                          req.escrowTotalAmount,
+                          decimalsMap,
+                          req.currencyCode,
+                        )}
+                      </span>
+                    </td>
+                  )}
+                  {reversalsTable.isColumnVisible('status') && (
+                    <td>
+                      <StatusBadge
+                        label={t(
+                          `loadsMarketplace:reversalStatuses.${req.requestStatus}`,
+                        )}
+                        tone={resolveReversalTone(req.requestStatus)}
+                        showDot
+                        pulseDot={
+                          req.requestStatus === 'EscalatedToAdminOnTimeout' ||
+                          req.requestStatus === 'DisputedToAdmin'
+                        }
+                      />
+                    </td>
+                  )}
+                  <td className="col-sticky-end">
                     <button
                       type="button"
                       onClick={() => onInspectReversal(req)}
@@ -422,39 +601,70 @@ export function LoadsMarketplaceTable({
         )}
 
         {tab === 'disputes' && (
-          <table className="w-full min-w-[780px] border-collapse text-start text-[13.5px]">
+          <table className="admin-data-table min-w-[780px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-muted">
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.disputeCode')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.disputeCategory')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.disputeClaim')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.price')}
-                </th>
-                <th className="px-4 py-3.5 text-start">
-                  {t('loadsMarketplace:columns.disputeStatus')}
-                </th>
-                <th className="px-4 py-3.5 text-end">
+              <tr>
+                <ResizableSortableTh
+                  columnKey="code"
+                  label={t('loadsMarketplace:columns.disputeCode')}
+                  sortState={disputesTable.sortState}
+                  onToggleSort={disputesTable.toggleSort}
+                  width={disputesTable.columnWidths.code}
+                  onResize={disputesTable.setColumnWidth}
+                />
+                {disputesTable.isColumnVisible('category') && (
+                  <ResizableSortableTh
+                    columnKey="category"
+                    label={t('loadsMarketplace:columns.disputeCategory')}
+                    sortState={disputesTable.sortState}
+                    onToggleSort={disputesTable.toggleSort}
+                    width={disputesTable.columnWidths.category}
+                    onResize={disputesTable.setColumnWidth}
+                  />
+                )}
+                {disputesTable.isColumnVisible('claim') && (
+                  <ResizableSortableTh
+                    columnKey="claim"
+                    label={t('loadsMarketplace:columns.disputeClaim')}
+                    sortState={disputesTable.sortState}
+                    onToggleSort={disputesTable.toggleSort}
+                    width={disputesTable.columnWidths.claim}
+                    onResize={disputesTable.setColumnWidth}
+                    align="start"
+                  />
+                )}
+                {disputesTable.isColumnVisible('price') && (
+                  <ResizableSortableTh
+                    columnKey="price"
+                    label={t('loadsMarketplace:columns.price')}
+                    sortState={disputesTable.sortState}
+                    onToggleSort={disputesTable.toggleSort}
+                    width={disputesTable.columnWidths.price}
+                    onResize={disputesTable.setColumnWidth}
+                  />
+                )}
+                {disputesTable.isColumnVisible('status') && (
+                  <ResizableSortableTh
+                    columnKey="status"
+                    label={t('loadsMarketplace:columns.disputeStatus')}
+                    sortState={disputesTable.sortState}
+                    onToggleSort={disputesTable.toggleSort}
+                    width={disputesTable.columnWidths.status}
+                    onResize={disputesTable.setColumnWidth}
+                  />
+                )}
+                <th scope="col" className="col-sticky-end">
                   {t('loadsMarketplace:columns.actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {disputes.map((d) => (
-                <tr
-                  key={d.disputeId}
-                  className="transition-colors hover:bg-surface-subtle/60"
-                >
-                  <td className="px-4 py-3.5 align-middle">
+            <tbody>
+              {sortedDisputes.map((d) => (
+                <tr key={d.disputeId}>
+                  <td>
                     <span
                       dir="ltr"
-                      className="font-bold text-ink tabular-nums"
+                      className="font-mono font-bold text-ink tabular-nums"
                     >
                       {d.disputeCode}
                     </span>
@@ -463,49 +673,57 @@ export function LoadsMarketplaceTable({
                       {d.routeLabel}
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <StatusBadge
-                      label={t(
-                        `loadsMarketplace:disputeCategories.${d.disputeCategory}`,
-                      )}
-                      tone={
-                        d.disputeCategory === 'AwardValidity'
-                          ? 'warning'
-                          : 'neutral'
-                      }
-                    />
-                  </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <div className="line-clamp-1 max-w-[260px] font-medium text-ink">
-                      {d.claimSummary}
-                    </div>
-                    <div className="text-[12px] text-ink-muted">
-                      {d.raisedByDisplayName}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <span
-                      dir="ltr"
-                      className="font-bold text-ink tabular-nums"
-                    >
-                      {formatMoney(
-                        d.escrowTotalAmount,
-                        decimalsMap,
-                        d.currencyCode,
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <StatusBadge
-                      label={t(
-                        `loadsMarketplace:disputeStatuses.${d.disputeStatus}`,
-                      )}
-                      tone={resolveDisputeTone(d.disputeStatus)}
-                      showDot
-                      pulseDot={d.disputeStatus === 'OpenPendingAdminReview'}
-                    />
-                  </td>
-                  <td className="px-4 py-3.5 text-end align-middle">
+                  {disputesTable.isColumnVisible('category') && (
+                    <td>
+                      <StatusBadge
+                        label={t(
+                          `loadsMarketplace:disputeCategories.${d.disputeCategory}`,
+                        )}
+                        tone={
+                          d.disputeCategory === 'AwardValidity'
+                            ? 'warning'
+                            : 'neutral'
+                        }
+                      />
+                    </td>
+                  )}
+                  {disputesTable.isColumnVisible('claim') && (
+                    <td className="col-start">
+                      <div className="line-clamp-1 max-w-[260px] font-medium text-ink">
+                        {d.claimSummary}
+                      </div>
+                      <div className="text-[12px] text-ink-muted">
+                        {d.raisedByDisplayName}
+                      </div>
+                    </td>
+                  )}
+                  {disputesTable.isColumnVisible('price') && (
+                    <td>
+                      <span
+                        dir="ltr"
+                        className="font-mono font-bold text-ink tabular-nums whitespace-nowrap"
+                      >
+                        {formatMoney(
+                          d.escrowTotalAmount,
+                          decimalsMap,
+                          d.currencyCode,
+                        )}
+                      </span>
+                    </td>
+                  )}
+                  {disputesTable.isColumnVisible('status') && (
+                    <td>
+                      <StatusBadge
+                        label={t(
+                          `loadsMarketplace:disputeStatuses.${d.disputeStatus}`,
+                        )}
+                        tone={resolveDisputeTone(d.disputeStatus)}
+                        showDot
+                        pulseDot={d.disputeStatus === 'OpenPendingAdminReview'}
+                      />
+                    </td>
+                  )}
+                  <td className="col-sticky-end">
                     <button
                       type="button"
                       onClick={() => onInspectDispute(d)}

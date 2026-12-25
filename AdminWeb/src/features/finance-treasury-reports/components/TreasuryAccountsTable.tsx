@@ -1,7 +1,14 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import { ProviderBrandBadge } from '../../finance-providers/index.ts';
 import {
   formatTreasuryMoney,
@@ -30,6 +37,38 @@ export function TreasuryAccountsTable({
 }: TreasuryAccountsTableProps) {
   const { t, i18n } = useTranslation(['treasuryReports', 'common']);
   const isArabic = i18n.language === 'ar';
+  const table = useTablePreferences('treasury-accounts');
+
+  const columns = useMemo(
+    () => [
+      { key: 'account', label: t('treasuryReports:table.account'), locked: true },
+      { key: 'identifier', label: t('treasuryReports:table.identifier') },
+      { key: 'balance', label: t('treasuryReports:table.currentBalance') },
+      { key: 'inflow', label: t('treasuryReports:table.inflow') },
+      { key: 'outflow', label: t('treasuryReports:table.outflow') },
+      { key: 'audit', label: t('treasuryReports:table.lastAudit') },
+      { key: 'actions', label: t('treasuryReports:table.actions'), locked: true },
+    ],
+    [t],
+  );
+
+  const sortedAccounts = useMemo(
+    () =>
+      sortTableRows(
+        accounts,
+        table.sortState,
+        {
+          account: (a) => (isArabic ? a.accountDisplayNameAr : a.accountDisplayNameEn),
+          identifier: (a) => a.accountNumberOrIdentifier,
+          balance: (a) => a.currentLedgerBalance,
+          inflow: (a) => a.totalInflowAmount,
+          outflow: (a) => a.totalOutflowAmount,
+          audit: (a) => a.lastReconciliationStatus ?? '',
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [accounts, isArabic, table.sortState],
+  );
 
   if (loading) {
     return (
@@ -61,29 +100,95 @@ export function TreasuryAccountsTable({
 
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] border-collapse text-start">
+      <TableToolbar
+        density={table.density}
+        onChangeDensity={table.setDensity}
+        columns={columns}
+        hiddenColumns={table.hiddenColumns}
+        onToggleColumn={table.toggleColumnVisibility}
+        onShowAllColumns={table.showAllColumns}
+        hasCustomWidths={table.hasCustomWidths}
+        onResetWidths={table.resetColumnWidths}
+        totalCount={sortedAccounts.length}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[920px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-              <th className="px-4 py-3 text-start">{t('treasuryReports:table.account')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:table.identifier')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:table.currentBalance')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:table.inflow')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:table.outflow')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:table.lastAudit')}</th>
-              <th className="w-56 px-4 py-3 text-end">{t('treasuryReports:table.actions')}</th>
+            <tr>
+              <ResizableSortableTh
+                columnKey="account"
+                label={t('treasuryReports:table.account')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.account}
+                onResize={table.setColumnWidth}
+                align="start"
+              />
+              {table.isColumnVisible('identifier') && (
+                <ResizableSortableTh
+                  columnKey="identifier"
+                  label={t('treasuryReports:table.identifier')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.identifier}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('balance') && (
+                <ResizableSortableTh
+                  columnKey="balance"
+                  label={t('treasuryReports:table.currentBalance')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.balance}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('inflow') && (
+                <ResizableSortableTh
+                  columnKey="inflow"
+                  label={t('treasuryReports:table.inflow')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.inflow}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('outflow') && (
+                <ResizableSortableTh
+                  columnKey="outflow"
+                  label={t('treasuryReports:table.outflow')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.outflow}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('audit') && (
+                <ResizableSortableTh
+                  columnKey="audit"
+                  label={t('treasuryReports:table.lastAudit')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.audit}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              <th scope="col" className="col-sticky-end w-56">
+                {t('treasuryReports:table.actions')}
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line-subtle">
-            {accounts.map((acc) => {
+          <tbody>
+            {sortedAccounts.map((acc) => {
               const displayName = isArabic
                 ? acc.accountDisplayNameAr
                 : acc.accountDisplayNameEn;
               const isNegative = acc.currentLedgerBalance < 0;
 
               return (
-                <tr key={acc.platformAccountId} className="hover:bg-surface-subtle">
-                  <td className="px-4 py-3.5">
+                <tr key={acc.platformAccountId}>
+                  <td className="col-start">
                     <div className="flex items-center gap-2.5">
                       <ProviderBrandBadge
                         providerCode={acc.providerCode}
@@ -101,64 +206,74 @@ export function TreasuryAccountsTable({
                     </div>
                   </td>
 
-                  <td
-                    dir="ltr"
-                    className="px-4 py-3.5 font-mono text-[12.5px] font-semibold text-ink-secondary tabular-nums"
-                  >
-                    {acc.accountNumberOrIdentifier}
-                  </td>
-
-                  <td className="px-4 py-3.5">
-                    <span
+                  {table.isColumnVisible('identifier') && (
+                    <td
                       dir="ltr"
-                      className={`font-mono text-[13.5px] font-bold tabular-nums ${
-                        isNegative ? 'text-danger-strong' : 'text-ink'
-                      }`}
+                      className="font-mono text-[12.5px] font-semibold text-ink-secondary tabular-nums"
                     >
-                      {formatTreasuryMoney(
-                        acc.currentLedgerBalance,
-                        decimalsMap,
-                        acc.currencyCode,
+                      {acc.accountNumberOrIdentifier}
+                    </td>
+                  )}
+
+                  {table.isColumnVisible('balance') && (
+                    <td>
+                      <span
+                        dir="ltr"
+                        className={`font-mono text-[13.5px] font-bold tabular-nums ${
+                          isNegative ? 'text-danger-strong' : 'text-ink'
+                        }`}
+                      >
+                        {formatTreasuryMoney(
+                          acc.currentLedgerBalance,
+                          decimalsMap,
+                          acc.currencyCode,
+                        )}
+                      </span>
+                    </td>
+                  )}
+
+                  {table.isColumnVisible('inflow') && (
+                    <td
+                      dir="ltr"
+                      className="font-mono text-[12.5px] font-semibold text-success-strong tabular-nums"
+                    >
+                      +{acc.totalInflowAmount.toLocaleString('en-US')}
+                    </td>
+                  )}
+
+                  {table.isColumnVisible('outflow') && (
+                    <td
+                      dir="ltr"
+                      className="font-mono text-[12.5px] font-semibold text-danger-strong tabular-nums"
+                    >
+                      -{acc.totalOutflowAmount.toLocaleString('en-US')}
+                    </td>
+                  )}
+
+                  {table.isColumnVisible('audit') && (
+                    <td>
+                      {acc.lastReconciliationStatus === 'Matched' ? (
+                        <StatusBadge
+                          label={t('treasuryReports:reconciliations.matched')}
+                          tone="success"
+                        />
+                      ) : acc.lastReconciliationStatus === 'Discrepancy' ? (
+                        <StatusBadge
+                          label={t('treasuryReports:reconciliations.discrepancy')}
+                          tone="warning"
+                          showDot
+                        />
+                      ) : (
+                        <StatusBadge
+                          label={t('treasuryReports:cards.notReconciled')}
+                          tone="neutral"
+                        />
                       )}
-                    </span>
-                  </td>
+                    </td>
+                  )}
 
-                  <td
-                    dir="ltr"
-                    className="px-4 py-3.5 font-mono text-[12.5px] font-semibold text-success-strong tabular-nums"
-                  >
-                    +{acc.totalInflowAmount.toLocaleString('en-US')}
-                  </td>
-
-                  <td
-                    dir="ltr"
-                    className="px-4 py-3.5 font-mono text-[12.5px] font-semibold text-danger-strong tabular-nums"
-                  >
-                    -{acc.totalOutflowAmount.toLocaleString('en-US')}
-                  </td>
-
-                  <td className="px-4 py-3.5">
-                    {acc.lastReconciliationStatus === 'Matched' ? (
-                      <StatusBadge
-                        label={t('treasuryReports:reconciliations.matched')}
-                        tone="success"
-                      />
-                    ) : acc.lastReconciliationStatus === 'Discrepancy' ? (
-                      <StatusBadge
-                        label={t('treasuryReports:reconciliations.discrepancy')}
-                        tone="warning"
-                        showDot
-                      />
-                    ) : (
-                      <StatusBadge
-                        label={t('treasuryReports:cards.notReconciled')}
-                        tone="neutral"
-                      />
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3.5 text-end">
-                    <div className="inline-flex items-center gap-1.5">
+                  <td className="col-sticky-end">
+                    <div className="inline-flex items-center justify-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => onOpenStatement(acc)}

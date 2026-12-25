@@ -83,3 +83,16 @@ This guide is a **project-wide engineering standard shared identically across Ha
 - Never render plain text-only `<option>` elements inside `SearchableSelect` for banks, e-wallets, remittance networks, or saved user/platform financial accounts.
 - Pass structured `items: SearchableSelectItem[]` with `leading: <PaymentBrandIcon ... />` (inside a `bg-logo-plate` rounded frame) so the icon renders consistently in **both** the closed selected control and every row of the open dropdown menu across `AdminWeb`, `ShipperWeb`, and `PartnerWeb`.
 - Keep each portal's `SearchableSelect.tsx` strictly local and backward-compatible with existing `<option>` callers (`00-workspace-boundaries.md`).
+
+---
+
+## 9. Unified Enterprise Data Tables Standard (`AdminWeb`)
+
+- **Never build ad-hoc raw `<table>` styling** (`divide-y`, manual cell padding, or unbordered `text-start` cells): every table in `AdminWeb` MUST sit inside `<div className="admin-table-shell">` with `<table className="admin-data-table">`.
+- **Logical Hairline Dividers & Smart Centering:** Columns separate cleanly with `border-inline-end: 1px solid var(--admin-border-subtle)` (auto-mirrored in `RTL`/`LTR`, omitted on `:last-child`). Headers, codes, dates, amounts (`dir="ltr"` + `tabular-nums`), status badges, counters, and actions center automatically (`text-center align-middle`); wide descriptive or name+brand columns opt into `.col-start`.
+- **Sticky Header, Sticky End Actions & Zebra/Hover:** Keep `thead th` sticky at the top and apply `.col-sticky-end` to action columns so controls stay visible during horizontal scroll.
+- **Interactive Primary Tables:** Primary operational, financial, and catalog tables MUST wire `useTablePreferences(tableId)` + `<TableToolbar />` + `<ResizableSortableTh />` for:
+  - Global density switching (`compact` / `normal` default / `spacious` via `html[data-table-density]`),
+  - Deterministic client sorting (`sortTableRows` supporting numbers, dates, booleans, and Arabic/Latin strings),
+  - Column visibility toggling (`الأعمدة`),
+  - RTL-safe drag-to-resize column widths (`localStorage` persisted per `tableId`).

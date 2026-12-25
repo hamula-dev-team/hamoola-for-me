@@ -25,13 +25,6 @@ const amountFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
-function railColor(provider: FinancialProviderDto): string {
-  if (!provider.isActive) return 'bg-ink-faint';
-  if (provider.providerCategory === 'Bank') return 'bg-primary';
-  if (provider.providerCategory === 'MobileEWallet') return 'bg-success';
-  return 'bg-copper-accent';
-}
-
 /** Grouped treasury card showing one bank/wallet with separate YER / SAR / USD single-currency slots. */
 export function ProviderTreasuryCard({
   provider,
@@ -68,8 +61,6 @@ export function ProviderTreasuryCard({
         provider.isActive ? '' : 'opacity-80'
       }`}
     >
-      <div className={`h-1.5 w-full ${railColor(provider)}`} aria-hidden="true" />
-
       <div className="flex flex-1 flex-col gap-4 p-5">
         {/* Provider Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -82,12 +73,11 @@ export function ProviderTreasuryCard({
               size="lg"
             />
             <div className="min-w-0">
-              <h3 className="text-[15.5px] font-bold leading-snug text-ink">
+              <h3 className="text-[15.5px] font-bold leading-snug text-ink" title={provider.providerCode}>
                 {providerName}
               </h3>
               <p className="mt-0.5 text-[12px] font-medium text-ink-muted">
-                {t(`providers:categories.${provider.providerCategory}`)} •{' '}
-                <span className="font-mono">{provider.providerCode}</span>
+                {t(`providers:categories.${provider.providerCategory}`)}
               </p>
             </div>
           </div>

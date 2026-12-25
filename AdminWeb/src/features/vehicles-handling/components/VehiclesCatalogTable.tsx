@@ -1,8 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import {
   getVehicleRowId,
   isVehicleRowProtected,
@@ -88,6 +94,7 @@ export function VehiclesCatalogTable({
   const isArabic = i18n.language === 'ar';
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const table = useTablePreferences(`vehicles-catalog-${tab}`);
 
   const truckMap = new Map(trucks.map((item) => [item.truckTypeId, item]));
   const bodyMap = new Map(bodies.map((item) => [item.bodyTypeId, item]));
@@ -118,12 +125,30 @@ export function VehiclesCatalogTable({
     presets.filter((p) => p.trailerTypeId === trailerTypeId && p.isActive)
       .length;
 
-  const sortedRows = [...rows].sort((a, b) => {
+  const baseSortedRows = [...rows].sort((a, b) => {
     const aProt = isVehicleRowProtected(tab, a);
     const bProt = isVehicleRowProtected(tab, b);
     if (aProt !== bProt) return aProt ? 1 : -1;
     return a.sortOrder - b.sortOrder;
   });
+
+  const sortedRows = useMemo(
+    () =>
+      table.sortState.direction
+        ? sortTableRows(
+            baseSortedRows,
+            table.sortState,
+            {
+              order: (r) => r.sortOrder,
+              name: (r) => getRowDisplayNames(tab, r, isArabic).primary,
+              status: (r) => Number(r.isActive),
+            },
+            isArabic ? 'ar' : 'en',
+          )
+        : baseSortedRows,
+    [baseSortedRows, isArabic, tab, table.sortState],
+  );
+  const canDrag = !hasActiveFilters && !table.sortState.direction;
 
   if (loading) {
     return (
@@ -450,88 +475,84 @@ export function VehiclesCatalogTable({
 
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[780px] border-collapse text-start">
+      <TableToolbar
+        density={table.density}
+        onChangeDensity={table.setDensity}
+        hasCustomWidths={table.hasCustomWidths}
+        onResetWidths={table.resetColumnWidths}
+        totalCount={sortedRows.length}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[780px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-              <th className="w-16 px-4 py-3 text-start">
-                {t('vehicles:columns.order')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('vehicles:columns.name')}
-              </th>
+            <tr>
+              <ResizableSortableTh
+                columnKey="order"
+                label={t('vehicles:columns.order')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.order}
+                onResize={table.setColumnWidth}
+                className="w-16"
+              />
+              <ResizableSortableTh
+                columnKey="name"
+                label={t('vehicles:columns.name')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.name}
+                onResize={table.setColumnWidth}
+                align="start"
+              />
               {tab === 'presets' && (
                 <>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.composition')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.visibility')}
-                  </th>
+                  <th scope="col">{t('vehicles:columns.composition')}</th>
+                  <th scope="col">{t('vehicles:columns.visibility')}</th>
                 </>
               )}
               {tab === 'trucks' && (
                 <>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.structuralCategory')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.payloadRange')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.axles')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.linkedItems')}
-                  </th>
+                  <th scope="col">{t('vehicles:columns.structuralCategory')}</th>
+                  <th scope="col">{t('vehicles:columns.payloadRange')}</th>
+                  <th scope="col">{t('vehicles:columns.axles')}</th>
+                  <th scope="col">{t('vehicles:columns.linkedItems')}</th>
                 </>
               )}
               {tab === 'bodies' && (
                 <>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.cooling')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.linkedItems')}
-                  </th>
+                  <th scope="col">{t('vehicles:columns.cooling')}</th>
+                  <th scope="col">{t('vehicles:columns.linkedItems')}</th>
                 </>
               )}
               {tab === 'trailers' && (
                 <>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.equivalentBody')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.lengthFeet')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.maxPayload')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.linkedItems')}
-                  </th>
+                  <th scope="col">{t('vehicles:columns.equivalentBody')}</th>
+                  <th scope="col">{t('vehicles:columns.lengthFeet')}</th>
+                  <th scope="col">{t('vehicles:columns.maxPayload')}</th>
+                  <th scope="col">{t('vehicles:columns.linkedItems')}</th>
                 </>
               )}
               {tab === 'handling' && (
                 <>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.bodyCompatibility')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('vehicles:columns.visibility')}
-                  </th>
+                  <th scope="col">{t('vehicles:columns.bodyCompatibility')}</th>
+                  <th scope="col">{t('vehicles:columns.visibility')}</th>
                 </>
               )}
-              <th className="px-4 py-3 text-start">
-                {t('vehicles:columns.status')}
-              </th>
-              <th className="w-36 px-4 py-3 text-end">
+              <ResizableSortableTh
+                columnKey="status"
+                label={t('vehicles:columns.status')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.status}
+                onResize={table.setColumnWidth}
+              />
+              <th scope="col" className="col-sticky-end w-36">
                 {t('vehicles:columns.actions')}
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-line-subtle">
+          <tbody>
             {sortedRows.map((row) => {
               const id = getVehicleRowId(tab, row);
               const isProtected = isVehicleRowProtected(tab, row);
@@ -551,16 +572,17 @@ export function VehiclesCatalogTable({
                 isLastProtectedTruck ||
                 isLastProtectedBody;
               const rowImageUrl = 'imageUrl' in row ? row.imageUrl : null;
+              const canRowDrag = !isProtected && canDrag;
 
               return (
                 <tr
                   key={id}
-                  draggable={!isProtected && !hasActiveFilters}
+                  draggable={canRowDrag}
                   onDragStart={() => {
-                    if (!isProtected && !hasActiveFilters) setDraggingId(id);
+                    if (canRowDrag) setDraggingId(id);
                   }}
                   onDragOver={(e) => {
-                    if (!isProtected && !hasActiveFilters) {
+                    if (canRowDrag) {
                       e.preventDefault();
                       setDragOverId(id);
                     }
@@ -570,24 +592,18 @@ export function VehiclesCatalogTable({
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
-                    if (!hasActiveFilters) handleDropOn(id);
+                    if (canDrag) handleDropOn(id);
                   }}
                   onDragEnd={() => {
                     setDraggingId(null);
                     setDragOverId(null);
                   }}
-                  className={`transition-colors ${
-                    isProtected
-                      ? 'bg-surface-subtle/90'
-                      : row.isActive
-                        ? 'hover:bg-surface-subtle'
-                        : 'bg-surface-subtle/60 opacity-75'
-                  } ${isDragging ? 'opacity-50' : ''} ${
+                  className={`${isProtected ? '' : row.isActive ? '' : 'opacity-75'} ${isDragging ? 'opacity-50' : ''} ${
                     isDragOver ? 'outline-2 outline-dashed outline-primary' : ''
                   }`}
                 >
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
+                  <td>
+                    <div className="inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
                       {isProtected ? (
                         <span
                           title={t('vehicles:drawer.protectedOtherNote')}
@@ -599,7 +615,7 @@ export function VehiclesCatalogTable({
                         <span
                           aria-label={t('vehicles:columns.dragAria')}
                           className={`text-ink-faint ${
-                            hasActiveFilters
+                            !canDrag
                               ? 'cursor-not-allowed opacity-40'
                               : 'cursor-grab'
                           }`}
@@ -611,7 +627,7 @@ export function VehiclesCatalogTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5">
+                  <td className="col-start">
                     <div className="flex items-center gap-3">
                       <VehicleAssetThumbnail
                         imageUrl={rowImageUrl}
@@ -626,7 +642,7 @@ export function VehiclesCatalogTable({
 
                   {renderCells(row)}
 
-                  <td className="px-4 py-3.5">
+                  <td>
                     {isProtected ? (
                       <StatusBadge
                         label={t('vehicles:badges.protected')}
@@ -647,8 +663,8 @@ export function VehiclesCatalogTable({
                     )}
                   </td>
 
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="col-sticky-end">
+                    <div className="flex items-center justify-center gap-2">
                       <button
                         type="button"
                         onClick={() => onEdit(row)}

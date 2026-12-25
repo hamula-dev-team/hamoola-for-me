@@ -9,6 +9,10 @@ import {
   type ProviderCategory,
 } from '../../finance-providers/index.ts';
 import {
+  formatCleanDateTime,
+  formatShortTreasuryName,
+} from '../../finance-treasury-reports/types/treasuryReports.types.ts';
+import {
   extractNameInitials,
   formatOwnerRoleLabel,
 } from '../../finance-user-accounts/utils/formatOwnerRole.ts';
@@ -105,9 +109,12 @@ export function LedgerCommitDetailModal({
     ? formatOwnerRoleLabel(commit.affectedOwnerRoleLabel, t)
     : null;
   const providerTitle = commit
-    ? (isArabic
-        ? commit.treasuryAccountDisplayAr || commit.providerNameAr
-        : commit.treasuryAccountDisplayEn || commit.providerNameEn) ?? null
+    ? formatShortTreasuryName(
+        isArabic
+          ? commit.treasuryAccountDisplayAr || commit.providerNameAr
+          : commit.treasuryAccountDisplayEn || commit.providerNameEn,
+        isArabic ? commit.providerNameAr : commit.providerNameEn,
+      )
     : null;
 
   return (
@@ -116,11 +123,7 @@ export function LedgerCommitDetailModal({
         open={Boolean(commit)}
         size="2xl"
         title={t('ledgerSagas:drawer.ledgerTitle')}
-        subtitle={
-          commit
-            ? `${commit.commitReference} • ${t('ledgerSagas:badges.appendOnly')}`
-            : undefined
-        }
+        subtitle={commit ? commit.commitReference : undefined}
         closeAriaLabel={t('ledgerSagas:drawer.closeAria')}
         onClose={onClose}
         footer={
@@ -310,9 +313,9 @@ export function LedgerCommitDetailModal({
                       </dt>
                       <dd
                         dir="ltr"
-                        className="text-[12px] font-semibold text-ink tabular-nums"
+                        className="font-mono text-[12px] font-semibold text-ink tabular-nums"
                       >
-                        {new Date(commit.postedAtUtc).toLocaleString()}
+                        {formatCleanDateTime(commit.postedAtUtc)}
                       </dd>
                     </div>
 
@@ -455,7 +458,6 @@ export function LedgerCommitDetailModal({
                                   isCredit ? 'text-success-strong' : 'text-ink'
                                 }`}
                               >
-                                {isCredit ? '+ ' : ''}
                                 {formatMoney(
                                   entry.amount,
                                   decimalsMap,
@@ -506,10 +508,9 @@ export function LedgerCommitDetailModal({
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 rounded-[11px] border border-primary-border bg-primary-soft px-3 py-2 text-[12px] font-medium text-primary-text">
-                    <AppIcon name="info" size="xs" />
-                    <span>{t('ledgerSagas:drawer.appendOnlyNote')}</span>
-                  </div>
+                  <p className="px-1 text-[11.5px] font-medium text-ink-muted">
+                    {t('ledgerSagas:drawer.appendOnlyNote')}
+                  </p>
                 )}
               </section>
             </div>

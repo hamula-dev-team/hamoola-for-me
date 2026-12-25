@@ -5,6 +5,7 @@ import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ProviderBrandBadge } from '../../finance-providers/index.ts';
 import {
+  formatShortTreasuryName,
   formatTreasuryMoney,
   type TreasuryAccountMonitorDto,
 } from '../types/treasuryReports.types.ts';
@@ -19,15 +20,7 @@ export interface TreasuryAccountsCardsGridProps {
   onRetry: () => void;
 }
 
-function railColor(acc: TreasuryAccountMonitorDto): string {
-  if (acc.currentLedgerBalance < 0) return 'bg-danger';
-  if (!acc.isActive) return 'bg-ink-faint';
-  if (acc.providerCategory === 'Bank') return 'bg-primary';
-  if (acc.providerCategory === 'MobileEWallet') return 'bg-success';
-  return 'bg-copper-accent';
-}
-
-/** Elevated dual-theme monitor cards for Hamoola bank, e-wallet, and remittance treasury accounts. */
+/** Clean executive monitor cards for Hamoola bank, e-wallet, and remittance treasury accounts. */
 export function TreasuryAccountsCardsGrid({
   accounts,
   loading,
@@ -52,7 +45,7 @@ export function TreasuryAccountsCardsGrid({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {[1, 2, 3, 4, 5, 6].map((idx) => (
           <div
             key={idx}
@@ -92,33 +85,34 @@ export function TreasuryAccountsCardsGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {accounts.map((acc) => {
-        const displayName = isArabic
-          ? acc.accountDisplayNameAr
-          : acc.accountDisplayNameEn;
+        const providerName = isArabic ? acc.providerNameAr : acc.providerNameEn;
+        const displayName = formatShortTreasuryName(
+          isArabic ? acc.accountDisplayNameAr : acc.accountDisplayNameEn,
+          providerName,
+        );
         const isNegative = acc.currentLedgerBalance < 0;
-        const limitPct =
-          acc.dailyCollectionLimit && acc.dailyCollectionLimit > 0
-            ? Math.min(
-                100,
-                Math.round(
-                  (acc.todayCollectionTotal / acc.dailyCollectionLimit) * 100,
-                ),
-              )
-            : 0;
+        const hasActivity = acc.totalInflowAmount > 0 || acc.totalOutflowAmount > 0;
+        const restrictionBadge = !acc.isActive
+          ? t('treasuryReports:cards.inactiveBadge')
+          : acc.isAllowedForTopup && !acc.isAllowedForPayoutSource
+            ? t('treasuryReports:cards.topupOnlyBadge')
+            : !acc.isAllowedForTopup && acc.isAllowedForPayoutSource
+              ? t('treasuryReports:cards.payoutOnlyBadge')
+              : null;
 
         return (
           <article
             key={acc.platformAccountId}
             className={`admin-surface-card flex flex-col overflow-hidden rounded-[16px] border bg-surface transition-colors ${
-              isNegative ? 'border-danger-border' : 'border-line-subtle hover:border-line'
+              isNegative
+                ? 'border-danger-border bg-danger-subtle/20'
+                : 'border-line-subtle hover:border-line'
             } ${acc.isActive ? '' : 'opacity-80'}`}
           >
-            <div className={`h-1.5 w-full ${railColor(acc)}`} aria-hidden="true" />
-
-            <div className="flex flex-1 flex-col gap-3.5 p-4">
-              {/* Header: Provider Brand + Account Name + Currency */}
+            <div className="flex flex-1 flex-col gap-4 p-5">
+              {/* Row 1: Brand Icon + Short Name + Currency Badge */}
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex min-w-0 items-center gap-3">
                   <ProviderBrandBadge
@@ -129,13 +123,14 @@ export function TreasuryAccountsCardsGrid({
                     size="md"
                   />
                   <div className="min-w-0">
-                    <h3 className="truncate text-[14px] font-bold text-ink">
+                    <h3 className="truncate text-[14.5px] font-bold text-ink" title={displayName}>
                       {displayName}
                     </h3>
-                    <div className="mt-1 flex items-center gap-1.5">
+                    {/* Row 2: Account Number + subtle icon copy button */}
+                    <div className="mt-0.5 flex items-center gap-1.5">
                       <span
                         dir="ltr"
-                        className="truncate font-mono text-[11.5px] font-semibold text-ink-muted tabular-nums"
+                        className="truncate font-mono text-[12px] font-medium text-ink-muted tabular-nums"
                       >
                         {acc.accountNumberOrIdentifier}
                       </span>
@@ -147,17 +142,22 @@ export function TreasuryAccountsCardsGrid({
                             acc.accountNumberOrIdentifier,
                           )
                         }
-                        className="inline-flex h-5 cursor-pointer items-center gap-1 rounded border border-line-subtle bg-surface-subtle px-1.5 text-[10.5px] font-semibold text-ink-secondary hover:text-primary-text"
+                        title={
+                          copiedId === acc.platformAccountId
+                            ? t('treasuryReports:actions.copied')
+                            : t('treasuryReports:actions.copy')
+                        }
+                        aria-label={
+                          copiedId === acc.platformAccountId
+                            ? t('treasuryReports:actions.copied')
+                            : t('treasuryReports:actions.copy')
+                        }
+                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] text-ink-muted transition hover:bg-surface-subtle hover:text-primary-text"
                       >
                         <AppIcon
                           name={copiedId === acc.platformAccountId ? 'check' : 'copy'}
                           size="xs"
                         />
-                        <span>
-                          {copiedId === acc.platformAccountId
-                            ? t('treasuryReports:actions.copied')
-                            : t('treasuryReports:actions.copy')}
-                        </span>
                       </button>
                     </div>
                   </div>
@@ -165,47 +165,29 @@ export function TreasuryAccountsCardsGrid({
 
                 <span
                   dir="ltr"
-                  className="shrink-0 rounded-md bg-primary-soft px-2 py-0.5 font-mono text-[11px] font-bold text-primary-text"
+                  className="shrink-0 rounded-md bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-bold text-ink-secondary"
                 >
                   {acc.currencyCode}
                 </span>
               </div>
 
-              {/* Balance Box + Inflow/Outflow */}
-              <div
-                className={`rounded-[12px] border p-3 ${
-                  isNegative
-                    ? 'border-danger-border bg-danger-subtle'
-                    : 'border-line-subtle bg-surface-subtle'
-                }`}
-              >
+              {/* Row 3: Crisp Balance directly on card surface (no nested bordered box) */}
+              <div className="space-y-1.5 pt-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11.5px] font-semibold text-ink-muted">
+                  <span className="text-[12px] font-medium text-ink-muted">
                     {t('treasuryReports:cards.bookBalance')}
                   </span>
-                  <div className="flex items-center gap-1">
-                    {!acc.isActive && (
-                      <StatusBadge
-                        label={t('treasuryReports:cards.inactiveBadge')}
-                        tone="neutral"
-                      />
-                    )}
-                    {acc.isAllowedForTopup && (
-                      <span className="rounded bg-success-soft px-1.5 py-0.5 text-[10px] font-bold text-success-strong">
-                        {t('treasuryReports:cards.topupBadge')}
-                      </span>
-                    )}
-                    {acc.isAllowedForPayoutSource && (
-                      <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-bold text-info-strong">
-                        {t('treasuryReports:cards.payoutBadge')}
-                      </span>
-                    )}
-                  </div>
+                  {restrictionBadge && (
+                    <StatusBadge
+                      label={restrictionBadge}
+                      tone={acc.isActive ? 'neutral' : 'danger'}
+                    />
+                  )}
                 </div>
 
                 <p
                   dir="ltr"
-                  className={`mt-1.5 font-mono text-[18px] font-bold tabular-nums ${
+                  className={`text-start font-mono text-[22px] font-bold tracking-tight tabular-nums ${
                     isNegative ? 'text-danger-strong' : 'text-ink'
                   }`}
                 >
@@ -216,80 +198,64 @@ export function TreasuryAccountsCardsGrid({
                   )}
                 </p>
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-2 text-[11.5px]">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 font-semibold text-success-strong">
-                    <span>{t('treasuryReports:cards.inflow')}:</span>
-                    <span dir="ltr" className="font-mono font-bold tabular-nums">
-                      {acc.totalInflowAmount.toLocaleString('en-US')}
-                    </span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1 rounded-full bg-danger-subtle px-2 py-0.5 font-semibold text-danger-strong">
-                    <span>{t('treasuryReports:cards.outflow')}:</span>
-                    <span dir="ltr" className="font-mono font-bold tabular-nums">
-                      {acc.totalOutflowAmount.toLocaleString('en-US')}
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Negative Alert OR Daily Limit */}
-              {isNegative ? (
-                <div className="flex items-start gap-2 rounded-[10px] border border-danger-border bg-danger-subtle px-3 py-2 text-[11.5px] font-semibold text-danger-strong">
-                  <AppIcon name="shieldWarning" size="xs" />
-                  <span>{t('treasuryReports:cards.negativeWarning')}</span>
-                </div>
-              ) : acc.dailyCollectionLimit ? (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                    <span>{t('treasuryReports:cards.todayCollection')}</span>
-                    <span dir="ltr" className="font-mono tabular-nums">
-                      {acc.todayCollectionTotal.toLocaleString('en-US')} /{' '}
-                      {acc.dailyCollectionLimit.toLocaleString('en-US')}
-                    </span>
+                {hasActivity && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[12px] font-semibold">
+                    {acc.totalInflowAmount > 0 && (
+                      <span className="inline-flex items-center gap-1 text-success-strong">
+                        <span className="font-medium text-ink-muted">{t('treasuryReports:cards.inflowShort')}</span>
+                        <span dir="ltr" className="font-mono font-bold tabular-nums">
+                          +{acc.totalInflowAmount.toLocaleString('en-US')}
+                        </span>
+                      </span>
+                    )}
+                    {acc.totalOutflowAmount > 0 && (
+                      <span className="inline-flex items-center gap-1 text-danger-strong">
+                        <span className="font-medium text-ink-muted">{t('treasuryReports:cards.outflowShort')}</span>
+                        <span dir="ltr" className="font-mono font-bold tabular-nums">
+                          -{acc.totalOutflowAmount.toLocaleString('en-US')}
+                        </span>
+                      </span>
+                    )}
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${limitPct}%` }}
+                )}
+
+                {isNegative && (
+                  <p className="pt-1 text-[11.5px] font-semibold text-danger-strong">
+                    {t('treasuryReports:cards.negativeWarningShort')}
+                  </p>
+                )}
+
+                {acc.lastReconciliationStatus === 'Matched' && (
+                  <div className="pt-1">
+                    <StatusBadge
+                      label={t('treasuryReports:cards.matchedShort')}
+                      tone="success"
                     />
                   </div>
-                </div>
-              ) : null}
-
-              {/* Last Reconciliation Status */}
-              <div>
-                {acc.lastReconciliationStatus === 'Matched' ? (
-                  <StatusBadge
-                    label={t('treasuryReports:cards.matched100')}
-                    tone="success"
-                  />
-                ) : acc.lastReconciliationStatus === 'Discrepancy' ? (
-                  <StatusBadge
-                    label={t('treasuryReports:cards.discrepancy', {
-                      variance: formatTreasuryMoney(
-                        acc.lastReconciliationVariance ?? 0,
-                        decimalsMap,
-                        acc.currencyCode,
-                      ),
-                    })}
-                    tone="warning"
-                    showDot
-                  />
-                ) : (
-                  <StatusBadge
-                    label={t('treasuryReports:cards.notReconciled')}
-                    tone="neutral"
-                  />
+                )}
+                {acc.lastReconciliationStatus === 'Discrepancy' && (
+                  <div className="pt-1">
+                    <StatusBadge
+                      label={t('treasuryReports:cards.discrepancy', {
+                        variance: formatTreasuryMoney(
+                          acc.lastReconciliationVariance ?? 0,
+                          decimalsMap,
+                          acc.currencyCode,
+                        ),
+                      })}
+                      tone="warning"
+                      showDot
+                    />
+                  </div>
                 )}
               </div>
 
-              {/* Actions Footer */}
-              <div className="mt-auto grid grid-cols-2 gap-2 border-t border-line-subtle pt-3">
+              {/* Row 4: Balanced Actions Footer */}
+              <div className="mt-auto grid grid-cols-2 gap-2 border-t border-line-subtle pt-3.5">
                 <button
                   type="button"
                   onClick={() => onOpenStatement(acc)}
-                  className="admin-btn-press inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-bold text-ink-body hover:bg-surface-subtle hover:text-ink"
+                  className="admin-btn-press inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-bold text-ink-body transition hover:bg-surface-subtle hover:text-ink"
                 >
                   <AppIcon name="fileText" size="xs" />
                   <span>{t('treasuryReports:actions.viewStatement')}</span>
@@ -298,7 +264,7 @@ export function TreasuryAccountsCardsGrid({
                 <button
                   type="button"
                   onClick={() => onOpenReconcile(acc)}
-                  className="admin-btn-press inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12.5px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+                  className="admin-btn-press inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12.5px] font-bold text-primary-text transition hover:bg-primary hover:text-on-accent"
                 >
                   <AppIcon name="shieldCheck" size="xs" />
                   <span>{t('treasuryReports:actions.reconcileBank')}</span>

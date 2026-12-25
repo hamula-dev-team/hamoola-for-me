@@ -20,9 +20,10 @@ describe('formatOwnerRole', () => {
     expect(formatOwnerRoleLabel(null, mockT)).toBe('مستخدم');
   });
 
-  it('extracts up to 2 crisp name initials', () => {
-    expect(extractNameInitials('سالم عبدالله حسين اليافعي')).toBe('سا');
-    expect(extractNameInitials('أحمد')).toBe('أح');
+  it('extracts crisp name initials (single letter for Arabic, up to 2 for Latin)', () => {
+    expect(extractNameInitials('سالم عبدالله حسين اليافعي')).toBe('س');
+    expect(extractNameInitials('أحمد')).toBe('أ');
+    expect(extractNameInitials('Ali Hassan')).toBe('AH');
     expect(extractNameInitials('')).toBe('؟');
   });
 });

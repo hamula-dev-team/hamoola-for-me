@@ -309,4 +309,7 @@
   <data name="Finance.Treasury.InvalidReportedBalance" xml:space="preserve">
     <value>Actual reported bank balance must be zero or greater.</value>
   </data>
+  <data name="Finance.Reports.InvalidDateRange" xml:space="preserve">
+    <value>Start date must be before or equal to end date.</value>
+  </data>
 </root>

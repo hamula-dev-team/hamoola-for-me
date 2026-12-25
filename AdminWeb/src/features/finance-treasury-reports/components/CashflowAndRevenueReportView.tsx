@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { ProviderBrandBadge } from '../../finance-providers/index.ts';
+import { financialReportsApi } from '../api/financialReportsApi.ts';
 import {
   formatTreasuryMoney,
   type FinancialAnalyticsReportDto,
@@ -26,6 +28,7 @@ export function CashflowAndRevenueReportView({
 }: CashflowAndRevenueReportViewProps) {
   const { t, i18n } = useTranslation(['treasuryReports']);
   const isArabic = i18n.language === 'ar';
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   if (loading) {
     return (
@@ -59,25 +62,47 @@ export function CashflowAndRevenueReportView({
 
   return (
     <div className="space-y-5">
-      {/* Period Selector Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(['7d', '30d', '90d'] as const).map((key) => {
-          const active = period === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => onChangePeriod(key)}
-              className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-[12.5px] font-bold transition ${
-                active
-                  ? 'border-primary bg-primary text-on-accent'
-                  : 'border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink'
-              }`}
-            >
-              {t(`treasuryReports:reports.periods.${key}`)}
-            </button>
-          );
-        })}
+      {/* Period Selector Pills + PDF Export */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(['7d', '30d', '90d'] as const).map((key) => {
+            const active = period === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onChangePeriod(key)}
+                className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-[12.5px] font-bold transition ${
+                  active
+                    ? 'border-primary bg-primary text-on-accent'
+                    : 'border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink'
+                }`}
+              >
+                {t(`treasuryReports:reports.periods.${key}`)}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          disabled={downloadingPdf}
+          onClick={() => {
+            setDownloadingPdf(true);
+            void financialReportsApi
+              .downloadCashflowPdf({
+                currencyCode: report.currencyCode,
+                fromUtc: report.fromUtc,
+                toUtc: report.toUtc,
+                lang: isArabic ? 'ar' : 'en',
+              })
+              .finally(() => setDownloadingPdf(false));
+          }}
+          className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+        >
+          <AppIcon name="fileText" size="xs" />
+          <span>{downloadingPdf ? (isArabic ? 'جارٍ التجهيز...' : 'Generating...') : 'PDF'}</span>
+        </button>
       </div>
 
       {/* Side-by-Side Cashflow & Revenue Cards */}

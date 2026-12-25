@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
@@ -10,15 +10,24 @@ import {
   FilterChips,
   type FilterChipOption,
 } from '../../../shared/components/ui/FilterChips.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
 import { ProviderBrandBadge } from '../../finance-providers/index.ts';
 import { formatOwnerRoleLabel } from '../../finance-user-accounts/utils/formatOwnerRole.ts';
+import { financialReportsApi } from '../api/financialReportsApi.ts';
 import { treasuryReportsApi } from '../api/treasuryReportsApi.ts';
 import { BankReconciliationModal } from '../components/BankReconciliationModal.tsx';
 import {
+  formatCleanDateTime,
+  formatShortTreasuryName,
   formatTreasuryMoney,
   type TreasuryAccountStatementDto,
 } from '../types/treasuryReports.types.ts';
@@ -50,6 +59,7 @@ export function TreasuryAccountStatementPage() {
 
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
+  const table = useTablePreferences('treasury-account-statement');
 
   const reloadStatement = async (kind = movementKind) => {
     if (!platformAccountId) return;
@@ -190,6 +200,35 @@ export function TreasuryAccountStatementPage() {
     ].some((text) => text.toLowerCase().includes(q));
   });
 
+  const stmtColumns = useMemo(
+    () => [
+      { key: 'date', label: t('treasuryReports:statement.columns.date'), locked: true },
+      { key: 'kind', label: t('treasuryReports:statement.columns.kind') },
+      { key: 'counterparty', label: t('treasuryReports:statement.columns.counterparty'), locked: true },
+      { key: 'reference', label: t('treasuryReports:statement.columns.reference') },
+      { key: 'inflow', label: t('treasuryReports:statement.columns.inflow') },
+      { key: 'outflow', label: t('treasuryReports:statement.columns.outflow') },
+      { key: 'runningBalance', label: t('treasuryReports:statement.columns.runningBalance') },
+      { key: 'attachment', label: t('treasuryReports:statement.columns.attachment'), locked: true },
+    ],
+    [t],
+  );
+
+  const sortedLines = sortTableRows(
+    filteredLines,
+    table.sortState,
+    {
+      date: (l) => l.postedAtUtc,
+      kind: (l) => t(`treasuryReports:statement.${l.movementKind}`),
+      counterparty: (l) => (isArabic ? l.counterpartyNameAr : l.counterpartyNameEn),
+      reference: (l) => l.externalReference || l.friendlyOperationCode,
+      inflow: (l) => (l.direction === 'Inflow' ? l.amount : 0),
+      outflow: (l) => (l.direction === 'Outflow' ? l.amount : 0),
+      runningBalance: (l) => l.runningBalance,
+    },
+    isArabic ? 'ar' : 'en',
+  );
+
   const filterOptions: Array<FilterChipOption<MovementFilter>> = [
     { value: 'All', label: t('treasuryReports:statement.allMovements') },
     { value: 'TopUpInflow', label: t('treasuryReports:statement.TopUpInflow') },
@@ -200,9 +239,12 @@ export function TreasuryAccountStatementPage() {
 
   const account = statement?.account;
   const accountTitle = account
-    ? isArabic
-      ? account.accountDisplayNameAr
-      : account.accountDisplayNameEn
+    ? formatShortTreasuryName(
+        isArabic
+          ? account.accountDisplayNameAr
+          : account.accountDisplayNameEn,
+        isArabic ? account.providerNameAr : account.providerNameEn,
+      )
     : t('treasuryReports:statement.pageTitle');
 
   return (
@@ -241,8 +283,28 @@ export function TreasuryAccountStatementPage() {
               </button>
               <button
                 type="button"
-                onClick={handleExportCsv}
+                onClick={() => {
+                  void financialReportsApi
+                    .downloadTreasuryStatementPdf(account.platformAccountId, {
+                      movementKind,
+                      lang: isArabic ? 'ar' : 'en',
+                    })
+                    .then(() =>
+                      pushToast('success', isArabic ? 'تم تحميل كشف الحساب PDF.' : 'PDF downloaded.'),
+                    )
+                    .catch(() =>
+                      pushToast('error', isArabic ? 'تعذّر توليد ملف PDF.' : 'PDF download failed.'),
+                    );
+                }}
                 className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
+              >
+                <AppIcon name="fileText" size="xs" />
+                <span>PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-bold text-ink-body hover:bg-surface-subtle"
               >
                 <AppIcon name="fileText" size="xs" />
                 <span>{t('treasuryReports:actions.exportCsv')}</span>
@@ -377,22 +439,95 @@ export function TreasuryAccountStatementPage() {
               />
             ) : (
               <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] border-collapse text-start">
+                <TableToolbar
+                  density={table.density}
+                  onChangeDensity={table.setDensity}
+                  columns={stmtColumns}
+                  hiddenColumns={table.hiddenColumns}
+                  onToggleColumn={table.toggleColumnVisibility}
+                  onShowAllColumns={table.showAllColumns}
+                  hasCustomWidths={table.hasCustomWidths}
+                  onResetWidths={table.resetColumnWidths}
+                  totalCount={sortedLines.length}
+                />
+                <div className="admin-table-shell max-h-[65vh]">
+                  <table className="admin-data-table min-w-[980px]">
                     <thead>
-                      <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                        <th className="px-4 py-3 text-start">{t('treasuryReports:statement.columns.date')}</th>
-                        <th className="px-4 py-3 text-start">{t('treasuryReports:statement.columns.kind')}</th>
-                        <th className="px-4 py-3 text-start">{t('treasuryReports:statement.columns.counterparty')}</th>
-                        <th className="px-4 py-3 text-start">{t('treasuryReports:statement.columns.reference')}</th>
-                        <th className="px-4 py-3 text-start">{t('treasuryReports:statement.columns.inflow')}</th>
-                        <th className="px-4 py-3 text-start">{t('treasuryReports:statement.columns.outflow')}</th>
-                        <th className="px-4 py-3 text-start">{t('treasuryReports:statement.columns.runningBalance')}</th>
-                        <th className="px-4 py-3 text-end">{t('treasuryReports:statement.columns.attachment')}</th>
+                      <tr>
+                        <ResizableSortableTh
+                          columnKey="date"
+                          label={t('treasuryReports:statement.columns.date')}
+                          sortState={table.sortState}
+                          onToggleSort={table.toggleSort}
+                          width={table.columnWidths.date}
+                          onResize={table.setColumnWidth}
+                        />
+                        {table.isColumnVisible('kind') && (
+                          <ResizableSortableTh
+                            columnKey="kind"
+                            label={t('treasuryReports:statement.columns.kind')}
+                            sortState={table.sortState}
+                            onToggleSort={table.toggleSort}
+                            width={table.columnWidths.kind}
+                            onResize={table.setColumnWidth}
+                          />
+                        )}
+                        <ResizableSortableTh
+                          columnKey="counterparty"
+                          label={t('treasuryReports:statement.columns.counterparty')}
+                          sortState={table.sortState}
+                          onToggleSort={table.toggleSort}
+                          width={table.columnWidths.counterparty}
+                          onResize={table.setColumnWidth}
+                          align="start"
+                        />
+                        {table.isColumnVisible('reference') && (
+                          <ResizableSortableTh
+                            columnKey="reference"
+                            label={t('treasuryReports:statement.columns.reference')}
+                            sortState={table.sortState}
+                            onToggleSort={table.toggleSort}
+                            width={table.columnWidths.reference}
+                            onResize={table.setColumnWidth}
+                          />
+                        )}
+                        {table.isColumnVisible('inflow') && (
+                          <ResizableSortableTh
+                            columnKey="inflow"
+                            label={t('treasuryReports:statement.columns.inflow')}
+                            sortState={table.sortState}
+                            onToggleSort={table.toggleSort}
+                            width={table.columnWidths.inflow}
+                            onResize={table.setColumnWidth}
+                          />
+                        )}
+                        {table.isColumnVisible('outflow') && (
+                          <ResizableSortableTh
+                            columnKey="outflow"
+                            label={t('treasuryReports:statement.columns.outflow')}
+                            sortState={table.sortState}
+                            onToggleSort={table.toggleSort}
+                            width={table.columnWidths.outflow}
+                            onResize={table.setColumnWidth}
+                          />
+                        )}
+                        {table.isColumnVisible('runningBalance') && (
+                          <ResizableSortableTh
+                            columnKey="runningBalance"
+                            label={t('treasuryReports:statement.columns.runningBalance')}
+                            sortState={table.sortState}
+                            onToggleSort={table.toggleSort}
+                            width={table.columnWidths.runningBalance}
+                            onResize={table.setColumnWidth}
+                          />
+                        )}
+                        <th scope="col" className="col-sticky-end">
+                          {t('treasuryReports:statement.columns.attachment')}
+                        </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-line-subtle">
-                      {filteredLines.map((line) => {
+                    <tbody>
+                      {sortedLines.map((line) => {
                         const isIn = line.direction === 'Inflow';
                         const tone =
                           line.movementKind === 'TopUpInflow'
@@ -403,17 +538,19 @@ export function TreasuryAccountStatementPage() {
                                 ? 'warning'
                                 : 'neutral';
                         return (
-                          <tr key={line.ledgerEntryId} className="hover:bg-surface-subtle">
-                            <td dir="ltr" className="px-4 py-3 text-[12px] text-ink-muted tabular-nums">
-                              {new Date(line.postedAtUtc).toLocaleString()}
+                          <tr key={line.ledgerEntryId}>
+                            <td dir="ltr" className="font-mono text-[12px] text-ink-muted tabular-nums whitespace-nowrap">
+                              {formatCleanDateTime(line.postedAtUtc)}
                             </td>
-                            <td className="px-4 py-3">
-                              <StatusBadge
-                                label={t(`treasuryReports:statement.${line.movementKind}`)}
-                                tone={tone}
-                              />
-                            </td>
-                            <td className="px-4 py-3">
+                            {table.isColumnVisible('kind') && (
+                              <td>
+                                <StatusBadge
+                                  label={t(`treasuryReports:statement.${line.movementKind}`)}
+                                  tone={tone}
+                                />
+                              </td>
+                            )}
+                            <td className="col-start">
                               <p className="text-[13px] font-bold text-ink">
                                 {isArabic ? line.counterpartyNameAr : line.counterpartyNameEn}
                               </p>
@@ -423,28 +560,36 @@ export function TreasuryAccountStatementPage() {
                                 </p>
                               )}
                             </td>
-                            <td dir="ltr" className="px-4 py-3 font-mono text-[12px] font-semibold text-ink-secondary tabular-nums">
-                              {line.externalReference || line.friendlyOperationCode}
-                            </td>
-                            <td dir="ltr" className="px-4 py-3 font-mono text-[13px] font-bold text-success-strong tabular-nums">
-                              {isIn
-                                ? `+${formatTreasuryMoney(line.amount, decimalsMap, line.currencyCode)}`
-                                : '—'}
-                            </td>
-                            <td dir="ltr" className="px-4 py-3 font-mono text-[13px] font-bold text-danger-strong tabular-nums">
-                              {!isIn
-                                ? `-${formatTreasuryMoney(line.amount, decimalsMap, line.currencyCode)}`
-                                : '—'}
-                            </td>
-                            <td
-                              dir="ltr"
-                              className={`px-4 py-3 font-mono text-[13.5px] font-bold tabular-nums ${
-                                line.runningBalance < 0 ? 'text-danger-strong' : 'text-ink'
-                              }`}
-                            >
-                              {formatTreasuryMoney(line.runningBalance, decimalsMap, line.currencyCode)}
-                            </td>
-                            <td className="px-4 py-3 text-end">
+                            {table.isColumnVisible('reference') && (
+                              <td dir="ltr" className="font-mono text-[12px] font-semibold text-ink-secondary tabular-nums whitespace-nowrap">
+                                {line.externalReference || line.friendlyOperationCode}
+                              </td>
+                            )}
+                            {table.isColumnVisible('inflow') && (
+                              <td dir="ltr" className="font-mono text-[13px] font-bold text-success-strong tabular-nums whitespace-nowrap">
+                                {isIn
+                                  ? `+${formatTreasuryMoney(line.amount, decimalsMap, line.currencyCode)}`
+                                  : '—'}
+                              </td>
+                            )}
+                            {table.isColumnVisible('outflow') && (
+                              <td dir="ltr" className="font-mono text-[13px] font-bold text-danger-strong tabular-nums whitespace-nowrap">
+                                {!isIn
+                                  ? `-${formatTreasuryMoney(line.amount, decimalsMap, line.currencyCode)}`
+                                  : '—'}
+                              </td>
+                            )}
+                            {table.isColumnVisible('runningBalance') && (
+                              <td
+                                dir="ltr"
+                                className={`font-mono text-[13.5px] font-bold tabular-nums whitespace-nowrap ${
+                                  line.runningBalance < 0 ? 'text-danger-strong' : 'text-ink'
+                                }`}
+                              >
+                                {formatTreasuryMoney(line.runningBalance, decimalsMap, line.currencyCode)}
+                              </td>
+                            )}
+                            <td className="col-sticky-end">
                               {line.receiptPreviewUrl ? (
                                 <button
                                   type="button"

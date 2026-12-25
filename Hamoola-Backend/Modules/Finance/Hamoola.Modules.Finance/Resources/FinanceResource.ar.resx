@@ -309,4 +309,7 @@
   <data name="Finance.Treasury.InvalidReportedBalance" xml:space="preserve">
     <value>يجب أن يكون الرصيد البنكي الفعلي صفراً أو أكبر.</value>
   </data>
+  <data name="Finance.Reports.InvalidDateRange" xml:space="preserve">
+    <value>تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساوياً له.</value>
+  </data>
 </root>

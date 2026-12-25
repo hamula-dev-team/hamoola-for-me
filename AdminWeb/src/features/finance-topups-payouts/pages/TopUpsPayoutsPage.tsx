@@ -12,6 +12,12 @@ import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
 import {
+  OWNER_ROLE_FILTER_KEYS,
+  formatOwnerRoleLabel,
+  normalizeOwnerRoleGroup,
+  type OwnerRoleGroup,
+} from '../../finance-user-accounts/utils/formatOwnerRole.ts';
+import {
   type FinancialProviderDto,
   type PlatformFinancialAccountDto,
   providersApi,
@@ -48,12 +54,13 @@ const QUEUE_TABS: readonly TopUpsPayoutsTabKey[] = ['topups', 'payouts'] as cons
 
 /** Screen: Wallet Top-Up Receipt Review & External Payouts Queue (FinanceAdmin & SuperAdmin Only). */
 export function TopUpsPayoutsPage() {
-  const { t, i18n } = useTranslation(['topupsPayouts', 'common']);
+  const { t, i18n } = useTranslation(['topupsPayouts', 'userAccounts', 'common']);
   const isArabic = i18n.language === 'ar';
 
   const [activeTab, setActiveTab] = useState<TopUpsPayoutsTabKey>('topups');
   const [viewMode, setViewMode] = useState<QueueViewMode>('cards');
   const [filterChip, setFilterChip] = useState<QueueFilterKey>('all');
+  const [roleFilter, setRoleFilter] = useState<OwnerRoleGroup>('ALL');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
 
@@ -236,6 +243,9 @@ export function TopUpsPayoutsPage() {
   const q = deferredSearch.trim().toLowerCase();
 
   const filteredTopUps = topups.filter((item) => {
+    if (roleFilter !== 'ALL' && normalizeOwnerRoleGroup(item.ownerRoleLabel) !== roleFilter) {
+      return false;
+    }
     const actionable = isTopUpActionable(item.topupStatus);
     const sla = computeQueueSla(item.createdAtUtc, topupSlaMinutes, actionable);
 
@@ -270,6 +280,9 @@ export function TopUpsPayoutsPage() {
   });
 
   const filteredPayouts = payouts.filter((item) => {
+    if (roleFilter !== 'ALL' && normalizeOwnerRoleGroup(item.ownerRoleLabel) !== roleFilter) {
+      return false;
+    }
     const actionable = isPayoutActionable(item.payoutStatus);
     const sla = computeQueueSla(item.createdAtUtc, payoutSlaMinutes, actionable);
 
@@ -528,7 +541,7 @@ export function TopUpsPayoutsPage() {
     payouts: filteredPayouts,
     loading,
     apiUnavailable,
-    hasActiveFilters: filterChip !== 'all' || search.trim() !== '',
+    hasActiveFilters: filterChip !== 'all' || roleFilter !== 'ALL' || search.trim() !== '',
     topupSlaMinutes,
     payoutSlaMinutes,
     decimalsMap,
@@ -542,6 +555,7 @@ export function TopUpsPayoutsPage() {
     },
     onClearFilters: () => {
       setFilterChip('all');
+      setRoleFilter('ALL');
       setSearch('');
     },
     onRetry: () => void refreshQueue(),
@@ -696,6 +710,47 @@ export function TopUpsPayoutsPage() {
               );
             })}
           </nav>
+        </div>
+
+        {/* Unified Owner Role Filter Chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {OWNER_ROLE_FILTER_KEYS.map((key) => {
+            const active = roleFilter === key;
+            const list = activeTab === 'topups' ? topups : payouts;
+            const count =
+              key === 'ALL'
+                ? list.length
+                : list.filter((row) => normalizeOwnerRoleGroup(row.ownerRoleLabel) === key).length;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setRoleFilter(key)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold transition ${
+                  active
+                    ? 'border-primary bg-primary text-on-accent shadow-xs'
+                    : 'border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink'
+                }`}
+              >
+                <span>
+                  {key === 'ALL'
+                    ? isArabic
+                      ? 'كل الفئات'
+                      : 'All roles'
+                    : formatOwnerRoleLabel(key, t)}
+                </span>
+                <span
+                  dir="ltr"
+                  className={`rounded-full px-1.5 text-[10.5px] font-bold tabular-nums ${
+                    active ? 'bg-on-accent/20 text-on-accent' : 'bg-surface-subtle text-ink-muted'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Filter Chips + Search Bar + Cards/Table View Switcher */}

@@ -1,7 +1,9 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
+using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.Modules.Finance.Application.Features.Providers;
+using Hamoola.Modules.Finance.Application.Features.Reporting;
 using Hamoola.Modules.Finance.Application.Features.Transfers;
 using Hamoola.Modules.Finance.Application.Features.Wallets;
 using Hamoola.Modules.Finance.Resources;
@@ -47,6 +49,74 @@ internal static class FinanceWalletEndpoints
             .Produces<ApiResponse<IReadOnlyList<LedgerEntryDto>>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<IReadOnlyList<LedgerEntryDto>>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<IReadOnlyList<LedgerEntryDto>>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/my-statement", async (
+            string? currencyCode,
+            DateTimeOffset? fromUtc,
+            DateTimeOffset? toUtc,
+            Guid? userFinancialAccountId,
+            Guid? providerId,
+            string? movementKind,
+            ICurrentActorContext actor,
+            FinancialReportingService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var ownerId = actor.AccountId ?? actor.ActorUserId ?? Guid.Empty;
+            var res = await svc.GetUserStatementAsync(
+                new UserStatementQuery(
+                    OwnerAccountId: ownerId,
+                    CurrencyCode: currencyCode ?? "YER",
+                    FromUtc: fromUtc,
+                    ToUtc: toUtc,
+                    UserFinancialAccountId: userFinancialAccountId,
+                    FinancialProviderId: providerId,
+                    MovementKind: movementKind,
+                    IncludeFullAccountNumbers: false),
+                allowSelfAccess: true,
+                ct);
+            return EndpointResultMapper.ToOk(res, http, loc, shared);
+        })
+        .WithName("GetMyFinancialStatement")
+        .Produces<ApiResponse<UserAccountStatementDto>>(StatusCodes.Status200OK);
+
+        group.MapGet("/my-statement/pdf", async (
+            string? currencyCode,
+            DateTimeOffset? fromUtc,
+            DateTimeOffset? toUtc,
+            Guid? userFinancialAccountId,
+            Guid? providerId,
+            string? movementKind,
+            string? lang,
+            ICurrentActorContext actor,
+            FinancialReportingService svc,
+            HamoolaPdfStatementRenderer renderer,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var ownerId = actor.AccountId ?? actor.ActorUserId ?? Guid.Empty;
+            var res = await svc.GetUserStatementAsync(
+                new UserStatementQuery(
+                    OwnerAccountId: ownerId,
+                    CurrencyCode: currencyCode ?? "YER",
+                    FromUtc: fromUtc,
+                    ToUtc: toUtc,
+                    UserFinancialAccountId: userFinancialAccountId,
+                    FinancialProviderId: providerId,
+                    MovementKind: movementKind,
+                    IncludeFullAccountNumbers: false),
+                allowSelfAccess: true,
+                ct);
+            if (!res.IsSuccess) return res.Error!.ToErrorHttpResult(loc, shared, http);
+            var isArabic = !string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase);
+            var bytes = renderer.RenderUserStatementPdf(res.Value!, isArabic);
+            return Results.File(bytes, "application/pdf", $"{res.Value!.StatementReference}.pdf");
+        })
+        .WithName("DownloadMyFinancialStatementPdf");
 
         group.MapGet("/funding-options", async (
             FinanceProvidersService svc,

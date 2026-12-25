@@ -60,10 +60,10 @@ describe('TreasuryAccountsCardsGrid', () => {
       </I18nextProvider>,
     );
 
-    expect(screen.getByText('حساب خزينة حمولة — بنك الكريمي')).toBeTruthy();
+    expect(screen.getByText('بنك الكريمي')).toBeTruthy();
     expect(screen.getByText('2,150,000 YER')).toBeTruthy();
-    expect(screen.getByText('آخر جرد بنكي: متطابق 100%')).toBeTruthy();
+    expect(screen.getByText('متطابق')).toBeTruthy();
     expect(screen.getByText('-25,000 YER')).toBeTruthy();
-    expect(screen.getByText(/حساب مكشوف بالسالب/)).toBeTruthy();
+    expect(screen.getByText(/رصيد سالب/)).toBeTruthy();
   });
 });

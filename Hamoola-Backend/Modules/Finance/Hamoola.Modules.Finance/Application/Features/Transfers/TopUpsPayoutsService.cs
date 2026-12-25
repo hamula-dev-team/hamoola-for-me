@@ -1628,7 +1628,7 @@ internal sealed class TopUpsPayoutsService(
 
             return new WalletTopUpRequestDto(
                 t.TopupRequestId,
-                $"TOP-{t.TopupRequestId.ToString("N")[..6].ToUpperInvariant()}",
+                $"TOP-{t.TopupRequestId.ToString("N")[^6..].ToUpperInvariant()}",
                 t.WalletId,
                 t.OwnerAccountId,
                 t.RequestedByActorUserId,
@@ -1716,7 +1716,7 @@ internal sealed class TopUpsPayoutsService(
 
             return new PayoutRequestDto(
                 p.PayoutRequestId,
-                $"PAY-{p.PayoutRequestId.ToString("N")[..6].ToUpperInvariant()}",
+                $"PAY-{p.PayoutRequestId.ToString("N")[^6..].ToUpperInvariant()}",
                 p.WalletId,
                 p.OwnerAccountId,
                 p.RequestedByActorUserId,

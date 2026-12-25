@@ -28,7 +28,6 @@ export function PlatformAccountPreviewCard({
 
   return (
     <aside className="admin-surface-card overflow-hidden">
-      <div className="h-1.5 w-full bg-primary" aria-hidden="true" />
       <div className="space-y-3.5 p-5">
         <p className="text-[12px] font-bold text-ink-muted">
           {t('providers:pages.sections.livePreview')}

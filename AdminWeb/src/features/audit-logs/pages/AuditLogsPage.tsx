@@ -342,37 +342,34 @@ export function AuditLogsPage() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-start text-[13.5px]">
+          <div className="admin-table-shell max-h-[65vh]">
+            <table className="admin-data-table min-w-[820px]">
               <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F6F8FB] text-[12px] text-[#64748B] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#94A3B8]">
-                  <th className="px-3 py-3 text-start font-semibold">
+                <tr>
+                  <th scope="col" className="col-start">
                     {t('audit.actorCol')}
                   </th>
-                  <th className="px-3 py-3 text-start font-semibold">
+                  <th scope="col">
                     {t('audit.actionCol')}
                   </th>
-                  <th className="px-3 py-3 text-start font-semibold">
+                  <th scope="col">
                     {t('audit.permissionCol')}
                   </th>
-                  <th className="px-3 py-3 text-start font-semibold">
+                  <th scope="col">
                     {t('audit.targetCol')}
                   </th>
-                  <th className="px-3 py-3 text-start font-semibold">
+                  <th scope="col" className="col-start">
                     {t('audit.reasonCol')}
                   </th>
-                  <th className="px-3 py-3 text-start font-semibold">
+                  <th scope="col">
                     {t('audit.timeCol')}
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#334155]">
+              <tbody>
                 {visible.map((log) => (
-                  <tr
-                    key={log.id}
-                    className="transition-colors duration-150 hover:bg-[#F6F8FB] dark:hover:bg-[#0F172A]/60"
-                  >
-                    <td className="px-3 py-3.5">
+                  <tr key={log.id}>
+                    <td className="col-start">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-[#14213D] dark:text-[#F1F5F9]">
                           {log.actorNameAr}
@@ -406,7 +403,7 @@ export function AuditLogsPage() {
                         t,
                       )}
                     </td>
-                    <td className="max-w-[260px] px-3 py-3.5 text-[13px] text-[#475569] dark:text-[#94A3B8]">
+                    <td className="col-start max-w-[260px] text-[13px] text-[#475569] dark:text-[#94A3B8]">
                       {log.reason || '—'}
                     </td>
                     <td className="px-3 py-3.5">

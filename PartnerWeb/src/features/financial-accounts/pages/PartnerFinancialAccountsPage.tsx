@@ -6,15 +6,16 @@ import { usePartnerSession } from '../../../shared/auth/partnerSessionContext.ts
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
 import { PartnerShell } from '../../../shared/components/layout/PartnerShell.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
-import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
+import {
+  SearchableSelect,
+  type SearchableSelectItem,
+} from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
-import {
-  useEscapeLayer,
-  useFocusRestore,
-} from '../../../shared/keyboard/useEscapeLayer.ts';
+import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 import { partnerWalletApi } from '../../wallet/api/walletApi.ts';
 import type {
   FinancialProviderDto,
@@ -72,10 +73,9 @@ export function PartnerFinancialAccountsPage() {
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
 
-  // Add / Edit drawer state
+  // Add / Edit dialog state
   const [drawerMode, setDrawerMode] = useState<'closed' | 'create' | 'edit'>('closed');
   const [editingAccount, setEditingAccount] = useState<UserFinancialAccountDto | null>(null);
-  const [providerSearch, setProviderSearch] = useState('');
   const [providerId, setProviderId] = useState('');
   const [currencyCode, setCurrencyCode] = useState('YER');
   const [identifierType, setIdentifierType] = useState<string>('BankAccountNumber');
@@ -203,26 +203,68 @@ export function PartnerFinancialAccountsPage() {
     });
   }, [accounts, currencyFilter, searchQuery, statusFilter]);
 
-  const filteredProviders = useMemo(() => {
-    const q = providerSearch.trim().toLowerCase();
-    if (!q) return providers;
-    return providers.filter(
-      (p) =>
-        p.nameAr.toLowerCase().includes(q) ||
-        p.nameEn.toLowerCase().includes(q) ||
-        p.providerCode.toLowerCase().includes(q),
-    );
-  }, [providerSearch, providers]);
-
   const selectedProvider = useMemo(
     () => providers.find((p) => p.providerId === providerId) ?? null,
     [providerId, providers],
   );
 
+  const providerItems = useMemo<SearchableSelectItem[]>(
+    () =>
+      providers.map((prov) => {
+        const label = lang === 'ar' ? prov.nameAr : prov.nameEn;
+        return {
+          value: prov.providerId,
+          label,
+          subtitle: t(`financialAccounts:categories.${prov.providerCategory}`, {
+            defaultValue: prov.providerCategory,
+          }),
+          keywords: `${prov.providerCode} ${prov.nameAr} ${prov.nameEn}`,
+          leading: (
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-line-subtle bg-logo-plate p-0.5">
+              <PaymentBrandIcon
+                providerCode={prov.providerCode}
+                logoUrl={prov.logoUrl}
+                alt={label}
+                size={18}
+                fallback={<AppIcon name="wallet" size="xs" />}
+              />
+            </span>
+          ),
+        };
+      }),
+    [lang, providers, t],
+  );
+
+  const currencyItems = useMemo<SearchableSelectItem[]>(
+    () =>
+      (selectedProvider?.supportedCurrencies ?? ['YER', 'SAR', 'USD']).map((cur) => ({
+        value: cur,
+        label: cur,
+      })),
+    [selectedProvider],
+  );
+
+  const identifierTypeItems = useMemo<SearchableSelectItem[]>(
+    () =>
+      IDENTIFIER_TYPES.map((type) => ({
+        value: type,
+        label: t(`financialAccounts:identifierTypes.${type}`),
+      })),
+    [t],
+  );
+
+  const proofDocTypeItems = useMemo<SearchableSelectItem[]>(
+    () =>
+      PROOF_DOCUMENT_TYPES.map((dt) => ({
+        value: dt,
+        label: t(`financialAccounts:proofTypes.${dt}`),
+      })),
+    [t],
+  );
+
   const openCreateDrawer = () => {
     setEditingAccount(null);
     setFormError(null);
-    setProviderSearch('');
     if (providers.length > 0) {
       setProviderId(providers[0].providerId);
       setCurrencyCode(providers[0].supportedCurrencies[0] ?? 'YER');
@@ -265,12 +307,6 @@ export function PartnerFinancialAccountsPage() {
     setDrawerMode('closed');
   };
 
-  useFocusRestore(drawerMode !== 'closed');
-  useEscapeLayer({
-    active: drawerMode !== 'closed' && !discardConfirmOpen && deactivateTarget === null,
-    canDismiss: !saving,
-    onDismiss: requestCloseDialog,
-  });
   useEscapeLayer({
     active: discardConfirmOpen,
     onDismiss: () => setDiscardConfirmOpen(false),
@@ -684,7 +720,7 @@ export function PartnerFinancialAccountsPage() {
                             type="button"
                             onClick={() => void handleCopyNumber(acc.accountNumberOrIdentifier)}
                             aria-label={t('financialAccounts:actions.copyNumber')}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[8px] border border-line bg-surface px-2 text-[11px] font-semibold text-ink-secondary hover:text-ink"
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] border border-line bg-surface text-ink-secondary hover:text-ink"
                           >
                             <AppIcon name="file-text" size="xs" />
                           </button>
@@ -790,290 +826,155 @@ export function PartnerFinancialAccountsPage() {
         )}
       </div>
 
-      {/* Add / Edit Centered Dialog */}
-      {drawerMode !== 'closed' && (
-        <div
-          className="partner-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          onClick={requestCloseDialog}
-        >
-          <div
-            className="partner-modal-panel flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-y-auto rounded-[20px] border border-line-subtle bg-surface p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-line-subtle pb-4">
-              <h2 className="text-[17px] font-bold text-ink">
-                {drawerMode === 'create'
-                  ? t('financialAccounts:drawer.addTitle')
-                  : t('financialAccounts:drawer.editTitle')}
-              </h2>
-              <button
-                type="button"
-                onClick={requestCloseDialog}
-                aria-label={t('financialAccounts:actions.cancel')}
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle text-ink-muted hover:text-ink"
-              >
-                <AppIcon name="close" size="sm" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSaveDrawer}
-              onChange={() => setIsFormDirty(true)}
-              className="mt-5 flex-1 space-y-5"
+      {/* Add / Edit Zero-Scroll Centered Dialog */}
+      <CenteredModal
+        open={drawerMode !== 'closed'}
+        size={drawerMode === 'create' ? 'xl' : 'md'}
+        title={
+          drawerMode === 'create'
+            ? t('financialAccounts:drawer.addTitle')
+            : t('financialAccounts:drawer.editTitle')
+        }
+        closeAriaLabel={t('financialAccounts:actions.cancel')}
+        onClose={requestCloseDialog}
+        footer={
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={requestCloseDialog}
+              className="partner-btn-press h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-semibold text-ink-secondary"
             >
-              {formError && (
-                <div className="rounded-[10px] border border-danger-border bg-danger-soft px-3.5 py-2.5 text-[13px] font-semibold text-danger-strong">
-                  {formError}
-                </div>
-              )}
+              {t('financialAccounts:actions.cancel')}
+            </button>
+            <button
+              type="submit"
+              form="partner-financial-account-form"
+              disabled={saving}
+              className="partner-btn-press h-10 cursor-pointer rounded-[10px] bg-primary px-6 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+            >
+              {saving
+                ? t('financialAccounts:actions.saving')
+                : drawerMode === 'create'
+                  ? t('financialAccounts:actions.save')
+                  : t('financialAccounts:actions.saveChanges')}
+            </button>
+          </div>
+        }
+      >
+        <form
+          id="partner-financial-account-form"
+          onSubmit={handleSaveDrawer}
+          onChange={() => setIsFormDirty(true)}
+          className="space-y-4"
+        >
+          {formError && (
+            <div className="rounded-[10px] border border-danger-border bg-danger-soft px-3.5 py-2.5 text-[13px] font-semibold text-danger-strong">
+              {formError}
+            </div>
+          )}
 
-              {drawerMode === 'edit' && editingAccount ? (
-                <div className="space-y-3 rounded-[12px] border border-primary-border bg-primary-soft/40 p-3.5 text-[12.5px] text-ink-secondary">
-                  <p className="font-bold text-ink">
-                    {lang === 'ar'
-                      ? editingAccount.providerNameAr
-                      : editingAccount.providerNameEn}{' '}
-                    ({editingAccount.currencyCode}) —{' '}
-                    <span dir="ltr" className="font-mono">
-                      {maskAccountNumber(editingAccount.accountNumberOrIdentifier)}
-                    </span>
+          {drawerMode === 'edit' && editingAccount ? (
+            <div className="space-y-2 rounded-[12px] border border-primary-border bg-primary-soft/40 p-3.5 text-[12.5px] text-ink-secondary">
+              <p className="font-bold text-ink">
+                {lang === 'ar'
+                  ? editingAccount.providerNameAr
+                  : editingAccount.providerNameEn}{' '}
+                ({editingAccount.currencyCode}) —{' '}
+                <span dir="ltr" className="font-mono">
+                  {maskAccountNumber(editingAccount.accountNumberOrIdentifier)}
+                </span>
+              </p>
+              <p>{t('financialAccounts:drawer.immutableNote')}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                  {t('financialAccounts:drawer.provider')}
+                </label>
+                <SearchableSelect
+                  value={providerId}
+                  onValueChange={(nextId) => {
+                    setProviderId(nextId);
+                    setIsFormDirty(true);
+                    const nextProv = providers.find((p) => p.providerId === nextId);
+                    if (
+                      nextProv &&
+                      nextProv.supportedCurrencies.length > 0 &&
+                      !nextProv.supportedCurrencies.includes(currencyCode)
+                    ) {
+                      setCurrencyCode(nextProv.supportedCurrencies[0]);
+                    }
+                  }}
+                  items={providerItems}
+                  aria-label={t('financialAccounts:drawer.provider')}
+                  className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                  {t('financialAccounts:drawer.currency')}
+                </label>
+                <SearchableSelect
+                  value={currencyCode}
+                  onValueChange={(value) => {
+                    setCurrencyCode(value);
+                    setIsFormDirty(true);
+                  }}
+                  items={currencyItems}
+                  aria-label={t('financialAccounts:drawer.currency')}
+                  className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                  {t('financialAccounts:drawer.identifierType')}
+                </label>
+                <SearchableSelect
+                  value={identifierType}
+                  onValueChange={(value) => {
+                    setIdentifierType(value);
+                    setIsFormDirty(true);
+                  }}
+                  items={identifierTypeItems}
+                  aria-label={t('financialAccounts:drawer.identifierType')}
+                  className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                  {t('financialAccounts:drawer.accountNumber')}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value)}
+                  required
+                  className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 font-mono text-[13px] text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                  {t('financialAccounts:drawer.holderName')}
+                </label>
+                <input
+                  type="text"
+                  value={holderName}
+                  onChange={(e) => setHolderName(e.target.value)}
+                  required
+                  className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] text-ink"
+                />
+                {identifierType === 'RemittanceRecipient' && (
+                  <p className="mt-1 text-[11.5px] text-primary-text">
+                    {t('financialAccounts:drawer.holderNameRemittanceHint')}
                   </p>
-                  <p>{t('financialAccounts:drawer.immutableNote')}</p>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <label className="mb-2 block text-[12.5px] font-bold text-ink-secondary">
-                      {t('financialAccounts:drawer.provider')}
-                    </label>
-                    <input
-                      type="search"
-                      value={providerSearch}
-                      onChange={(e) => setProviderSearch(e.target.value)}
-                      placeholder={t('financialAccounts:drawer.providerSearch')}
-                      className="mb-2.5 h-9 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] text-ink"
-                    />
-                    <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto p-0.5 sm:grid-cols-3">
-                      {filteredProviders.map((prov) => {
-                        const selected = prov.providerId === providerId;
-                        return (
-                          <button
-                            key={prov.providerId}
-                            type="button"
-                            onClick={() => {
-                              setProviderId(prov.providerId);
-                              if (
-                                prov.supportedCurrencies.length > 0 &&
-                                !prov.supportedCurrencies.includes(currencyCode)
-                              ) {
-                                setCurrencyCode(prov.supportedCurrencies[0]);
-                              }
-                            }}
-                            className={`flex cursor-pointer items-center gap-2 rounded-[10px] border p-2 text-start transition ${
-                              selected
-                                ? 'border-primary bg-primary-soft/50 ring-1 ring-primary'
-                                : 'border-line-subtle bg-surface-subtle hover:border-primary/40'
-                            }`}
-                          >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-line-subtle bg-logo-plate p-0.5">
-                              <PaymentBrandIcon
-                                providerCode={prov.providerCode}
-                                logoUrl={prov.logoUrl}
-                                alt={lang === 'ar' ? prov.nameAr : prov.nameEn}
-                                size={24}
-                                fallback={<AppIcon name="wallet" size="xs" />}
-                              />
-                            </span>
-                            <span className="truncate text-[11.5px] font-bold text-ink">
-                              {lang === 'ar' ? prov.nameAr : prov.nameEn}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                        {t('financialAccounts:drawer.currency')}
-                      </label>
-                      <SearchableSelect
-                        value={currencyCode}
-                        onValueChange={(value) => {
-                          setCurrencyCode(value);
-                          setIsFormDirty(true);
-                        }}
-                        className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
-                      >
-                        {(selectedProvider?.supportedCurrencies ?? ['YER', 'SAR', 'USD']).map(
-                          (cur) => (
-                            <option key={cur} value={cur}>
-                              {cur}
-                            </option>
-                          ),
-                        )}
-                      </SearchableSelect>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                        {t('financialAccounts:drawer.identifierType')}
-                      </label>
-                      <SearchableSelect
-                        value={identifierType}
-                        onValueChange={(value) => {
-                          setIdentifierType(value);
-                          setIsFormDirty(true);
-                        }}
-                        className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
-                      >
-                        {IDENTIFIER_TYPES.map((type) => (
-                          <option key={type} value={type}>
-                            {t(`financialAccounts:identifierTypes.${type}`)}
-                          </option>
-                        ))}
-                      </SearchableSelect>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                      {t('financialAccounts:drawer.holderName')}
-                    </label>
-                    <input
-                      type="text"
-                      value={holderName}
-                      onChange={(e) => setHolderName(e.target.value)}
-                      required
-                      className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] text-ink"
-                    />
-                    {identifierType === 'RemittanceRecipient' && (
-                      <p className="mt-1 text-[11.5px] text-primary-text">
-                        {t('financialAccounts:drawer.holderNameRemittanceHint')}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                      {t('financialAccounts:drawer.accountNumber')}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={accountNumber}
-                      onChange={(e) => setAccountNumber(e.target.value)}
-                      required
-                      className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 font-mono text-[13px] text-ink"
-                    />
-                  </div>
-
-                  {/* Ownership Relation (V1: Company or Registered Owner) */}
-                  <div>
-                    <p className="mb-1.5 text-[12.5px] font-bold text-ink-secondary">
-                      {t('financialAccounts:drawer.ownershipLabel')}
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(['Company', 'RegisteredOwner'] as const).map((rel) => (
-                        <button
-                          key={rel}
-                          type="button"
-                          onClick={() => {
-                            setOwnershipRelation(rel);
-                            setIsFormDirty(true);
-                          }}
-                          className={`h-9 cursor-pointer rounded-[10px] border text-[12.5px] font-bold transition ${
-                            ownershipRelation === rel
-                              ? 'border-primary bg-primary-soft text-primary-text'
-                              : 'border-line-subtle bg-surface-subtle text-ink-secondary'
-                          }`}
-                        >
-                          {t(
-                            rel === 'Company'
-                              ? 'financialAccounts:drawer.ownershipCompany'
-                              : 'financialAccounts:drawer.ownershipOwner',
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Ownership Proof Upload (required on create for non-remittance; optional on edit/resubmit) */}
-              {(drawerMode === 'create' ||
-                editingAccount?.verificationStatus === 'Rejected' ||
-                editingAccount?.verificationStatus === 'Disabled') && (
-                <div className="space-y-2.5 rounded-[12px] border border-primary-border/60 bg-primary-soft/25 p-3.5">
-                  <p className="text-[12.5px] font-bold text-ink">
-                    {t('financialAccounts:drawer.proofSectionTitle')}
-                  </p>
-                  <p className="text-[11.5px] text-ink-secondary">
-                    {identifierType === 'RemittanceRecipient'
-                      ? t('financialAccounts:drawer.proofRemittanceHint')
-                      : t('financialAccounts:drawer.proofUploadHint')}
-                  </p>
-                  <SearchableSelect
-                    value={proofDocumentType}
-                    onValueChange={(value) => {
-                      setProofDocumentType(value);
-                      setIsFormDirty(true);
-                    }}
-                    className="h-9 w-full rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink"
-                  >
-                    {PROOF_DOCUMENT_TYPES.map((dt) => (
-                      <option key={dt} value={dt}>
-                        {t(`financialAccounts:proofTypes.${dt}`)}
-                      </option>
-                    ))}
-                  </SearchableSelect>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink hover:border-primary/50">
-                      <AppIcon name="fileText" size="xs" />
-                      <span>
-                        {uploadingProof
-                          ? t('financialAccounts:drawer.proofUploading')
-                          : t('financialAccounts:drawer.proofFileLabel')}
-                      </span>
-                      <input
-                        type="file"
-                        accept=".png,.jpg,.jpeg,.webp,.pdf"
-                        className="hidden"
-                        disabled={uploadingProof}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setUploadingProof(true);
-                          setFormError(null);
-                          void partnerWalletApi
-                            .uploadMyAccountProof(file, actor)
-                            .then((res) => {
-                              setProofAttachmentKey(res.proofAttachmentKey);
-                              setIsFormDirty(true);
-                            })
-                            .catch((err) => {
-                              setFormError(
-                                err instanceof PartnerApiError
-                                  ? err.message
-                                  : t('financialAccounts:errors.actionFailed'),
-                              );
-                            })
-                            .finally(() => setUploadingProof(false));
-                        }}
-                      />
-                    </label>
-                    {proofAttachmentKey && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-[11.5px] font-bold text-success-strong">
-                        <AppIcon name="check" size="xs" />
-                        <span>{t('financialAccounts:drawer.proofUploaded')}</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
@@ -1088,65 +989,157 @@ export function PartnerFinancialAccountsPage() {
                 />
               </div>
 
-              <div className="space-y-2.5 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
-                <p className="text-[12.5px] font-bold text-ink">
-                  {t('financialAccounts:drawer.capabilities')}
+              <div className="md:col-span-2">
+                <p className="mb-1.5 text-[12.5px] font-bold text-ink-secondary">
+                  {t('financialAccounts:drawer.ownershipLabel')}
                 </p>
-                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-body">
-                  <input
-                    type="checkbox"
-                    checked={supportsTopup}
-                    onChange={(e) => setSupportsTopup(e.target.checked)}
-                    className="h-4 w-4 accent-primary"
-                  />
-                  <span>{t('financialAccounts:drawer.supportsTopup')}</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-body">
-                  <input
-                    type="checkbox"
-                    checked={supportsPayout}
-                    onChange={(e) => setSupportsPayout(e.target.checked)}
-                    className="h-4 w-4 accent-primary"
-                  />
-                  <span>{t('financialAccounts:drawer.supportsPayout')}</span>
-                </label>
-                {drawerMode === 'create' && supportsTopup && (
-                  <label className="flex cursor-pointer items-center gap-2.5 border-t border-line-subtle pt-2.5 text-[12.5px] font-semibold text-primary-text">
-                    <input
-                      type="checkbox"
-                      checked={isDefaultForTopup}
-                      onChange={(e) => setIsDefaultForTopup(e.target.checked)}
-                      className="h-4 w-4 accent-primary"
-                    />
-                    <span>{t('financialAccounts:drawer.setDefaultTopup')}</span>
-                  </label>
-                )}
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(['Company', 'RegisteredOwner'] as const).map((rel) => (
+                    <button
+                      key={rel}
+                      type="button"
+                      onClick={() => {
+                        setOwnershipRelation(rel);
+                        setIsFormDirty(true);
+                      }}
+                      className={`h-9 cursor-pointer rounded-[10px] border text-[12.5px] font-bold transition ${
+                        ownershipRelation === rel
+                          ? 'border-primary bg-primary-soft text-primary-text'
+                          : 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                      }`}
+                    >
+                      {t(
+                        rel === 'Company'
+                          ? 'financialAccounts:drawer.ownershipCompany'
+                          : 'financialAccounts:drawer.ownershipOwner',
+                      )}
+                    </button>
+                  ))}
+                </div>
               </div>
+            </div>
+          )}
 
-              <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line-subtle pt-4">
-                <button
-                  type="button"
-                  onClick={requestCloseDialog}
-                  className="partner-btn-press h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-semibold text-ink-secondary"
-                >
-                  {t('financialAccounts:actions.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="partner-btn-press h-10 cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
-                >
-                  {saving
-                    ? t('financialAccounts:actions.saving')
-                    : drawerMode === 'create'
-                      ? t('financialAccounts:actions.save')
-                      : t('financialAccounts:actions.saveChanges')}
-                </button>
+          {drawerMode === 'edit' && (
+            <div>
+              <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                {t('financialAccounts:drawer.aliasName')}
+              </label>
+              <input
+                type="text"
+                value={aliasName}
+                onChange={(e) => setAliasName(e.target.value)}
+                placeholder={t('financialAccounts:drawer.aliasPlaceholder')}
+                className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] text-ink"
+              />
+            </div>
+          )}
+
+          {(drawerMode === 'create' ||
+            editingAccount?.verificationStatus === 'Rejected' ||
+            editingAccount?.verificationStatus === 'Disabled') && (
+            <div className="grid grid-cols-1 items-center gap-3 rounded-[12px] border border-primary-border/60 bg-primary-soft/20 p-3.5 md:grid-cols-12">
+              <div className="md:col-span-5">
+                <p className="text-[12.5px] font-bold text-ink">
+                  {t('financialAccounts:drawer.proofSectionTitle')}
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-ink-secondary">
+                  {identifierType === 'RemittanceRecipient'
+                    ? t('financialAccounts:drawer.proofRemittanceHint')
+                    : t('financialAccounts:drawer.proofUploadHint')}
+                </p>
               </div>
-            </form>
+              <div className="md:col-span-4">
+                <SearchableSelect
+                  value={proofDocumentType}
+                  onValueChange={(value) => {
+                    setProofDocumentType(value);
+                    setIsFormDirty(true);
+                  }}
+                  items={proofDocTypeItems}
+                  aria-label={t('financialAccounts:drawer.proofDocType')}
+                  className="h-9 w-full rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-3">
+                <label className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:border-primary/50">
+                  <AppIcon name="fileText" size="xs" />
+                  <span>
+                    {uploadingProof
+                      ? t('financialAccounts:drawer.proofUploading')
+                      : proofAttachmentKey
+                        ? t('financialAccounts:drawer.proofUploaded')
+                        : t('financialAccounts:drawer.proofFileLabel')}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.pdf"
+                    className="hidden"
+                    disabled={uploadingProof}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingProof(true);
+                      setFormError(null);
+                      void partnerWalletApi
+                        .uploadMyAccountProof(file, actor)
+                        .then((res) => {
+                          setProofAttachmentKey(res.proofAttachmentKey);
+                          setIsFormDirty(true);
+                        })
+                        .catch((err) => {
+                          setFormError(
+                            err instanceof PartnerApiError
+                              ? err.message
+                              : t('financialAccounts:errors.actionFailed'),
+                          );
+                        })
+                        .finally(() => setUploadingProof(false));
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle px-4 py-3">
+            <span className="text-[12.5px] font-bold text-ink">
+              {t('financialAccounts:drawer.capabilities')}
+            </span>
+            <div className="flex flex-wrap items-center gap-5">
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-body">
+                <input
+                  type="checkbox"
+                  checked={supportsTopup}
+                  onChange={(e) => setSupportsTopup(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span>{t('financialAccounts:drawer.supportsTopup')}</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-body">
+                <input
+                  type="checkbox"
+                  checked={supportsPayout}
+                  onChange={(e) => setSupportsPayout(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span>{t('financialAccounts:drawer.supportsPayout')}</span>
+              </label>
+              {drawerMode === 'create' && supportsTopup && (
+                <label className="flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-primary-text">
+                  <input
+                    type="checkbox"
+                    checked={isDefaultForTopup}
+                    onChange={(e) => setIsDefaultForTopup(e.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>{t('financialAccounts:drawer.setDefaultTopup')}</span>
+                </label>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        </form>
+      </CenteredModal>
 
       {/* Unsaved Changes Confirmation Modal */}
       {discardConfirmOpen && (

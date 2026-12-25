@@ -240,3 +240,13 @@ Cargo packaging, document types and measurement units use centered dialogs. Geog
 - UX patterns: [Nielsen Norman Group on progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/) and [Material filter chips](https://m2.material.io/components/chips).
 - Open-source comparisons: [FreightIQ](https://github.com/Sharan-0-dot/FreightIQ) is a small freight-marketplace sample, not a production benchmark; [LogisticsX features](https://github.com/suxrobGM/logistics-app/blob/main/docs/features.md) describe load-board integrations and dispatch workflows.
 - Map operations: [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/), [OSM tile policy](https://operations.openstreetmap.org/policies/tiles/), and [Nominatim usage policy](https://operations.openstreetmap.org/policies/nominatim/).
+
+## 12. Unified Enterprise Data Tables Standard (`AdminWeb`)
+
+* Every tabular view across `AdminWeb` uses `.admin-table-shell` + `.admin-data-table` from `AdminWeb/src/index.css` (zero external grid dependencies).
+* **Logical Hairline Column Dividers:** Every column header and cell separates from the next via `border-inline-end: 1px solid var(--admin-border-subtle)` (omitted on `:last-child`), auto-mirroring between Arabic (`RTL`) and English (`LTR`).
+* **Smart Centering:** Headers, dates, codes, amounts (`dir="ltr"` + `tabular-nums`), status badges, counters, and actions default to `text-center align-middle`. Wide descriptive text or name+brand columns opt into start alignment via `.col-start`.
+* **Sticky Header & Sticky Actions:** `thead th` stays sticky at the top with opaque `bg-surface-subtle` and `1px` bottom border; action columns carry `.col-sticky-end` so row controls stay accessible during horizontal scroll.
+* **Subtle Zebra & Hover:** Odd/even rows alternate gently (`color-mix` with `--admin-surface-subtle`) and highlight cleanly on hover in both Light and Dark themes.
+* **Global Density Modes:** Three persisted modes (`compact` / `normal` default / `spacious`) stored under `hamoola.admin.tableDensity` and applied to `html[data-table-density]`, syncing across every table simultaneously.
+* **Interactive Primary Table Controls:** Primary operational and financial tables pair `TableToolbar` with `ResizableSortableTh` (`useTablePreferences(tableId)`) for deterministic Arabic/numeric sorting, column visibility toggles, and RTL-safe drag-resize widths persisted per `tableId`.

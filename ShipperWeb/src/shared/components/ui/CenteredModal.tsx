@@ -7,7 +7,7 @@ export interface CenteredModalProps {
   title: string;
   subtitle?: string;
   closeAriaLabel: string;
-  size?: 'md' | 'lg' | '2xl';
+  size?: 'md' | 'lg' | 'xl' | '2xl';
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -16,6 +16,7 @@ export interface CenteredModalProps {
 const SIZE_CLASSES: Record<NonNullable<CenteredModalProps['size']>, string> = {
   md: 'max-w-[580px]',
   lg: 'max-w-3xl',
+  xl: 'max-w-4xl',
   '2xl': 'max-w-[1140px]',
 };
 

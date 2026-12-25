@@ -1,6 +1,13 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import { ProviderBrandBadge } from '../../finance-providers/index.ts';
 import {
   formatTreasuryMoney,
@@ -21,6 +28,39 @@ export function ReconciliationLogTable({
 }: ReconciliationLogTableProps) {
   const { t, i18n } = useTranslation(['treasuryReports']);
   const isArabic = i18n.language === 'ar';
+  const table = useTablePreferences('reconciliation-log');
+
+  const columns = useMemo(
+    () => [
+      { key: 'checkedAt', label: t('treasuryReports:reconciliations.columns.checkedAt'), locked: true },
+      { key: 'account', label: t('treasuryReports:reconciliations.columns.account'), locked: true },
+      { key: 'ledgerBalance', label: t('treasuryReports:reconciliations.columns.ledgerBalance') },
+      { key: 'actualBalance', label: t('treasuryReports:reconciliations.columns.actualBalance') },
+      { key: 'variance', label: t('treasuryReports:reconciliations.columns.variance') },
+      { key: 'status', label: t('treasuryReports:reconciliations.columns.status') },
+      { key: 'reference', label: t('treasuryReports:reconciliations.columns.reference') },
+    ],
+    [t],
+  );
+
+  const sortedSnapshots = useMemo(
+    () =>
+      sortTableRows(
+        snapshots,
+        table.sortState,
+        {
+          checkedAt: (s) => s.checkedAtUtc,
+          account: (s) => (isArabic ? s.accountDisplayNameAr : s.accountDisplayNameEn),
+          ledgerBalance: (s) => s.ledgerBalanceAtCheck,
+          actualBalance: (s) => s.actualReportedBalance,
+          variance: (s) => s.varianceAmount,
+          status: (s) => s.reconciliationStatus,
+          reference: (s) => s.statementReference ?? '',
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [isArabic, snapshots, table.sortState],
+  );
 
   if (loading) {
     return (
@@ -44,31 +84,102 @@ export function ReconciliationLogTable({
 
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] border-collapse text-start">
+      <TableToolbar
+        density={table.density}
+        onChangeDensity={table.setDensity}
+        columns={columns}
+        hiddenColumns={table.hiddenColumns}
+        onToggleColumn={table.toggleColumnVisibility}
+        onShowAllColumns={table.showAllColumns}
+        hasCustomWidths={table.hasCustomWidths}
+        onResetWidths={table.resetColumnWidths}
+        totalCount={sortedSnapshots.length}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[880px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-              <th className="px-4 py-3 text-start">{t('treasuryReports:reconciliations.columns.checkedAt')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:reconciliations.columns.account')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:reconciliations.columns.ledgerBalance')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:reconciliations.columns.actualBalance')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:reconciliations.columns.variance')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:reconciliations.columns.status')}</th>
-              <th className="px-4 py-3 text-start">{t('treasuryReports:reconciliations.columns.reference')}</th>
+            <tr>
+              <ResizableSortableTh
+                columnKey="checkedAt"
+                label={t('treasuryReports:reconciliations.columns.checkedAt')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.checkedAt}
+                onResize={table.setColumnWidth}
+              />
+              <ResizableSortableTh
+                columnKey="account"
+                label={t('treasuryReports:reconciliations.columns.account')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.account}
+                onResize={table.setColumnWidth}
+                align="start"
+              />
+              {table.isColumnVisible('ledgerBalance') && (
+                <ResizableSortableTh
+                  columnKey="ledgerBalance"
+                  label={t('treasuryReports:reconciliations.columns.ledgerBalance')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.ledgerBalance}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('actualBalance') && (
+                <ResizableSortableTh
+                  columnKey="actualBalance"
+                  label={t('treasuryReports:reconciliations.columns.actualBalance')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.actualBalance}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('variance') && (
+                <ResizableSortableTh
+                  columnKey="variance"
+                  label={t('treasuryReports:reconciliations.columns.variance')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.variance}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('status') && (
+                <ResizableSortableTh
+                  columnKey="status"
+                  label={t('treasuryReports:reconciliations.columns.status')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.status}
+                  onResize={table.setColumnWidth}
+                />
+              )}
+              {table.isColumnVisible('reference') && (
+                <ResizableSortableTh
+                  columnKey="reference"
+                  label={t('treasuryReports:reconciliations.columns.reference')}
+                  sortState={table.sortState}
+                  onToggleSort={table.toggleSort}
+                  width={table.columnWidths.reference}
+                  onResize={table.setColumnWidth}
+                />
+              )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-line-subtle">
-            {snapshots.map((snap) => {
+          <tbody>
+            {sortedSnapshots.map((snap) => {
               const matched = snap.reconciliationStatus === 'Matched';
               const accName = isArabic
                 ? snap.accountDisplayNameAr
                 : snap.accountDisplayNameEn;
               return (
-                <tr key={snap.snapshotId} className="hover:bg-surface-subtle">
-                  <td dir="ltr" className="px-4 py-3 text-[12px] text-ink-muted tabular-nums">
+                <tr key={snap.snapshotId}>
+                  <td dir="ltr" className="text-[12px] text-ink-muted tabular-nums whitespace-nowrap">
                     {new Date(snap.checkedAtUtc).toLocaleString()}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="col-start">
                     <div className="flex items-center gap-2">
                       <ProviderBrandBadge
                         providerCode={snap.providerCode}
@@ -85,34 +196,44 @@ export function ReconciliationLogTable({
                       </div>
                     </div>
                   </td>
-                  <td dir="ltr" className="px-4 py-3 font-mono text-[13px] font-semibold text-ink tabular-nums">
-                    {formatTreasuryMoney(snap.ledgerBalanceAtCheck, decimalsMap, snap.currencyCode)}
-                  </td>
-                  <td dir="ltr" className="px-4 py-3 font-mono text-[13px] font-bold text-ink tabular-nums">
-                    {formatTreasuryMoney(snap.actualReportedBalance, decimalsMap, snap.currencyCode)}
-                  </td>
-                  <td
-                    dir="ltr"
-                    className={`px-4 py-3 font-mono text-[13px] font-bold tabular-nums ${
-                      matched ? 'text-success-strong' : 'text-warning-strong'
-                    }`}
-                  >
-                    {formatTreasuryMoney(snap.varianceAmount, decimalsMap, snap.currencyCode)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge
-                      label={
-                        matched
-                          ? t('treasuryReports:reconciliations.matched')
-                          : t('treasuryReports:reconciliations.discrepancy')
-                      }
-                      tone={matched ? 'success' : 'warning'}
-                      showDot={!matched}
-                    />
-                  </td>
-                  <td dir="ltr" className="px-4 py-3 font-mono text-[12px] text-ink-secondary">
-                    {snap.statementReference || '—'}
-                  </td>
+                  {table.isColumnVisible('ledgerBalance') && (
+                    <td dir="ltr" className="font-mono text-[13px] font-semibold text-ink tabular-nums">
+                      {formatTreasuryMoney(snap.ledgerBalanceAtCheck, decimalsMap, snap.currencyCode)}
+                    </td>
+                  )}
+                  {table.isColumnVisible('actualBalance') && (
+                    <td dir="ltr" className="font-mono text-[13px] font-bold text-ink tabular-nums">
+                      {formatTreasuryMoney(snap.actualReportedBalance, decimalsMap, snap.currencyCode)}
+                    </td>
+                  )}
+                  {table.isColumnVisible('variance') && (
+                    <td
+                      dir="ltr"
+                      className={`font-mono text-[13px] font-bold tabular-nums ${
+                        matched ? 'text-success-strong' : 'text-warning-strong'
+                      }`}
+                    >
+                      {formatTreasuryMoney(snap.varianceAmount, decimalsMap, snap.currencyCode)}
+                    </td>
+                  )}
+                  {table.isColumnVisible('status') && (
+                    <td>
+                      <StatusBadge
+                        label={
+                          matched
+                            ? t('treasuryReports:reconciliations.matched')
+                            : t('treasuryReports:reconciliations.discrepancy')
+                        }
+                        tone={matched ? 'success' : 'warning'}
+                        showDot={!matched}
+                      />
+                    </td>
+                  )}
+                  {table.isColumnVisible('reference') && (
+                    <td dir="ltr" className="font-mono text-[12px] text-ink-secondary">
+                      {snap.statementReference || '—'}
+                    </td>
+                  )}
                 </tr>
               );
             })}

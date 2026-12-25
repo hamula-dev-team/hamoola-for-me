@@ -13,10 +13,13 @@ import { treasuryReportsApi } from '../api/treasuryReportsApi.ts';
 import { BankReconciliationModal } from '../components/BankReconciliationModal.tsx';
 import { CashflowAndRevenueReportView } from '../components/CashflowAndRevenueReportView.tsx';
 import { ReconciliationLogTable } from '../components/ReconciliationLogTable.tsx';
+import { SettlementsAndEscrowReportView } from '../components/SettlementsAndEscrowReportView.tsx';
 import { TreasuryAccountsCardsGrid } from '../components/TreasuryAccountsCardsGrid.tsx';
 import { TreasuryAccountsTable } from '../components/TreasuryAccountsTable.tsx';
 import { TreasuryFundingModal } from '../components/TreasuryFundingModal.tsx';
 import { TreasuryTransferModal } from '../components/TreasuryTransferModal.tsx';
+import { TrialBalanceReportView } from '../components/TrialBalanceReportView.tsx';
+import { UserStatementBuilderView } from '../components/UserStatementBuilderView.tsx';
 import {
   formatTreasuryMoney,
   type FinancialAnalyticsReportDto,
@@ -30,7 +33,14 @@ import {
 import { downloadUtf8Csv } from '../utils/csvReportExporter.ts';
 
 const CURRENCIES = ['YER', 'SAR', 'USD'] as const;
-const TABS: readonly TreasuryTabKey[] = ['accounts', 'reports', 'reconciliations'] as const;
+const TABS: readonly TreasuryTabKey[] = [
+  'accounts',
+  'userStatements',
+  'trialBalance',
+  'settlements',
+  'reports',
+  'reconciliations',
+] as const;
 
 function resolvePeriodRange(period: TreasuryPeriodKey): { fromUtc: string; toUtc: string } {
   const now = new Date();
@@ -258,13 +268,14 @@ export function TreasuryReportsPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCurrencyCode(code)}
-                    className={`cursor-pointer rounded-[8px] px-3 py-1.5 text-[12.5px] font-bold transition ${
+                    title={t(`treasuryReports:currencies.${code}`)}
+                    className={`cursor-pointer rounded-[8px] px-3 py-1.5 font-mono text-[12.5px] font-bold transition ${
                       active
                         ? 'bg-primary text-on-accent shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
-                    {t(`treasuryReports:currencies.${code}`)} ({code})
+                    {code}
                   </button>
                 );
               })}
@@ -389,10 +400,10 @@ export function TreasuryReportsPage() {
                     })
                   : overview.netSurplusOrDeficit >= 0
                     ? t('treasuryReports:kpi.coverageSurplus', {
-                        amount: formatTreasuryMoney(overview.netSurplusOrDeficit, decimalsMap, currencyCode),
+                        amount: `\u2066${formatTreasuryMoney(overview.netSurplusOrDeficit, decimalsMap, currencyCode)}\u2069`,
                       })
                     : t('treasuryReports:kpi.coverageDeficit', {
-                        amount: formatTreasuryMoney(overview.netSurplusOrDeficit, decimalsMap, currencyCode),
+                        amount: `\u2066${formatTreasuryMoney(overview.netSurplusOrDeficit, decimalsMap, currencyCode)}\u2069`,
                       })
                 : undefined
             }
@@ -508,6 +519,29 @@ export function TreasuryReportsPage() {
               onRetry={() => void reloadAll()}
             />
           ))}
+
+        {activeTab === 'userStatements' && (
+          <UserStatementBuilderView
+            currencyCode={currencyCode}
+            decimalsMap={decimalsMap}
+            onNotify={(tone, msg) => pushToast(tone, msg)}
+          />
+        )}
+
+        {activeTab === 'trialBalance' && (
+          <TrialBalanceReportView
+            decimalsMap={decimalsMap}
+            onNotify={(tone, msg) => pushToast(tone, msg)}
+          />
+        )}
+
+        {activeTab === 'settlements' && (
+          <SettlementsAndEscrowReportView
+            currencyCode={currencyCode}
+            decimalsMap={decimalsMap}
+            onNotify={(tone, msg) => pushToast(tone, msg)}
+          />
+        )}
 
         {activeTab === 'reports' && (
           <CashflowAndRevenueReportView

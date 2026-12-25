@@ -88,35 +88,35 @@ export function CustomLocationSuggestionsTable({
 
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] border-collapse text-start">
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[820px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12.5px] font-semibold text-ink-muted">
-              <th className="px-4 py-3 text-start">
+            <tr>
+              <th scope="col" className="col-start">
                 {t('geography:columns.customName')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('geography:columns.suggestedLevel')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('geography:columns.parentScope')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('geography:columns.coordinates')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('geography:columns.occurrences')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('geography:columns.lastSeen')}
               </th>
-              <th className="px-4 py-3 text-end">
+              <th scope="col" className="col-sticky-end">
                 {t('geography:columns.actions')}
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-line-subtle text-[14px]">
+          <tbody>
             {rows.map((item) => {
               const countryName = pickName(
                 countriesById.get(item.countryId),
@@ -151,11 +151,8 @@ export function CustomLocationSuggestionsTable({
                       : 'warning';
 
               return (
-                <tr
-                  key={item.suggestionId}
-                  className="transition-colors hover:bg-surface-subtle"
-                >
-                  <td className="px-4 py-3.5">
+                <tr key={item.suggestionId}>
+                  <td className="col-start">
                     <div className="space-y-1">
                       <p className="font-bold text-ink">{item.enteredName}</p>
                       {item.status !== 'Pending' && item.resolutionReason && (
@@ -219,7 +216,7 @@ export function CustomLocationSuggestionsTable({
                     {formatSuggestionDate(item.lastSeenAtUtc)}
                   </td>
 
-                  <td className="px-4 py-3.5 text-end">
+                  <td className="col-sticky-end">
                     {item.status === 'Pending' ? (
                       <div className="inline-flex flex-wrap items-center justify-end gap-2">
                         <button

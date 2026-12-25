@@ -195,18 +195,18 @@ export function BoundaryDraftReviewPanel({
             </div>
 
             <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-              <div className="max-h-[380px] overflow-auto">
-                <table className="w-full border-collapse text-start text-[13px]">
-                  <thead className="sticky top-0 border-b border-line-subtle bg-surface-subtle text-[12px] font-semibold text-ink-muted">
+              <div className="admin-table-shell max-h-[380px]">
+                <table className="admin-data-table">
+                  <thead>
                     <tr>
-                      <th className="px-3.5 py-2.5 text-start">{t('geography:mapsCenter.unitCol')}</th>
-                      <th className="px-3.5 py-2.5 text-start">{t('geography:mapsCenter.matchCol')}</th>
-                      <th className="px-3.5 py-2.5 text-start">{t('geography:mapsCenter.diffAreaCol')}</th>
-                      <th className="px-3.5 py-2.5 text-start">{t('geography:mapsCenter.impactCol')}</th>
-                      <th className="px-3.5 py-2.5 text-end">{t('geography:columns.actions')}</th>
+                      <th scope="col" className="col-start">{t('geography:mapsCenter.unitCol')}</th>
+                      <th scope="col">{t('geography:mapsCenter.matchCol')}</th>
+                      <th scope="col">{t('geography:mapsCenter.diffAreaCol')}</th>
+                      <th scope="col">{t('geography:mapsCenter.impactCol')}</th>
+                      <th scope="col" className="col-sticky-end">{t('geography:columns.actions')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line-subtle">
+                  <tbody>
                     {detail.revisions.map((rev) => {
                       const isSelected = rev.revisionId === selectedRevisionId;
                       const matchPct = rev.iouScore != null ? `${(rev.iouScore * 100).toFixed(1)}%` : '—';
@@ -214,9 +214,9 @@ export function BoundaryDraftReviewPanel({
                         <tr
                           key={rev.revisionId}
                           onClick={() => onSelectRevision(rev.revisionId)}
-                          className={`cursor-pointer transition-colors ${isSelected ? 'bg-primary-soft/50' : 'hover:bg-surface-subtle'}`}
+                          className={`cursor-pointer ${isSelected ? 'bg-primary-soft/40' : ''}`}
                         >
-                          <td className="px-3.5 py-2.5 font-bold text-ink">
+                          <td className="col-start font-bold text-ink">
                             {isEn ? rev.targetNameEn : rev.targetNameAr}
                             <div className="text-[11px] font-normal text-ink-muted">{rev.externalCode ?? ''}</div>
                           </td>
@@ -234,7 +234,7 @@ export function BoundaryDraftReviewPanel({
                               tone={rev.impactedChildrenCount > 0 ? 'warning' : 'success'}
                             />
                           </td>
-                          <td className="px-3.5 py-2.5 text-end">
+                          <td className="col-sticky-end">
                             {rev.status === 'Draft' ? (
                               <button
                                 type="button"

@@ -74,25 +74,25 @@ export function GeographyReadinessPanel({
           </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-start">
+        <div className="admin-table-shell max-h-[65vh]">
+          <table className="admin-data-table min-w-[780px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12.5px] font-semibold text-ink-muted">
-                <th className="px-4 py-3 text-start">{t('geography:columns.country')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:readiness.marketCol')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:readiness.verifiedCol')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:readiness.boundaryCol')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:readiness.reviewCol')}</th>
-                <th className="px-4 py-3 text-end">{t('geography:readiness.actionCol')}</th>
+              <tr>
+                <th scope="col" className="col-start">{t('geography:columns.country')}</th>
+                <th scope="col">{t('geography:readiness.marketCol')}</th>
+                <th scope="col">{t('geography:readiness.verifiedCol')}</th>
+                <th scope="col">{t('geography:readiness.boundaryCol')}</th>
+                <th scope="col">{t('geography:readiness.reviewCol')}</th>
+                <th scope="col" className="col-sticky-end">{t('geography:readiness.actionCol')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle text-[14px]">
+            <tbody>
               {summary.countries.map((row) => {
                 const name = isEn ? row.nameEn : row.nameAr;
                 const isMarketReady = row.verifiedCitiesCount > 0;
                 return (
-                  <tr key={row.countryId} className="hover:bg-surface-subtle">
-                    <td className="px-4 py-3.5">
+                  <tr key={row.countryId}>
+                    <td className="col-start">
                       <div className="flex items-center gap-2.5">
                         <NationalFlagBadge isoAlpha2={row.isoAlpha2} />
                         <span className="font-bold text-ink">{name}</span>
@@ -141,7 +141,7 @@ export function GeographyReadinessPanel({
                         tone={row.needsReviewTotalCount > 0 ? 'warning' : 'success'}
                       />
                     </td>
-                    <td className="px-4 py-3.5 text-end">
+                    <td className="col-sticky-end">
                       {row.needsReviewTotalCount > 0 ? (
                         <button
                           type="button"

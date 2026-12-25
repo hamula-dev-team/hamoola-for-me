@@ -250,28 +250,28 @@ export function PartnersDirectoryPage() {
               </span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse text-start text-[13px]">
+            <div className="admin-table-shell max-h-[60vh]">
+              <table className="admin-data-table min-w-[680px]">
                 <thead>
-                  <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                    <th className="py-3 pe-3 text-start font-bold">
+                  <tr>
+                    <th scope="col" className="col-start">
                       {t('profiles.drivers.colDriver')}
                     </th>
-                    <th className="py-3 pe-3 text-start font-bold">
+                    <th scope="col">
                       {t('profiles.partners.colAffiliationStatus')}
                     </th>
-                    <th className="py-3 pe-3 text-start font-bold">
+                    <th scope="col">
                       {t('profiles.drivers.colLicense')}
                     </th>
-                    <th className="py-3 pe-3 text-start font-bold">
+                    <th scope="col">
                       {t('profiles.common.expiryCol')}
                     </th>
-                    <th className="py-3 text-end font-bold">
+                    <th scope="col" className="col-sticky-end">
                       {t('queue.actionCol')}
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
+                <tbody>
                   {partnerAffiliations.map((aff) => {
                     const drv = drivers.find((d) => d.id === aff.driverId);
                     const drvIdentity = drv
@@ -285,8 +285,8 @@ export function PartnersDirectoryPage() {
                           : 'bg-[#FEE2E2] text-[#B91C1C]';
 
                     return (
-                      <tr key={aff.id} className="hover:bg-[#F8FAFC]">
-                        <td className="py-3.5 pe-4 text-start">
+                      <tr key={aff.id}>
+                        <td className="col-start">
                           <div className="font-bold text-[#14213D]">
                             {drvIdentity?.fullNameAr ?? aff.driverName}
                           </div>
@@ -323,7 +323,7 @@ export function PartnersDirectoryPage() {
                             isAr={isAr}
                           />
                         </td>
-                        <td className="py-3.5 text-end">
+                        <td className="col-sticky-end">
                           <Link
                             to={`/drivers/${aff.driverId}`}
                             className="inline-block rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#4338CA] hover:bg-[#EEF2FF]"
@@ -433,41 +433,41 @@ export function PartnersDirectoryPage() {
           />
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[840px] border-collapse text-start text-[13px]">
+        <div className="admin-table-shell max-h-[65vh]">
+          <table className="admin-data-table min-w-[840px]">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                <th className="py-3 pe-4 text-start font-bold">
+              <tr>
+                <th scope="col" className="col-start">
                   {t('profiles.partners.colPartner')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.fields.companyCode')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.fields.crNumber')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.partners.colFleetSize')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.fields.transportLicenseExpiry')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('queue.statusCol')}
                 </th>
-                <th className="py-3 text-end font-bold">
+                <th scope="col" className="col-sticky-end">
                   {t('queue.actionCol')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody>
               {filtered.map((row) => (
                 <tr
                   key={row.partner.id}
                   onClick={() => navigate(`/partners/${row.partner.id}`)}
-                  className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
+                  className="cursor-pointer"
                 >
-                  <td className="py-3.5 pe-4 text-start">
+                  <td className="col-start">
                     <div className="font-bold text-[#14213D]">
                       {row.company?.enterpriseName ?? row.partner.id}
                     </div>
@@ -527,7 +527,7 @@ export function PartnersDirectoryPage() {
                       isAr={isAr}
                     />
                   </td>
-                  <td className="py-3.5 text-end">
+                  <td className="col-sticky-end">
                     <button
                       type="button"
                       onClick={(e) => {

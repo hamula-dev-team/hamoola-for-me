@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import {
   type AnyCatalogRow,
   type CargoCategoryDto,
@@ -49,6 +55,26 @@ export function CargoCatalogsTable({
   const { t, i18n } = useTranslation(['catalogs', 'common']);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const isEn = i18n.language.startsWith('en');
+  const table = useTablePreferences(`cargo-catalog-${tab}`);
+
+  const sortedRows = useMemo(
+    () =>
+      table.sortState.direction
+        ? sortTableRows(
+            rows,
+            table.sortState,
+            {
+              order: (r) => r.sortOrder,
+              name: (r) => (isEn ? r.nameEn : r.nameAr),
+              code: (r) => r.code,
+              status: (r) => Number(r.isActive),
+            },
+            isEn ? 'en' : 'ar',
+          )
+        : rows,
+    [isEn, rows, table.sortState],
+  );
+  const effectiveDrag = canDragReorder && !table.sortState.direction;
 
   if (loading) {
     return (
@@ -142,60 +168,77 @@ export function CargoCatalogsTable({
 
   return (
     <div className="overflow-hidden rounded-[16px] border border-line-subtle bg-surface admin-surface-card">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-start">
+      <TableToolbar
+        density={table.density}
+        onChangeDensity={table.setDensity}
+        hasCustomWidths={table.hasCustomWidths}
+        onResetWidths={table.resetColumnWidths}
+        totalCount={sortedRows.length}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[760px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12.5px] font-semibold text-ink-muted">
-              <th className="w-12 px-3 py-3 text-center">
-                {t('catalogs:columns.order')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('catalogs:columns.name')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('catalogs:columns.code')}
-              </th>
+            <tr>
+              <ResizableSortableTh
+                columnKey="order"
+                label={t('catalogs:columns.order')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.order}
+                onResize={table.setColumnWidth}
+                className="w-16"
+              />
+              <ResizableSortableTh
+                columnKey="name"
+                label={t('catalogs:columns.name')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.name}
+                onResize={table.setColumnWidth}
+                align="start"
+              />
+              <ResizableSortableTh
+                columnKey="code"
+                label={t('catalogs:columns.code')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.code}
+                onResize={table.setColumnWidth}
+              />
 
               {tab === 'units' && (
                 <>
-                  <th className="px-4 py-3 text-start">
-                    {t('catalogs:columns.symbols')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('catalogs:columns.category')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('catalogs:columns.conversion')}
-                  </th>
+                  <th scope="col">{t('catalogs:columns.symbols')}</th>
+                  <th scope="col">{t('catalogs:columns.category')}</th>
+                  <th scope="col">{t('catalogs:columns.conversion')}</th>
                 </>
               )}
 
-              <th className="px-4 py-3 text-start">
-                {t('catalogs:columns.visibility')}
-              </th>
+              <th scope="col">{t('catalogs:columns.visibility')}</th>
 
               {tab === 'cargo' && (
                 <>
-                  <th className="px-4 py-3 text-start">
-                    {t('catalogs:columns.photoRequired')}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t('catalogs:columns.restrictions')}
-                  </th>
+                  <th scope="col">{t('catalogs:columns.photoRequired')}</th>
+                  <th scope="col">{t('catalogs:columns.restrictions')}</th>
                 </>
               )}
 
-              <th className="px-4 py-3 text-start">
-                {t('catalogs:columns.status')}
-              </th>
-              <th className="px-4 py-3 text-end">
+              <ResizableSortableTh
+                columnKey="status"
+                label={t('catalogs:columns.status')}
+                sortState={table.sortState}
+                onToggleSort={table.toggleSort}
+                width={table.columnWidths.status}
+                onResize={table.setColumnWidth}
+              />
+              <th scope="col" className="col-sticky-end">
                 {t('catalogs:columns.actions')}
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-line-subtle text-[14px]">
-            {rows.map((row) => {
+          <tbody>
+            {sortedRows.map((row) => {
               const id = getCatalogRowId(tab, row);
               const protectedRow = isRowProtected(tab, row);
               const isPinnedOther =
@@ -204,7 +247,7 @@ export function CargoCatalogsTable({
                   (row as CargoCategoryDto | PackagingUnitDto | DocumentTypeDto)
                     .requiresCustomDescription,
                 );
-              const isDraggable = canDragReorder && !isPinnedOther;
+              const isDraggable = effectiveDrag && !isPinnedOther;
 
               const primaryName = isEn ? row.nameEn : row.nameAr;
 
@@ -229,12 +272,10 @@ export function CargoCatalogsTable({
                     if (isDraggable && !isPinnedOther) e.preventDefault();
                   }}
                   onDrop={() => handleDropOnRow(id, isPinnedOther)}
-                  className={`transition-colors hover:bg-surface-subtle ${
-                    draggedId === id ? 'opacity-50' : ''
-                  }`}
+                  className={draggedId === id ? 'opacity-50' : ''}
                 >
                   {/* Drag Handle + SortOrder */}
-                  <td className="px-3 py-3.5 text-center">
+                  <td>
                     <div className="inline-flex items-center justify-center gap-1 text-ink-faint">
                       {isDraggable ? (
                         <span
@@ -253,7 +294,7 @@ export function CargoCatalogsTable({
                   </td>
 
                   {/* Name + Monoline Icon */}
-                  <td className="px-4 py-3.5">
+                  <td className="col-start">
                     <div className="flex items-center gap-3">
                       <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-surface-subtle text-primary-text">
                         <AppIcon name={fallbackIcon} size="sm" />
@@ -265,7 +306,7 @@ export function CargoCatalogsTable({
                   </td>
 
                   {/* Code */}
-                  <td className="px-4 py-3.5">
+                  <td>
                     <code
                       dir="ltr"
                       className="rounded-[8px] bg-canvas px-2.5 py-1 font-mono text-[12.5px] font-semibold text-ink"
@@ -277,12 +318,12 @@ export function CargoCatalogsTable({
                   {/* Units specific columns */}
                   {tab === 'units' && (
                     <>
-                      <td className="px-4 py-3.5 text-[13.5px] font-semibold text-ink-body">
+                      <td className="text-[13.5px] font-semibold text-ink-body">
                         <span>{(row as MeasurementUnitDto).symbolAr}</span>
                         <span className="mx-1 text-ink-faint">/</span>
                         <span dir="ltr">{(row as MeasurementUnitDto).symbolEn}</span>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td>
                         <StatusBadge
                           label={
                             (row as MeasurementUnitDto).unitCategory === 'Weight'
@@ -296,7 +337,7 @@ export function CargoCatalogsTable({
                           }
                         />
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td>
                         <span
                           dir="ltr"
                           className="inline-block font-mono text-[13px] font-bold text-ink tabular-nums"
@@ -314,7 +355,7 @@ export function CargoCatalogsTable({
                   )}
 
                   {/* Individual Visibility */}
-                  <td className="px-4 py-3.5">
+                  <td>
                     <StatusBadge
                       label={
                         row.visibleToIndividualShipper
@@ -330,7 +371,7 @@ export function CargoCatalogsTable({
                   {/* Cargo specific flags */}
                   {tab === 'cargo' && (
                     <>
-                      <td className="px-4 py-3.5">
+                      <td>
                         <StatusBadge
                           label={
                             (row as CargoCategoryDto).isPhotoRequired
@@ -344,7 +385,7 @@ export function CargoCatalogsTable({
                           }
                         />
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td>
                         {(row as CargoCategoryDto).isRestrictedOrHazardous ? (
                           <StatusBadge
                             label={t('catalogs:badges.hazardous')}
@@ -361,7 +402,7 @@ export function CargoCatalogsTable({
                   )}
 
                   {/* Active / Protected Status */}
-                  <td className="px-4 py-3.5">
+                  <td>
                     {protectedRow ? (
                       <StatusBadge
                         label={t('catalogs:badges.protected')}
@@ -382,13 +423,13 @@ export function CargoCatalogsTable({
                   </td>
 
                   {/* Actions */}
-                  <td className="px-4 py-3.5 text-end">
-                    <div className="inline-flex items-center justify-end gap-2">
+                  <td className="col-sticky-end">
+                    <div className="inline-flex items-center justify-center gap-2">
                       {!protectedRow && (
                         <button
                           type="button"
                           onClick={() => onRequestToggle(row)}
-                          className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-secondary transition-colors hover:border-line hover:text-ink"
+                          className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-secondary transition-colors hover:border-line hover:text-ink"
                         >
                           {row.isActive
                             ? t('common:actions.deactivate')
@@ -398,7 +439,7 @@ export function CargoCatalogsTable({
                       <button
                         type="button"
                         onClick={() => onEdit(row)}
-                        className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold text-ink transition-colors hover:border-primary hover:text-primary-text"
+                        className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold text-ink transition-colors hover:border-primary hover:text-primary-text"
                       >
                         <AppIcon name="edit" size="xs" />
                         <span>{t('common:actions.edit')}</span>

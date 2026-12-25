@@ -284,7 +284,7 @@ export function AdminShell({
         </header>
 
         {/* Page body */}
-        <main className={`mx-auto w-full flex-1 px-4 py-5 sm:px-6 sm:py-6 ${wideWorkspace ? 'max-w-[1800px]' : 'max-w-7xl'}`}>
+        <main className={`mx-auto w-full flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 ${wideWorkspace ? 'max-w-[1920px]' : 'max-w-[1920px]'}`}>
           {hasAccess ? (
             children
           ) : (

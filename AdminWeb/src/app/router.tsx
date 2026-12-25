@@ -147,6 +147,10 @@ const TreasuryAccountStatementPage = lazyFeaturePage(
   () => import('../features/finance-treasury-reports/index.ts'),
   'TreasuryAccountStatementPage',
 );
+const UserFinancialStatementPage = lazyFeaturePage(
+  () => import('../features/finance-treasury-reports/index.ts'),
+  'UserFinancialStatementPage',
+);
 const GovernancePoliciesPage = lazyFeaturePage(
   () => import('../features/governance-policies/index.ts'),
   'GovernancePoliciesPage',
@@ -504,6 +508,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <TreasuryAccountStatementPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/reports/user-statement/:ownerAccountId"
+            element={
+              <ProtectedModule withShell={false}>
+                <UserFinancialStatementPage />
               </ProtectedModule>
             }
           />

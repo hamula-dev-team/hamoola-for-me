@@ -12,15 +12,18 @@
     "table": "جدول"
   },
   "tabs": {
-    "accounts": "أرصدة حسابات الخزينة",
-    "reports": "التقارير والتدفقات والإيرادات",
-    "reconciliations": "سجل الجرد والمطابقة البنكية"
+    "accounts": "أرصدة الخزينة",
+    "userStatements": "كشوف المستخدمين",
+    "trialBalance": "ميزان المراجعة",
+    "settlements": "التسويات والضمان",
+    "reports": "التدفقات والإيرادات",
+    "reconciliations": "سجل الجرد"
   },
   "actions": {
     "transferBetweenAccounts": "تحويل بين حسابات حمولة",
     "fundTreasury": "تغذية خزينة",
-    "exportCsv": "تصدير CSV",
-    "printReport": "طباعة التقرير المالي",
+    "exportCsv": "CSV",
+    "printReport": "طباعة",
     "viewStatement": "كشف الحركات",
     "reconcileBank": "جرد ومطابقة",
     "backToTreasury": "العودة إلى الخزينة",
@@ -53,16 +56,22 @@
     "NegativeAccountAlert": "تنبيه انكشاف حساب"
   },
   "cards": {
-    "bookBalance": "الرصيد الدفتري الحالي",
+    "bookBalance": "الرصيد الدفتري",
     "inflow": "الوارد (+)",
     "outflow": "الصادر (-)",
+    "inflowShort": "وارد",
+    "outflowShort": "صادر",
     "todayCollection": "تحصيل اليوم",
     "matched100": "آخر جرد بنكي: متطابق 100%",
-    "discrepancy": "آخر جرد بنكي: يوجد فارق {{variance}}",
+    "matchedShort": "متطابق",
+    "discrepancy": "فارق {{variance}}",
     "notReconciled": "لم يُجرد اليوم",
     "negativeWarning": "حساب مكشوف بالسالب — يُنصح بالتحويل بين حسابات حمولة أو تغذية الخزينة",
+    "negativeWarningShort": "رصيد سالب — يلزم تغذية أو تحويل",
     "topupBadge": "شحن",
     "payoutBadge": "سحب",
+    "topupOnlyBadge": "إيداع فقط",
+    "payoutOnlyBadge": "سحب فقط",
     "inactiveBadge": "موقوف"
   },
   "table": {

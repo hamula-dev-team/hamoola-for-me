@@ -164,5 +164,15 @@
     "hintNavigate": "للتنقل",
     "hintSelect": "للفتح",
     "hintHelp": "للاختصارات"
+  },
+  "table": {
+    "density": "كثافة العرض",
+    "compact": "مضغوط",
+    "normal": "متوازن",
+    "spacious": "مريح",
+    "columns": "الأعمدة",
+    "resetWidths": "إعادة العرض",
+    "showAll": "إظهار جميع الأعمدة",
+    "rowsCount": "{{count}} سجل"
   }
 }

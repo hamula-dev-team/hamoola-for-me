@@ -709,17 +709,153 @@ html.dark .admin-surface-card-interactive:hover {
 
 .sidebar-scroll {
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .sidebar-scroll::-webkit-scrollbar {
+  display: none;
   width: 0;
   height: 0;
 }
 
-.sidebar-scroll:hover {
-  scrollbar-width: thin;
+/* =========================================================================
+   Unified Enterprise Data Tables (.admin-table-shell / .admin-data-table)
+   Supports RTL/LTR logical borders, smart centering, sticky header/actions,
+   zebra striping, drag-resize handles, and global density (compact/normal/spacious).
+   ========================================================================= */
+.admin-table-shell {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  background-color: var(--admin-surface);
+  border-color: var(--admin-border-subtle);
 }
 
-.sidebar-scroll:hover::-webkit-scrollbar {
-  width: 4px;
+.admin-data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--admin-text-body);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.admin-data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--admin-surface-subtle);
+  color: var(--admin-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--admin-border-default);
+}
+
+.admin-data-table tbody td {
+  background-color: var(--admin-surface);
+  text-align: center;
+  vertical-align: middle;
+  padding: 0.68rem 0.75rem;
+  border-bottom: 1px solid var(--admin-border-subtle);
+  transition: background-color 120ms ease;
+}
+
+.admin-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-data-table thead th:not(:last-child),
+.admin-data-table tbody td:not(:last-child) {
+  border-inline-end: 1px solid var(--admin-border-subtle);
+}
+
+.admin-data-table tbody tr:nth-child(even) td {
+  background-color: color-mix(in srgb, var(--admin-surface-subtle) 55%, var(--admin-surface));
+}
+
+.admin-data-table tbody tr:hover td {
+  background-color: var(--admin-surface-hover);
+}
+
+.admin-data-table th.col-start,
+.admin-data-table td.col-start {
+  text-align: start;
+}
+
+.admin-data-table th.col-sticky-end,
+.admin-data-table td.col-sticky-end {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 8;
+  border-inline-start: 1px solid var(--admin-border-subtle);
+}
+
+.admin-data-table thead th.col-sticky-end {
+  z-index: 12;
+  background-color: var(--admin-surface-subtle);
+}
+
+.admin-data-table tbody tr:nth-child(even) td.col-sticky-end {
+  background-color: color-mix(in srgb, var(--admin-surface-subtle) 55%, var(--admin-surface));
+}
+
+.admin-data-table tbody tr:hover td.col-sticky-end {
+  background-color: var(--admin-surface-hover);
+}
+
+/* Global Density Modes (controlled by html[data-table-density]) */
+:root[data-table-density="compact"] .admin-data-table {
+  font-size: 0.78rem;
+}
+
+:root[data-table-density="compact"] .admin-data-table thead th {
+  padding: 0.48rem 0.6rem;
+}
+
+:root[data-table-density="compact"] .admin-data-table tbody td {
+  padding: 0.4rem 0.6rem;
+}
+
+:root[data-table-density="spacious"] .admin-data-table {
+  font-size: 0.85rem;
+}
+
+:root[data-table-density="spacious"] .admin-data-table thead th {
+  padding: 0.85rem 1rem;
+}
+
+:root[data-table-density="spacious"] .admin-data-table tbody td {
+  padding: 0.9rem 1rem;
+}
+
+/* Column Resize Handle (RTL/LTR logical) */
+.admin-col-resizer {
+  position: absolute;
+  inset-inline-end: -3px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 15;
+  touch-action: none;
+}
+
+.admin-col-resizer::after {
+  content: "";
+  position: absolute;
+  inset-block: 20%;
+  inset-inline-start: 3px;
+  width: 2px;
+  border-radius: 9999px;
+  background-color: transparent;
+  transition: background-color 120ms ease;
+}
+
+.admin-col-resizer:hover::after,
+.admin-col-resizer:active::after {
+  background-color: var(--admin-primary);
 }

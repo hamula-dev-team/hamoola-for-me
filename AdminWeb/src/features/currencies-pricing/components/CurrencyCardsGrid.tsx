@@ -107,12 +107,6 @@ export function CurrencyCardsGrid({
         const toggleDisabled =
           togglingCode === item.currencyCode || isLastFreight;
 
-        const railColor = !item.isActive
-          ? 'bg-ink-faint'
-          : isLastFreight
-            ? 'bg-warning'
-            : 'bg-success';
-
         return (
           <article
             key={item.currencyCode}
@@ -120,8 +114,6 @@ export function CurrencyCardsGrid({
               item.isActive ? '' : 'opacity-80'
             }`}
           >
-            <div className={`h-1.5 w-full ${railColor}`} aria-hidden="true" />
-
             <div className="flex flex-1 flex-col gap-3.5 p-5">
               {/* Header: ISO Code Plate + Name + Status */}
               <div className="flex items-start justify-between gap-2.5">

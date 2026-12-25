@@ -1,7 +1,6 @@
 ---
 trigger: always_on
 ---
-
 # CRITICAL RULE: MANDATORY `main` BRANCH GATE (`hamoola-for-me` & `Hamoula-Load-Lifecycle`)
 
 All file-creation, code-modification, deletion, and repository gates live in [`.agent/rules/00-main-branch-gate.md`](./.agent/rules/00-main-branch-gate.md). Always check `git -C "<target-repo>" branch --show-current` before any mutation.
@@ -11,6 +10,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 ## Workspace Governance Index
 
 ### A. `.agent/rules/`
+
 * `.agent/rules/00-main-branch-gate.md` (`always_on`) — Mandatory `main` branch protection across `hamoola-for-me` & `Hamoula-Load-Lifecycle`.
 * `.agent/rules/00-workspace-boundaries.md` (`always_on`) — App isolation, team ownership (`Mustafa`/`Shehab`), naming parity & pre-handoff gate.
 * `.agent/rules/04-git-workflow.md` (`always_on`) — Multi-project branching, doc repo branching & directory-isolated staging.
@@ -31,8 +31,11 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/16-keyboard-shortcuts.md` (`glob`: `*Web`) — Physical-key (`event.code`) Web shortcuts, LIFO `Escape` stack & `Ctrl/Cmd+K`.
 
 ### B. `.agent/skills/` & Canonical Design Sources of Truth
+
 * `.agent/skills/hamoola-db-spec/SKILL.md` — Database-First 8-section table blueprint & 5-platform visibility matrix.
 * `.agent/skills/hamoola-ui-design-system/SKILL.md` — 6-portal UI/UX implementation playbook (`@theme inline`, Flutter themes, MapLibre, roles).
 * `DESIGN_GUIDELINES.md` — Single Source of Truth (`v2.0`) for palettes, portal accents, `@theme inline` tokens, `Cairo` & `PH01–PH09`.
 * `BACKEND_DESIGN_GUIDELINES.md` — Canonical .NET 10 + PostgreSQL 18 Modular Monolith engineering manual.
 * `FRONTEND_DESIGN_GUIDELINES.md` — Canonical React + Flutter Clean Modular engineering manual.
+
+- **Token Optimization:** Always prefer `agy-fast` MCP tools for searching, reading files, and inspecting diffs instead of built-in file tools whenever available.

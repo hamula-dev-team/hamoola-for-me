@@ -135,34 +135,34 @@ export function PoliciesTable({
   if (tab === 'actors') {
     return (
       <div className="overflow-hidden rounded-[16px] border border-line-subtle bg-surface admin-surface-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-start">
+        <div className="admin-table-shell max-h-[65vh]">
+          <table className="admin-data-table min-w-[920px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                <th className="px-4 py-3 text-start">
+              <tr>
+                <th scope="col" className="col-start">
                   {t('policies:columns.actorRole')}
                 </th>
-                <th className="px-4 py-3 text-start">
+                <th scope="col">
                   {t('policies:columns.ownerCommission')}
                 </th>
-                <th className="px-4 py-3 text-start">
+                <th scope="col">
                   {t('policies:columns.providerCommission')}
                 </th>
-                <th className="px-4 py-3 text-start">
+                <th scope="col">
                   {t('policies:columns.capabilities')}
                 </th>
-                <th className="px-4 py-3 text-start">
+                <th scope="col">
                   {t('policies:columns.overrides')}
                 </th>
-                <th className="px-4 py-3 text-start">
+                <th scope="col">
                   {t('policies:columns.status')}
                 </th>
-                <th className="w-36 px-4 py-3 text-end">
+                <th scope="col" className="col-sticky-end w-36">
                   {t('policies:columns.actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
+            <tbody>
               {actorRows.map((row) => {
                 const primaryName = isArabic ? row.nameAr : row.nameEn;
                 const enabledCaps = ACTOR_CAPABILITY_KEYS.filter(
@@ -178,7 +178,7 @@ export function PoliciesTable({
                         : 'bg-surface-subtle/60 opacity-75'
                     }`}
                   >
-                    <td className="px-4 py-3.5" title={row.actorRoleCode}>
+                    <td className="col-start" title={row.actorRoleCode}>
                       <p className="text-[14px] font-bold text-ink">
                         {primaryName}
                       </p>
@@ -372,32 +372,32 @@ export function PoliciesTable({
 
   return (
     <div className="overflow-hidden rounded-[16px] border border-line-subtle bg-surface admin-surface-card">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-start">
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[900px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-              <th className="w-16 px-4 py-3 text-start">
+            <tr>
+              <th scope="col" className="w-16">
                 {t('policies:columns.order')}
               </th>
-              <th className="px-4 py-3 text-start">{policyColLabel}</th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col" className="col-start">{policyColLabel}</th>
+              <th scope="col">
                 {t('policies:columns.individualShipper')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('policies:columns.commercialShipper')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('policies:columns.outboundPartner')}
               </th>
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('policies:columns.status')}
               </th>
-              <th className="w-36 px-4 py-3 text-end">
+              <th scope="col" className="col-sticky-end w-36">
                 {t('policies:columns.actions')}
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line-subtle">
+          <tbody>
             {sorted.map((row) => {
               const primaryName = isArabic ? row.nameAr : row.nameEn;
               const isLastForActor = isLastActiveOptionAcrossAnyActor(
@@ -449,7 +449,7 @@ export function PoliciesTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5" title={row.code}>
+                  <td className="col-start" title={row.code}>
                     <p className="text-[14px] font-bold text-ink">
                       {primaryName}
                     </p>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
@@ -18,19 +19,6 @@ function statusTone(status: string): StatusBadgeTone {
       return 'danger';
     default:
       return 'neutral';
-  }
-}
-
-function topRailClass(status: string): string {
-  switch (status) {
-    case 'Verified':
-      return 'bg-success';
-    case 'PendingVerification':
-      return 'bg-warning';
-    case 'Rejected':
-      return 'bg-danger';
-    default:
-      return 'bg-ink-faint';
   }
 }
 
@@ -95,10 +83,11 @@ export function AccountGovernanceCard({
   };
 
   return (
-    <article className="admin-surface-card flex h-full flex-col overflow-hidden">
-      {/* Colored Status Rail */}
-      <div className={`h-1.5 w-full ${topRailClass(account.verificationStatus)}`} aria-hidden="true" />
-
+    <article
+      className={`admin-surface-card flex h-full flex-col overflow-hidden ${
+        account.hasCrossUserDuplicateIdentifier ? 'border-danger-border' : ''
+      }`}
+    >
       <div className="flex flex-1 flex-col gap-4 p-5">
         {/* Card Header: Logo Plate + Alias/Provider + Currency + Status */}
         <div className="flex items-start justify-between gap-3">
@@ -267,6 +256,15 @@ export function AccountGovernanceCard({
                     : t('userAccounts:actions.viewDetailsAndProof')}
                 </span>
               </button>
+
+              <Link
+                to={`/finance/reports/user-statement/${account.ownerAccountId}?currency=${account.currencyCode}&accountId=${account.userFinancialAccountId}`}
+                title={isArabic ? 'كشف حركات هذا الحساب فقط (PDF)' : 'Statement for this account only (PDF)'}
+                className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1 rounded-[10px] border border-line bg-surface px-3 text-[12px] font-bold text-ink-secondary hover:border-primary/40 hover:text-primary-text"
+              >
+                <AppIcon name="fileText" size="xs" />
+                <span>{isArabic ? 'كشف الحساب' : 'Statement'}</span>
+              </Link>
 
               {isPending && (
                 <button

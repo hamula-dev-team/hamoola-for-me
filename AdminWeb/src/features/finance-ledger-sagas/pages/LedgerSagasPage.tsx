@@ -12,7 +12,12 @@ import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
-import { formatOwnerRoleLabel } from '../../finance-user-accounts/utils/formatOwnerRole.ts';
+import {
+  OWNER_ROLE_FILTER_KEYS,
+  formatOwnerRoleLabel,
+  normalizeOwnerRoleGroup,
+  type OwnerRoleGroup,
+} from '../../finance-user-accounts/utils/formatOwnerRole.ts';
 import { ledgerSagasApi } from '../api/ledgerSagasApi.ts';
 import { LedgerCommitDetailModal } from '../components/LedgerCommitDetailModal.tsx';
 import { LedgerSagasTable } from '../components/LedgerSagasTable.tsx';
@@ -57,13 +62,15 @@ const TABS: readonly LedgerSagasTabKey[] = [
 
 /** Screen: Double-Entry Ledger, User Wallets & Reconciliation, Escrow Recoveries & Notifications (FinanceAdmin & SuperAdmin Only). */
 export function LedgerSagasPage() {
-  const { t } = useTranslation(['ledgerSagas', 'userAccounts', 'common']);
+  const { t, i18n } = useTranslation(['ledgerSagas', 'userAccounts', 'common']);
+  const isArabic = i18n.language === 'ar';
   const { role } = useAdminSession();
   const isSuperAdmin = role === 'SuperAdmin';
 
   const [activeTab, setActiveTab] = useState<LedgerSagasTabKey>('ledger');
   const [viewMode, setViewMode] = useState<LedgerViewMode>('cards');
   const [filterChip, setFilterChip] = useState<LedgerSagasFilterKey>('all');
+  const [roleFilter, setRoleFilter] = useState<OwnerRoleGroup>('ALL');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
 
@@ -262,6 +269,9 @@ export function LedgerSagasPage() {
   const q = deferredSearch.trim().toLowerCase();
 
   const filteredCommits = commits.filter((item) => {
+    if (roleFilter !== 'ALL' && normalizeOwnerRoleGroup(item.affectedOwnerRoleLabel) !== roleFilter) {
+      return false;
+    }
     if (
       filterChip === 'reversed' &&
       !item.reversedByLedgerCommitId &&
@@ -351,6 +361,9 @@ export function LedgerSagasPage() {
   });
 
   const filteredWallets = wallets.filter((item) => {
+    if (roleFilter !== 'ALL' && normalizeOwnerRoleGroup(item.ownerRoleLabel) !== roleFilter) {
+      return false;
+    }
     if (filterChip === 'active' && item.walletStatus !== 'Active') {
       return false;
     }
@@ -730,7 +743,7 @@ export function LedgerSagasPage() {
     wallets: filteredWallets,
     loading,
     apiUnavailable,
-    hasActiveFilters: filterChip !== 'all' || search.trim() !== '',
+    hasActiveFilters: filterChip !== 'all' || roleFilter !== 'ALL' || search.trim() !== '',
     decimalsMap,
     onInspectCommit: (commit: LedgerCommitDto) =>
       void handleInspectCommit(commit),
@@ -742,6 +755,7 @@ export function LedgerSagasPage() {
     onInspectWallet: handleInspectWallet,
     onClearFilters: () => {
       setFilterChip('all');
+      setRoleFilter('ALL');
       setSearch('');
     },
     onRetry: () => void refreshAll(),
@@ -946,6 +960,52 @@ export function LedgerSagasPage() {
             })}
           </nav>
         </div>
+
+        {/* Unified Owner Role Filter Chips (ledger & wallets tabs) */}
+        {(activeTab === 'ledger' || activeTab === 'wallets') && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {OWNER_ROLE_FILTER_KEYS.map((key) => {
+              const active = roleFilter === key;
+              const count =
+                activeTab === 'wallets'
+                  ? key === 'ALL'
+                    ? wallets.length
+                    : wallets.filter((w) => normalizeOwnerRoleGroup(w.ownerRoleLabel) === key).length
+                  : key === 'ALL'
+                    ? commits.length
+                    : commits.filter((c) => normalizeOwnerRoleGroup(c.affectedOwnerRoleLabel) === key).length;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRoleFilter(key)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold transition ${
+                    active
+                      ? 'border-primary bg-primary text-on-accent shadow-xs'
+                      : 'border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink'
+                  }`}
+                >
+                  <span>
+                    {key === 'ALL'
+                      ? isArabic
+                        ? 'كل الفئات'
+                        : 'All roles'
+                      : formatOwnerRoleLabel(key, t)}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={`rounded-full px-1.5 text-[10.5px] font-bold tabular-nums ${
+                      active ? 'bg-on-accent/20 text-on-accent' : 'bg-surface-subtle text-ink-muted'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Filter Chips + Search Bar */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

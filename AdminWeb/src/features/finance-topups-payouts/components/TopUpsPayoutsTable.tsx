@@ -1,10 +1,17 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import {
   StatusBadge,
   type StatusBadgeTone,
 } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import { ProviderBrandBadge } from '../../finance-providers/index.ts';
 import { formatOwnerRoleLabel } from '../../finance-user-accounts/utils/formatOwnerRole.ts';
 import {
@@ -117,6 +124,70 @@ export function TopUpsPayoutsTable({
 }: TopUpsPayoutsTableProps) {
   const { t, i18n } = useTranslation(['topupsPayouts', 'userAccounts', 'common']);
   const isArabic = i18n.language === 'ar';
+  const topupTable = useTablePreferences('topups-queue');
+  const payoutTable = useTablePreferences('payouts-queue');
+
+  const topupColumns = useMemo(
+    () => [
+      { key: 'code', label: t('topupsPayouts:columns.requestCode'), locked: true },
+      { key: 'owner', label: t('topupsPayouts:columns.owner'), locked: true },
+      { key: 'provider', label: t('topupsPayouts:columns.channelProvider') },
+      { key: 'amount', label: t('topupsPayouts:columns.amount') },
+      { key: 'reference', label: t('topupsPayouts:columns.referenceSla') },
+      { key: 'status', label: t('topupsPayouts:columns.status') },
+      { key: 'actions', label: t('topupsPayouts:columns.actions'), locked: true },
+    ],
+    [t],
+  );
+
+  const payoutColumns = useMemo(
+    () => [
+      { key: 'code', label: t('topupsPayouts:columns.requestCode'), locked: true },
+      { key: 'owner', label: t('topupsPayouts:columns.owner'), locked: true },
+      { key: 'provider', label: t('topupsPayouts:columns.channelProvider') },
+      { key: 'amount', label: t('topupsPayouts:columns.netAmount') },
+      { key: 'reference', label: t('topupsPayouts:columns.referenceSla') },
+      { key: 'status', label: t('topupsPayouts:columns.status') },
+      { key: 'actions', label: t('topupsPayouts:columns.actions'), locked: true },
+    ],
+    [t],
+  );
+
+  const sortedTopups = useMemo(
+    () =>
+      sortTableRows(
+        topups,
+        topupTable.sortState,
+        {
+          code: (r) => r.createdAtUtc,
+          owner: (r) => r.ownerDisplayName,
+          provider: (r) => (isArabic ? r.providerNameAr : r.providerNameEn),
+          amount: (r) => r.amount,
+          reference: (r) => r.externalReferenceNumber ?? '',
+          status: (r) => t(`topupsPayouts:topupStatuses.${r.topupStatus}`),
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [isArabic, t, topupTable.sortState, topups],
+  );
+
+  const sortedPayouts = useMemo(
+    () =>
+      sortTableRows(
+        payouts,
+        payoutTable.sortState,
+        {
+          code: (r) => r.createdAtUtc,
+          owner: (r) => r.userBeneficiaryFullName || r.ownerDisplayName,
+          provider: (r) => (isArabic ? r.providerNameAr : r.providerNameEn),
+          amount: (r) => r.netDisbursementAmount,
+          reference: (r) => r.externalPayoutReference ?? '',
+          status: (r) => t(`topupsPayouts:payoutStatuses.${r.payoutStatus}`),
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [isArabic, payoutTable.sortState, payouts, t],
+  );
 
   if (loading) {
     return (
@@ -190,35 +261,86 @@ export function TopUpsPayoutsTable({
   if (tab === 'topups') {
     return (
       <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-start">
+        <TableToolbar
+          density={topupTable.density}
+          onChangeDensity={topupTable.setDensity}
+          columns={topupColumns}
+          hiddenColumns={topupTable.hiddenColumns}
+          onToggleColumn={topupTable.toggleColumnVisibility}
+          onShowAllColumns={topupTable.showAllColumns}
+          hasCustomWidths={topupTable.hasCustomWidths}
+          onResetWidths={topupTable.resetColumnWidths}
+          totalCount={sortedTopups.length}
+        />
+        <div className="admin-table-shell max-h-[65vh]">
+          <table className="admin-data-table min-w-[920px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                <th className="px-4 py-3 text-start">
-                  {t('topupsPayouts:columns.requestCode')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('topupsPayouts:columns.owner')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('topupsPayouts:columns.channelProvider')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('topupsPayouts:columns.amount')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('topupsPayouts:columns.referenceSla')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('topupsPayouts:columns.status')}
-                </th>
-                <th className="w-32 px-4 py-3 text-end">
+              <tr>
+                <ResizableSortableTh
+                  columnKey="code"
+                  label={t('topupsPayouts:columns.requestCode')}
+                  sortState={topupTable.sortState}
+                  onToggleSort={topupTable.toggleSort}
+                  width={topupTable.columnWidths.code}
+                  onResize={topupTable.setColumnWidth}
+                />
+                <ResizableSortableTh
+                  columnKey="owner"
+                  label={t('topupsPayouts:columns.owner')}
+                  sortState={topupTable.sortState}
+                  onToggleSort={topupTable.toggleSort}
+                  width={topupTable.columnWidths.owner}
+                  onResize={topupTable.setColumnWidth}
+                  align="start"
+                />
+                {topupTable.isColumnVisible('provider') && (
+                  <ResizableSortableTh
+                    columnKey="provider"
+                    label={t('topupsPayouts:columns.channelProvider')}
+                    sortState={topupTable.sortState}
+                    onToggleSort={topupTable.toggleSort}
+                    width={topupTable.columnWidths.provider}
+                    onResize={topupTable.setColumnWidth}
+                    align="start"
+                  />
+                )}
+                {topupTable.isColumnVisible('amount') && (
+                  <ResizableSortableTh
+                    columnKey="amount"
+                    label={t('topupsPayouts:columns.amount')}
+                    sortState={topupTable.sortState}
+                    onToggleSort={topupTable.toggleSort}
+                    width={topupTable.columnWidths.amount}
+                    onResize={topupTable.setColumnWidth}
+                  />
+                )}
+                {topupTable.isColumnVisible('reference') && (
+                  <ResizableSortableTh
+                    columnKey="reference"
+                    label={t('topupsPayouts:columns.referenceSla')}
+                    sortState={topupTable.sortState}
+                    onToggleSort={topupTable.toggleSort}
+                    width={topupTable.columnWidths.reference}
+                    onResize={topupTable.setColumnWidth}
+                  />
+                )}
+                {topupTable.isColumnVisible('status') && (
+                  <ResizableSortableTh
+                    columnKey="status"
+                    label={t('topupsPayouts:columns.status')}
+                    sortState={topupTable.sortState}
+                    onToggleSort={topupTable.toggleSort}
+                    width={topupTable.columnWidths.status}
+                    onResize={topupTable.setColumnWidth}
+                  />
+                )}
+                <th scope="col" className="col-sticky-end w-32">
                   {t('topupsPayouts:columns.actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {topups.map((item) => {
+            <tbody>
+              {sortedTopups.map((item) => {
                 const actionable = isTopUpActionable(item.topupStatus);
                 const codeLabel =
                   item.requestCode || `#TU-${item.topupRequestId.slice(0, 6).toUpperCase()}`;
@@ -227,11 +349,8 @@ export function TopUpsPayoutsTable({
                   : item.providerNameEn;
 
                 return (
-                  <tr
-                    key={item.topupRequestId}
-                    className="transition-colors hover:bg-surface-subtle"
-                  >
-                    <td className="px-4 py-3.5">
+                  <tr key={item.topupRequestId}>
+                    <td>
                       <span
                         dir="ltr"
                         className="font-mono text-[13px] font-bold text-ink tabular-nums"
@@ -246,7 +365,7 @@ export function TopUpsPayoutsTable({
                       </p>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="col-start">
                       <p className="text-[13.5px] font-bold text-ink">
                         {item.ownerDisplayName}
                       </p>
@@ -255,61 +374,69 @@ export function TopUpsPayoutsTable({
                       </p>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <ProviderBrandBadge
-                          providerCode={item.providerCode}
-                          category={item.providerCategory}
-                          logoUrl={item.providerLogoUrl}
-                          alt={providerTitle}
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-[13.5px] font-bold text-ink">
-                            {providerTitle}
-                          </p>
-                          <p className="truncate text-[12px] text-ink-muted">
-                            {t(`topupsPayouts:methods.${item.topupMethod}`)}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <span
-                        dir="ltr"
-                        className="font-mono text-[13.5px] font-bold text-ink tabular-nums"
-                      >
-                        {formatMoneyAmount(item.amount, decimalsMap, item.currencyCode)}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <div className="space-y-1">
-                        <p
-                          dir="ltr"
-                          className="font-mono text-[12.5px] font-semibold text-ink tabular-nums"
-                        >
-                          {item.externalReferenceNumber || '—'}
-                        </p>
-                        <div>
-                          <QueueSlaBadge
-                            createdAtUtc={item.createdAtUtc}
-                            slaMinutes={topupSlaMinutes}
-                            active={actionable}
+                    {topupTable.isColumnVisible('provider') && (
+                      <td className="col-start">
+                        <div className="flex items-center gap-2.5">
+                          <ProviderBrandBadge
+                            providerCode={item.providerCode}
+                            category={item.providerCategory}
+                            logoUrl={item.providerLogoUrl}
+                            alt={providerTitle}
                           />
+                          <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-bold text-ink">
+                              {providerTitle}
+                            </p>
+                            <p className="truncate text-[12px] text-ink-muted">
+                              {t(`topupsPayouts:methods.${item.topupMethod}`)}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
+                    )}
 
-                    <td className="px-4 py-3.5">
-                      <StatusBadge
-                        label={t(`topupsPayouts:topupStatuses.${item.topupStatus}`)}
-                        tone={resolveTopUpTone(item.topupStatus)}
-                        showDot={actionable}
-                      />
-                    </td>
+                    {topupTable.isColumnVisible('amount') && (
+                      <td>
+                        <span
+                          dir="ltr"
+                          className="font-mono text-[13.5px] font-bold text-ink tabular-nums whitespace-nowrap"
+                        >
+                          {formatMoneyAmount(item.amount, decimalsMap, item.currencyCode)}
+                        </span>
+                      </td>
+                    )}
 
-                    <td className="px-4 py-3.5 text-end">
+                    {topupTable.isColumnVisible('reference') && (
+                      <td>
+                        <div className="space-y-1">
+                          <p
+                            dir="ltr"
+                            className="font-mono text-[12.5px] font-semibold text-ink tabular-nums"
+                          >
+                            {item.externalReferenceNumber || '—'}
+                          </p>
+                          <div>
+                            <QueueSlaBadge
+                              createdAtUtc={item.createdAtUtc}
+                              slaMinutes={topupSlaMinutes}
+                              active={actionable}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                    )}
+
+                    {topupTable.isColumnVisible('status') && (
+                      <td>
+                        <StatusBadge
+                          label={t(`topupsPayouts:topupStatuses.${item.topupStatus}`)}
+                          tone={resolveTopUpTone(item.topupStatus)}
+                          showDot={actionable}
+                        />
+                      </td>
+                    )}
+
+                    <td className="col-sticky-end">
                       <button
                         type="button"
                         onClick={() => onInspectTopUp(item)}
@@ -340,35 +467,86 @@ export function TopUpsPayoutsTable({
   // Tab 2: Payout Requests
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse text-start">
+      <TableToolbar
+        density={payoutTable.density}
+        onChangeDensity={payoutTable.setDensity}
+        columns={payoutColumns}
+        hiddenColumns={payoutTable.hiddenColumns}
+        onToggleColumn={payoutTable.toggleColumnVisibility}
+        onShowAllColumns={payoutTable.showAllColumns}
+        hasCustomWidths={payoutTable.hasCustomWidths}
+        onResetWidths={payoutTable.resetColumnWidths}
+        totalCount={sortedPayouts.length}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[960px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-              <th className="px-4 py-3 text-start">
-                {t('topupsPayouts:columns.requestCode')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('topupsPayouts:columns.owner')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('topupsPayouts:columns.channelProvider')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('topupsPayouts:columns.netAmount')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('topupsPayouts:columns.referenceSla')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('topupsPayouts:columns.status')}
-              </th>
-              <th className="w-32 px-4 py-3 text-end">
+            <tr>
+              <ResizableSortableTh
+                columnKey="code"
+                label={t('topupsPayouts:columns.requestCode')}
+                sortState={payoutTable.sortState}
+                onToggleSort={payoutTable.toggleSort}
+                width={payoutTable.columnWidths.code}
+                onResize={payoutTable.setColumnWidth}
+              />
+              <ResizableSortableTh
+                columnKey="owner"
+                label={t('topupsPayouts:columns.owner')}
+                sortState={payoutTable.sortState}
+                onToggleSort={payoutTable.toggleSort}
+                width={payoutTable.columnWidths.owner}
+                onResize={payoutTable.setColumnWidth}
+                align="start"
+              />
+              {payoutTable.isColumnVisible('provider') && (
+                <ResizableSortableTh
+                  columnKey="provider"
+                  label={t('topupsPayouts:columns.channelProvider')}
+                  sortState={payoutTable.sortState}
+                  onToggleSort={payoutTable.toggleSort}
+                  width={payoutTable.columnWidths.provider}
+                  onResize={payoutTable.setColumnWidth}
+                  align="start"
+                />
+              )}
+              {payoutTable.isColumnVisible('amount') && (
+                <ResizableSortableTh
+                  columnKey="amount"
+                  label={t('topupsPayouts:columns.netAmount')}
+                  sortState={payoutTable.sortState}
+                  onToggleSort={payoutTable.toggleSort}
+                  width={payoutTable.columnWidths.amount}
+                  onResize={payoutTable.setColumnWidth}
+                />
+              )}
+              {payoutTable.isColumnVisible('reference') && (
+                <ResizableSortableTh
+                  columnKey="reference"
+                  label={t('topupsPayouts:columns.referenceSla')}
+                  sortState={payoutTable.sortState}
+                  onToggleSort={payoutTable.toggleSort}
+                  width={payoutTable.columnWidths.reference}
+                  onResize={payoutTable.setColumnWidth}
+                />
+              )}
+              {payoutTable.isColumnVisible('status') && (
+                <ResizableSortableTh
+                  columnKey="status"
+                  label={t('topupsPayouts:columns.status')}
+                  sortState={payoutTable.sortState}
+                  onToggleSort={payoutTable.toggleSort}
+                  width={payoutTable.columnWidths.status}
+                  onResize={payoutTable.setColumnWidth}
+                />
+              )}
+              <th scope="col" className="col-sticky-end w-32">
                 {t('topupsPayouts:columns.actions')}
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line-subtle">
-            {payouts.map((item) => {
+          <tbody>
+            {sortedPayouts.map((item) => {
               const actionable = isPayoutActionable(item.payoutStatus);
               const codeLabel =
                 item.requestCode || `#PO-${item.payoutRequestId.slice(0, 6).toUpperCase()}`;
@@ -377,11 +555,8 @@ export function TopUpsPayoutsTable({
                 : item.providerNameEn;
 
               return (
-                <tr
-                  key={item.payoutRequestId}
-                  className="transition-colors hover:bg-surface-subtle"
-                >
-                  <td className="px-4 py-3.5">
+                <tr key={item.payoutRequestId}>
+                  <td>
                     <span
                       dir="ltr"
                       className="font-mono text-[13px] font-bold text-ink tabular-nums"
@@ -396,7 +571,7 @@ export function TopUpsPayoutsTable({
                     </p>
                   </td>
 
-                  <td className="px-4 py-3.5">
+                  <td className="col-start">
                     <p className="text-[13.5px] font-bold text-ink">
                       {item.userBeneficiaryFullName || item.ownerDisplayName}
                     </p>
@@ -408,78 +583,86 @@ export function TopUpsPayoutsTable({
                     </p>
                   </td>
 
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-2.5">
-                      <ProviderBrandBadge
-                        providerCode={item.providerCode}
-                        category={item.providerCategory}
-                        logoUrl={item.providerLogoUrl}
-                        alt={providerTitle}
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-[13.5px] font-bold text-ink">
-                          {providerTitle}
-                        </p>
-                        <p className="truncate text-[12px] text-ink-muted">
-                          {t(`topupsPayouts:methods.${item.payoutMethod}`)}
-                        </p>
+                  {payoutTable.isColumnVisible('provider') && (
+                    <td className="col-start">
+                      <div className="flex items-center gap-2.5">
+                        <ProviderBrandBadge
+                          providerCode={item.providerCode}
+                          category={item.providerCategory}
+                          logoUrl={item.providerLogoUrl}
+                          alt={providerTitle}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13.5px] font-bold text-ink">
+                            {providerTitle}
+                          </p>
+                          <p className="truncate text-[12px] text-ink-muted">
+                            {t(`topupsPayouts:methods.${item.payoutMethod}`)}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  </td>
+                    </td>
+                  )}
 
-                  <td className="px-4 py-3.5">
-                    <span
-                      dir="ltr"
-                      className="font-mono text-[13.5px] font-bold text-ink tabular-nums"
-                    >
-                      {formatMoneyAmount(
-                        item.netDisbursementAmount,
-                        decimalsMap,
-                        item.currencyCode,
-                      )}
-                    </span>
-                    {item.providerFeeAmount > 0 && (
-                      <p
+                  {payoutTable.isColumnVisible('amount') && (
+                    <td>
+                      <span
                         dir="ltr"
-                        className="mt-0.5 font-mono text-[11.5px] text-ink-muted tabular-nums"
+                        className="font-mono text-[13.5px] font-bold text-ink tabular-nums whitespace-nowrap"
                       >
-                        -{' '}
                         {formatMoneyAmount(
-                          item.providerFeeAmount,
+                          item.netDisbursementAmount,
                           decimalsMap,
                           item.currencyCode,
                         )}
-                      </p>
-                    )}
-                  </td>
+                      </span>
+                      {item.providerFeeAmount > 0 && (
+                        <p
+                          dir="ltr"
+                          className="mt-0.5 font-mono text-[11.5px] text-ink-muted tabular-nums"
+                        >
+                          -{' '}
+                          {formatMoneyAmount(
+                            item.providerFeeAmount,
+                            decimalsMap,
+                            item.currencyCode,
+                          )}
+                        </p>
+                      )}
+                    </td>
+                  )}
 
-                  <td className="px-4 py-3.5">
-                    <div className="space-y-1">
-                      <p
-                        dir="ltr"
-                        className="font-mono text-[12.5px] font-semibold text-ink tabular-nums"
-                      >
-                        {item.externalPayoutReference || '—'}
-                      </p>
-                      <div>
-                        <QueueSlaBadge
-                          createdAtUtc={item.createdAtUtc}
-                          slaMinutes={payoutSlaMinutes}
-                          active={actionable}
-                        />
+                  {payoutTable.isColumnVisible('reference') && (
+                    <td>
+                      <div className="space-y-1">
+                        <p
+                          dir="ltr"
+                          className="font-mono text-[12.5px] font-semibold text-ink tabular-nums"
+                        >
+                          {item.externalPayoutReference || '—'}
+                        </p>
+                        <div>
+                          <QueueSlaBadge
+                            createdAtUtc={item.createdAtUtc}
+                            slaMinutes={payoutSlaMinutes}
+                            active={actionable}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </td>
+                    </td>
+                  )}
 
-                  <td className="px-4 py-3.5">
-                    <StatusBadge
-                      label={t(`topupsPayouts:payoutStatuses.${item.payoutStatus}`)}
-                      tone={resolvePayoutTone(item.payoutStatus)}
-                      showDot={actionable}
-                    />
-                  </td>
+                  {payoutTable.isColumnVisible('status') && (
+                    <td>
+                      <StatusBadge
+                        label={t(`topupsPayouts:payoutStatuses.${item.payoutStatus}`)}
+                        tone={resolvePayoutTone(item.payoutStatus)}
+                        showDot={actionable}
+                      />
+                    </td>
+                  )}
 
-                  <td className="px-4 py-3.5 text-end">
+                  <td className="col-sticky-end">
                     <button
                       type="button"
                       onClick={() => onInspectPayout(item)}

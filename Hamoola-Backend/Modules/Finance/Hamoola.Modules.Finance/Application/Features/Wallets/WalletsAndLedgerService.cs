@@ -762,7 +762,7 @@ internal sealed class WalletsAndLedgerService(
         Guid sourceOperationId,
         string? reversesCommitReference)
     {
-        var shortHex = sourceOperationId.ToString("N")[..6].ToUpperInvariant();
+        var shortHex = sourceOperationId.ToString("N")[^6..].ToUpperInvariant();
         return sourceOperationType switch
         {
             "WalletTopUpRequest" or "WalletTopUp" => $"TOP-{shortHex}",

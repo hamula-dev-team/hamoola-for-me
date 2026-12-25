@@ -164,5 +164,15 @@
     "hintNavigate": "navigate",
     "hintSelect": "open",
     "hintHelp": "shortcuts"
+  },
+  "table": {
+    "density": "Density",
+    "compact": "Compact",
+    "normal": "Balanced",
+    "spacious": "Spacious",
+    "columns": "Columns",
+    "resetWidths": "Reset widths",
+    "showAll": "Show all columns",
+    "rowsCount": "{{count}} rows"
   }
 }

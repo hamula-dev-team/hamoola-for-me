@@ -104,37 +104,37 @@ export function BoundaryRevisionsPanel({
           description={t('geography:mapsCenter.noDraftsDesc')}
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] border-collapse text-start text-[13.5px]">
+        <div className="admin-table-shell max-h-[60vh]">
+          <table className="admin-data-table min-w-[700px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-semibold text-ink-muted">
-                <th className="px-4 py-3 text-start">#</th>
-                <th className="px-4 py-3 text-start">{t('geography:columns.status')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:readiness.sourceCol')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.geometryDateLabel')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.licenseLabel')}</th>
-                <th className="px-4 py-3 text-end">{t('geography:columns.actions')}</th>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">{t('geography:columns.status')}</th>
+                <th scope="col" className="col-start">{t('geography:readiness.sourceCol')}</th>
+                <th scope="col">{t('geography:mapsCenter.geometryDateLabel')}</th>
+                <th scope="col">{t('geography:mapsCenter.licenseLabel')}</th>
+                <th scope="col" className="col-sticky-end">{t('geography:columns.actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
+            <tbody>
               {history.map((rev) => (
-                <tr key={rev.revisionId} className="hover:bg-surface-subtle">
-                  <td dir="ltr" className="px-4 py-3 font-mono font-bold text-ink">v{rev.revisionNo}</td>
-                  <td className="px-4 py-3">
+                <tr key={rev.revisionId}>
+                  <td dir="ltr" className="font-mono font-bold text-ink">v{rev.revisionNo}</td>
+                  <td>
                     <StatusBadge
                       label={t(`geography:mapsCenter.revStatuses.${rev.status}`)}
                       tone={rev.status === 'Approved' ? 'success' : rev.status === 'Superseded' ? 'info' : 'neutral'}
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="col-start">
                     <p className="font-bold text-ink">{rev.sourceName}</p>
                     <p className="text-[11.5px] text-ink-muted">{rev.reviewNote ?? rev.sourceVersion}</p>
                   </td>
-                  <td className="px-4 py-3 text-ink-muted">{formatDate(rev.geometryAsOfDate ?? rev.reviewedAtUtc)}</td>
-                  <td className="px-4 py-3">
+                  <td className="text-ink-muted">{formatDate(rev.geometryAsOfDate ?? rev.reviewedAtUtc)}</td>
+                  <td>
                     <StatusBadge label={rev.licenseCode} tone="info" />
                   </td>
-                  <td className="px-4 py-3 text-end">
+                  <td className="col-sticky-end">
                     {rev.canRestore ? (
                       <button
                         type="button"

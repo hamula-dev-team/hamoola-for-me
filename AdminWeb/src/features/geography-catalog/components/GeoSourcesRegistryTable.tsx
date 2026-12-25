@@ -41,20 +41,20 @@ export function GeoSourcesRegistryTable({
   return (
     <div className="space-y-4">
       <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-start text-[13.5px]">
+        <div className="admin-table-shell">
+          <table className="admin-data-table min-w-[760px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-semibold text-ink-muted">
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.sourceCol')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.producerCol')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.licenseLabel')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.commercialCol')}</th>
+              <tr>
+                <th scope="col" className="col-start">{t('geography:mapsCenter.sourceCol')}</th>
+                <th scope="col">{t('geography:mapsCenter.producerCol')}</th>
+                <th scope="col">{t('geography:mapsCenter.licenseLabel')}</th>
+                <th scope="col">{t('geography:mapsCenter.commercialCol')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
+            <tbody>
               {sources.map((src) => (
-                <tr key={src.sourceId} className="hover:bg-surface-subtle">
-                  <td className="px-4 py-3">
+                <tr key={src.sourceId}>
+                  <td className="col-start">
                     <p className="font-bold text-ink">{isEn ? src.nameEn : src.nameAr}</p>
                     <p dir="ltr" className="font-mono text-[11.5px] text-ink-muted">{src.sourceCode}</p>
                   </td>
@@ -82,21 +82,21 @@ export function GeoSourcesRegistryTable({
       </div>
 
       <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-start text-[13px]">
+        <div className="admin-table-shell">
+          <table className="admin-data-table min-w-[780px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-semibold text-ink-muted">
-                <th className="px-4 py-3 text-start">{t('geography:columns.country')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.scopeLabel')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.sourceCol')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:mapsCenter.licenseLabel')}</th>
-                <th className="px-4 py-3 text-start">{t('geography:columns.status')}</th>
+              <tr>
+                <th scope="col" className="col-start">{t('geography:columns.country')}</th>
+                <th scope="col">{t('geography:mapsCenter.scopeLabel')}</th>
+                <th scope="col">{t('geography:mapsCenter.sourceCol')}</th>
+                <th scope="col">{t('geography:mapsCenter.licenseLabel')}</th>
+                <th scope="col">{t('geography:columns.status')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
+            <tbody>
               {rules.map((r) => (
-                <tr key={r.ruleId} className="hover:bg-surface-subtle">
-                  <td className="px-4 py-2.5 font-bold text-ink">{isEn ? r.countryNameEn : r.countryNameAr}</td>
+                <tr key={r.ruleId}>
+                  <td className="col-start font-bold text-ink">{isEn ? r.countryNameEn : r.countryNameAr}</td>
                   <td className="px-4 py-2.5 text-ink-body">
                     {formatScopeLabel ? formatScopeLabel(r.targetScope, isEn) : r.targetScope} ({r.externalLevelCode})
                   </td>
@@ -129,21 +129,21 @@ export function GeoSourcesRegistryTable({
             <AppIcon name="layers" size="md" className="text-primary-text" />
             <h3 className="text-[15px] font-bold text-ink">{t('geography:readiness.batchesTitle')}</h3>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-start text-[13px]">
+          <div className="admin-table-shell">
+            <table className="admin-data-table min-w-[720px]">
               <thead>
-                <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-semibold text-ink-muted">
-                  <th className="px-4 py-3 text-start">{t('geography:readiness.sourceCol')}</th>
-                  <th className="px-4 py-3 text-start">{t('geography:readiness.versionCol')}</th>
-                  <th className="px-4 py-3 text-start">{t('geography:readiness.licenseCol')}</th>
-                  <th className="px-4 py-3 text-start">{t('geography:readiness.recordsCol')}</th>
-                  <th className="px-4 py-3 text-start">{t('geography:readiness.importedAtCol')}</th>
+                <tr>
+                  <th scope="col" className="col-start">{t('geography:readiness.sourceCol')}</th>
+                  <th scope="col">{t('geography:readiness.versionCol')}</th>
+                  <th scope="col">{t('geography:readiness.licenseCol')}</th>
+                  <th scope="col">{t('geography:readiness.recordsCol')}</th>
+                  <th scope="col">{t('geography:readiness.importedAtCol')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line-subtle">
+              <tbody>
                 {recentBatches.map((batch) => (
-                  <tr key={batch.batchId} className="hover:bg-surface-subtle">
-                    <td className="px-4 py-3">
+                  <tr key={batch.batchId}>
+                    <td className="col-start">
                       <p className="font-bold text-ink">{batch.sourceName}</p>
                       <p className="mt-0.5 text-[11.5px] text-ink-muted">{batch.attributionText}</p>
                     </td>

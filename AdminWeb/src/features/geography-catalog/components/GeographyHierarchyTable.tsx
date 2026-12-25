@@ -221,21 +221,21 @@ export function GeographyHierarchyTable({
           </button>
         )}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[680px] border-collapse text-start">
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[680px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12.5px] font-semibold text-ink-muted">
-              <th className="w-14 px-3 py-3 text-center">
+            <tr>
+              <th scope="col" className="w-16">
                 {t('geography:columns.order')}
               </th>
-              <th className="px-4 py-3 text-start">{nameColumnTitle}</th>
+              <th scope="col" className="col-start">{nameColumnTitle}</th>
 
               {level === 'countries' && (
                 <>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('geography:columns.iso')}
                   </th>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('geography:columns.dialCode')}
                   </th>
                 </>
@@ -243,19 +243,19 @@ export function GeographyHierarchyTable({
 
               {showParentRegionColumn &&
                 (level === 'cities' || level === 'logistics-hubs') && (
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('geography:columns.region')}
                   </th>
                 )}
 
               {(level === 'countries' || level === 'regions' || level === 'cities') && (
-                <th className="px-4 py-3 text-start">
+                <th scope="col">
                   {t('geography:columns.coverage')}
                 </th>
               )}
 
               {level === 'logistics-hubs' && (
-                <th className="px-4 py-3 text-start">
+                <th scope="col">
                   {t('geography:columns.cityLink')}
                 </th>
               )}
@@ -264,25 +264,25 @@ export function GeographyHierarchyTable({
                 level === 'districts' ||
                 level === 'logistics-hubs') && (
                 <>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('geography:columns.coordinates')}
                   </th>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('geography:columns.radiusKm')}
                   </th>
                 </>
               )}
 
-              <th className="px-4 py-3 text-start">
+              <th scope="col">
                 {t('geography:columns.status')}
               </th>
-              <th className="px-4 py-3 text-end">
+              <th scope="col" className="col-sticky-end">
                 {t('geography:columns.actions')}
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-line-subtle text-[14px]">
+          <tbody>
             {rows.map((row, rowIndex) => {
               const id = getGeographyRowId(level, row);
               const isProtectedOther = isGeographyRowProtected(level, row);
@@ -398,7 +398,7 @@ export function GeographyHierarchyTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5">
+                  <td className="col-start">
                     <div className="flex flex-wrap items-center gap-2">
                       {countryRow && (
                         <NationalFlagBadge isoAlpha2={countryRow.isoAlpha2} />
@@ -617,7 +617,7 @@ export function GeographyHierarchyTable({
                   </td>
 
                   <td
-                    className="px-4 py-3.5 text-end"
+                    className="col-sticky-end"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">

@@ -93,7 +93,7 @@
   "feePreview": {
     "title": "Summary before submitting",
     "requestedAmount": "Requested amount",
-    "providerFee": "Provider fee",
+    "providerFee": "Transfer fee (provider)",
     "noFee": "No fee",
     "netAmount": "Net received",
     "allowedRange": "Allowed: {{min}} – {{max}} {{currency}}",

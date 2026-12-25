@@ -12,15 +12,18 @@
     "table": "Table"
   },
   "tabs": {
-    "accounts": "Treasury Accounts",
-    "reports": "Cashflow & Revenue Reports",
-    "reconciliations": "Bank Reconciliation Log"
+    "accounts": "Treasury",
+    "userStatements": "User Statements",
+    "trialBalance": "Trial Balance",
+    "settlements": "Settlements & Escrow",
+    "reports": "Cashflow & Revenue",
+    "reconciliations": "Reconciliation Log"
   },
   "actions": {
-    "transferBetweenAccounts": "Transfer Between Hamoola Accounts",
+    "transferBetweenAccounts": "Transfer Funds",
     "fundTreasury": "Fund Treasury",
-    "exportCsv": "Export CSV",
-    "printReport": "Print Report",
+    "exportCsv": "CSV",
+    "printReport": "Print",
     "viewStatement": "Statement",
     "reconcileBank": "Reconcile",
     "backToTreasury": "Back to Treasury",
@@ -53,16 +56,22 @@
     "NegativeAccountAlert": "Overdraft Alert"
   },
   "cards": {
-    "bookBalance": "Current Book Balance",
+    "bookBalance": "Book Balance",
     "inflow": "Inflow (+)",
     "outflow": "Outflow (-)",
+    "inflowShort": "In",
+    "outflowShort": "Out",
     "todayCollection": "Today's Collection",
     "matched100": "Last Bank Audit: 100% Matched",
-    "discrepancy": "Last Bank Audit: Variance {{variance}}",
+    "matchedShort": "Matched",
+    "discrepancy": "Variance {{variance}}",
     "notReconciled": "Not audited yet",
     "negativeWarning": "Negative balance — transfer between Hamoola accounts or fund treasury",
+    "negativeWarningShort": "Negative balance — fund or transfer required",
     "topupBadge": "Top-Up",
     "payoutBadge": "Payout",
+    "topupOnlyBadge": "Deposit only",
+    "payoutOnlyBadge": "Payout only",
     "inactiveBadge": "Inactive"
   },
   "table": {

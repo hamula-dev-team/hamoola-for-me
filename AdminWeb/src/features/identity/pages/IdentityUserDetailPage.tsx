@@ -838,21 +838,21 @@ export function IdentityUserDetailPage() {
                   {t('identity:screens.IdentityUserDetailScreen.otpEmpty')}
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-[#E2E8F0] text-start dark:divide-[#334155]">
-                    <thead className="bg-[#F6F8FB] text-[12px] font-bold text-[#475569] dark:bg-[#0F172A] dark:text-[#94A3B8]">
+                <div className="admin-table-shell max-h-[60vh]">
+                  <table className="admin-data-table min-w-[720px]">
+                    <thead>
                       <tr>
-                        <th className="px-3 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.otpColumns.purpose')}</th>
-                        <th className="px-3 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.otpColumns.portal')}</th>
-                        <th className="px-3 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.otpColumns.phone')}</th>
-                        <th className="px-3 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.otpColumns.attempts')}</th>
-                        <th className="px-3 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.otpColumns.status')}</th>
-                        <th className="px-3 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.otpColumns.createdAt')}</th>
+                        <th scope="col">{t('identity:screens.IdentityUserDetailScreen.otpColumns.purpose')}</th>
+                        <th scope="col">{t('identity:screens.IdentityUserDetailScreen.otpColumns.portal')}</th>
+                        <th scope="col">{t('identity:screens.IdentityUserDetailScreen.otpColumns.phone')}</th>
+                        <th scope="col">{t('identity:screens.IdentityUserDetailScreen.otpColumns.attempts')}</th>
+                        <th scope="col">{t('identity:screens.IdentityUserDetailScreen.otpColumns.status')}</th>
+                        <th scope="col">{t('identity:screens.IdentityUserDetailScreen.otpColumns.createdAt')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] text-[13px] dark:divide-[#334155]">
+                    <tbody>
                       {otpLogs.map((log) => (
-                        <tr key={log.otpId} className="hover:bg-[#F6F8FB] dark:hover:bg-[#0F172A]/60">
+                        <tr key={log.otpId}>
                           <td className="px-3 py-3 font-semibold text-[#14213D] dark:text-[#F1F5F9]">
                             {t(`identity:statuses.otpPurpose.${log.purpose}`, { defaultValue: log.purpose })}
                           </td>
@@ -903,20 +903,20 @@ export function IdentityUserDetailPage() {
                 {t('identity:screens.IdentityUserDetailScreen.termsEmpty')}
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-[#E2E8F0] text-start dark:divide-[#334155]">
-                  <thead className="bg-[#F6F8FB] text-[12px] font-bold text-[#475569] dark:bg-[#0F172A] dark:text-[#94A3B8]">
+              <div className="admin-table-shell max-h-[60vh]">
+                <table className="admin-data-table min-w-[680px]">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.termsColumns.version')}</th>
-                      <th className="px-4 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.termsColumns.title')}</th>
-                      <th className="px-4 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.termsColumns.role')}</th>
-                      <th className="px-4 py-3 text-start">{t('identity:screens.IdentityUserDetailScreen.termsColumns.acceptedAt')}</th>
+                      <th scope="col">{t('identity:screens.IdentityUserDetailScreen.termsColumns.version')}</th>
+                      <th scope="col" className="col-start">{t('identity:screens.IdentityUserDetailScreen.termsColumns.title')}</th>
+                      <th scope="col">{t('identity:screens.IdentityUserDetailScreen.termsColumns.role')}</th>
+                      <th scope="col">{t('identity:screens.IdentityUserDetailScreen.termsColumns.acceptedAt')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-[13.5px] dark:divide-[#334155]">
+                  <tbody>
                     {termsAcceptances.map((item) => (
-                      <tr key={`${item.versionCode}-${item.acceptedAt}`} className="hover:bg-[#F6F8FB] dark:hover:bg-[#0F172A]/60">
-                        <td className="px-4 py-3">
+                      <tr key={`${item.versionCode}-${item.acceptedAt}`}>
+                        <td>
                           <span dir="ltr" className="font-bold text-[#14213D] dark:text-[#F1F5F9]">{item.versionCode}</span>
                           {item.isVersionActive && (
                             <span className="ms-2 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300">
@@ -924,7 +924,7 @@ export function IdentityUserDetailPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-[#14213D] dark:text-[#F1F5F9]">
+                        <td className="col-start text-[#14213D] dark:text-[#F1F5F9]">
                           {locale === 'ar' ? item.titleAr : item.titleEn}
                         </td>
                         <td className="px-4 py-3 text-[#475569] dark:text-[#CBD5E1]">

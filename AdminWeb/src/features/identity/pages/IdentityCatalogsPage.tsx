@@ -348,27 +348,27 @@ export function IdentityCatalogsPage() {
                 {t('identity:screens.IdentityCatalogsScreen.terms.loading')}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-[#E2E8F0] text-start">
-                  <thead className="bg-[#F8FAFC] text-[12px] font-bold text-[#475569]">
+              <div className="admin-table-shell max-h-[65vh]">
+                <table className="admin-data-table min-w-[700px]">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.terms.columns.role')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.terms.columns.version')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.terms.columns.title')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.terms.columns.status')}</th>
-                      <th className="px-4 py-3.5 text-start">{t('identity:screens.IdentityCatalogsScreen.terms.columns.publishedAt')}</th>
+                      <th scope="col">{t('identity:screens.IdentityCatalogsScreen.terms.columns.role')}</th>
+                      <th scope="col">{t('identity:screens.IdentityCatalogsScreen.terms.columns.version')}</th>
+                      <th scope="col" className="col-start">{t('identity:screens.IdentityCatalogsScreen.terms.columns.title')}</th>
+                      <th scope="col">{t('identity:screens.IdentityCatalogsScreen.terms.columns.status')}</th>
+                      <th scope="col">{t('identity:screens.IdentityCatalogsScreen.terms.columns.publishedAt')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-[14px]">
+                  <tbody>
                     {terms.map((item) => (
-                      <tr key={item.id} className="hover:bg-[#F8FAFC]">
-                        <td className="px-4 py-3.5 font-semibold text-[#14213D]">
+                      <tr key={item.id}>
+                        <td className="font-semibold text-[#14213D]">
                           {t(`identity:statuses.role.${item.targetRole}`, { defaultValue: item.targetRole })}
                         </td>
-                        <td dir="ltr" className="px-4 py-3.5 font-bold text-[#14213D]">
+                        <td dir="ltr" className="font-bold text-[#14213D]">
                           {item.versionCode}
                         </td>
-                        <td className="px-4 py-3.5 text-[#14213D]">
+                        <td className="col-start text-[#14213D]">
                           {locale === 'ar' ? item.titleAr : item.titleEn}
                         </td>
                         <td className="px-4 py-3.5">

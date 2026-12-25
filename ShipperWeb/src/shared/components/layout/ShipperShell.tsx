@@ -284,7 +284,7 @@ export function ShipperShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-5 sm:px-6 sm:py-6">
+        <main className="mx-auto w-full max-w-[1920px] flex-1 space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
           {banner}
           {children}
         </main>

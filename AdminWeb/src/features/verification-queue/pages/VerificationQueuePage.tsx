@@ -199,29 +199,29 @@ export function VerificationQueuePage() {
     emptyKey: string,
     mode: 'AVAILABLE' | 'MINE' | 'REJECTED',
   ) => (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-start text-[13.5px]">
+    <div className="admin-table-shell max-h-[65vh]">
+      <table className="admin-data-table">
         <thead>
-          <tr className="border-b border-[#E2E8F0] text-[12px] font-medium text-[#64748B]">
-            <th className="py-3 pe-4 text-start">
+          <tr>
+            <th scope="col" className="col-start">
               {t('queue.applicantCol')}
             </th>
-            <th className="whitespace-nowrap py-3 pe-4 text-start">
+            <th scope="col">
               {t('queue.typeDocCol')}
             </th>
-            <th className="whitespace-nowrap py-3 pe-4 text-start">
+            <th scope="col">
               {mode === 'MINE' ? t('queue.oversightCols.remaining') : t('queue.dateCol')}
             </th>
-            <th className="whitespace-nowrap py-3 pe-4 text-start">
+            <th scope="col">
               {t('queue.statusCol')}
             </th>
-            <th className="whitespace-nowrap py-3 text-end">
+            <th scope="col" className="col-sticky-end">
               {t('queue.actionCol')}
             </th>
           </tr>
         </thead>
 
-        <tbody className="divide-y divide-[#F1F5F9]">
+        <tbody>
           {items.map((item) => {
             const initialChar = item.applicantName.trim().slice(0, 1) || '•';
             const docTitle = getModuleTabTitle(item, isAr);
@@ -232,11 +232,8 @@ export function VerificationQueuePage() {
             const isBusy = busyRequestId === item.id;
 
             return (
-              <tr
-                key={item.id}
-                className="transition-colors hover:bg-[#F8FAFC]"
-              >
-                <td className="py-3.5 pe-3">
+              <tr key={item.id}>
+                <td className="col-start">
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[13px] font-bold text-[#475569]">
                       {initialChar}
@@ -298,8 +295,8 @@ export function VerificationQueuePage() {
                   </span>
                 </td>
 
-                <td className="whitespace-nowrap py-3.5 text-end">
-                  <div className="inline-flex items-center justify-end gap-2">
+                <td className="col-sticky-end whitespace-nowrap">
+                  <div className="inline-flex items-center justify-center gap-2">
                     {viewMode === 'OBSERVER' || mode === 'REJECTED' ? (
                       <button
                         type="button"
@@ -350,29 +347,29 @@ export function VerificationQueuePage() {
   );
 
   const renderOversightActiveRows = (items: VerificationRequestItem[]) => (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-start text-[13.5px]">
+    <div className="admin-table-shell max-h-[65vh]">
+      <table className="admin-data-table">
         <thead>
-          <tr className="border-b border-[#E2E8F0] text-[12px] font-medium text-[#64748B]">
-            <th className="py-3 pe-4 text-start">
+          <tr>
+            <th scope="col" className="col-start">
               {t('queue.applicantCol')}
             </th>
-            <th className="whitespace-nowrap py-3 pe-4 text-start">
+            <th scope="col">
               {t('queue.typeDocCol')}
             </th>
-            <th className="whitespace-nowrap py-3 pe-4 text-start">
+            <th scope="col">
               {t('queue.oversightCols.reviewer')}
             </th>
-            <th className="whitespace-nowrap py-3 pe-4 text-start">
+            <th scope="col">
               {t('queue.oversightCols.remaining')}
             </th>
-            <th className="whitespace-nowrap py-3 text-end">
+            <th scope="col" className="col-sticky-end">
               {t('queue.oversightCols.action')}
             </th>
           </tr>
         </thead>
 
-        <tbody className="divide-y divide-[#F1F5F9]">
+        <tbody>
           {items.map((item) => {
             const initialChar = item.applicantName.trim().slice(0, 1) || '•';
             const docTitle = getModuleTabTitle(item, isAr);
@@ -392,9 +389,9 @@ export function VerificationQueuePage() {
               <tr
                 key={item.id}
                 onClick={() => navigate(`/verification-queue/${item.id}`)}
-                className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
+                className="cursor-pointer"
               >
-                <td className="py-3.5 pe-3">
+                <td className="col-start">
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[13px] font-bold text-[#475569]">
                       {initialChar}

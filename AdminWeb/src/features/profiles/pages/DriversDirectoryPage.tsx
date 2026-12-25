@@ -413,41 +413,41 @@ export function DriversDirectoryPage() {
           />
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-start text-[13px]">
+        <div className="admin-table-shell max-h-[65vh]">
+          <table className="admin-data-table min-w-[820px]">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-[12px] text-[#64748B]">
-                <th className="py-3 pe-4 text-start font-bold">
+              <tr>
+                <th scope="col" className="col-start">
                   {t('profiles.drivers.colDriver')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.drivers.colCategory')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.drivers.colLicense')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.drivers.colFleetScope')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('profiles.common.expiryCol')}
                 </th>
-                <th className="py-3 pe-4 text-start font-bold">
+                <th scope="col">
                   {t('queue.statusCol')}
                 </th>
-                <th className="py-3 text-end font-bold">
+                <th scope="col" className="col-sticky-end">
                   {t('queue.actionCol')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody>
               {filtered.map((row) => (
                 <tr
                   key={row.driver.id}
                   onClick={() => navigate(`/drivers/${row.driver.id}`)}
-                  className="cursor-pointer transition-colors hover:bg-[#F8FAFC]"
+                  className="cursor-pointer"
                 >
-                  <td className="py-3.5 pe-4 text-start">
+                  <td className="col-start">
                     <div className="font-bold text-[#14213D]">
                       {row.identity?.fullNameAr ?? row.driver.userId}
                     </div>
@@ -514,7 +514,7 @@ export function DriversDirectoryPage() {
                       isAr={isAr}
                     />
                   </td>
-                  <td className="py-3.5 text-end">
+                  <td className="col-sticky-end">
                     <button
                       type="button"
                       onClick={(e) => {

@@ -315,7 +315,7 @@ internal sealed class EscrowOperationsAdminService(
                 s.UpdatedAtUtc,
                 s.ConcurrencyVersion,
                 esc?.EscrowOperationId,
-                esc is not null ? $"LD-{esc.LoadId.ToString("N")[..6].ToUpperInvariant()}" : null,
+                esc is not null ? $"LD-{esc.LoadId.ToString("N")[^6..].ToUpperInvariant()}" : null,
                 esc?.CurrencyCode,
                 esc?.TotalHoldAmount,
                 owner?.DisplayName,
@@ -325,7 +325,7 @@ internal sealed class EscrowOperationsAdminService(
 
     private static FinanceOutboxSummaryDto MapOutboxDto(FinanceOutboxMessage msg)
     {
-        var shortHex = msg.SourceOperationId.ToString("N")[..6].ToUpperInvariant();
+        var shortHex = msg.SourceOperationId.ToString("N")[^6..].ToUpperInvariant();
         var opCode = msg.SourceOperationType switch
         {
             "WalletTopUpRequest" or "WalletTopUp" => $"TOP-{shortHex}",

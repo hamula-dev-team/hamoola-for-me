@@ -13,24 +13,6 @@ export interface ProviderCatalogCardProps {
   onToggle: (provider: FinancialProviderDto) => void;
 }
 
-function railColor(provider: FinancialProviderDto): string {
-  if (!provider.isActive) return 'bg-ink-faint';
-  switch (provider.providerCategory) {
-    case 'Bank':
-      return 'bg-primary';
-    case 'MobileEWallet':
-      return 'bg-success';
-    default:
-      return 'bg-copper-accent';
-  }
-}
-
-function categoryTone(category: FinancialProviderDto['providerCategory']) {
-  if (category === 'Bank') return 'info' as const;
-  if (category === 'MobileEWallet') return 'success' as const;
-  return 'warning' as const;
-}
-
 /** Elevated card representing one bank, mobile wallet, or remittance network provider. */
 export function ProviderCatalogCard({
   provider,
@@ -51,10 +33,8 @@ export function ProviderCatalogCard({
         provider.isActive ? '' : 'opacity-80'
       }`}
     >
-      <div className={`h-1.5 w-full ${railColor(provider)}`} aria-hidden="true" />
-
       <div className="flex flex-1 flex-col gap-4 p-5">
-        {/* Header: Brand Logo + Name + Code + Status */}
+        {/* Header: Brand Logo + Name + Category + Status */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
             <ProviderBrandBadge
@@ -67,16 +47,12 @@ export function ProviderCatalogCard({
             <div className="min-w-0">
               <h3
                 className="line-clamp-2 text-[14.5px] font-bold leading-snug text-ink"
-                title={primaryName}
+                title={`${primaryName} (${provider.providerCode})`}
               >
                 {primaryName}
               </h3>
-              <p
-                dir="ltr"
-                className="mt-0.5 truncate text-start font-mono text-[11.5px] font-semibold text-ink-muted"
-                title={secondaryName}
-              >
-                {provider.providerCode}
+              <p className="mt-0.5 text-[12px] font-medium text-ink-muted" title={secondaryName}>
+                {t(`providers:categories.${provider.providerCategory}`)}
               </p>
             </div>
           </div>
@@ -102,20 +78,12 @@ export function ProviderCatalogCard({
           </div>
         </div>
 
-        {/* Category + Country + Supported Currencies */}
+        {/* Supported Currencies */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <StatusBadge
-            label={t(`providers:categories.${provider.providerCategory}`)}
-            tone={categoryTone(provider.providerCategory)}
-          />
-          <span className="rounded-md border border-line-subtle bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-bold text-ink-body">
-            {provider.countryIso2}
-          </span>
-          <span className="mx-0.5 h-3.5 w-px bg-line-subtle" aria-hidden="true" />
           {provider.supportedCurrencies.map((code) => (
             <span
               key={code}
-              className="rounded-md bg-primary-soft px-2 py-0.5 font-mono text-[11px] font-bold text-primary-text"
+              className="rounded-md bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-bold text-ink-secondary"
             >
               {code}
             </span>

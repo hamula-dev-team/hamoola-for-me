@@ -27,6 +27,7 @@ import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { partnerWalletApi } from '../api/walletApi.ts';
 import { PlatformAccountPicker } from '../components/PlatformAccountPicker.tsx';
+import { buildCustomerLedgerRows } from '../utils/formatCustomerLedger.ts';
 import type {
   FundingOptionsDto,
   LedgerEntryDto,
@@ -539,6 +540,31 @@ export function PartnerWalletPage() {
     }
   };
 
+  const handleDownloadStatementPdf = async () => {
+    try {
+      const token = getActivePartnerToken();
+      const url = `${getApiBaseUrl()}/api/v1/finance/my-statement/pdf?currencyCode=${encodeURIComponent(displayCurrency)}&lang=${encodeURIComponent(lang)}`;
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (actor.actorUserId) headers['X-Hamoola-Actor-User-Id'] = actor.actorUserId;
+      if (actor.partnerAccountId) headers['X-Hamoola-Account-Id'] = actor.partnerAccountId;
+      const res = await fetch(url, { method: 'GET', credentials: 'include', headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `hamoola-statement-${displayCurrency}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      pushToast('success', lang === 'ar' ? 'تم تحميل كشف الحساب PDF.' : 'Statement PDF downloaded.');
+    } catch {
+      pushToast('error', lang === 'ar' ? 'تعذّر تحميل كشف الحساب PDF.' : 'Failed to download PDF.');
+    }
+  };
+
   return (
     <PartnerShell breadcrumb={[t('wallet:title')]}>
       <ToastBanner
@@ -549,7 +575,7 @@ export function PartnerWalletPage() {
         onResume={resumeToast}
       />
 
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="w-full space-y-6">
         {/* Quiet Executive Header — 1 primary CTA, 1 secondary, 1 icon refresh */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -576,7 +602,17 @@ export function PartnerWalletPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleDownloadStatementPdf()}
+              title={lang === 'ar' ? 'تحميل كشف الحساب PDF' : 'Download Statement PDF'}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink"
+            >
+              <AppIcon name="fileText" size="xs" />
+              <span>PDF</span>
+            </button>
+
             <button
               type="button"
               onClick={() => void loadWorkspace()}
@@ -699,7 +735,7 @@ export function PartnerWalletPage() {
                         <PaymentBrandIcon
                           providerCode={acc.providerCode}
                           logoUrl={acc.providerLogoUrl}
-                          alt={lang === 'ar' ? acc.providerNameAr : acc.providerNameEn}
+                          alt=""
                           size={28}
                           fallback={<AppIcon name="building" size="xs" />}
                         />
@@ -800,38 +836,40 @@ export function PartnerWalletPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-line-subtle">
-                  {ledger.map((entry) => (
+                  {buildCustomerLedgerRows(ledger, lang).map((row) => (
                     <div
-                      key={entry.ledgerEntryId}
+                      key={row.id}
                       className="flex flex-wrap items-center justify-between gap-3 py-3.5"
                     >
                       <div className="flex items-center gap-3">
                         <span
                           className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
-                            entry.entrySide === 'Credit'
+                            row.tone === 'success'
                               ? 'border-success-border bg-success-soft text-success-strong'
-                              : 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                              : row.tone === 'warning'
+                                ? 'border-warning-border bg-warning-soft text-warning-strong'
+                                : 'border-line-subtle bg-surface-subtle text-ink-secondary'
                           }`}
                         >
                           <AppIcon name="wallet" size="xs" />
                         </span>
                         <div>
                           <p className="text-[13.5px] font-bold text-ink">
-                            {entry.entryMemo || entry.accountName}
+                            {row.title}
                           </p>
-                          <p className="font-mono text-[11.5px] text-ink-muted">
-                            #{entry.ledgerSequence} • {entry.balanceBucket}
+                          <p className="text-[11.5px] text-ink-muted tabular-nums">
+                            {row.subtitle}
                           </p>
                         </div>
                       </div>
                       <span
                         dir="ltr"
                         className={`font-mono text-[14px] font-extrabold tabular-nums ${
-                          entry.entrySide === 'Credit' ? 'text-success-strong' : 'text-ink'
+                          row.isCredit ? 'text-success-strong' : 'text-ink'
                         }`}
                       >
-                        {entry.entrySide === 'Credit' ? '+' : '-'}
-                        {formatMoney(entry.amount, entry.currencyCode, lang)}
+                        {row.isCredit ? '+' : '-'}
+                        {formatMoney(row.amount, row.currencyCode, lang)}
                       </span>
                     </div>
                   ))}

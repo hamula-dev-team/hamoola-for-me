@@ -55,11 +55,6 @@ export function ProviderConfigCard({
         config.isCurrent ? '' : 'opacity-80'
       }`}
     >
-      <div
-        className={`h-1.5 w-full ${config.isCurrent ? 'bg-success' : 'bg-ink-faint'}`}
-        aria-hidden="true"
-      />
-
       <div className="flex flex-1 flex-col gap-4 p-5">
         {/* Header: Brand Logo + Provider + Version Badge */}
         <div className="flex items-start justify-between gap-3">
@@ -74,15 +69,12 @@ export function ProviderConfigCard({
             <div className="min-w-0">
               <h3
                 className="line-clamp-2 text-[14.5px] font-bold leading-snug text-ink"
-                title={provName}
+                title={provider?.providerCode ? `${provName} (${provider.providerCode})` : provName}
               >
                 {provName}
               </h3>
-              <p
-                dir="ltr"
-                className="mt-0.5 truncate text-start font-mono text-[11.5px] font-semibold text-ink-muted"
-              >
-                {provider?.providerCode ?? '—'}
+              <p className="mt-0.5 truncate text-[12px] font-medium text-ink-muted">
+                {provider ? t(`providers:categories.${provider.providerCategory}`) : '—'}
               </p>
             </div>
           </div>

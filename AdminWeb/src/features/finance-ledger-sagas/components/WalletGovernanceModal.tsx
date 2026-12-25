@@ -341,73 +341,49 @@ export function WalletGovernanceModal({
                   </div>
 
                   {reconcileResult ? (
-                    <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[10px] bg-surface/85 p-2.5 text-[12px]">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-ink-muted">
-                          {t('ledgerSagas:drawer.reconcileWalletAvailable')}:
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="font-mono font-bold text-ink tabular-nums"
-                        >
-                          {formatMoney(
-                            reconcileResult.projectedAvailable,
-                            decimalsMap,
-                            wallet.currencyCode,
-                          )}
-                        </span>
+                    <dl className="mt-2.5 divide-y divide-line-subtle rounded-[10px] bg-surface px-3 py-1 text-[12px]">
+                      <div className="flex items-center justify-between gap-3 py-1.5">
+                        <dt className="text-ink-muted">
+                          {t('ledgerSagas:drawer.reconcileWalletAvailable')}
+                        </dt>
+                        <dd dir="ltr" className="font-mono font-bold text-ink tabular-nums">
+                          {formatMoney(reconcileResult.projectedAvailable, decimalsMap, wallet.currencyCode)}
+                        </dd>
                       </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-ink-muted">
-                          {t('ledgerSagas:drawer.reconcileLedgerAvailable')}:
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="font-mono font-bold text-ink tabular-nums"
-                        >
-                          {formatMoney(
-                            reconcileResult.ledgerAvailable,
-                            decimalsMap,
-                            wallet.currencyCode,
-                          )}
-                        </span>
+                      <div className="flex items-center justify-between gap-3 py-1.5">
+                        <dt className="text-ink-muted">
+                          {t('ledgerSagas:drawer.reconcileLedgerAvailable')}
+                        </dt>
+                        <dd dir="ltr" className="font-mono font-bold text-ink tabular-nums">
+                          {formatMoney(reconcileResult.ledgerAvailable, decimalsMap, wallet.currencyCode)}
+                        </dd>
                       </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-ink-muted">
-                          {t('ledgerSagas:drawer.reconcileWalletHeld')}:
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="font-mono font-bold text-ink tabular-nums"
-                        >
-                          {formatMoney(
-                            reconcileResult.projectedHeld,
-                            decimalsMap,
-                            wallet.currencyCode,
-                          )}
-                        </span>
+                      <div className="flex items-center justify-between gap-3 py-1.5">
+                        <dt className="text-ink-muted">
+                          {t('ledgerSagas:drawer.reconcileWalletHeld')}
+                        </dt>
+                        <dd dir="ltr" className="font-mono font-bold text-ink tabular-nums">
+                          {formatMoney(reconcileResult.projectedHeld, decimalsMap, wallet.currencyCode)}
+                        </dd>
                       </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-ink-muted">
-                          {t('ledgerSagas:drawer.reconcileTotalDelta')}:
-                        </span>
-                        <span
+                      <div className="flex items-center justify-between gap-3 py-1.5">
+                        <dt className="text-ink-muted">
+                          {t('ledgerSagas:drawer.reconcileTotalDelta')}
+                        </dt>
+                        <dd
                           dir="ltr"
                           className={`font-mono font-bold tabular-nums ${
-                            reconcileResult.isBalanced
-                              ? 'text-success-strong'
-                              : 'text-danger-strong'
+                            reconcileResult.isBalanced ? 'text-success-strong' : 'text-danger-strong'
                           }`}
                         >
                           {formatMoney(
-                            reconcileResult.availableDelta +
-                              reconcileResult.heldDelta,
+                            reconcileResult.availableDelta + reconcileResult.heldDelta,
                             decimalsMap,
                             wallet.currencyCode,
                           )}
-                        </span>
+                        </dd>
                       </div>
-                    </div>
+                    </dl>
                   ) : (
                     <p className="mt-1.5 text-[12px] text-ink-secondary">
                       {t('ledgerSagas:drawer.reconcilePrompt')}

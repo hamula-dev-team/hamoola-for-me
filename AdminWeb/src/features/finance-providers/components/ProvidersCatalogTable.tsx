@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import type {
   FinancialProviderConfigDto,
   FinancialProviderDto,
@@ -61,6 +67,63 @@ export function ProvidersCatalogTable({
   const isArabic = i18n.language === 'ar';
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const provTable = useTablePreferences('finance-providers-catalog');
+  const cfgTable = useTablePreferences('finance-providers-configs');
+  const accTable = useTablePreferences('finance-platform-accounts');
+
+  const sortedProviders = useMemo(() => {
+    const base = [...providers].sort((a, b) => a.sortOrder - b.sortOrder);
+    return provTable.sortState.direction
+      ? sortTableRows(
+          base,
+          provTable.sortState,
+          {
+            order: (p) => p.sortOrder,
+            provider: (p) => (isArabic ? p.nameAr : p.nameEn),
+            category: (p) => p.providerCategory,
+            status: (p) => Number(p.isActive),
+          },
+          isArabic ? 'ar' : 'en',
+        )
+      : base;
+  }, [isArabic, provTable.sortState, providers]);
+
+  const sortedConfigs = useMemo(() => {
+    const base = [...configs].sort((a, b) => {
+      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+      return b.configVersion - a.configVersion;
+    });
+    return cfgTable.sortState.direction
+      ? sortTableRows(
+          base,
+          cfgTable.sortState,
+          {
+            version: (c) => c.configVersion,
+            mode: (c) => c.integrationMode,
+            fee: (c) => c.feeValue,
+          },
+          isArabic ? 'ar' : 'en',
+        )
+      : base;
+  }, [cfgTable.sortState, configs, isArabic]);
+
+  const sortedAccounts = useMemo(() => {
+    const base = [...accounts].sort((a, b) => a.sortOrder - b.sortOrder);
+    return accTable.sortState.direction
+      ? sortTableRows(
+          base,
+          accTable.sortState,
+          {
+            order: (a) => a.sortOrder,
+            account: (a) => (isArabic ? a.accountDisplayNameAr : a.accountDisplayNameEn),
+            number: (a) => a.accountNumberOrIdentifier,
+            balance: (a) => a.ledgerBalance ?? 0,
+            status: (a) => Number(a.isActive),
+          },
+          isArabic ? 'ar' : 'en',
+        )
+      : base;
+  }, [accTable.sortState, accounts, isArabic]);
 
   const providerMap = new Map(allProviders.map((p) => [p.providerId, p]));
   const activeTopupAccounts = allAccounts.filter(
@@ -168,40 +231,65 @@ export function ProvidersCatalogTable({
   };
 
   if (tab === 'providers') {
-    const sorted = [...providers].sort((a, b) => a.sortOrder - b.sortOrder);
-    const orderedIds = sorted.map((p) => p.providerId);
+    const orderedIds = sortedProviders.map((p) => p.providerId);
+    const canDragProv = !hasActiveFilters && !provTable.sortState.direction;
 
     return (
       <div className="overflow-hidden rounded-[16px] border border-line-subtle bg-surface admin-surface-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-start">
+        <TableToolbar
+          density={provTable.density}
+          onChangeDensity={provTable.setDensity}
+          hasCustomWidths={provTable.hasCustomWidths}
+          onResetWidths={provTable.resetColumnWidths}
+          totalCount={sortedProviders.length}
+        />
+        <div className="admin-table-shell max-h-[65vh]">
+          <table className="admin-data-table min-w-[920px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                <th className="w-16 px-4 py-3 text-start">
-                  {t('providers:columns.order')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.provider')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.categoryCountry')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.currencies')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.capabilities')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.status')}
-                </th>
-                <th className="w-36 px-4 py-3 text-end">
+              <tr>
+                <ResizableSortableTh
+                  columnKey="order"
+                  label={t('providers:columns.order')}
+                  sortState={provTable.sortState}
+                  onToggleSort={provTable.toggleSort}
+                  width={provTable.columnWidths.order}
+                  onResize={provTable.setColumnWidth}
+                  className="w-16"
+                />
+                <ResizableSortableTh
+                  columnKey="provider"
+                  label={t('providers:columns.provider')}
+                  sortState={provTable.sortState}
+                  onToggleSort={provTable.toggleSort}
+                  width={provTable.columnWidths.provider}
+                  onResize={provTable.setColumnWidth}
+                  align="start"
+                />
+                <ResizableSortableTh
+                  columnKey="category"
+                  label={t('providers:columns.categoryCountry')}
+                  sortState={provTable.sortState}
+                  onToggleSort={provTable.toggleSort}
+                  width={provTable.columnWidths.category}
+                  onResize={provTable.setColumnWidth}
+                />
+                <th scope="col">{t('providers:columns.currencies')}</th>
+                <th scope="col">{t('providers:columns.capabilities')}</th>
+                <ResizableSortableTh
+                  columnKey="status"
+                  label={t('providers:columns.status')}
+                  sortState={provTable.sortState}
+                  onToggleSort={provTable.toggleSort}
+                  width={provTable.columnWidths.status}
+                  onResize={provTable.setColumnWidth}
+                />
+                <th scope="col" className="col-sticky-end w-36">
                   {t('providers:columns.actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {sorted.map((item) => {
+            <tbody>
+              {sortedProviders.map((item) => {
                 const primaryName = isArabic ? item.nameAr : item.nameEn;
                 const lockedSole =
                   item.isActive && isSoleTopupProvider(item.providerId);
@@ -211,12 +299,12 @@ export function ProvidersCatalogTable({
                 return (
                   <tr
                     key={item.providerId}
-                    draggable={!hasActiveFilters}
+                    draggable={canDragProv}
                     onDragStart={() => {
-                      if (!hasActiveFilters) setDraggingId(item.providerId);
+                      if (canDragProv) setDraggingId(item.providerId);
                     }}
                     onDragOver={(e) => {
-                      if (!hasActiveFilters) {
+                      if (canDragProv) {
                         e.preventDefault();
                         setDragOverId(item.providerId);
                       }
@@ -226,7 +314,7 @@ export function ProvidersCatalogTable({
                     }}
                     onDrop={(e) => {
                       e.preventDefault();
-                      if (!hasActiveFilters) {
+                      if (canDragProv) {
                         handleDropOrder(
                           item.providerId,
                           orderedIds,
@@ -238,17 +326,13 @@ export function ProvidersCatalogTable({
                       setDraggingId(null);
                       setDragOverId(null);
                     }}
-                    className={`transition-colors ${
-                      item.isActive
-                        ? 'hover:bg-surface-subtle'
-                        : 'bg-surface-subtle/60 opacity-75'
-                    } ${dragOverId === item.providerId ? 'outline-2 outline-dashed outline-primary' : ''}`}
+                    className={`${item.isActive ? '' : 'opacity-75'} ${dragOverId === item.providerId ? 'outline-2 outline-dashed outline-primary' : ''}`}
                   >
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
+                    <td>
+                      <div className="inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
                         <span
                           aria-label={t('providers:columns.dragAria')}
-                          className={`text-ink-faint ${hasActiveFilters ? 'cursor-not-allowed opacity-40' : 'cursor-grab'}`}
+                          className={`text-ink-faint ${!canDragProv ? 'cursor-not-allowed opacity-40' : 'cursor-grab'}`}
                         >
                           <AppIcon name="gripVertical" size="xs" />
                         </span>
@@ -256,7 +340,7 @@ export function ProvidersCatalogTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="col-start">
                       <div className="flex items-center gap-3">
                         <ProviderBrandBadge
                           providerCode={item.providerCode}
@@ -277,8 +361,8 @@ export function ProvidersCatalogTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <td>
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
                         <StatusBadge
                           label={t(`providers:categories.${item.providerCategory}`)}
                           tone={
@@ -295,8 +379,8 @@ export function ProvidersCatalogTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap gap-1">
+                    <td>
+                      <div className="flex flex-wrap justify-center gap-1">
                         {item.supportedCurrencies.map((code) => (
                           <span
                             key={code}
@@ -308,8 +392,8 @@ export function ProvidersCatalogTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap gap-1">
+                    <td>
+                      <div className="flex flex-wrap justify-center gap-1">
                         {item.supportsManualReceiptTopup && (
                           <StatusBadge
                             label={t('providers:badges.manualTopup')}
@@ -331,7 +415,7 @@ export function ProvidersCatalogTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td>
                       {lockedSole ? (
                         <StatusBadge
                           label={t('providers:badges.lastPlatformLocked')}
@@ -351,8 +435,8 @@ export function ProvidersCatalogTable({
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="col-sticky-end">
+                      <div className="flex items-center justify-center gap-2">
                         <button
                           type="button"
                           onClick={() => onEditProvider(item)}
@@ -402,42 +486,53 @@ export function ProvidersCatalogTable({
   }
 
   if (tab === 'configs') {
-    const sorted = [...configs].sort((a, b) => {
-      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
-      return b.configVersion - a.configVersion;
-    });
-
     return (
       <div className="overflow-hidden rounded-[16px] border border-line-subtle bg-surface admin-surface-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] border-collapse text-start">
+        <TableToolbar
+          density={cfgTable.density}
+          onChangeDensity={cfgTable.setDensity}
+          hasCustomWidths={cfgTable.hasCustomWidths}
+          onResetWidths={cfgTable.resetColumnWidths}
+          totalCount={sortedConfigs.length}
+        />
+        <div className="admin-table-shell max-h-[65vh]">
+          <table className="admin-data-table min-w-[900px]">
             <thead>
-              <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.provider')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.version')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.integrationMode')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.fee')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.bounds')}
-                </th>
-                <th className="px-4 py-3 text-start">
-                  {t('providers:columns.auditReason')}
-                </th>
-                <th className="w-40 px-4 py-3 text-end">
+              <tr>
+                <th scope="col" className="col-start">{t('providers:columns.provider')}</th>
+                <ResizableSortableTh
+                  columnKey="version"
+                  label={t('providers:columns.version')}
+                  sortState={cfgTable.sortState}
+                  onToggleSort={cfgTable.toggleSort}
+                  width={cfgTable.columnWidths.version}
+                  onResize={cfgTable.setColumnWidth}
+                />
+                <ResizableSortableTh
+                  columnKey="mode"
+                  label={t('providers:columns.integrationMode')}
+                  sortState={cfgTable.sortState}
+                  onToggleSort={cfgTable.toggleSort}
+                  width={cfgTable.columnWidths.mode}
+                  onResize={cfgTable.setColumnWidth}
+                />
+                <ResizableSortableTh
+                  columnKey="fee"
+                  label={t('providers:columns.fee')}
+                  sortState={cfgTable.sortState}
+                  onToggleSort={cfgTable.toggleSort}
+                  width={cfgTable.columnWidths.fee}
+                  onResize={cfgTable.setColumnWidth}
+                />
+                <th scope="col">{t('providers:columns.bounds')}</th>
+                <th scope="col" className="col-start">{t('providers:columns.auditReason')}</th>
+                <th scope="col" className="col-sticky-end w-40">
                   {t('providers:columns.actions')}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-subtle">
-              {sorted.map((cfg) => {
+            <tbody>
+              {sortedConfigs.map((cfg) => {
                 const prov = providerMap.get(cfg.financialProviderId);
                 const provName = prov
                   ? isArabic
@@ -461,13 +556,9 @@ export function ProvidersCatalogTable({
                 return (
                   <tr
                     key={cfg.providerConfigId}
-                    className={`transition-colors ${
-                      cfg.isCurrent
-                        ? 'hover:bg-surface-subtle'
-                        : 'bg-surface-subtle/70 opacity-80'
-                    }`}
+                    className={cfg.isCurrent ? '' : 'opacity-80'}
                   >
-                    <td className="px-4 py-3.5">
+                    <td className="col-start">
                       <div className="flex items-center gap-3">
                         <ProviderBrandBadge
                           providerCode={prov?.providerCode ?? 'CFG'}
@@ -486,7 +577,7 @@ export function ProvidersCatalogTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td>
                       <StatusBadge
                         label={
                           cfg.isCurrent
@@ -502,8 +593,8 @@ export function ProvidersCatalogTable({
                       />
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <td>
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
                         <StatusBadge
                           label={t(`providers:modes.${cfg.integrationMode}`)}
                           tone={
@@ -521,21 +612,21 @@ export function ProvidersCatalogTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 font-mono text-[13px] font-semibold text-ink tabular-nums">
+                    <td dir="ltr" className="font-mono text-[13px] font-semibold text-ink tabular-nums">
                       {feeDisplay}
                     </td>
 
-                    <td className="px-4 py-3.5 font-mono text-[12.5px] text-ink-secondary tabular-nums">
+                    <td dir="ltr" className="font-mono text-[12.5px] text-ink-secondary tabular-nums whitespace-nowrap">
                       {boundsDisplay}
                     </td>
 
-                    <td className="max-w-[240px] px-4 py-3.5 text-[12.5px] text-ink-secondary">
+                    <td className="col-start max-w-[240px] text-[12.5px] text-ink-secondary">
                       <span className="line-clamp-2" title={cfg.auditReason || cfg.vaultSecretRef || undefined}>
                         {cfg.auditReason || cfg.vaultSecretRef || t('providers:badges.noValue')}
                       </span>
                     </td>
 
-                    <td className="px-4 py-3.5 text-end">
+                    <td className="col-sticky-end">
                       <button
                         type="button"
                         onClick={() => onPublishConfig(cfg)}
@@ -556,42 +647,72 @@ export function ProvidersCatalogTable({
   }
 
   // Tab 3: Hamoula Platform Accounts
-  const sortedAccounts = [...accounts].sort((a, b) => a.sortOrder - b.sortOrder);
   const accountIds = sortedAccounts.map((a) => a.platformAccountId);
+  const canDragAcc = !hasActiveFilters && !accTable.sortState.direction;
 
   return (
     <div className="overflow-hidden rounded-[16px] border border-line-subtle bg-surface admin-surface-card">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse text-start">
+      <TableToolbar
+        density={accTable.density}
+        onChangeDensity={accTable.setDensity}
+        hasCustomWidths={accTable.hasCustomWidths}
+        onResetWidths={accTable.resetColumnWidths}
+        totalCount={sortedAccounts.length}
+      />
+      <div className="admin-table-shell max-h-[65vh]">
+        <table className="admin-data-table min-w-[960px]">
           <thead>
-            <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-              <th className="w-16 px-4 py-3 text-start">
-                {t('providers:columns.order')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('providers:columns.accountName')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('providers:columns.accountNumber')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('providers:columns.ledgerLink')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('providers:columns.dailyLimit')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('providers:columns.capabilities')}
-              </th>
-              <th className="px-4 py-3 text-start">
-                {t('providers:columns.status')}
-              </th>
-              <th className="w-36 px-4 py-3 text-end">
+            <tr>
+              <ResizableSortableTh
+                columnKey="order"
+                label={t('providers:columns.order')}
+                sortState={accTable.sortState}
+                onToggleSort={accTable.toggleSort}
+                width={accTable.columnWidths.order}
+                onResize={accTable.setColumnWidth}
+                className="w-16"
+              />
+              <ResizableSortableTh
+                columnKey="account"
+                label={t('providers:columns.accountName')}
+                sortState={accTable.sortState}
+                onToggleSort={accTable.toggleSort}
+                width={accTable.columnWidths.account}
+                onResize={accTable.setColumnWidth}
+                align="start"
+              />
+              <ResizableSortableTh
+                columnKey="number"
+                label={t('providers:columns.accountNumber')}
+                sortState={accTable.sortState}
+                onToggleSort={accTable.toggleSort}
+                width={accTable.columnWidths.number}
+                onResize={accTable.setColumnWidth}
+              />
+              <ResizableSortableTh
+                columnKey="balance"
+                label={t('providers:columns.ledgerLink')}
+                sortState={accTable.sortState}
+                onToggleSort={accTable.toggleSort}
+                width={accTable.columnWidths.balance}
+                onResize={accTable.setColumnWidth}
+              />
+              <th scope="col">{t('providers:columns.dailyLimit')}</th>
+              <th scope="col">{t('providers:columns.capabilities')}</th>
+              <ResizableSortableTh
+                columnKey="status"
+                label={t('providers:columns.status')}
+                sortState={accTable.sortState}
+                onToggleSort={accTable.toggleSort}
+                width={accTable.columnWidths.status}
+                onResize={accTable.setColumnWidth}
+              />
+              <th scope="col" className="col-sticky-end w-36">
                 {t('providers:columns.actions')}
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line-subtle">
+          <tbody>
             {sortedAccounts.map((acc) => {
               const prov = providerMap.get(acc.financialProviderId);
               const primaryName = isArabic
@@ -607,12 +728,12 @@ export function ProvidersCatalogTable({
               return (
                 <tr
                   key={acc.platformAccountId}
-                  draggable={!hasActiveFilters}
+                  draggable={canDragAcc}
                   onDragStart={() => {
-                    if (!hasActiveFilters) setDraggingId(acc.platformAccountId);
+                    if (canDragAcc) setDraggingId(acc.platformAccountId);
                   }}
                   onDragOver={(e) => {
-                    if (!hasActiveFilters) {
+                    if (canDragAcc) {
                       e.preventDefault();
                       setDragOverId(acc.platformAccountId);
                     }
@@ -624,7 +745,7 @@ export function ProvidersCatalogTable({
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
-                    if (!hasActiveFilters) {
+                    if (canDragAcc) {
                       handleDropOrder(
                         acc.platformAccountId,
                         accountIds,
@@ -636,17 +757,13 @@ export function ProvidersCatalogTable({
                     setDraggingId(null);
                     setDragOverId(null);
                   }}
-                  className={`transition-colors ${
-                    acc.isActive
-                      ? 'hover:bg-surface-subtle'
-                      : 'bg-surface-subtle/60 opacity-75'
-                  } ${dragOverId === acc.platformAccountId ? 'outline-2 outline-dashed outline-primary' : ''}`}
+                  className={`${acc.isActive ? '' : 'opacity-75'} ${dragOverId === acc.platformAccountId ? 'outline-2 outline-dashed outline-primary' : ''}`}
                 >
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
+                  <td>
+                    <div className="inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-ink-muted tabular-nums">
                       <span
                         aria-label={t('providers:columns.dragAria')}
-                        className={`text-ink-faint ${hasActiveFilters ? 'cursor-not-allowed opacity-40' : 'cursor-grab'}`}
+                        className={`text-ink-faint ${!canDragAcc ? 'cursor-not-allowed opacity-40' : 'cursor-grab'}`}
                       >
                         <AppIcon name="gripVertical" size="xs" />
                       </span>
@@ -654,7 +771,7 @@ export function ProvidersCatalogTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5">
+                  <td className="col-start">
                     <div className="flex items-center gap-3">
                       <ProviderBrandBadge
                         providerCode={prov?.providerCode ?? 'ACC'}
@@ -678,8 +795,8 @@ export function ProvidersCatalogTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <td>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
                       <span
                         dir="ltr"
                         className="font-mono text-[13px] font-bold text-ink tabular-nums"
@@ -697,7 +814,7 @@ export function ProvidersCatalogTable({
                     </p>
                   </td>
 
-                  <td className="px-4 py-3.5">
+                  <td>
                     <div className="space-y-1">
                       <span className="inline-flex items-center gap-1 rounded-md border border-line-subtle bg-surface-subtle px-2 py-1 font-mono text-[11.5px] font-semibold text-ink-body">
                         <AppIcon name="lock" size="xs" />
@@ -712,10 +829,10 @@ export function ProvidersCatalogTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5 font-mono text-[13px] font-semibold text-ink tabular-nums">
+                  <td className="font-mono text-[13px] font-semibold text-ink tabular-nums">
                     {acc.dailyCollectionLimit !== null ? (
-                      <div className="space-y-1">
-                        <p dir="ltr">
+                      <div className="inline-flex flex-col items-center space-y-1">
+                        <p dir="ltr" className="whitespace-nowrap">
                           {(acc.todayCollectionTotal ?? 0).toLocaleString()} /{' '}
                           {acc.dailyCollectionLimit.toLocaleString()} {acc.currencyCode}
                         </p>
@@ -740,8 +857,8 @@ export function ProvidersCatalogTable({
                     )}
                   </td>
 
-                  <td className="px-4 py-3.5">
-                    <div className="flex flex-wrap gap-1">
+                  <td>
+                    <div className="flex flex-wrap justify-center gap-1">
                       {acc.isAllowedForTopup && (
                         <StatusBadge
                           label={t('providers:badges.topupSource')}
@@ -757,7 +874,7 @@ export function ProvidersCatalogTable({
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5">
+                  <td>
                     {isLastPlatformTopup ? (
                       <StatusBadge
                         label={t('providers:badges.lastPlatformLocked')}
@@ -777,8 +894,8 @@ export function ProvidersCatalogTable({
                     )}
                   </td>
 
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="col-sticky-end">
+                    <div className="flex items-center justify-center gap-2">
                       <button
                         type="button"
                         onClick={() => onEditAccount(acc)}

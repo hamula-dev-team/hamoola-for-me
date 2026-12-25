@@ -61,12 +61,6 @@ export function KpiCard({
             {value}
           </span>
         )}
-        {active && onClick && (
-          <span
-            aria-hidden="true"
-            className="inline-block h-2 w-2 rounded-full bg-copper-accent"
-          />
-        )}
       </div>
 
       {subtitle && (

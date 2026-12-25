@@ -1032,7 +1032,7 @@ internal sealed class TreasuryControlAndReportsService(
 
     private static string BuildFriendlyOpCode(string sourceOperationType, Guid sourceOperationId)
     {
-        var hex = sourceOperationId.ToString("N")[..6].ToUpperInvariant();
+        var hex = sourceOperationId.ToString("N")[^6..].ToUpperInvariant();
         return sourceOperationType switch
         {
             "WalletTopUpRequest" or "WalletTopUp" => $"TOP-{hex}",

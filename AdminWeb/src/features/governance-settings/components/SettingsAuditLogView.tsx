@@ -99,45 +99,42 @@ export function SettingsAuditLogView({
         )
       ) : (
         <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] border-collapse text-start">
+          <div className="admin-table-shell max-h-[65vh]">
+            <table className="admin-data-table min-w-[860px]">
               <thead>
-                <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                  <th className="w-24 px-4 py-3 text-start">
+                <tr>
+                  <th scope="col" className="w-24">
                     {t('settings:audit.versionCol')}
                   </th>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('settings:audit.changedFieldsCol')}
                   </th>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col" className="col-start">
                     {t('settings:audit.reasonCol')}
                   </th>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('settings:audit.actorCol')}
                   </th>
-                  <th className="px-4 py-3 text-start">
+                  <th scope="col">
                     {t('settings:audit.timestampCol')}
                   </th>
-                  <th className="w-36 px-4 py-3 text-end">
+                  <th scope="col" className="col-sticky-end w-36">
                     {t('settings:audit.actionsCol')}
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line-subtle">
+              <tbody>
                 {filteredLogs.map((entry) => (
-                  <tr
-                    key={entry.auditId}
-                    className="transition-colors hover:bg-surface-subtle"
-                  >
-                    <td className="px-4 py-3.5">
+                  <tr key={entry.auditId}>
+                    <td>
                       <StatusBadge
                         label={`v${entry.settingsVersion}`}
                         tone="info"
                       />
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap gap-1">
+                    <td>
+                      <div className="flex flex-wrap justify-center gap-1">
                         {entry.changedFields.slice(0, 3).map((field) => (
                           <span
                             key={field}
@@ -156,22 +153,22 @@ export function SettingsAuditLogView({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 text-[13px] font-medium text-ink">
+                    <td className="col-start text-[13px] font-medium text-ink">
                       {entry.changeReason}
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td>
                       <StatusBadge label={entry.changedByRole} tone="neutral" />
                     </td>
 
                     <td
                       dir="ltr"
-                      className="px-4 py-3.5 text-start font-mono text-[12px] text-ink-muted tabular-nums"
+                      className="font-mono text-[12px] text-ink-muted tabular-nums whitespace-nowrap"
                     >
                       {entry.changedAtUtc.slice(0, 19).replace('T', ' ')}
                     </td>
 
-                    <td className="px-4 py-3.5 text-end">
+                    <td className="col-sticky-end">
                       <button
                         type="button"
                         onClick={() => onInspectDiff(entry)}

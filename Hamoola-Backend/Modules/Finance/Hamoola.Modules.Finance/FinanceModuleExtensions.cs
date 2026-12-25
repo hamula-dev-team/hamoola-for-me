@@ -6,6 +6,7 @@ using Hamoola.Modules.Finance.Application.Abstractions;
 using Hamoola.Modules.Finance.Application.Features.Escrow;
 using Hamoola.Modules.Finance.Application.Features.Ledger;
 using Hamoola.Modules.Finance.Application.Features.Providers;
+using Hamoola.Modules.Finance.Application.Features.Reporting;
 using Hamoola.Modules.Finance.Application.Features.Transfers;
 using Hamoola.Modules.Finance.Application.Features.Treasury;
 using Hamoola.Modules.Finance.Application.Features.Wallets;
@@ -51,6 +52,8 @@ public static class FinanceModuleExtensions
         services.AddScoped<TransferReceiptStorageService>();
         services.AddScoped<TopUpsPayoutsService>();
         services.AddScoped<TreasuryControlAndReportsService>();
+        services.AddScoped<FinancialReportingService>();
+        services.AddSingleton<HamoolaPdfStatementRenderer>();
         services.AddScoped<IFinanceWalletReader, FinanceWalletReader>();
         services.AddScoped<IFinanceEscrowGateway, FinanceEscrowGateway>();
         services.AddScoped<EscrowOperationsAdminService>();
@@ -70,6 +73,7 @@ public static class FinanceModuleExtensions
         endpoints.MapAdminFinanceProvidersEndpoints();
         endpoints.MapAdminFinanceTopUpsPayoutsEndpoints();
         endpoints.MapAdminFinanceTreasuryEndpoints();
+        endpoints.MapAdminFinanceReportsEndpoints();
         endpoints.MapAdminFinanceEscrowEndpoints();
         endpoints.MapFinanceWalletEndpoints();
         return endpoints;

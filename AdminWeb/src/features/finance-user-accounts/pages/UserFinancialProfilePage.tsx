@@ -189,14 +189,23 @@ export function UserFinancialProfilePage() {
             <span>{t('userAccounts:actions.backToList')}</span>
           </Link>
 
-          <button
-            type="button"
-            onClick={() => void reloadDetail()}
-            className="admin-btn-press inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-secondary shadow-2xs hover:bg-surface-subtle"
-          >
-            <AppIcon name="refresh" size="xs" />
-            <span>{t('userAccounts:actions.refresh')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/finance/reports/user-statement/${ownerAccountId}`}
+              className="admin-btn-press inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary px-4 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
+            >
+              <AppIcon name="fileText" size="xs" />
+              <span>{isArabic ? 'كشف حساب شامل (PDF)' : 'Full Statement (PDF)'}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => void reloadDetail()}
+              className="admin-btn-press inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-secondary shadow-2xs hover:bg-surface-subtle"
+            >
+              <AppIcon name="refresh" size="xs" />
+              <span>{t('userAccounts:actions.refresh')}</span>
+            </button>
+          </div>
         </div>
 
         {/* Loading Skeleton */}

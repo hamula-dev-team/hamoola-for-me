@@ -7,19 +7,31 @@ import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandI
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
+import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
 import {
   SearchableSelect,
   type SearchableSelectItem,
 } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import {
+  sortTableRows,
+  useTablePreferences,
+} from '../../../shared/hooks/useTablePreferences.ts';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { adminUserAccountsApi } from '../api/userAccountsApi.ts';
 import type {
   AdminUserFinancialAccountDto,
   UserFinancialProfileSummaryDto,
 } from '../types/userAccounts.types.ts';
-import { extractNameInitials, formatOwnerRoleLabel } from '../utils/formatOwnerRole.ts';
+import {
+  OWNER_ROLE_FILTER_KEYS,
+  extractNameInitials,
+  formatOwnerRoleLabel,
+  normalizeOwnerRoleGroup,
+  type OwnerRoleGroup,
+} from '../utils/formatOwnerRole.ts';
 
 function readinessTone(status: string): StatusBadgeTone {
   switch (status) {
@@ -31,20 +43,6 @@ function readinessTone(status: string): StatusBadgeTone {
       return 'danger';
     default:
       return 'neutral';
-  }
-}
-
-function railColor(prof: UserFinancialProfileSummaryDto): string {
-  if (prof.hasDuplicateAlert || prof.hasNameMismatchAlert) return 'bg-danger';
-  switch (prof.readinessStatus) {
-    case 'VerifiedReady':
-      return 'bg-success';
-    case 'PendingOnly':
-      return 'bg-warning';
-    case 'AllDisabledOrRejected':
-      return 'bg-danger';
-    default:
-      return 'bg-ink-faint';
   }
 }
 
@@ -69,6 +67,7 @@ export function FinanceUserAccountsPage() {
   const [profiles, setProfiles] = useState<UserFinancialProfileSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [readinessFilter, setReadinessFilter] = useState('ALL');
+  const [roleFilter, setRoleFilter] = useState<OwnerRoleGroup>('ALL');
   const [providerFilter, setProviderFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
@@ -76,6 +75,7 @@ export function FinanceUserAccountsPage() {
   const abortRef = useRef<AbortController | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
+  const table = useTablePreferences('finance-user-accounts');
 
   const loadAll = useCallback(async () => {
     abortRef.current?.abort();
@@ -181,6 +181,7 @@ export function FinanceUserAccountsPage() {
     const q = searchQuery.trim().toLowerCase();
     return profiles.filter((p) => {
       if (readinessFilter !== 'ALL' && p.readinessStatus !== readinessFilter) return false;
+      if (roleFilter !== 'ALL' && normalizeOwnerRoleGroup(p.ownerRoleLabel) !== roleFilter) return false;
       const owned = accountsByOwner.get(p.ownerAccountId) ?? [];
       if (providerFilter !== 'ALL' && !owned.some((a) => a.providerCode === providerFilter)) {
         return false;
@@ -200,7 +201,32 @@ export function FinanceUserAccountsPage() {
         )
       );
     });
-  }, [accountsByOwner, profiles, providerFilter, readinessFilter, searchQuery, t]);
+  }, [accountsByOwner, profiles, providerFilter, readinessFilter, roleFilter, searchQuery, t]);
+
+  const tableColumns = useMemo(
+    () => [
+      { key: 'user', label: t('userAccounts:table.user'), locked: true },
+      { key: 'accounts', label: t('userAccounts:table.accounts') },
+      { key: 'readiness', label: t('userAccounts:table.readiness') },
+      { key: 'actions', label: t('userAccounts:table.actions'), locked: true },
+    ],
+    [t],
+  );
+
+  const sortedProfiles = useMemo(
+    () =>
+      sortTableRows(
+        filteredProfiles,
+        table.sortState,
+        {
+          user: (p) => p.ownerDisplayName,
+          accounts: (p) => p.totalActiveAccounts,
+          readiness: (p) => t(`userAccounts:readiness.${p.readinessStatus}`),
+        },
+        isArabic ? 'ar' : 'en',
+      ),
+    [filteredProfiles, isArabic, t, table.sortState],
+  );
 
   return (
     <AdminShell
@@ -273,7 +299,44 @@ export function FinanceUserAccountsPage() {
           />
         </section>
 
-        {/* Crisp Elevated Single-Border Filter Bar */}
+        {/* Crisp Role Segment Chips + Filter Bar */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {OWNER_ROLE_FILTER_KEYS.map((key) => {
+            const active = roleFilter === key;
+            const count =
+              key === 'ALL'
+                ? profiles.length
+                : profiles.filter((p) => normalizeOwnerRoleGroup(p.ownerRoleLabel) === key).length;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setRoleFilter(key)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-bold transition ${
+                  active
+                    ? 'border-primary bg-primary text-on-accent shadow-xs'
+                    : 'border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink'
+                }`}
+              >
+                <span>
+                  {key === 'ALL'
+                    ? t('userAccounts:filters.allRoles', { defaultValue: isArabic ? 'الكل' : 'All' })
+                    : formatOwnerRoleLabel(key, t)}
+                </span>
+                <span
+                  dir="ltr"
+                  className={`rounded-full px-1.5 py-0.2 text-[10.5px] font-bold tabular-nums ${
+                    active ? 'bg-on-accent/20 text-on-accent' : 'bg-surface-subtle text-ink-muted'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <section className="admin-surface-card flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center">
           <div className="relative min-w-[240px] flex-1">
             <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-ink-muted">
@@ -364,20 +427,21 @@ export function FinanceUserAccountsPage() {
             />
           </div>
         ) : viewMode === 'cards' ? (
-          <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-3">
             {filteredProfiles.map((prof) => {
               const owned = accountsByOwner.get(prof.ownerAccountId) ?? [];
               const roleLabel = formatOwnerRoleLabel(prof.ownerRoleLabel, t);
               const visibleAccounts = owned.slice(0, 3);
               const extraCount = owned.length - visibleAccounts.length;
+              const hasAlert = prof.hasDuplicateAlert || prof.hasNameMismatchAlert;
 
               return (
                 <article
                   key={prof.ownerAccountId}
-                  className="admin-surface-card admin-surface-card-interactive flex h-full flex-col overflow-hidden"
+                  className={`admin-surface-card admin-surface-card-interactive flex h-full flex-col overflow-hidden ${
+                    hasAlert ? 'border-danger-border' : ''
+                  }`}
                 >
-                  <div className={`h-1.5 w-full ${railColor(prof)}`} aria-hidden="true" />
-
                   <div className="flex flex-1 flex-col gap-4 p-5">
                     {/* User Identity Header */}
                     <div className="flex items-start justify-between gap-3">
@@ -430,14 +494,16 @@ export function FinanceUserAccountsPage() {
                             <div className="flex shrink-0 items-center gap-1.5">
                               <span
                                 dir="ltr"
-                                className="rounded bg-primary-soft px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-primary-text"
+                                className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-ink-secondary"
                               >
                                 {acc.currencyCode}
                               </span>
-                              <StatusBadge
-                                label={t(`userAccounts:statuses.${acc.verificationStatus}`)}
-                                tone={miniStatusTone(acc.verificationStatus)}
-                              />
+                              {!(prof.readinessStatus === 'VerifiedReady' && acc.verificationStatus === 'Verified') && (
+                                <StatusBadge
+                                  label={t(`userAccounts:statuses.${acc.verificationStatus}`)}
+                                  tone={miniStatusTone(acc.verificationStatus)}
+                                />
+                              )}
                             </div>
                           </div>
                         );
@@ -485,22 +551,61 @@ export function FinanceUserAccountsPage() {
         ) : (
           /* Clean Full-Width Table View */
           <section className="admin-surface-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-start">
+            <TableToolbar
+              density={table.density}
+              onChangeDensity={table.setDensity}
+              columns={tableColumns}
+              hiddenColumns={table.hiddenColumns}
+              onToggleColumn={table.toggleColumnVisibility}
+              onShowAllColumns={table.showAllColumns}
+              hasCustomWidths={table.hasCustomWidths}
+              onResetWidths={table.resetColumnWidths}
+              totalCount={sortedProfiles.length}
+            />
+            <div className="admin-table-shell max-h-[65vh]">
+              <table className="admin-data-table min-w-[780px]">
                 <thead>
-                  <tr className="border-b border-line bg-surface-subtle text-[12px] font-bold text-ink-secondary">
-                    <th className="px-4 py-3.5 text-start">{t('userAccounts:table.user')}</th>
-                    <th className="px-4 py-3.5 text-start">{t('userAccounts:table.accounts')}</th>
-                    <th className="px-4 py-3.5 text-start">{t('userAccounts:table.readiness')}</th>
-                    <th className="px-4 py-3.5 text-end">{t('userAccounts:table.actions')}</th>
+                  <tr>
+                    <ResizableSortableTh
+                      columnKey="user"
+                      label={t('userAccounts:table.user')}
+                      sortState={table.sortState}
+                      onToggleSort={table.toggleSort}
+                      width={table.columnWidths.user}
+                      onResize={table.setColumnWidth}
+                      align="start"
+                    />
+                    {table.isColumnVisible('accounts') && (
+                      <ResizableSortableTh
+                        columnKey="accounts"
+                        label={t('userAccounts:table.accounts')}
+                        sortState={table.sortState}
+                        onToggleSort={table.toggleSort}
+                        width={table.columnWidths.accounts}
+                        onResize={table.setColumnWidth}
+                      />
+                    )}
+                    {table.isColumnVisible('readiness') && (
+                      <ResizableSortableTh
+                        columnKey="readiness"
+                        label={t('userAccounts:table.readiness')}
+                        sortState={table.sortState}
+                        onToggleSort={table.toggleSort}
+                        width={table.columnWidths.readiness}
+                        onResize={table.setColumnWidth}
+                      />
+                    )}
+                    <th scope="col" className="col-sticky-end">
+                      {t('userAccounts:table.actions')}
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line-subtle">
-                  {filteredProfiles.map((prof) => {
+                <tbody>
+                  {sortedProfiles.map((prof) => {
                     const owned = accountsByOwner.get(prof.ownerAccountId) ?? [];
                     return (
-                      <tr key={prof.ownerAccountId} className="transition-colors hover:bg-surface-subtle/60">
-                        <td className="px-4 py-3.5">
+                      <tr key={prof.ownerAccountId}>
+                        <td className="col-start">
                           <div className="flex items-center gap-3">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-primary-border bg-primary-soft text-[12.5px] font-extrabold text-primary-text">
                               {extractNameInitials(prof.ownerDisplayName)}
@@ -513,42 +618,46 @@ export function FinanceUserAccountsPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5">
-                          <div className="flex flex-wrap gap-1.5">
-                            {owned.slice(0, 3).map((acc) => {
-                              const provName = isArabic ? acc.providerNameAr : acc.providerNameEn;
-                              return (
-                                <span
-                                  key={acc.userFinancialAccountId}
-                                  className="inline-flex items-center gap-1.5 rounded-[8px] border border-line bg-surface-subtle px-2 py-1 text-[11.5px] font-semibold text-ink-secondary"
-                                >
-                                  <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-line bg-logo-plate p-0.5">
-                                    <PaymentBrandIcon
-                                      providerCode={acc.providerCode}
-                                      logoUrl={acc.providerLogoUrl}
-                                      alt={provName}
-                                      size={14}
-                                      fallback={<AppIcon name="wallet" size="xs" />}
-                                    />
+                        {table.isColumnVisible('accounts') && (
+                          <td>
+                            <div className="flex flex-wrap items-center justify-center gap-1.5">
+                              {owned.slice(0, 3).map((acc) => {
+                                const provName = isArabic ? acc.providerNameAr : acc.providerNameEn;
+                                return (
+                                  <span
+                                    key={acc.userFinancialAccountId}
+                                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-line bg-surface-subtle px-2 py-1 text-[11.5px] font-semibold text-ink-secondary"
+                                  >
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-line bg-logo-plate p-0.5">
+                                      <PaymentBrandIcon
+                                        providerCode={acc.providerCode}
+                                        logoUrl={acc.providerLogoUrl}
+                                        alt={provName}
+                                        size={14}
+                                        fallback={<AppIcon name="wallet" size="xs" />}
+                                      />
+                                    </span>
+                                    <span>{acc.accountAliasName?.trim() || provName}</span>
                                   </span>
-                                  <span>{acc.accountAliasName?.trim() || provName}</span>
+                                );
+                              })}
+                              {owned.length > 3 && (
+                                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary-text tabular-nums">
+                                  +{owned.length - 3}
                                 </span>
-                              );
-                            })}
-                            {owned.length > 3 && (
-                              <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary-text tabular-nums">
-                                +{owned.length - 3}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <StatusBadge
-                            label={t(`userAccounts:readiness.${prof.readinessStatus}`)}
-                            tone={readinessTone(prof.readinessStatus)}
-                          />
-                        </td>
-                        <td className="px-4 py-3.5 text-end">
+                              )}
+                            </div>
+                          </td>
+                        )}
+                        {table.isColumnVisible('readiness') && (
+                          <td>
+                            <StatusBadge
+                              label={t(`userAccounts:readiness.${prof.readinessStatus}`)}
+                              tone={readinessTone(prof.readinessStatus)}
+                            />
+                          </td>
+                        )}
+                        <td className="col-sticky-end">
                           <Link
                             to={`/finance/user-accounts/${prof.ownerAccountId}`}
                             className="admin-btn-press inline-flex h-9 items-center rounded-[9px] bg-primary px-4 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
