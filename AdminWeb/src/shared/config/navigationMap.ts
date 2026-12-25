@@ -179,6 +179,14 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         roles: ['SuperAdmin', 'FinanceAdmin'],
         implemented: true,
       },
+      {
+        id: 'commissions',
+        path: '/finance/commissions',
+        labelKey: 'nav.items.commissions',
+        icon: 'coins',
+        roles: ['SuperAdmin', 'FinanceAdmin'],
+        implemented: true,
+      },
     ],
   },
   {

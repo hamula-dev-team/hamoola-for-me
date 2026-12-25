@@ -79,7 +79,7 @@ export function ProviderConfigCard({
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
             <StatusBadge
               label={
                 config.isCurrent
@@ -89,6 +89,12 @@ export function ProviderConfigCard({
               tone={config.isCurrent ? 'success' : 'neutral'}
               showDot={config.isCurrent}
             />
+            <span
+              dir="ltr"
+              className="rounded-full border border-line bg-surface-subtle px-2 py-0.5 font-mono text-[10.5px] font-bold text-ink-secondary"
+            >
+              {config.currencyCode || t('providers:fields.allCurrenciesScope')}
+            </span>
           </div>
         </div>
 

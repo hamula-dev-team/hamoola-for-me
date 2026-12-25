@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
@@ -19,7 +20,8 @@ internal sealed class TopUpsPayoutsService(
     AccountProofStorageService proofStorage,
     TimeProvider timeProvider,
     IFinanceTransactionRunner? transactionRunner = null,
-    TransferReceiptStorageService? receiptStorage = null)
+    TransferReceiptStorageService? receiptStorage = null,
+    IGovernancePolicyReader? governanceReader = null)
 {
     private Task<T> RunInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct)
         => transactionRunner is not null ? transactionRunner.ExecuteAsync(action, ct) : action(ct);
@@ -97,6 +99,21 @@ internal sealed class TopUpsPayoutsService(
         {
             return Result<UserFinancialAccountDto>.Failure(
                 new DomainError("Finance.Accounts.ProofNotFound", ErrorKind.Validation));
+        }
+
+        var normalizedIdent = created.Value!.AccountNumberOrIdentifier.Trim().ToUpperInvariant();
+        var duplicateExists = await db.UserFinancialAccounts
+            .AsNoTracking()
+            .AnyAsync(a =>
+                a.OwnerAccountId == guard.Value.AccountId
+                && a.FinancialProviderId == provider.ProviderId
+                && a.CurrencyCode == created.Value.CurrencyCode
+                && a.IsActive
+                && a.AccountNumberOrIdentifier.Trim().ToUpper() == normalizedIdent, ct);
+        if (duplicateExists)
+        {
+            return Result<UserFinancialAccountDto>.Failure(
+                new DomainError("Finance.Accounts.DuplicateIdentifier", ErrorKind.Conflict));
         }
 
         if (created.Value!.IsDefaultForTopup)
@@ -894,6 +911,12 @@ internal sealed class TopUpsPayoutsService(
         var guard = EnsureCustomerAccess();
         if (!guard.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(guard.Error!);
 
+        if (governanceReader is not null)
+        {
+            var policyErr = await CheckActorFinanceCapabilityAsync(isTopup: true, ct);
+            if (policyErr is not null) return Result<WalletTopUpRequestDto>.Failure(policyErr);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
             var trimmedKey = request.IdempotencyKey.Trim();
@@ -951,9 +974,27 @@ internal sealed class TopUpsPayoutsService(
             }
         }
 
-        var activeConfig = await db.FinancialProviderConfigurations
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.FinancialProviderId == platformAccount.FinancialProviderId && c.IsCurrent && c.IsActive, ct);
+        if (request.UserFinancialAccountId.HasValue)
+        {
+            var senderAcc = await db.UserFinancialAccounts
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a =>
+                    a.UserFinancialAccountId == request.UserFinancialAccountId.Value
+                    && a.OwnerAccountId == guard.Value.AccountId
+                    && a.IsActive, ct);
+            if (senderAcc is null || !senderAcc.SupportsTopup || senderAcc.VerificationStatus == "Disabled")
+            {
+                return Result<WalletTopUpRequestDto>.Failure(
+                    new DomainError("Finance.Accounts.NotAllowedForTopUp", ErrorKind.Unprocessable));
+            }
+            if (!string.Equals(senderAcc.CurrencyCode, platformAccount.CurrencyCode, StringComparison.OrdinalIgnoreCase))
+            {
+                return Result<WalletTopUpRequestDto>.Failure(
+                    new DomainError("Finance.Accounts.CurrencyMismatch", ErrorKind.Unprocessable));
+            }
+        }
+
+        var activeConfig = await ResolveActiveConfigAsync(platformAccount.FinancialProviderId, platformAccount.CurrencyCode, ct);
 
         if (activeConfig is not null)
         {
@@ -1149,6 +1190,12 @@ internal sealed class TopUpsPayoutsService(
         var guard = EnsureCustomerAccess();
         if (!guard.IsSuccess) return Result<PayoutRequestDto>.Failure(guard.Error!);
 
+        if (governanceReader is not null)
+        {
+            var policyErr = await CheckActorFinanceCapabilityAsync(isTopup: false, ct);
+            if (policyErr is not null) return Result<PayoutRequestDto>.Failure(policyErr);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
             var trimmedKey = request.IdempotencyKey.Trim();
@@ -1175,6 +1222,12 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.NotVerifiedForPayout", ErrorKind.Unprocessable));
         }
 
+        if (beneficiary.PayoutEligibleAfterUtc.HasValue && beneficiary.PayoutEligibleAfterUtc.Value > timeProvider.GetUtcNow())
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Accounts.PayoutCoolingOff", ErrorKind.Unprocessable));
+        }
+
         var payoutProvider = await db.FinancialProviders
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.ProviderId == beneficiary.FinancialProviderId, ct);
@@ -1185,9 +1238,7 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Providers.ManualPayoutDisabled", ErrorKind.Unprocessable));
         }
 
-        var activeConfig = await db.FinancialProviderConfigurations
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.FinancialProviderId == beneficiary.FinancialProviderId && c.IsCurrent && c.IsActive, ct);
+        var activeConfig = await ResolveActiveConfigAsync(beneficiary.FinancialProviderId, beneficiary.CurrencyCode, ct);
 
         if (activeConfig is not null)
         {
@@ -1305,6 +1356,12 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.NotAllowedForPayout", ErrorKind.Unprocessable));
         }
 
+        if (!string.Equals(platAccount.CurrencyCode, payout.CurrencyCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Accounts.CurrencyMismatch", ErrorKind.Unprocessable));
+        }
+
         var res = payout.HoldForProcessing(
             request.RequestVersion,
             guard.Value,
@@ -1351,6 +1408,12 @@ internal sealed class TopUpsPayoutsService(
         {
             return Result<PayoutRequestDto>.Failure(
                 new DomainError("Finance.Accounts.NotAllowedForPayout", ErrorKind.Unprocessable));
+        }
+
+        if (!string.Equals(platAccount.CurrencyCode, payout.CurrencyCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Accounts.CurrencyMismatch", ErrorKind.Unprocessable));
         }
 
         if (string.IsNullOrWhiteSpace(request.ExternalPayoutReference))
@@ -1563,6 +1626,64 @@ internal sealed class TopUpsPayoutsService(
         if (!txRes.IsSuccess) return Result<PayoutRequestDto>.Failure(txRes.Error!);
         var dtos = await MapPayoutsAsync([payout], guard.Value, ct);
         return Result<PayoutRequestDto>.Success(dtos[0]);
+    }
+
+    private async Task<Domain.Providers.FinancialProviderConfiguration?> ResolveActiveConfigAsync(
+        Guid providerId,
+        string currencyCode,
+        CancellationToken ct)
+    {
+        var candidates = await db.FinancialProviderConfigurations
+            .AsNoTracking()
+            .Where(c => c.FinancialProviderId == providerId && c.IsCurrent && c.IsActive)
+            .ToListAsync(ct);
+
+        return candidates.FirstOrDefault(c => string.Equals(c.CurrencyCode, currencyCode, StringComparison.OrdinalIgnoreCase))
+            ?? candidates.FirstOrDefault(c => c.CurrencyCode is null);
+    }
+
+    private async Task<DomainError?> CheckActorFinanceCapabilityAsync(bool isTopup, CancellationToken ct)
+    {
+        string? roleCode;
+        if (actor.IsInRole(HamoolaActorRoles.IndependentDriver))
+        {
+            roleCode = "IndependentDriver";
+        }
+        else if (actor.IsInRole(HamoolaActorRoles.PartnerDispatcher))
+        {
+            roleCode = "TransportPartner";
+        }
+        else if (actor.IsInRole(HamoolaActorRoles.ShipperOwner))
+        {
+            var acctType = actor.AccountType?.Trim();
+            roleCode = string.Equals(acctType, "SHIPPER_INDIVIDUAL", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(acctType, "Individual", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(acctType, "IndividualShipper", StringComparison.OrdinalIgnoreCase)
+                ? "IndividualShipper"
+                : "CommercialShipper";
+        }
+        else
+        {
+            roleCode = null;
+        }
+        if (roleCode is null) return null;
+
+        var gov = await governanceReader!.GetPublishingContextAsync(ct);
+        var policy = gov.ActorPolicies.FirstOrDefault(a => a.ActorRoleCode == roleCode);
+        if (policy is null) return null;
+        if (!policy.IsActive)
+        {
+            return new DomainError("Finance.Access.ActorPolicyDisabled", ErrorKind.Forbidden);
+        }
+        if (isTopup && !policy.CanTopupWallet)
+        {
+            return new DomainError("Finance.TopUps.DisabledByPolicy", ErrorKind.Forbidden);
+        }
+        if (!isTopup && !policy.CanWithdrawPayout)
+        {
+            return new DomainError("Finance.Payouts.DisabledByPolicy", ErrorKind.Forbidden);
+        }
+        return null;
     }
 
     private Result<Guid> EnsureFinanceAdmin()

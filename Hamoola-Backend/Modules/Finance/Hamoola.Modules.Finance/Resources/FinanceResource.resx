@@ -312,4 +312,19 @@
   <data name="Finance.Reports.InvalidDateRange" xml:space="preserve">
     <value>Start date must be before or equal to end date.</value>
   </data>
+  <data name="Finance.Accounts.CurrencyMismatch" xml:space="preserve">
+    <value>The financial account currency must match the selected wallet or treasury account currency.</value>
+  </data>
+  <data name="Finance.Accounts.PayoutCoolingOff" xml:space="preserve">
+    <value>This account was recently verified and is still in its payout cooling-off window.</value>
+  </data>
+  <data name="Finance.Access.ActorPolicyDisabled" xml:space="preserve">
+    <value>Operations for this actor role are currently disabled by marketplace policy.</value>
+  </data>
+  <data name="Finance.TopUps.DisabledByPolicy" xml:space="preserve">
+    <value>Wallet top-ups are currently disabled for this role by marketplace policy.</value>
+  </data>
+  <data name="Finance.Payouts.DisabledByPolicy" xml:space="preserve">
+    <value>Wallet payouts are currently disabled for this role by marketplace policy.</value>
+  </data>
 </root>

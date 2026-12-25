@@ -199,6 +199,9 @@ internal sealed class FinanceProvidersService(
 
         var nextVersion = existing.Count == 0 ? 1 : existing.Max(c => c.ConfigVersion) + 1;
         var nowUtc = timeProvider.GetUtcNow();
+        var normalizedCurrency = string.IsNullOrWhiteSpace(request.CurrencyCode)
+            ? null
+            : request.CurrencyCode.Trim().ToUpperInvariant();
 
         var created = FinancialProviderConfiguration.CreateVersion(
             providerId,
@@ -213,11 +216,12 @@ internal sealed class FinanceProvidersService(
             request.IsActive,
             guard.Value,
             nowUtc,
-            trimmedReason);
+            trimmedReason,
+            normalizedCurrency);
 
         if (!created.IsSuccess) return Result<FinancialProviderConfigDto>.Failure(created.Error!);
 
-        foreach (var prev in existing.Where(c => c.IsCurrent))
+        foreach (var prev in existing.Where(c => c.IsCurrent && string.Equals(c.CurrencyCode, normalizedCurrency, StringComparison.OrdinalIgnoreCase)))
         {
             prev.MarkSuperseded(nowUtc);
         }
@@ -437,7 +441,8 @@ internal sealed class FinanceProvidersService(
                     c.FeeType,
                     c.FeeValue,
                     c.MinOperationAmount,
-                    c.MaxOperationAmount))
+                    c.MaxOperationAmount,
+                    c.CurrencyCode))
                 .ToListAsync(ct);
 
         var mappedAccounts = await MapPlatformAccountsAsync(accounts, ct);
@@ -539,7 +544,8 @@ internal sealed class FinanceProvidersService(
         c.WebhookEnabled,
         c.IsActive,
         c.AuditReason,
-        c.CreatedAtUtc);
+        c.CreatedAtUtc,
+        c.CurrencyCode);
 
     private static PlatformFinancialAccountDto MapPlatformAccount(
         PlatformFinancialAccount a,

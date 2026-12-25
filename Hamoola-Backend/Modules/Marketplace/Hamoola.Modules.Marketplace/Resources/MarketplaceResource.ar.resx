@@ -171,4 +171,7 @@
   <data name="Marketplace.Publishing.MaxCyclesReached" xml:space="preserve">
     <value>بلغت هذه الحمولة الحد الأقصى المسموح به لعدد دورات النشر.</value>
   </data>
+  <data name="Marketplace.Awards.InstantBookNotAllowed" xml:space="preserve">
+    <value>الحجز الفوري معطّل حالياً لهذا الدور وفق سياسات السوق.</value>
+  </data>
 </root>

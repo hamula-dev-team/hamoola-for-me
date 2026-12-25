@@ -15,6 +15,7 @@
   "actions": {
     "refresh": "Refresh",
     "addAccount": "Add Financial Account",
+    "addCurrencyForProvider": "Another Currency",
     "goToWallet": "Open Wallet",
     "edit": "Edit Alias & Capabilities",
     "deactivate": "Deactivate Account",
@@ -112,7 +113,9 @@
     "holderRequired": "Please enter the account holder name.",
     "numberRequired": "Please enter the account number or identifier.",
     "capabilityRequired": "Select top-up, payout, or both capabilities.",
-    "proofRequired": "Please attach a clear proof of ownership first."
+    "proofRequired": "Please attach a clear proof of ownership first.",
+    "invalidProofType": "Unsupported proof file type. Only PNG, JPG, WEBP, or PDF are allowed.",
+    "invalidProofSize": "Proof file exceeds the 5 MB limit."
   },
   "toasts": {
     "created": "Financial account added and queued for Finance verification.",

@@ -13,6 +13,7 @@ internal sealed class FinancialProviderConfigEntityConfiguration : IEntityTypeCo
 
         builder.Property(c => c.ProviderConfigId).ValueGeneratedNever();
         builder.Property(c => c.FinancialProviderId).IsRequired();
+        builder.Property(c => c.CurrencyCode).HasColumnType("char(3)").HasMaxLength(3);
         builder.Property(c => c.ConfigVersion).IsRequired();
         builder.Property(c => c.IsCurrent).IsRequired();
         builder.Property(c => c.EffectiveFromUtc).IsRequired();

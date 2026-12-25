@@ -5,6 +5,8 @@
     "refresh": "Refresh",
     "manageAccounts": "Manage All",
     "addAccount": "Add Account",
+    "moreAccounts": "+{{count}} more",
+    "downloadPdf": "Download Statement PDF",
     "newTopUp": "Top Up",
     "requestPayout": "Withdraw",
     "submitTopUp": "Submit Top-Up",
@@ -30,7 +32,8 @@
     "all": "All",
     "Bank": "Banks",
     "MobileEWallet": "Wallets",
-    "RemittanceNetwork": "Remittance"
+    "RemittanceNetwork": "Remittance",
+    "allCurrencies": "All Currencies"
   },
   "tabs": {
     "payouts": "Payout Requests",
@@ -56,6 +59,7 @@
   },
   "payoutForm": {
     "title": "Withdraw Funds",
+    "escrowNotice": "Only Available balance can be withdrawn; held or escrow funds remain protected automatically.",
     "chooseAccount": "Beneficiary Account",
     "noVerifiedAccounts": "No verified payout accounts yet. Add an account and wait for verification.",
     "availableForCurrency": "Available to withdraw:",
@@ -83,6 +87,9 @@
     "aboveMaximum": "Amount exceeds the allowed maximum ({{max}} {{currency}}).",
     "feeExceedsAmount": "Withdrawal amount must be greater than the provider fee.",
     "receiptRequired": "Please attach your transfer receipt image or PDF first.",
+    "invalidReceiptType": "Unsupported file type. Only PNG, JPG, WEBP, or PDF are allowed.",
+    "invalidReceiptSize": "Receipt file exceeds the 5 MB limit.",
+    "noBalanceForCurrency": "No available balance to withdraw in this currency.",
     "insufficientBalance": "Requested amount exceeds your available balance ({{available}} {{currency}})."
   },
   "history": {
@@ -103,13 +110,15 @@
   },
   "toasts": {
     "topupSubmitted": "Your wallet top-up request was submitted for Finance review.",
-    "payoutSubmitted": "Payout request submitted and amount reserved until disbursement."
+    "payoutSubmitted": "Payout request submitted and amount reserved until disbursement.",
+    "statementPdfDownloaded": "Statement PDF downloaded."
   },
   "errors": {
     "loadFailed": "Failed to load wallet data.",
     "ledgerFailed": "Failed to load ledger statement.",
     "topupFailed": "Failed to submit top-up request.",
-    "payoutFailed": "Failed to submit payout request."
+    "payoutFailed": "Failed to submit payout request.",
+    "statementPdfFailed": "Failed to download statement PDF."
   },
   "empty": {
     "noWalletsTitle": "No Active Wallets Yet",

@@ -171,4 +171,7 @@
   <data name="Marketplace.Publishing.MaxCyclesReached" xml:space="preserve">
     <value>This load has reached the maximum number of publishing cycles allowed.</value>
   </data>
+  <data name="Marketplace.Awards.InstantBookNotAllowed" xml:space="preserve">
+    <value>Instant booking is currently disabled for this role by marketplace policy.</value>
+  </data>
 </root>

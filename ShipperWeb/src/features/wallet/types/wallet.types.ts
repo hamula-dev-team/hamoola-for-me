@@ -77,6 +77,7 @@ export interface ActiveProviderConfigSummaryDto {
   feeValue: number;
   minOperationAmount?: number | null;
   maxOperationAmount?: number | null;
+  currencyCode?: string | null;
 }
 
 export interface FundingOptionsDto {

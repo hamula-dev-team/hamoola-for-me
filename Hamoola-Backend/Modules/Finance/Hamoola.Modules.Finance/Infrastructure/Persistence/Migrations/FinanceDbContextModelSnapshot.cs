@@ -962,6 +962,11 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_finance_admin_user_id");
 
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency_code");
+
                     b.Property<DateTimeOffset>("EffectiveFromUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("effective_from_utc");

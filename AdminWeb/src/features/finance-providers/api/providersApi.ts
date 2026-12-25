@@ -104,6 +104,7 @@ export const providersApi = {
       {
         method: 'POST',
         body: JSON.stringify({
+          currencyCode: input.currencyCode.trim() || null,
           integrationMode: input.integrationMode,
           feeType: input.feeType,
           feeValue: input.feeType === 'None' ? 0 : Number(input.feeValue),

@@ -20,4 +20,19 @@ internal sealed class GovernanceAccessGuard(ICurrentActorContext actorContext)
 
         return null;
     }
+
+    public DomainError? EnsureFinanceAdminOrSuperAdmin()
+    {
+        if (!actorContext.IsAuthenticated || actorContext.ActorUserId is null)
+        {
+            return new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized);
+        }
+
+        if (!actorContext.IsInAnyRole(HamoolaActorRoles.FinanceAdmin, HamoolaActorRoles.SuperAdmin))
+        {
+            return new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+        }
+
+        return null;
+    }
 }

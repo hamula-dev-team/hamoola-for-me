@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
@@ -352,14 +353,23 @@ export function GovernancePoliciesPage() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void refreshAll()}
-            className="inline-flex h-10 items-center gap-2 self-start rounded-[10px] border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-ink-body transition hover:bg-surface-subtle cursor-pointer sm:self-auto"
-          >
-            <AppIcon name="refresh" size="xs" />
-            <span>{t('common:actions.refresh')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Link
+              to="/finance/commissions"
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-primary-border bg-primary-soft/60 px-3.5 text-[13px] font-bold text-primary-text transition hover:bg-primary-soft"
+            >
+              <AppIcon name="coins" size="xs" />
+              <span>{t('policies:commissionsPage.title')}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => void refreshAll()}
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-ink-body transition hover:bg-surface-subtle cursor-pointer"
+            >
+              <AppIcon name="refresh" size="xs" />
+              <span>{t('common:actions.refresh')}</span>
+            </button>
+          </div>
         </div>
 
         {/* 4 Interactive KPI Summary Cards */}

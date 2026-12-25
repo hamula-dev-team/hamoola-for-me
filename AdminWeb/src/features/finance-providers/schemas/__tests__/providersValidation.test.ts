@@ -4,6 +4,7 @@ import type { ProviderConfigFormInput } from '../../types/providers.types.ts';
 
 const baseInput: ProviderConfigFormInput = {
   financialProviderId: '80000000-0000-0000-0000-000000000001',
+  currencyCode: '',
   integrationMode: 'ManualReceiptOnly',
   feeType: 'Fixed',
   feeValue: '500',

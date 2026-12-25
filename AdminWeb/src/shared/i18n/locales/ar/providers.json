@@ -135,6 +135,8 @@
     "vaultSecretRef": "مرجع السر في الخزنة",
     "webhookEnabled": "تفعيل استقبال الإشعارات الفورية",
     "currencyCode": "عملة الحساب",
+    "configCurrencyScope": "نطاق العملة للرسوم والحدود",
+    "allCurrenciesScope": "كل العملات (افتراضي)",
     "identifierType": "نوع المعرّف",
     "max9DigitsHint": "أرقام إنجليزية فقط بحد أقصى 9 أرقام",
     "accountDisplayNameAr": "الاسم الظاهر للمستخدم (عربي)",

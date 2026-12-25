@@ -16,6 +16,27 @@ function round4(value: number): number {
   return Math.round(value * 10000) / 10000;
 }
 
+/** Resolves exact currency-scoped provider config first, falling back to global (null currencyCode). */
+export function resolveProviderConfig(
+  configs: readonly ActiveProviderConfigSummaryDto[] | undefined,
+  providerId: string,
+  currencyCode?: string | null,
+): ActiveProviderConfigSummaryDto | undefined {
+  if (!configs || configs.length === 0) return undefined;
+  const targetCur = currencyCode?.trim().toUpperCase() || null;
+  if (targetCur) {
+    const exact = configs.find(
+      (c) =>
+        c.financialProviderId === providerId &&
+        c.currencyCode?.trim().toUpperCase() === targetCur,
+    );
+    if (exact) return exact;
+  }
+  return configs.find(
+    (c) => c.financialProviderId === providerId && !c.currencyCode,
+  );
+}
+
 /**
  * Pure mirror of backend FinancialProviderConfiguration fee & bounds calculation
  * so users see fee, net payout, and allowed min/max bounds before submitting.

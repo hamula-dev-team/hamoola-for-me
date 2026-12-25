@@ -19,6 +19,7 @@ export interface PlatformAccountPickerProps {
   value: string;
   onChange: (platformAccountId: string) => void;
   lang: 'ar' | 'en';
+  preferredCurrency?: string;
 }
 
 const FILTER_ORDER: readonly CategoryFilter[] = [
@@ -35,33 +36,47 @@ export function PlatformAccountPicker({
   value,
   onChange,
   lang,
+  preferredCurrency,
 }: PlatformAccountPickerProps) {
   const { t } = useTranslation(['wallet']);
   const [category, setCategory] = useState<CategoryFilter>('all');
+  const [currencyFilter, setCurrencyFilter] = useState<string>(
+    preferredCurrency || 'ALL',
+  );
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const availableCurrencies = useMemo(
+    () => Array.from(new Set(accounts.map((a) => a.currencyCode))).sort(),
+    [accounts],
+  );
+
+  const currencyScopedAccounts = useMemo(() => {
+    if (currencyFilter === 'ALL') return accounts;
+    return accounts.filter((a) => a.currencyCode === currencyFilter);
+  }, [accounts, currencyFilter]);
 
   const counts = useMemo(() => {
     const map: Record<CategoryFilter, number> = {
-      all: accounts.length,
+      all: currencyScopedAccounts.length,
       Bank: 0,
       MobileEWallet: 0,
       RemittanceNetwork: 0,
     };
-    for (const acc of accounts) {
+    for (const acc of currencyScopedAccounts) {
       const cat = providersById.get(acc.financialProviderId)?.providerCategory;
       if (cat === 'Bank' || cat === 'MobileEWallet' || cat === 'RemittanceNetwork') {
         map[cat]++;
       }
     }
     return map;
-  }, [accounts, providersById]);
+  }, [currencyScopedAccounts, providersById]);
 
   const filtered = useMemo(() => {
-    if (category === 'all') return accounts;
-    return accounts.filter(
+    if (category === 'all') return currencyScopedAccounts;
+    return currencyScopedAccounts.filter(
       (a) => providersById.get(a.financialProviderId)?.providerCategory === category,
     );
-  }, [accounts, category, providersById]);
+  }, [category, currencyScopedAccounts, providersById]);
 
   const selected = useMemo(
     () => accounts.find((a) => a.platformAccountId === value) ?? filtered[0],
@@ -91,37 +106,76 @@ export function PlatformAccountPicker({
 
   return (
     <div className="space-y-3">
-      {/* Compact category filter chips */}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('wallet:topupForm.chooseAccount')}>
-        {FILTER_ORDER.filter((key) => key === 'all' || counts[key] > 0).map((key) => {
-          const active = category === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setCategory(key);
-                const nextList =
-                  key === 'all'
-                    ? accounts
-                    : accounts.filter(
-                        (a) => providersById.get(a.financialProviderId)?.providerCategory === key,
-                      );
-                if (nextList.length > 0 && !nextList.some((a) => a.platformAccountId === value)) {
-                  onChange(nextList[0].platformAccountId);
-                }
-              }}
-              className={`cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-bold transition ${
-                active
-                  ? 'bg-primary text-on-accent shadow-xs'
-                  : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-line hover:text-ink'
-              }`}
-            >
-              {t(`wallet:categories.${key}`)}{' '}
-              <span className="tabular-nums opacity-80">({counts[key]})</span>
-            </button>
-          );
-        })}
+      {/* Compact currency + category filter chips */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('wallet:topupForm.chooseAccount')}>
+          {FILTER_ORDER.filter((key) => key === 'all' || counts[key] > 0).map((key) => {
+            const active = category === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setCategory(key);
+                  const nextList =
+                    key === 'all'
+                      ? currencyScopedAccounts
+                      : currencyScopedAccounts.filter(
+                          (a) => providersById.get(a.financialProviderId)?.providerCategory === key,
+                        );
+                  if (nextList.length > 0 && !nextList.some((a) => a.platformAccountId === value)) {
+                    onChange(nextList[0].platformAccountId);
+                  }
+                }}
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-bold transition ${
+                  active
+                    ? 'bg-primary text-on-accent shadow-xs'
+                    : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-line hover:text-ink'
+                }`}
+              >
+                {t(`wallet:categories.${key}`)}{' '}
+                <span className="tabular-nums opacity-80">({counts[key]})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {availableCurrencies.length > 1 && (
+          <div className="flex gap-1 rounded-[10px] border border-line-subtle bg-surface-subtle p-0.5">
+            {(['ALL', ...availableCurrencies] as const).map((cur) => {
+              const active = currencyFilter === cur;
+              return (
+                <button
+                  key={cur}
+                  type="button"
+                  onClick={() => {
+                    setCurrencyFilter(cur);
+                    const nextScope =
+                      cur === 'ALL' ? accounts : accounts.filter((a) => a.currencyCode === cur);
+                    const nextList =
+                      category === 'all'
+                        ? nextScope
+                        : nextScope.filter(
+                            (a) => providersById.get(a.financialProviderId)?.providerCategory === category,
+                          );
+                    const pick = nextList[0] ?? nextScope[0];
+                    if (pick && !nextList.some((a) => a.platformAccountId === value)) {
+                      if (nextList.length === 0) setCategory('all');
+                      onChange(pick.platformAccountId);
+                    }
+                  }}
+                  className={`cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-bold transition ${
+                    active
+                      ? 'bg-primary text-on-accent'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {cur === 'ALL' ? t('wallet:categories.allCurrencies') : cur}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Flexible searchable dropdown with mandatory provider brand icons */}

@@ -111,6 +111,44 @@ internal static class GovernancePoliciesEndpoints
             .WithSummary("Toggles active flag on a publishing or actor policy (SuperAdmin Only).")
             .Produces<ApiResponse<object>>(StatusCodes.Status200OK);
 
+        group.MapGet("/audit-log", async (
+            string? scope,
+            GovernancePoliciesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAuditLogAsync(scope, ct), http, loc, shared))
+            .WithName("ListGovernancePoliciesAuditLog")
+            .WithSummary("Lists audit trail entries for marketplace policies and commission rate changes.")
+            .Produces<ApiResponse<IReadOnlyList<PolicyAuditLogDto>>>(StatusCodes.Status200OK);
+
+        // Finance-scoped read-only commission mirror (Single Source of Truth with ActorOperationPolicies).
+        var financeCommissions = adminGroup.MapGroup("/finance/commissions")
+            .WithTags("Admin Finance - Commissions");
+
+        financeCommissions.MapGet("", async (
+            GovernancePoliciesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListActorsForFinanceAsync(ct), http, loc, shared))
+            .WithName("AdminFinanceListCommissions")
+            .WithSummary("Lists Hamoola marketplace commission rates per actor role (FinanceAdmin read-only, SuperAdmin edit).")
+            .Produces<ApiResponse<IReadOnlyList<ActorOperationPolicyDto>>>(StatusCodes.Status200OK);
+
+        financeCommissions.MapGet("/audit-log", async (
+            GovernancePoliciesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAuditLogAsync("commissions", ct), http, loc, shared))
+            .WithName("AdminFinanceListCommissionAuditLog")
+            .WithSummary("Lists audit trail entries for Hamoola marketplace commission rate changes.")
+            .Produces<ApiResponse<IReadOnlyList<PolicyAuditLogDto>>>(StatusCodes.Status200OK);
+
         return adminGroup;
     }
 }

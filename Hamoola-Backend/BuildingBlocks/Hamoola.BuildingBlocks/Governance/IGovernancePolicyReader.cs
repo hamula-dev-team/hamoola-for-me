@@ -36,7 +36,10 @@ public sealed record GovernanceActorPolicyDto(
     bool CanInstantBook,
     int? MaxPublishedLoadsOverride,
     int? MaxPendingBidsOverride,
-    bool IsActive);
+    bool IsActive,
+    bool CanRequestReversal = true,
+    bool CanTopupWallet = true,
+    bool CanWithdrawPayout = true);
 
 public sealed record GovernanceSystemSettingsDto(
     int SettingsVersion,

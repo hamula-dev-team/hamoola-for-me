@@ -139,6 +139,10 @@ const LedgerSagasPage = lazyFeaturePage(
   () => import('../features/finance-ledger-sagas/index.ts'),
   'LedgerSagasPage',
 );
+const FinanceCommissionsPage = lazyFeaturePage(
+  () => import('../features/finance-commissions/index.ts'),
+  'FinanceCommissionsPage',
+);
 const TreasuryReportsPage = lazyFeaturePage(
   () => import('../features/finance-treasury-reports/index.ts'),
   'TreasuryReportsPage',
@@ -564,6 +568,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <LedgerSagasPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/commissions"
+            element={
+              <ProtectedModule withShell={false}>
+                <FinanceCommissionsPage />
               </ProtectedModule>
             }
           />

@@ -17,6 +17,8 @@ export type AppIconName =
   | 'truck'
   | 'packageBox'
   | 'fileText'
+  | 'copy'
+  | 'upload'
   | 'coins'
   | 'wallet'
   | 'sun'

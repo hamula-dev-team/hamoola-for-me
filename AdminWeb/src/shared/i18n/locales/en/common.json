@@ -124,6 +124,7 @@
       "userFinancialAccounts": "Customer Bank Accounts",
       "topupsPayouts": "Top-Ups & Payouts",
       "ledgerSagas": "Ledger & Wallets",
+      "commissions": "Commissions & Tariff",
       "verificationQueue": "Verification",
       "securitySettings": "Security & Identity Settings",
       "usersDirectory": "Users Directory",

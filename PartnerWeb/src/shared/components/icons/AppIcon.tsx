@@ -416,6 +416,22 @@ function renderIconPaths(name: AppIconName) {
         </>
       );
 
+    case 'copy':
+      return (
+        <>
+          <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+        </>
+      );
+
+    case 'upload':
+      return (
+        <>
+          <path d="M12 16V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M4 17V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V17" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+        </>
+      );
+
     case 'coins':
       return (
         <>

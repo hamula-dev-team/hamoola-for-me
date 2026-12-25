@@ -81,6 +81,55 @@ internal sealed class GovernancePoliciesService(
         return Result<IReadOnlyList<ActorOperationPolicyDto>>.Success(rows.Select(MapActor).ToList());
     }
 
+    /// <summary>Read-only commission policy list for FinanceAdmin and SuperAdmin reconciliation.</summary>
+    public async Task<Result<IReadOnlyList<ActorOperationPolicyDto>>> ListActorsForFinanceAsync(CancellationToken ct = default)
+    {
+        if (guard.EnsureFinanceAdminOrSuperAdmin() is { } err) return Result<IReadOnlyList<ActorOperationPolicyDto>>.Failure(err);
+
+        var rows = await db.ActorOperationPolicies
+            .AsNoTracking()
+            .OrderBy(x => x.ActorRoleCode)
+            .ToListAsync(ct);
+
+        return Result<IReadOnlyList<ActorOperationPolicyDto>>.Success(rows.Select(MapActor).ToList());
+    }
+
+    /// <summary>Audit trail for marketplace policy and commission rate updates.</summary>
+    public async Task<Result<IReadOnlyList<PolicyAuditLogDto>>> ListAuditLogAsync(
+        string? scope = null,
+        CancellationToken ct = default)
+    {
+        var isCommissionsOnly = string.Equals(scope?.Trim(), "commissions", StringComparison.OrdinalIgnoreCase);
+        var authErr = isCommissionsOnly
+            ? guard.EnsureFinanceAdminOrSuperAdmin()
+            : guard.EnsureSuperAdmin();
+        if (authErr is not null) return Result<IReadOnlyList<PolicyAuditLogDto>>.Failure(authErr);
+
+        var query = db.AdminAuditLogs.AsNoTracking();
+        query = isCommissionsOnly
+            ? query.Where(x => x.TargetEntityType == "ActorOperationPolicy")
+            : query.Where(x => x.TargetEntityType == "ActorOperationPolicy" || x.TargetEntityType.StartsWith("PolicyMatrix:"));
+
+        var logs = await query
+            .OrderByDescending(x => x.OccurredAtUtc)
+            .Take(100)
+            .Select(x => new PolicyAuditLogDto(
+                x.AuditId,
+                x.TargetEntityType,
+                x.TargetEntityId,
+                x.ActionCode,
+                x.Summary,
+                x.Reason,
+                x.PreviousStateJson,
+                x.NewStateJson,
+                x.ActorUserId,
+                x.ActorRole,
+                x.OccurredAtUtc))
+            .ToListAsync(ct);
+
+        return Result<IReadOnlyList<PolicyAuditLogDto>>.Success(logs);
+    }
+
     public async Task<Result<PublishingPolicyMatrixDto>> UpdateMatrixAsync(
         string tab,
         string code,

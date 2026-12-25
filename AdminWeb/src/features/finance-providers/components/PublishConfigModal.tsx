@@ -48,6 +48,7 @@ function PublishConfigModalBody({
 
   const [form, setForm] = useState<ProviderConfigFormInput>(() => ({
     financialProviderId: baseConfig?.financialProviderId ?? '',
+    currencyCode: baseConfig?.currencyCode ?? '',
     integrationMode: baseConfig?.integrationMode ?? 'ManualReceiptOnly',
     feeType: baseConfig?.feeType ?? 'None',
     feeValue: baseConfig ? String(baseConfig.feeValue) : '0',
@@ -167,6 +168,32 @@ function PublishConfigModalBody({
             />
           </FormFieldShell>
         )}
+
+        <FormFieldShell
+          id="cfg-currency"
+          label={t('providers:fields.configCurrencyScope')}
+          isGroup
+        >
+          <div id="cfg-currency" className="flex flex-wrap gap-1.5">
+            {['', ...(targetProvider?.supportedCurrencies ?? ['YER', 'SAR', 'USD'])].map((cur) => {
+              const active = form.currencyCode === cur;
+              return (
+                <button
+                  key={cur || 'ALL'}
+                  type="button"
+                  onClick={() => setForm((p) => ({ ...p, currencyCode: cur }))}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-[12px] font-bold transition ${
+                    active
+                      ? 'bg-primary text-on-accent shadow-xs'
+                      : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-line hover:text-ink'
+                  }`}
+                >
+                  {cur || t('providers:fields.allCurrenciesScope')}
+                </button>
+              );
+            })}
+          </div>
+        </FormFieldShell>
 
         <FormFieldShell
           id="cfg-mode"

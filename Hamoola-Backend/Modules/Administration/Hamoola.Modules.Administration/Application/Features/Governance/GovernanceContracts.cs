@@ -81,6 +81,19 @@ public sealed record TogglePolicyActiveRequest(
 
 public sealed record ReorderPolicyMatrixRequest(IReadOnlyList<string> OrderedCodes);
 
+public sealed record PolicyAuditLogDto(
+    Guid AuditId,
+    string TargetEntityType,
+    Guid TargetEntityId,
+    string ActionCode,
+    string Summary,
+    string? Reason,
+    string? PreviousStateJson,
+    string? NewStateJson,
+    Guid ActorUserId,
+    string ActorRole,
+    DateTimeOffset OccurredAtUtc);
+
 public sealed record SystemSettingsSnapshotDto(
     Guid SettingsId,
     int SettingsVersion,

@@ -40,6 +40,7 @@ export interface FinancialProviderDto {
 export interface FinancialProviderConfigDto {
   providerConfigId: string;
   financialProviderId: string;
+  currencyCode?: string | null;
   configVersion: number;
   isCurrent: boolean;
   effectiveFromUtc: string;
@@ -112,6 +113,7 @@ export interface ProviderFormInput {
 
 export interface ProviderConfigFormInput {
   financialProviderId: string;
+  currencyCode: string;
   integrationMode: IntegrationMode;
   feeType: FeeType;
   feeValue: string;

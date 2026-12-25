@@ -135,6 +135,8 @@
     "vaultSecretRef": "Vault Secret Reference",
     "webhookEnabled": "Webhook Listener Enabled",
     "currencyCode": "Account Currency",
+    "configCurrencyScope": "Currency Scope for Fees & Limits",
+    "allCurrenciesScope": "All Currencies (Default)",
     "identifierType": "Identifier Type",
     "max9DigitsHint": "Digits only, up to 9 digits max",
     "accountDisplayNameAr": "Display Name for Users (Arabic)",

@@ -40,6 +40,25 @@ const PROOF_DOCUMENT_TYPES = [
   'NationalIdMatch',
 ] as const;
 
+const ALLOWED_PROOF_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/pdf',
+]);
+const MAX_PROOF_BYTES = 5 * 1024 * 1024;
+
+function defaultIdentifierForCategory(category?: string): string {
+  switch (category) {
+    case 'MobileEWallet':
+      return 'WalletMobileNumber';
+    case 'RemittanceNetwork':
+      return 'RemittanceRecipient';
+    default:
+      return 'BankAccountNumber';
+  }
+}
+
 function resolveVerificationTone(status: string): StatusBadgeTone {
   switch (status) {
     case 'Verified':
@@ -126,8 +145,8 @@ export function PartnerFinancialAccountsPage() {
       if (controller.signal.aborted) return;
       setAccounts(accountList);
       setProviders(fundingOptions.providers);
-      if (fundingOptions.providers.length > 0 && !providerId) {
-        setProviderId(fundingOptions.providers[0].providerId);
+      if (fundingOptions.providers.length > 0) {
+        setProviderId((prev) => prev || fundingOptions.providers[0].providerId);
       }
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;
@@ -140,7 +159,7 @@ export function PartnerFinancialAccountsPage() {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [actor, providerId, pushToast, t]);
+  }, [actor, pushToast, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -266,10 +285,13 @@ export function PartnerFinancialAccountsPage() {
     setEditingAccount(null);
     setFormError(null);
     if (providers.length > 0) {
-      setProviderId(providers[0].providerId);
-      setCurrencyCode(providers[0].supportedCurrencies[0] ?? 'YER');
+      const first = providers[0];
+      setProviderId(first.providerId);
+      setCurrencyCode(first.supportedCurrencies[0] ?? 'YER');
+      setIdentifierType(defaultIdentifierForCategory(first.providerCategory));
+    } else {
+      setIdentifierType('BankAccountNumber');
     }
-    setIdentifierType('BankAccountNumber');
     setHolderName('');
     setAccountNumber('');
     setAliasName('');
@@ -278,6 +300,32 @@ export function PartnerFinancialAccountsPage() {
     setIsDefaultForTopup(accounts.length === 0);
     setOwnershipRelation('RegisteredOwner');
     setProofDocumentType('BankAppScreenshot');
+    setProofAttachmentKey(null);
+    setIsFormDirty(false);
+    setDiscardConfirmOpen(false);
+    setDrawerMode('create');
+  };
+
+  const openCreateForProvider = (source: UserFinancialAccountDto, nextCurrency: string) => {
+    setEditingAccount(null);
+    setFormError(null);
+    setProviderId(source.financialProviderId);
+    setCurrencyCode(nextCurrency);
+    setIdentifierType(source.identifierType);
+    setHolderName(source.accountHolderName);
+    setAccountNumber(
+      source.providerCategory === 'MobileEWallet' || source.providerCategory === 'RemittanceNetwork'
+        ? source.accountNumberOrIdentifier
+        : '',
+    );
+    setAliasName('');
+    setSupportsTopup(source.supportsTopup);
+    setSupportsPayout(source.supportsPayout);
+    setIsDefaultForTopup(false);
+    setOwnershipRelation(source.ownershipRelation ?? 'RegisteredOwner');
+    setProofDocumentType(
+      source.providerCategory === 'MobileEWallet' ? 'WalletProfileScreenshot' : 'BankAppScreenshot',
+    );
     setProofAttachmentKey(null);
     setIsFormDirty(false);
     setDiscardConfirmOpen(false);
@@ -472,7 +520,7 @@ export function PartnerFinancialAccountsPage() {
         onResume={resumeToast}
       />
 
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="w-full space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[22px] font-bold text-ink">
@@ -583,29 +631,26 @@ export function PartnerFinancialAccountsPage() {
             value={currencyFilter}
             onValueChange={setCurrencyFilter}
             aria-label={t('financialAccounts:filters.allCurrencies')}
+            items={[
+              { value: 'ALL', label: t('financialAccounts:filters.allCurrencies') },
+              ...currencies.map((cur) => ({ value: cur, label: cur })),
+            ]}
             className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
-          >
-            <option value="ALL">{t('financialAccounts:filters.allCurrencies')}</option>
-            {currencies.map((cur) => (
-              <option key={cur} value={cur}>
-                {cur}
-              </option>
-            ))}
-          </SearchableSelect>
+          />
 
           <SearchableSelect
             value={statusFilter}
             onValueChange={setStatusFilter}
             aria-label={t('financialAccounts:filters.allStatuses')}
+            items={[
+              { value: 'ALL', label: t('financialAccounts:filters.allStatuses') },
+              { value: 'Verified', label: t('financialAccounts:statuses.Verified') },
+              { value: 'PendingVerification', label: t('financialAccounts:statuses.PendingVerification') },
+              { value: 'Rejected', label: t('financialAccounts:statuses.Rejected') },
+              { value: 'Disabled', label: t('financialAccounts:statuses.Disabled') },
+            ]}
             className="h-9 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-semibold text-ink"
-          >
-            <option value="ALL">{t('financialAccounts:filters.allStatuses')}</option>
-            <option value="Verified">{t('financialAccounts:statuses.Verified')}</option>
-            <option value="PendingVerification">
-              {t('financialAccounts:statuses.PendingVerification')}
-            </option>
-            <option value="Rejected">{t('financialAccounts:statuses.Rejected')}</option>
-          </SearchableSelect>
+          />
         </section>
 
         {/* Accounts Cards Grid */}
@@ -774,6 +819,29 @@ export function PartnerFinancialAccountsPage() {
                   {/* Card Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {(() => {
+                        const prov = providers.find((p) => p.providerId === acc.financialProviderId);
+                        const existingCurs = new Set(
+                          accounts
+                            .filter((a) => a.financialProviderId === acc.financialProviderId)
+                            .map((a) => a.currencyCode),
+                        );
+                        const missingCur = prov?.supportedCurrencies.find((c) => !existingCurs.has(c));
+                        if (!missingCur) return null;
+                        return (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => openCreateForProvider(acc, missingCur)}
+                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] border border-dashed border-primary-border bg-surface-subtle px-2.5 text-[11.5px] font-bold text-primary-text hover:bg-primary-soft/50"
+                          >
+                            <AppIcon name="plus" size="xs" />
+                            <span>
+                              {t('financialAccounts:actions.addCurrencyForProvider')} ({missingCur})
+                            </span>
+                          </button>
+                        );
+                      })()}
                       {acc.supportsTopup && !acc.isDefaultForTopup && (
                         <button
                           type="button"
@@ -898,12 +966,14 @@ export function PartnerFinancialAccountsPage() {
                     setProviderId(nextId);
                     setIsFormDirty(true);
                     const nextProv = providers.find((p) => p.providerId === nextId);
-                    if (
-                      nextProv &&
-                      nextProv.supportedCurrencies.length > 0 &&
-                      !nextProv.supportedCurrencies.includes(currencyCode)
-                    ) {
-                      setCurrencyCode(nextProv.supportedCurrencies[0]);
+                    if (nextProv) {
+                      setIdentifierType(defaultIdentifierForCategory(nextProv.providerCategory));
+                      if (
+                        nextProv.supportedCurrencies.length > 0 &&
+                        !nextProv.supportedCurrencies.includes(currencyCode)
+                      ) {
+                        setCurrencyCode(nextProv.supportedCurrencies[0]);
+                      }
                     }
                   }}
                   items={providerItems}
@@ -1078,7 +1148,16 @@ export function PartnerFinancialAccountsPage() {
                     disabled={uploadingProof}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
+                      e.target.value = '';
                       if (!file) return;
+                      if (!ALLOWED_PROOF_TYPES.has(file.type)) {
+                        setFormError(t('financialAccounts:validation.invalidProofType'));
+                        return;
+                      }
+                      if (file.size <= 0 || file.size > MAX_PROOF_BYTES) {
+                        setFormError(t('financialAccounts:validation.invalidProofSize'));
+                        return;
+                      }
                       setUploadingProof(true);
                       setFormError(null);
                       void partnerWalletApi

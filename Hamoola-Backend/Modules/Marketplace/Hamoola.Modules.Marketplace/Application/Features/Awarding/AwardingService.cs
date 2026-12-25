@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Finance;
+using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.TransportRequests;
@@ -21,7 +22,8 @@ internal sealed class AwardingService(
     ITransportLoadOperationsGateway transportGateway,
     IProviderEligibilityGate eligibilityGate,
     INetworkMembershipReader networkMembershipReader,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IGovernancePolicyReader? governanceReader = null)
 {
     public async Task<Result<LoadAwardDto>> AcceptBidAsync(
         Guid publishingCycleId,
@@ -246,6 +248,16 @@ internal sealed class AwardingService(
 
         var providerType = actor.IsInRole(HamoolaActorRoles.IndependentDriver) ? "IndependentDriver" : "TransportPartner";
         var vehicleId = providerType == "IndependentDriver" ? request.VehicleId : null;
+
+        if (governanceReader is not null)
+        {
+            var gov = await governanceReader.GetPublishingContextAsync(ct);
+            var actorPolicy = gov.ActorPolicies.FirstOrDefault(a => a.ActorRoleCode == providerType);
+            if (actorPolicy is null || !actorPolicy.IsActive || !actorPolicy.CanInstantBook)
+            {
+                return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.InstantBookNotAllowed", ErrorKind.Forbidden));
+            }
+        }
 
         var eligibility = await eligibilityGate.EnsureCanSubmitBidAsync(
             actorUserId,

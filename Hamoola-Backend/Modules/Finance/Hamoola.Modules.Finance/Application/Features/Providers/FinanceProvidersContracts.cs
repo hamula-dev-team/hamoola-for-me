@@ -35,7 +35,8 @@ public sealed record FinancialProviderConfigDto(
     bool WebhookEnabled,
     bool IsActive,
     string? AuditReason,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string? CurrencyCode = null);
 
 public sealed record ActiveProviderConfigSummaryDto(
     Guid ProviderConfigId,
@@ -45,7 +46,8 @@ public sealed record ActiveProviderConfigSummaryDto(
     string FeeType,
     decimal FeeValue,
     decimal? MinOperationAmount,
-    decimal? MaxOperationAmount);
+    decimal? MaxOperationAmount,
+    string? CurrencyCode = null);
 
 public sealed record PlatformFinancialAccountDto(
     Guid PlatformAccountId,
@@ -108,7 +110,8 @@ public sealed record PublishProviderConfigRequest(
     string? VaultSecretRef,
     bool WebhookEnabled,
     bool IsActive,
-    string? AuditReason);
+    string? AuditReason,
+    string? CurrencyCode = null);
 
 public sealed record CreatePlatformFinancialAccountRequest(
     Guid FinancialProviderId,

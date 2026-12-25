@@ -94,7 +94,10 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 a.CanInstantBook,
                 a.MaxPublishedLoadsOverride,
                 a.MaxPendingBidsOverride,
-                a.IsActive))
+                a.IsActive,
+                a.CanRequestReversal,
+                a.CanTopupWallet,
+                a.CanWithdrawPayout))
             .ToList();
 
         return new GovernancePublishingContextDto(settingsDto, audiences, distributions, pricings, actors);

@@ -312,4 +312,19 @@
   <data name="Finance.Reports.InvalidDateRange" xml:space="preserve">
     <value>تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساوياً له.</value>
   </data>
+  <data name="Finance.Accounts.CurrencyMismatch" xml:space="preserve">
+    <value>يجب أن تتطابق عملة الحساب المالي مع عملة المحفظة أو حساب الخزينة المختار.</value>
+  </data>
+  <data name="Finance.Accounts.PayoutCoolingOff" xml:space="preserve">
+    <value>الحساب موثّق حديثاً وما زال ضمن مهلة الأمان قبل السحب؛ يرجى المحاولة بعد انتهاء المهلة.</value>
+  </data>
+  <data name="Finance.Access.ActorPolicyDisabled" xml:space="preserve">
+    <value>تم إيقاف عمليات هذا الدور مؤقتاً وفق سياسات السوق.</value>
+  </data>
+  <data name="Finance.TopUps.DisabledByPolicy" xml:space="preserve">
+    <value>تم تعطيل شحن المحفظة لهذا الدور مؤقتاً وفق سياسات السوق.</value>
+  </data>
+  <data name="Finance.Payouts.DisabledByPolicy" xml:space="preserve">
+    <value>تم تعطيل السحب لهذا الدور مؤقتاً وفق سياسات السوق.</value>
+  </data>
 </root>

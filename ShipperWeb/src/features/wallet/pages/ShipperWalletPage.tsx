@@ -36,7 +36,18 @@ import type {
   WalletRecordDto,
   WalletTopUpRequestDto,
 } from '../types/wallet.types.ts';
-import { computeProviderFeePreview } from '../utils/providerFeePreview.ts';
+import {
+  computeProviderFeePreview,
+  resolveProviderConfig,
+} from '../utils/providerFeePreview.ts';
+
+const ALLOWED_RECEIPT_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/pdf',
+]);
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 
 type WalletTab = 'ledger' | 'topups' | 'payouts';
 
@@ -123,11 +134,7 @@ export function ShipperWalletPage() {
     [fundingOptions.providers],
   );
 
-  const activeConfigsByProviderId = useMemo(
-    () =>
-      new Map((fundingOptions.activeConfigs ?? []).map((c) => [c.financialProviderId, c])),
-    [fundingOptions.activeConfigs],
-  );
+  const activeConfigs = fundingOptions.activeConfigs;
 
   const activeWallet = useMemo(
     () => wallets.find((w) => w.currencyCode === selectedCurrency) ?? wallets[0] ?? null,
@@ -135,11 +142,25 @@ export function ShipperWalletPage() {
   );
 
   const displayCurrency = activeWallet?.currencyCode ?? 'YER';
+  const filteredTopUps = useMemo(
+    () =>
+      wallets.length > 1
+        ? topups.filter((r) => r.currencyCode === displayCurrency)
+        : topups,
+    [displayCurrency, topups, wallets.length],
+  );
+  const filteredPayouts = useMemo(
+    () =>
+      wallets.length > 1
+        ? payouts.filter((r) => r.currencyCode === displayCurrency)
+        : payouts,
+    [displayCurrency, payouts, wallets.length],
+  );
   const pendingCount = useMemo(
     () =>
-      topups.filter((r) => r.topupStatus === 'PendingFinanceReview' || r.topupStatus === 'PendingPayment').length +
-      payouts.filter((r) => r.payoutStatus === 'PendingFinanceReview' || r.payoutStatus === 'ApprovedProcessing').length,
-    [payouts, topups],
+      filteredTopUps.filter((r) => r.topupStatus === 'PendingFinanceReview' || r.topupStatus === 'PendingPayment').length +
+      filteredPayouts.filter((r) => r.payoutStatus === 'PendingFinanceReview' || r.payoutStatus === 'ApprovedProcessing').length,
+    [filteredPayouts, filteredTopUps],
   );
 
   const activeAccounts = useMemo(() => myAccounts.filter((a) => a.isActive), [myAccounts]);
@@ -159,10 +180,14 @@ export function ShipperWalletPage() {
 
   const topUpBoundsPreview = useMemo(() => {
     const cfg = selectedTopUpPlatformAccount
-      ? activeConfigsByProviderId.get(selectedTopUpPlatformAccount.financialProviderId)
+      ? resolveProviderConfig(
+          activeConfigs,
+          selectedTopUpPlatformAccount.financialProviderId,
+          selectedTopUpPlatformAccount.currencyCode,
+        )
       : undefined;
     return computeProviderFeePreview(Number(amountInput), cfg);
-  }, [activeConfigsByProviderId, amountInput, selectedTopUpPlatformAccount]);
+  }, [activeConfigs, amountInput, selectedTopUpPlatformAccount]);
 
   const selectedPayoutAccount = useMemo(
     () => activeAccounts.find((a) => a.userFinancialAccountId === payoutAccountId),
@@ -257,6 +282,14 @@ export function ShipperWalletPage() {
     e.target.value = '';
     setFormError(null);
     if (!file) return;
+    if (!ALLOWED_RECEIPT_TYPES.has(file.type)) {
+      setFormError(t('wallet:validation.invalidReceiptType'));
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_RECEIPT_BYTES) {
+      setFormError(t('wallet:validation.invalidReceiptSize'));
+      return;
+    }
     if (topupReceiptPreview) URL.revokeObjectURL(topupReceiptPreview);
     setTopupReceiptFile(file);
     setTopupReceiptPreview(
@@ -288,10 +321,14 @@ export function ShipperWalletPage() {
 
   const payoutPreview = useMemo(() => {
     const cfg = selectedPayoutAccount
-      ? activeConfigsByProviderId.get(selectedPayoutAccount.financialProviderId)
+      ? resolveProviderConfig(
+          activeConfigs,
+          selectedPayoutAccount.financialProviderId,
+          selectedPayoutAccount.currencyCode,
+        )
       : undefined;
     return computeProviderFeePreview(Number(payoutAmount), cfg);
-  }, [activeConfigsByProviderId, payoutAmount, selectedPayoutAccount]);
+  }, [activeConfigs, payoutAmount, selectedPayoutAccount]);
 
   const formatBoundsHint = (
     minAmount: number | null,
@@ -559,9 +596,9 @@ export function ShipperWalletPage() {
       a.click();
       document.body.removeChild(a);
       window.setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
-      pushToast('success', lang === 'ar' ? 'تم تحميل كشف الحساب PDF.' : 'Statement PDF downloaded.');
+      pushToast('success', t('wallet:toasts.statementPdfDownloaded'));
     } catch {
-      pushToast('error', lang === 'ar' ? 'تعذّر تحميل كشف الحساب PDF.' : 'Failed to download PDF.');
+      pushToast('error', t('wallet:errors.statementPdfFailed'));
     }
   };
 
@@ -606,7 +643,7 @@ export function ShipperWalletPage() {
             <button
               type="button"
               onClick={() => void handleDownloadStatementPdf()}
-              title={lang === 'ar' ? 'تحميل كشف الحساب PDF' : 'Download Statement PDF'}
+              title={t('wallet:actions.downloadPdf')}
               className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink"
             >
               <AppIcon name="fileText" size="xs" />
@@ -756,26 +793,34 @@ export function ShipperWalletPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-[11.5px] font-semibold">
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        isVerified ? 'bg-success' : isPending ? 'bg-warning' : 'bg-danger'
-                      }`}
-                    />
-                    <span
-                      className={
-                        isVerified
-                          ? 'text-success-strong'
+                  <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isVerified ? 'bg-success' : isPending ? 'bg-warning' : 'bg-danger'
+                        }`}
+                      />
+                      <span
+                        className={
+                          isVerified
+                            ? 'text-success-strong'
+                            : isPending
+                              ? 'text-warning-strong'
+                              : 'text-danger-strong'
+                        }
+                      >
+                        {isVerified
+                          ? t('wallet:balances.verifiedBadge')
                           : isPending
-                            ? 'text-warning-strong'
-                            : 'text-danger-strong'
-                      }
+                            ? t('wallet:balances.pendingBadge')
+                            : t('wallet:balances.rejectedBadge')}
+                      </span>
+                    </div>
+                    <span
+                      dir="ltr"
+                      className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-ink-secondary"
                     >
-                      {isVerified
-                        ? t('wallet:balances.verifiedBadge')
-                        : isPending
-                          ? t('wallet:balances.pendingBadge')
-                          : t('wallet:balances.rejectedBadge')}
+                      {acc.currencyCode}
                     </span>
                   </div>
                 </Link>
@@ -784,10 +829,17 @@ export function ShipperWalletPage() {
 
             <Link
               to="/financial-accounts"
-              className="flex min-h-[88px] items-center justify-center gap-2 rounded-[14px] border border-dashed border-line bg-surface-subtle/50 p-3.5 text-[13px] font-bold text-ink-muted transition hover:border-primary/50 hover:text-primary-text"
+              className="flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed border-line bg-surface-subtle/50 p-3.5 text-[13px] font-bold text-ink-muted transition hover:border-primary/50 hover:text-primary-text"
             >
-              <AppIcon name="plus" size="xs" />
-              <span>{t('wallet:actions.addAccount')}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <AppIcon name="plus" size="xs" />
+                <span>{t('wallet:actions.addAccount')}</span>
+              </span>
+              {activeAccounts.length > 3 && (
+                <span className="text-[11px] font-semibold text-primary-text">
+                  {t('wallet:actions.moreAccounts', { count: activeAccounts.length - 3 })}
+                </span>
+              )}
             </Link>
           </div>
         </section>
@@ -798,8 +850,8 @@ export function ShipperWalletPage() {
             {(
               [
                 { key: 'ledger', label: t('wallet:tabs.ledger') },
-                { key: 'topups', label: `${t('wallet:tabs.topups')} (${topups.length})` },
-                { key: 'payouts', label: `${t('wallet:tabs.payouts')} (${payouts.length})` },
+                { key: 'topups', label: `${t('wallet:tabs.topups')} (${filteredTopUps.length})` },
+                { key: 'payouts', label: `${t('wallet:tabs.payouts')} (${filteredPayouts.length})` },
               ] as const
             ).map((tab) => {
               const selected = activeTab === tab.key;
@@ -877,7 +929,7 @@ export function ShipperWalletPage() {
               ))}
 
             {activeTab === 'topups' &&
-              (topups.length === 0 ? (
+              (filteredTopUps.length === 0 ? (
                 <div className="py-8">
                   <EmptyState
                     icon="wallet"
@@ -887,7 +939,7 @@ export function ShipperWalletPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-line-subtle">
-                  {topups.map((req) => (
+                  {filteredTopUps.map((req) => (
                     <div key={req.topupRequestId} className="space-y-2 py-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -945,7 +997,7 @@ export function ShipperWalletPage() {
               ))}
 
             {activeTab === 'payouts' &&
-              (payouts.length === 0 ? (
+              (filteredPayouts.length === 0 ? (
                 <div className="py-8">
                   <EmptyState
                     icon="wallet"
@@ -955,7 +1007,7 @@ export function ShipperWalletPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-line-subtle">
-                  {payouts.map((req) => (
+                  {filteredPayouts.map((req) => (
                     <div key={req.payoutRequestId} className="space-y-2 py-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -1059,11 +1111,13 @@ export function ShipperWalletPage() {
             {/* Column 1: Hamoula Receiving Account + Amount + Reference + Rich Sender Account */}
             <div className="space-y-3 lg:col-span-7">
               <PlatformAccountPicker
+                key={showTopUpModal ? `open-${displayCurrency}` : 'closed'}
                 accounts={fundingOptions.platformAccounts}
                 providersById={providersById}
                 value={selectedPlatformAccountId}
                 onChange={setSelectedPlatformAccountId}
                 lang={lang}
+                preferredCurrency={displayCurrency}
               />
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1213,7 +1267,11 @@ export function ShipperWalletPage() {
             <button
               type="submit"
               form="shipper-payout-modal-form"
-              disabled={submittingPayout || verifiedPayoutAccounts.length === 0}
+              disabled={
+                submittingPayout ||
+                verifiedPayoutAccounts.length === 0 ||
+                payoutAvailableBalance <= 0
+              }
               className="h-10 cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
             >
               {submittingPayout ? t('wallet:actions.submitting') : t('wallet:actions.submitWithdrawal')}
@@ -1269,7 +1327,7 @@ export function ShipperWalletPage() {
                         )}
                       </strong>
                     </span>
-                    {payoutAvailableBalance > 0 && (
+                    {payoutAvailableBalance > 0 ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -1280,6 +1338,10 @@ export function ShipperWalletPage() {
                       >
                         {t('wallet:payoutForm.withdrawAll')}
                       </button>
+                    ) : (
+                      <span className="font-semibold text-warning-strong">
+                        {t('wallet:validation.noBalanceForCurrency')}
+                      </span>
                     )}
                   </div>
                 )}
@@ -1328,6 +1390,14 @@ export function ShipperWalletPage() {
                       <AppIcon name="fileText" size="xs" />
                       <span>{t('wallet:feePreview.title')}</span>
                     </p>
+                    <div className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2 text-[11.5px]">
+                      <p className="truncate font-bold text-ink">
+                        {selectedPayoutAccount.accountHolderName}
+                      </p>
+                      <p dir="ltr" className="text-start font-mono font-semibold text-ink-muted tabular-nums">
+                        {selectedPayoutAccount.accountNumberOrIdentifier}
+                      </p>
+                    </div>
                     <div className="flex items-center justify-between text-[13px]">
                       <span className="text-ink-muted">{t('wallet:feePreview.requestedAmount')}</span>
                       <span dir="ltr" className="font-semibold text-ink tabular-nums">

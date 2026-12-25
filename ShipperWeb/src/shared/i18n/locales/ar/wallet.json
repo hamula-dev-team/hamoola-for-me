@@ -5,6 +5,8 @@
     "refresh": "تحديث",
     "manageAccounts": "إدارة الكل",
     "addAccount": "إضافة حساب",
+    "moreAccounts": "+{{count}} حسابات أخرى",
+    "downloadPdf": "تحميل كشف الحساب PDF",
     "newTopUp": "شحن المحفظة",
     "requestWithdrawal": "طلب سحب",
     "submitTopUp": "إرسال طلب الشحن",
@@ -30,7 +32,8 @@
     "all": "الكل",
     "Bank": "بنوك",
     "MobileEWallet": "محافظ",
-    "RemittanceNetwork": "حوالات"
+    "RemittanceNetwork": "حوالات",
+    "allCurrencies": "كل العملات"
   },
   "tabs": {
     "topups": "طلبات الشحن",
@@ -84,6 +87,9 @@
     "aboveMaximum": "المبلغ أكبر من الحد الأقصى المسموح به ({{max}} {{currency}}).",
     "feeExceedsAmount": "يجب أن يكون مبلغ السحب أكبر من رسوم المزود.",
     "receiptRequired": "يرجى إرفاق صورة أو ملف PDF لإيصال التحويل أولاً.",
+    "invalidReceiptType": "صيغة المرفق غير مدعومة. يُقبل PNG أو JPG أو WEBP أو PDF فقط.",
+    "invalidReceiptSize": "حجم ملف الإيصال يتجاوز الحد الأقصى (5 ميجابايت).",
+    "noBalanceForCurrency": "لا يوجد رصيد متاح للسحب بهذه العملة حالياً.",
     "insufficientBalance": "المبلغ المطلوب يتجاوز رصيدك المتاح حالياً ({{available}} {{currency}})."
   },
   "history": {
@@ -104,12 +110,14 @@
   },
   "toasts": {
     "topupSubmitted": "تم استلام طلب شحن المحفظة بنجاح وهو الآن قيد المراجعة المالية.",
-    "payoutSubmitted": "تم تقديم طلب السحب بنجاح وحُجز المبلغ لحين الصرف."
+    "payoutSubmitted": "تم تقديم طلب السحب بنجاح وحُجز المبلغ لحين الصرف.",
+    "statementPdfDownloaded": "تم تحميل كشف الحساب بصيغة PDF."
   },
   "errors": {
     "loadFailed": "تعذّر تحميل بيانات المحفظة.",
     "ledgerFailed": "تعذّر تحميل سجل الحركات المالية.",
-    "submitFailed": "تعذّر إرسال الطلب."
+    "submitFailed": "تعذّر إرسال الطلب.",
+    "statementPdfFailed": "تعذّر تحميل كشف الحساب PDF."
   },
   "empty": {
     "noWalletsTitle": "لا توجد محافظ مفعّلة بعد",

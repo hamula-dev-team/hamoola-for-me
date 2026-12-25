@@ -26,6 +26,8 @@ public sealed class FinancialProviderConfiguration
 
     public Guid ProviderConfigId { get; private set; }
     public Guid FinancialProviderId { get; private set; }
+    /// <summary>Optional ISO 4217 currency scope (null = default fallback for all provider currencies).</summary>
+    public string? CurrencyCode { get; private set; }
     public int ConfigVersion { get; private set; } = 1;
     public bool IsCurrent { get; private set; } = true;
     public DateTimeOffset EffectiveFromUtc { get; private set; }
@@ -55,8 +57,17 @@ public sealed class FinancialProviderConfiguration
         bool isActive,
         Guid createdByActorUserId,
         DateTimeOffset nowUtc,
-        string? auditReason = null)
+        string? auditReason = null,
+        string? currencyCode = null)
     {
+        var normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode)
+            ? null
+            : currencyCode.Trim().ToUpperInvariant();
+        if (normalizedCurrency is not null && normalizedCurrency.Length != 3)
+        {
+            return Result<FinancialProviderConfiguration>.Failure(
+                new DomainError("Finance.Wallets.InvalidCurrencyCode", ErrorKind.Validation));
+        }
         if (configVersion < 1)
         {
             return Result<FinancialProviderConfiguration>.Failure(
@@ -94,6 +105,7 @@ public sealed class FinancialProviderConfiguration
         {
             ProviderConfigId = Guid.CreateVersion7(),
             FinancialProviderId = financialProviderId,
+            CurrencyCode = normalizedCurrency,
             ConfigVersion = configVersion,
             IsCurrent = true,
             EffectiveFromUtc = nowUtc,
