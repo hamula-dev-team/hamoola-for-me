@@ -1,14 +1,27 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ChangeEvent,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ShipperApiError } from '../../../shared/api/httpClient.ts';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
+import { getApiBaseUrl } from '../../../shared/config/portalConfig.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PaymentBrandIcon } from '../../../shared/components/icons/PaymentBrandIcon.tsx';
 import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
-import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
+import {
+  SearchableSelect,
+  type SearchableSelectItem,
+} from '../../../shared/components/ui/SearchableSelect.tsx';
+import { getActiveShipperToken } from '../../../shared/session/sessionManager.ts';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
@@ -82,6 +95,10 @@ export function ShipperWalletPage() {
   const [externalRef, setExternalRef] = useState('');
   const [senderHint, setSenderHint] = useState('');
   const [userNotes, setUserNotes] = useState('');
+  const [topupReceiptFile, setTopupReceiptFile] = useState<File | null>(null);
+  const [topupReceiptPreview, setTopupReceiptPreview] = useState<string | null>(
+    null,
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -150,6 +167,123 @@ export function ShipperWalletPage() {
     () => activeAccounts.find((a) => a.userFinancialAccountId === payoutAccountId),
     [activeAccounts, payoutAccountId],
   );
+
+  const payoutAvailableBalance = useMemo(() => {
+    if (!selectedPayoutAccount) return activeWallet?.availableBalance ?? 0;
+    const match = wallets.find(
+      (w) => w.currencyCode === selectedPayoutAccount.currencyCode,
+    );
+    return match?.availableBalance ?? 0;
+  }, [activeWallet?.availableBalance, selectedPayoutAccount, wallets]);
+
+  const senderSelectItems = useMemo<SearchableSelectItem[]>(
+    () => [
+      {
+        value: '',
+        label: t('wallet:topupForm.noSenderSelected'),
+      },
+      ...topupEligibleAccounts.map((acc): SearchableSelectItem => {
+        const label =
+          acc.accountAliasName ||
+          (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn);
+        return {
+          value: acc.userFinancialAccountId,
+          label,
+          subtitle: acc.accountNumberOrIdentifier,
+          keywords: `${acc.providerCode} ${acc.providerNameAr} ${acc.providerNameEn} ${acc.accountNumberOrIdentifier}`,
+          leading: (
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-line-subtle bg-logo-plate p-0.5">
+              <PaymentBrandIcon
+                providerCode={acc.providerCode}
+                logoUrl={acc.providerLogoUrl}
+                alt={label}
+                size={18}
+                fallback={<AppIcon name="wallet" size="xs" />}
+              />
+            </span>
+          ),
+          badge: (
+            <span
+              dir="ltr"
+              className="rounded bg-primary-soft px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-primary-text"
+            >
+              {acc.currencyCode}
+            </span>
+          ),
+        };
+      }),
+    ],
+    [lang, t, topupEligibleAccounts],
+  );
+
+  const beneficiarySelectItems = useMemo<SearchableSelectItem[]>(
+    () =>
+      verifiedPayoutAccounts.map((acc): SearchableSelectItem => {
+        const label =
+          acc.accountAliasName ||
+          (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn);
+        return {
+          value: acc.userFinancialAccountId,
+          label,
+          subtitle: acc.accountNumberOrIdentifier,
+          keywords: `${acc.providerCode} ${acc.providerNameAr} ${acc.providerNameEn} ${acc.accountNumberOrIdentifier}`,
+          leading: (
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-line-subtle bg-logo-plate p-0.5">
+              <PaymentBrandIcon
+                providerCode={acc.providerCode}
+                logoUrl={acc.providerLogoUrl}
+                alt={label}
+                size={18}
+                fallback={<AppIcon name="wallet" size="xs" />}
+              />
+            </span>
+          ),
+          badge: (
+            <span
+              dir="ltr"
+              className="rounded bg-primary-soft px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-primary-text"
+            >
+              {acc.currencyCode}
+            </span>
+          ),
+        };
+      }),
+    [lang, verifiedPayoutAccounts],
+  );
+
+  const handleReceiptFilePick = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    e.target.value = '';
+    setFormError(null);
+    if (!file) return;
+    if (topupReceiptPreview) URL.revokeObjectURL(topupReceiptPreview);
+    setTopupReceiptFile(file);
+    setTopupReceiptPreview(
+      file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+    );
+  };
+
+  const openAuthenticatedReceipt = async (path: string) => {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      window.open(path, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    try {
+      const token = getActiveShipperToken();
+      const base = getApiBaseUrl();
+      const res = await fetch(`${base}${path}`, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch {
+      // ignore offline
+    }
+  };
 
   const payoutPreview = useMemo(() => {
     const cfg = selectedPayoutAccount
@@ -289,6 +423,10 @@ export function ShipperWalletPage() {
       setFormError(t('wallet:validation.referenceRequired'));
       return;
     }
+    if (!topupReceiptFile) {
+      setFormError(t('wallet:validation.receiptRequired'));
+      return;
+    }
 
     const provider = selectedTopUpPlatformAccount
       ? providersById.get(selectedTopUpPlatformAccount.financialProviderId)
@@ -302,6 +440,10 @@ export function ShipperWalletPage() {
 
     setSubmitting(true);
     try {
+      const uploaded = await shipperWalletApi.uploadMyTopUpReceipt(
+        topupReceiptFile,
+        actor,
+      );
       await shipperWalletApi.submitMyTopUp(
         {
           platformFinancialAccountId: selectedPlatformAccountId,
@@ -309,7 +451,7 @@ export function ShipperWalletPage() {
           topupMethod,
           amount,
           externalReferenceNumber: externalRef.trim(),
-          receiptAttachmentKey: `manual-ref/${externalRef.trim()}`,
+          receiptAttachmentKey: uploaded.receiptAttachmentKey,
           senderReferenceHint: senderHint.trim() || null,
           userNotes: userNotes.trim() || null,
           idempotencyKey: `shipper-topup-${crypto.randomUUID()}`,
@@ -321,6 +463,9 @@ export function ShipperWalletPage() {
       setExternalRef('');
       setSenderHint('');
       setUserNotes('');
+      if (topupReceiptPreview) URL.revokeObjectURL(topupReceiptPreview);
+      setTopupReceiptPreview(null);
+      setTopupReceiptFile(null);
       setShowTopUpModal(false);
       setActiveTab('topups');
       await loadWorkspace();
@@ -353,6 +498,15 @@ export function ShipperWalletPage() {
     }
     if (payoutPreview.feeExceedsAmount) {
       setPayoutError(t('wallet:validation.feeExceedsAmount'));
+      return;
+    }
+    if (selectedPayoutAccount && amount > payoutAvailableBalance) {
+      setPayoutError(
+        t('wallet:validation.insufficientBalance', {
+          available: new Intl.NumberFormat('en-US').format(payoutAvailableBalance),
+          currency: selectedPayoutAccount.currencyCode,
+        }),
+      );
       return;
     }
     const payoutMethod =
@@ -696,41 +850,57 @@ export function ShipperWalletPage() {
               ) : (
                 <div className="divide-y divide-line-subtle">
                   {topups.map((req) => (
-                    <div
-                      key={req.topupRequestId}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
-                          <PaymentBrandIcon
-                            providerCode={req.providerCode}
-                            logoUrl={req.providerLogoUrl}
-                            alt={lang === 'ar' ? req.providerNameAr : req.providerNameEn}
-                            size={28}
-                            fallback={<AppIcon name="wallet" size="xs" />}
+                    <div key={req.topupRequestId} className="space-y-2 py-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
+                            <PaymentBrandIcon
+                              providerCode={req.providerCode}
+                              logoUrl={req.providerLogoUrl}
+                              alt={lang === 'ar' ? req.providerNameAr : req.providerNameEn}
+                              size={28}
+                              fallback={<AppIcon name="wallet" size="xs" />}
+                            />
+                          </span>
+                          <div>
+                            <p className="text-[13.5px] font-bold text-ink">
+                              {lang === 'ar' ? req.providerNameAr : req.providerNameEn}
+                            </p>
+                            <p className="text-[12px] text-ink-muted">
+                              {req.requestCode} •{' '}
+                              <span dir="ltr" className="font-mono">
+                                {req.externalReferenceNumber ?? '—'}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          {req.receiptPreviewUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void openAuthenticatedReceipt(req.receiptPreviewUrl!)
+                              }
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[8px] border border-line-subtle bg-surface-subtle px-2.5 text-[11.5px] font-bold text-primary-text hover:border-primary"
+                            >
+                              <AppIcon name="eye" size="xs" />
+                              <span>{t('wallet:history.viewReceipt')}</span>
+                            </button>
+                          )}
+                          <StatusBadge
+                            label={t(`wallet:statuses.${req.topupStatus}`, { defaultValue: req.topupStatus })}
+                            tone={resolveStatusTone(req.topupStatus)}
                           />
-                        </span>
-                        <div>
-                          <p className="text-[13.5px] font-bold text-ink">
-                            {lang === 'ar' ? req.providerNameAr : req.providerNameEn}
-                          </p>
-                          <p className="text-[12px] text-ink-muted">
-                            {req.requestCode} •{' '}
-                            <span dir="ltr" className="font-mono">
-                              {req.externalReferenceNumber ?? '—'}
-                            </span>
-                          </p>
+                          <span dir="ltr" className="font-mono text-[14px] font-extrabold text-success-strong tabular-nums">
+                            +{formatMoney(req.amount, req.currencyCode, lang)}
+                          </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <StatusBadge
-                          label={t(`wallet:statuses.${req.topupStatus}`, { defaultValue: req.topupStatus })}
-                          tone={resolveStatusTone(req.topupStatus)}
-                        />
-                        <span dir="ltr" className="font-mono text-[14px] font-extrabold text-success-strong tabular-nums">
-                          +{formatMoney(req.amount, req.currencyCode, lang)}
-                        </span>
-                      </div>
+                      {req.reviewNotes && (req.topupStatus === 'Rejected' || req.topupStatus === 'Failed') && (
+                        <p className="rounded-[9px] border border-danger-border bg-danger-soft px-3 py-1.5 text-[12px] font-semibold text-danger-strong">
+                          {req.reviewNotes}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -748,38 +918,62 @@ export function ShipperWalletPage() {
               ) : (
                 <div className="divide-y divide-line-subtle">
                   {payouts.map((req) => (
-                    <div
-                      key={req.payoutRequestId}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
-                          <PaymentBrandIcon
-                            providerCode={req.providerCode}
-                            logoUrl={req.providerLogoUrl}
-                            alt={lang === 'ar' ? req.providerNameAr : req.providerNameEn}
-                            size={28}
-                            fallback={<AppIcon name="wallet" size="xs" />}
+                    <div key={req.payoutRequestId} className="space-y-2 py-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line-subtle bg-logo-plate p-1">
+                            <PaymentBrandIcon
+                              providerCode={req.providerCode}
+                              logoUrl={req.providerLogoUrl}
+                              alt={lang === 'ar' ? req.providerNameAr : req.providerNameEn}
+                              size={28}
+                              fallback={<AppIcon name="wallet" size="xs" />}
+                            />
+                          </span>
+                          <div>
+                            <p className="text-[13.5px] font-bold text-ink">
+                              {lang === 'ar' ? req.providerNameAr : req.providerNameEn}
+                            </p>
+                            <p className="text-[12px] text-ink-muted">
+                              {req.requestCode} • {req.userBeneficiaryFullName}
+                              {req.externalPayoutReference && (
+                                <>
+                                  {' '}• {t('wallet:history.payoutRef')}{' '}
+                                  <span dir="ltr" className="font-mono font-semibold text-ink">
+                                    {req.externalPayoutReference}
+                                  </span>
+                                </>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          {req.payoutReceiptPreviewUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void openAuthenticatedReceipt(req.payoutReceiptPreviewUrl!)
+                              }
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[8px] border border-line-subtle bg-surface-subtle px-2.5 text-[11.5px] font-bold text-primary-text hover:border-primary"
+                            >
+                              <AppIcon name="eye" size="xs" />
+                              <span>{t('wallet:history.viewVoucher')}</span>
+                            </button>
+                          )}
+                          <StatusBadge
+                            label={t(`wallet:statuses.${req.payoutStatus}`, { defaultValue: req.payoutStatus })}
+                            tone={resolveStatusTone(req.payoutStatus)}
                           />
-                        </span>
-                        <div>
-                          <p className="text-[13.5px] font-bold text-ink">
-                            {lang === 'ar' ? req.providerNameAr : req.providerNameEn}
-                          </p>
-                          <p className="text-[12px] text-ink-muted">
-                            {req.requestCode} • {req.userBeneficiaryFullName}
-                          </p>
+                          <span dir="ltr" className="font-mono text-[14px] font-extrabold text-ink tabular-nums">
+                            -{formatMoney(req.requestedAmount, req.currencyCode, lang)}
+                          </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <StatusBadge
-                          label={t(`wallet:statuses.${req.payoutStatus}`, { defaultValue: req.payoutStatus })}
-                          tone={resolveStatusTone(req.payoutStatus)}
-                        />
-                        <span dir="ltr" className="font-mono text-[14px] font-extrabold text-ink tabular-nums">
-                          -{formatMoney(req.requestedAmount, req.currencyCode, lang)}
-                        </span>
-                      </div>
+                      {req.reviewNotes && (req.payoutStatus === 'Rejected' || req.payoutStatus === 'Failed') && (
+                        <p className="rounded-[9px] border border-danger-border bg-danger-soft px-3 py-1.5 text-[12px] font-semibold text-danger-strong">
+                          {req.reviewNotes}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -788,10 +982,10 @@ export function ShipperWalletPage() {
         </section>
       </div>
 
-      {/* Centered Modal: Top-Up with Flexible 16-Account Picker */}
+      {/* Wide Zero-Scroll Centered Modal: Top-Up with Real Receipt Upload & 22-Account Picker */}
       <CenteredModal
         open={showTopUpModal}
-        size="md"
+        size="2xl"
         title={t('wallet:topupForm.title')}
         subtitle={t('wallet:topupForm.manualBadge')}
         closeAriaLabel={t('wallet:actions.closeAria')}
@@ -809,122 +1003,154 @@ export function ShipperWalletPage() {
               type="submit"
               form="shipper-topup-modal-form"
               disabled={submitting || fundingOptions.platformAccounts.length === 0}
-              className="h-10 cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+              className="h-10 cursor-pointer rounded-[10px] bg-primary px-6 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
             >
               {submitting ? t('wallet:actions.submitting') : t('wallet:actions.submitTopUp')}
             </button>
           </div>
         }
       >
-        <form id="shipper-topup-modal-form" onSubmit={handleSubmitTopUp} className="space-y-4">
+        <form id="shipper-topup-modal-form" onSubmit={handleSubmitTopUp} className="space-y-3">
           {formError && (
-            <div role="alert" className="rounded-[10px] border border-danger-border bg-danger-soft px-3.5 py-2.5 text-[13px] font-semibold text-danger-strong">
+            <div role="alert" className="rounded-[10px] border border-danger-border bg-danger-soft px-3.5 py-2 text-[12.5px] font-semibold text-danger-strong">
               {formError}
             </div>
           )}
 
-          <PlatformAccountPicker
-            accounts={fundingOptions.platformAccounts}
-            providersById={providersById}
-            value={selectedPlatformAccountId}
-            onChange={setSelectedPlatformAccountId}
-            lang={lang}
-          />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Column 1: Hamoula Receiving Account + Amount + Reference + Rich Sender Account */}
+            <div className="space-y-3 lg:col-span-7">
+              <PlatformAccountPicker
+                accounts={fundingOptions.platformAccounts}
+                providersById={providersById}
+                value={selectedPlatformAccountId}
+                onChange={setSelectedPlatformAccountId}
+                lang={lang}
+              />
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                {t('wallet:topupForm.amount')}
-              </label>
-              <div dir="ltr" className="relative">
-                <input
-                  type="number"
-                  min="1"
-                  step="any"
-                  value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
-                  required
-                  className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle ps-3 pe-14 text-[13.5px] text-ink tabular-nums"
-                />
-                {selectedTopUpPlatformAccount && (
-                  <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] font-bold text-ink-muted">
-                    {selectedTopUpPlatformAccount.currencyCode}
-                  </span>
-                )}
-              </div>
-              {selectedTopUpPlatformAccount &&
-                formatBoundsHint(
-                  topUpBoundsPreview.minAmount,
-                  topUpBoundsPreview.maxAmount,
-                  selectedTopUpPlatformAccount.currencyCode,
-                ) && (
-                  <p className="mt-1 text-[11.5px] text-ink-muted tabular-nums">
-                    {formatBoundsHint(
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[12.5px] font-bold text-ink-secondary">
+                    {t('wallet:topupForm.amount')}
+                  </label>
+                  <div dir="ltr" className="relative">
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      value={amountInput}
+                      onChange={(e) => setAmountInput(e.target.value)}
+                      required
+                      className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle ps-3 pe-14 text-[13.5px] text-ink tabular-nums"
+                    />
+                    {selectedTopUpPlatformAccount && (
+                      <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] font-bold text-ink-muted">
+                        {selectedTopUpPlatformAccount.currencyCode}
+                      </span>
+                    )}
+                  </div>
+                  {selectedTopUpPlatformAccount &&
+                    formatBoundsHint(
                       topUpBoundsPreview.minAmount,
                       topUpBoundsPreview.maxAmount,
                       selectedTopUpPlatformAccount.currencyCode,
+                    ) && (
+                      <p className="mt-1 text-[11px] text-ink-muted tabular-nums">
+                        {formatBoundsHint(
+                          topUpBoundsPreview.minAmount,
+                          topUpBoundsPreview.maxAmount,
+                          selectedTopUpPlatformAccount.currencyCode,
+                        )}
+                      </p>
                     )}
-                  </p>
-                )}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[12.5px] font-bold text-ink-secondary">
+                    {t('wallet:topupForm.externalRef')}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={externalRef}
+                    onChange={(e) => setExternalRef(e.target.value)}
+                    required
+                    className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 font-mono text-[13px] text-ink"
+                  />
+                </div>
+              </div>
+
+              {topupEligibleAccounts.length > 0 && (
+                <div>
+                  <label className="mb-1 block text-[12.5px] font-bold text-ink-secondary">
+                    {t('wallet:topupForm.chooseSenderAccount')}
+                  </label>
+                  <SearchableSelect
+                    value={selectedSenderAccountId}
+                    onValueChange={setSelectedSenderAccountId}
+                    items={senderSelectItems}
+                    className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
+                  />
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                {t('wallet:topupForm.externalRef')}
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={externalRef}
-                onChange={(e) => setExternalRef(e.target.value)}
-                required
-                className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 font-mono text-[13px] text-ink"
-              />
-            </div>
-          </div>
+            {/* Column 2: Real Receipt Upload & Live Preview + Optional Hints */}
+            <div className="flex flex-col justify-between gap-3 lg:col-span-5">
+              <div>
+                <span className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
+                  {t('wallet:topupForm.receiptLabel')}
+                </span>
+                <label className="flex min-h-[172px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-line bg-surface-subtle p-3 text-center transition hover:border-primary">
+                  {topupReceiptFile?.type.startsWith('image/') && topupReceiptPreview ? (
+                    <img
+                      src={topupReceiptPreview}
+                      alt={t('wallet:topupForm.receiptLabel')}
+                      className="max-h-32 w-auto rounded-[8px] border border-line-subtle object-contain"
+                    />
+                  ) : (
+                    <span className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-primary-border bg-primary-soft text-primary-text">
+                      <AppIcon name="upload" size="sm" />
+                    </span>
+                  )}
+                  <span className="max-w-full truncate text-[12px] font-bold text-ink">
+                    {topupReceiptFile
+                      ? `${topupReceiptFile.name} (${t('wallet:topupForm.changeReceipt')})`
+                      : t('wallet:topupForm.receiptDropHint')}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.pdf"
+                    onChange={handleReceiptFilePick}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
 
-          {topupEligibleAccounts.length > 0 && (
-            <div>
-              <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                {t('wallet:topupForm.chooseSenderAccount')}
-              </label>
-              <SearchableSelect
-                value={selectedSenderAccountId}
-                onValueChange={setSelectedSenderAccountId}
-                className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] font-semibold text-ink"
-              >
-                <option value="">{t('wallet:topupForm.noSenderSelected')}</option>
-                {topupEligibleAccounts.map((acc) => (
-                  <option key={acc.userFinancialAccountId} value={acc.userFinancialAccountId}>
-                    {(acc.accountAliasName || (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn))} — {acc.accountNumberOrIdentifier} ({acc.currencyCode})
-                  </option>
-                ))}
-              </SearchableSelect>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                {t('wallet:topupForm.senderHint')}
-              </label>
-              <input
-                type="text"
-                value={senderHint}
-                onChange={(e) => setSenderHint(e.target.value)}
-                className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] text-ink"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
-                {t('wallet:topupForm.notes')}
-              </label>
-              <input
-                type="text"
-                value={userNotes}
-                onChange={(e) => setUserNotes(e.target.value)}
-                className="h-10 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[13px] text-ink"
-              />
+              <div className="grid grid-cols-1 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[12px] font-bold text-ink-secondary">
+                    {t('wallet:topupForm.senderHint')}
+                  </label>
+                  <input
+                    type="text"
+                    value={senderHint}
+                    onChange={(e) => setSenderHint(e.target.value)}
+                    className="h-9.5 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] text-ink"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-bold text-ink-secondary">
+                    {t('wallet:topupForm.notes')}
+                  </label>
+                  <input
+                    type="text"
+                    value={userNotes}
+                    onChange={(e) => setUserNotes(e.target.value)}
+                    className="h-9.5 w-full rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] text-ink"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </form>
@@ -988,15 +1214,38 @@ export function ShipperWalletPage() {
                   <SearchableSelect
                     value={payoutAccountId}
                     onValueChange={setPayoutAccountId}
+                    items={beneficiarySelectItems}
                     className="h-11 w-full rounded-[12px] border border-line bg-surface-subtle px-3 text-[13.5px] font-semibold text-ink"
-                  >
-                    {verifiedPayoutAccounts.map((acc) => (
-                      <option key={acc.userFinancialAccountId} value={acc.userFinancialAccountId}>
-                        {(acc.accountAliasName || (lang === 'ar' ? acc.providerNameAr : acc.providerNameEn))} — {acc.accountNumberOrIdentifier} ({acc.currencyCode})
-                      </option>
-                    ))}
-                  </SearchableSelect>
+                  />
                 </div>
+
+                {selectedPayoutAccount && (
+                  <div className="flex items-center justify-between gap-2 rounded-[10px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12px]">
+                    <span className="font-semibold text-ink-muted">
+                      {t('wallet:payoutForm.availableForCurrency')}{' '}
+                      <strong dir="ltr" className="font-mono text-ink tabular-nums">
+                        {formatMoney(
+                          payoutAvailableBalance,
+                          selectedPayoutAccount.currencyCode,
+                          lang,
+                        )}
+                      </strong>
+                    </span>
+                    {payoutAvailableBalance > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPayoutError(null);
+                          setPayoutAmount(String(payoutAvailableBalance));
+                        }}
+                        className="cursor-pointer font-bold text-primary-text hover:underline"
+                      >
+                        {t('wallet:payoutForm.withdrawAll')}
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label className="mb-1.5 block text-[12.5px] font-bold text-ink-secondary">
                     {t('wallet:payoutForm.amount')}

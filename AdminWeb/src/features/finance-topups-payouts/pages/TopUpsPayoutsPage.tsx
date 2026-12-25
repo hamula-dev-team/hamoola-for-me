@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import {
@@ -9,18 +10,20 @@ import {
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
-import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
 import {
+  type FinancialProviderDto,
   type PlatformFinancialAccountDto,
   providersApi,
 } from '../../finance-providers/index.ts';
 import { settingsApi } from '../../governance-settings/index.ts';
 import { topupsPayoutsApi } from '../api/topupsPayoutsApi.ts';
-import { PayoutReviewDrawer } from '../components/PayoutReviewDrawer.tsx';
-import { TopUpReviewDrawer } from '../components/TopUpReviewDrawer.tsx';
+import { PayoutReviewModal } from '../components/PayoutReviewModal.tsx';
+import { TopUpReviewModal } from '../components/TopUpReviewModal.tsx';
+import { TopUpsPayoutsCardsGrid } from '../components/TopUpsPayoutsCardsGrid.tsx';
 import { TopUpsPayoutsTable } from '../components/TopUpsPayoutsTable.tsx';
 import {
+  type ApproveTopUpChecklistPayload,
   computeQueueSla,
   DEFAULT_PAYOUT_SLA_MINUTES,
   DEFAULT_TOPUP_SLA_MINUTES,
@@ -39,6 +42,8 @@ type QueueFilterKey =
   | 'rejectedOrFailed'
   | 'slaBreached';
 
+type QueueViewMode = 'cards' | 'table';
+
 const QUEUE_TABS: readonly TopUpsPayoutsTabKey[] = ['topups', 'payouts'] as const;
 
 /** Screen: Wallet Top-Up Receipt Review & External Payouts Queue (FinanceAdmin & SuperAdmin Only). */
@@ -47,12 +52,14 @@ export function TopUpsPayoutsPage() {
   const isArabic = i18n.language === 'ar';
 
   const [activeTab, setActiveTab] = useState<TopUpsPayoutsTabKey>('topups');
+  const [viewMode, setViewMode] = useState<QueueViewMode>('cards');
   const [filterChip, setFilterChip] = useState<QueueFilterKey>('all');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
 
   const [topups, setTopUps] = useState<WalletTopUpRequestDto[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequestDto[]>([]);
+  const [providers, setProviders] = useState<FinancialProviderDto[]>([]);
   const [platformAccounts, setPlatformAccounts] = useState<
     PlatformFinancialAccountDto[]
   >([]);
@@ -76,21 +83,23 @@ export function TopUpsPayoutsPage() {
   const [selectedPayout, setSelectedPayout] = useState<PayoutRequestDto | null>(
     null,
   );
-  const [drawerBusy, setDrawerBusy] = useState(false);
-  const [drawerError, setDrawerError] = useState<string | null>(null);
+  const [modalBusy, setModalBusy] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
   useEffect(() => {
     let cancelled = false;
     async function loadInitial() {
-      const [tuRes, poRes, accRes, curRes, setRes] = await Promise.allSettled([
-        topupsPayoutsApi.listTopUps(),
-        topupsPayoutsApi.listPayouts(),
-        providersApi.listPlatformAccounts(),
-        currenciesApi.listCurrencies(),
-        settingsApi.getCurrentSnapshot(),
-      ]);
+      const [tuRes, poRes, prvRes, accRes, curRes, setRes] =
+        await Promise.allSettled([
+          topupsPayoutsApi.listTopUps(),
+          topupsPayoutsApi.listPayouts(),
+          providersApi.listProviders(),
+          providersApi.listPlatformAccounts(),
+          currenciesApi.listCurrencies(),
+          settingsApi.getCurrentSnapshot(),
+        ]);
       if (cancelled) return;
 
       const unavailable = [tuRes, poRes].some(
@@ -103,6 +112,7 @@ export function TopUpsPayoutsPage() {
 
       if (tuRes.status === 'fulfilled') setTopUps(tuRes.value);
       if (poRes.status === 'fulfilled') setPayouts(poRes.value);
+      if (prvRes.status === 'fulfilled') setProviders(prvRes.value);
       if (accRes.status === 'fulfilled') setPlatformAccounts(accRes.value);
 
       if (curRes.status === 'fulfilled' && curRes.value.length > 0) {
@@ -128,9 +138,10 @@ export function TopUpsPayoutsPage() {
 
   const refreshQueue = async () => {
     setLoading(true);
-    const [tuRes, poRes, accRes] = await Promise.allSettled([
+    const [tuRes, poRes, prvRes, accRes] = await Promise.allSettled([
       topupsPayoutsApi.listTopUps(),
       topupsPayoutsApi.listPayouts(),
+      providersApi.listProviders(),
       providersApi.listPlatformAccounts(),
     ]);
 
@@ -144,6 +155,7 @@ export function TopUpsPayoutsPage() {
 
     if (tuRes.status === 'fulfilled') setTopUps(tuRes.value);
     if (poRes.status === 'fulfilled') setPayouts(poRes.value);
+    if (prvRes.status === 'fulfilled') setProviders(prvRes.value);
     if (accRes.status === 'fulfilled') setPlatformAccounts(accRes.value);
     setLoading(false);
   };
@@ -151,6 +163,10 @@ export function TopUpsPayoutsPage() {
   const handleApiError = (err: unknown) => {
     if (err instanceof CatalogApiError) {
       if (err.kind === 'conflict') {
+        if (err.message) {
+          setModalError(err.message);
+          return;
+        }
         setSelectedTopUp(null);
         setSelectedPayout(null);
         pushToast('error', t('topupsPayouts:toasts.conflictReloaded'));
@@ -158,23 +174,23 @@ export function TopUpsPayoutsPage() {
         return;
       }
       if (err.kind === 'apiUnavailable') {
-        setDrawerError(t('common:errors.network.apiUnavailable'));
+        setModalError(t('common:errors.network.apiUnavailable'));
         return;
       }
       if (err.kind === 'unauthorized') {
-        setDrawerError(t('common:errors.http.unauthorized'));
+        setModalError(t('common:errors.http.unauthorized'));
         return;
       }
       if (err.kind === 'forbidden') {
-        setDrawerError(t('common:errors.http.forbidden'));
+        setModalError(err.message || t('common:errors.http.forbidden'));
         return;
       }
       if (err.kind === 'validation' && err.message) {
-        setDrawerError(err.message);
+        setModalError(err.message);
         return;
       }
     }
-    setDrawerError(t('common:errors.unknown'));
+    setModalError(t('common:errors.unknown'));
   };
 
   // KPI Metrics
@@ -345,14 +361,14 @@ export function TopUpsPayoutsPage() {
 
   const handleApproveTopUp = async (
     req: WalletTopUpRequestDto,
-    reviewNotes?: string,
+    payload: ApproveTopUpChecklistPayload,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await topupsPayoutsApi.approveTopUp(req.topupRequestId, {
         requestVersion: req.requestVersion,
-        reviewNotes,
+        ...payload,
       });
       setTopUps((prev) =>
         prev.map((item) =>
@@ -364,7 +380,7 @@ export function TopUpsPayoutsPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -372,8 +388,8 @@ export function TopUpsPayoutsPage() {
     req: WalletTopUpRequestDto,
     reviewNotes: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await topupsPayoutsApi.rejectTopUp(req.topupRequestId, {
         requestVersion: req.requestVersion,
@@ -389,7 +405,7 @@ export function TopUpsPayoutsPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -398,8 +414,8 @@ export function TopUpsPayoutsPage() {
     platformFinancialAccountId: string,
     reviewNotes?: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await topupsPayoutsApi.holdPayoutForProcessing(
         req.payoutRequestId,
@@ -419,7 +435,7 @@ export function TopUpsPayoutsPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -432,8 +448,8 @@ export function TopUpsPayoutsPage() {
       reviewNotes?: string;
     },
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await topupsPayoutsApi.disbursePayout(
         req.payoutRequestId,
@@ -452,7 +468,7 @@ export function TopUpsPayoutsPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -460,8 +476,8 @@ export function TopUpsPayoutsPage() {
     req: PayoutRequestDto,
     reviewNotes: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await topupsPayoutsApi.rejectPayout(req.payoutRequestId, {
         requestVersion: req.requestVersion,
@@ -477,7 +493,7 @@ export function TopUpsPayoutsPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -485,8 +501,8 @@ export function TopUpsPayoutsPage() {
     req: PayoutRequestDto,
     reviewNotes: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await topupsPayoutsApi.failPayout(req.payoutRequestId, {
         requestVersion: req.requestVersion,
@@ -502,8 +518,33 @@ export function TopUpsPayoutsPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
+  };
+
+  const sharedListProps = {
+    tab: activeTab,
+    topups: filteredTopUps,
+    payouts: filteredPayouts,
+    loading,
+    apiUnavailable,
+    hasActiveFilters: filterChip !== 'all' || search.trim() !== '',
+    topupSlaMinutes,
+    payoutSlaMinutes,
+    decimalsMap,
+    onInspectTopUp: (row: WalletTopUpRequestDto) => {
+      setModalError(null);
+      setSelectedTopUp(row);
+    },
+    onInspectPayout: (row: PayoutRequestDto) => {
+      setModalError(null);
+      setSelectedPayout(row);
+    },
+    onClearFilters: () => {
+      setFilterChip('all');
+      setSearch('');
+    },
+    onRetry: () => void refreshQueue(),
   };
 
   return (
@@ -657,7 +698,7 @@ export function TopUpsPayoutsPage() {
           </nav>
         </div>
 
-        {/* Filter Chips + Search Bar */}
+        {/* Filter Chips + Search Bar + Cards/Table View Switcher */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <FilterChips
             options={filterOptions}
@@ -666,82 +707,95 @@ export function TopUpsPayoutsPage() {
             ariaLabel={t('topupsPayouts:filters.ariaLabel')}
           />
 
-          <div className="relative w-full lg:w-80">
-            <label htmlFor="topups-payouts-search" className="sr-only">
-              {t('topupsPayouts:filters.searchPlaceholder')}
-            </label>
-            <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-faint">
-              <AppIcon name="search" size="xs" />
-            </span>
-            <input
-              id="topups-payouts-search"
-              name="queueSearch"
-              type="search"
-              data-shortcut-search="true"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('topupsPayouts:filters.searchPlaceholder')}
-              className="admin-input h-10 ps-9 text-[13.5px]"
-            />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 sm:w-72 sm:flex-initial">
+              <label htmlFor="topups-payouts-search" className="sr-only">
+                {t('topupsPayouts:filters.searchPlaceholder')}
+              </label>
+              <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-faint">
+                <AppIcon name="search" size="xs" />
+              </span>
+              <input
+                id="topups-payouts-search"
+                name="queueSearch"
+                type="search"
+                data-shortcut-search="true"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('topupsPayouts:filters.searchPlaceholder')}
+                className="admin-input h-10 ps-9 text-[13.5px]"
+              />
+            </div>
+
+            <div
+              role="group"
+              aria-label={t('topupsPayouts:pageTitle')}
+              className="inline-flex h-10 items-center rounded-[11px] border border-line-subtle bg-surface p-1"
+            >
+              {(['cards', 'table'] as const).map((mode) => {
+                const active = viewMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setViewMode(mode)}
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[12.5px] font-bold transition ${
+                      active
+                        ? 'bg-primary text-on-accent shadow-xs'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <AppIcon
+                      name={mode === 'cards' ? 'dashboard' : 'fileText'}
+                      size="xs"
+                    />
+                    <span>{t(`topupsPayouts:viewModes.${mode}`)}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* Full-Width 100% Data Table */}
-        <TopUpsPayoutsTable
-          tab={activeTab}
-          topups={filteredTopUps}
-          payouts={filteredPayouts}
-          loading={loading}
-          apiUnavailable={apiUnavailable}
-          hasActiveFilters={filterChip !== 'all' || search.trim() !== ''}
-          topupSlaMinutes={topupSlaMinutes}
-          payoutSlaMinutes={payoutSlaMinutes}
-          decimalsMap={decimalsMap}
-          onInspectTopUp={(row) => {
-            setDrawerError(null);
-            setSelectedTopUp(row);
-          }}
-          onInspectPayout={(row) => {
-            setDrawerError(null);
-            setSelectedPayout(row);
-          }}
-          onClearFilters={() => {
-            setFilterChip('all');
-            setSearch('');
-          }}
-          onRetry={() => void refreshQueue()}
-        />
+        {/* Cards View (Default) or Table View */}
+        {viewMode === 'cards' ? (
+          <TopUpsPayoutsCardsGrid {...sharedListProps} />
+        ) : (
+          <TopUpsPayoutsTable {...sharedListProps} />
+        )}
       </div>
 
-      {/* Top-Up Receipt Review Drawer */}
-      <TopUpReviewDrawer
+      {/* Zero-Scroll Wide Rectangular Top-Up Receipt Review Modal */}
+      <TopUpReviewModal
         key={selectedTopUp ? selectedTopUp.topupRequestId : 'tu-closed'}
         request={selectedTopUp}
         decimalsMap={decimalsMap}
-        busy={drawerBusy}
-        serverError={drawerError}
+        busy={modalBusy}
+        serverError={modalError}
         onApprove={handleApproveTopUp}
         onReject={handleRejectTopUp}
         onClose={() => {
-          setDrawerError(null);
+          setModalError(null);
           setSelectedTopUp(null);
         }}
       />
 
-      {/* Payout Disbursement / Review Drawer */}
-      <PayoutReviewDrawer
+      {/* Zero-Scroll Wide Rectangular Payout Disbursement / Release Modal */}
+      <PayoutReviewModal
         key={selectedPayout ? selectedPayout.payoutRequestId : 'po-closed'}
         request={selectedPayout}
         platformAccounts={platformAccounts}
+        providers={providers}
         decimalsMap={decimalsMap}
-        busy={drawerBusy}
-        serverError={drawerError}
+        busy={modalBusy}
+        serverError={modalError}
         onHoldForProcessing={handleHoldPayout}
         onDisburse={handleDisbursePayout}
         onReject={handleRejectPayout}
         onFail={handleFailPayout}
         onClose={() => {
-          setDrawerError(null);
+          setModalError(null);
           setSelectedPayout(null);
         }}
       />

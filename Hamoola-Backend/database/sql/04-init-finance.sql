@@ -950,6 +950,10 @@ CREATE TABLE finance.payout_requests (
 CREATE UNIQUE INDEX uq_pr_owner_idempotency
     ON finance.payout_requests (owner_account_id, idempotency_key);
 
+CREATE UNIQUE INDEX uq_pr_platform_ext_ref
+    ON finance.payout_requests (platform_financial_account_id, upper(btrim(external_payout_reference)))
+    WHERE external_payout_reference IS NOT NULL AND payout_status = 'Disbursed';
+
 CREATE INDEX ix_pr_finance_queue
     ON finance.payout_requests (payout_status, created_at_utc ASC);
 

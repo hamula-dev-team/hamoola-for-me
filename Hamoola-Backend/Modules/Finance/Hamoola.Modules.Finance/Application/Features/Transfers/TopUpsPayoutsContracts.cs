@@ -5,6 +5,11 @@ public sealed record UploadAccountProofResultDto(
     string ContentType,
     long SizeBytes);
 
+public sealed record UploadTransferReceiptResultDto(
+    string ReceiptAttachmentKey,
+    string ContentType,
+    long SizeBytes);
+
 public sealed record UserFinancialAccountDto(
     Guid UserFinancialAccountId,
     Guid OwnerAccountId,
@@ -163,7 +168,10 @@ public sealed record SubmitTopUpRequest(
 
 public sealed record ApproveTopUpRequest(
     int RequestVersion,
-    string? ReviewNotes);
+    string? ReviewNotes,
+    bool ReceiptVerifiedInStatement = false,
+    bool AmountAndCurrencyMatched = false,
+    bool ReferenceMatchedAndUnused = false);
 
 public sealed record RejectTopUpRequest(
     int RequestVersion,
@@ -230,7 +238,9 @@ public sealed record WalletTopUpRequestDto(
     bool IsSelfOwnedRequest,
     int RequestVersion,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    decimal WalletAvailableBalance = 0m,
+    decimal WalletHeldBalance = 0m);
 
 public sealed record PayoutRequestDto(
     Guid PayoutRequestId,
@@ -273,4 +283,6 @@ public sealed record PayoutRequestDto(
     bool IsSelfOwnedRequest,
     int RequestVersion,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    decimal WalletAvailableBalance = 0m,
+    decimal WalletHeldBalance = 0m);

@@ -1,6 +1,8 @@
 import { createApiClient } from '../../../shared/api/httpClient.ts';
 import type {
+  ApproveTopUpChecklistPayload,
   PayoutRequestDto,
+  UploadTransferReceiptResultDto,
   WalletTopUpRequestDto,
 } from '../types/topupsPayouts.types.ts';
 
@@ -13,7 +15,7 @@ export const topupsPayoutsApi = {
 
   approveTopUp(
     topupRequestId: string,
-    payload: { requestVersion: number; reviewNotes?: string },
+    payload: { requestVersion: number } & ApproveTopUpChecklistPayload,
   ): Promise<WalletTopUpRequestDto> {
     return requestFinanceQueueJson<WalletTopUpRequestDto>(
       `/topups/${encodeURIComponent(topupRequestId)}/approve`,
@@ -22,7 +24,22 @@ export const topupsPayoutsApi = {
         body: JSON.stringify({
           requestVersion: payload.requestVersion,
           reviewNotes: payload.reviewNotes?.trim() || null,
+          receiptVerifiedInStatement: payload.receiptVerifiedInStatement,
+          amountAndCurrencyMatched: payload.amountAndCurrencyMatched,
+          referenceMatchedAndUnused: payload.referenceMatchedAndUnused,
         }),
+      },
+    );
+  },
+
+  uploadPayoutVoucher(file: File): Promise<UploadTransferReceiptResultDto> {
+    const form = new FormData();
+    form.append('file', file);
+    return requestFinanceQueueJson<UploadTransferReceiptResultDto>(
+      '/payouts/receipts',
+      {
+        method: 'POST',
+        body: form,
       },
     );
   },

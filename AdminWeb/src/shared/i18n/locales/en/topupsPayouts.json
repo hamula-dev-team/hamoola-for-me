@@ -1,6 +1,10 @@
 {
   "pageTitle": "Top-Ups & Payouts",
   "syncLabel": "Synced",
+  "viewModes": {
+    "cards": "Cards",
+    "table": "Table"
+  },
   "tabs": {
     "topups": "Top-Up Requests",
     "payouts": "Payout Requests"
@@ -17,7 +21,7 @@
   },
   "filters": {
     "ariaLabel": "Filter top-up and payout requests",
-    "searchPlaceholder": "Search by reference, name, or phone...",
+    "searchPlaceholder": "Search by reference, name, or account...",
     "all": "All",
     "pending": "Pending Review",
     "processing": "Processing",
@@ -28,7 +32,7 @@
   "columns": {
     "requestCode": "Request",
     "owner": "Wallet Owner",
-    "channelProvider": "Channel & Provider",
+    "channelProvider": "Bank / E-Wallet",
     "amount": "Amount",
     "netAmount": "Net Payout",
     "referenceSla": "Reference & SLA",
@@ -64,17 +68,19 @@
     "ApprovedProcessing": "Processing",
     "Disbursed": "Disbursed",
     "Rejected": "Rejected",
-    "Failed": "Failed"
+    "Failed": "Transfer Failed"
   },
   "sla": {
     "onTrack": "{{minutes}}m ago",
     "nearBreach": "Due soon ({{minutes}}m)",
     "breached": "Breached ({{minutes}}m)",
-    "closed": "—"
+    "closed": "Closed"
   },
   "actions": {
     "review": "Review",
-    "view": "View",
+    "reviewTopUp": "Review Receipt",
+    "reviewPayout": "Review & Disburse",
+    "view": "View Details",
     "copy": "Copy",
     "copied": "Copied",
     "approveTopUp": "Approve & Credit Wallet",
@@ -82,57 +88,92 @@
     "rejectRequest": "Reject Request",
     "disburseNow": "Confirm Disbursed",
     "holdForProcessing": "Hold for Processing",
-    "markFailed": "Mark Payout Failed",
-    "backToReview": "Back",
-    "openReceipt": "Open Full Image",
+    "markFailed": "Mark Transfer Failed",
+    "backToReview": "Back to Review",
+    "openReceipt": "Open Full Attachment",
+    "uploadVoucher": "Attach Outgoing Slip (Optional)",
+    "replaceVoucher": "Replace File",
+    "uploading": "Uploading...",
     "processing": "Processing..."
   },
+  "cards": {
+    "toHamoulaAccount": "To Hamoula Account:",
+    "beneficiaryAccount": "Beneficiary Account:",
+    "transferRef": "Transfer Ref:",
+    "outgoingRef": "Outgoing Ref:",
+    "grossAndFee": "Gross {{gross}} • Fee {{fee}}",
+    "noFee": "No fee deduction"
+  },
+  "checklist": {
+    "title": "Mandatory Treasury Verification Checklist",
+    "statementVerified": "Confirmed funds arrived in Hamoula's bank/wallet statement",
+    "amountMatched": "Receipt amount and currency match the request",
+    "referenceValid": "Transfer reference matches receipt and is unused",
+    "incompleteError": "Please confirm all three treasury checklist items before approving."
+  },
+  "quickReasons": {
+    "topup": [
+      "Transfer not found in Hamoula account statement",
+      "Receipt image is unclear or incomplete",
+      "Transferred amount does not match requested amount",
+      "Invalid transfer reference number"
+    ],
+    "payout": [
+      "External transfer failed at bank or wallet",
+      "Beneficiary wallet receiving limit exceeded",
+      "Beneficiary account details need updating",
+      "Cancelled upon account owner request"
+    ]
+  },
   "drawer": {
-    "closeAria": "Close review drawer",
-    "topupTitle": "Review Top-Up {{code}}",
-    "payoutTitle": "Review Payout {{code}}",
-    "receiptTitle": "Transfer Receipt",
-    "noReceiptPreview": "Attachment Reference Key: {{key}}",
-    "noReceiptKey": "No receipt image attached",
-    "externalRef": "External Reference",
-    "channel": "Channel & Provider",
-    "amountLabel": "Amount",
+    "closeAria": "Close review dialog",
+    "topupTitle": "Review Wallet Top-Up {{code}}",
+    "payoutTitle": "Review & Execute Payout {{code}}",
+    "receiptTitle": "Attached Transfer Receipt",
+    "pdfReceiptLabel": "PDF Receipt Document",
+    "noReceiptPreview": "Attachment key: {{key}}",
+    "noReceiptKey": "No receipt file attached",
+    "externalRef": "Transfer Reference",
+    "channel": "Bank / E-Wallet",
+    "amountLabel": "Top-Up Amount",
+    "walletBeforeAfter": "Wallet Balance: Now {{before}} → After Approval {{after}}",
+    "walletHeldAndAvail": "Held for Payout: {{held}} • Remaining Available: {{available}}",
     "receivingAccount": "Hamoula Receiving Account",
     "senderAccount": "Sender Account",
     "senderHint": "Sender Hint / Agent",
-    "userNotes": "Depositor Note",
+    "userNotes": "User Note",
     "createdAt": "Submitted At",
-    "requester": "Account Owner",
-    "beneficiarySection": "Beneficiary Payout Target",
-    "beneficiaryFullName": "Beneficiary Full Name",
-    "beneficiaryIdentifier": "Account / Phone / Alias",
-    "financialBreakdown": "Payout Breakdown",
-    "requestedAmount": "Requested Amount",
+    "requester": "Wallet Owner",
+    "beneficiarySection": "Verified Beneficiary Account",
+    "beneficiaryFullName": "Beneficiary Name",
+    "beneficiaryIdentifier": "Account / Wallet ID",
+    "financialBreakdown": "Payout Amount Summary",
+    "requestedAmount": "Reserved Wallet Amount",
     "providerFee": "Provider Fee",
-    "netDisbursement": "Net Disbursement",
-    "selectPlatformAccount": "Hamoula Source Account ({{currency}})",
+    "netDisbursement": "Net Amount to Transfer",
+    "selectPlatformAccount": "Hamoula Treasury Source ({{currency}})",
     "selectPlaceholder": "Select Hamoula paying account...",
-    "noPayoutAccounts": "No active payout source account for {{currency}}. Enable one in Banks & Wallets first.",
-    "externalPayoutRefLabel": "Outgoing Transfer Reference (Required)",
-    "externalPayoutRefPlaceholder": "Enter bank or remittance reference number...",
-    "payoutReceiptLabel": "Transfer Slip URL or Key (Optional)",
-    "payoutReceiptPlaceholder": "Leave blank if no transfer screenshot is available...",
-    "optionalReviewNote": "Internal Finance Note (Optional)",
+    "noPayoutAccounts": "No active treasury payout account for {{currency}}. Enable one in Banks & Wallets first.",
+    "externalPayoutRefLabel": "Outgoing Bank Reference (Required)",
+    "externalPayoutRefPlaceholder": "Enter outgoing bank or wallet reference...",
+    "payoutReceiptLabel": "Outgoing Bank Slip (Optional)",
+    "optionalReviewNote": "Internal Audit Note (Optional)",
     "rejectReasonLabel": "Rejection / Failure Reason (Visible to User)",
-    "rejectReasonPlaceholder": "e.g. Receipt image is unreadable or reference mismatch...",
-    "voucherTitle": "Hamoula Digital Payout Voucher",
+    "rejectReasonPlaceholder": "Pick a quick reason above or type a clear explanation...",
+    "payoutRefundNotice": "Confirming rejection or failure automatically releases the hold and returns 100% of the amount to the user's Available wallet balance.",
+    "voucherTitle": "Hamoula Financial Voucher",
     "ledgerCommit": "Ledger Commit",
-    "disbursedAt": "Disbursed At",
+    "disbursedAt": "Executed At",
     "decisionNotes": "Decision Notes",
-    "selfApprovalBlocked": "You cannot approve or disburse a request belonging to your own account."
+    "selfApprovalBlocked": "You cannot approve or execute a request belonging to your own account."
   },
   "empty": {
     "noBackendTitle": "Unable to Load Requests",
     "noBackendDescription": "Check your connection and retry.",
     "noTopUpsTitle": "No Top-Up Requests Yet",
-    "noTopUpsDescription": "Incoming wallet top-up submissions from shippers and carriers will appear here.",
+    "noTopUpsDescription": "Incoming wallet top-up submissions from shippers and transport partners will appear here.",
     "noPayoutsTitle": "No Payout Requests Yet",
-    "noPayoutsDescription": "Incoming withdrawal requests to verified user accounts and remittance networks will appear here.",
+    "noPayoutsDescription": "Incoming withdrawal requests to verified user accounts will appear here.",
     "noFilterMatchesTitle": "No Matching Requests",
     "noFilterMatchesDescription": "Try adjusting your search keywords or resetting filter chips."
   },
@@ -142,15 +183,15 @@
     "platformAccountRequired": "Please select the Hamoula paying account first.",
     "externalReferenceRequired": "Please enter the outgoing transfer reference.",
     "externalReferenceMinLength": "Reference must be at least 3 characters.",
-    "receiptAttachmentInvalid": "Enter a valid image URL or file key without spaces."
+    "receiptAttachmentInvalid": "Please upload a valid PNG, JPG, WEBP, or PDF up to 5 MB."
   },
   "toasts": {
-    "topupApproved": "Top-up approved and credited to wallet.",
+    "topupApproved": "Receipt approved and user wallet credited.",
     "topupRejected": "Top-up rejected and user notified.",
-    "payoutHeld": "Payout held under processing.",
-    "payoutDisbursed": "Payout marked as disbursed and voucher recorded.",
-    "payoutRejected": "Payout rejected and held funds released back to wallet.",
-    "payoutFailed": "Payout marked failed and held funds released back to wallet.",
+    "payoutHeld": "Payout held for processing.",
+    "payoutDisbursed": "Payout disbursed and voucher issued.",
+    "payoutRejected": "Payout rejected and full amount returned to Available balance.",
+    "payoutFailed": "Transfer marked failed and full amount returned to Available balance.",
     "conflictReloaded": "This request was already processed by another admin — list refreshed."
   }
 }

@@ -7,7 +7,7 @@ export interface CenteredModalProps {
   title: string;
   subtitle?: string;
   closeAriaLabel: string;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | '2xl';
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -16,6 +16,7 @@ export interface CenteredModalProps {
 const SIZE_CLASSES: Record<NonNullable<CenteredModalProps['size']>, string> = {
   md: 'max-w-[580px]',
   lg: 'max-w-3xl',
+  '2xl': 'max-w-[1140px]',
 };
 
 /** Clean centered modal dialog for focused financial forms and actions. */
@@ -52,7 +53,7 @@ export function CenteredModal({
       onClick={onClose}
     >
       <div
-        className={`flex max-h-[90vh] w-full ${SIZE_CLASSES[size]} flex-col overflow-hidden rounded-[20px] border border-line-subtle bg-surface shadow-2xl`}
+        className={`flex max-h-[94vh] w-full ${SIZE_CLASSES[size]} flex-col overflow-hidden rounded-[20px] border border-line-subtle bg-surface shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line-subtle px-5 py-4 sm:px-6">

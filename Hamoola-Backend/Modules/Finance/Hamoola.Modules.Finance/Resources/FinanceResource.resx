@@ -261,4 +261,28 @@
   <data name="Finance.Payouts.SelfReviewForbidden" xml:space="preserve">
     <value>Administrators cannot process, disburse, or reject their own payout request.</value>
   </data>
+  <data name="Finance.Access.SuperAdminRequired" xml:space="preserve">
+    <value>This operation strictly requires SuperAdmin permissions.</value>
+  </data>
+  <data name="Finance.Transfers.ReceiptInvalidFileType" xml:space="preserve">
+    <value>Only PNG, JPG, WEBP, or PDF transfer receipt files are accepted.</value>
+  </data>
+  <data name="Finance.Transfers.ReceiptInvalidSize" xml:space="preserve">
+    <value>Receipt file size must be between 1 byte and 5 MB.</value>
+  </data>
+  <data name="Finance.Transfers.ReceiptNotFound" xml:space="preserve">
+    <value>The requested transfer receipt file was not found. Please upload the receipt first.</value>
+  </data>
+  <data name="Finance.TopUps.ChecklistIncomplete" xml:space="preserve">
+    <value>Please confirm all three treasury verification checklist items before approving this top-up.</value>
+  </data>
+  <data name="Finance.Payouts.DuplicateExternalReference" xml:space="preserve">
+    <value>This outbound payout reference number is already recorded for another disbursed payout on this platform account.</value>
+  </data>
+  <data name="Finance.Providers.ManualTopUpDisabled" xml:space="preserve">
+    <value>Manual receipt top-ups are currently disabled for this bank or e-wallet.</value>
+  </data>
+  <data name="Finance.Providers.ManualPayoutDisabled" xml:space="preserve">
+    <value>Manual transfer payouts are currently disabled for this bank or e-wallet.</value>
+  </data>
 </root>

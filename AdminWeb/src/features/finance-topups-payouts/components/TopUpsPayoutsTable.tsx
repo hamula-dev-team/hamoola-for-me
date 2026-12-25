@@ -6,6 +6,7 @@ import {
   type StatusBadgeTone,
 } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ProviderBrandBadge } from '../../finance-providers/index.ts';
+import { formatOwnerRoleLabel } from '../../finance-user-accounts/utils/formatOwnerRole.ts';
 import {
   computeQueueSla,
   formatMoneyAmount,
@@ -114,7 +115,7 @@ export function TopUpsPayoutsTable({
   onClearFilters,
   onRetry,
 }: TopUpsPayoutsTableProps) {
-  const { t, i18n } = useTranslation(['topupsPayouts', 'common']);
+  const { t, i18n } = useTranslation(['topupsPayouts', 'userAccounts', 'common']);
   const isArabic = i18n.language === 'ar';
 
   if (loading) {
@@ -249,11 +250,9 @@ export function TopUpsPayoutsTable({
                       <p className="text-[13.5px] font-bold text-ink">
                         {item.ownerDisplayName}
                       </p>
-                      {item.ownerRoleLabel && (
-                        <p className="text-[12px] text-ink-muted">
-                          {item.ownerRoleLabel}
-                        </p>
-                      )}
+                      <p className="text-[12px] text-ink-muted">
+                        {formatOwnerRoleLabel(item.ownerRoleLabel, t)}
+                      </p>
                     </td>
 
                     <td className="px-4 py-3.5">

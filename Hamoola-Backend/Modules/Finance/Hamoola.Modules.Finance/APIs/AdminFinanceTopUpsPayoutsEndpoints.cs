@@ -92,6 +92,30 @@ internal static class AdminFinanceTopUpsPayoutsEndpoints
             .Produces<ApiResponse<PayoutRequestDto>>(StatusCodes.Status404NotFound)
             .Produces<ApiResponse<PayoutRequestDto>>(StatusCodes.Status409Conflict);
 
+        group.MapPost("/payouts/receipts", async (
+            IFormFile file,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await svc.UploadPayoutVoucherForAdminAsync(stream, file.FileName, file.Length, ct);
+            return EndpointResultMapper.ToCreated(
+                result,
+                r => $"/api/v1/admin/finance/payouts/receipts/{r.ReceiptAttachmentKey}",
+                http,
+                loc,
+                shared);
+        })
+            .DisableAntiforgery()
+            .WithName("AdminUploadPayoutVoucher")
+            .WithSummary("Uploads an outbound bank/e-wallet disbursement voucher (PNG, JPG, WEBP, or PDF up to 5 MB).")
+            .Produces<ApiResponse<UploadTransferReceiptResultDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<UploadTransferReceiptResultDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<UploadTransferReceiptResultDto>>(StatusCodes.Status422UnprocessableEntity);
+
         group.MapPost("/payouts/{payoutRequestId:guid}/disburse", async (
             Guid payoutRequestId,
             DisbursePayoutRequest request,

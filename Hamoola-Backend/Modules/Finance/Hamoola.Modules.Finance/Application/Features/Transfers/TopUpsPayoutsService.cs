@@ -17,8 +17,12 @@ internal sealed class TopUpsPayoutsService(
     IAccountDisplayReader accountDisplayReader,
     DoubleEntryLedgerService ledgerService,
     AccountProofStorageService proofStorage,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IFinanceTransactionRunner? transactionRunner = null,
+    TransferReceiptStorageService? receiptStorage = null)
 {
+    private Task<T> RunInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct)
+        => transactionRunner is not null ? transactionRunner.ExecuteAsync(action, ct) : action(ct);
     public async Task<Result<IReadOnlyList<UserFinancialAccountDto>>> ListMyFinancialAccountsAsync(CancellationToken ct = default)
     {
         var guard = EnsureCustomerAccess();
@@ -214,6 +218,104 @@ internal sealed class TopUpsPayoutsService(
         if (!guard.IsSuccess) return Result<UploadAccountProofResultDto>.Failure(guard.Error!);
 
         return await proofStorage.SaveProofAsync(content, fileName, contentLength, ct);
+    }
+
+    public async Task<Result<UploadTransferReceiptResultDto>> UploadMyTopUpReceiptAsync(
+        Stream content,
+        string fileName,
+        long contentLength,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureCustomerAccess();
+        if (!guard.IsSuccess) return Result<UploadTransferReceiptResultDto>.Failure(guard.Error!);
+        if (receiptStorage is null)
+        {
+            return Result<UploadTransferReceiptResultDto>.Failure(
+                new DomainError("Finance.Transfers.ReceiptNotFound", ErrorKind.Unprocessable));
+        }
+
+        return await receiptStorage.SaveReceiptAsync(content, fileName, contentLength, ct);
+    }
+
+    public async Task<Result<UploadTransferReceiptResultDto>> UploadPayoutVoucherForAdminAsync(
+        Stream content,
+        string fileName,
+        long contentLength,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<UploadTransferReceiptResultDto>.Failure(guard.Error!);
+        if (receiptStorage is null)
+        {
+            return Result<UploadTransferReceiptResultDto>.Failure(
+                new DomainError("Finance.Transfers.ReceiptNotFound", ErrorKind.Unprocessable));
+        }
+
+        return await receiptStorage.SaveReceiptAsync(content, fileName, contentLength, ct);
+    }
+
+    public async Task<Result<(Stream Stream, string ContentType)>> OpenTopUpReceiptAsync(
+        Guid topupRequestId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (actor.IsInAnyRole(HamoolaActorRoles.FleetDriver))
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Access.FleetDriverForbidden", ErrorKind.Forbidden));
+        }
+
+        var topup = await db.WalletTopUpRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.TopupRequestId == topupRequestId, ct);
+        if (topup is null || string.IsNullOrWhiteSpace(topup.ReceiptAttachmentKey) || receiptStorage is null)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Transfers.ReceiptNotFound", ErrorKind.NotFound));
+        }
+
+        var isFinanceStaff = actor.IsInAnyRole(HamoolaActorRoles.FinanceAdmin, HamoolaActorRoles.SuperAdmin);
+        var ownerId = actor.AccountId ?? actor.ActorUserId.Value;
+        if (!isFinanceStaff && topup.OwnerAccountId != ownerId)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Access.FinanceAdminRequired", ErrorKind.Forbidden));
+        }
+
+        return receiptStorage.OpenReceipt(topup.ReceiptAttachmentKey);
+    }
+
+    public async Task<Result<(Stream Stream, string ContentType)>> OpenPayoutReceiptAsync(
+        Guid payoutRequestId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (actor.IsInAnyRole(HamoolaActorRoles.FleetDriver))
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Access.FleetDriverForbidden", ErrorKind.Forbidden));
+        }
+
+        var payout = await db.PayoutRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.PayoutRequestId == payoutRequestId, ct);
+        if (payout is null || string.IsNullOrWhiteSpace(payout.PayoutReceiptAttachmentKey) || receiptStorage is null)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Transfers.ReceiptNotFound", ErrorKind.NotFound));
+        }
+
+        var isFinanceStaff = actor.IsInAnyRole(HamoolaActorRoles.FinanceAdmin, HamoolaActorRoles.SuperAdmin);
+        var ownerId = actor.AccountId ?? actor.ActorUserId.Value;
+        if (!isFinanceStaff && payout.OwnerAccountId != ownerId)
+        {
+            return Result<(Stream, string)>.Failure(new DomainError("Finance.Access.FinanceAdminRequired", ErrorKind.Forbidden));
+        }
+
+        return receiptStorage.OpenReceipt(payout.PayoutReceiptAttachmentKey);
     }
 
     public async Task<Result<(Stream Stream, string ContentType)>> OpenAccountProofAsync(
@@ -814,6 +916,24 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.NotAllowedForTopUp", ErrorKind.Unprocessable));
         }
 
+        var provider = await db.FinancialProviders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.ProviderId == platformAccount.FinancialProviderId, ct);
+        if (provider is null || !provider.IsActive
+            || (request.TopupMethod != "AutomatedGateway" && !provider.SupportsManualReceiptTopup))
+        {
+            return Result<WalletTopUpRequestDto>.Failure(
+                new DomainError("Finance.Providers.ManualTopUpDisabled", ErrorKind.Unprocessable));
+        }
+
+        if (request.TopupMethod != "AutomatedGateway"
+            && receiptStorage is not null
+            && !receiptStorage.Exists(request.ReceiptAttachmentKey))
+        {
+            return Result<WalletTopUpRequestDto>.Failure(
+                new DomainError("Finance.Transfers.ReceiptNotFound", ErrorKind.Validation));
+        }
+
         if (!string.IsNullOrWhiteSpace(request.ExternalReferenceNumber))
         {
             var normalizedRef = request.ExternalReferenceNumber.Trim().ToUpperInvariant();
@@ -916,6 +1036,14 @@ internal sealed class TopUpsPayoutsService(
             return Result<WalletTopUpRequestDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
+        if (!request.ReceiptVerifiedInStatement
+            || !request.AmountAndCurrencyMatched
+            || !request.ReferenceMatchedAndUnused)
+        {
+            return Result<WalletTopUpRequestDto>.Failure(
+                new DomainError("Finance.TopUps.ChecklistIncomplete", ErrorKind.Unprocessable));
+        }
+
         var platformAccount = await db.PlatformFinancialAccounts
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.PlatformAccountId == topup.PlatformFinancialAccountId, ct);
@@ -924,41 +1052,47 @@ internal sealed class TopUpsPayoutsService(
             return Result<WalletTopUpRequestDto>.Failure(new DomainError("Finance.Accounts.NotFound", ErrorKind.NotFound));
         }
 
-        var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
-            topup.OwnerAccountId,
-            topup.CurrencyCode,
-            guard.Value,
-            ct);
-        if (!ensured.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(ensured.Error!);
+        var txRes = await RunInTransactionAsync(async innerCt =>
+        {
+            var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+                topup.OwnerAccountId,
+                topup.CurrencyCode,
+                guard.Value,
+                innerCt);
+            if (!ensured.IsSuccess) return Result<bool>.Failure(ensured.Error!);
 
-        var commitRes = await ledgerService.PostBalancedCommitAsync(
-            new PostLedgerCommitCommand(
-                IdempotencyScope: "WalletTopUp",
-                IdempotencyKey: $"topup:{topup.TopupRequestId:N}",
-                SourceOperationType: "WalletTopUpRequest",
-                SourceOperationId: topup.TopupRequestId,
-                CommitType: "WalletTopUp",
-                CurrencyCode: topup.CurrencyCode,
-                CreatedByActorUserId: guard.Value,
-                Notes: request.ReviewNotes ?? "Top-up approved",
-                Lines:
-                [
-                    new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Available", "Credit", topup.Amount, "Approved wallet top-up"),
-                    new PostLedgerLineCommand(platformAccount.LinkedLedgerAccountId, "NotApplicable", "Debit", topup.Amount, "Platform account receipt"),
-                ]),
-            ct);
+            var commitRes = await ledgerService.PostBalancedCommitAsync(
+                new PostLedgerCommitCommand(
+                    IdempotencyScope: "WalletTopUp",
+                    IdempotencyKey: $"topup:{topup.TopupRequestId:N}",
+                    SourceOperationType: "WalletTopUpRequest",
+                    SourceOperationId: topup.TopupRequestId,
+                    CommitType: "WalletTopUp",
+                    CurrencyCode: topup.CurrencyCode,
+                    CreatedByActorUserId: guard.Value,
+                    Notes: request.ReviewNotes ?? "Top-up approved",
+                    Lines:
+                    [
+                        new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Available", "Credit", topup.Amount, "Approved wallet top-up"),
+                        new PostLedgerLineCommand(platformAccount.LinkedLedgerAccountId, "NotApplicable", "Debit", topup.Amount, "Platform account receipt"),
+                    ]),
+                innerCt);
 
-        if (!commitRes.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(commitRes.Error!);
+            if (!commitRes.IsSuccess) return Result<bool>.Failure(commitRes.Error!);
 
-        var approveRes = topup.Approve(
-            request.RequestVersion,
-            guard.Value,
-            commitRes.Value!.LedgerCommitId,
-            request.ReviewNotes,
-            timeProvider.GetUtcNow());
-        if (!approveRes.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(approveRes.Error!);
+            var approveRes = topup.Approve(
+                request.RequestVersion,
+                guard.Value,
+                commitRes.Value!.LedgerCommitId,
+                request.ReviewNotes,
+                timeProvider.GetUtcNow());
+            if (!approveRes.IsSuccess) return Result<bool>.Failure(approveRes.Error!);
 
-        await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(innerCt);
+            return Result<bool>.Success(true);
+        }, ct);
+
+        if (!txRes.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(txRes.Error!);
         var dtos = await MapTopUpsAsync([topup], guard.Value, ct);
         return Result<WalletTopUpRequestDto>.Success(dtos[0]);
     }
@@ -1041,6 +1175,16 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.NotVerifiedForPayout", ErrorKind.Unprocessable));
         }
 
+        var payoutProvider = await db.FinancialProviders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.ProviderId == beneficiary.FinancialProviderId, ct);
+        if (payoutProvider is null || !payoutProvider.IsActive
+            || (request.PayoutMethod != "AutomatedGateway" && !payoutProvider.SupportsManualPayout))
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Providers.ManualPayoutDisabled", ErrorKind.Unprocessable));
+        }
+
         var activeConfig = await db.FinancialProviderConfigurations
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.FinancialProviderId == beneficiary.FinancialProviderId && c.IsCurrent && c.IsActive, ct);
@@ -1058,55 +1202,61 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Payouts.FeeExceedsAmount", ErrorKind.Unprocessable));
         }
 
-        var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
-            guard.Value.AccountId,
-            beneficiary.CurrencyCode,
-            guard.Value.ActorUserId,
-            ct);
-        if (!ensured.IsSuccess) return Result<PayoutRequestDto>.Failure(ensured.Error!);
+        var createdRes = await RunInTransactionAsync(async innerCt =>
+        {
+            var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+                guard.Value.AccountId,
+                beneficiary.CurrencyCode,
+                guard.Value.ActorUserId,
+                innerCt);
+            if (!ensured.IsSuccess) return Result<PayoutRequest>.Failure(ensured.Error!);
 
-        var payoutId = Guid.CreateVersion7();
-        var holdRes = await ledgerService.PostBalancedCommitAsync(
-            new PostLedgerCommitCommand(
-                IdempotencyScope: "PayoutHold",
-                IdempotencyKey: $"payout-hold:{payoutId:N}",
-                SourceOperationType: "PayoutRequest",
-                SourceOperationId: payoutId,
-                CommitType: "PayoutHold",
-                CurrencyCode: beneficiary.CurrencyCode,
-                CreatedByActorUserId: guard.Value.ActorUserId,
-                Notes: "Funds reserved for payout request",
-                Lines:
-                [
-                    new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Available", "Debit", request.RequestedAmount, "Reserve payout amount"),
-                    new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Credit", request.RequestedAmount, "Payout hold bucket"),
-                ]),
-            ct);
+            var payoutId = Guid.CreateVersion7();
+            var holdRes = await ledgerService.PostBalancedCommitAsync(
+                new PostLedgerCommitCommand(
+                    IdempotencyScope: "PayoutHold",
+                    IdempotencyKey: $"payout-hold:{payoutId:N}",
+                    SourceOperationType: "PayoutRequest",
+                    SourceOperationId: payoutId,
+                    CommitType: "PayoutHold",
+                    CurrencyCode: beneficiary.CurrencyCode,
+                    CreatedByActorUserId: guard.Value.ActorUserId,
+                    Notes: "Funds reserved for payout request",
+                    Lines:
+                    [
+                        new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Available", "Debit", request.RequestedAmount, "Reserve payout amount"),
+                        new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Credit", request.RequestedAmount, "Payout hold bucket"),
+                    ]),
+                innerCt);
 
-        if (!holdRes.IsSuccess) return Result<PayoutRequestDto>.Failure(holdRes.Error!);
+            if (!holdRes.IsSuccess) return Result<PayoutRequest>.Failure(holdRes.Error!);
 
-        var created = PayoutRequest.Create(
-            payoutId,
-            ensured.Value.Wallet.WalletId,
-            guard.Value.AccountId,
-            guard.Value.ActorUserId,
-            beneficiary.UserFinancialAccountId,
-            beneficiary.FinancialProviderId,
-            providerConfigId: activeConfig?.ProviderConfigId,
-            request.PayoutMethod,
-            beneficiary.CurrencyCode,
-            request.RequestedAmount,
-            providerFeeAmount: providerFee,
-            holdRes.Value!.LedgerCommitId,
-            request.IdempotencyKey,
-            timeProvider.GetUtcNow());
+            var created = PayoutRequest.Create(
+                payoutId,
+                ensured.Value.Wallet.WalletId,
+                guard.Value.AccountId,
+                guard.Value.ActorUserId,
+                beneficiary.UserFinancialAccountId,
+                beneficiary.FinancialProviderId,
+                providerConfigId: activeConfig?.ProviderConfigId,
+                request.PayoutMethod,
+                beneficiary.CurrencyCode,
+                request.RequestedAmount,
+                providerFeeAmount: providerFee,
+                holdRes.Value!.LedgerCommitId,
+                request.IdempotencyKey,
+                timeProvider.GetUtcNow());
 
-        if (!created.IsSuccess) return Result<PayoutRequestDto>.Failure(created.Error!);
+            if (!created.IsSuccess) return Result<PayoutRequest>.Failure(created.Error!);
 
-        db.PayoutRequests.Add(created.Value!);
-        await db.SaveChangesAsync(ct);
+            db.PayoutRequests.Add(created.Value!);
+            await db.SaveChangesAsync(innerCt);
+            return Result<PayoutRequest>.Success(created.Value!);
+        }, ct);
 
-        var dtos = await MapPayoutsAsync([created.Value!], currentActorUserId: null, ct);
+        if (!createdRes.IsSuccess) return Result<PayoutRequestDto>.Failure(createdRes.Error!);
+
+        var dtos = await MapPayoutsAsync([createdRes.Value!], currentActorUserId: null, ct);
         return Result<PayoutRequestDto>.Success(dtos[0]);
     }
 
@@ -1203,66 +1353,112 @@ internal sealed class TopUpsPayoutsService(
                 new DomainError("Finance.Accounts.NotAllowedForPayout", ErrorKind.Unprocessable));
         }
 
-        var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
-            payout.OwnerAccountId,
-            payout.CurrencyCode,
-            guard.Value,
-            ct);
-        if (!ensured.IsSuccess) return Result<PayoutRequestDto>.Failure(ensured.Error!);
-
-        var settleLines = new List<PostLedgerLineCommand>
+        if (string.IsNullOrWhiteSpace(request.ExternalPayoutReference))
         {
-            new(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Debit", payout.RequestedAmount, "Settle held payout"),
-            new(platAccount.LinkedLedgerAccountId, "NotApplicable", "Credit", payout.NetDisbursementAmount, "Platform disbursement"),
-        };
-
-        if (payout.ProviderFeeAmount > 0m)
-        {
-            var feeAccountRes = await ledgerService.EnsureSystemLedgerAccountAsync(
-                DoubleEntryLedgerService.PlatformFeeRevenueCode,
-                "Platform Fee Revenue",
-                payout.CurrencyCode,
-                "Credit",
-                guard.Value,
-                ct);
-            if (!feeAccountRes.IsSuccess) return Result<PayoutRequestDto>.Failure(feeAccountRes.Error!);
-
-            settleLines.Add(new(
-                feeAccountRes.Value!.LedgerAccountId,
-                "NotApplicable",
-                "Credit",
-                payout.ProviderFeeAmount,
-                "Provider payout fee"));
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Payouts.ExternalReferenceRequired", ErrorKind.Validation));
         }
 
-        var settleRes = await ledgerService.PostBalancedCommitAsync(
-            new PostLedgerCommitCommand(
-                IdempotencyScope: "PayoutSettled",
-                IdempotencyKey: $"payout-settle:{payout.PayoutRequestId:N}",
-                SourceOperationType: "PayoutRequest",
-                SourceOperationId: payout.PayoutRequestId,
-                CommitType: "PayoutSettled",
-                CurrencyCode: payout.CurrencyCode,
-                CreatedByActorUserId: guard.Value,
-                Notes: request.ReviewNotes ?? $"Disbursed ref {request.ExternalPayoutReference.Trim()}",
-                Lines: settleLines,
-                AllowDebitWhenFrozen: true),
-            ct);
+        var normalizedOutRef = request.ExternalPayoutReference.Trim().ToUpperInvariant();
+        var dupOutRef = await db.PayoutRequests
+            .AsNoTracking()
+            .AnyAsync(p =>
+                p.PayoutRequestId != payoutRequestId
+                && p.PlatformFinancialAccountId == platAccount.PlatformAccountId
+                && p.ExternalPayoutReference != null
+                && p.ExternalPayoutReference.Trim().ToUpper() == normalizedOutRef
+                && p.PayoutStatus == "Disbursed", ct);
+        if (dupOutRef)
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Payouts.DuplicateExternalReference", ErrorKind.Conflict));
+        }
 
-        if (!settleRes.IsSuccess) return Result<PayoutRequestDto>.Failure(settleRes.Error!);
+        if (!string.IsNullOrWhiteSpace(request.PayoutReceiptAttachmentKey)
+            && receiptStorage is not null
+            && !request.PayoutReceiptAttachmentKey.Trim().StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            && !request.PayoutReceiptAttachmentKey.Trim().StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            && !receiptStorage.Exists(request.PayoutReceiptAttachmentKey))
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Transfers.ReceiptNotFound", ErrorKind.Validation));
+        }
 
-        var res = payout.MarkDisbursed(
-            request.RequestVersion,
-            guard.Value,
-            platAccount.PlatformAccountId,
-            settleRes.Value!.LedgerCommitId,
-            request.ExternalPayoutReference,
-            request.PayoutReceiptAttachmentKey,
-            request.ReviewNotes,
-            timeProvider.GetUtcNow());
-        if (!res.IsSuccess) return Result<PayoutRequestDto>.Failure(res.Error!);
+        Result<bool> txRes;
+        try
+        {
+            txRes = await RunInTransactionAsync(async innerCt =>
+            {
+                var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+                    payout.OwnerAccountId,
+                    payout.CurrencyCode,
+                    guard.Value,
+                    innerCt);
+                if (!ensured.IsSuccess) return Result<bool>.Failure(ensured.Error!);
 
-        await db.SaveChangesAsync(ct);
+                var settleLines = new List<PostLedgerLineCommand>
+                {
+                    new(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Debit", payout.RequestedAmount, "Settle held payout"),
+                    new(platAccount.LinkedLedgerAccountId, "NotApplicable", "Credit", payout.NetDisbursementAmount, "Platform disbursement"),
+                };
+
+                if (payout.ProviderFeeAmount > 0m)
+                {
+                    var feeAccountRes = await ledgerService.EnsureSystemLedgerAccountAsync(
+                        DoubleEntryLedgerService.PlatformFeeRevenueCode,
+                        "Platform Fee Revenue",
+                        payout.CurrencyCode,
+                        "Credit",
+                        guard.Value,
+                        innerCt);
+                    if (!feeAccountRes.IsSuccess) return Result<bool>.Failure(feeAccountRes.Error!);
+
+                    settleLines.Add(new(
+                        feeAccountRes.Value!.LedgerAccountId,
+                        "NotApplicable",
+                        "Credit",
+                        payout.ProviderFeeAmount,
+                        "Provider payout fee"));
+                }
+
+                var settleRes = await ledgerService.PostBalancedCommitAsync(
+                    new PostLedgerCommitCommand(
+                        IdempotencyScope: "PayoutSettled",
+                        IdempotencyKey: $"payout-settle:{payout.PayoutRequestId:N}",
+                        SourceOperationType: "PayoutRequest",
+                        SourceOperationId: payout.PayoutRequestId,
+                        CommitType: "PayoutSettled",
+                        CurrencyCode: payout.CurrencyCode,
+                        CreatedByActorUserId: guard.Value,
+                        Notes: request.ReviewNotes ?? $"Disbursed ref {request.ExternalPayoutReference.Trim()}",
+                        Lines: settleLines,
+                        AllowDebitWhenFrozen: true),
+                    innerCt);
+
+                if (!settleRes.IsSuccess) return Result<bool>.Failure(settleRes.Error!);
+
+                var res = payout.MarkDisbursed(
+                    request.RequestVersion,
+                    guard.Value,
+                    platAccount.PlatformAccountId,
+                    settleRes.Value!.LedgerCommitId,
+                    request.ExternalPayoutReference,
+                    request.PayoutReceiptAttachmentKey,
+                    request.ReviewNotes,
+                    timeProvider.GetUtcNow());
+                if (!res.IsSuccess) return Result<bool>.Failure(res.Error!);
+
+                await db.SaveChangesAsync(innerCt);
+                return Result<bool>.Success(true);
+            }, ct);
+        }
+        catch (DbUpdateException)
+        {
+            return Result<PayoutRequestDto>.Failure(
+                new DomainError("Finance.Payouts.DuplicateExternalReference", ErrorKind.Conflict));
+        }
+
+        if (!txRes.IsSuccess) return Result<PayoutRequestDto>.Failure(txRes.Error!);
         var dtos = await MapPayoutsAsync([payout], guard.Value, ct);
         return Result<PayoutRequestDto>.Success(dtos[0]);
     }
@@ -1306,40 +1502,51 @@ internal sealed class TopUpsPayoutsService(
             return Result<PayoutRequestDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
-        var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
-            payout.OwnerAccountId,
-            payout.CurrencyCode,
-            guard.Value,
-            ct);
-        if (!ensured.IsSuccess) return Result<PayoutRequestDto>.Failure(ensured.Error!);
+        if (string.IsNullOrWhiteSpace(request.ReviewNotes))
+        {
+            return Result<PayoutRequestDto>.Failure(new DomainError("Finance.Wallets.ReasonRequired", ErrorKind.Validation));
+        }
 
-        var releaseCommitRes = await ledgerService.PostBalancedCommitAsync(
-            new PostLedgerCommitCommand(
-                IdempotencyScope: "PayoutReleasedBack",
-                IdempotencyKey: $"payout-release:{payout.PayoutRequestId:N}",
-                SourceOperationType: "PayoutRequest",
-                SourceOperationId: payout.PayoutRequestId,
-                CommitType: "PayoutReleasedBack",
-                CurrencyCode: payout.CurrencyCode,
-                CreatedByActorUserId: guard.Value,
-                Notes: request.ReviewNotes.Trim(),
-                Lines:
-                [
-                    new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Debit", payout.RequestedAmount, "Release payout hold"),
-                    new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Available", "Credit", payout.RequestedAmount, "Return funds to available"),
-                ],
-                AllowDebitWhenFrozen: true),
-            ct);
+        var txRes = await RunInTransactionAsync(async innerCt =>
+        {
+            var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+                payout.OwnerAccountId,
+                payout.CurrencyCode,
+                guard.Value,
+                innerCt);
+            if (!ensured.IsSuccess) return Result<bool>.Failure(ensured.Error!);
 
-        if (!releaseCommitRes.IsSuccess) return Result<PayoutRequestDto>.Failure(releaseCommitRes.Error!);
+            var releaseCommitRes = await ledgerService.PostBalancedCommitAsync(
+                new PostLedgerCommitCommand(
+                    IdempotencyScope: "PayoutReleasedBack",
+                    IdempotencyKey: $"payout-release:{payout.PayoutRequestId:N}",
+                    SourceOperationType: "PayoutRequest",
+                    SourceOperationId: payout.PayoutRequestId,
+                    CommitType: "PayoutReleasedBack",
+                    CurrencyCode: payout.CurrencyCode,
+                    CreatedByActorUserId: guard.Value,
+                    Notes: request.ReviewNotes.Trim(),
+                    Lines:
+                    [
+                        new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Held", "Debit", payout.RequestedAmount, "Release payout hold"),
+                        new PostLedgerLineCommand(ensured.Value.LedgerAccount.LedgerAccountId, "Available", "Credit", payout.RequestedAmount, "Return funds to available"),
+                    ],
+                    AllowDebitWhenFrozen: true),
+                innerCt);
 
-        var transition = isFailure
-            ? payout.MarkFailed(request.RequestVersion, guard.Value, releaseCommitRes.Value!.LedgerCommitId, request.ReviewNotes, timeProvider.GetUtcNow())
-            : payout.Reject(request.RequestVersion, guard.Value, releaseCommitRes.Value!.LedgerCommitId, request.ReviewNotes, timeProvider.GetUtcNow());
+            if (!releaseCommitRes.IsSuccess) return Result<bool>.Failure(releaseCommitRes.Error!);
 
-        if (!transition.IsSuccess) return Result<PayoutRequestDto>.Failure(transition.Error!);
+            var transition = isFailure
+                ? payout.MarkFailed(request.RequestVersion, guard.Value, releaseCommitRes.Value!.LedgerCommitId, request.ReviewNotes, timeProvider.GetUtcNow())
+                : payout.Reject(request.RequestVersion, guard.Value, releaseCommitRes.Value!.LedgerCommitId, request.ReviewNotes, timeProvider.GetUtcNow());
 
-        await db.SaveChangesAsync(ct);
+            if (!transition.IsSuccess) return Result<bool>.Failure(transition.Error!);
+
+            await db.SaveChangesAsync(innerCt);
+            return Result<bool>.Success(true);
+        }, ct);
+
+        if (!txRes.IsSuccess) return Result<PayoutRequestDto>.Failure(txRes.Error!);
         var dtos = await MapPayoutsAsync([payout], guard.Value, ct);
         return Result<PayoutRequestDto>.Success(dtos[0]);
     }
@@ -1381,11 +1588,13 @@ internal sealed class TopUpsPayoutsService(
     {
         if (items.Count == 0) return [];
         var ownerIds = items.Select(i => i.OwnerAccountId).Distinct().ToList();
+        var walletIds = items.Select(i => i.WalletId).Distinct().ToList();
         var platIds = items.Select(i => i.PlatformFinancialAccountId).Distinct().ToList();
         var providerIds = items.Select(i => i.FinancialProviderId).Distinct().ToList();
         var userAccIds = items.Where(i => i.UserFinancialAccountId.HasValue).Select(i => i.UserFinancialAccountId!.Value).Distinct().ToList();
 
         var owners = await accountDisplayReader.GetAccountSummariesAsync(ownerIds, ct);
+        var wallets = await db.Wallets.AsNoTracking().Where(w => walletIds.Contains(w.WalletId)).ToDictionaryAsync(w => w.WalletId, ct);
         var plats = await db.PlatformFinancialAccounts.AsNoTracking().Where(p => platIds.Contains(p.PlatformAccountId)).ToDictionaryAsync(p => p.PlatformAccountId, ct);
         var providers = await db.FinancialProviders.AsNoTracking().Where(p => providerIds.Contains(p.ProviderId)).ToDictionaryAsync(p => p.ProviderId, ct);
         var userAccs = userAccIds.Count == 0
@@ -1395,9 +1604,13 @@ internal sealed class TopUpsPayoutsService(
         return items.Select(t =>
         {
             owners.TryGetValue(t.OwnerAccountId, out var owner);
+            wallets.TryGetValue(t.WalletId, out var wallet);
             plats.TryGetValue(t.PlatformFinancialAccountId, out var plat);
             providers.TryGetValue(t.FinancialProviderId, out var prov);
             var userAcc = t.UserFinancialAccountId.HasValue ? userAccs.GetValueOrDefault(t.UserFinancialAccountId.Value) : null;
+            var previewUrl = !string.IsNullOrWhiteSpace(t.ReceiptAttachmentKey) && receiptStorage is not null && receiptStorage.Exists(t.ReceiptAttachmentKey)
+                ? $"/api/v1/finance/topups/{t.TopupRequestId}/receipt"
+                : null;
 
             return new WalletTopUpRequestDto(
                 t.TopupRequestId,
@@ -1426,7 +1639,7 @@ internal sealed class TopUpsPayoutsService(
                 t.Amount,
                 t.ExternalReferenceNumber,
                 t.ReceiptAttachmentKey,
-                null,
+                previewUrl,
                 t.SenderReferenceHint,
                 t.UserNotes,
                 t.TopupStatus,
@@ -1438,7 +1651,9 @@ internal sealed class TopUpsPayoutsService(
                 currentActorUserId.HasValue && (t.RequestedByActorUserId == currentActorUserId.Value || (actor.AccountId.HasValue && t.OwnerAccountId == actor.AccountId.Value)),
                 t.RequestVersion,
                 t.CreatedAtUtc,
-                t.UpdatedAtUtc);
+                t.UpdatedAtUtc,
+                wallet?.AvailableBalance ?? 0m,
+                wallet?.HeldBalance ?? 0m);
         }).ToList();
     }
 
@@ -1449,11 +1664,13 @@ internal sealed class TopUpsPayoutsService(
     {
         if (items.Count == 0) return [];
         var ownerIds = items.Select(i => i.OwnerAccountId).Distinct().ToList();
+        var walletIds = items.Select(i => i.WalletId).Distinct().ToList();
         var userAccIds = items.Select(i => i.UserFinancialAccountId).Distinct().ToList();
         var platIds = items.Where(i => i.PlatformFinancialAccountId.HasValue).Select(i => i.PlatformFinancialAccountId!.Value).Distinct().ToList();
         var providerIds = items.Select(i => i.FinancialProviderId).Distinct().ToList();
 
         var owners = await accountDisplayReader.GetAccountSummariesAsync(ownerIds, ct);
+        var wallets = await db.Wallets.AsNoTracking().Where(w => walletIds.Contains(w.WalletId)).ToDictionaryAsync(w => w.WalletId, ct);
         var userAccs = await db.UserFinancialAccounts.AsNoTracking().Where(u => userAccIds.Contains(u.UserFinancialAccountId)).ToDictionaryAsync(u => u.UserFinancialAccountId, ct);
         var plats = platIds.Count == 0
             ? []
@@ -1463,9 +1680,25 @@ internal sealed class TopUpsPayoutsService(
         return items.Select(p =>
         {
             owners.TryGetValue(p.OwnerAccountId, out var owner);
+            wallets.TryGetValue(p.WalletId, out var wallet);
             userAccs.TryGetValue(p.UserFinancialAccountId, out var userAcc);
             var plat = p.PlatformFinancialAccountId.HasValue ? plats.GetValueOrDefault(p.PlatformFinancialAccountId.Value) : null;
             providers.TryGetValue(p.FinancialProviderId, out var prov);
+
+            string? voucherPreviewUrl = null;
+            if (!string.IsNullOrWhiteSpace(p.PayoutReceiptAttachmentKey))
+            {
+                var rawKey = p.PayoutReceiptAttachmentKey.Trim();
+                if (rawKey.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                    || rawKey.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                {
+                    voucherPreviewUrl = rawKey;
+                }
+                else if (receiptStorage is not null && receiptStorage.Exists(rawKey))
+                {
+                    voucherPreviewUrl = $"/api/v1/finance/payouts/{p.PayoutRequestId}/receipt";
+                }
+            }
 
             return new PayoutRequestDto(
                 p.PayoutRequestId,
@@ -1500,7 +1733,7 @@ internal sealed class TopUpsPayoutsService(
                 p.ReversalLedgerCommitId,
                 p.ExternalPayoutReference,
                 p.PayoutReceiptAttachmentKey,
-                null,
+                voucherPreviewUrl,
                 p.ReviewedByFinanceAdminUserId,
                 p.ReviewedAtUtc,
                 p.ReviewNotes,
@@ -1508,7 +1741,9 @@ internal sealed class TopUpsPayoutsService(
                 currentActorUserId.HasValue && (p.RequestedByActorUserId == currentActorUserId.Value || (actor.AccountId.HasValue && p.OwnerAccountId == actor.AccountId.Value)),
                 p.RequestVersion,
                 p.CreatedAtUtc,
-                p.UpdatedAtUtc);
+                p.UpdatedAtUtc,
+                wallet?.AvailableBalance ?? 0m,
+                wallet?.HeldBalance ?? 0m);
         }).ToList();
     }
 }

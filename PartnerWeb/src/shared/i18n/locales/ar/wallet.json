@@ -48,6 +48,9 @@
     "externalRef": "رقم الحوالة",
     "senderHint": "اسم المحوّل أو آخر 4 أرقام (اختياري)",
     "notes": "ملاحظات (اختياري)",
+    "receiptLabel": "صورة أو ملف إيصال التحويل",
+    "receiptDropHint": "اختر صورة أو ملف PDF لإيصال التحويل (حتى 5 ميجابايت)",
+    "changeReceipt": "تغيير المرفق",
     "copyNumber": "نسخ الرقم",
     "copied": "تم النسخ"
   },
@@ -55,6 +58,8 @@
     "title": "طلب سحب",
     "chooseAccount": "الحساب المستلم",
     "noVerifiedAccounts": "لا توجد حسابات موثّقة للسحب بعد. أضف حساباً وانتظر توثيقه.",
+    "availableForCurrency": "رصيدك المتاح للسحب:",
+    "withdrawAll": "سحب كامل الرصيد",
     "amount": "المبلغ المطلوب"
   },
   "statuses": {
@@ -76,7 +81,14 @@
     "referenceRequired": "يرجى إدخال رقم الحوالة أو المرجع البنكي.",
     "belowMinimum": "المبلغ أقل من الحد الأدنى المسموح به ({{min}} {{currency}}).",
     "aboveMaximum": "المبلغ أكبر من الحد الأقصى المسموح به ({{max}} {{currency}}).",
-    "feeExceedsAmount": "يجب أن يكون مبلغ السحب أكبر من رسوم المزود."
+    "feeExceedsAmount": "يجب أن يكون مبلغ السحب أكبر من رسوم المزود.",
+    "receiptRequired": "يرجى إرفاق صورة أو ملف PDF لإيصال التحويل أولاً.",
+    "insufficientBalance": "المبلغ المطلوب يتجاوز رصيدك المتاح حالياً ({{available}} {{currency}})."
+  },
+  "history": {
+    "viewReceipt": "عرض الإيصال",
+    "viewVoucher": "عرض سند التحويل",
+    "payoutRef": "مرجع الحوالة الصادرة:"
   },
   "feePreview": {
     "title": "ملخص العملية قبل الإرسال",

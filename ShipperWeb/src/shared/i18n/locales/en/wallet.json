@@ -48,6 +48,9 @@
     "externalRef": "Reference Number",
     "senderHint": "Sender name or last 4 digits (Optional)",
     "notes": "Notes (Optional)",
+    "receiptLabel": "Transfer Receipt Image or PDF",
+    "receiptDropHint": "Select transfer receipt image or PDF (up to 5 MB)",
+    "changeReceipt": "Change File",
     "copyNumber": "Copy Number",
     "copied": "Copied"
   },
@@ -56,6 +59,8 @@
     "escrowNotice": "Only Available balance can be withdrawn; escrow-held funds remain protected automatically.",
     "chooseBeneficiary": "Beneficiary Account",
     "noVerifiedAccounts": "No verified payout accounts yet. Add an account and wait for verification.",
+    "availableForCurrency": "Available to withdraw:",
+    "withdrawAll": "Withdraw All",
     "amount": "Requested Amount"
   },
   "statuses": {
@@ -77,7 +82,14 @@
     "referenceRequired": "Please enter the transfer reference number.",
     "belowMinimum": "Amount is below the allowed minimum ({{min}} {{currency}}).",
     "aboveMaximum": "Amount exceeds the allowed maximum ({{max}} {{currency}}).",
-    "feeExceedsAmount": "Withdrawal amount must be greater than the provider fee."
+    "feeExceedsAmount": "Withdrawal amount must be greater than the provider fee.",
+    "receiptRequired": "Please attach your transfer receipt image or PDF first.",
+    "insufficientBalance": "Requested amount exceeds your available balance ({{available}} {{currency}})."
+  },
+  "history": {
+    "viewReceipt": "View Receipt",
+    "viewVoucher": "View Transfer Slip",
+    "payoutRef": "Outgoing Ref:"
   },
   "feePreview": {
     "title": "Summary before submitting",

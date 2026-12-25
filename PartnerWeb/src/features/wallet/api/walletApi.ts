@@ -13,6 +13,7 @@ import type {
   SubmitTopUpRequest,
   UpdateUserFinancialAccountRequest,
   UploadAccountProofResultDto,
+  UploadTransferReceiptResultDto,
   UserFinancialAccountDto,
   WalletRecordDto,
   WalletTopUpRequestDto,
@@ -142,6 +143,19 @@ export const partnerWalletApi = {
     return requestPartnerApi<WalletTopUpRequestDto[]>(
       '/api/v1/finance/my-topups',
       { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  uploadMyTopUpReceipt(
+    file: File,
+    actor: PartnerActorHeadersContext,
+  ): Promise<UploadTransferReceiptResultDto> {
+    const form = new FormData();
+    form.append('file', file);
+    return requestPartnerApi<UploadTransferReceiptResultDto>(
+      '/api/v1/finance/my-topups/receipts',
+      { method: 'POST', body: form },
       actor,
     );
   },

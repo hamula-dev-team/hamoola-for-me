@@ -261,4 +261,28 @@
   <data name="Finance.Payouts.SelfReviewForbidden" xml:space="preserve">
     <value>لا يُسمح للمشرف بمعالجة أو صرف أو رفض طلب سحب خاص بحسابه.</value>
   </data>
+  <data name="Finance.Access.SuperAdminRequired" xml:space="preserve">
+    <value>تتطلب هذه العملية صلاحية المشرف الأعلى (SuperAdmin) حصراً.</value>
+  </data>
+  <data name="Finance.Transfers.ReceiptInvalidFileType" xml:space="preserve">
+    <value>يُقبل فقط ملف إيصال بصيغة PNG أو JPG أو WEBP أو PDF.</value>
+  </data>
+  <data name="Finance.Transfers.ReceiptInvalidSize" xml:space="preserve">
+    <value>حجم ملف الإيصال يجب ألا يتجاوز 5 ميجابايت.</value>
+  </data>
+  <data name="Finance.Transfers.ReceiptNotFound" xml:space="preserve">
+    <value>ملف إيصال التحويل المطلوب غير موجود. يرجى رفع صورة الإيصال أولاً.</value>
+  </data>
+  <data name="Finance.TopUps.ChecklistIncomplete" xml:space="preserve">
+    <value>يرجى تأكيد جميع بنود التحقق المالي الثلاثة (وصول المبلغ في كشف الحساب، تطابق المبلغ والعملة، وتطابق رقم الحوالة) قبل اعتماد الشحن.</value>
+  </data>
+  <data name="Finance.Payouts.DuplicateExternalReference" xml:space="preserve">
+    <value>رقم الحوالة الصادرة هذا مسجّل مسبقاً لعملية سحب أخرى من نفس حساب خزينة حمولة.</value>
+  </data>
+  <data name="Finance.Providers.ManualTopUpDisabled" xml:space="preserve">
+    <value>الشحن بإيصال تحويل غير مفعّل حالياً لهذا البنك أو المحفظة.</value>
+  </data>
+  <data name="Finance.Providers.ManualPayoutDisabled" xml:space="preserve">
+    <value>السحب بالتحويل اليدوي غير مفعّل حالياً لهذا البنك أو المحفظة.</value>
+  </data>
 </root>

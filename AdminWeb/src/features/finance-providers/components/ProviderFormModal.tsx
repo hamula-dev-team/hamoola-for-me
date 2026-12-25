@@ -287,10 +287,10 @@ function ProviderFormModalBody({
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <ToggleFieldRow id="prv-m-topup" label={t('providers:badges.manualTopup')} checked={form.supportsManualReceiptTopup} onChange={(next) => patch({ supportsManualReceiptTopup: next })} />
               <ToggleFieldRow id="prv-m-pay" label={t('providers:badges.manualPayout')} checked={form.supportsManualPayout} onChange={(next) => patch({ supportsManualPayout: next })} />
-              <ToggleFieldRow id="prv-a-topup" label={t('providers:badges.apiTopup')} checked={form.supportsApiTopup} onChange={(next) => patch({ supportsApiTopup: next })} />
-              <ToggleFieldRow id="prv-a-pay" label={t('providers:badges.apiPayout')} checked={form.supportsApiPayout} onChange={(next) => patch({ supportsApiPayout: next })} />
-              <ToggleFieldRow id="prv-api-on" label={t('providers:fields.isApiEnabled')} checked={form.isApiEnabled} onChange={(next) => patch({ isApiEnabled: next })} />
               <ToggleFieldRow id="prv-active" label={t('providers:badges.active')} checked={form.isActive} onChange={(next) => patch({ isActive: next })} />
+              <ToggleFieldRow id="prv-a-topup" label={t('providers:badges.apiTopup')} hint={t('providers:modeBadges.comingSoon')} checked={false} disabled onChange={() => undefined} />
+              <ToggleFieldRow id="prv-a-pay" label={t('providers:badges.apiPayout')} hint={t('providers:modeBadges.comingSoon')} checked={false} disabled onChange={() => undefined} />
+              <ToggleFieldRow id="prv-api-on" label={t('providers:fields.isApiEnabled')} hint={t('providers:modeBadges.comingSoon')} checked={false} disabled onChange={() => undefined} />
             </div>
           </div>
 

@@ -204,6 +204,72 @@ internal static class FinanceWalletEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
+        group.MapPost("/my-topups/receipts", async (
+            IFormFile file,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await svc.UploadMyTopUpReceiptAsync(stream, file.FileName, file.Length, ct);
+            return EndpointResultMapper.ToCreated(
+                result,
+                r => $"/api/v1/finance/my-topups/receipts/{r.ReceiptAttachmentKey}",
+                http,
+                loc,
+                shared);
+        })
+            .DisableAntiforgery()
+            .WithName("UploadMyTopUpReceipt")
+            .WithSummary("Uploads a wallet top-up transfer receipt (PNG, JPG, WEBP, or PDF up to 5 MB).")
+            .Produces<ApiResponse<UploadTransferReceiptResultDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<UploadTransferReceiptResultDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<UploadTransferReceiptResultDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/topups/{topupRequestId:guid}/receipt", async (
+            Guid topupRequestId,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var res = await svc.OpenTopUpReceiptAsync(topupRequestId, ct);
+            if (!res.IsSuccess)
+            {
+                return EndpointResultMapper.ToOk(res, http, loc, shared);
+            }
+            return Results.Stream(res.Value.Stream, res.Value.ContentType, enableRangeProcessing: false);
+        })
+            .WithName("GetTopUpReceipt")
+            .WithSummary("Streams the top-up receipt image/PDF for the wallet owner or FinanceAdmin/SuperAdmin only.")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+
+        group.MapGet("/payouts/{payoutRequestId:guid}/receipt", async (
+            Guid payoutRequestId,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var res = await svc.OpenPayoutReceiptAsync(payoutRequestId, ct);
+            if (!res.IsSuccess)
+            {
+                return EndpointResultMapper.ToOk(res, http, loc, shared);
+            }
+            return Results.Stream(res.Value.Stream, res.Value.ContentType, enableRangeProcessing: false);
+        })
+            .WithName("GetPayoutReceipt")
+            .WithSummary("Streams the outbound payout disbursement voucher for the wallet owner or FinanceAdmin/SuperAdmin only.")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+
         group.MapGet("/my-topups", async (
             TopUpsPayoutsService svc,
             HttpContext http,

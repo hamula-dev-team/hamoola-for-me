@@ -72,6 +72,8 @@ export interface WalletTopUpRequestDto {
   requestVersion: number;
   createdAtUtc: string;
   updatedAtUtc: string;
+  walletAvailableBalance?: number;
+  walletHeldBalance?: number;
 }
 
 export interface PayoutRequestDto {
@@ -120,6 +122,21 @@ export interface PayoutRequestDto {
   requestVersion: number;
   createdAtUtc: string;
   updatedAtUtc: string;
+  walletAvailableBalance?: number;
+  walletHeldBalance?: number;
+}
+
+export interface ApproveTopUpChecklistPayload {
+  reviewNotes?: string;
+  receiptVerifiedInStatement: boolean;
+  amountAndCurrencyMatched: boolean;
+  referenceMatchedAndUnused: boolean;
+}
+
+export interface UploadTransferReceiptResultDto {
+  receiptAttachmentKey: string;
+  contentType: string;
+  sizeBytes: number;
 }
 
 export interface TopUpsPayoutsFieldError {

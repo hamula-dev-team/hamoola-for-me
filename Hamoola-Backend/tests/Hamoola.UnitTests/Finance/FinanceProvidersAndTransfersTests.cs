@@ -177,8 +177,9 @@ public sealed class FinanceProvidersAndTransfersTests
             var actor = new MutableActor(financeAdminA, HamoolaActorRoles.FinanceAdmin);
             using var env = new TempHostEnv();
             var proofStorage = new AccountProofStorageService(env);
+            var receiptStorage = new TransferReceiptStorageService(env);
             var providersSvc = new FinanceProvidersService(db, actor, ledger, time);
-            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, proofStorage, time);
+            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, proofStorage, time, txRunner, receiptStorage);
             var walletsSvc = new WalletsAndLedgerService(db, actor, reader, ledger, time);
 
             var kuraimi = (await providersSvc.ListProvidersAsync()).Value!
@@ -215,10 +216,12 @@ public sealed class FinanceProvidersAndTransfersTests
             Assert.Equal(published.Value.ProviderConfigId, activeCfg.ProviderConfigId);
             Assert.Equal(500m, activeCfg.FeeValue);
 
+            var savedReceipt = (await receiptStorage.SaveReceiptAsync(new MemoryStream(MinimalPngBytes), "receipt.png", MinimalPngBytes.Length)).Value!;
+
             // Top-up below minimum rejected
             var lowTopUp = await transfersSvc.SubmitMyTopUpAsync(new SubmitTopUpRequest(
                 platAcc.PlatformAccountId, null, "BankTransfer", 1000m,
-                $"REF-LOW-{Guid.CreateVersion7():N}"[..16], "receipts/low.jpg", null, null,
+                $"REF-LOW-{Guid.CreateVersion7():N}"[..16], savedReceipt.ReceiptAttachmentKey, null, null,
                 $"idem-low-{Guid.CreateVersion7():N}"));
             Assert.False(lowTopUp.IsSuccess);
             Assert.Equal("Finance.Transfers.AmountBelowMinimum", lowTopUp.Error!.Code);
@@ -226,7 +229,7 @@ public sealed class FinanceProvidersAndTransfersTests
             // Valid top-up 50,000 YER links ProviderConfigId
             var topUp = await transfersSvc.SubmitMyTopUpAsync(new SubmitTopUpRequest(
                 platAcc.PlatformAccountId, null, "BankTransfer", 50000m,
-                $"REF-FEE-{Guid.CreateVersion7():N}"[..16], "receipts/ok.jpg", null, null,
+                $"REF-FEE-{Guid.CreateVersion7():N}"[..16], savedReceipt.ReceiptAttachmentKey, null, null,
                 $"idem-ok-{Guid.CreateVersion7():N}"));
             Assert.True(topUp.IsSuccess);
 
@@ -235,7 +238,7 @@ public sealed class FinanceProvidersAndTransfersTests
             actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
             Assert.True((await transfersSvc.ApproveTopUpAsync(
                 topUp.Value!.TopupRequestId,
-                new ApproveTopUpRequest(topUp.Value.RequestVersion, "Verified"))).IsSuccess);
+                new ApproveTopUpRequest(topUp.Value.RequestVersion, "Verified", true, true, true))).IsSuccess);
 
             actor.ActorUserId = customerUserId;
             actor.AccountId = customerAccountId;
@@ -325,8 +328,9 @@ public sealed class FinanceProvidersAndTransfersTests
             var actor = new MutableActor(financeAdminA, HamoolaActorRoles.FinanceAdmin);
             using var env = new TempHostEnv();
             var proofStorage = new AccountProofStorageService(env);
+            var receiptStorage = new TransferReceiptStorageService(env);
             var providersSvc = new FinanceProvidersService(db, actor, ledger, time);
-            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, proofStorage, time);
+            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, proofStorage, time, txRunner, receiptStorage);
             var walletsSvc = new WalletsAndLedgerService(db, actor, reader, ledger, time);
 
             // 1. Seeded 16 Yemeni providers load via ListProvidersAsync
@@ -372,13 +376,14 @@ public sealed class FinanceProvidersAndTransfersTests
             Assert.Contains(fundingOptionsRes.Value!.PlatformAccounts, a => a.PlatformAccountId == platAcc.PlatformAccountId);
 
             var extRef = $"REF-{Guid.CreateVersion7():N}"[..16];
+            var uploadedReceipt = (await transfersSvc.UploadMyTopUpReceiptAsync(new MemoryStream(MinimalPngBytes), "kuraimi-slip.png", MinimalPngBytes.Length)).Value!;
             var topUpReq = new SubmitTopUpRequest(
                 PlatformFinancialAccountId: platAcc.PlatformAccountId,
                 UserFinancialAccountId: null,
                 TopupMethod: "BankTransfer",
                 Amount: 25000m,
                 ExternalReferenceNumber: extRef,
-                ReceiptAttachmentKey: "receipts/test-kuraimi-001.jpg",
+                ReceiptAttachmentKey: uploadedReceipt.ReceiptAttachmentKey,
                 SenderReferenceHint: "Sender test hint",
                 UserNotes: "Top-up for escrow testing",
                 IdempotencyKey: $"idem-topup-{Guid.CreateVersion7():N}");
@@ -415,7 +420,7 @@ public sealed class FinanceProvidersAndTransfersTests
 
             var approved = await transfersSvc.ApproveTopUpAsync(
                 submittedTopUp.Value.TopupRequestId,
-                new ApproveTopUpRequest(submittedTopUp.Value.RequestVersion, "Verified bank statement"));
+                new ApproveTopUpRequest(submittedTopUp.Value.RequestVersion, "Verified bank statement", true, true, true));
             Assert.True(approved.IsSuccess);
             Assert.Equal("ApprovedCredited", approved.Value!.TopupStatus);
             Assert.NotNull(approved.Value.CreditLedgerCommitId);
@@ -498,7 +503,7 @@ public sealed class FinanceProvidersAndTransfersTests
                     heldForProc.Value.RequestVersion,
                     platAcc.PlatformAccountId,
                     "BANK-DISB-001",
-                    "receipts/disb-001.pdf",
+                    null,
                     "Transferred via Kuraimi"));
             Assert.True(disbursed.IsSuccess);
             Assert.Equal("Disbursed", disbursed.Value!.PayoutStatus);
@@ -656,6 +661,171 @@ public sealed class FinanceProvidersAndTransfersTests
             Assert.True(reopened.IsSuccess);
             Assert.Equal("PendingVerification", reopened.Value!.VerificationStatus);
             Assert.NotNull(accB);
+        }
+        finally
+        {
+            await tx.RollbackAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ReceiptStreaming_TopUpChecklist_DuplicatePayoutRef_FailPayout_AndSuperAdminGuards_WorkWithRollback()
+    {
+        var options = new DbContextOptionsBuilder<FinanceDbContext>()
+            .UseNpgsql(ConnStr)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new FinanceDbContext(options);
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        try
+        {
+            var customerAccountId = Guid.CreateVersion7();
+            var financeAdminId = Guid.CreateVersion7();
+            var superAdminId = Guid.CreateVersion7();
+
+            var time = new FixedTime(FixedNowUtc);
+            var txRunner = new PostgresFinanceTransactionRunner(db);
+            var ledger = new DoubleEntryLedgerService(db, new PostgresLedgerSequenceGenerator(db), txRunner, time);
+            var reader = new FallbackFinanceAccountDisplayReader();
+            var actor = new MutableActor(financeAdminId, HamoolaActorRoles.FinanceAdmin);
+
+            using var env = new TempHostEnv();
+            var proofStorage = new AccountProofStorageService(env);
+            var receiptStorage = new TransferReceiptStorageService(env);
+            var providersSvc = new FinanceProvidersService(db, actor, ledger, time);
+            var transfersSvc = new TopUpsPayoutsService(db, actor, reader, ledger, proofStorage, time, txRunner, receiptStorage);
+            var walletsSvc = new WalletsAndLedgerService(db, actor, reader, ledger, time);
+
+            var kuraimi = (await providersSvc.ListProvidersAsync()).Value!
+                .Single(p => p.ProviderCode == "AL_KURAIMI_BANK");
+
+            var platAcc = (await providersSvc.CreatePlatformAccountAsync(
+                new CreatePlatformFinancialAccountRequest(
+                    kuraimi.ProviderId, "YER", "BankAccountNumber",
+                    "حساب خزينة اختبار الحوكمة", "Governance Treasury Test", "Hamoola LLC",
+                    $"GOV-{Guid.CreateVersion7():N}"[..16], null, null,
+                    true, true, 1, true))).Value!;
+
+            // 1. Customer cannot submit fake receipt key that wasn't uploaded
+            actor.ActorUserId = customerAccountId;
+            actor.AccountId = customerAccountId;
+            actor.ActorRole = HamoolaActorRoles.PartnerDispatcher;
+
+            var forgedTopUp = await transfersSvc.SubmitMyTopUpAsync(new SubmitTopUpRequest(
+                platAcc.PlatformAccountId, null, "BankTransfer", 40000m,
+                $"REF-FORGED-{Guid.CreateVersion7():N}"[..18], "manual-ref/fake", null, null,
+                $"idem-forged-{Guid.CreateVersion7():N}"));
+            Assert.False(forgedTopUp.IsSuccess);
+            Assert.Equal("Finance.Transfers.ReceiptNotFound", forgedTopUp.Error!.Code);
+
+            // 2. Upload real PNG receipt -> ReceiptPreviewUrl populated & streamable
+            var receipt = (await transfersSvc.UploadMyTopUpReceiptAsync(
+                new MemoryStream(MinimalPngBytes), "topup-receipt.png", MinimalPngBytes.Length)).Value!;
+
+            var validTopUp = (await transfersSvc.SubmitMyTopUpAsync(new SubmitTopUpRequest(
+                platAcc.PlatformAccountId, null, "BankTransfer", 40000m,
+                $"REF-OK-{Guid.CreateVersion7():N}"[..18], receipt.ReceiptAttachmentKey, "سالم اليافعي", null,
+                $"idem-real-{Guid.CreateVersion7():N}"))).Value!;
+            Assert.Equal($"/api/v1/finance/topups/{validTopUp.TopupRequestId}/receipt", validTopUp.ReceiptPreviewUrl);
+
+            var streamRes = await transfersSvc.OpenTopUpReceiptAsync(validTopUp.TopupRequestId);
+            Assert.True(streamRes.IsSuccess);
+            Assert.Equal("image/png", streamRes.Value.ContentType);
+            await streamRes.Value.Stream.DisposeAsync();
+
+            // 3. FinanceAdmin cannot approve top-up without completing all 3 checklist items
+            actor.ActorUserId = financeAdminId;
+            actor.AccountId = financeAdminId;
+            actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
+
+            var incompleteApprove = await transfersSvc.ApproveTopUpAsync(
+                validTopUp.TopupRequestId,
+                new ApproveTopUpRequest(validTopUp.RequestVersion, "Missing ref check", true, true, false));
+            Assert.False(incompleteApprove.IsSuccess);
+            Assert.Equal("Finance.TopUps.ChecklistIncomplete", incompleteApprove.Error!.Code);
+
+            var fullApprove = await transfersSvc.ApproveTopUpAsync(
+                validTopUp.TopupRequestId,
+                new ApproveTopUpRequest(validTopUp.RequestVersion, "Statement verified", true, true, true));
+            Assert.True(fullApprove.IsSuccess);
+
+            // 4. Verified payout account + duplicate outbound payout reference protection + FailPayout balance release
+            actor.ActorUserId = customerAccountId;
+            actor.AccountId = customerAccountId;
+            actor.ActorRole = HamoolaActorRoles.PartnerDispatcher;
+
+            var proof = (await proofStorage.SaveProofAsync(new MemoryStream(MinimalPngBytes), "p.png", MinimalPngBytes.Length)).Value!;
+            var userAcc = (await transfersSvc.CreateMyFinancialAccountAsync(new CreateUserFinancialAccountRequest(
+                kuraimi.ProviderId, "YER", "BankAccountNumber", null,
+                "سالم عبدالله حسين اليافعي", $"388{Random.Shared.Next(100000, 999999)}",
+                true, true, true, "RegisteredOwner", proof.ProofAttachmentKey, "BankAppScreenshot"))).Value!;
+            (await db.UserFinancialAccounts.SingleAsync(u => u.UserFinancialAccountId == userAcc.UserFinancialAccountId))
+                .Verify(financeAdminId, FixedNowUtc);
+            await db.SaveChangesAsync();
+
+            var payA = (await transfersSvc.SubmitMyPayoutAsync(new SubmitPayoutRequest(
+                userAcc.UserFinancialAccountId, "BankTransfer", 10000m, $"idem-pa-{Guid.CreateVersion7():N}"))).Value!;
+            var payB = (await transfersSvc.SubmitMyPayoutAsync(new SubmitPayoutRequest(
+                userAcc.UserFinancialAccountId, "BankTransfer", 10000m, $"idem-pb-{Guid.CreateVersion7():N}"))).Value!;
+
+            actor.ActorUserId = financeAdminId;
+            actor.AccountId = financeAdminId;
+            actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
+
+            var voucher = (await transfersSvc.UploadPayoutVoucherForAdminAsync(
+                new MemoryStream(MinimalPngBytes), "bank-out.png", MinimalPngBytes.Length)).Value!;
+
+            var sharedOutRef = $"OUT-BANK-{Guid.CreateVersion7():N}"[..18];
+            var disbA = await transfersSvc.DisbursePayoutAsync(
+                payA.PayoutRequestId,
+                new DisbursePayoutRequest(payA.RequestVersion, platAcc.PlatformAccountId, sharedOutRef, voucher.ReceiptAttachmentKey, "Disbursed A"));
+            Assert.True(disbA.IsSuccess);
+            Assert.Equal($"/api/v1/finance/payouts/{payA.PayoutRequestId}/receipt", disbA.Value!.PayoutReceiptPreviewUrl);
+
+            // Second payout reusing exact same outbound bank ref on same treasury account -> 409 DuplicateExternalReference
+            var dupDisb = await transfersSvc.DisbursePayoutAsync(
+                payB.PayoutRequestId,
+                new DisbursePayoutRequest(payB.RequestVersion, platAcc.PlatformAccountId, sharedOutRef, null, "Accidental duplicate paste"));
+            Assert.False(dupDisb.IsSuccess);
+            Assert.Equal("Finance.Payouts.DuplicateExternalReference", dupDisb.Error!.Code);
+
+            // FailPayout releases held 10,000 YER back to Available (30,000 YER Available, 0 Held)
+            var failedB = await transfersSvc.FailPayoutAsync(
+                payB.PayoutRequestId,
+                new FailOrRejectPayoutRequest(payB.RequestVersion, "تعذر التحويل لتجاوز سقف المحفظة لدى البنك"));
+            Assert.True(failedB.IsSuccess);
+            Assert.Equal("Failed", failedB.Value!.PayoutStatus);
+
+            var rec = (await walletsSvc.ReconcileWalletAsync(payA.WalletId)).Value!;
+            Assert.True(rec.IsBalanced);
+            Assert.Equal(30000m, rec.LedgerAvailable);
+            Assert.Equal(0m, rec.LedgerHeld);
+
+            // 5. SuperAdmin-only guards on PostWalletAdjustmentAsync & CloseWalletAsync
+            var walletRow = await db.Wallets.AsNoTracking().SingleAsync(w => w.WalletId == payA.WalletId);
+            var finAdminAdj = await walletsSvc.PostWalletAdjustmentAsync(
+                walletRow.WalletId,
+                new WalletAdjustmentRequest(walletRow.ConcurrencyVersion, "Credit", 1000m, "Unauthorized adjustment"));
+            Assert.False(finAdminAdj.IsSuccess);
+            Assert.Equal("Finance.Access.SuperAdminRequired", finAdminAdj.Error!.Code);
+
+            var finAdminClose = await walletsSvc.CloseWalletAsync(
+                walletRow.WalletId,
+                new WalletModerationRequest(walletRow.ConcurrencyVersion, "Unauthorized close"));
+            Assert.False(finAdminClose.IsSuccess);
+            Assert.Equal("Finance.Access.SuperAdminRequired", finAdminClose.Error!.Code);
+
+            actor.ActorUserId = superAdminId;
+            actor.AccountId = superAdminId;
+            actor.ActorRole = HamoolaActorRoles.SuperAdmin;
+
+            var superAdj = await walletsSvc.PostWalletAdjustmentAsync(
+                walletRow.WalletId,
+                new WalletAdjustmentRequest(walletRow.ConcurrencyVersion, "Credit", 1000m, "تسوية معتمدة من المشرف الأعلى"));
+            Assert.True(superAdj.IsSuccess);
+            Assert.Equal(31000m, superAdj.Value!.AvailableBalance);
         }
         finally
         {

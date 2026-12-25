@@ -140,7 +140,7 @@ internal sealed class WalletsAndLedgerService(
         WalletModerationRequest request,
         CancellationToken ct = default)
     {
-        var guard = EnsureFinanceAdmin();
+        var guard = EnsureSuperAdmin();
         if (!guard.IsSuccess) return Result<WalletRecordDto>.Failure(guard.Error!);
 
         var wallet = await db.Wallets.FirstOrDefaultAsync(w => w.WalletId == walletId, ct);
@@ -168,7 +168,7 @@ internal sealed class WalletsAndLedgerService(
         WalletAdjustmentRequest request,
         CancellationToken ct = default)
     {
-        var guard = EnsureFinanceAdmin();
+        var guard = EnsureSuperAdmin();
         if (!guard.IsSuccess) return Result<WalletRecordDto>.Failure(guard.Error!);
 
         if (request.Amount <= 0m)
@@ -376,6 +376,21 @@ internal sealed class WalletsAndLedgerService(
         if (!actor.IsInAnyRole(HamoolaActorRoles.FinanceAdmin, HamoolaActorRoles.SuperAdmin))
         {
             return Result<Guid>.Failure(new DomainError("Finance.Access.FinanceAdminRequired", ErrorKind.Forbidden));
+        }
+
+        return Result<Guid>.Success(actor.ActorUserId.Value);
+    }
+
+    private Result<Guid> EnsureSuperAdmin()
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<Guid>.Failure(new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (!actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin))
+        {
+            return Result<Guid>.Failure(new DomainError("Finance.Access.SuperAdminRequired", ErrorKind.Forbidden));
         }
 
         return Result<Guid>.Success(actor.ActorUserId.Value);

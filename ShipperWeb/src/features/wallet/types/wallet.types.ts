@@ -143,6 +143,8 @@ export interface WalletTopUpRequestDto {
   currencyCode: string;
   amount: number;
   externalReferenceNumber?: string | null;
+  receiptAttachmentKey?: string | null;
+  receiptPreviewUrl?: string | null;
   senderReferenceHint?: string | null;
   userNotes?: string | null;
   topupStatus: string;
@@ -172,6 +174,8 @@ export interface PayoutRequestDto {
   netDisbursementAmount: number;
   payoutStatus: string;
   externalPayoutReference?: string | null;
+  payoutReceiptAttachmentKey?: string | null;
+  payoutReceiptPreviewUrl?: string | null;
   reviewNotes?: string | null;
   createdAtUtc: string;
   updatedAtUtc: string;
@@ -226,4 +230,10 @@ export interface UpdateUserFinancialAccountRequest {
 export interface SetDefaultUserFinancialAccountRequest {
   isDefaultForTopup?: boolean | null;
   isDefaultForPayout?: boolean | null;
+}
+
+export interface UploadTransferReceiptResultDto {
+  receiptAttachmentKey: string;
+  contentType: string;
+  sizeBytes: number;
 }
