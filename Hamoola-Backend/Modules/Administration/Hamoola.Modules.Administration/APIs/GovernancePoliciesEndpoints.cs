@@ -149,6 +149,19 @@ internal static class GovernancePoliciesEndpoints
             .WithSummary("Lists audit trail entries for Hamoola marketplace commission rate changes.")
             .Produces<ApiResponse<IReadOnlyList<PolicyAuditLogDto>>>(StatusCodes.Status200OK);
 
+        financeCommissions.MapPut("/{roleCode}", async (
+            string roleCode,
+            UpdateActorFinanceSettingsRequest request,
+            GovernancePoliciesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateActorFinanceAsync(roleCode, request, ct), http, loc, shared))
+            .WithName("AdminFinanceUpdateCommission")
+            .WithSummary("Updates commission rates and wallet top-up/payout permissions for an actor role (SuperAdmin Only).")
+            .Produces<ApiResponse<ActorOperationPolicyDto>>(StatusCodes.Status200OK);
+
         return adminGroup;
     }
 }

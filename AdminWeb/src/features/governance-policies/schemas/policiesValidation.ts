@@ -97,32 +97,6 @@ export function validateActorPolicyForm(
     return { field: 'nameEn', messageKey: 'validation.nameEnRequired' };
   }
 
-  const ownerPct = Number(draft.ownerCommissionPercent);
-  if (
-    !draft.ownerCommissionPercent.trim() ||
-    !Number.isFinite(ownerPct) ||
-    ownerPct < 0 ||
-    ownerPct > 100
-  ) {
-    return {
-      field: 'ownerCommissionPercent',
-      messageKey: 'validation.commissionRange',
-    };
-  }
-
-  const provPct = Number(draft.providerCommissionPercent);
-  if (
-    !draft.providerCommissionPercent.trim() ||
-    !Number.isFinite(provPct) ||
-    provPct < 0 ||
-    provPct > 100
-  ) {
-    return {
-      field: 'providerCommissionPercent',
-      messageKey: 'validation.commissionRange',
-    };
-  }
-
   if (draft.maxPublishedLoadsOverride.trim() !== '') {
     const loadsCap = Number(draft.maxPublishedLoadsOverride);
     if (!Number.isInteger(loadsCap) || loadsCap < 1) {

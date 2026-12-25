@@ -13,9 +13,7 @@ export type ActorCapabilityKey =
   | 'canUsePrivateNetwork'
   | 'canPlaceBids'
   | 'canInstantBook'
-  | 'canRequestReversal'
-  | 'canTopupWallet'
-  | 'canWithdrawPayout';
+  | 'canRequestReversal';
 
 export interface PublishingPolicyMatrixDto {
   code: string;
@@ -79,15 +77,11 @@ export interface MatrixPolicyFormInput {
 export interface ActorPolicyFormInput {
   nameAr: string;
   nameEn: string;
-  ownerCommissionPercent: string;
-  providerCommissionPercent: string;
   canCreateAndPublishLoads: boolean;
   canUsePrivateNetwork: boolean;
   canPlaceBids: boolean;
   canInstantBook: boolean;
   canRequestReversal: boolean;
-  canTopupWallet: boolean;
-  canWithdrawPayout: boolean;
   maxPublishedLoadsOverride: string;
   maxPendingBidsOverride: string;
   isActive: boolean;
@@ -113,8 +107,6 @@ export const ACTOR_CAPABILITY_KEYS: readonly ActorCapabilityKey[] = [
   'canPlaceBids',
   'canInstantBook',
   'canRequestReversal',
-  'canTopupWallet',
-  'canWithdrawPayout',
 ] as const;
 
 export function isActorColumnSystemLocked(
@@ -144,8 +136,6 @@ export function getActorCapabilityLocks(
       canPlaceBids: true,
       canInstantBook: true,
       canRequestReversal: false,
-      canTopupWallet: false,
-      canWithdrawPayout: false,
     };
   }
   if (roleCode === 'IndependentDriver') {
@@ -155,8 +145,6 @@ export function getActorCapabilityLocks(
       canPlaceBids: false,
       canInstantBook: false,
       canRequestReversal: false,
-      canTopupWallet: false,
-      canWithdrawPayout: false,
     };
   }
   return {
@@ -165,8 +153,6 @@ export function getActorCapabilityLocks(
     canPlaceBids: false,
     canInstantBook: false,
     canRequestReversal: false,
-    canTopupWallet: false,
-    canWithdrawPayout: false,
   };
 }
 
@@ -216,19 +202,6 @@ export function isSensitiveActorEdit(
   original: ActorOperationPolicyDto,
   draft: ActorPolicyFormInput,
 ): boolean {
-  const ownerPct = Number(draft.ownerCommissionPercent);
-  const provPct = Number(draft.providerCommissionPercent);
-  const origOwnerPct = Number((original.ownerCommissionRate * 100).toFixed(2));
-  const origProvPct = Number(
-    (original.providerCommissionRate * 100).toFixed(2),
-  );
-
-  if (
-    (Number.isFinite(ownerPct) && ownerPct !== origOwnerPct) ||
-    (Number.isFinite(provPct) && provPct !== origProvPct)
-  ) {
-    return true;
-  }
   if (original.isActive && !draft.isActive) {
     return true;
   }

@@ -31,12 +31,7 @@ export interface PoliciesTableProps {
   onRetry: () => void;
 }
 
-function formatCommissionPercent(rate: number): string {
-  const pct = Number((rate * 100).toFixed(2));
-  return `${pct}%`;
-}
-
-/** Full-width 100% Governance Policy Matrix & Actor Operations table (fixed system rows, no add/delete). */
+/** Full-width 100% Governance Policy Matrix & Actor Permissions table (fixed system rows, no add/delete). */
 export function PoliciesTable({
   tab,
   matrixRows,
@@ -143,12 +138,6 @@ export function PoliciesTable({
                   {t('policies:columns.actorRole')}
                 </th>
                 <th scope="col">
-                  {t('policies:columns.ownerCommission')}
-                </th>
-                <th scope="col">
-                  {t('policies:columns.providerCommission')}
-                </th>
-                <th scope="col">
                   {t('policies:columns.capabilities')}
                 </th>
                 <th scope="col">
@@ -187,24 +176,6 @@ export function PoliciesTable({
                           {row.actorRoleCode}
                         </span>
                       )}
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <span
-                        dir="ltr"
-                        className="inline-flex rounded-md bg-primary-soft px-2.5 py-1 font-mono text-[13px] font-bold text-primary-text tabular-nums"
-                      >
-                        {formatCommissionPercent(row.ownerCommissionRate)}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <span
-                        dir="ltr"
-                        className="inline-flex rounded-md bg-canvas px-2.5 py-1 font-mono text-[13px] font-bold text-ink tabular-nums"
-                      >
-                        {formatCommissionPercent(row.providerCommissionRate)}
-                      </span>
                     </td>
 
                     <td className="px-4 py-3.5">

@@ -83,19 +83,11 @@ export const policiesApi = {
         body: JSON.stringify({
           nameAr: input.nameAr.trim(),
           nameEn: input.nameEn.trim(),
-          ownerCommissionRate: Number(
-            (Number(input.ownerCommissionPercent) / 100).toFixed(4),
-          ),
-          providerCommissionRate: Number(
-            (Number(input.providerCommissionPercent) / 100).toFixed(4),
-          ),
           canCreateAndPublishLoads: input.canCreateAndPublishLoads,
           canUsePrivateNetwork: input.canUsePrivateNetwork,
           canPlaceBids: input.canPlaceBids,
           canInstantBook: input.canInstantBook,
           canRequestReversal: input.canRequestReversal,
-          canTopupWallet: input.canTopupWallet,
-          canWithdrawPayout: input.canWithdrawPayout,
           maxPublishedLoadsOverride:
             input.maxPublishedLoadsOverride.trim() === ''
               ? null

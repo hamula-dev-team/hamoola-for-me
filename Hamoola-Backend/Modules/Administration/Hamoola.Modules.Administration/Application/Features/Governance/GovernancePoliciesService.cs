@@ -288,7 +288,8 @@ internal sealed class GovernancePoliciesService(
                 new DomainError("Administration.Governance.NamesRequired", ErrorKind.Validation));
         }
 
-        if (req.OwnerCommissionRate is < 0m or > 1m || req.ProviderCommissionRate is < 0m or > 1m)
+        if ((req.OwnerCommissionRate.HasValue && req.OwnerCommissionRate.Value is < 0m or > 1m)
+            || (req.ProviderCommissionRate.HasValue && req.ProviderCommissionRate.Value is < 0m or > 1m))
         {
             return Result<ActorOperationPolicyDto>.Failure(
                 new DomainError("Administration.Governance.InvalidCommissionRate", ErrorKind.Validation));
@@ -320,16 +321,21 @@ internal sealed class GovernancePoliciesService(
             return Result<ActorOperationPolicyDto>.Failure(rvErr);
         }
 
-        var isSensitive = entity.OwnerCommissionRate != decimal.Round(req.OwnerCommissionRate, 4, MidpointRounding.AwayFromZero)
-            || entity.ProviderCommissionRate != decimal.Round(req.ProviderCommissionRate, 4, MidpointRounding.AwayFromZero)
+        var effectiveOwnerRate = req.OwnerCommissionRate ?? entity.OwnerCommissionRate;
+        var effectiveProviderRate = req.ProviderCommissionRate ?? entity.ProviderCommissionRate;
+        var effectiveCanTopup = req.CanTopupWallet ?? entity.CanTopupWallet;
+        var effectiveCanWithdraw = req.CanWithdrawPayout ?? entity.CanWithdrawPayout;
+
+        var isSensitive = entity.OwnerCommissionRate != decimal.Round(effectiveOwnerRate, 4, MidpointRounding.AwayFromZero)
+            || entity.ProviderCommissionRate != decimal.Round(effectiveProviderRate, 4, MidpointRounding.AwayFromZero)
             || (entity.IsActive && !req.IsActive)
             || (entity.CanCreateAndPublishLoads && !req.CanCreateAndPublishLoads)
             || (entity.CanUsePrivateNetwork && !req.CanUsePrivateNetwork)
             || (entity.CanPlaceBids && !req.CanPlaceBids)
             || (entity.CanInstantBook && !req.CanInstantBook)
             || (entity.CanRequestReversal && !req.CanRequestReversal)
-            || (entity.CanTopupWallet && !req.CanTopupWallet)
-            || (entity.CanWithdrawPayout && !req.CanWithdrawPayout);
+            || (entity.CanTopupWallet && !effectiveCanTopup)
+            || (entity.CanWithdrawPayout && !effectiveCanWithdraw);
 
         if (isSensitive && (string.IsNullOrWhiteSpace(req.AuditReason) || req.AuditReason.Trim().Length < 5))
         {
@@ -343,15 +349,15 @@ internal sealed class GovernancePoliciesService(
         entity.Update(
             req.NameAr,
             req.NameEn,
-            req.OwnerCommissionRate,
-            req.ProviderCommissionRate,
+            effectiveOwnerRate,
+            effectiveProviderRate,
             req.CanCreateAndPublishLoads,
             req.CanUsePrivateNetwork,
             req.CanPlaceBids,
             req.CanInstantBook,
             req.CanRequestReversal,
-            req.CanTopupWallet,
-            req.CanWithdrawPayout,
+            effectiveCanTopup,
+            effectiveCanWithdraw,
             req.MaxPublishedLoadsOverride,
             req.MaxPendingBidsOverride,
             req.IsActive,
@@ -364,6 +370,95 @@ internal sealed class GovernancePoliciesService(
             entityId: entity.ToAuditTargetGuid(),
             actionCode: "ACTOR_POLICY_UPDATED",
             summary: $"Updated actor policy '{entity.ActorRoleCode}'",
+            previousState: prev,
+            newState: MapActor(entity),
+            nowUtc: nowUtc,
+            ct: ct,
+            reason: req.AuditReason);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<ActorOperationPolicyDto>.Failure(CatalogMutationSupport.ConcurrencyConflict());
+        }
+
+        return Result<ActorOperationPolicyDto>.Success(MapActor(entity));
+    }
+
+    /// <summary>Updates financial commission rates and wallet permissions only (SuperAdmin Only).</summary>
+    public async Task<Result<ActorOperationPolicyDto>> UpdateActorFinanceAsync(
+        string roleCode,
+        UpdateActorFinanceSettingsRequest req,
+        CancellationToken ct = default)
+    {
+        if (guard.EnsureSuperAdmin() is { } err) return Result<ActorOperationPolicyDto>.Failure(err);
+
+        var trimmedRole = roleCode.Trim();
+        var ownerRate = trimmedRole == "IndependentDriver" ? 0m : req.OwnerCommissionRate;
+        var providerRate = trimmedRole is "IndividualShipper" or "CommercialShipper" ? 0m : req.ProviderCommissionRate;
+
+        if (ownerRate is < 0m or > 1m || providerRate is < 0m or > 1m)
+        {
+            return Result<ActorOperationPolicyDto>.Failure(
+                new DomainError("Administration.Governance.InvalidCommissionRate", ErrorKind.Validation));
+        }
+
+        var entity = await db.ActorOperationPolicies
+            .FirstOrDefaultAsync(x => x.ActorRoleCode == trimmedRole, ct);
+        if (entity is null)
+        {
+            return Result<ActorOperationPolicyDto>.Failure(
+                new DomainError("Administration.Governance.PolicyNotFound", ErrorKind.NotFound));
+        }
+
+        if (mutationSupport.ApplyExpectedRowVersion(entity, req.RowVersion) is { } rvErr)
+        {
+            return Result<ActorOperationPolicyDto>.Failure(rvErr);
+        }
+
+        var roundedOwner = decimal.Round(ownerRate, 4, MidpointRounding.AwayFromZero);
+        var roundedProv = decimal.Round(providerRate, 4, MidpointRounding.AwayFromZero);
+        var changed = entity.OwnerCommissionRate != roundedOwner
+            || entity.ProviderCommissionRate != roundedProv
+            || entity.CanTopupWallet != req.CanTopupWallet
+            || entity.CanWithdrawPayout != req.CanWithdrawPayout;
+
+        if (changed && (string.IsNullOrWhiteSpace(req.AuditReason) || req.AuditReason.Trim().Length < 5))
+        {
+            return Result<ActorOperationPolicyDto>.Failure(
+                new DomainError("Administration.Governance.AuditReasonRequired", ErrorKind.Validation));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var prev = MapActor(entity);
+
+        entity.Update(
+            entity.NameAr,
+            entity.NameEn,
+            roundedOwner,
+            roundedProv,
+            entity.CanCreateAndPublishLoads,
+            entity.CanUsePrivateNetwork,
+            entity.CanPlaceBids,
+            entity.CanInstantBook,
+            entity.CanRequestReversal,
+            req.CanTopupWallet,
+            req.CanWithdrawPayout,
+            entity.MaxPublishedLoadsOverride,
+            entity.MaxPendingBidsOverride,
+            entity.IsActive,
+            actor.ActorUserId ?? Guid.Empty,
+            nowUtc);
+
+        await mutationSupport.BumpVersionAndAuditAsync(
+            ActorsCatalogKey,
+            entityType: "ActorOperationPolicy",
+            entityId: entity.ToAuditTargetGuid(),
+            actionCode: "ACTOR_COMMISSION_UPDATED",
+            summary: $"Updated finance commissions/wallet settings for '{entity.ActorRoleCode}'",
             previousState: prev,
             newState: MapActor(entity),
             nowUtc: nowUtc,

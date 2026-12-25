@@ -138,11 +138,6 @@ export function GovernancePoliciesPage() {
   const activeDistribution = distributionRows.filter((r) => r.isActive);
   const activePricing = pricingRows.filter((r) => r.isActive);
   const activeActors = actorRows.filter((r) => r.isActive);
-  const maxCommissionPercent = actorRows.reduce(
-    (max, a) =>
-      Math.max(max, a.ownerCommissionRate * 100, a.providerCommissionRate * 100),
-    0,
-  );
 
   const currentMatrixRows =
     activeTab === 'audience'
@@ -429,9 +424,7 @@ export function GovernancePoliciesPage() {
           <KpiCard
             label={t('policies:kpi.actorsActive')}
             value={activeActors.length || 0}
-            subtitle={t('policies:kpi.actorsActiveSub', {
-              rate: Number(maxCommissionPercent.toFixed(2)),
-            })}
+            subtitle={t('policies:kpi.actorsActiveSub')}
             icon="shieldCheck"
             tone="copper"
             loading={loading}

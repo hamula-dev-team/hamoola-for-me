@@ -60,18 +60,26 @@ public sealed record UpdateMatrixPolicyRequest(
 public sealed record UpdateActorPolicyRequest(
     string NameAr,
     string NameEn,
-    decimal OwnerCommissionRate,
-    decimal ProviderCommissionRate,
+    decimal? OwnerCommissionRate,
+    decimal? ProviderCommissionRate,
     bool CanCreateAndPublishLoads,
     bool CanUsePrivateNetwork,
     bool CanPlaceBids,
     bool CanInstantBook,
     bool CanRequestReversal,
-    bool CanTopupWallet,
-    bool CanWithdrawPayout,
+    bool? CanTopupWallet,
+    bool? CanWithdrawPayout,
     int? MaxPublishedLoadsOverride,
     int? MaxPendingBidsOverride,
     bool IsActive,
+    string? AuditReason = null,
+    string? RowVersion = null);
+
+public sealed record UpdateActorFinanceSettingsRequest(
+    decimal OwnerCommissionRate,
+    decimal ProviderCommissionRate,
+    bool CanTopupWallet,
+    bool CanWithdrawPayout,
     string? AuditReason = null,
     string? RowVersion = null);
 

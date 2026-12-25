@@ -356,9 +356,9 @@ INSERT INTO administration.actor_operation_policies (
     can_instant_book, can_request_reversal, can_topup_wallet, can_withdraw_payout,
     max_published_loads_override, max_pending_bids_override
 ) VALUES
-    ('IndividualShipper', 'شاحن عادي (فرد)', 'Individual Shipper', 0.0000, 0.0000, true, false, false, false, true, true, true, NULL, NULL),
-    ('CommercialShipper', 'شاحن تجاري (شركة/تاجر)', 'Commercial Shipper', 0.0000, 0.0000, true, false, false, false, true, true, true, 50, NULL),
-    ('TransportPartner', 'شريك نقل (مكتب/أسطول)', 'Transport Partner', 0.0000, 0.0000, true, true, true, true, true, true, true, 100, NULL),
+    ('IndividualShipper', 'الشاحن العادي', 'Individual Shipper', 0.0000, 0.0000, true, false, false, false, true, true, true, NULL, NULL),
+    ('CommercialShipper', 'الشاحن التجاري', 'Commercial Shipper', 0.0000, 0.0000, true, false, false, false, true, true, true, 50, NULL),
+    ('TransportPartner', 'شريك النقل', 'Transport Partner', 0.0000, 0.0000, true, true, true, true, true, true, true, 100, NULL),
     ('IndependentDriver', 'سائق مستقل', 'Independent Driver', 0.0000, 0.0000, false, false, true, true, true, true, true, NULL, 5)
 ON CONFLICT (actor_role_code) DO NOTHING;
 
