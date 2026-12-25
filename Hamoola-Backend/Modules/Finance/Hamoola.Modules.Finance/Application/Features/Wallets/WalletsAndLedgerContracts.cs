@@ -62,7 +62,17 @@ public sealed record LedgerEntryDto(
     decimal Amount,
     string CurrencyCode,
     long LedgerSequence,
-    string? EntryMemo);
+    string? EntryMemo,
+    string? AccountDisplayKey = null,
+    string? OwnerDisplayName = null,
+    string? OwnerRoleLabel = null,
+    string? TreasuryAccountDisplayAr = null,
+    string? TreasuryAccountDisplayEn = null,
+    string? ProviderCode = null,
+    string? ProviderCategory = null,
+    string? ProviderNameAr = null,
+    string? ProviderNameEn = null,
+    string? ProviderLogoUrl = null);
 
 /// <summary>Immutable double-entry ledger commit DTO aligned with <c>AdminWeb/src/features/finance-ledger-sagas</c>.</summary>
 public sealed record LedgerCommitDto(
@@ -86,4 +96,14 @@ public sealed record LedgerCommitDto(
     string? CreatedByActorName,
     DateTimeOffset PostedAtUtc,
     string? Notes,
-    IReadOnlyList<LedgerEntryDto>? Entries);
+    IReadOnlyList<LedgerEntryDto>? Entries,
+    Guid? AffectedOwnerAccountId = null,
+    string? AffectedOwnerDisplayName = null,
+    string? AffectedOwnerRoleLabel = null,
+    string? ProviderCode = null,
+    string? ProviderCategory = null,
+    string? ProviderNameAr = null,
+    string? ProviderNameEn = null,
+    string? ProviderLogoUrl = null,
+    string? TreasuryAccountDisplayAr = null,
+    string? TreasuryAccountDisplayEn = null);

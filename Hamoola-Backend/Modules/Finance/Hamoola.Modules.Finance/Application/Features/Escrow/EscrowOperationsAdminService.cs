@@ -2,6 +2,7 @@ using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
+using Hamoola.Modules.Finance.Domain.Escrow;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Finance.Application.Features.Escrow;
@@ -10,7 +11,8 @@ namespace Hamoola.Modules.Finance.Application.Features.Escrow;
 internal sealed class EscrowOperationsAdminService(
     IFinanceDbContext db,
     ICurrentActorContext actor,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IAccountDisplayReader? accountDisplayReader = null)
 {
     public async Task<Result<(IReadOnlyList<EscrowOperationSummaryDto> Items, PaginationMeta Meta)>> ListEscrowsAsync(
         string? stage,
@@ -93,28 +95,41 @@ internal sealed class EscrowOperationsAdminService(
         }
 
         var total = await query.CountAsync(ct);
-        var items = await query
+        var sagas = await query
             .OrderByDescending(x => x.UpdatedAtUtc)
             .Skip((safePage - 1) * safeSize)
             .Take(safeSize)
-            .Select(x => new CompensationSagaSummaryDto(
-                x.CompensationSagaId,
-                x.SagaStatus,
-                x.AttemptCount,
-                x.MaxAttempts,
-                x.NextRetryAtUtc,
-                x.LastAttemptAtUtc,
-                x.CompletedAtUtc,
-                x.ManualReviewAtUtc,
-                x.EscalationReasonCode,
-                x.AdminResolutionCode,
-                x.AdminResolutionNotes,
-                x.CreatedAtUtc,
-                x.UpdatedAtUtc))
             .ToListAsync(ct);
+
+        var items = await MapSagasAsync(sagas, includeAttempts: false, ct);
 
         return Result<(IReadOnlyList<CompensationSagaSummaryDto>, PaginationMeta)>.Success(
             (items, new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
+    }
+
+    public async Task<Result<CompensationSagaSummaryDto>> GetSagaDetailsAsync(
+        Guid sagaId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsInAnyRole(HamoolaActorRoles.FinanceAdmin, HamoolaActorRoles.SuperAdmin))
+        {
+            return Result<CompensationSagaSummaryDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var saga = await db.CompensationSagas
+            .AsNoTracking()
+            .Include(x => x.Attempts)
+            .FirstOrDefaultAsync(x => x.CompensationSagaId == sagaId, ct);
+
+        if (saga is null)
+        {
+            return Result<CompensationSagaSummaryDto>.Failure(
+                new DomainError("Finance.Sagas.NotFound", ErrorKind.NotFound));
+        }
+
+        var mapped = await MapSagasAsync([saga], includeAttempts: true, ct);
+        return Result<CompensationSagaSummaryDto>.Success(mapped[0]);
     }
 
     public async Task<Result<CompensationSagaSummaryDto>> RetrySagaAsync(
@@ -128,34 +143,34 @@ internal sealed class EscrowOperationsAdminService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
-        var saga = await db.CompensationSagas.FirstOrDefaultAsync(x => x.CompensationSagaId == sagaId, ct);
+        var saga = await db.CompensationSagas
+            .Include(x => x.Attempts)
+            .FirstOrDefaultAsync(x => x.CompensationSagaId == sagaId, ct);
         if (saga is null)
         {
             return Result<CompensationSagaSummaryDto>.Failure(
                 new DomainError("Finance.Sagas.NotFound", ErrorKind.NotFound));
         }
 
-        var res = saga.ScheduleAdminRetry(actor.ActorUserId.Value, request.Notes, timeProvider.GetUtcNow());
+        if (request.ConcurrencyVersion.HasValue && saga.ConcurrencyVersion != request.ConcurrencyVersion.Value)
+        {
+            return Result<CompensationSagaSummaryDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var res = saga.ScheduleAdminRetry(
+            actor.ActorUserId.Value,
+            request.Notes,
+            timeProvider.GetUtcNow(),
+            request.AdditionalAttempts ?? 1);
         if (!res.IsSuccess)
         {
             return Result<CompensationSagaSummaryDto>.Failure(res.Error!);
         }
 
         await db.SaveChangesAsync(ct);
-        return Result<CompensationSagaSummaryDto>.Success(new CompensationSagaSummaryDto(
-            saga.CompensationSagaId,
-            saga.SagaStatus,
-            saga.AttemptCount,
-            saga.MaxAttempts,
-            saga.NextRetryAtUtc,
-            saga.LastAttemptAtUtc,
-            saga.CompletedAtUtc,
-            saga.ManualReviewAtUtc,
-            saga.EscalationReasonCode,
-            saga.AdminResolutionCode,
-            saga.AdminResolutionNotes,
-            saga.CreatedAtUtc,
-            saga.UpdatedAtUtc));
+        var mapped = await MapSagasAsync([saga], includeAttempts: true, ct);
+        return Result<CompensationSagaSummaryDto>.Success(mapped[0]);
     }
 
     public async Task<Result<(IReadOnlyList<FinanceOutboxSummaryDto> Items, PaginationMeta Meta)>> ListOutboxAsync(
@@ -181,25 +196,13 @@ internal sealed class EscrowOperationsAdminService(
         }
 
         var total = await query.CountAsync(ct);
-        var items = await query
+        var rows = await query
             .OrderByDescending(x => x.CreatedAtUtc)
             .Skip((safePage - 1) * safeSize)
             .Take(safeSize)
-            .Select(x => new FinanceOutboxSummaryDto(
-                x.OutboxMessageId,
-                x.MessageId,
-                x.EventType,
-                x.Destination,
-                x.SourceOperationType,
-                x.SourceOperationId,
-                x.MessageStatus,
-                x.AttemptCount,
-                x.MaxAttempts,
-                x.PublishedAtUtc,
-                x.DeadLetteredAtUtc,
-                x.LastErrorCode,
-                x.CreatedAtUtc))
             .ToListAsync(ct);
+
+        var items = rows.Select(MapOutboxDto).ToList();
 
         return Result<(IReadOnlyList<FinanceOutboxSummaryDto>, PaginationMeta)>.Success(
             (items, new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
@@ -207,6 +210,7 @@ internal sealed class EscrowOperationsAdminService(
 
     public async Task<Result<FinanceOutboxSummaryDto>> RequeueDeadLetterAsync(
         Guid outboxMessageId,
+        AdminRequeueOutboxRequest? request = null,
         CancellationToken ct = default)
     {
         if (!actor.IsInAnyRole(HamoolaActorRoles.FinanceAdmin, HamoolaActorRoles.SuperAdmin))
@@ -222,14 +226,116 @@ internal sealed class EscrowOperationsAdminService(
                 new DomainError("Finance.Outbox.NotFound", ErrorKind.NotFound));
         }
 
-        var res = msg.RequeueDeadLetter(timeProvider.GetUtcNow());
+        if (request?.ConcurrencyVersion.HasValue == true && msg.ConcurrencyVersion != request.ConcurrencyVersion.Value)
+        {
+            return Result<FinanceOutboxSummaryDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var res = msg.RequeueDeadLetter(timeProvider.GetUtcNow(), request?.AdditionalAttempts ?? 1);
         if (!res.IsSuccess)
         {
             return Result<FinanceOutboxSummaryDto>.Failure(res.Error!);
         }
 
         await db.SaveChangesAsync(ct);
-        return Result<FinanceOutboxSummaryDto>.Success(new FinanceOutboxSummaryDto(
+        return Result<FinanceOutboxSummaryDto>.Success(MapOutboxDto(msg));
+    }
+
+    private async Task<IReadOnlyList<CompensationSagaSummaryDto>> MapSagasAsync(
+        IReadOnlyList<CompensationSaga> sagas,
+        bool includeAttempts,
+        CancellationToken ct)
+    {
+        if (sagas.Count == 0) return [];
+
+        var sagaIds = sagas.Select(s => s.CompensationSagaId).ToList();
+        var linkedEscrows = await db.EscrowOperations
+            .AsNoTracking()
+            .Where(e => e.CompensationSagaId.HasValue && sagaIds.Contains(e.CompensationSagaId.Value))
+            .Select(e => new
+            {
+                SagaId = e.CompensationSagaId!.Value,
+                e.EscrowOperationId,
+                e.LoadId,
+                e.OwnerAccountId,
+                e.CurrencyCode,
+                e.TotalHoldAmount,
+            })
+            .ToListAsync(ct);
+
+        var escrowBySagaId = linkedEscrows
+            .GroupBy(e => e.SagaId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var ownerIds = linkedEscrows.Select(e => e.OwnerAccountId).Distinct().ToList();
+        var ownerSummaries = (accountDisplayReader is not null && ownerIds.Count > 0)
+            ? await accountDisplayReader.GetAccountSummariesAsync(ownerIds, ct)
+            : new Dictionary<Guid, AccountDisplaySummary>();
+
+        return sagas.Select(s =>
+        {
+            escrowBySagaId.TryGetValue(s.CompensationSagaId, out var esc);
+            AccountDisplaySummary? owner = null;
+            if (esc is not null)
+            {
+                ownerSummaries.TryGetValue(esc.OwnerAccountId, out owner);
+            }
+
+            var attemptDtos = includeAttempts
+                ? s.Attempts
+                    .OrderByDescending(a => a.AttemptNumber)
+                    .Select(a => new SagaExecutionAttemptSummaryDto(
+                        a.AttemptId,
+                        a.AttemptNumber,
+                        a.AttemptTrigger,
+                        a.WorkerId,
+                        a.AttemptOutcome,
+                        a.IsTransientFailure,
+                        a.FailureCode,
+                        a.FailureMessage,
+                        a.StartedAtUtc,
+                        a.FinishedAtUtc))
+                    .ToList()
+                : null;
+
+            return new CompensationSagaSummaryDto(
+                s.CompensationSagaId,
+                s.SagaStatus,
+                s.AttemptCount,
+                s.MaxAttempts,
+                s.NextRetryAtUtc,
+                s.LastAttemptAtUtc,
+                s.CompletedAtUtc,
+                s.ManualReviewAtUtc,
+                s.EscalationReasonCode,
+                s.AdminResolutionCode,
+                s.AdminResolutionNotes,
+                s.CreatedAtUtc,
+                s.UpdatedAtUtc,
+                s.ConcurrencyVersion,
+                esc?.EscrowOperationId,
+                esc is not null ? $"LD-{esc.LoadId.ToString("N")[..6].ToUpperInvariant()}" : null,
+                esc?.CurrencyCode,
+                esc?.TotalHoldAmount,
+                owner?.DisplayName,
+                attemptDtos);
+        }).ToList();
+    }
+
+    private static FinanceOutboxSummaryDto MapOutboxDto(FinanceOutboxMessage msg)
+    {
+        var shortHex = msg.SourceOperationId.ToString("N")[..6].ToUpperInvariant();
+        var opCode = msg.SourceOperationType switch
+        {
+            "WalletTopUpRequest" or "WalletTopUp" => $"TOP-{shortHex}",
+            "PayoutRequest" => $"PAY-{shortHex}",
+            "EscrowOperation" => $"ESC-{shortHex}",
+            "CompensationSaga" => $"SAGA-{shortHex}",
+            _ => $"OP-{shortHex}",
+        };
+
+        return new FinanceOutboxSummaryDto(
             msg.OutboxMessageId,
             msg.MessageId,
             msg.EventType,
@@ -242,6 +348,11 @@ internal sealed class EscrowOperationsAdminService(
             msg.PublishedAtUtc,
             msg.DeadLetteredAtUtc,
             msg.LastErrorCode,
-            msg.CreatedAtUtc));
+            msg.CreatedAtUtc,
+            opCode,
+            msg.LastErrorMessage,
+            msg.ConcurrencyVersion,
+            msg.NextRetryAtUtc,
+            msg.LastAttemptAtUtc);
     }
 }

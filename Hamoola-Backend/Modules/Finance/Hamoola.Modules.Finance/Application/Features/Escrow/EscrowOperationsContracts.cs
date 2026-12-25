@@ -20,6 +20,18 @@ public sealed record EscrowOperationSummaryDto(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc);
 
+public sealed record SagaExecutionAttemptSummaryDto(
+    Guid AttemptId,
+    int AttemptNumber,
+    string AttemptTrigger,
+    string WorkerId,
+    string AttemptOutcome,
+    bool IsTransientFailure,
+    string? FailureCode,
+    string? FailureMessage,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset FinishedAtUtc);
+
 public sealed record CompensationSagaSummaryDto(
     Guid CompensationSagaId,
     string SagaStatus,
@@ -33,7 +45,14 @@ public sealed record CompensationSagaSummaryDto(
     string? AdminResolutionCode,
     string? AdminResolutionNotes,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    int ConcurrencyVersion = 1,
+    Guid? EscrowOperationId = null,
+    string? LoadCode = null,
+    string? CurrencyCode = null,
+    decimal? EscrowAmount = null,
+    string? BeneficiaryName = null,
+    IReadOnlyList<SagaExecutionAttemptSummaryDto>? Attempts = null);
 
 public sealed record FinanceOutboxSummaryDto(
     Guid OutboxMessageId,
@@ -48,6 +67,19 @@ public sealed record FinanceOutboxSummaryDto(
     DateTimeOffset? PublishedAtUtc,
     DateTimeOffset? DeadLetteredAtUtc,
     string? LastErrorCode,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string? SourceOperationCode = null,
+    string? LastErrorMessage = null,
+    int ConcurrencyVersion = 1,
+    DateTimeOffset? NextRetryAtUtc = null,
+    DateTimeOffset? LastAttemptAtUtc = null);
 
-public sealed record AdminRetrySagaRequest(string? Notes);
+public sealed record AdminRetrySagaRequest(
+    string? Notes,
+    int? AdditionalAttempts = null,
+    int? ConcurrencyVersion = null);
+
+public sealed record AdminRequeueOutboxRequest(
+    int? AdditionalAttempts = null,
+    string? Reason = null,
+    int? ConcurrencyVersion = null);

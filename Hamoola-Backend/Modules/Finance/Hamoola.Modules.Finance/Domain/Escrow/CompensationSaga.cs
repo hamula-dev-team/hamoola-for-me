@@ -150,7 +150,7 @@ public sealed class CompensationSaga
         return attempt;
     }
 
-    public Result ScheduleAdminRetry(Guid adminUserId, string? notes, DateTimeOffset nowUtc)
+    public Result ScheduleAdminRetry(Guid adminUserId, string? notes, DateTimeOffset nowUtc, int additionalAttempts = 1)
     {
         if (SagaStatus != "ManualReview")
         {
@@ -158,7 +158,8 @@ public sealed class CompensationSaga
                 new DomainError("Finance.Sagas.NotInManualReview", ErrorKind.Conflict));
         }
 
-        MaxAttempts = Math.Max(MaxAttempts, AttemptCount + 1);
+        var clampedAdd = Math.Clamp(additionalAttempts, 1, 10);
+        MaxAttempts = Math.Max(MaxAttempts, AttemptCount + clampedAdd);
         SagaStatus = "RetryScheduled";
         NextRetryAtUtc = nowUtc;
         ReviewedAtUtc = nowUtc;

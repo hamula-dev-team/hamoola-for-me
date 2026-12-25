@@ -6,7 +6,19 @@ import {
   type StatusBadgeTone,
 } from '../../../shared/components/ui/StatusBadge.tsx';
 import {
+  ProviderBrandBadge,
+  type ProviderCategory,
+} from '../../finance-providers/index.ts';
+import { formatOwnerRoleLabel } from '../../finance-user-accounts/utils/formatOwnerRole.ts';
+import {
+  formatCommitMovementLabel,
+  formatEscalationReasonLabel,
+  formatFriendlyOperationCode,
   formatMoney,
+  formatOutboxDestinationLabel,
+  formatOutboxEventLabel,
+  formatSourceOperationLabel,
+  resolveCommitTone,
   type CompensationSagaDto,
   type LedgerCommitDto,
   type LedgerSagasTabKey,
@@ -74,7 +86,7 @@ function resolveWalletTone(status: WalletStatus): StatusBadgeTone {
   }
 }
 
-/** Full-width 100% operational table across Ledger Commits, Compensation Sagas, Outbox Messages & Wallets. */
+/** Full-width 100% operational table across Ledger Commits, Wallets, Escrow Recoveries & Notifications. */
 export function LedgerSagasTable({
   tab,
   commits,
@@ -92,7 +104,12 @@ export function LedgerSagasTable({
   onClearFilters,
   onRetry,
 }: LedgerSagasTableProps) {
-  const { t } = useTranslation(['ledgerSagas', 'common']);
+  const { t, i18n } = useTranslation([
+    'ledgerSagas',
+    'userAccounts',
+    'common',
+  ]);
+  const isArabic = i18n.language === 'ar';
 
   if (loading) {
     return (
@@ -152,7 +169,11 @@ export function LedgerSagasTable({
 
     const emptyMap: Record<
       LedgerSagasTabKey,
-      { icon: 'fileText' | 'shieldCheck' | 'mail' | 'wallet'; title: string; desc: string }
+      {
+        icon: 'fileText' | 'shieldCheck' | 'mail' | 'wallet';
+        title: string;
+        desc: string;
+      }
     > = {
       ledger: {
         icon: 'fileText',
@@ -178,11 +199,7 @@ export function LedgerSagasTable({
 
     const meta = emptyMap[tab];
     return (
-      <EmptyState
-        icon={meta.icon}
-        title={meta.title}
-        description={meta.desc}
-      />
+      <EmptyState icon={meta.icon} title={meta.title} description={meta.desc} />
     );
   }
 
@@ -190,7 +207,7 @@ export function LedgerSagasTable({
     return (
       <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-start">
+          <table className="w-full min-w-[960px] border-collapse text-start">
             <thead>
               <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-secondary">
                 <th className="px-4 py-3 text-start">
@@ -198,6 +215,9 @@ export function LedgerSagasTable({
                 </th>
                 <th className="px-4 py-3 text-start">
                   {t('ledgerSagas:columns.commitType')}
+                </th>
+                <th className="px-4 py-3 text-start">
+                  {t('ledgerSagas:columns.affectedOwner')}
                 </th>
                 <th className="px-4 py-3 text-start">
                   {t('ledgerSagas:columns.sourceOp')}
@@ -208,90 +228,143 @@ export function LedgerSagasTable({
                 <th className="px-4 py-3 text-start">
                   {t('ledgerSagas:columns.postedAt')}
                 </th>
-                <th className="w-32 px-4 py-3 text-end">
+                <th className="w-36 px-4 py-3 text-end">
                   {t('ledgerSagas:columns.actions')}
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-subtle">
-              {commits.map((c) => (
-                <tr
-                  key={c.ledgerCommitId}
-                  className="transition-colors hover:bg-surface-subtle"
-                >
-                  <td className="px-4 py-3.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
+              {commits.map((c) => {
+                const providerTitle = isArabic
+                  ? c.providerNameAr
+                  : c.providerNameEn;
+                return (
+                  <tr
+                    key={c.ledgerCommitId}
+                    className="transition-colors hover:bg-surface-subtle"
+                  >
+                    <td className="px-4 py-3.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          dir="ltr"
+                          className="font-mono text-[13px] font-bold text-ink tabular-nums"
+                        >
+                          {c.commitReference}
+                        </span>
+                        {c.reversedByLedgerCommitId && (
+                          <StatusBadge
+                            label={t('ledgerSagas:badges.reversedCommit')}
+                            tone="warning"
+                          />
+                        )}
+                        {c.reversesLedgerCommitId && (
+                          <StatusBadge
+                            label={t('ledgerSagas:badges.isReversalEntry')}
+                            tone="info"
+                          />
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      <StatusBadge
+                        label={formatCommitMovementLabel(c, t)}
+                        tone={resolveCommitTone(
+                          c.commitType,
+                          c.sourceOperationType,
+                        )}
+                      />
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      {c.affectedOwnerDisplayName ? (
+                        <div>
+                          <p className="text-[13px] font-bold text-ink">
+                            {c.affectedOwnerDisplayName}
+                          </p>
+                          {c.affectedOwnerRoleLabel && (
+                            <p className="text-[11.5px] text-ink-muted">
+                              {formatOwnerRoleLabel(
+                                c.affectedOwnerRoleLabel,
+                                t,
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[12.5px] text-ink-muted">
+                          {t('ledgerSagas:badges.platformLedger')}
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-2">
+                        {c.providerCode && (
+                          <ProviderBrandBadge
+                            providerCode={c.providerCode}
+                            category={
+                              (c.providerCategory as ProviderCategory) ?? 'Bank'
+                            }
+                            logoUrl={c.providerLogoUrl}
+                            alt={providerTitle || c.providerCode}
+                            size="md"
+                          />
+                        )}
+                        <div>
+                          <p className="text-[13px] font-semibold text-ink-body">
+                            {formatSourceOperationLabel(
+                              c.sourceOperationType,
+                              t,
+                            )}
+                          </p>
+                          <p
+                            dir="ltr"
+                            className="font-mono text-[11.5px] font-bold text-ink-muted tabular-nums"
+                          >
+                            {formatFriendlyOperationCode(
+                              c.sourceOperationCode,
+                              c.sourceOperationType,
+                              c.sourceOperationId,
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5">
                       <span
                         dir="ltr"
-                        className="font-mono text-[13px] font-bold text-ink tabular-nums"
+                        className="font-mono text-[13.5px] font-bold text-ink tabular-nums"
                       >
-                        {c.commitReference}
+                        {formatMoney(
+                          c.totalDebitAmount,
+                          decimalsMap,
+                          c.currencyCode,
+                        )}
                       </span>
-                      {c.reversedByLedgerCommitId && (
-                        <StatusBadge
-                          label={t('ledgerSagas:badges.reversedCommit')}
-                          tone="warning"
-                        />
-                      )}
-                      {c.reversesLedgerCommitId && (
-                        <StatusBadge
-                          label={t('ledgerSagas:badges.isReversalEntry')}
-                          tone="info"
-                        />
-                      )}
-                    </div>
-                  </td>
+                    </td>
 
-                  <td className="px-4 py-3.5">
-                    <span className="text-[13.5px] font-bold text-ink">
-                      {t(`ledgerSagas:commitTypes.${c.commitType}`, {
-                        defaultValue: c.commitType,
-                      })}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-3.5">
-                    <p className="text-[13px] font-semibold text-ink-body">
-                      {c.sourceOperationCode ||
-                        `#${c.sourceOperationId.slice(0, 8)}`}
-                    </p>
-                    <p className="text-[11.5px] text-ink-muted">
-                      {c.sourceOperationType}
-                    </p>
-                  </td>
-
-                  <td className="px-4 py-3.5">
-                    <span
+                    <td
                       dir="ltr"
-                      className="font-mono text-[13.5px] font-bold text-ink tabular-nums"
+                      className="px-4 py-3.5 text-[12.5px] text-ink-muted tabular-nums"
                     >
-                      {formatMoney(
-                        c.totalDebitAmount,
-                        decimalsMap,
-                        c.currencyCode,
-                      )}
-                    </span>
-                  </td>
+                      {new Date(c.postedAtUtc).toLocaleString()}
+                    </td>
 
-                  <td
-                    dir="ltr"
-                    className="px-4 py-3.5 text-[12.5px] text-ink-muted tabular-nums"
-                  >
-                    {new Date(c.postedAtUtc).toLocaleString()}
-                  </td>
-
-                  <td className="px-4 py-3.5 text-end">
-                    <button
-                      type="button"
-                      onClick={() => onInspectCommit(c)}
-                      className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-secondary hover:border-line hover:text-ink"
-                    >
-                      <AppIcon name="eye" size="xs" />
-                      <span>{t('ledgerSagas:actions.view')}</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    <td className="px-4 py-3.5 text-end">
+                      <button
+                        type="button"
+                        onClick={() => onInspectCommit(c)}
+                        className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-secondary hover:border-line hover:text-ink"
+                      >
+                        <AppIcon name="eye" size="xs" />
+                        <span>{t('ledgerSagas:actions.view')}</span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -321,7 +394,7 @@ export function LedgerSagasTable({
                 <th className="px-4 py-3 text-start">
                   {t('ledgerSagas:columns.escalation')}
                 </th>
-                <th className="w-32 px-4 py-3 text-end">
+                <th className="w-36 px-4 py-3 text-end">
                   {t('ledgerSagas:columns.actions')}
                 </th>
               </tr>
@@ -330,7 +403,8 @@ export function LedgerSagasTable({
               {sagas.map((saga) => {
                 const isManual = saga.sagaStatus === 'ManualReview';
                 const sagaLabel =
-                  saga.sagaCode || `#SG-${saga.compensationSagaId.slice(0, 6).toUpperCase()}`;
+                  saga.sagaCode ||
+                  `SAGA-${saga.compensationSagaId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
 
                 return (
                   <tr
@@ -345,10 +419,7 @@ export function LedgerSagasTable({
                         {sagaLabel}
                       </span>
                       <p className="mt-0.5 text-[12px] text-ink-muted">
-                        {saga.loadCode ||
-                          (saga.escrowOperationId
-                            ? `#ES-${saga.escrowOperationId.slice(0, 6)}`
-                            : '—')}
+                        {saga.beneficiaryName || saga.loadCode || '—'}
                       </p>
                     </td>
 
@@ -357,7 +428,8 @@ export function LedgerSagasTable({
                         dir="ltr"
                         className="font-mono text-[13.5px] font-bold text-ink tabular-nums"
                       >
-                        {typeof saga.escrowAmount === 'number' && saga.currencyCode
+                        {typeof saga.escrowAmount === 'number' &&
+                        saga.currencyCode
                           ? formatMoney(
                               saga.escrowAmount,
                               decimalsMap,
@@ -383,7 +455,10 @@ export function LedgerSagasTable({
                     </td>
 
                     <td className="px-4 py-3.5 text-[12.5px] text-ink-body">
-                      {saga.escalationReasonCode || '—'}
+                      {formatEscalationReasonLabel(
+                        saga.escalationReasonCode,
+                        t,
+                      )}
                     </td>
 
                     <td className="px-4 py-3.5 text-end">
@@ -432,7 +507,7 @@ export function LedgerSagasTable({
                 <th className="px-4 py-3 text-start">
                   {t('ledgerSagas:columns.lastError')}
                 </th>
-                <th className="w-32 px-4 py-3 text-end">
+                <th className="w-36 px-4 py-3 text-end">
                   {t('ledgerSagas:columns.actions')}
                 </th>
               </tr>
@@ -447,26 +522,34 @@ export function LedgerSagasTable({
                   >
                     <td className="px-4 py-3.5">
                       <p className="text-[13.5px] font-bold text-ink">
-                        {msg.eventType}
+                        {formatOutboxEventLabel(msg.eventType, t)}
                       </p>
                       <p className="text-[12px] text-ink-muted">
-                        {msg.destination}
+                        {formatOutboxDestinationLabel(msg.destination, t)}
                       </p>
                     </td>
 
                     <td className="px-4 py-3.5">
                       <p className="text-[13px] font-semibold text-ink-body">
-                        {msg.sourceOperationCode ||
-                          `#${msg.sourceOperationId.slice(0, 8)}`}
+                        {formatSourceOperationLabel(msg.sourceOperationType, t)}
                       </p>
-                      <p className="text-[11.5px] text-ink-muted">
-                        {msg.sourceOperationType}
+                      <p
+                        dir="ltr"
+                        className="font-mono text-[11.5px] font-bold text-ink-muted tabular-nums"
+                      >
+                        {formatFriendlyOperationCode(
+                          msg.sourceOperationCode,
+                          msg.sourceOperationType,
+                          msg.sourceOperationId,
+                        )}
                       </p>
                     </td>
 
                     <td className="px-4 py-3.5">
                       <StatusBadge
-                        label={t(`ledgerSagas:outboxStatuses.${msg.messageStatus}`)}
+                        label={t(
+                          `ledgerSagas:outboxStatuses.${msg.messageStatus}`,
+                        )}
                         tone={resolveOutboxTone(msg.messageStatus)}
                         showDot={isDead}
                       />
@@ -494,7 +577,7 @@ export function LedgerSagasTable({
                         }`}
                       >
                         <AppIcon name="eye" size="xs" />
-                        <span>{t('ledgerSagas:actions.inspect')}</span>
+                        <span>{t('ledgerSagas:actions.inspectOutbox')}</span>
                       </button>
                     </td>
                   </tr>
@@ -507,7 +590,7 @@ export function LedgerSagasTable({
     );
   }
 
-  // Tab 4: Wallets & Reconciliation
+  // Tab 2: Wallets & Reconciliation
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
       <div className="overflow-x-auto">
@@ -526,7 +609,7 @@ export function LedgerSagasTable({
               <th className="px-4 py-3 text-start">
                 {t('ledgerSagas:columns.sagaStatus')}
               </th>
-              <th className="w-32 px-4 py-3 text-end">
+              <th className="w-44 px-4 py-3 text-end">
                 {t('ledgerSagas:columns.actions')}
               </th>
             </tr>
@@ -542,15 +625,16 @@ export function LedgerSagasTable({
                     <span className="text-[13.5px] font-bold text-ink">
                       {w.ownerDisplayName}
                     </span>
-                    <span className="rounded-md bg-primary-soft px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary-text">
+                    <span
+                      dir="ltr"
+                      className="rounded-md bg-primary-soft px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary-text"
+                    >
                       {w.currencyCode}
                     </span>
                   </div>
-                  {w.ownerRoleLabel && (
-                    <p className="text-[12px] text-ink-muted">
-                      {w.ownerRoleLabel}
-                    </p>
-                  )}
+                  <p className="text-[12px] text-ink-muted">
+                    {formatOwnerRoleLabel(w.ownerRoleLabel, t)}
+                  </p>
                 </td>
 
                 <td className="px-4 py-3.5">
@@ -558,7 +642,11 @@ export function LedgerSagasTable({
                     dir="ltr"
                     className="font-mono text-[13.5px] font-bold text-ink tabular-nums"
                   >
-                    {formatMoney(w.availableBalance, decimalsMap, w.currencyCode)}
+                    {formatMoney(
+                      w.availableBalance,
+                      decimalsMap,
+                      w.currencyCode,
+                    )}
                   </span>
                 </td>
 
@@ -585,8 +673,8 @@ export function LedgerSagasTable({
                     onClick={() => onInspectWallet(w)}
                     className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[12.5px] font-semibold text-ink-secondary hover:border-line hover:text-ink"
                   >
-                    <AppIcon name="eye" size="xs" />
-                    <span>{t('ledgerSagas:actions.inspect')}</span>
+                    <AppIcon name="wallet" size="xs" />
+                    <span>{t('ledgerSagas:actions.manageWallet')}</span>
                   </button>
                 </td>
               </tr>

@@ -70,7 +70,7 @@ public sealed class FinanceOutboxMessage
         UpdatedAtUtc = nowUtc;
     }
 
-    public Result RequeueDeadLetter(DateTimeOffset nowUtc)
+    public Result RequeueDeadLetter(DateTimeOffset nowUtc, int additionalAttempts = 1)
     {
         if (MessageStatus != "DeadLetter")
         {
@@ -78,7 +78,8 @@ public sealed class FinanceOutboxMessage
                 new DomainError("Finance.Outbox.NotDeadLetter", ErrorKind.Conflict));
         }
 
-        MaxAttempts = Math.Max(MaxAttempts, AttemptCount + 1);
+        var clampedAdd = Math.Clamp(additionalAttempts, 1, 10);
+        MaxAttempts = Math.Max(MaxAttempts, AttemptCount + clampedAdd);
         MessageStatus = "Pending";
         DeadLetteredAtUtc = null;
         NextRetryAtUtc = null;

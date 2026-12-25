@@ -217,8 +217,30 @@ public sealed class FinanceWalletAndLedgerTests
             Assert.False(fleetBlocked.IsSuccess);
             Assert.Equal("Finance.Access.FleetDriverForbidden", fleetBlocked.Error!.Code);
 
-            // 10. Self-owned commit reversal blocked (403), peer reversal succeeds, double reversal blocked (409)
+            // 10. FinanceAdmin reversal blocked (SuperAdmin-only), self-owned SuperAdmin reversal blocked (403), peer SuperAdmin reversal succeeds, double reversal blocked (409)
             actor.ActorRole = HamoolaActorRoles.FinanceAdmin;
+            actor.ActorUserId = financeAdminB;
+            actor.AccountId = financeAdminB;
+            var financeAdminRevBlocked = await svc.ReverseLedgerCommitAsync(
+                holdRes.Value!.LedgerCommitId,
+                new ReverseLedgerCommitRequest("FinanceAdmin cannot reverse"));
+            Assert.False(financeAdminRevBlocked.IsSuccess);
+            Assert.Equal("Finance.Access.SuperAdminRequired", financeAdminRevBlocked.Error!.Code);
+
+            // Verify enriched LedgerCommitDto & LedgerEntryDto fields (zero null SourceOperationCode or raw display keys)
+            var listCommitsRes = await svc.ListLedgerCommitsAsync();
+            Assert.True(listCommitsRes.IsSuccess);
+            var enrichedTopUpCommit = listCommitsRes.Value!.First(c => c.LedgerCommitId == topUpCommitRes.Value!.LedgerCommitId);
+            Assert.StartsWith("TOP-", enrichedTopUpCommit.SourceOperationCode);
+            Assert.Equal(ownerAccountId, enrichedTopUpCommit.AffectedOwnerAccountId);
+
+            var detailCommitRes = await svc.GetLedgerCommitDetailsAsync(topUpCommitRes.Value!.LedgerCommitId);
+            Assert.True(detailCommitRes.IsSuccess);
+            Assert.NotNull(detailCommitRes.Value!.Entries);
+            Assert.Contains(detailCommitRes.Value.Entries!, e => e.AccountDisplayKey == "WalletAvailable");
+            Assert.Contains(detailCommitRes.Value.Entries!, e => e.AccountDisplayKey == "TopUpClearing");
+
+            actor.ActorRole = HamoolaActorRoles.SuperAdmin;
             actor.ActorUserId = financeAdminA;
             actor.AccountId = financeAdminA;
             var selfRev = await svc.ReverseLedgerCommitAsync(

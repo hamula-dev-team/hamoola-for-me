@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
@@ -10,21 +11,27 @@ import {
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
-import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
+import { formatOwnerRoleLabel } from '../../finance-user-accounts/utils/formatOwnerRole.ts';
 import { ledgerSagasApi } from '../api/ledgerSagasApi.ts';
-import { LedgerDetailDrawer } from '../components/LedgerDetailDrawer.tsx';
+import { LedgerCommitDetailModal } from '../components/LedgerCommitDetailModal.tsx';
 import { LedgerSagasTable } from '../components/LedgerSagasTable.tsx';
-import { OutboxInspectDrawer } from '../components/OutboxInspectDrawer.tsx';
-import { SagaInspectDrawer } from '../components/SagaInspectDrawer.tsx';
-import { WalletInspectDrawer } from '../components/WalletInspectDrawer.tsx';
-import type {
-  CompensationSagaDto,
-  LedgerCommitDto,
-  LedgerSagasTabKey,
-  OutboxMessageDto,
-  WalletReconciliationResultDto,
-  WalletRecordDto,
+import { LedgerWalletsCardsGrid } from '../components/LedgerWalletsCardsGrid.tsx';
+import { OutboxRetryModal } from '../components/OutboxRetryModal.tsx';
+import { SagaResolutionModal } from '../components/SagaResolutionModal.tsx';
+import { WalletGovernanceModal } from '../components/WalletGovernanceModal.tsx';
+import {
+  formatCommitMovementLabel,
+  formatFriendlyOperationCode,
+  formatOutboxEventLabel,
+  formatSourceOperationLabel,
+  type CompensationSagaDto,
+  type LedgerCommitDto,
+  type LedgerSagasTabKey,
+  type LedgerViewMode,
+  type OutboxMessageDto,
+  type WalletReconciliationResultDto,
+  type WalletRecordDto,
 } from '../types/ledgerSagas.types.ts';
 
 type LedgerSagasFilterKey =
@@ -43,18 +50,19 @@ type LedgerSagasFilterKey =
 
 const TABS: readonly LedgerSagasTabKey[] = [
   'ledger',
+  'wallets',
   'sagas',
   'outbox',
-  'wallets',
 ] as const;
 
-/** Screen: Double-Entry Ledger, Compensation Sagas, Outbox & Wallet Reconciliation (FinanceAdmin & SuperAdmin Only). */
+/** Screen: Double-Entry Ledger, User Wallets & Reconciliation, Escrow Recoveries & Notifications (FinanceAdmin & SuperAdmin Only). */
 export function LedgerSagasPage() {
-  const { t } = useTranslation(['ledgerSagas', 'common']);
+  const { t } = useTranslation(['ledgerSagas', 'userAccounts', 'common']);
   const { role } = useAdminSession();
   const isSuperAdmin = role === 'SuperAdmin';
 
   const [activeTab, setActiveTab] = useState<LedgerSagasTabKey>('ledger');
+  const [viewMode, setViewMode] = useState<LedgerViewMode>('cards');
   const [filterChip, setFilterChip] = useState<LedgerSagasFilterKey>('all');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
@@ -81,22 +89,23 @@ export function LedgerSagasPage() {
   const [selectedWallet, setSelectedWallet] =
     useState<WalletRecordDto | null>(null);
 
-  const [drawerBusy, setDrawerBusy] = useState(false);
+  const [modalBusy, setModalBusy] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [reconcileResult, setReconcileResult] =
     useState<WalletReconciliationResultDto | null>(null);
-  const [drawerError, setDrawerError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
     async function loadInitial() {
       const [cRes, sRes, oRes, wRes, curRes] = await Promise.allSettled([
-        ledgerSagasApi.listLedgerCommits(),
-        ledgerSagasApi.listCompensationSagas(),
-        ledgerSagasApi.listOutboxMessages(),
-        ledgerSagasApi.listWallets(),
+        ledgerSagasApi.listLedgerCommits(controller.signal),
+        ledgerSagasApi.listCompensationSagas(controller.signal),
+        ledgerSagasApi.listOutboxMessages(controller.signal),
+        ledgerSagasApi.listWallets(controller.signal),
         currenciesApi.listCurrencies(),
       ]);
       if (cancelled) return;
@@ -131,6 +140,7 @@ export function LedgerSagasPage() {
     void loadInitial();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, []);
 
@@ -184,23 +194,23 @@ export function LedgerSagasPage() {
         return;
       }
       if (err.kind === 'apiUnavailable') {
-        setDrawerError(t('common:errors.network.apiUnavailable'));
+        setModalError(t('common:errors.network.apiUnavailable'));
         return;
       }
       if (err.kind === 'unauthorized') {
-        setDrawerError(t('common:errors.http.unauthorized'));
+        setModalError(t('common:errors.http.unauthorized'));
         return;
       }
       if (err.kind === 'forbidden') {
-        setDrawerError(t('common:errors.http.forbidden'));
+        setModalError(t('common:errors.http.forbidden'));
         return;
       }
       if (err.kind === 'validation' && err.message) {
-        setDrawerError(err.message);
+        setModalError(err.message);
         return;
       }
     }
-    setDrawerError(t('common:errors.unknown'));
+    setModalError(t('common:errors.unknown'));
   };
 
   // KPI Metrics
@@ -210,7 +220,9 @@ export function LedgerSagasPage() {
       Boolean(item.reversesLedgerCommitId),
   ).length;
   const adjustmentsCount = commits.filter(
-    (item) => item.commitType === 'Adjustment',
+    (item) =>
+      item.commitType === 'Adjustment' &&
+      item.sourceOperationType !== 'DevOpeningBalance',
   ).length;
 
   const manualReviewSagasCount = sagas.filter(
@@ -257,14 +269,26 @@ export function LedgerSagasPage() {
     ) {
       return false;
     }
-    if (filterChip === 'adjustments' && item.commitType !== 'Adjustment') {
+    if (
+      filterChip === 'adjustments' &&
+      (item.commitType !== 'Adjustment' ||
+        item.sourceOperationType === 'DevOpeningBalance')
+    ) {
       return false;
     }
     if (!q) return true;
     return [
       item.commitReference,
-      item.sourceOperationCode ?? '',
-      item.sourceOperationType,
+      formatFriendlyOperationCode(
+        item.sourceOperationCode,
+        item.sourceOperationType,
+        item.sourceOperationId,
+      ),
+      formatCommitMovementLabel(item, t),
+      formatSourceOperationLabel(item.sourceOperationType, t),
+      item.affectedOwnerDisplayName ?? '',
+      item.providerNameAr ?? '',
+      item.providerNameEn ?? '',
       item.currencyCode,
       item.createdByActorName ?? '',
       item.notes ?? '',
@@ -314,10 +338,13 @@ export function LedgerSagasPage() {
     }
     if (!q) return true;
     return [
-      item.eventType,
+      formatOutboxEventLabel(item.eventType, t),
       item.destination,
-      item.sourceOperationCode ?? '',
-      item.sourceOperationType,
+      formatFriendlyOperationCode(
+        item.sourceOperationCode,
+        item.sourceOperationType,
+        item.sourceOperationId,
+      ),
       item.lastErrorCode ?? '',
       item.lastErrorMessage ?? '',
     ].some((text) => text.toLowerCase().includes(q));
@@ -336,7 +363,7 @@ export function LedgerSagasPage() {
     if (!q) return true;
     return [
       item.ownerDisplayName,
-      item.ownerRoleLabel ?? '',
+      formatOwnerRoleLabel(item.ownerRoleLabel, t),
       item.currencyCode,
       item.walletId,
       item.freezeReason ?? '',
@@ -361,6 +388,29 @@ export function LedgerSagasPage() {
             value: 'adjustments',
             label: t('ledgerSagas:filters.adjustments'),
             count: adjustmentsCount,
+          },
+        ];
+      case 'wallets':
+        return [
+          {
+            value: 'all',
+            label: t('ledgerSagas:filters.all'),
+            count: wallets.length,
+          },
+          {
+            value: 'active',
+            label: t('ledgerSagas:filters.active'),
+            count: activeWalletsCount,
+          },
+          {
+            value: 'frozen',
+            label: t('ledgerSagas:filters.frozen'),
+            count: frozenWalletsCount,
+          },
+          {
+            value: 'closed',
+            label: t('ledgerSagas:filters.closed'),
+            count: closedWalletsCount,
           },
         ];
       case 'sagas':
@@ -409,35 +459,12 @@ export function LedgerSagasPage() {
             count: publishedOutboxCount,
           },
         ];
-      case 'wallets':
-        return [
-          {
-            value: 'all',
-            label: t('ledgerSagas:filters.all'),
-            count: wallets.length,
-          },
-          {
-            value: 'active',
-            label: t('ledgerSagas:filters.active'),
-            count: activeWalletsCount,
-          },
-          {
-            value: 'frozen',
-            label: t('ledgerSagas:filters.frozen'),
-            count: frozenWalletsCount,
-          },
-          {
-            value: 'closed',
-            label: t('ledgerSagas:filters.closed'),
-            count: closedWalletsCount,
-          },
-        ];
     }
   })();
 
-  // Inspect Drawer Lazy Hydration
+  // Modal Lazy Detail Hydration
   const handleInspectCommit = async (commit: LedgerCommitDto) => {
-    setDrawerError(null);
+    setModalError(null);
     setSelectedCommit(commit);
     if (commit.entries && commit.entries.length > 0) return;
     try {
@@ -458,7 +485,7 @@ export function LedgerSagasPage() {
   };
 
   const handleInspectSaga = async (saga: CompensationSagaDto) => {
-    setDrawerError(null);
+    setModalError(null);
     setSelectedSaga(saga);
     if (saga.attempts && saga.attempts.length > 0) return;
     try {
@@ -482,13 +509,20 @@ export function LedgerSagasPage() {
     }
   };
 
+  const handleInspectWallet = (wallet: WalletRecordDto) => {
+    setModalError(null);
+    setReconcileResult(null);
+    setSelectedWallet(wallet);
+    void handleReconcileWallet(wallet);
+  };
+
   // Actions
   const handleReverseCommit = async (
     commit: LedgerCommitDto,
     reason: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const createdReversal = await ledgerSagasApi.reverseLedgerCommit(
         commit.ledgerCommitId,
@@ -502,7 +536,7 @@ export function LedgerSagasPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -510,8 +544,8 @@ export function LedgerSagasPage() {
     saga: CompensationSagaDto,
     payload: { additionalAttempts: number; notes: string },
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await ledgerSagasApi.retryCompensationSaga(
         saga.compensationSagaId,
@@ -531,7 +565,7 @@ export function LedgerSagasPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -539,8 +573,8 @@ export function LedgerSagasPage() {
     message: OutboxMessageDto,
     payload: { additionalAttempts: number; reason: string },
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await ledgerSagasApi.requeueOutboxMessage(
         message.outboxMessageId,
@@ -560,13 +594,13 @@ export function LedgerSagasPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
   const handleReconcileWallet = async (wallet: WalletRecordDto) => {
     setReconciling(true);
-    setDrawerError(null);
+    setModalError(null);
     try {
       const result = await ledgerSagasApi.reconcileWallet(wallet.walletId);
       setReconcileResult(result);
@@ -581,8 +615,8 @@ export function LedgerSagasPage() {
     wallet: WalletRecordDto,
     reason: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await ledgerSagasApi.freezeWallet(wallet.walletId, {
         concurrencyVersion: wallet.concurrencyVersion,
@@ -598,7 +632,7 @@ export function LedgerSagasPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -606,8 +640,8 @@ export function LedgerSagasPage() {
     wallet: WalletRecordDto,
     reason: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await ledgerSagasApi.unfreezeWallet(wallet.walletId, {
         concurrencyVersion: wallet.concurrencyVersion,
@@ -623,7 +657,7 @@ export function LedgerSagasPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -631,8 +665,8 @@ export function LedgerSagasPage() {
     wallet: WalletRecordDto,
     reason: string,
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await ledgerSagasApi.closeWallet(wallet.walletId, {
         concurrencyVersion: wallet.concurrencyVersion,
@@ -649,7 +683,7 @@ export function LedgerSagasPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
   };
 
@@ -657,8 +691,8 @@ export function LedgerSagasPage() {
     wallet: WalletRecordDto,
     payload: { direction: 'Credit' | 'Debit'; amount: number; reason: string },
   ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
+    setModalBusy(true);
+    setModalError(null);
     try {
       const updated = await ledgerSagasApi.postWalletAdjustment(
         wallet.walletId,
@@ -675,7 +709,7 @@ export function LedgerSagasPage() {
         ),
       );
       setSelectedWallet(updated);
-      setReconcileResult(null);
+      void handleReconcileWallet(updated);
       pushToast('success', t('ledgerSagas:toasts.adjustmentPosted'));
       void ledgerSagasApi
         .listLedgerCommits()
@@ -684,8 +718,33 @@ export function LedgerSagasPage() {
     } catch (err) {
       handleApiError(err);
     } finally {
-      setDrawerBusy(false);
+      setModalBusy(false);
     }
+  };
+
+  const sharedListProps = {
+    tab: activeTab,
+    commits: filteredCommits,
+    sagas: filteredSagas,
+    outboxMessages: filteredOutbox,
+    wallets: filteredWallets,
+    loading,
+    apiUnavailable,
+    hasActiveFilters: filterChip !== 'all' || search.trim() !== '',
+    decimalsMap,
+    onInspectCommit: (commit: LedgerCommitDto) =>
+      void handleInspectCommit(commit),
+    onInspectSaga: (saga: CompensationSagaDto) => void handleInspectSaga(saga),
+    onInspectOutbox: (message: OutboxMessageDto) => {
+      setModalError(null);
+      setSelectedOutbox(message);
+    },
+    onInspectWallet: handleInspectWallet,
+    onClearFilters: () => {
+      setFilterChip('all');
+      setSearch('');
+    },
+    onRetry: () => void refreshAll(),
   };
 
   return (
@@ -705,7 +764,7 @@ export function LedgerSagasPage() {
               {t('ledgerSagas:pageTitle')}
             </h1>
             {isSuperAdmin && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-copper-soft px-3 py-1 text-[11.5px] font-bold text-copper-text">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-copper-border bg-copper-soft px-3 py-1 text-[11.5px] font-bold text-copper">
                 <AppIcon name="shieldCheck" size="xs" />
                 <span>{t('ledgerSagas:badges.sovereignControl')}</span>
               </span>
@@ -713,6 +772,35 @@ export function LedgerSagasPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label={t('ledgerSagas:pageTitle')}
+              className="inline-flex h-10 items-center rounded-[11px] border border-line-subtle bg-surface p-1"
+            >
+              {(['cards', 'table'] as const).map((mode) => {
+                const active = viewMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setViewMode(mode)}
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[12.5px] font-bold transition ${
+                      active
+                        ? 'bg-primary text-on-accent shadow-xs'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <AppIcon
+                      name={mode === 'cards' ? 'dashboard' : 'fileText'}
+                      size="xs"
+                    />
+                    <span>{t(`ledgerSagas:viewModes.${mode}`)}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               type="button"
               onClick={() => void refreshAll()}
@@ -741,6 +829,23 @@ export function LedgerSagasPage() {
             active={activeTab === 'ledger' && filterChip === 'all'}
             onClick={() => {
               setActiveTab('ledger');
+              setFilterChip('all');
+            }}
+          />
+
+          <KpiCard
+            label={t('ledgerSagas:kpi.walletsOverview')}
+            value={wallets.length}
+            subtitle={t('ledgerSagas:kpi.walletsOverviewSub', {
+              active: activeWalletsCount,
+              frozen: frozenWalletsCount,
+            })}
+            icon="wallet"
+            tone="emerald"
+            loading={loading}
+            active={activeTab === 'wallets' && filterChip === 'all'}
+            onClick={() => {
+              setActiveTab('wallets');
               setFilterChip('all');
             }}
           />
@@ -784,23 +889,6 @@ export function LedgerSagasPage() {
               );
             }}
           />
-
-          <KpiCard
-            label={t('ledgerSagas:kpi.walletsOverview')}
-            value={wallets.length}
-            subtitle={t('ledgerSagas:kpi.walletsOverviewSub', {
-              frozen: frozenWalletsCount,
-              closed: closedWalletsCount,
-            })}
-            icon="wallet"
-            tone="emerald"
-            loading={loading}
-            active={activeTab === 'wallets' && filterChip === 'all'}
-            onClick={() => {
-              setActiveTab('wallets');
-              setFilterChip('all');
-            }}
-          />
         </section>
 
         {/* 4 Underline Tabs */}
@@ -815,6 +903,8 @@ export function LedgerSagasPage() {
                 switch (tabKey) {
                   case 'ledger':
                     return commits.length;
+                  case 'wallets':
+                    return wallets.length;
                   case 'sagas':
                     return manualReviewSagasCount > 0
                       ? manualReviewSagasCount
@@ -823,8 +913,6 @@ export function LedgerSagasPage() {
                     return deadLetterOutboxCount > 0
                       ? deadLetterOutboxCount
                       : outboxMessages.length;
-                  case 'wallets':
-                    return wallets.length;
                 }
               })();
 
@@ -883,100 +971,78 @@ export function LedgerSagasPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('ledgerSagas:filters.searchPlaceholder')}
-              className="admin-input h-10 ps-9 text-[13.5px]"
+              className="admin-input h-10 min-h-[40px] ps-9 text-[13.5px]"
             />
           </div>
         </div>
 
-        {/* Full-Width Data Table */}
-        <LedgerSagasTable
-          tab={activeTab}
-          commits={filteredCommits}
-          sagas={filteredSagas}
-          outboxMessages={filteredOutbox}
-          wallets={filteredWallets}
-          loading={loading}
-          apiUnavailable={apiUnavailable}
-          hasActiveFilters={filterChip !== 'all' || search.trim() !== ''}
-          decimalsMap={decimalsMap}
-          onInspectCommit={(commit) => void handleInspectCommit(commit)}
-          onInspectSaga={(saga) => void handleInspectSaga(saga)}
-          onInspectOutbox={(message) => {
-            setDrawerError(null);
-            setSelectedOutbox(message);
-          }}
-          onInspectWallet={(wallet) => {
-            setDrawerError(null);
-            setReconcileResult(null);
-            setSelectedWallet(wallet);
-          }}
-          onClearFilters={() => {
-            setFilterChip('all');
-            setSearch('');
-          }}
-          onRetry={() => void refreshAll()}
-        />
+        {/* Elevated Cards Grid (Default) or Full-Width Operational Table */}
+        {viewMode === 'cards' ? (
+          <LedgerWalletsCardsGrid {...sharedListProps} />
+        ) : (
+          <LedgerSagasTable {...sharedListProps} />
+        )}
       </div>
 
-      {/* Double-Entry Ledger Commit Inspect & Sovereign Reversal Drawer */}
-      <LedgerDetailDrawer
+      {/* Double-Entry Ledger Commit Inspect & SuperAdmin Counter-Entry Modal */}
+      <LedgerCommitDetailModal
         key={selectedCommit ? selectedCommit.ledgerCommitId : 'lc-closed'}
         commit={selectedCommit}
         isSuperAdmin={isSuperAdmin}
         decimalsMap={decimalsMap}
-        busy={drawerBusy}
-        serverError={drawerError}
+        busy={modalBusy}
+        serverError={modalError}
         onReverseCommit={handleReverseCommit}
         onClose={() => {
-          setDrawerError(null);
+          setModalError(null);
           setSelectedCommit(null);
         }}
       />
 
-      {/* Compensation Saga Timeline & Manual Retry Drawer */}
-      <SagaInspectDrawer
+      {/* Escrow Recovery (Saga) Timeline & Manual Retry Modal */}
+      <SagaResolutionModal
         key={selectedSaga ? selectedSaga.compensationSagaId : 'sg-closed'}
         saga={selectedSaga}
         decimalsMap={decimalsMap}
-        busy={drawerBusy}
-        serverError={drawerError}
+        busy={modalBusy}
+        serverError={modalError}
         onRetrySaga={handleRetrySaga}
         onClose={() => {
-          setDrawerError(null);
+          setModalError(null);
           setSelectedSaga(null);
         }}
       />
 
-      {/* Outbox Dead-Letter Inspect & Requeue Drawer */}
-      <OutboxInspectDrawer
+      {/* Outbox Notification Inspect & Requeue Modal */}
+      <OutboxRetryModal
         key={selectedOutbox ? selectedOutbox.outboxMessageId : 'ob-closed'}
         message={selectedOutbox}
-        busy={drawerBusy}
-        serverError={drawerError}
+        busy={modalBusy}
+        serverError={modalError}
         onRequeue={handleRequeueOutbox}
         onClose={() => {
-          setDrawerError(null);
+          setModalError(null);
           setSelectedOutbox(null);
         }}
       />
 
-      {/* Wallet Ledger Reconciliation & Control Drawer */}
-      <WalletInspectDrawer
+      {/* Wallet Ledger Reconciliation & Governance Modal */}
+      <WalletGovernanceModal
         key={selectedWallet ? selectedWallet.walletId : 'wl-closed'}
         wallet={selectedWallet}
         isSuperAdmin={isSuperAdmin}
         decimalsMap={decimalsMap}
-        busy={drawerBusy}
+        busy={modalBusy}
         reconciling={reconciling}
         reconcileResult={reconcileResult}
-        serverError={drawerError}
+        serverError={modalError}
         onReconcile={(w) => void handleReconcileWallet(w)}
         onFreeze={(w, r) => void handleFreezeWallet(w, r)}
         onUnfreeze={(w, r) => void handleUnfreezeWallet(w, r)}
         onCloseWallet={(w, r) => void handleCloseWallet(w, r)}
         onPostAdjustment={(w, payload) => void handlePostAdjustment(w, payload)}
         onClose={() => {
-          setDrawerError(null);
+          setModalError(null);
           setReconcileResult(null);
           setSelectedWallet(null);
         }}

@@ -3,6 +3,7 @@ using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
 using Hamoola.Modules.Finance.Application.Features.Ledger;
 using Hamoola.Modules.Finance.Domain.Ledger;
+using Hamoola.Modules.Finance.Domain.Providers;
 using Hamoola.Modules.Finance.Domain.Wallets;
 using Microsoft.EntityFrameworkCore;
 
@@ -297,7 +298,7 @@ internal sealed class WalletsAndLedgerService(
         ReverseLedgerCommitRequest request,
         CancellationToken ct = default)
     {
-        var guard = EnsureFinanceAdmin();
+        var guard = EnsureSuperAdmin();
         if (!guard.IsSuccess) return Result<LedgerCommitDto>.Failure(guard.Error!);
 
         var reversalRes = await ledgerService.ReverseCommitAsync(ledgerCommitId, request.Reason, guard.Value, ct);
@@ -362,7 +363,40 @@ internal sealed class WalletsAndLedgerService(
             .Where(a => accountIds.Contains(a.LedgerAccountId))
             .ToDictionaryAsync(a => a.LedgerAccountId, ct);
 
-        var dtos = entries.Select(e => MapEntryDto(e, accounts.GetValueOrDefault(e.LedgerAccountId))).ToList();
+        var platformAccountsByLedgerId = accountIds.Count == 0
+            ? new Dictionary<Guid, PlatformFinancialAccount>()
+            : await db.PlatformFinancialAccounts
+                .AsNoTracking()
+                .Where(p => accountIds.Contains(p.LinkedLedgerAccountId))
+                .ToDictionaryAsync(p => p.LinkedLedgerAccountId, ct);
+
+        var providerIds = platformAccountsByLedgerId.Values
+            .Select(p => p.FinancialProviderId)
+            .Distinct()
+            .ToList();
+        var providersById = providerIds.Count == 0
+            ? new Dictionary<Guid, FinancialProvider>()
+            : await db.FinancialProviders
+                .AsNoTracking()
+                .Where(p => providerIds.Contains(p.ProviderId))
+                .ToDictionaryAsync(p => p.ProviderId, ct);
+
+        var ownerSummaries = await accountDisplayReader.GetAccountSummariesAsync([guard.Value.AccountId], ct);
+        ownerSummaries.TryGetValue(guard.Value.AccountId, out var mySummary);
+
+        var dtos = entries.Select(e =>
+        {
+            var acc = accounts.GetValueOrDefault(e.LedgerAccountId);
+            platformAccountsByLedgerId.TryGetValue(e.LedgerAccountId, out var plat);
+            var prov = plat is not null ? providersById.GetValueOrDefault(plat.FinancialProviderId) : null;
+            return MapEntryDto(
+                e,
+                acc,
+                e.WalletId.HasValue ? mySummary?.DisplayName : null,
+                e.WalletId.HasValue ? mySummary?.RoleLabel : null,
+                plat,
+                prov);
+        }).ToList();
         return Result<IReadOnlyList<LedgerEntryDto>>.Success(dtos);
     }
 
@@ -473,21 +507,121 @@ internal sealed class WalletsAndLedgerService(
                 .Where(c => revSourceIds.Contains(c.LedgerCommitId))
                 .ToDictionaryAsync(c => c.LedgerCommitId, c => c.CommitReference, ct);
 
-        var actorIds = commits.Select(c => c.CreatedByActorUserId).Distinct().ToList();
-        var actorSummaries = await accountDisplayReader.GetAccountSummariesAsync(actorIds, ct);
+        // Batched entry links to resolve affected wallets and linked platform treasury accounts even on list calls
+        var commitEntryLinks = await db.LedgerEntries
+            .AsNoTracking()
+            .Where(e => commitIds.Contains(e.LedgerCommitId))
+            .Select(e => new { e.LedgerCommitId, e.LedgerAccountId, e.WalletId })
+            .ToListAsync(ct);
+
+        var topUpOpIds = commits
+            .Where(c => c.SourceOperationType is "WalletTopUpRequest" or "WalletTopUp")
+            .Select(c => c.SourceOperationId)
+            .Distinct()
+            .ToList();
+        var payoutOpIds = commits
+            .Where(c => c.SourceOperationType == "PayoutRequest")
+            .Select(c => c.SourceOperationId)
+            .Distinct()
+            .ToList();
+        var escrowOpIds = commits
+            .Where(c => c.SourceOperationType == "EscrowOperation")
+            .Select(c => c.SourceOperationId)
+            .Distinct()
+            .ToList();
+
+        var topUpsById = topUpOpIds.Count == 0
+            ? []
+            : await db.WalletTopUpRequests
+                .AsNoTracking()
+                .Where(t => topUpOpIds.Contains(t.TopupRequestId))
+                .Select(t => new { t.TopupRequestId, t.OwnerAccountId, t.PlatformFinancialAccountId, t.FinancialProviderId })
+                .ToDictionaryAsync(t => t.TopupRequestId, ct);
+
+        var payoutsById = payoutOpIds.Count == 0
+            ? []
+            : await db.PayoutRequests
+                .AsNoTracking()
+                .Where(p => payoutOpIds.Contains(p.PayoutRequestId))
+                .Select(p => new { p.PayoutRequestId, p.OwnerAccountId, p.PlatformFinancialAccountId, p.FinancialProviderId })
+                .ToDictionaryAsync(p => p.PayoutRequestId, ct);
+
+        var escrowsById = escrowOpIds.Count == 0
+            ? []
+            : await db.EscrowOperations
+                .AsNoTracking()
+                .Where(e => escrowOpIds.Contains(e.EscrowOperationId))
+                .Select(e => new { e.EscrowOperationId, e.OwnerAccountId })
+                .ToDictionaryAsync(e => e.EscrowOperationId, ct);
+
+        var distinctWalletIds = commitEntryLinks
+            .Where(e => e.WalletId.HasValue)
+            .Select(e => e.WalletId!.Value)
+            .Distinct()
+            .ToList();
+        var walletsById = distinctWalletIds.Count == 0
+            ? new Dictionary<Guid, Wallet>()
+            : await db.Wallets
+                .AsNoTracking()
+                .Where(w => distinctWalletIds.Contains(w.WalletId))
+                .ToDictionaryAsync(w => w.WalletId, ct);
+
+        var distinctLedgerAccountIds = commitEntryLinks
+            .Select(e => e.LedgerAccountId)
+            .Distinct()
+            .ToList();
+        var explicitPlatformIds = topUpsById.Values.Select(t => t.PlatformFinancialAccountId)
+            .Concat(payoutsById.Values.Where(p => p.PlatformFinancialAccountId.HasValue).Select(p => p.PlatformFinancialAccountId!.Value))
+            .Distinct()
+            .ToList();
+
+        var platformAccounts = (distinctLedgerAccountIds.Count == 0 && explicitPlatformIds.Count == 0)
+            ? []
+            : await db.PlatformFinancialAccounts
+                .AsNoTracking()
+                .Where(p => distinctLedgerAccountIds.Contains(p.LinkedLedgerAccountId) || explicitPlatformIds.Contains(p.PlatformAccountId))
+                .ToListAsync(ct);
+
+        var platformById = platformAccounts.ToDictionary(p => p.PlatformAccountId);
+        var platformByLedgerId = platformAccounts
+            .GroupBy(p => p.LinkedLedgerAccountId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var distinctProviderIds = platformAccounts.Select(p => p.FinancialProviderId)
+            .Concat(topUpsById.Values.Select(t => t.FinancialProviderId))
+            .Concat(payoutsById.Values.Select(p => p.FinancialProviderId))
+            .Distinct()
+            .ToList();
+
+        var providersById = distinctProviderIds.Count == 0
+            ? new Dictionary<Guid, FinancialProvider>()
+            : await db.FinancialProviders
+                .AsNoTracking()
+                .Where(p => distinctProviderIds.Contains(p.ProviderId))
+                .ToDictionaryAsync(p => p.ProviderId, ct);
+
+        var allAccountSummaryIds = commits.Select(c => c.CreatedByActorUserId)
+            .Concat(walletsById.Values.Select(w => w.OwnerAccountId))
+            .Concat(topUpsById.Values.Select(t => t.OwnerAccountId))
+            .Concat(payoutsById.Values.Select(p => p.OwnerAccountId))
+            .Concat(escrowsById.Values.Select(e => e.OwnerAccountId))
+            .Distinct()
+            .ToList();
+
+        var accountSummaries = await accountDisplayReader.GetAccountSummariesAsync(allAccountSummaryIds, ct);
 
         Dictionary<Guid, LedgerAccount> accountsMap = [];
-        if (includeEntries)
+        if (includeEntries && distinctLedgerAccountIds.Count > 0)
         {
-            var accountIds = commits.SelectMany(c => c.Entries).Select(e => e.LedgerAccountId).Distinct().ToList();
-            if (accountIds.Count > 0)
-            {
-                accountsMap = await db.LedgerAccounts
-                    .AsNoTracking()
-                    .Where(a => accountIds.Contains(a.LedgerAccountId))
-                    .ToDictionaryAsync(a => a.LedgerAccountId, ct);
-            }
+            accountsMap = await db.LedgerAccounts
+                .AsNoTracking()
+                .Where(a => distinctLedgerAccountIds.Contains(a.LedgerAccountId))
+                .ToDictionaryAsync(a => a.LedgerAccountId, ct);
         }
+
+        var linksByCommit = commitEntryLinks
+            .GroupBy(l => l.LedgerCommitId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         return commits.Select(c =>
         {
@@ -497,12 +631,94 @@ internal sealed class WalletsAndLedgerService(
             {
                 revSourceRefs.TryGetValue(c.ReversesLedgerCommitId.Value, out reversesRef);
             }
-            actorSummaries.TryGetValue(c.CreatedByActorUserId, out var actorSummary);
+            accountSummaries.TryGetValue(c.CreatedByActorUserId, out var actorSummary);
+
+            var opCode = ResolveFriendlyOperationCode(c.SourceOperationType, c.SourceOperationId, reversesRef);
+
+            Guid? affectedOwnerId = null;
+            PlatformFinancialAccount? linkedPlatformAccount = null;
+            FinancialProvider? linkedProvider = null;
+
+            if (topUpsById.TryGetValue(c.SourceOperationId, out var topUp))
+            {
+                affectedOwnerId = topUp.OwnerAccountId;
+                platformById.TryGetValue(topUp.PlatformFinancialAccountId, out linkedPlatformAccount);
+                providersById.TryGetValue(topUp.FinancialProviderId, out linkedProvider);
+            }
+            else if (payoutsById.TryGetValue(c.SourceOperationId, out var payout))
+            {
+                affectedOwnerId = payout.OwnerAccountId;
+                if (payout.PlatformFinancialAccountId.HasValue)
+                {
+                    platformById.TryGetValue(payout.PlatformFinancialAccountId.Value, out linkedPlatformAccount);
+                }
+                providersById.TryGetValue(payout.FinancialProviderId, out linkedProvider);
+            }
+            else if (escrowsById.TryGetValue(c.SourceOperationId, out var escrow))
+            {
+                affectedOwnerId = escrow.OwnerAccountId;
+            }
+
+            if (linksByCommit.TryGetValue(c.LedgerCommitId, out var commitLinks))
+            {
+                if (!affectedOwnerId.HasValue)
+                {
+                    var firstWalletId = commitLinks.FirstOrDefault(l => l.WalletId.HasValue)?.WalletId;
+                    if (firstWalletId.HasValue && walletsById.TryGetValue(firstWalletId.Value, out var w))
+                    {
+                        affectedOwnerId = w.OwnerAccountId;
+                    }
+                }
+
+                if (linkedPlatformAccount is null)
+                {
+                    foreach (var link in commitLinks)
+                    {
+                        if (platformByLedgerId.TryGetValue(link.LedgerAccountId, out var foundPlat))
+                        {
+                            linkedPlatformAccount = foundPlat;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (linkedProvider is null && linkedPlatformAccount is not null)
+            {
+                providersById.TryGetValue(linkedPlatformAccount.FinancialProviderId, out linkedProvider);
+            }
+
+            AccountDisplaySummary? ownerSummary = null;
+            if (affectedOwnerId.HasValue)
+            {
+                accountSummaries.TryGetValue(affectedOwnerId.Value, out ownerSummary);
+            }
 
             var entryDtos = includeEntries
                 ? c.Entries
                     .OrderBy(e => e.LineNumber)
-                    .Select(e => MapEntryDto(e, accountsMap.GetValueOrDefault(e.LedgerAccountId)))
+                    .Select(e =>
+                    {
+                        var acc = accountsMap.GetValueOrDefault(e.LedgerAccountId);
+                        AccountDisplaySummary? lineOwner = null;
+                        if (e.WalletId.HasValue && walletsById.TryGetValue(e.WalletId.Value, out var lineWallet))
+                        {
+                            accountSummaries.TryGetValue(lineWallet.OwnerAccountId, out lineOwner);
+                        }
+
+                        platformByLedgerId.TryGetValue(e.LedgerAccountId, out var linePlat);
+                        var lineProv = linePlat is not null
+                            ? providersById.GetValueOrDefault(linePlat.FinancialProviderId)
+                            : null;
+
+                        return MapEntryDto(
+                            e,
+                            acc,
+                            lineOwner?.DisplayName,
+                            lineOwner?.RoleLabel,
+                            linePlat,
+                            lineProv);
+                    })
                     .ToList()
                 : null;
 
@@ -511,7 +727,7 @@ internal sealed class WalletsAndLedgerService(
                 CommitReference: c.CommitReference,
                 SourceOperationType: c.SourceOperationType,
                 SourceOperationId: c.SourceOperationId,
-                SourceOperationCode: null,
+                SourceOperationCode: opCode,
                 CommitType: c.CommitType,
                 CurrencyCode: c.CurrencyCode,
                 TotalDebitAmount: c.TotalDebitAmount,
@@ -527,11 +743,72 @@ internal sealed class WalletsAndLedgerService(
                 CreatedByActorName: actorSummary?.DisplayName,
                 PostedAtUtc: c.PostedAtUtc,
                 Notes: c.Notes,
-                Entries: entryDtos);
+                Entries: entryDtos,
+                AffectedOwnerAccountId: affectedOwnerId,
+                AffectedOwnerDisplayName: ownerSummary?.DisplayName ?? (affectedOwnerId.HasValue ? affectedOwnerId.Value.ToString("N")[..8] : null),
+                AffectedOwnerRoleLabel: ownerSummary?.RoleLabel,
+                ProviderCode: linkedProvider?.ProviderCode,
+                ProviderCategory: linkedProvider?.ProviderCategory,
+                ProviderNameAr: linkedProvider?.NameAr,
+                ProviderNameEn: linkedProvider?.NameEn,
+                ProviderLogoUrl: linkedProvider?.LogoUrl,
+                TreasuryAccountDisplayAr: linkedPlatformAccount?.AccountDisplayNameAr,
+                TreasuryAccountDisplayEn: linkedPlatformAccount?.AccountDisplayNameEn);
         }).ToList();
     }
 
-    private static LedgerEntryDto MapEntryDto(LedgerEntry entry, LedgerAccount? account) => new(
+    private static string ResolveFriendlyOperationCode(
+        string sourceOperationType,
+        Guid sourceOperationId,
+        string? reversesCommitReference)
+    {
+        var shortHex = sourceOperationId.ToString("N")[..6].ToUpperInvariant();
+        return sourceOperationType switch
+        {
+            "WalletTopUpRequest" or "WalletTopUp" => $"TOP-{shortHex}",
+            "PayoutRequest" => $"PAY-{shortHex}",
+            "EscrowOperation" => $"ESC-{shortHex}",
+            "WalletAdjustment" => $"ADJ-{shortHex}",
+            "DevOpeningBalance" => $"OPN-{shortHex}",
+            "LedgerReversal" => !string.IsNullOrWhiteSpace(reversesCommitReference)
+                ? reversesCommitReference
+                : $"REV-{shortHex}",
+            _ => $"OP-{shortHex}",
+        };
+    }
+
+    private static string ResolveAccountDisplayKey(
+        LedgerEntry entry,
+        LedgerAccount? account,
+        PlatformFinancialAccount? treasuryAccount)
+    {
+        if (entry.WalletId.HasValue || string.Equals(account?.AccountType, "Wallet", StringComparison.OrdinalIgnoreCase))
+        {
+            return entry.BalanceBucket == "Held" ? "WalletHeld" : "WalletAvailable";
+        }
+
+        if (treasuryAccount is not null || (account?.AccountCode?.StartsWith("SYS:PLAT:", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            return "PlatformTreasury";
+        }
+
+        return account?.AccountCode?.ToUpperInvariant() switch
+        {
+            DoubleEntryLedgerService.TopUpClearingCode => "TopUpClearing",
+            DoubleEntryLedgerService.PayoutClearingCode => "PayoutClearing",
+            DoubleEntryLedgerService.PlatformFeeRevenueCode => "PlatformFeeRevenue",
+            DoubleEntryLedgerService.AdjustmentOffsetCode => "AdjustmentOffset",
+            _ => "SystemOther",
+        };
+    }
+
+    private static LedgerEntryDto MapEntryDto(
+        LedgerEntry entry,
+        LedgerAccount? account,
+        string? ownerDisplayName = null,
+        string? ownerRoleLabel = null,
+        PlatformFinancialAccount? treasuryAccount = null,
+        FinancialProvider? provider = null) => new(
         LedgerEntryId: entry.LedgerEntryId,
         LineNumber: entry.LineNumber,
         LedgerAccountId: entry.LedgerAccountId,
@@ -544,5 +821,15 @@ internal sealed class WalletsAndLedgerService(
         Amount: entry.Amount,
         CurrencyCode: entry.CurrencyCode,
         LedgerSequence: entry.LedgerSequence,
-        EntryMemo: entry.EntryMemo);
+        EntryMemo: entry.EntryMemo,
+        AccountDisplayKey: ResolveAccountDisplayKey(entry, account, treasuryAccount),
+        OwnerDisplayName: ownerDisplayName,
+        OwnerRoleLabel: ownerRoleLabel,
+        TreasuryAccountDisplayAr: treasuryAccount?.AccountDisplayNameAr,
+        TreasuryAccountDisplayEn: treasuryAccount?.AccountDisplayNameEn,
+        ProviderCode: provider?.ProviderCode,
+        ProviderCategory: provider?.ProviderCategory,
+        ProviderNameAr: provider?.NameAr,
+        ProviderNameEn: provider?.NameEn,
+        ProviderLogoUrl: provider?.LogoUrl);
 }

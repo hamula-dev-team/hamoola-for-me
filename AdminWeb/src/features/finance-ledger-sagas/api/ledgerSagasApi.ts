@@ -3,6 +3,7 @@ import type {
   CompensationSagaDto,
   LedgerCommitDto,
   OutboxMessageDto,
+  SagaExecutionAttemptDto,
   WalletReconciliationResultDto,
   WalletRecordDto,
 } from '../types/ledgerSagas.types.ts';
@@ -19,10 +20,17 @@ interface BackendSagaSummaryDto {
   completedAtUtc?: string | null;
   manualReviewAtUtc?: string | null;
   escalationReasonCode?: string | null;
-  adminResolutionCode?: 'Retry' | null;
+  adminResolutionCode?: string | null;
   adminResolutionNotes?: string | null;
   createdAtUtc: string;
   updatedAtUtc: string;
+  concurrencyVersion?: number;
+  escrowOperationId?: string | null;
+  loadCode?: string | null;
+  currencyCode?: string | null;
+  escrowAmount?: number | null;
+  beneficiaryName?: string | null;
+  attempts?: SagaExecutionAttemptDto[] | null;
 }
 
 interface BackendOutboxSummaryDto {
@@ -32,12 +40,17 @@ interface BackendOutboxSummaryDto {
   destination: string;
   sourceOperationType: string;
   sourceOperationId: string;
+  sourceOperationCode?: string | null;
   messageStatus: OutboxMessageDto['messageStatus'];
   attemptCount: number;
   maxAttempts: number;
+  nextRetryAtUtc?: string | null;
+  lastAttemptAtUtc?: string | null;
   publishedAtUtc?: string | null;
   deadLetteredAtUtc?: string | null;
   lastErrorCode?: string | null;
+  lastErrorMessage?: string | null;
+  concurrencyVersion?: number;
   createdAtUtc: string;
 }
 
@@ -65,7 +78,12 @@ export interface EscrowOperationSummaryDto {
 function mapSagaSummary(raw: BackendSagaSummaryDto): CompensationSagaDto {
   return {
     compensationSagaId: raw.compensationSagaId,
-    sagaCode: `SAGA-${raw.compensationSagaId.slice(0, 8).toUpperCase()}`,
+    sagaCode: `SAGA-${raw.compensationSagaId.replace(/-/g, '').slice(0, 6).toUpperCase()}`,
+    escrowOperationId: raw.escrowOperationId ?? null,
+    loadCode: raw.loadCode ?? null,
+    currencyCode: raw.currencyCode ?? null,
+    escrowAmount: raw.escrowAmount ?? null,
+    beneficiaryName: raw.beneficiaryName ?? null,
     sagaStatus: raw.sagaStatus,
     attemptCount: raw.attemptCount,
     maxAttempts: raw.maxAttempts,
@@ -76,8 +94,9 @@ function mapSagaSummary(raw: BackendSagaSummaryDto): CompensationSagaDto {
     adminResolutionCode: raw.adminResolutionCode ?? null,
     adminResolutionNotes: raw.adminResolutionNotes ?? null,
     completedAtUtc: raw.completedAtUtc ?? null,
-    concurrencyVersion: 1,
+    concurrencyVersion: raw.concurrencyVersion ?? 1,
     createdAtUtc: raw.createdAtUtc,
+    attempts: raw.attempts ?? undefined,
   };
 }
 
@@ -89,13 +108,17 @@ function mapOutboxSummary(raw: BackendOutboxSummaryDto): OutboxMessageDto {
     destination: raw.destination,
     sourceOperationType: raw.sourceOperationType,
     sourceOperationId: raw.sourceOperationId,
+    sourceOperationCode: raw.sourceOperationCode ?? null,
     messageStatus: raw.messageStatus,
     attemptCount: raw.attemptCount,
     maxAttempts: raw.maxAttempts,
+    nextRetryAtUtc: raw.nextRetryAtUtc ?? null,
+    lastAttemptAtUtc: raw.lastAttemptAtUtc ?? null,
     publishedAtUtc: raw.publishedAtUtc ?? null,
     deadLetteredAtUtc: raw.deadLetteredAtUtc ?? null,
     lastErrorCode: raw.lastErrorCode ?? null,
-    concurrencyVersion: 1,
+    lastErrorMessage: raw.lastErrorMessage ?? null,
+    concurrencyVersion: raw.concurrencyVersion ?? 1,
     createdAtUtc: raw.createdAtUtc,
   };
 }
@@ -105,7 +128,10 @@ export const ledgerSagasApi = {
     return requestLedgerJson<LedgerCommitDto[]>('/ledger-commits', { signal });
   },
 
-  getLedgerCommitDetails(ledgerCommitId: string, signal?: AbortSignal): Promise<LedgerCommitDto> {
+  getLedgerCommitDetails(
+    ledgerCommitId: string,
+    signal?: AbortSignal,
+  ): Promise<LedgerCommitDto> {
     return requestLedgerJson<LedgerCommitDto>(
       `/ledger-commits/${encodeURIComponent(ledgerCommitId)}`,
       { signal },
@@ -125,24 +151,34 @@ export const ledgerSagasApi = {
     );
   },
 
-  listEscrowOperations(signal?: AbortSignal): Promise<EscrowOperationSummaryDto[]> {
-    return requestLedgerJson<EscrowOperationSummaryDto[]>('/escrows?page=1&pageSize=50', { signal });
+  listEscrowOperations(
+    signal?: AbortSignal,
+  ): Promise<EscrowOperationSummaryDto[]> {
+    return requestLedgerJson<EscrowOperationSummaryDto[]>(
+      '/escrows?page=1&pageSize=50',
+      { signal },
+    );
   },
 
-  async listCompensationSagas(signal?: AbortSignal): Promise<CompensationSagaDto[]> {
-    const items = await requestLedgerJson<BackendSagaSummaryDto[]>('/sagas?page=1&pageSize=50', { signal });
+  async listCompensationSagas(
+    signal?: AbortSignal,
+  ): Promise<CompensationSagaDto[]> {
+    const items = await requestLedgerJson<BackendSagaSummaryDto[]>(
+      '/sagas?page=1&pageSize=50',
+      { signal },
+    );
     return Array.isArray(items) ? items.map(mapSagaSummary) : [];
   },
 
   async getCompensationSagaDetails(
     compensationSagaId: string,
+    signal?: AbortSignal,
   ): Promise<CompensationSagaDto> {
-    const all = await ledgerSagasApi.listCompensationSagas();
-    const match = all.find((x) => x.compensationSagaId === compensationSagaId);
-    if (!match) {
-      throw new Error('Saga not found');
-    }
-    return match;
+    const res = await requestLedgerJson<BackendSagaSummaryDto>(
+      `/sagas/${encodeURIComponent(compensationSagaId)}`,
+      { signal },
+    );
+    return mapSagaSummary(res);
   },
 
   async retryCompensationSaga(
@@ -159,20 +195,25 @@ export const ledgerSagasApi = {
         method: 'POST',
         body: JSON.stringify({
           notes: payload.notes.trim(),
+          additionalAttempts: payload.additionalAttempts,
+          concurrencyVersion: payload.concurrencyVersion,
         }),
       },
     );
     return mapSagaSummary(res);
   },
 
-  async listOutboxMessages(): Promise<OutboxMessageDto[]> {
-    const items = await requestLedgerJson<BackendOutboxSummaryDto[]>('/outbox?page=1&pageSize=50');
+  async listOutboxMessages(signal?: AbortSignal): Promise<OutboxMessageDto[]> {
+    const items = await requestLedgerJson<BackendOutboxSummaryDto[]>(
+      '/outbox?page=1&pageSize=50',
+      { signal },
+    );
     return Array.isArray(items) ? items.map(mapOutboxSummary) : [];
   },
 
   async requeueOutboxMessage(
     outboxMessageId: string,
-    _payload: {
+    payload: {
       concurrencyVersion: number;
       additionalAttempts: number;
       reason: string;
@@ -182,13 +223,18 @@ export const ledgerSagasApi = {
       `/outbox/${encodeURIComponent(outboxMessageId)}/requeue`,
       {
         method: 'POST',
+        body: JSON.stringify({
+          additionalAttempts: payload.additionalAttempts,
+          reason: payload.reason.trim(),
+          concurrencyVersion: payload.concurrencyVersion,
+        }),
       },
     );
     return mapOutboxSummary(res);
   },
 
-  listWallets(): Promise<WalletRecordDto[]> {
-    return requestLedgerJson<WalletRecordDto[]>('/wallets');
+  listWallets(signal?: AbortSignal): Promise<WalletRecordDto[]> {
+    return requestLedgerJson<WalletRecordDto[]>('/wallets', { signal });
   },
 
   reconcileWallet(walletId: string): Promise<WalletReconciliationResultDto> {

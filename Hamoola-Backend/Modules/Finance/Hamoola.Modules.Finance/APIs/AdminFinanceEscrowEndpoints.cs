@@ -54,6 +54,17 @@ internal static class AdminFinanceEscrowEndpoints
                 res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
         });
 
+        group.MapGet("/sagas/{sagaId:guid}", async (
+            Guid sagaId,
+            EscrowOperationsAdminService service,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await service.GetSagaDetailsAsync(sagaId, ct),
+                http, loc, shared));
+
         group.MapPost("/sagas/{sagaId:guid}/retry", async (
             Guid sagaId,
             AdminRetrySagaRequest? request,
@@ -86,13 +97,14 @@ internal static class AdminFinanceEscrowEndpoints
 
         group.MapPost("/outbox/{outboxMessageId:guid}/requeue", async (
             Guid outboxMessageId,
+            AdminRequeueOutboxRequest? request,
             EscrowOperationsAdminService service,
             HttpContext http,
             IStringLocalizer<FinanceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(
-                await service.RequeueDeadLetterAsync(outboxMessageId, ct),
+                await service.RequeueDeadLetterAsync(outboxMessageId, request, ct),
                 http, loc, shared));
     }
 }
