@@ -2,6 +2,7 @@ using Hamoola.Modules.Finance.Domain.Escrow;
 using Hamoola.Modules.Finance.Domain.Ledger;
 using Hamoola.Modules.Finance.Domain.Providers;
 using Hamoola.Modules.Finance.Domain.Transfers;
+using Hamoola.Modules.Finance.Domain.Treasury;
 using Hamoola.Modules.Finance.Domain.Wallets;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,7 @@ internal interface IFinanceDbContext
     DbSet<UserFinancialAccount> UserFinancialAccounts { get; }
     DbSet<WalletTopUpRequest> WalletTopUpRequests { get; }
     DbSet<PayoutRequest> PayoutRequests { get; }
+    DbSet<TreasuryReconciliationSnapshot> TreasuryReconciliationSnapshots { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

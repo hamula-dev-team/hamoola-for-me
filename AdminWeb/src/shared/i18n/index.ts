@@ -14,6 +14,7 @@ import arPolicies from './locales/ar/policies.json';
 import arProviders from './locales/ar/providers.json';
 import arSettings from './locales/ar/settings.json';
 import arTopupsPayouts from './locales/ar/topupsPayouts.json';
+import arTreasuryReports from './locales/ar/treasuryReports.json';
 import arUserAccounts from './locales/ar/userAccounts.json';
 import arVehicles from './locales/ar/vehicles.json';
 import enAdmin from './locales/en/admin.json';
@@ -29,6 +30,7 @@ import enPolicies from './locales/en/policies.json';
 import enProviders from './locales/en/providers.json';
 import enSettings from './locales/en/settings.json';
 import enTopupsPayouts from './locales/en/topupsPayouts.json';
+import enTreasuryReports from './locales/en/treasuryReports.json';
 import enUserAccounts from './locales/en/userAccounts.json';
 import enVehicles from './locales/en/vehicles.json';
 
@@ -75,6 +77,7 @@ void i18n.use(initReactI18next).init({
       providers: arProviders,
       settings: arSettings,
       topupsPayouts: arTopupsPayouts,
+      treasuryReports: arTreasuryReports,
       userAccounts: arUserAccounts,
       vehicles: arVehicles,
     },
@@ -92,6 +95,7 @@ void i18n.use(initReactI18next).init({
       providers: enProviders,
       settings: enSettings,
       topupsPayouts: enTopupsPayouts,
+      treasuryReports: enTreasuryReports,
       userAccounts: enUserAccounts,
       vehicles: enVehicles,
     },

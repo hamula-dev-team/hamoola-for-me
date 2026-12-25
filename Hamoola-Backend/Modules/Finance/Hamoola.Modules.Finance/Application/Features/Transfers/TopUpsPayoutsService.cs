@@ -1389,6 +1389,20 @@ internal sealed class TopUpsPayoutsService(
         {
             txRes = await RunInTransactionAsync(async innerCt =>
             {
+                var treasurySums = await db.LedgerEntries
+                    .AsNoTracking()
+                    .Where(e => e.LedgerAccountId == platAccount.LinkedLedgerAccountId)
+                    .GroupBy(e => e.EntrySide)
+                    .Select(g => new { Side = g.Key, Total = g.Sum(x => x.Amount) })
+                    .ToListAsync(innerCt);
+
+                var currentTreasuryBalance = treasurySums.Sum(x => x.Side == "Debit" ? x.Total : -x.Total);
+                if (currentTreasuryBalance < payout.NetDisbursementAmount)
+                {
+                    return Result<bool>.Failure(
+                        new DomainError("Finance.Payouts.InsufficientTreasuryBalance", ErrorKind.Unprocessable));
+                }
+
                 var ensured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
                     payout.OwnerAccountId,
                     payout.CurrencyCode,

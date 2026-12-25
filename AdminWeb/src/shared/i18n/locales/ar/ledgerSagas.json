@@ -67,6 +67,8 @@
     "PayoutSettled": "إتمام صرف سحب",
     "PayoutReleasedBack": "إرجاع سحب مرفوض",
     "Adjustment": "قيد تصحيحي",
+    "TreasuryTransfer": "تحويل بين حسابات حمولة",
+    "TreasuryFunding": "تغذية خزينة",
     "OpeningBalance": "رصيد افتتاحي"
   },
   "sourceOperations": {
@@ -75,6 +77,8 @@
     "PayoutRequest": "طلب سحب رصيد",
     "EscrowOperation": "عملية ضمان حمولة",
     "WalletAdjustment": "قيد تصحيحي إداري",
+    "TreasuryInternalTransfer": "تحويل بين حسابات حمولة",
+    "TreasuryCapitalFunding": "تغذية خزينة معتمدة",
     "DevOpeningBalance": "تغذية رصيد افتتاحي",
     "LedgerReversal": "قيد عكسي مقابل",
     "CompensationSaga": "معالجة تعويض ضمان",
@@ -91,6 +95,8 @@
     "PayoutClearing": "حساب تسوية طلبات السحب",
     "PlatformFeeRevenue": "حساب إيرادات ورسوم المنصة",
     "AdjustmentOffset": "حساب التسويات والقيود التصحيحية",
+    "PlatformTreasuryEquity": "حساب رأس مال خزينة حمولة",
+    "TreasuryTransferFeeExpense": "مصاريف التحويل بين الحسابات",
     "SystemOther": "حساب دفتري للنظام"
   },
   "outboxEvents": {

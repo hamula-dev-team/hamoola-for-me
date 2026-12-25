@@ -139,6 +139,14 @@ const LedgerSagasPage = lazyFeaturePage(
   () => import('../features/finance-ledger-sagas/index.ts'),
   'LedgerSagasPage',
 );
+const TreasuryReportsPage = lazyFeaturePage(
+  () => import('../features/finance-treasury-reports/index.ts'),
+  'TreasuryReportsPage',
+);
+const TreasuryAccountStatementPage = lazyFeaturePage(
+  () => import('../features/finance-treasury-reports/index.ts'),
+  'TreasuryAccountStatementPage',
+);
 const GovernancePoliciesPage = lazyFeaturePage(
   () => import('../features/governance-policies/index.ts'),
   'GovernancePoliciesPage',
@@ -480,6 +488,22 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <LoadsMarketplacePage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/treasury-reports"
+            element={
+              <ProtectedModule withShell={false}>
+                <TreasuryReportsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/treasury-reports/accounts/:platformAccountId"
+            element={
+              <ProtectedModule withShell={false}>
+                <TreasuryAccountStatementPage />
               </ProtectedModule>
             }
           />

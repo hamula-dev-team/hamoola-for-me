@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../../../../shared/i18n/index.ts';
 import type {
@@ -53,19 +54,21 @@ describe('ProviderTreasuryCard', () => {
     const map = new Map<string, PlatformFinancialAccountDto>([['YER', yerAccount]]);
 
     render(
-      <I18nextProvider i18n={i18n}>
-        <ProviderTreasuryCard
-          provider={sampleProvider}
-          currencySlots={['YER', 'SAR', 'USD']}
-          accountsByCurrency={map}
-          isArabic
-          activePlatformTopupCount={2}
-          togglingId={null}
-          onAddAccount={onAdd}
-          onEditAccount={vi.fn()}
-          onToggleAccount={vi.fn()}
-        />
-      </I18nextProvider>,
+      <MemoryRouter>
+        <I18nextProvider i18n={i18n}>
+          <ProviderTreasuryCard
+            provider={sampleProvider}
+            currencySlots={['YER', 'SAR', 'USD']}
+            accountsByCurrency={map}
+            isArabic
+            activePlatformTopupCount={2}
+            togglingId={null}
+            onAddAccount={onAdd}
+            onEditAccount={vi.fn()}
+            onToggleAccount={vi.fn()}
+          />
+        </I18nextProvider>
+      </MemoryRouter>,
     );
 
     expect(screen.getByText('3001234567')).toBeTruthy();

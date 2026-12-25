@@ -285,4 +285,28 @@
   <data name="Finance.Providers.ManualPayoutDisabled" xml:space="preserve">
     <value>Manual transfer payouts are currently disabled for this bank or e-wallet.</value>
   </data>
+  <data name="Finance.Payouts.InsufficientTreasuryBalance" xml:space="preserve">
+    <value>The selected Hamoola treasury account does not have enough balance to cover this payout. Choose another treasury account or transfer funds between Hamoola accounts first.</value>
+  </data>
+  <data name="Finance.Treasury.SameAccountTransfer" xml:space="preserve">
+    <value>Source and destination treasury accounts cannot be the same.</value>
+  </data>
+  <data name="Finance.Treasury.AccountInactive" xml:space="preserve">
+    <value>The selected Hamoola treasury account must be active.</value>
+  </data>
+  <data name="Finance.Treasury.ReferenceRequired" xml:space="preserve">
+    <value>Please provide a bank or transfer reference number (at least 3 characters).</value>
+  </data>
+  <data name="Finance.Treasury.NotesRequired" xml:space="preserve">
+    <value>Please enter a clear audit description (at least 5 characters).</value>
+  </data>
+  <data name="Finance.Treasury.FundingReasonMinLength" xml:space="preserve">
+    <value>Treasury capital funding requires a documented audit justification of at least 10 characters.</value>
+  </data>
+  <data name="Finance.Treasury.InsufficientSourceBalance" xml:space="preserve">
+    <value>Insufficient balance in the source treasury account to cover the transfer amount and fee.</value>
+  </data>
+  <data name="Finance.Treasury.InvalidReportedBalance" xml:space="preserve">
+    <value>Actual reported bank balance must be zero or greater.</value>
+  </data>
 </root>

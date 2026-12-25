@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import type {
@@ -270,7 +271,14 @@ export function ProviderTreasuryCard({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      to={`/finance/treasury-reports/accounts/${acc.platformAccountId}`}
+                      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-primary-border bg-primary-soft px-2 text-[11px] font-bold text-primary-text transition hover:bg-primary hover:text-on-accent"
+                    >
+                      <AppIcon name="fileText" size="xs" />
+                      <span>{t('treasuryReports:actions.viewStatement')}</span>
+                    </Link>
                     <button
                       type="button"
                       onClick={() => onEditAccount(acc)}

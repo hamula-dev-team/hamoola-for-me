@@ -285,4 +285,28 @@
   <data name="Finance.Providers.ManualPayoutDisabled" xml:space="preserve">
     <value>السحب بالتحويل اليدوي غير مفعّل حالياً لهذا البنك أو المحفظة.</value>
   </data>
+  <data name="Finance.Payouts.InsufficientTreasuryBalance" xml:space="preserve">
+    <value>رصيد حساب خزينة حمولة المختار غير كافٍ لتغطية مبلغ السحب. يرجى اختيار حساب خزينة آخر أو تنفيذ تحويل بين حسابات حمولة أولاً.</value>
+  </data>
+  <data name="Finance.Treasury.SameAccountTransfer" xml:space="preserve">
+    <value>لا يمكن التحويل من وإلى نفس حساب الخزينة.</value>
+  </data>
+  <data name="Finance.Treasury.AccountInactive" xml:space="preserve">
+    <value>يجب أن يكون حساب خزينة حمولة نشطاً لإتمام العملية.</value>
+  </data>
+  <data name="Finance.Treasury.ReferenceRequired" xml:space="preserve">
+    <value>يرجى إدخال رقم مرجع التحويل أو الإشعار البنكي (3 أحرف على الأقل).</value>
+  </data>
+  <data name="Finance.Treasury.NotesRequired" xml:space="preserve">
+    <value>يرجى كتابة بيان واضح للعملية (5 أحرف على الأقل).</value>
+  </data>
+  <data name="Finance.Treasury.FundingReasonMinLength" xml:space="preserve">
+    <value>تتطلب تغذية الخزينة بياناً موثقاً لا يقل عن 10 أحرف.</value>
+  </data>
+  <data name="Finance.Treasury.InsufficientSourceBalance" xml:space="preserve">
+    <value>الرصيد المتوفر في حساب الخزينة المصدر غير كافٍ لتغطية مبلغ التحويل ورسومه.</value>
+  </data>
+  <data name="Finance.Treasury.InvalidReportedBalance" xml:space="preserve">
+    <value>يجب أن يكون الرصيد البنكي الفعلي صفراً أو أكبر.</value>
+  </data>
 </root>

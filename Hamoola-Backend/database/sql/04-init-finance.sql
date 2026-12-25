@@ -147,7 +147,8 @@ CREATE TABLE finance.ledger_commits (
     CONSTRAINT chk_lc_commit_type CHECK (commit_type IN (
         'WalletTopUp', 'PublishPreHold', 'PublishPreHoldRelease',
         'EscrowHold', 'EscrowRelease', 'EscrowCompensation', 'EscrowDisposition',
-        'PayoutHold', 'PayoutSettled', 'PayoutReleasedBack', 'Adjustment'
+        'PayoutHold', 'PayoutSettled', 'PayoutReleasedBack', 'Adjustment',
+        'TreasuryTransfer', 'TreasuryFunding'
     )),
     CONSTRAINT chk_lc_balanced CHECK (
         total_debit_amount > 0 AND total_credit_amount > 0 AND total_debit_amount = total_credit_amount
@@ -956,6 +957,49 @@ CREATE UNIQUE INDEX uq_pr_platform_ext_ref
 
 CREATE INDEX ix_pr_finance_queue
     ON finance.payout_requests (payout_status, created_at_utc ASC);
+
+-- 17. finance.treasury_reconciliation_snapshots (Append-Only Bank/Wallet Statement Audit Certificates)
+CREATE TABLE finance.treasury_reconciliation_snapshots (
+    snapshot_id                 uuid            NOT NULL DEFAULT gen_random_uuid(),
+    platform_account_id         uuid            NOT NULL,
+    currency_code               char(3)         NOT NULL,
+    ledger_balance_at_check     numeric(20,4)   NOT NULL,
+    actual_reported_balance     numeric(20,4)   NOT NULL,
+    variance_amount             numeric(20,4)   NOT NULL,
+    reconciliation_status       varchar(24)     NOT NULL,
+    statement_reference         varchar(128)    NULL,
+    notes                       text            NULL,
+    checked_by_actor_user_id    uuid            NOT NULL,
+    checked_at_utc              timestamptz     NOT NULL DEFAULT now(),
+
+    CONSTRAINT pk_treasury_reconciliation_snapshots PRIMARY KEY (snapshot_id),
+    CONSTRAINT fk_trs_platform_account FOREIGN KEY (platform_account_id)
+        REFERENCES finance.platform_financial_accounts (platform_account_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_trs_currency FOREIGN KEY (currency_code)
+        REFERENCES administration.currencies (currency_code) ON DELETE RESTRICT,
+    CONSTRAINT chk_trs_actual_nonneg CHECK (actual_reported_balance >= 0),
+    CONSTRAINT chk_trs_status CHECK (reconciliation_status IN ('Matched', 'Discrepancy'))
+);
+
+CREATE INDEX ix_trs_account_checked_at
+    ON finance.treasury_reconciliation_snapshots (platform_account_id, checked_at_utc DESC);
+
+CREATE INDEX ix_trs_currency_checked_at
+    ON finance.treasury_reconciliation_snapshots (currency_code, checked_at_utc DESC);
+
+CREATE OR REPLACE FUNCTION finance.fn_prevent_treasury_snapshot_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RAISE EXCEPTION 'TreasuryReconciliationSnapshot % is append-only; % operations are forbidden.', OLD.snapshot_id, TG_OP;
+END;
+$$;
+
+CREATE TRIGGER trg_treasury_snapshots_immutable
+    BEFORE UPDATE OR DELETE ON finance.treasury_reconciliation_snapshots
+    FOR EACH ROW
+    EXECUTE FUNCTION finance.fn_prevent_treasury_snapshot_mutation();
 
 -- ============================================================================
 -- Seed v1 Manual-Receipt Yemeni Financial Providers Directory (Zero Secrets / API Keys)

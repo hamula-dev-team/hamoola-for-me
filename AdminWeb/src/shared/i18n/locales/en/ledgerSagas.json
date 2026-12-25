@@ -67,6 +67,8 @@
     "PayoutSettled": "Payout Disbursed",
     "PayoutReleasedBack": "Rejected Payout Refund",
     "Adjustment": "Balance Adjustment",
+    "TreasuryTransfer": "Hamoola Account Transfer",
+    "TreasuryFunding": "Treasury Funding",
     "OpeningBalance": "Opening Balance"
   },
   "sourceOperations": {
@@ -75,6 +77,8 @@
     "PayoutRequest": "Balance Payout Request",
     "EscrowOperation": "Load Escrow Operation",
     "WalletAdjustment": "Admin Balance Adjustment",
+    "TreasuryInternalTransfer": "Hamoola Inter-Account Transfer",
+    "TreasuryCapitalFunding": "Approved Treasury Funding",
     "DevOpeningBalance": "Opening Balance Seed",
     "LedgerReversal": "Counter Reversal Entry",
     "CompensationSaga": "Escrow Recovery Flow",
@@ -91,6 +95,8 @@
     "PayoutClearing": "Payout Settlement Account",
     "PlatformFeeRevenue": "Platform Fees & Revenue Account",
     "AdjustmentOffset": "Balance Adjustments Offset Account",
+    "PlatformTreasuryEquity": "Platform Treasury Capital Account",
+    "TreasuryTransferFeeExpense": "Inter-Account Transfer Fee Expense",
     "SystemOther": "Platform System Ledger Account"
   },
   "outboxEvents": {

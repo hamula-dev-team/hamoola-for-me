@@ -22,6 +22,8 @@ public sealed class LedgerCommit
         "PayoutSettled",
         "PayoutReleasedBack",
         "Adjustment",
+        "TreasuryTransfer",
+        "TreasuryFunding",
     };
 
     private readonly List<LedgerEntry> _entries = [];

@@ -154,6 +154,7 @@
     "selectPlatformAccount": "Hamoula Treasury Source ({{currency}})",
     "selectPlaceholder": "Select Hamoula paying account...",
     "noPayoutAccounts": "No active treasury payout account for {{currency}}. Enable one in Banks & Wallets first.",
+    "insufficientTreasuryBalance": "Selected treasury account balance ({{balance}}) is lower than net payout ({{required}}). Select another account or transfer funds between Hamoola accounts first.",
     "externalPayoutRefLabel": "Outgoing Bank Reference (Required)",
     "externalPayoutRefPlaceholder": "Enter outgoing bank or wallet reference...",
     "payoutReceiptLabel": "Outgoing Bank Slip (Optional)",

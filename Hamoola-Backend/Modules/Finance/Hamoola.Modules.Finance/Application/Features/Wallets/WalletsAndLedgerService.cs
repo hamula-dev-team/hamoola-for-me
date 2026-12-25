@@ -769,6 +769,8 @@ internal sealed class WalletsAndLedgerService(
             "PayoutRequest" => $"PAY-{shortHex}",
             "EscrowOperation" => $"ESC-{shortHex}",
             "WalletAdjustment" => $"ADJ-{shortHex}",
+            "TreasuryInternalTransfer" => $"TRN-{shortHex}",
+            "TreasuryCapitalFunding" => $"FND-{shortHex}",
             "DevOpeningBalance" => $"OPN-{shortHex}",
             "LedgerReversal" => !string.IsNullOrWhiteSpace(reversesCommitReference)
                 ? reversesCommitReference
@@ -798,6 +800,8 @@ internal sealed class WalletsAndLedgerService(
             DoubleEntryLedgerService.PayoutClearingCode => "PayoutClearing",
             DoubleEntryLedgerService.PlatformFeeRevenueCode => "PlatformFeeRevenue",
             DoubleEntryLedgerService.AdjustmentOffsetCode => "AdjustmentOffset",
+            DoubleEntryLedgerService.PlatformTreasuryEquityCode => "PlatformTreasuryEquity",
+            DoubleEntryLedgerService.TreasuryTransferFeeExpenseCode => "TreasuryTransferFeeExpense",
             _ => "SystemOther",
         };
     }

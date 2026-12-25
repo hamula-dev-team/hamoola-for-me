@@ -13,11 +13,14 @@ export function resolveCommitTone(
       return 'success';
     case 'PayoutSettled':
     case 'PayoutHold':
+    case 'TreasuryTransfer':
       return 'info';
     case 'PayoutReleasedBack':
     case 'EscrowHold':
     case 'PublishPreHold':
       return 'warning';
+    case 'TreasuryFunding':
+      return 'success';
     case 'EscrowCompensation':
     case 'EscrowDisposition':
     case 'Adjustment':
@@ -41,7 +44,9 @@ export type LedgerCommitType =
   | 'PayoutHold'
   | 'PayoutSettled'
   | 'PayoutReleasedBack'
-  | 'Adjustment';
+  | 'Adjustment'
+  | 'TreasuryTransfer'
+  | 'TreasuryFunding';
 
 export type LedgerAccountDisplayKey =
   | 'WalletAvailable'
@@ -51,6 +56,8 @@ export type LedgerAccountDisplayKey =
   | 'PayoutClearing'
   | 'PlatformFeeRevenue'
   | 'AdjustmentOffset'
+  | 'PlatformTreasuryEquity'
+  | 'TreasuryTransferFeeExpense'
   | 'SystemOther';
 
 export type SagaStatus =
@@ -255,6 +262,8 @@ const KNOWN_SOURCE_OPS = new Set([
   'PayoutRequest',
   'EscrowOperation',
   'WalletAdjustment',
+  'TreasuryInternalTransfer',
+  'TreasuryCapitalFunding',
   'DevOpeningBalance',
   'LedgerReversal',
   'CompensationSaga',
@@ -288,6 +297,10 @@ export function formatFriendlyOperationCode(
       return `ESC-${hex}`;
     case 'WalletAdjustment':
       return `ADJ-${hex}`;
+    case 'TreasuryInternalTransfer':
+      return `TRN-${hex}`;
+    case 'TreasuryCapitalFunding':
+      return `FND-${hex}`;
     case 'DevOpeningBalance':
       return `OPN-${hex}`;
     default:
@@ -369,6 +382,10 @@ export function formatLedgerEntryTitle(
       return t('ledgerSagas:accountLabels.PlatformFeeRevenue');
     case 'AdjustmentOffset':
       return t('ledgerSagas:accountLabels.AdjustmentOffset');
+    case 'PlatformTreasuryEquity':
+      return t('ledgerSagas:accountLabels.PlatformTreasuryEquity');
+    case 'TreasuryTransferFeeExpense':
+      return t('ledgerSagas:accountLabels.TreasuryTransferFeeExpense');
     default:
       return t('ledgerSagas:accountLabels.SystemOther');
   }

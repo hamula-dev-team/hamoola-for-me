@@ -1554,6 +1554,72 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("wallet_topup_requests", "finance");
                 });
 
+            modelBuilder.Entity("Hamoola.Modules.Finance.Domain.Treasury.TreasuryReconciliationSnapshot", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("snapshot_id");
+
+                    b.Property<decimal>("ActualReportedBalance")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("actual_reported_balance");
+
+                    b.Property<DateTimeOffset>("CheckedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at_utc");
+
+                    b.Property<Guid>("CheckedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checked_by_actor_user_id");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency_code");
+
+                    b.Property<decimal>("LedgerBalanceAtCheck")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("ledger_balance_at_check");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("PlatformAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("platform_account_id");
+
+                    b.Property<string>("ReconciliationStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("reconciliation_status");
+
+                    b.Property<string>("StatementReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("statement_reference");
+
+                    b.Property<decimal>("VarianceAmount")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("variance_amount");
+
+                    b.HasKey("SnapshotId")
+                        .HasName("pk_treasury_reconciliation_snapshots");
+
+                    b.HasIndex("CurrencyCode", "CheckedAtUtc")
+                        .HasDatabaseName("ix_trs_currency_checked_at");
+
+                    b.HasIndex("PlatformAccountId", "CheckedAtUtc")
+                        .HasDatabaseName("ix_trs_account_checked_at");
+
+                    b.ToTable("treasury_reconciliation_snapshots", "finance");
+                });
+
             modelBuilder.Entity("Hamoola.Modules.Finance.Domain.Wallets.Wallet", b =>
                 {
                     b.Property<Guid>("WalletId")
@@ -1822,6 +1888,16 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_wallet_topup_requests_wallets_wallet_id");
+                });
+
+            modelBuilder.Entity("Hamoola.Modules.Finance.Domain.Treasury.TreasuryReconciliationSnapshot", b =>
+                {
+                    b.HasOne("Hamoola.Modules.Finance.Domain.Providers.PlatformFinancialAccount", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_treasury_reconciliation_snapshots_platform_financial_accoun");
                 });
 
             modelBuilder.Entity("Hamoola.Modules.Finance.Domain.Escrow.CompensationSaga", b =>

@@ -172,16 +172,27 @@ export function PayoutReviewModal({
     returnObjects: true,
   }) as string[];
 
+  const selectedTreasuryAccount = matchingAccounts.find(
+    (a) => a.platformAccountId === selectedPlatformAccountId,
+  );
+  const selectedTreasuryBalance = selectedTreasuryAccount?.ledgerBalance ?? 0;
+  const hasInsufficientTreasury = Boolean(
+    selectedTreasuryAccount &&
+      selectedTreasuryBalance < request.netDisbursementAmount,
+  );
+
   const treasurySelectItems: SearchableSelectItem[] = matchingAccounts.map(
     (acc) => {
       const prov = providersById.get(acc.financialProviderId);
       const label = isArabic
         ? acc.accountDisplayNameAr
         : acc.accountDisplayNameEn;
+      const accBal = acc.ledgerBalance ?? 0;
+      const enough = accBal >= request.netDisbursementAmount;
       return {
         value: acc.platformAccountId,
         label,
-        subtitle: acc.accountNumberOrIdentifier,
+        subtitle: `${acc.accountNumberOrIdentifier} • ${formatMoneyAmount(accBal, decimalsMap, acc.currencyCode)}`,
         keywords: `${prov?.providerCode ?? ''} ${acc.accountDisplayNameAr} ${acc.accountDisplayNameEn} ${acc.accountNumberOrIdentifier}`,
         leading: (
           <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-line-subtle bg-logo-plate p-0.5">
@@ -197,9 +208,13 @@ export function PayoutReviewModal({
         badge: (
           <span
             dir="ltr"
-            className="rounded bg-primary-soft px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-primary-text"
+            className={`rounded px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${
+              enough
+                ? 'bg-success-soft text-success-strong'
+                : 'bg-danger-subtle text-danger-strong'
+            }`}
           >
-            {acc.currencyCode}
+            {formatMoneyAmount(accBal, decimalsMap, acc.currencyCode)}
           </span>
         ),
       };
@@ -338,7 +353,8 @@ export function PayoutReviewModal({
               busy ||
               uploadingVoucher ||
               selfBlocked ||
-              matchingAccounts.length === 0
+              matchingAccounts.length === 0 ||
+              hasInsufficientTreasury
             }
             onClick={handleDisburse}
             className="admin-btn-press inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
@@ -650,6 +666,25 @@ export function PayoutReviewModal({
                     {fieldError?.field === 'platformFinancialAccountId' && (
                       <p role="alert" className="mt-1 text-[12px] font-semibold text-danger-strong">
                         {t(`topupsPayouts:${fieldError.messageKey}`)}
+                      </p>
+                    )}
+                    {hasInsufficientTreasury && (
+                      <p
+                        role="alert"
+                        className="mt-1.5 rounded-[10px] border border-danger-border bg-danger-subtle px-3 py-1.5 text-[11.5px] font-semibold text-danger-strong"
+                      >
+                        {t('topupsPayouts:drawer.insufficientTreasuryBalance', {
+                          balance: formatMoneyAmount(
+                            selectedTreasuryBalance,
+                            decimalsMap,
+                            request.currencyCode,
+                          ),
+                          required: formatMoneyAmount(
+                            request.netDisbursementAmount,
+                            decimalsMap,
+                            request.currencyCode,
+                          ),
+                        })}
                       </p>
                     )}
                   </div>

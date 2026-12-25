@@ -3,6 +3,7 @@ using Hamoola.Modules.Finance.Domain.Escrow;
 using Hamoola.Modules.Finance.Domain.Ledger;
 using Hamoola.Modules.Finance.Domain.Providers;
 using Hamoola.Modules.Finance.Domain.Transfers;
+using Hamoola.Modules.Finance.Domain.Treasury;
 using Hamoola.Modules.Finance.Domain.Wallets;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,7 @@ internal sealed class FinanceDbContext(
     public DbSet<UserFinancialAccount> UserFinancialAccounts => Set<UserFinancialAccount>();
     public DbSet<WalletTopUpRequest> WalletTopUpRequests => Set<WalletTopUpRequest>();
     public DbSet<PayoutRequest> PayoutRequests => Set<PayoutRequest>();
+    public DbSet<TreasuryReconciliationSnapshot> TreasuryReconciliationSnapshots => Set<TreasuryReconciliationSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

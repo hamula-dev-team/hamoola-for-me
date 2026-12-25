@@ -132,6 +132,14 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
     labelKey: 'nav.groups.finance',
     items: [
       {
+        id: 'treasury-reports',
+        path: '/finance/treasury-reports',
+        labelKey: 'nav.items.treasuryReports',
+        icon: 'dashboard',
+        roles: ['SuperAdmin', 'FinanceAdmin'],
+        implemented: true,
+      },
+      {
         id: 'currencies',
         path: '/finance/currencies',
         labelKey: 'nav.items.currencies',

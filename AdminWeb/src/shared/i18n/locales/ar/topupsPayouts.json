@@ -154,6 +154,7 @@
     "selectPlatformAccount": "حساب خزينة حمولة الصارف ({{currency}})",
     "selectPlaceholder": "اختر حساب حمولة الذي حوّلت منه...",
     "noPayoutAccounts": "لا توجد حسابات خزينة مفعّلة للسحب بعملة {{currency}}. فعّل حساباً من شاشة «البنوك والمحافظ» أولاً.",
+    "insufficientTreasuryBalance": "رصيد حساب الخزينة المختار ({{balance}}) أقل من الصافي المطلوب ({{required}}). اختر حساباً آخر أو نفّذ «تحويل بين حسابات حمولة» أولاً.",
     "externalPayoutRefLabel": "رقم الحوالة الصادرة من البنك (إلزامي)",
     "externalPayoutRefPlaceholder": "أدخل رقم عملية التحويل الصادرة...",
     "payoutReceiptLabel": "إشعار التحويل البنكي الصادر (اختياري)",
