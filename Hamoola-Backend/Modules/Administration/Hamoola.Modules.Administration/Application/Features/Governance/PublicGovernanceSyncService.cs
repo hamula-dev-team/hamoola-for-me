@@ -78,12 +78,23 @@ internal sealed class PublicGovernanceSyncService(IAdministrationDbContext db)
                 current.AllowOpenBiddingWithZeroBalance)
             : new PublicGovernanceLimitsDto(30, 120, 30, 60, 20, 15, 10, false, 30, 6, 5, 10, 25, 15, 1440, 60, 30, 10080, 10, 50, 300, false, true);
 
+        var actorRates = await db.ActorOperationPolicies
+            .AsNoTracking()
+            .Where(x => x.IsActive)
+            .OrderBy(x => x.ActorRoleCode)
+            .Select(x => new PublicCommissionRateDto(
+                x.ActorRoleCode,
+                x.OwnerCommissionRate,
+                x.ProviderCommissionRate))
+            .ToListAsync(ct);
+
         return Result<PublicGovernanceSyncDto>.Success(new PublicGovernanceSyncDto(
             current?.SettingsVersion ?? 1,
             versions,
             audiences,
             distributions,
             pricings,
-            limits));
+            limits,
+            actorRates));
     }
 }

@@ -111,7 +111,8 @@ internal sealed class MarketplaceCycleManagementGateway(
             cycle.BiddingExtensionCount,
             cycle.PublishedAtUtc,
             cycle.ClosedAtUtc,
-            cycle.CloseReasonCode);
+            cycle.CloseReasonCode,
+            cycle.OwnerCommissionRateSnapshot);
 
         return Result<OwnerMarketplaceOverviewDto>.Success(
             new OwnerMarketplaceOverviewDto(loadId, cycleDto, activeHolds, bidDtos));

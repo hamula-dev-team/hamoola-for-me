@@ -172,6 +172,14 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         implemented: true,
       },
       {
+        id: 'user-wallets',
+        path: '/finance/wallets',
+        labelKey: 'nav.items.userWallets',
+        icon: 'wallet',
+        roles: ['SuperAdmin', 'FinanceAdmin'],
+        implemented: true,
+      },
+      {
         id: 'ledger-sagas',
         path: '/finance/ledger-sagas',
         labelKey: 'nav.items.ledgerSagas',

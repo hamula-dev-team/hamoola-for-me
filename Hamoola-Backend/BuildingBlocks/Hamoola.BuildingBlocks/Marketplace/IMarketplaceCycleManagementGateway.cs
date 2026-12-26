@@ -40,7 +40,8 @@ public sealed record OwnerPublishingCycleSummaryDto(
     int BiddingExtensionCount,
     DateTimeOffset PublishedAtUtc,
     DateTimeOffset? ClosedAtUtc,
-    string? CloseReasonCode);
+    string? CloseReasonCode,
+    decimal OwnerCommissionRateSnapshot = 0m);
 
 public sealed record OwnerCycleHoldSummaryDto(
     Guid HoldId,

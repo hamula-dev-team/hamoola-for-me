@@ -20,6 +20,7 @@ export interface SchedulePricingStepProps {
   allowedPricingModes: PublicGovernancePolicyItem[];
   allowedAudiences: PublicGovernancePolicyItem[];
   readiness: PublishReadinessSummary;
+  ownerCommissionRate?: number;
   onChangePricingMode: (
     nextMode: 'OpenBidding' | 'FixedPriceInstantBook',
   ) => void;
@@ -53,12 +54,22 @@ export function SchedulePricingStep({
   allowedPricingModes,
   allowedAudiences,
   readiness,
+  ownerCommissionRate = 0,
   onChangePricingMode,
   onChangeAudience,
   onUpdatePayload,
 }: SchedulePricingStepProps) {
   const { t } = useTranslation('loads');
   const uid = useId();
+
+  const ratePctLabel = `${Number((ownerCommissionRate * 100).toFixed(2))}%`;
+  const rawFreight =
+    typeof payload.freightPriceAmount === 'number' && payload.freightPriceAmount > 0
+      ? payload.freightPriceAmount
+      : 0;
+  const previewFee = Math.round(rawFreight * ownerCommissionRate * 100) / 100;
+  const previewTotal = Math.round((rawFreight + previewFee) * 100) / 100;
+  const currencyLabel = payload.loadCurrency ?? 'YER';
 
   const checklistItems = [
     { ok: readiness.stopsOk, key: 'checkStops' },
@@ -302,6 +313,54 @@ export function SchedulePricingStep({
               )}
             </SearchableSelect>
           </div>
+        )}
+      </div>
+
+      <div className="rounded-[14px] border border-primary-border bg-primary-soft/35 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AppIcon name="coins" size="sm" className="text-primary-text" />
+            <h3 className="text-[13.5px] font-bold text-ink">
+              {t('editor.pricing.commissionPreviewTitle')}
+            </h3>
+          </div>
+          <span
+            dir="ltr"
+            className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-[12px] font-bold text-primary-text"
+          >
+            {ratePctLabel}
+          </span>
+        </div>
+
+        {pricingMode === 'FixedPriceInstantBook' && rawFreight > 0 ? (
+          <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 text-[12.5px]">
+            <div className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2">
+              <dt className="text-ink-muted">{t('editor.pricing.commissionFreightLabel')}</dt>
+              <dd dir="ltr" className="mt-0.5 font-mono font-bold text-ink tabular-nums">
+                {rawFreight.toLocaleString()} {currencyLabel}
+              </dd>
+            </div>
+            <div className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2">
+              <dt className="text-ink-muted">
+                {t('editor.pricing.commissionFeeLabel', { rate: ratePctLabel })}
+              </dt>
+              <dd dir="ltr" className="mt-0.5 font-mono font-bold text-ink-secondary tabular-nums">
+                {previewFee.toLocaleString()} {currencyLabel}
+              </dd>
+            </div>
+            <div className="rounded-[10px] border border-primary-border bg-surface px-3 py-2">
+              <dt className="font-semibold text-primary-text">
+                {t('editor.pricing.commissionTotalHoldLabel')}
+              </dt>
+              <dd dir="ltr" className="mt-0.5 font-mono font-extrabold text-primary-text tabular-nums">
+                {previewTotal.toLocaleString()} {currencyLabel}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-secondary">
+            {t('editor.pricing.commissionOpenBiddingHint', { rate: ratePctLabel })}
+          </p>
         )}
       </div>
 

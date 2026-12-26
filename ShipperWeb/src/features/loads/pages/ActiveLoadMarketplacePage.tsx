@@ -872,11 +872,20 @@ export function ActiveLoadMarketplacePage() {
         open={Boolean(acceptingBid)}
         tone="neutral"
         title={t('loads:marketplace.acceptBidConfirmTitle')}
-        description={t('loads:marketplace.acceptBidConfirmDesc', {
-          bidder: acceptingBid?.bidderDisplayName ?? '',
-          amount: acceptingBid?.offeredAmount.toLocaleString() ?? '0',
-          currency: acceptingBid?.currencyCode ?? '',
-        })}
+        description={(() => {
+          const freight = acceptingBid?.offeredAmount ?? 0;
+          const rate = currentCycle?.ownerCommissionRateSnapshot ?? 0;
+          const fee = Math.round(freight * rate * 100) / 100;
+          const total = Math.round((freight + fee) * 100) / 100;
+          return t('loads:marketplace.acceptBidConfirmDescDetailed', {
+            bidder: acceptingBid?.bidderDisplayName ?? '',
+            freight: freight.toLocaleString(),
+            rate: `${Number((rate * 100).toFixed(2))}%`,
+            fee: fee.toLocaleString(),
+            total: total.toLocaleString(),
+            currency: acceptingBid?.currencyCode ?? '',
+          });
+        })()}
         confirmLabel={t('loads:marketplace.acceptBidBtn')}
         cancelLabel={t('common:actions.cancel')}
         busy={mutating}

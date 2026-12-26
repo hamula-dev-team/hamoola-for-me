@@ -126,6 +126,15 @@ export function MarketplaceLoadDetailsPage() {
       typeof load.freightPriceAmount === 'number' &&
       load.freightPriceAmount > 0,
   );
+  const providerCommissionRate = catalogs?.providerCommissionRate ?? 0;
+  const instantBookGross = load?.freightPriceAmount ?? 0;
+  const instantBookCommission =
+    Math.round(instantBookGross * providerCommissionRate * 100) / 100;
+  const instantBookNet = Math.max(
+    0,
+    Math.round((instantBookGross - instantBookCommission) * 100) / 100,
+  );
+  const commissionRatePct = `${Number((providerCommissionRate * 100).toFixed(2))}%`;
 
   const handleInstantBookConfirm = async () => {
     if (!load) return;
@@ -413,6 +422,30 @@ export function MarketplaceLoadDetailsPage() {
                 amount: formatMoneyAmount(load.freightPriceAmount ?? 0, load.loadCurrency, lang),
               })}
             </p>
+            <div className="mt-3.5 space-y-2 rounded-[12px] border border-line-subtle bg-surface-subtle p-3 text-[12.5px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">{t('marketplace:search.card.fixedPrice')}</span>
+                <span dir="ltr" className="font-mono font-bold text-ink tabular-nums">
+                  {formatMoneyAmount(instantBookGross, load.loadCurrency, lang)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">
+                  {t('marketplace:bidding.commissionPreviewLabel', { rate: commissionRatePct })}
+                </span>
+                <span dir="ltr" className="font-mono font-bold text-ink-secondary tabular-nums">
+                  − {formatMoneyAmount(instantBookCommission, load.loadCurrency, lang)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
+                <span className="font-bold text-success-strong">
+                  {t('marketplace:bidding.netPayoutPreviewLabel')}
+                </span>
+                <span dir="ltr" className="font-mono font-extrabold text-success-strong tabular-nums">
+                  {formatMoneyAmount(instantBookNet, load.loadCurrency, lang)}
+                </span>
+              </div>
+            </div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"

@@ -335,6 +335,13 @@ export function LoadDraftWorkspacePage() {
             allowedPricingModes={ws.allowedPricingModes}
             allowedAudiences={ws.allowedAudiences}
             readiness={ws.readiness}
+            ownerCommissionRate={
+              ws.catalogs?.governance?.commissionRates?.find(
+                (r) =>
+                  r.actorRoleCode ===
+                  (ws.isCommercial ? 'CommercialShipper' : 'IndividualShipper'),
+              )?.ownerCommissionRate ?? 0
+            }
             onChangePricingMode={ws.setPricingMode}
             onChangeAudience={ws.setAudience}
             onUpdatePayload={ws.updatePayload}

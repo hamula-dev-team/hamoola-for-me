@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
@@ -33,6 +34,111 @@ internal sealed class WalletsAndLedgerService(
 
         var dtos = await MapWalletsAsync(wallets, actor.AccountId, ct);
         return Result<IReadOnlyList<WalletRecordDto>>.Success(dtos);
+    }
+
+    public async Task<Result<(IReadOnlyList<WalletRecordDto> Items, PaginationMeta Meta)>> ListWalletsPagedAsync(
+        WalletListQuery query,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<(IReadOnlyList<WalletRecordDto>, PaginationMeta)>.Failure(guard.Error!);
+
+        var (page, pageSize) = PaginationMeta.Normalize(query.Page, query.PageSize);
+        var dbQuery = db.Wallets.AsNoTracking();
+
+        var normalizedCurrency = Wallet.NormalizeCurrencyCode(query.CurrencyCode);
+        if (normalizedCurrency is not null)
+        {
+            dbQuery = dbQuery.Where(w => w.CurrencyCode == normalizedCurrency);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            var statusTrim = query.Status.Trim();
+            dbQuery = dbQuery.Where(w => w.WalletStatus == statusTrim);
+        }
+
+        var requiresAccountFilter = !string.IsNullOrWhiteSpace(query.RoleGroup)
+            && !string.Equals(query.RoleGroup, "ALL", StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrWhiteSpace(query.Search);
+
+        if (!requiresAccountFilter)
+        {
+            var totalCount = await dbQuery.CountAsync(ct);
+            var pageWallets = await dbQuery
+                .OrderByDescending(w => w.BalanceUpdatedAtUtc)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(ct);
+
+            var pageDtos = await MapWalletsAsync(pageWallets, actor.AccountId, ct);
+            var meta = new PaginationMeta(page, pageSize, totalCount, page * pageSize < totalCount);
+            return Result<(IReadOnlyList<WalletRecordDto>, PaginationMeta)>.Success((pageDtos, meta));
+        }
+
+        // Bounded scan when filtering by cross-module owner display name or role segment.
+        var allCandidates = await dbQuery
+            .OrderByDescending(w => w.BalanceUpdatedAtUtc)
+            .Take(1000)
+            .ToListAsync(ct);
+        var mapped = await MapWalletsAsync(allCandidates, actor.AccountId, ct);
+
+        IEnumerable<WalletRecordDto> filtered = mapped;
+        if (!string.IsNullOrWhiteSpace(query.RoleGroup)
+            && !string.Equals(query.RoleGroup, "ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            var targetGroup = query.RoleGroup.Trim().ToUpperInvariant();
+            filtered = filtered.Where(w => NormalizeOwnerRoleGroup(w.OwnerRoleLabel) == targetGroup);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var needle = query.Search.Trim();
+            filtered = filtered.Where(w =>
+                w.OwnerDisplayName.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || w.WalletId.ToString().Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || w.OwnerAccountId.ToString().Contains(needle, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var matchedList = filtered.ToList();
+        var pagedItems = matchedList.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var filteredMeta = new PaginationMeta(page, pageSize, matchedList.Count, page * pageSize < matchedList.Count);
+        return Result<(IReadOnlyList<WalletRecordDto>, PaginationMeta)>.Success((pagedItems, filteredMeta));
+    }
+
+    public async Task<Result<IReadOnlyList<WalletCurrencySummaryDto>>> ListWalletSummariesAsync(CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<IReadOnlyList<WalletCurrencySummaryDto>>.Failure(guard.Error!);
+
+        var summaries = await db.Wallets
+            .AsNoTracking()
+            .GroupBy(w => w.CurrencyCode)
+            .Select(g => new WalletCurrencySummaryDto(
+                g.Key,
+                g.Sum(x => x.AvailableBalance),
+                g.Sum(x => x.HeldBalance),
+                g.Count(x => x.WalletStatus == "Active"),
+                g.Count(x => x.WalletStatus == "Frozen"),
+                g.Count(x => x.WalletStatus == "Closed"),
+                g.Count()))
+            .OrderBy(x => x.CurrencyCode)
+            .ToListAsync(ct);
+
+        return Result<IReadOnlyList<WalletCurrencySummaryDto>>.Success(summaries);
+    }
+
+    private static string? NormalizeOwnerRoleGroup(string? rawRole)
+    {
+        if (string.IsNullOrWhiteSpace(rawRole)) return null;
+        return rawRole.Trim() switch
+        {
+            "SHIPPER_INDIVIDUAL" or "ShipperIndividual" => "SHIPPER_INDIVIDUAL",
+            "SHIPPER_BUSINESS" or "ShipperBusiness" or "ShipperOwner" => "SHIPPER_BUSINESS",
+            "TRANSPORT_PARTNER" or "PARTNER_DISPATCHER" or "PartnerDispatcher" or "TransportPartner" => "TRANSPORT_PARTNER",
+            "INDEPENDENT_DRIVER" or "IndependentDriver" => "INDEPENDENT_DRIVER",
+            _ => null,
+        };
     }
 
     public async Task<Result<WalletReconciliationResultDto>> ReconcileWalletAsync(

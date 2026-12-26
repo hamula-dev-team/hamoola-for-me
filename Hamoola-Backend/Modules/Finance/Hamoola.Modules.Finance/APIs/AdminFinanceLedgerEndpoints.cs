@@ -19,17 +19,51 @@ internal static class AdminFinanceLedgerEndpoints
             .WithTags("Admin Finance - Wallets & Ledger");
 
         group.MapGet("/wallets", async (
+            string? roleGroup,
+            string? currencyCode,
+            string? status,
+            string? search,
+            int? page,
+            int? pageSize,
             WalletsAndLedgerService svc,
             HttpContext http,
             IStringLocalizer<FinanceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
-            EndpointResultMapper.ToOk(await svc.ListWalletsAsync(ct), http, loc, shared))
+        {
+            var res = await svc.ListWalletsPagedAsync(
+                new WalletListQuery(
+                    RoleGroup: roleGroup,
+                    CurrencyCode: currencyCode,
+                    Status: status,
+                    Search: search,
+                    Page: page ?? 1,
+                    PageSize: pageSize ?? 50),
+                ct);
+            if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
+            return Results.Ok(ApiResponse<IReadOnlyList<WalletRecordDto>>.Ok(
+                res.Value.Items,
+                meta: res.Value.Meta,
+                traceId: EndpointResultMapper.ResolveTraceId(http)));
+        })
             .WithName("AdminListFinanceWallets")
-            .WithSummary("Lists operational wallet balance projections for FinanceAdmin/SuperAdmin governance.")
+            .WithSummary("Lists operational wallet balance projections with server-side filters and pagination.")
             .Produces<ApiResponse<IReadOnlyList<WalletRecordDto>>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<IReadOnlyList<WalletRecordDto>>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<IReadOnlyList<WalletRecordDto>>>(StatusCodes.Status403Forbidden);
+
+        group.MapGet("/wallets/summary", async (
+            WalletsAndLedgerService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListWalletSummariesAsync(ct), http, loc, shared))
+            .WithName("AdminGetFinanceWalletsSummary")
+            .WithSummary("Returns server-aggregated wallet balances and counts grouped by currency.")
+            .Produces<ApiResponse<IReadOnlyList<WalletCurrencySummaryDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<WalletCurrencySummaryDto>>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<IReadOnlyList<WalletCurrencySummaryDto>>>(StatusCodes.Status403Forbidden);
 
         group.MapPost("/wallets/{walletId:guid}/reconcile", async (
             Guid walletId,

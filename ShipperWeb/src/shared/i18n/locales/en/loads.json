@@ -228,7 +228,12 @@
       "checkStops": "Pickup & Dropoff stops completed inside coverage",
       "checkCargo": "Cargo category, at least one item, and positive weight set",
       "checkWindows": "Pickup start and end window set",
-      "checkFixed": "Truck specs and fixed freight amount set"
+      "checkFixed": "Truck specs and fixed freight amount set",
+      "commissionPreviewTitle": "Hamoola Commission Preview",
+      "commissionFreightLabel": "Freight Amount",
+      "commissionFeeLabel": "Platform Fee ({{rate}})",
+      "commissionTotalHoldLabel": "Total Escrow Held",
+      "commissionOpenBiddingHint": "Your role's platform fee rate is {{rate}} — preview only with zero deduction when publishing open bidding. Exact fee breakdown appears before accepting any bid."
     },
     "validation": {
       "twoStopsRequired": "At least one Pickup stop and one Dropoff stop are required.",
@@ -303,6 +308,7 @@
       "acceptBidBtn": "Accept Bid & Award",
       "acceptBidConfirmTitle": "Confirm Bid Acceptance & 100% Escrow Hold",
       "acceptBidConfirmDesc": "This load will be awarded to {{bidder}} for {{amount}} {{currency}} and 100% of total escrow (freight + platform fee) will be held immediately from your wallet.",
+      "acceptBidConfirmDescDetailed": "This load will be awarded to {{bidder}}: Freight {{freight}} {{currency}} + Platform Fee ({{rate}}): {{fee}} {{currency}} = Total Escrow held immediately from your available wallet: {{total}} {{currency}}.",
       "awardSectionTitle": "Active Award & Escrow Summary",
       "awardSource": "Award Source",
       "awardSources": {

@@ -6,6 +6,7 @@ import type {
   GeographySyncResponseDto,
   PartnerCatalogBundle,
   PublicCurrenciesSyncResponse,
+  PublicGovernanceSyncResponse,
   PublicVehicleCatalogSyncResponse,
 } from '../types/catalogs.types.ts';
 
@@ -45,16 +46,37 @@ export async function syncPublicCurrencies(
   );
 }
 
+/** Fetches active governance commission rates for live pre-commitment disclosures. */
+export async function syncPublicGovernance(
+  actor?: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<PublicGovernanceSyncResponse | null> {
+  try {
+    return await requestPartnerApi<PublicGovernanceSyncResponse>(
+      '/api/v1/public/catalogs/governance/sync',
+      { method: 'GET', signal },
+      actor,
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** Loads all public Administration reference catalogs needed by PartnerWeb filters & bid forms. */
 export async function fetchPartnerCatalogBundle(
   actor?: PartnerActorHeadersContext,
   signal?: AbortSignal,
 ): Promise<PartnerCatalogBundle> {
-  const [geo, vehicles, currenciesRes] = await Promise.all([
+  const [geo, vehicles, currenciesRes, governanceRes] = await Promise.all([
     syncPublicGeography(actor, signal),
     syncPublicVehicles(actor, signal),
     syncPublicCurrencies(actor, signal),
+    syncPublicGovernance(actor, signal),
   ]);
+
+  const matchedRate = governanceRes?.commissionRates?.find(
+    (r) => r.actorRoleCode === 'TransportPartner',
+  );
 
   return {
     countries: geo.countries ?? [],
@@ -68,5 +90,6 @@ export async function fetchPartnerCatalogBundle(
     currencies: (currenciesRes.currencies ?? []).filter(
       (c) => c.isActive && c.isAllowedForFreight,
     ),
+    providerCommissionRate: matchedRate?.providerCommissionRate ?? 0,
   };
 }

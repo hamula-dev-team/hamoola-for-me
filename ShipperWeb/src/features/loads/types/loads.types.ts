@@ -282,6 +282,12 @@ export interface PublicGovernanceLimits {
   allowOpenBiddingWithZeroBalance: boolean;
 }
 
+export interface PublicCommissionRateDto {
+  actorRoleCode: string;
+  ownerCommissionRate: number;
+  providerCommissionRate: number;
+}
+
 export interface PublicGovernanceSync {
   settingsVersion: number;
   catalogVersions: Record<string, number>;
@@ -289,6 +295,7 @@ export interface PublicGovernanceSync {
   distributionPolicies: PublicGovernancePolicyItem[];
   pricingModePolicies: PublicGovernancePolicyItem[];
   limits: PublicGovernanceLimits;
+  commissionRates?: PublicCommissionRateDto[] | null;
 }
 
 export interface ShipperCatalogBundle {
@@ -529,6 +536,7 @@ export interface OwnerPublishingCycleSummaryDto {
   publishedAtUtc: string;
   closedAtUtc: string | null;
   closeReasonCode: string | null;
+  ownerCommissionRateSnapshot?: number;
 }
 
 export interface OwnerCycleHoldSummaryDto {

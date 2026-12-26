@@ -1,9 +1,15 @@
-import { createApiClient } from '../../../shared/api/httpClient.ts';
+import {
+  createApiClient,
+  requestApiEnvelope,
+  type PaginationMeta,
+} from '../../../shared/api/httpClient.ts';
 import type {
   CompensationSagaDto,
   LedgerCommitDto,
   OutboxMessageDto,
   SagaExecutionAttemptDto,
+  WalletCurrencySummaryDto,
+  WalletListQuery,
   WalletReconciliationResultDto,
   WalletRecordDto,
 } from '../types/ledgerSagas.types.ts';
@@ -235,6 +241,37 @@ export const ledgerSagasApi = {
 
   listWallets(signal?: AbortSignal): Promise<WalletRecordDto[]> {
     return requestLedgerJson<WalletRecordDto[]>('/wallets', { signal });
+  },
+
+  listWalletsPaged(
+    query: WalletListQuery,
+    signal?: AbortSignal,
+  ): Promise<{ data: WalletRecordDto[]; meta: PaginationMeta | null }> {
+    const params = new URLSearchParams();
+    if (query.roleGroup && query.roleGroup !== 'ALL') {
+      params.set('roleGroup', query.roleGroup);
+    }
+    if (query.currencyCode && query.currencyCode !== 'ALL') {
+      params.set('currencyCode', query.currencyCode);
+    }
+    if (query.status) {
+      params.set('status', query.status);
+    }
+    if (query.search?.trim()) {
+      params.set('search', query.search.trim());
+    }
+    params.set('page', String(query.page ?? 1));
+    params.set('pageSize', String(query.pageSize ?? 24));
+    return requestApiEnvelope<WalletRecordDto[]>(
+      `/api/v1/admin/finance/wallets?${params.toString()}`,
+      { signal },
+    );
+  },
+
+  getWalletsSummary(signal?: AbortSignal): Promise<WalletCurrencySummaryDto[]> {
+    return requestLedgerJson<WalletCurrencySummaryDto[]>('/wallets/summary', {
+      signal,
+    });
   },
 
   reconcileWallet(walletId: string): Promise<WalletReconciliationResultDto> {

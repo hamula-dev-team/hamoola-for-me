@@ -16,6 +16,25 @@ public sealed record WalletAdjustmentRequest(
 public sealed record ReverseLedgerCommitRequest(
     string Reason);
 
+/// <summary>Filter and pagination parameters for AdminWeb user wallets management.</summary>
+public sealed record WalletListQuery(
+    string? RoleGroup = null,
+    string? CurrencyCode = null,
+    string? Status = null,
+    string? Search = null,
+    int Page = 1,
+    int PageSize = 50);
+
+/// <summary>Server-aggregated wallet totals across all records grouped by currency.</summary>
+public sealed record WalletCurrencySummaryDto(
+    string CurrencyCode,
+    decimal TotalAvailable,
+    decimal TotalHeld,
+    int ActiveCount,
+    int FrozenCount,
+    int ClosedCount,
+    int TotalCount);
+
 /// <summary>Operational wallet DTO aligned with <c>AdminWeb/src/features/finance-ledger-sagas</c>.</summary>
 public sealed record WalletRecordDto(
     Guid WalletId,

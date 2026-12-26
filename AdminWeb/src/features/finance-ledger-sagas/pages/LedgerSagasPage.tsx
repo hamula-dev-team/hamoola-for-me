@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -814,6 +815,14 @@ export function LedgerSagasPage() {
                 );
               })}
             </div>
+
+            <Link
+              to="/finance/wallets"
+              className="admin-btn-press inline-flex h-10 items-center gap-2 rounded-[10px] border border-primary-border bg-primary-soft px-3.5 text-[13px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+            >
+              <AppIcon name="wallet" size="xs" />
+              <span>{t('ledgerSagas:walletsPage.goToWallets')}</span>
+            </Link>
 
             <button
               type="button"

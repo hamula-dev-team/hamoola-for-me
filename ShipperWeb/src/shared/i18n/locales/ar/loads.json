@@ -228,7 +228,12 @@
       "checkStops": "نقطتا تحميل وتفريغ مكتملتان ضمن النطاق المفعّل",
       "checkCargo": "تحديد فئة البضاعة وإضافة صنف واحد على الأقل والوزن",
       "checkWindows": "تحديد نافذة التحميل",
-      "checkFixed": "تحديد مواصفات الشاحنة ومبلغ السعر الثابت"
+      "checkFixed": "تحديد مواصفات الشاحنة ومبلغ السعر الثابت",
+      "commissionPreviewTitle": "معاينة عمولة حمولة قبل الالتزام",
+      "commissionFreightLabel": "أجرة النقل",
+      "commissionFeeLabel": "عمولة حمولة ({{rate}})",
+      "commissionTotalHoldLabel": "إجمالي الضمان المحجوز",
+      "commissionOpenBiddingHint": "نسبة عمولة حمولة لدورك هي {{rate}} — معاينة فقط ولا يُخصم أي مبلغ عند النشر في المزايدة المفتوحة. ستظهر القيمة الدقيقة قبل قبول أي عرض."
     },
     "validation": {
       "twoStopsRequired": "يجب إضافة نقطة تحميل ونقطة تفريغ على الأقل.",
@@ -303,6 +308,7 @@
       "acceptBidBtn": "قبول العرض والترسية",
       "acceptBidConfirmTitle": "تأكيد قبول العرض وحجز الضمان المالي (100%)",
       "acceptBidConfirmDesc": "سيتم ترسية الشحنة للناقل {{bidder}} بمبلغ أجرة {{amount}} {{currency}} وحجز 100% من إجمالي الضمان المالي (الأجرة + رسوم المنصة) فوراً من محفظتك.",
+      "acceptBidConfirmDescDetailed": "سيتم ترسية الشحنة للناقل {{bidder}}: أجرة النقل {{freight}} {{currency}} + عمولة حمولة ({{rate}}): {{fee}} {{currency}} = إجمالي الضمان المحجوز فوراً من محفظتك المتاحة: {{total}} {{currency}}.",
       "awardSectionTitle": "تفاصيل الترسية والضمان المالي",
       "awardSource": "مصدر الترسية",
       "awardSources": {

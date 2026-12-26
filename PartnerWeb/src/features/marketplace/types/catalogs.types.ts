@@ -200,6 +200,17 @@ export interface PublicCurrenciesSyncResponse {
   currencies: CurrencyDto[] | null;
 }
 
+export interface PublicCommissionRateDto {
+  actorRoleCode: string;
+  ownerCommissionRate: number;
+  providerCommissionRate: number;
+}
+
+export interface PublicGovernanceSyncResponse {
+  settingsVersion: number;
+  commissionRates?: PublicCommissionRateDto[] | null;
+}
+
 export interface PartnerCatalogBundle {
   countries: SyncCountryItemDto[];
   regions: SyncRegionItemDto[];
@@ -210,4 +221,5 @@ export interface PartnerCatalogBundle {
   bodies: BodyTypeDto[];
   trailers: TrailerTypeDto[];
   currencies: CurrencyDto[];
+  providerCommissionRate?: number;
 }

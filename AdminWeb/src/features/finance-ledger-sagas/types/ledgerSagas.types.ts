@@ -207,6 +207,25 @@ export interface OutboxMessageDto {
   createdAtUtc: string;
 }
 
+export interface WalletCurrencySummaryDto {
+  currencyCode: string;
+  totalAvailable: number;
+  totalHeld: number;
+  activeCount: number;
+  frozenCount: number;
+  closedCount: number;
+  totalCount: number;
+}
+
+export interface WalletListQuery {
+  roleGroup?: string;
+  currencyCode?: string;
+  status?: WalletStatus | '';
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface WalletRecordDto {
   walletId: string;
   ownerAccountId: string;

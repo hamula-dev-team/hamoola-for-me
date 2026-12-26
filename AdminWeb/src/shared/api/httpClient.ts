@@ -575,6 +575,84 @@ export async function requestApiJson<T>(
   return body as T;
 }
 
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  hasNextPage: boolean;
+}
+
+export interface PagedApiEnvelope<T> {
+  success?: boolean;
+  code?: string;
+  message?: string;
+  data?: T;
+  meta?: PaginationMeta | null;
+}
+
+/** Executes an authenticated JSON request preserving both `data` and `meta` pagination info. */
+export async function requestApiEnvelope<T>(
+  url: string,
+  init: RequestInit = {},
+): Promise<{ data: T; meta: PaginationMeta | null }> {
+  const targetUrl = resolveApiUrl(url);
+  const isMultipart = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  const originalFormData = isMultipart ? (init.body as FormData) : null;
+
+  const performFetch = async (accessToken: string | null): Promise<Response> => {
+    try {
+      return await fetch(targetUrl, {
+        ...init,
+        credentials: 'include',
+        body: originalFormData ? cloneFormData(originalFormData) : init.body,
+        headers: buildRequestHeaders(init.headers, isMultipart, accessToken),
+      });
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') {
+        throw err;
+      }
+      throw new CatalogApiError('apiUnavailable');
+    }
+  };
+
+  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
+
+  if (response.status === 401 && authBridge?.refreshSession) {
+    const refreshedToken = normalizeToken(await authBridge.refreshSession());
+    if (refreshedToken) {
+      response = await performFetch(refreshedToken);
+    }
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new CatalogApiError('apiUnavailable');
+  }
+
+  let body: PagedApiEnvelope<T>;
+  try {
+    body = (await response.json()) as PagedApiEnvelope<T>;
+  } catch {
+    throw new CatalogApiError('apiUnavailable');
+  }
+
+  if (!response.ok) {
+    const serverMsg = body?.message ?? undefined;
+    if (response.status === 401) throw new CatalogApiError('unauthorized', serverMsg);
+    if (response.status === 403) throw new CatalogApiError('forbidden', serverMsg);
+    if (response.status === 409) throw new CatalogApiError('conflict', serverMsg);
+    if (response.status === 400 || response.status === 422) {
+      throw new CatalogApiError('validation', serverMsg);
+    }
+    throw new CatalogApiError('serverError', serverMsg);
+  }
+
+  return {
+    data: (body.data !== undefined ? body.data : (body as unknown as T)),
+    meta: body.meta ?? null,
+  };
+}
+
 /** Creates a base-path-scoped request helper for a feature API module. */
 export function createApiClient(basePath: string) {
   return function requestScopedJson<T>(

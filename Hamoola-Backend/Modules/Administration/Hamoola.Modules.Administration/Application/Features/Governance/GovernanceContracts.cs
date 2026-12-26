@@ -203,13 +203,19 @@ public sealed record PublishSystemSettingsRequest(
     int SagaMaxAutoRetries,
     string ChangeReason);
 
+public sealed record PublicCommissionRateDto(
+    string ActorRoleCode,
+    decimal OwnerCommissionRate,
+    decimal ProviderCommissionRate);
+
 public sealed record PublicGovernanceSyncDto(
     int SettingsVersion,
     IReadOnlyDictionary<string, long> CatalogVersions,
     IReadOnlyList<PublishingPolicyMatrixDto> AudiencePolicies,
     IReadOnlyList<PublishingPolicyMatrixDto> DistributionPolicies,
     IReadOnlyList<PublishingPolicyMatrixDto> PricingModePolicies,
-    PublicGovernanceLimitsDto Limits);
+    PublicGovernanceLimitsDto Limits,
+    IReadOnlyList<PublicCommissionRateDto>? CommissionRates = null);
 
 public sealed record PublicGovernanceLimitsDto(
     int MinPickupLeadMinutes,

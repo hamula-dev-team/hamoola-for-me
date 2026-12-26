@@ -63,6 +63,16 @@ export function SubmitBidModal({
   const [formError, setFormError] = useState<BidFormError>(null);
 
   const open = Boolean(load);
+  const commissionRate = catalogs?.providerCommissionRate ?? 0;
+  const parsedAmount = Number(offeredAmount.trim());
+  const hasValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const estimatedCommission = hasValidAmount
+    ? Math.round(parsedAmount * commissionRate * 100) / 100
+    : 0;
+  const estimatedNetPayout = hasValidAmount
+    ? Math.max(0, Math.round((parsedAmount - estimatedCommission) * 100) / 100)
+    : 0;
+  const ratePctLabel = `${Number((commissionRate * 100).toFixed(2))}%`;
   useEscapeLayer({
     active: open,
     canDismiss: !submitting,
@@ -216,6 +226,22 @@ export function SubmitBidModal({
                 <span dir="ltr" className="font-mono text-[16px] font-extrabold text-primary-text tabular-nums">{offeredAmount} {load.loadCurrency}</span>
               </div>
               <div className="flex items-center justify-between gap-3">
+                <span className="text-[12px] font-semibold text-ink-muted">
+                  {t('marketplace:bidding.commissionPreviewLabel', { rate: ratePctLabel })}
+                </span>
+                <span dir="ltr" className="font-mono text-[13px] font-bold text-ink-secondary tabular-nums">
+                  − {estimatedCommission.toLocaleString()} {load.loadCurrency}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-[10px] border border-success-border bg-success-soft/50 px-3 py-2">
+                <span className="text-[12.5px] font-bold text-success-strong">
+                  {t('marketplace:bidding.netPayoutPreviewLabel')}
+                </span>
+                <span dir="ltr" className="font-mono text-[14.5px] font-extrabold text-success-strong tabular-nums">
+                  {estimatedNetPayout.toLocaleString()} {load.loadCurrency}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.truckType')}</span>
                 <span className="text-[13px] font-semibold text-ink">{catalogs?.trucks.find((item) => item.truckTypeId === proposedTruckTypeId)?.[lang === 'en' ? 'nameEn' : 'nameAr'] ?? t('marketplace:bidding.keepUnspecified')}</span>
               </div>
@@ -260,6 +286,27 @@ export function SubmitBidModal({
                 {formError.message}
               </p>
             )}
+            <div className="mt-2 rounded-[10px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12px]">
+              {hasValidAmount ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-ink-muted">
+                    {t('marketplace:bidding.commissionPreviewInline', {
+                      rate: ratePctLabel,
+                      fee: `${estimatedCommission.toLocaleString()} ${load.loadCurrency}`,
+                    })}
+                  </span>
+                  <span className="font-bold text-success-strong">
+                    {t('marketplace:bidding.netPayoutInline', {
+                      net: `${estimatedNetPayout.toLocaleString()} ${load.loadCurrency}`,
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-ink-muted">
+                  {t('marketplace:bidding.commissionRateDisclosure', { rate: ratePctLabel })}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
