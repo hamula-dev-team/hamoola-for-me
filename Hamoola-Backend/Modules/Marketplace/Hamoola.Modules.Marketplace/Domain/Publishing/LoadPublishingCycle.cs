@@ -244,6 +244,33 @@ public sealed class LoadPublishingCycle
         return true;
     }
 
+    /// <summary>
+    /// Compensates an uncommitted cross-module publish when <c>TransportRequests</c> fails to persist
+    /// its matching transition to <c>Published</c>. Uses existing <c>ClosedByMaterialEdit</c> stage
+    /// to avoid schema changes while clearly tagging <c>SystemRollback</c> in audit columns.
+    /// </summary>
+    public Result AbortUncommittedPublish(
+        Guid actorUserId,
+        string reasonCode,
+        string? notes,
+        DateTimeOffset nowUtc)
+    {
+        if (CycleStatus != "Published")
+        {
+            return Result.Success();
+        }
+
+        CycleStatus = "ClosedByMaterialEdit";
+        ClosedAtUtc = nowUtc;
+        ClosedByActorUserId = actorUserId;
+        ClosedByActorRole = "SystemRollback";
+        CloseReasonCode = string.IsNullOrWhiteSpace(reasonCode) ? "PUBLISH_PERSISTENCE_ROLLBACK" : reasonCode.Trim();
+        CloseNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        CycleVersion++;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
     public Result MarkAwarded(
         int expectedCycleVersion,
         DateTimeOffset nowUtc)

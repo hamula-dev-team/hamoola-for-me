@@ -24,6 +24,17 @@ public interface IMarketplaceCycleManagementGateway
         PublishLoadCycleCommand command,
         int maxPublishingCyclesPerLoad,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Rolls back a freshly created <c>Published</c> cycle when the caller (<c>TransportRequests</c>)
+    /// fails to persist its own load state transition in the immediately following transaction.
+    /// </summary>
+    Task<Result> AbortOrphanedPublishCycleAsync(
+        Guid publishingCycleId,
+        Guid actorUserId,
+        string reasonCode,
+        string reasonNotes,
+        CancellationToken ct = default);
 }
 
 public sealed record OwnerPublishingCycleSummaryDto(

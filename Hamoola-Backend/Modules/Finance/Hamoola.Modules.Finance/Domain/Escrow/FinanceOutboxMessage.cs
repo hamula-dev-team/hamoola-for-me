@@ -70,6 +70,34 @@ public sealed class FinanceOutboxMessage
         UpdatedAtUtc = nowUtc;
     }
 
+    public void MarkRetryOrDeadLetter(string workerId, string errorCode, string? errorMessage, DateTimeOffset nowUtc)
+    {
+        AttemptCount++;
+        WorkerId = workerId;
+        LastAttemptAtUtc = nowUtc;
+        LastErrorCode = string.IsNullOrWhiteSpace(errorCode) ? "OUTBOX_DISPATCH_FAILED" : errorCode.Trim();
+        LastErrorMessage = string.IsNullOrWhiteSpace(errorMessage) ? null : errorMessage.Trim();
+        LeaseToken = null;
+        LeaseExpiresAtUtc = null;
+
+        if (AttemptCount < MaxAttempts)
+        {
+            MessageStatus = "RetryScheduled";
+            var backoffSeconds = Math.Min(300, (int)Math.Pow(2, AttemptCount) * 15);
+            NextRetryAtUtc = nowUtc.AddSeconds(backoffSeconds);
+            DeadLetteredAtUtc = null;
+        }
+        else
+        {
+            MessageStatus = "DeadLetter";
+            NextRetryAtUtc = null;
+            DeadLetteredAtUtc = nowUtc;
+        }
+
+        ConcurrencyVersion++;
+        UpdatedAtUtc = nowUtc;
+    }
+
     public Result RequeueDeadLetter(DateTimeOffset nowUtc, int additionalAttempts = 1)
     {
         if (MessageStatus != "DeadLetter")

@@ -8,6 +8,7 @@ using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hamoola.Modules.Marketplace.Application.Features.Awarding;
 
@@ -23,7 +24,8 @@ internal sealed class AwardingService(
     IProviderEligibilityGate eligibilityGate,
     INetworkMembershipReader networkMembershipReader,
     TimeProvider timeProvider,
-    IGovernancePolicyReader? governanceReader = null)
+    IGovernancePolicyReader? governanceReader = null,
+    ILogger<AwardingService>? logger = null)
 {
     public async Task<Result<LoadAwardDto>> AcceptBidAsync(
         Guid publishingCycleId,
@@ -188,14 +190,18 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
-        await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
-            LoadId: cycle.LoadId,
-            TargetLoadStatus: "EscrowFunded",
-            ExpectedDraftVersion: null,
-            ActorUserId: actorUserId,
-            ActorRole: actor.ActorRole ?? HamoolaActorRoles.ShipperOwner,
-            ReasonCode: "BID_ACCEPTED_ESCROW_FUNDED",
-            ReasonNotes: $"Bid {bid.BidId} accepted and escrow {escrowRes.Value!.EscrowOperationId} funded."), ct);
+        await SyncAwardedLoadStatusWithRetryAsync(
+            awardId: awardRes.Value!.AwardId,
+            escrowOperationId: escrowRes.Value!.EscrowOperationId,
+            command: new AdminLoadStatusSyncCommand(
+                LoadId: cycle.LoadId,
+                TargetLoadStatus: "EscrowFunded",
+                ExpectedDraftVersion: null,
+                ActorUserId: actorUserId,
+                ActorRole: actor.ActorRole ?? HamoolaActorRoles.ShipperOwner,
+                ReasonCode: "BID_ACCEPTED_ESCROW_FUNDED",
+                ReasonNotes: $"Bid {bid.BidId} accepted and escrow {escrowRes.Value!.EscrowOperationId} funded."),
+            ct: ct);
 
         return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
     }
@@ -387,16 +393,70 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
-        await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
-            LoadId: cycle.LoadId,
-            TargetLoadStatus: "EscrowFunded",
-            ExpectedDraftVersion: null,
-            ActorUserId: actorUserId,
-            ActorRole: actor.ActorRole ?? providerType,
-            ReasonCode: "INSTANT_BOOK_ESCROW_FUNDED",
-            ReasonNotes: $"InstantBook confirmed by {actorAccountId} with escrow {escrowRes.Value!.EscrowOperationId}."), ct);
+        await SyncAwardedLoadStatusWithRetryAsync(
+            awardId: awardRes.Value!.AwardId,
+            escrowOperationId: escrowRes.Value!.EscrowOperationId,
+            command: new AdminLoadStatusSyncCommand(
+                LoadId: cycle.LoadId,
+                TargetLoadStatus: "EscrowFunded",
+                ExpectedDraftVersion: null,
+                ActorUserId: actorUserId,
+                ActorRole: actor.ActorRole ?? providerType,
+                ReasonCode: "INSTANT_BOOK_ESCROW_FUNDED",
+                ReasonNotes: $"InstantBook confirmed by {actorAccountId} with escrow {escrowRes.Value!.EscrowOperationId}."),
+            ct: ct);
 
         return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
+    }
+
+    /// <summary>
+    /// Synchronizes <c>TransportRequests</c> status to <c>EscrowFunded</c> with one immediate retry.
+    /// Never blindly compensates a valid funded escrow on a transient status sync failure; instead
+    /// records a high-severity structured error for operator reconciliation.
+    /// </summary>
+    internal async Task<bool> SyncAwardedLoadStatusWithRetryAsync(
+        Guid awardId,
+        Guid escrowOperationId,
+        AdminLoadStatusSyncCommand command,
+        CancellationToken ct)
+    {
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            try
+            {
+                var syncRes = await transportGateway.SyncLoadStatusAsync(command, ct);
+                if (syncRes.IsSuccess)
+                {
+                    return true;
+                }
+
+                if (attempt == 2)
+                {
+                    logger?.LogError(
+                        "MARKETPLACE_LOAD_STATUS_SYNC_FAILED: Failed to sync Load {LoadId} to {TargetStatus} after Award {AwardId} / Escrow {EscrowOperationId}. Error={ErrorCode}",
+                        command.LoadId,
+                        command.TargetLoadStatus,
+                        awardId,
+                        escrowOperationId,
+                        syncRes.Error?.Code ?? "UNKNOWN");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                if (attempt == 2)
+                {
+                    logger?.LogError(
+                        ex,
+                        "MARKETPLACE_LOAD_STATUS_SYNC_FAILED: Exception syncing Load {LoadId} to {TargetStatus} after Award {AwardId} / Escrow {EscrowOperationId}.",
+                        command.LoadId,
+                        command.TargetLoadStatus,
+                        awardId,
+                        escrowOperationId);
+                }
+            }
+        }
+
+        return false;
     }
 
     public async Task<Result<LoadAwardDto>> GetActiveAwardByLoadAsync(Guid loadId, CancellationToken ct = default)

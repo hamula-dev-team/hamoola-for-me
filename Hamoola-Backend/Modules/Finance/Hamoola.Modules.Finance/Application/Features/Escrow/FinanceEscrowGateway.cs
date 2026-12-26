@@ -17,6 +17,7 @@ namespace Hamoola.Modules.Finance.Application.Features.Escrow;
 internal sealed class FinanceEscrowGateway(
     IFinanceDbContext db,
     DoubleEntryLedgerService ledgerService,
+    EscrowLedgerCompensator compensator,
     TimeProvider timeProvider) : IFinanceEscrowGateway
 {
     public async Task<Result<AwardEscrowHoldResult>> ExecuteAwardEscrowHoldAsync(
@@ -430,79 +431,52 @@ internal sealed class FinanceEscrowGateway(
             return Result.Failure(new DomainError("Finance.Escrow.NotFound", ErrorKind.NotFound));
         }
 
-        if (escrow.OperationStage == "Compensated")
+        if (EscrowLedgerCompensator.IsTerminalStage(escrow.OperationStage))
         {
             return Result.Success();
         }
 
         var nowUtc = timeProvider.GetUtcNow();
-        var saga = CompensationSaga.CreateQueued(maxAttempts: 5, nowUtc);
+        CompensationSaga saga;
+        if (escrow.CompensationSagaId.HasValue)
+        {
+            var existingSaga = await db.CompensationSagas
+                .FirstOrDefaultAsync(x => x.CompensationSagaId == escrow.CompensationSagaId.Value, ct);
+            if (existingSaga is not null && existingSaga.SagaStatus == "Completed")
+            {
+                return Result.Success();
+            }
+
+            saga = existingSaga ?? CompensationSaga.CreateQueued(maxAttempts: 5, nowUtc);
+            if (existingSaga is null)
+            {
+                db.CompensationSagas.Add(saga);
+            }
+        }
+        else
+        {
+            saga = CompensationSaga.CreateQueued(maxAttempts: 5, nowUtc);
+            db.CompensationSagas.Add(saga);
+        }
+
         var pendingRes = escrow.MarkCompensationPending(saga.CompensationSagaId, command.FailureCode, nowUtc);
         if (!pendingRes.IsSuccess)
         {
             return pendingRes;
         }
 
-        db.CompensationSagas.Add(saga);
-
-        // Execute immediate initial compensation attempt inside saga tracking.
-        saga.TryAcquireLease("inline-award-compensator", TimeSpan.FromMinutes(2), nowUtc);
-        var ownerWalletRes = await ledgerService.EnsureWalletWithLedgerAccountAsync(
-            escrow.OwnerAccountId,
-            escrow.CurrencyCode,
-            command.RequestedByActorUserId,
-            ct);
-
-        if (ownerWalletRes.IsSuccess)
+        // Execute immediate initial compensation attempt using the shared idempotent compensator.
+        if (saga.TryAcquireLease("inline-award-compensator", TimeSpan.FromMinutes(2), nowUtc))
         {
-            var (_, ownerLedger) = ownerWalletRes.Value!;
-            var compCommitRes = await ledgerService.PostBalancedCommitAsync(new PostLedgerCommitCommand(
-                IdempotencyScope: "EscrowCompensation",
-                IdempotencyKey: $"escrow-comp:{escrow.EscrowOperationId:N}",
-                SourceOperationType: "CompensationSaga",
-                SourceOperationId: saga.CompensationSagaId,
-                CommitType: "EscrowCompensation",
-                CurrencyCode: escrow.CurrencyCode,
-                CreatedByActorUserId: command.RequestedByActorUserId,
-                Notes: string.IsNullOrWhiteSpace(command.ReasonNotes) ? command.FailureCode : command.ReasonNotes.Trim(),
-                Lines:
-                [
-                    new PostLedgerLineCommand(ownerLedger.LedgerAccountId, "Held", "Debit", escrow.TotalHoldAmount, "Compensating debit from held escrow"),
-                    new PostLedgerLineCommand(ownerLedger.LedgerAccountId, "Available", "Credit", escrow.TotalHoldAmount, "Compensating refund to owner available balance"),
-                ],
-                ReversesLedgerCommitId: escrow.HoldLedgerCommitId,
-                AllowDebitWhenFrozen: true), ct);
-
-            if (compCommitRes.IsSuccess)
-            {
-                escrow.MarkCompensated(compCommitRes.Value!.LedgerCommitId, command.RequestedByActorUserId, command.ReasonNotes, nowUtc);
-                var attempt = saga.RecordSuccess("Initial", "inline-award-compensator", nowUtc, nowUtc);
-                db.SagaExecutionAttempts.Add(attempt);
-            }
-            else
-            {
-                var attempt = saga.RecordFailure(
-                    "Initial",
-                    "inline-award-compensator",
-                    isTransient: true,
-                    compCommitRes.Error!.Code,
-                    compCommitRes.Error.Code,
-                    nowUtc,
-                    nowUtc);
-                db.SagaExecutionAttempts.Add(attempt);
-            }
-        }
-        else
-        {
-            var attempt = saga.RecordFailure(
-                "Initial",
-                "inline-award-compensator",
-                isTransient: true,
-                ownerWalletRes.Error!.Code,
-                ownerWalletRes.Error.Code,
-                nowUtc,
-                nowUtc);
-            db.SagaExecutionAttempts.Add(attempt);
+            await compensator.ExecuteAttemptAsync(
+                saga,
+                escrow,
+                trigger: "Initial",
+                workerId: "inline-award-compensator",
+                actorUserId: command.RequestedByActorUserId,
+                reasonNotes: command.ReasonNotes,
+                startedAtUtc: nowUtc,
+                ct: ct);
         }
 
         db.OutboxMessages.Add(FinanceOutboxMessage.CreatePending(

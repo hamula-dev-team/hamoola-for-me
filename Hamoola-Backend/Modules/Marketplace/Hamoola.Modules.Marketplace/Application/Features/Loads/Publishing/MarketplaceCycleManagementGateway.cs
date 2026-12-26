@@ -242,6 +242,36 @@ internal sealed class MarketplaceCycleManagementGateway(
         return await coordinator.CreateAndPersistCycleAsync(command, latestCycle.CycleNumber + 1, ct);
     }
 
+    public async Task<Result> AbortOrphanedPublishCycleAsync(
+        Guid publishingCycleId,
+        Guid actorUserId,
+        string reasonCode,
+        string reasonNotes,
+        CancellationToken ct = default)
+    {
+        var cycle = await db.LoadPublishingCycles
+            .FirstOrDefaultAsync(c => c.PublishingCycleId == publishingCycleId, ct);
+        if (cycle is null || cycle.CycleStatus != "Published")
+        {
+            return Result.Success();
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        cycle.AbortUncommittedPublish(actorUserId, reasonCode, reasonNotes, nowUtc);
+        await ExpirePendingBidsAsync(cycle.PublishingCycleId, nowUtc, ct);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        return Result.Success();
+    }
+
     private async Task ExpirePendingBidsAsync(Guid publishingCycleId, DateTimeOffset nowUtc, CancellationToken ct)
     {
         var pendingBids = await db.Bids

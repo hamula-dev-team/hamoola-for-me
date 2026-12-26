@@ -9,6 +9,7 @@ using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
 using Hamoola.Modules.TransportRequests.Domain.Outbox;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hamoola.Modules.TransportRequests.Application.Features.Loads.Publishing;
 
@@ -26,7 +27,8 @@ internal sealed class PublishLoadService(
     LoadItemsProcessor itemsProcessor,
     ILoadPublishingCoordinator marketplaceCoordinator,
     IMarketplaceCycleManagementGateway cycleGateway,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<PublishLoadService>? logger = null)
 {
     public const string CustomLocationSuggestedEventType = "CustomLocationSuggestedV1";
 
@@ -132,10 +134,28 @@ internal sealed class PublishLoadService(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex)
         {
+            await RollbackOrphanedCycleSafeAsync(
+                marketResult.Value!.PublishingCycleId,
+                load.LoadId,
+                actor.ActorUserId!.Value,
+                "PUBLISH_CONCURRENCY_ROLLBACK",
+                ex.Message,
+                ct);
             return Result<PublishLoadResponseDto>.Failure(
                 new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await RollbackOrphanedCycleSafeAsync(
+                marketResult.Value!.PublishingCycleId,
+                load.LoadId,
+                actor.ActorUserId!.Value,
+                "PUBLISH_PERSISTENCE_ROLLBACK",
+                ex.Message,
+                ct);
+            throw;
         }
 
         return Result<PublishLoadResponseDto>.Success(new PublishLoadResponseDto(
@@ -572,5 +592,40 @@ internal sealed class PublishLoadService(
         }
 
         return null;
+    }
+
+    private async Task RollbackOrphanedCycleSafeAsync(
+        Guid publishingCycleId,
+        Guid loadId,
+        Guid actorUserId,
+        string reasonCode,
+        string reasonNotes,
+        CancellationToken ct)
+    {
+        try
+        {
+            var abortRes = await cycleGateway.AbortOrphanedPublishCycleAsync(
+                publishingCycleId,
+                actorUserId,
+                reasonCode,
+                reasonNotes,
+                ct);
+            if (!abortRes.IsSuccess)
+            {
+                logger?.LogCritical(
+                    "ORPHANED_PUBLISH_CYCLE_ROLLBACK_FAILED: Cycle {CycleId} for Load {LoadId} could not be rolled back ({ErrorCode}).",
+                    publishingCycleId,
+                    loadId,
+                    abortRes.Error?.Code ?? "UNKNOWN");
+            }
+        }
+        catch (Exception abortEx) when (abortEx is not OperationCanceledException)
+        {
+            logger?.LogCritical(
+                abortEx,
+                "ORPHANED_PUBLISH_CYCLE_ROLLBACK_FAILED: Exception rolling back Cycle {CycleId} for Load {LoadId}.",
+                publishingCycleId,
+                loadId);
+        }
     }
 }

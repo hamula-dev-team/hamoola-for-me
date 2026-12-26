@@ -1,4 +1,5 @@
 using Hamoola.Modules.Finance.Application.Abstractions;
+using Hamoola.Modules.Finance.Application.Features.Escrow;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -35,27 +36,73 @@ internal sealed class FinanceSagaAndOutboxWorker(
         }
     }
 
-    internal async Task<int> ProcessDueOutboxBatchAsync(IFinanceDbContext db, CancellationToken ct)
+    internal async Task<int> ProcessDueOutboxBatchAsync(
+        IFinanceDbContext db,
+        IReadOnlyList<IFinanceOutboxEventHandler> handlers,
+        CancellationToken ct)
     {
         var nowUtc = timeProvider.GetUtcNow();
-        var pending = await db.OutboxMessages
-            .Where(m => m.MessageStatus == "Pending" && (m.NextRetryAtUtc == null || m.NextRetryAtUtc <= nowUtc))
+        var dueMessages = await db.OutboxMessages
+            .Where(m => m.MessageStatus == "Pending"
+                     || (m.MessageStatus == "RetryScheduled" && m.NextRetryAtUtc != null && m.NextRetryAtUtc <= nowUtc))
             .OrderBy(m => m.CreatedAtUtc)
             .Take(BatchSize)
             .ToListAsync(ct);
 
-        if (pending.Count == 0) return 0;
+        if (dueMessages.Count == 0) return 0;
 
-        foreach (var message in pending)
+        var publishedCount = 0;
+        foreach (var message in dueMessages)
         {
-            message.MarkPublished(_workerId, nowUtc);
+            var matched = handlers.Where(h => h.CanHandle(message.EventType)).ToList();
+            if (matched.Count == 0)
+            {
+                message.MarkRetryOrDeadLetter(
+                    _workerId,
+                    "OUTBOX_NO_HANDLER",
+                    $"No handler registered for event type '{message.EventType}'.",
+                    nowUtc);
+                continue;
+            }
+
+            try
+            {
+                string? failureCode = null;
+                foreach (var handler in matched)
+                {
+                    var res = await handler.HandleAsync(message, ct);
+                    if (!res.IsSuccess)
+                    {
+                        failureCode = res.Error?.Code ?? "OUTBOX_HANDLER_FAILED";
+                        break;
+                    }
+                }
+
+                if (failureCode is null)
+                {
+                    message.MarkPublished(_workerId, nowUtc);
+                    publishedCount++;
+                }
+                else
+                {
+                    message.MarkRetryOrDeadLetter(_workerId, failureCode, failureCode, nowUtc);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                message.MarkRetryOrDeadLetter(_workerId, "OUTBOX_HANDLER_EXCEPTION", ex.Message, nowUtc);
+                logger.LogWarning(ex, "Outbox handler threw while processing {MessageId} ({EventType}).", message.MessageId, message.EventType);
+            }
         }
 
         await db.SaveChangesAsync(ct);
-        return pending.Count;
+        return publishedCount;
     }
 
-    internal async Task<int> ProcessDueSagasBatchAsync(IFinanceDbContext db, CancellationToken ct)
+    internal async Task<int> ProcessDueSagasBatchAsync(
+        IFinanceDbContext db,
+        EscrowLedgerCompensator compensator,
+        CancellationToken ct)
     {
         var nowUtc = timeProvider.GetUtcNow();
         var dueSagas = await db.CompensationSagas
@@ -75,24 +122,43 @@ internal sealed class FinanceSagaAndOutboxWorker(
                 continue;
             }
 
+            var trigger = saga.AdminResolutionCode == "Retry" ? "AdminRetry" : "AutomaticRetry";
             var startedAt = timeProvider.GetUtcNow();
             var escrow = await db.EscrowOperations
                 .FirstOrDefaultAsync(e => e.CompensationSagaId == saga.CompensationSagaId, ct);
 
-            if (escrow is null || escrow.OperationStage is "Compensated" or "Settled" or "Disposed")
+            if (escrow is null)
             {
-                saga.RecordSuccess("BackgroundPoll", _workerId, startedAt, timeProvider.GetUtcNow());
+                var orphanedAttempt = saga.RecordSuccess(trigger, _workerId, startedAt, timeProvider.GetUtcNow());
+                db.SagaExecutionAttempts.Add(orphanedAttempt);
+                processed++;
+                continue;
             }
-            else
+
+            try
             {
-                saga.RecordFailure(
-                    "BackgroundPoll",
+                await compensator.ExecuteAttemptAsync(
+                    saga,
+                    escrow,
+                    trigger: trigger,
+                    workerId: _workerId,
+                    actorUserId: escrow.ConfirmedByActorUserId ?? escrow.OwnerAccountId,
+                    reasonNotes: escrow.LastFailureCode ?? "Automatic background compensation retry",
+                    startedAtUtc: startedAt,
+                    ct: ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                var failedAttempt = saga.RecordFailure(
+                    trigger,
                     _workerId,
                     isTransient: true,
-                    failureCode: "ESCROW_COMPENSATION_PENDING_LEDGER_REVIEW",
-                    failureMessage: $"Escrow {escrow.EscrowOperationId} remains in stage {escrow.OperationStage}.",
-                    startedAt,
-                    timeProvider.GetUtcNow());
+                    failureCode: "SAGA_WORKER_EXCEPTION",
+                    failureMessage: ex.Message,
+                    startedAtUtc: startedAt,
+                    nowUtc: timeProvider.GetUtcNow());
+                db.SagaExecutionAttempts.Add(failedAttempt);
+                logger.LogWarning(ex, "Saga compensation worker failed for saga {SagaId} / escrow {EscrowId}.", saga.CompensationSagaId, escrow.EscrowOperationId);
             }
 
             processed++;
@@ -112,8 +178,10 @@ internal sealed class FinanceSagaAndOutboxWorker(
         {
             using var scope = scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IFinanceDbContext>();
-            var published = await ProcessDueOutboxBatchAsync(db, ct);
-            var sagas = await ProcessDueSagasBatchAsync(db, ct);
+            var handlers = scope.ServiceProvider.GetServices<IFinanceOutboxEventHandler>().ToList();
+            var compensator = scope.ServiceProvider.GetRequiredService<EscrowLedgerCompensator>();
+            var published = await ProcessDueOutboxBatchAsync(db, handlers, ct);
+            var sagas = await ProcessDueSagasBatchAsync(db, compensator, ct);
             if (published > 0 || sagas > 0)
             {
                 logger.LogInformation(
