@@ -22,6 +22,8 @@ import type {
   GeoSourceCoverageRuleDto,
   GeoSourcesOverviewDto,
   LogisticsHubDto,
+  LogisticsHubAccessPointDto,
+  LogisticsHubAccessPointFormInput,
   LogisticsHubFormInput,
   LogisticsHubKind,
   MergeCustomSuggestionRequest,
@@ -32,6 +34,7 @@ import type {
   SpatialValidatePreviewRequest,
   SpatialValidatePreviewResponse,
   UpdateCoverageRuleRequest,
+  VerificationStatus,
 } from '../types/geography.types.ts';
 
 const requestGeoJson = createApiClient('/api/v1/admin/catalogs/geography');
@@ -265,6 +268,93 @@ export const geographyApi = {
       method: 'PATCH',
       body: JSON.stringify({ isActive, rowVersion }),
     });
+  },
+
+  verifyItem(
+    level: GeographyLevel,
+    id: string,
+    verificationStatus: VerificationStatus,
+    verificationNotes?: string | null,
+    rowVersion?: string,
+  ): Promise<void> {
+    return requestGeoJson<void>(`/${level}/${id}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({ verificationStatus, verificationNotes, rowVersion }),
+    });
+  },
+
+  listAccessPoints(hubId: string): Promise<LogisticsHubAccessPointDto[]> {
+    return requestGeoJson<LogisticsHubAccessPointDto[]>(
+      `/logistics-hubs/${hubId}/access-points`,
+    );
+  },
+  createAccessPoint(
+    hubId: string,
+    payload: LogisticsHubAccessPointFormInput,
+  ): Promise<LogisticsHubAccessPointDto> {
+    return requestGeoJson<LogisticsHubAccessPointDto>(
+      `/logistics-hubs/${hubId}/access-points`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ...payload,
+          latitude: Number(payload.latitude),
+          longitude: Number(payload.longitude),
+        }),
+      },
+    );
+  },
+  updateAccessPoint(
+    hubId: string,
+    accessPointId: string,
+    payload: LogisticsHubAccessPointFormInput,
+  ): Promise<LogisticsHubAccessPointDto> {
+    return requestGeoJson<LogisticsHubAccessPointDto>(
+      `/logistics-hubs/${hubId}/access-points/${accessPointId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...payload,
+          latitude: Number(payload.latitude),
+          longitude: Number(payload.longitude),
+        }),
+      },
+    );
+  },
+  setPrimaryAccessPoint(
+    hubId: string,
+    accessPointId: string,
+  ): Promise<LogisticsHubAccessPointDto> {
+    return requestGeoJson<LogisticsHubAccessPointDto>(
+      `/logistics-hubs/${hubId}/access-points/${accessPointId}/primary`,
+      { method: 'PATCH' },
+    );
+  },
+  toggleAccessPointActive(
+    hubId: string,
+    accessPointId: string,
+    isActive: boolean,
+    rowVersion?: string,
+  ): Promise<LogisticsHubAccessPointDto> {
+    return requestGeoJson<LogisticsHubAccessPointDto>(
+      `/logistics-hubs/${hubId}/access-points/${accessPointId}/active`,
+      { method: 'PATCH', body: JSON.stringify({ isActive, rowVersion }) },
+    );
+  },
+  verifyAccessPoint(
+    hubId: string,
+    accessPointId: string,
+    verificationStatus: VerificationStatus,
+    verificationNotes?: string | null,
+    rowVersion?: string,
+  ): Promise<LogisticsHubAccessPointDto> {
+    return requestGeoJson<LogisticsHubAccessPointDto>(
+      `/logistics-hubs/${hubId}/access-points/${accessPointId}/verify`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ verificationStatus, verificationNotes, rowVersion }),
+      },
+    );
   },
 
   reorder(level: GeographyLevel, orderedIds: string[]): Promise<void> {

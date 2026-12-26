@@ -19,6 +19,7 @@ internal sealed class LoadLocationConfiguration : IEntityTypeConfiguration<LoadL
         builder.Property(x => x.RegionId).HasColumnName("region_id");
         builder.Property(x => x.CityId).HasColumnName("city_id");
         builder.Property(x => x.LogisticsHubId).HasColumnName("logistics_hub_id");
+        builder.Property(x => x.LogisticsHubAccessPointId).HasColumnName("logistics_hub_access_point_id");
         builder.Property(x => x.CustomCityName).HasColumnName("custom_city_name");
         builder.Property(x => x.DistrictId).HasColumnName("district_id");
         builder.Property(x => x.CustomDistrictName).HasColumnName("custom_district_name");

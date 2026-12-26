@@ -24,7 +24,8 @@ public sealed record PublicCatalogLabels(
     IReadOnlyDictionary<Guid, CatalogDisplayName> Cities,
     IReadOnlyDictionary<Guid, CatalogDisplayName> LogisticsHubs,
     IReadOnlyDictionary<Guid, CatalogDisplayName> CargoCategories,
-    IReadOnlyDictionary<Guid, CatalogDisplayName> TruckTypes);
+    IReadOnlyDictionary<Guid, CatalogDisplayName> TruckTypes,
+    IReadOnlyDictionary<Guid, CatalogDisplayName>? LogisticsHubAccessPoints = null);
 
 public sealed record CatalogDisplayLookupRequest(
     IReadOnlyCollection<Guid> RegionIds,
@@ -34,7 +35,8 @@ public sealed record CatalogDisplayLookupRequest(
     IReadOnlyCollection<Guid> TruckTypeIds,
     IReadOnlyCollection<Guid> BodyTypeIds,
     IReadOnlyCollection<Guid> TrailerTypeIds,
-    IReadOnlyCollection<Guid> DocumentTypeIds);
+    IReadOnlyCollection<Guid> DocumentTypeIds,
+    IReadOnlyCollection<Guid>? LogisticsHubAccessPointIds = null);
 
 public sealed record CatalogDisplayLabelsDto(
     IReadOnlyDictionary<Guid, string> RegionsAr,

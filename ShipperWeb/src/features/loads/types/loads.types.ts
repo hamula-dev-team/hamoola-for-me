@@ -65,12 +65,25 @@ export interface SyncLogisticsHubItem {
   sortOrder: number;
 }
 
+export interface SyncLogisticsHubAccessPointItem {
+  accessPointId: string;
+  hubId: string;
+  accessPointKind: string;
+  nameAr: string;
+  nameEn: string;
+  latitude: number;
+  longitude: number;
+  isPrimary: boolean;
+  sortOrder: number;
+}
+
 export interface CachedGeographyCatalog {
   countries: SyncCountryItem[];
   regions: SyncRegionItem[];
   cities: SyncCityItem[];
   districts: SyncDistrictItem[];
   logisticsHubs: SyncLogisticsHubItem[];
+  logisticsHubAccessPoints?: SyncLogisticsHubAccessPointItem[];
 }
 
 export interface PublicSpatialResolveDto {
@@ -309,9 +322,10 @@ export interface ShipperCatalogBundle {
 export interface UpsertLoadLocationItem {
   locationType: 'Pickup' | 'Dropoff';
   sequenceOrder: number;
-  regionId: string;
+  regionId: string | null;
   cityId: string | null;
   logisticsHubId: string | null;
+  logisticsHubAccessPointId?: string | null;
   districtId: string | null;
   customCityName: string | null;
   customDistrictName: string | null;

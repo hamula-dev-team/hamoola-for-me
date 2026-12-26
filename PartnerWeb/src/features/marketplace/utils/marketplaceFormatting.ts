@@ -19,6 +19,8 @@ export interface MarketplaceFilterDraft {
   truckTypeId: string;
   currency: string;
   radiusCityId: string;
+  nearLatitude: string;
+  nearLongitude: string;
   radiusKm: string;
 }
 
@@ -36,6 +38,8 @@ export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   truckTypeId: '',
   currency: '',
   radiusCityId: '',
+  nearLatitude: '',
+  nearLongitude: '',
   radiusKm: '',
 };
 
@@ -56,6 +60,8 @@ export function marketplaceFilterDraftFromFilters(
     truckTypeId: filters.truckTypeId ?? '',
     currency: filters.currency ?? '',
     radiusCityId: filters.radiusCityId ?? '',
+    nearLatitude: filters.nearLatitude === undefined ? '' : String(filters.nearLatitude),
+    nearLongitude: filters.nearLongitude === undefined ? '' : String(filters.nearLongitude),
     radiusKm: filters.radiusKm === undefined ? '' : String(filters.radiusKm),
   };
 }

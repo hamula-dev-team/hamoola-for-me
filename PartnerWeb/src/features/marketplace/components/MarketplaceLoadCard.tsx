@@ -31,9 +31,16 @@ export function MarketplaceLoadCard({
 }: MarketplaceLoadCardProps) {
   const { t } = useTranslation('marketplace');
 
-  const originLabel = lang === 'en' ? load.originDisplayEn : load.originDisplayAr;
+  const originLabel =
+    (lang === 'en' ? load.originDisplayEn : load.originDisplayAr) ||
+    t('search.card.exactPinLabel');
   const destLabel =
-    lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr;
+    (lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr) ||
+    t('search.card.exactPinLabel');
+  const originGate =
+    lang === 'en' ? load.originAccessPointNameEn : load.originAccessPointNameAr;
+  const destGate =
+    lang === 'en' ? load.destinationAccessPointNameEn : load.destinationAccessPointNameAr;
 
   const pricingLabel = t(`search.pricingModes.${load.pricingMode}`, {
     defaultValue: load.pricingMode,
@@ -116,6 +123,17 @@ export function MarketplaceLoadCard({
           <p className="mt-1 truncate text-[15px] font-extrabold text-ink sm:text-[16px]">
             {originLabel}
           </p>
+          {(originGate || load.originIsExactPinOnly) && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] font-semibold text-ink-secondary">
+              {originGate && <span>{originGate}</span>}
+              {load.originIsExactPinOnly && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-bold text-primary-text">
+                  <AppIcon name="mapPin" size="xs" />
+                  {t('search.card.exactPinBadge')}
+                </span>
+              )}
+            </p>
+          )}
         </div>
 
         <AppIcon name="chevronRight" size="sm" className="text-primary-text rtl:rotate-180" />
@@ -127,6 +145,17 @@ export function MarketplaceLoadCard({
           <p className="mt-1 truncate text-[15px] font-extrabold text-ink sm:text-[16px]">
             {destLabel}
           </p>
+          {(destGate || load.destinationIsExactPinOnly) && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] font-semibold text-ink-secondary">
+              {destGate && <span>{destGate}</span>}
+              {load.destinationIsExactPinOnly && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-bold text-primary-text">
+                  <AppIcon name="mapPin" size="xs" />
+                  {t('search.card.exactPinBadge')}
+                </span>
+              )}
+            </p>
+          )}
         </div>
       </div>
 

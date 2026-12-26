@@ -25,6 +25,7 @@ internal static class PublicGeographyEndpoints
             long? citiesVersion,
             long? districtsVersion,
             long? logisticsHubsVersion,
+            long? logisticsHubAccessPointsVersion,
             PublicGeographySyncService svc,
             HttpContext http,
             IStringLocalizer<AdministrationResource> loc,
@@ -37,7 +38,8 @@ internal static class PublicGeographyEndpoints
                     citiesVersion ?? 0,
                     districtsVersion ?? 0,
                     logisticsHubsVersion ?? 0,
-                    ct),
+                    ct,
+                    logisticsHubAccessPointsVersion ?? 0),
                 http,
                 loc,
                 shared))

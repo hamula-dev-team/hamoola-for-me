@@ -107,6 +107,13 @@ public sealed class District
         UpdatedAtUtc = nowUtc;
     }
 
+    public void SetVerification(string verificationStatus, string? verificationNotes, DateTimeOffset nowUtc)
+    {
+        VerificationStatus = verificationStatus.Trim();
+        VerificationNotes = string.IsNullOrWhiteSpace(verificationNotes) ? null : verificationNotes.Trim();
+        UpdatedAtUtc = nowUtc;
+    }
+
     public void SetActive(bool isActive, DateTimeOffset nowUtc)
     {
         IsActive = isActive;

@@ -275,9 +275,9 @@ export function MarketplaceLoadDetailsPage() {
                     {t('marketplace:details.title')}
                   </h1>
                   <p className="text-[14px] font-semibold text-ink-secondary">
-                    {(lang === 'en' ? load.originDisplayEn : load.originDisplayAr)}
+                    {(lang === 'en' ? load.originDisplayEn : load.originDisplayAr) || t('marketplace:search.card.exactPinLabel')}
                     <span className="px-2 text-primary-text">→</span>
-                    {(lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr)}
+                    {(lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr) || t('marketplace:search.card.exactPinLabel')}
                   </p>
                 </div>
               </div>
@@ -317,18 +317,45 @@ export function MarketplaceLoadDetailsPage() {
                   <ol className="space-y-3">
                     {load.routeStops.map((stop, index) => {
                       const stopType = stop.locationType ?? (index === 0 ? 'Origin' : 'Destination');
+                      const isOriginStop = index === 0;
+                      const isDestStop = index === load.routeStops.length - 1;
+                      const gateName = isOriginStop
+                        ? (lang === 'en' ? load.originAccessPointNameEn : load.originAccessPointNameAr)
+                        : isDestStop
+                          ? (lang === 'en' ? load.destinationAccessPointNameEn : load.destinationAccessPointNameAr)
+                          : null;
+                      const exactPinOnly = isOriginStop
+                        ? Boolean(load.originIsExactPinOnly)
+                        : isDestStop
+                          ? Boolean(load.destinationIsExactPinOnly)
+                          : false;
                       return (
                         <li key={`${stop.sequenceOrder}-${stopType}`} className="flex items-start gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
                           <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-primary-soft px-2 text-[12px] font-bold text-primary-text tabular-nums">
                             {stop.sequenceOrder}
                           </span>
-                          <div className="min-w-0">
+                          <div className="min-w-0 space-y-1">
                             <p className="text-[12px] font-bold text-ink-muted">
                               {t(`marketplace:details.stopTypes.${stopType}`, { defaultValue: stopType })}
                             </p>
                             <p className="mt-0.5 text-[15px] font-bold text-ink">
-                              {lang === 'en' ? stop.displayEn : stop.displayAr}
+                              {(lang === 'en' ? stop.displayEn : stop.displayAr) || t('marketplace:search.card.exactPinLabel')}
                             </p>
+                            {(gateName || exactPinOnly) && (
+                              <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold text-ink-secondary">
+                                {gateName && (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5">
+                                    <AppIcon name="mapPin" size="xs" className="text-primary-text" />
+                                    {gateName}
+                                  </span>
+                                )}
+                                {exactPinOnly && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary-text">
+                                    {t('marketplace:search.card.exactPinBadge')}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </li>
                       );

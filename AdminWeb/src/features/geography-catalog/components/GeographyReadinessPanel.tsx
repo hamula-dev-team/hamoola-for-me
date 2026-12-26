@@ -3,6 +3,8 @@ import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import { useTablePreferences } from '../../../shared/hooks/useTablePreferences.ts';
 import type { CountryDto, GeographyCoverageSummaryDto } from '../types/geography.types.ts';
 import { NationalFlagBadge } from './NationalFlagBadge.tsx';
 
@@ -33,6 +35,7 @@ export function GeographyReadinessPanel({
 }: GeographyReadinessPanelProps) {
   const { t, i18n } = useTranslation(['geography', 'common']);
   const { role } = useAdminSession();
+  const tablePrefs = useTablePreferences('geography-readiness');
   const isEn = i18n.language.startsWith('en');
 
   if (loading && !summary) {
@@ -73,6 +76,11 @@ export function GeographyReadinessPanel({
             {t('geography:readiness.countriesSubtitle')}
           </p>
         </div>
+        <TableToolbar
+          density={tablePrefs.density}
+          onChangeDensity={tablePrefs.setDensity}
+          totalCount={summary.countries.length}
+        />
 
         <div className="admin-table-shell max-h-[65vh]">
           <table className="admin-data-table min-w-[780px]">

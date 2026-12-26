@@ -108,18 +108,25 @@ export function GeographyLocationMetaSection({
       )}
 
       {level === 'districts' && !isProtectedOther && (
-        <FormFieldShell id="geo-local-unit-kind" label={t('fields.localUnitKind')}>
-          <SearchableSelect
-            id="geo-local-unit-kind"
-            name="localUnitKind"
-            value={form.localUnitKind}
-            onValueChange={(value) => updateField('localUnitKind', value as LocalUnitKind)}
-            className="admin-input px-3.5 text-[14px]"
-          >
-            <option value="Neighborhood">{t('kinds.localNeighborhood')}</option>
-            <option value="UzlahOrSector">{t('kinds.localUzlahOrSector')}</option>
-          </SearchableSelect>
-        </FormFieldShell>
+        <div className="space-y-1.5">
+          <FormFieldShell id="geo-local-unit-kind" label={t('fields.localUnitKind')}>
+            <SearchableSelect
+              id="geo-local-unit-kind"
+              name="localUnitKind"
+              value={form.localUnitKind}
+              onValueChange={(value) => updateField('localUnitKind', value as LocalUnitKind)}
+              className="admin-input px-3.5 text-[14px]"
+            >
+              <option value="Neighborhood">{t('kinds.localNeighborhood')}</option>
+              <option value="UzlahOrSector">{t('kinds.localUzlahOrSector')}</option>
+            </SearchableSelect>
+          </FormFieldShell>
+          {form.localUnitKind === 'UzlahOrSector' && (
+            <p className="rounded-[10px] border border-warning-border bg-notice-soft px-3 py-2 text-[12px] font-medium text-notice-strong">
+              {t('hints.uzlahWarning')}
+            </p>
+          )}
+        </div>
       )}
 
       {level === 'logistics-hubs' && (

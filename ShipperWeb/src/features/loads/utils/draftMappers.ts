@@ -104,6 +104,7 @@ export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload 
           regionId: s.regionId ?? '',
           cityId: s.cityId,
           logisticsHubId: s.logisticsHubId,
+          logisticsHubAccessPointId: (s as { logisticsHubAccessPointId?: string | null }).logisticsHubAccessPointId ?? null,
           districtId: s.districtId,
           customCityName: s.customCityName,
           customDistrictName: s.customDistrictName,
@@ -176,13 +177,14 @@ export function payloadToUpsertRequest(
   idempotencyKey: string | null,
   rowVersion: string | null,
 ): UpsertLoadDraftRequest {
-  const validLocations = payload.locations.filter(
-    (s) =>
+  const validLocations = payload.locations.filter((s) => {
+    const hasExactPin = s.latitude !== null && s.longitude !== null;
+    if (hasExactPin && !s.cityId && !s.logisticsHubId) return true;
+    return (
       Boolean(s.regionId) &&
-      (Boolean(s.cityId) ||
-        Boolean(s.logisticsHubId) ||
-        (s.latitude !== null && s.longitude !== null)),
-  );
+      (Boolean(s.cityId) || Boolean(s.logisticsHubId) || hasExactPin)
+    );
+  });
 
   const normalizedItems = (payload.items ?? [])
     .filter(

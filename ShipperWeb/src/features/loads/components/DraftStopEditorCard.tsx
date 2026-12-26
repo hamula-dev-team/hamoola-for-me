@@ -347,10 +347,12 @@ export function DraftStopEditorCard({
 
           {resolver.outsideWarning && (
             <div
-              role="alert"
-              className="rounded-[12px] border border-danger-border bg-danger-subtle p-2.5 text-[12px] font-semibold text-danger-strong"
+              role="status"
+              className="rounded-[12px] border border-warning-border bg-notice-soft p-2.5 text-[12px] font-semibold text-notice-strong"
             >
-              {t('loads:editor.locations.outsideScopeWarning')}
+              {stop.latitude !== null && stop.longitude !== null
+                ? t('loads:editor.locations.exactPinUnlinkedNotice')
+                : t('loads:editor.locations.outsideScopeWarning')}
             </div>
           )}
         </div>

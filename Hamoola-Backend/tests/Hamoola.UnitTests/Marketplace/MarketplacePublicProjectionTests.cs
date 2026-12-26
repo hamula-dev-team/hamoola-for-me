@@ -75,4 +75,49 @@ public sealed class MarketplacePublicProjectionTests
         Assert.Equal(2, item.RouteStops.Count);
         Assert.All(item.RouteStops, stop => Assert.Equal("City EN", stop.DisplayEn));
     }
+
+    [Fact]
+    public async Task ProjectAsync_ExactPinOnly_ReturnsFallbackLabelAndAccessPointNameOnly()
+    {
+        var apId = Guid.NewGuid();
+        var payload = """
+            {"origin":{"accessPointKind":"CargoGate","truckAccessNotes":"SECRET GATE NOTE"},
+             "destination":{"latitude":12.7,"longitude":45.0}}
+            """;
+        var source = new MarketplacePublicSource(
+            Guid.NewGuid(), Guid.NewGuid(), "HML-EXACT", "OpenBidding", "AllProviders", "YER", 50000m, 1000m, null,
+            Cargo, Truck,
+            new PublicStopReference(1, "Pickup", null, null, null),
+            new PublicStopReference(2, "Dropoff", null, null, null),
+            2, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddHours(2),
+            DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(1), null, payload,
+            OriginAccessPointId: apId);
+
+        var catalog = new AccessPointCatalog(apId);
+        var item = Assert.Single(await MarketplacePublicProjection.ProjectAsync([source], catalog, CancellationToken.None));
+        var json = JsonSerializer.Serialize(item, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.True(item.OriginIsExactPinOnly);
+        Assert.True(item.DestinationIsExactPinOnly);
+        Assert.Equal("نقطة محددة على الخريطة", item.OriginDisplayAr);
+        Assert.Equal("Exact Map Pin", item.OriginDisplayEn);
+        Assert.Equal("بوابة الشاحنات", item.OriginAccessPointNameAr);
+        Assert.Equal("CargoGate", item.OriginAccessPointKind);
+        Assert.DoesNotContain("SECRET", json, StringComparison.Ordinal);
+    }
+
+    private sealed class AccessPointCatalog(Guid apId) : ICatalogDisplayReader
+    {
+        public Task<CatalogDisplayLabelsDto> GetDisplayLabelsAsync(CatalogDisplayLookupRequest request, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<PublicCatalogLabels> GetPublicLabelsAsync(CatalogDisplayLookupRequest request, CancellationToken ct = default)
+            => Task.FromResult(new PublicCatalogLabels(
+                new Dictionary<Guid, CatalogDisplayName>(),
+                new Dictionary<Guid, CatalogDisplayName>(),
+                new Dictionary<Guid, CatalogDisplayName>(),
+                new Dictionary<Guid, CatalogDisplayName> { [Cargo] = new("Cargo AR", "Cargo EN") },
+                new Dictionary<Guid, CatalogDisplayName> { [Truck] = new("Truck AR", "Truck EN") },
+                new Dictionary<Guid, CatalogDisplayName> { [apId] = new("بوابة الشاحنات", "Cargo Gate") }));
+    }
 }

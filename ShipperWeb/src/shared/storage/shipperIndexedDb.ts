@@ -11,6 +11,7 @@ export interface LocalDraftStopPayload {
   regionId: string;
   cityId: string | null;
   logisticsHubId: string | null;
+  logisticsHubAccessPointId?: string | null;
   districtId: string | null;
   customCityName: string | null;
   customDistrictName: string | null;

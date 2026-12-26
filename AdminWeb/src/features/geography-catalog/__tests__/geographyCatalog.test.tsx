@@ -183,8 +183,8 @@ describe('Geography Catalog Core Logic', () => {
     expect(resolveCountryAdminLabelDefaults('SA')).toEqual({
       primaryAr: 'المنطقة',
       primaryEn: 'Region',
-      secondaryAr: '',
-      secondaryEn: '',
+      secondaryAr: 'المحافظة',
+      secondaryEn: 'Governorate',
     });
 
     expect(findMatchingPrimaryPresetId('الإمارة', 'Emirate')).toBe('emirate');

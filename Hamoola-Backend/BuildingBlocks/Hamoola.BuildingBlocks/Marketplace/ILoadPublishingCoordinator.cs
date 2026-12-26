@@ -76,12 +76,12 @@ public sealed record PublishedItemSnapshot(
 public sealed record PublishedStopSnapshot(
     string LocationType,
     int SequenceOrder,
-    Guid CountryId,
-    string CountryNameAr,
-    string CountryNameEn,
-    Guid RegionId,
-    string RegionNameAr,
-    string RegionNameEn,
+    Guid? CountryId,
+    string? CountryNameAr,
+    string? CountryNameEn,
+    Guid? RegionId,
+    string? RegionNameAr,
+    string? RegionNameEn,
     Guid? ParentRegionId,
     string? ParentRegionNameAr,
     string? ParentRegionNameEn,
@@ -100,7 +100,12 @@ public sealed record PublishedStopSnapshot(
     decimal Latitude,
     decimal Longitude,
     string? FacilityName,
-    string? AddressLine);
+    string? AddressLine,
+    Guid? LogisticsHubAccessPointId = null,
+    string? AccessPointKind = null,
+    string? AccessPointNameAr = null,
+    string? AccessPointNameEn = null,
+    string? CoordinatePrecision = null);
 
 public sealed record PublishLoadCycleResult(
     Guid PublishingCycleId,

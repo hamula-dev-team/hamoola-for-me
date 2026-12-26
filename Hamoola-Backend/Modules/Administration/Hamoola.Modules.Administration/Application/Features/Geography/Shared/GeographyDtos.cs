@@ -8,7 +8,8 @@ public sealed record GeographyVersionsDto(
     [property: JsonPropertyName("REGIONS")] long Regions,
     [property: JsonPropertyName("CITIES")] long Cities,
     [property: JsonPropertyName("DISTRICTS")] long Districts,
-    [property: JsonPropertyName("LOGISTICS_HUBS")] long LogisticsHubs = 1);
+    [property: JsonPropertyName("LOGISTICS_HUBS")] long LogisticsHubs = 1,
+    [property: JsonPropertyName("LOGISTICS_HUB_ACCESS_POINTS")] long LogisticsHubAccessPoints = 1);
 
 /// <summary>Platform country catalog item returned to AdminWeb and API consumers.</summary>
 public sealed record CountryDto(
@@ -113,6 +114,41 @@ public sealed record LogisticsHubDto(
     string RowVersion,
     string? SpatialWarning = null,
     string? TimeZoneId = null);
+
+/// <summary>Physical access point / gate (1:N) inside a Logistics Hub.</summary>
+public sealed record LogisticsHubAccessPointDto(
+    Guid AccessPointId,
+    Guid HubId,
+    string AccessPointKind,
+    string NameAr,
+    string NameEn,
+    decimal Latitude,
+    decimal Longitude,
+    bool IsPrimary,
+    string? TruckAccessNotes,
+    int SortOrder,
+    bool IsActive,
+    string VerificationStatus,
+    string? VerificationNotes,
+    string RowVersion);
+
+public sealed record LogisticsHubAccessPointUpsertRequest(
+    string AccessPointKind,
+    string NameAr,
+    string NameEn,
+    decimal Latitude,
+    decimal Longitude,
+    bool IsPrimary,
+    string? TruckAccessNotes = null,
+    int SortOrder = 0,
+    string? VerificationStatus = null,
+    string? VerificationNotes = null,
+    string? RowVersion = null);
+
+public sealed record VerifyGeographyEntityRequest(
+    string VerificationStatus,
+    string? VerificationNotes = null,
+    string? RowVersion = null);
 
 /// <summary>Aggregated custom location suggestion awaiting supervisor review in AdminWeb.</summary>
 public sealed record CustomLocationSuggestionDto(
@@ -317,7 +353,19 @@ public sealed record GeographySyncResponseDto(
     IReadOnlyList<SyncRegionItemDto>? Regions,
     IReadOnlyList<SyncCityItemDto>? Cities,
     IReadOnlyList<SyncDistrictItemDto>? Districts,
-    IReadOnlyList<SyncLogisticsHubItemDto>? LogisticsHubs = null);
+    IReadOnlyList<SyncLogisticsHubItemDto>? LogisticsHubs = null,
+    IReadOnlyList<SyncLogisticsHubAccessPointItemDto>? LogisticsHubAccessPoints = null);
+
+public sealed record SyncLogisticsHubAccessPointItemDto(
+    Guid AccessPointId,
+    Guid HubId,
+    string AccessPointKind,
+    string NameAr,
+    string NameEn,
+    decimal Latitude,
+    decimal Longitude,
+    bool IsPrimary,
+    int SortOrder);
 
 public sealed record SyncCountryItemDto(
     Guid CountryId,

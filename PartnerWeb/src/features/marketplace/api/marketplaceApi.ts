@@ -42,6 +42,18 @@ export function serializeMarketplaceSearchFilters(
   }
   if (filters.radiusCityId) params.set('radiusCityId', filters.radiusCityId);
   if (
+    typeof filters.nearLatitude === 'number' &&
+    Number.isFinite(filters.nearLatitude)
+  ) {
+    params.set('nearLatitude', String(filters.nearLatitude));
+  }
+  if (
+    typeof filters.nearLongitude === 'number' &&
+    Number.isFinite(filters.nearLongitude)
+  ) {
+    params.set('nearLongitude', String(filters.nearLongitude));
+  }
+  if (
     typeof filters.radiusKm === 'number' &&
     Number.isFinite(filters.radiusKm)
   ) {
@@ -81,6 +93,8 @@ export function parseMarketplaceSearchFilters(query: string): MarketplaceSearchF
     destinationDistrictId: readText('destinationDistrictId'),
     destinationHubId: readText('destinationHubId'),
     radiusCityId: readText('radiusCityId'),
+    nearLatitude: readNumber('nearLatitude'),
+    nearLongitude: readNumber('nearLongitude'),
     radiusKm: readNumber('radiusKm'),
     currency: readText('currency'),
     truckTypeId: readText('truckTypeId'),

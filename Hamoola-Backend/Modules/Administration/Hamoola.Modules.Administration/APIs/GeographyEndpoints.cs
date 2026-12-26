@@ -249,6 +249,20 @@ internal static class GeographyEndpoints
             .WithSummary("Activates or deactivates a geography catalog entry (protected fallback rows cannot be disabled).")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
 
+        geo.MapPatch("/{level}/{id:guid}/verify", async (
+            string level,
+            Guid id,
+            VerifyGeographyEntityRequest request,
+            GeographyCatalogMutationsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.VerifyAsync(level, id, request, ct), http, loc, shared))
+            .WithName("VerifyGeographyCatalogItem")
+            .WithSummary("Explicitly approves or changes the verification status of a geography catalog entry.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
         geo.MapPut("/{level}/reorder", async (
             string level,
             ReorderGeographyRequest request,

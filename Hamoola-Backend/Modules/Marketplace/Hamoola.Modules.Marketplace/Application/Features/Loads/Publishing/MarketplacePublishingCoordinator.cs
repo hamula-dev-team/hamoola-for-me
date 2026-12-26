@@ -38,17 +38,27 @@ internal sealed class MarketplacePublishingCoordinator(
                 new DomainError("Marketplace.Publishing.PreHoldRequired", ErrorKind.Unprocessable));
         }
 
+        var originHasExactPin = command.Origin.Latitude is >= -90m and <= 90m
+            && command.Origin.Longitude is >= -180m and <= 180m
+            && (string.IsNullOrWhiteSpace(command.Origin.CoordinatePrecision)
+                || string.Equals(command.Origin.CoordinatePrecision, "ExactPin", StringComparison.Ordinal));
         if (command.Origin.CityId is null
             && command.Origin.LogisticsHubId is null
-            && command.Origin.RegionId == Guid.Empty)
+            && (command.Origin.RegionId is null || command.Origin.RegionId == Guid.Empty)
+            && !originHasExactPin)
         {
             return Result<PublishLoadCycleResult>.Failure(
                 new DomainError("Marketplace.Publishing.OriginCityOrHubRequired", ErrorKind.Unprocessable));
         }
 
+        var destHasExactPin = command.Destination.Latitude is >= -90m and <= 90m
+            && command.Destination.Longitude is >= -180m and <= 180m
+            && (string.IsNullOrWhiteSpace(command.Destination.CoordinatePrecision)
+                || string.Equals(command.Destination.CoordinatePrecision, "ExactPin", StringComparison.Ordinal));
         if (command.Destination.CityId is null
             && command.Destination.LogisticsHubId is null
-            && command.Destination.RegionId == Guid.Empty)
+            && (command.Destination.RegionId is null || command.Destination.RegionId == Guid.Empty)
+            && !destHasExactPin)
         {
             return Result<PublishLoadCycleResult>.Failure(
                 new DomainError("Marketplace.Publishing.DestinationCityOrHubRequired", ErrorKind.Unprocessable));
@@ -157,7 +167,9 @@ internal sealed class MarketplacePublishingCoordinator(
             command.EstimatedDistanceKm,
             command.EstimatedDurationMinutes,
             snapshotPayloadJson,
-            nowUtc);
+            nowUtc,
+            command.Origin.LogisticsHubAccessPointId,
+            command.Destination.LogisticsHubAccessPointId);
 
         db.LoadPublishingCycles.Add(cycle);
         db.LoadPublishingSnapshots.Add(snapshot);
@@ -229,6 +241,10 @@ internal sealed class MarketplacePublishingCoordinator(
         hubKind = s.HubKind,
         hubNameAr = s.HubNameAr,
         hubNameEn = s.HubNameEn,
+        logisticsHubAccessPointId = s.LogisticsHubAccessPointId,
+        accessPointKind = s.AccessPointKind,
+        accessPointNameAr = s.AccessPointNameAr,
+        accessPointNameEn = s.AccessPointNameEn,
         districtId = s.DistrictId,
         districtNameAr = s.DistrictNameAr,
         districtNameEn = s.DistrictNameEn,
@@ -236,8 +252,9 @@ internal sealed class MarketplacePublishingCoordinator(
         customDistrictName = s.CustomDistrictName,
         latitude = s.Latitude,
         longitude = s.Longitude,
+        coordinatePrecision = s.CoordinatePrecision,
         // Public shared hub/city/custom-fallback identity is visible in market; private warehouse facility_name only post-escrow
-        publicDisplayNameAr = s.HubNameAr ?? s.CustomCityName ?? s.CityNameAr ?? s.RegionNameAr,
-        publicDisplayNameEn = s.HubNameEn ?? s.CustomCityName ?? s.CityNameEn ?? s.RegionNameEn,
+        publicDisplayNameAr = s.HubNameAr ?? s.CustomCityName ?? s.CityNameAr ?? s.RegionNameAr ?? "نقطة محددة على الخريطة",
+        publicDisplayNameEn = s.HubNameEn ?? s.CustomCityName ?? s.CityNameEn ?? s.RegionNameEn ?? "Exact Map Pin",
     };
 }

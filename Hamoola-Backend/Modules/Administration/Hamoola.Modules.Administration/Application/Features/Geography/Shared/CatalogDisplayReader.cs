@@ -23,6 +23,13 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
             .Where(h => request.LogisticsHubIds.Contains(h.HubId) && h.IsActive && h.VerificationStatus == "Verified")
             .Select(h => new { h.HubId, h.NameAr, h.NameEn })
             .ToDictionaryAsync(h => h.HubId, h => new CatalogDisplayName(h.NameAr, h.NameEn), ct);
+        var accessPointIds = request.LogisticsHubAccessPointIds ?? [];
+        var accessPoints = accessPointIds.Count == 0
+            ? new Dictionary<Guid, CatalogDisplayName>()
+            : await db.LogisticsHubAccessPoints.AsNoTracking()
+                .Where(ap => accessPointIds.Contains(ap.AccessPointId) && ap.IsActive && ap.VerificationStatus == "Verified")
+                .Select(ap => new { ap.AccessPointId, ap.NameAr, ap.NameEn })
+                .ToDictionaryAsync(ap => ap.AccessPointId, ap => new CatalogDisplayName(ap.NameAr, ap.NameEn), ct);
         var cargo = await db.CargoCategories.AsNoTracking()
             .Where(c => request.CargoCategoryIds.Contains(c.CargoCategoryId) && c.IsActive)
             .Select(c => new { c.CargoCategoryId, c.NameAr, c.NameEn })
@@ -31,7 +38,7 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
             .Where(t => request.TruckTypeIds.Contains(t.TruckTypeId) && t.IsActive)
             .Select(t => new { t.TruckTypeId, t.NameAr, t.NameEn })
             .ToDictionaryAsync(t => t.TruckTypeId, t => new CatalogDisplayName(t.NameAr, t.NameEn), ct);
-        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks);
+        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks, accessPoints);
     }
 
     public async Task<CatalogDisplayLabelsDto> GetDisplayLabelsAsync(

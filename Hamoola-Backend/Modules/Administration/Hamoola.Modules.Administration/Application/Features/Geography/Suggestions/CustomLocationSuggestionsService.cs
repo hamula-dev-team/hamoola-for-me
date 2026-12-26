@@ -93,6 +93,12 @@ internal sealed class CustomLocationSuggestionsService(
                 new DomainError("Administration.Geography.Regions.NotFound", ErrorKind.NotFound));
         }
 
+        if (region.CountryId != suggestion.CountryId)
+        {
+            return Result<CustomLocationSuggestionDto>.Failure(
+                new DomainError("Administration.Geography.Suggestions.CountryMismatch", ErrorKind.Unprocessable));
+        }
+
         var nowUtc = timeProvider.GetUtcNow();
         var actorId = actorContext.ActorUserId ?? Guid.Empty;
         Guid? resolvedCityId = null;
@@ -150,6 +156,12 @@ internal sealed class CustomLocationSuggestionsService(
                 {
                     return Result<CustomLocationSuggestionDto>.Failure(
                         new DomainError("Administration.Geography.Cities.NotFound", ErrorKind.NotFound));
+                }
+
+                if (city.RegionId != region.RegionId)
+                {
+                    return Result<CustomLocationSuggestionDto>.Failure(
+                        new DomainError("Administration.Geography.Suggestions.ParentMismatch", ErrorKind.Unprocessable));
                 }
 
                 var kind = string.IsNullOrWhiteSpace(request.LocalUnitKind) ? "Neighborhood" : request.LocalUnitKind.Trim();
@@ -287,18 +299,54 @@ internal sealed class CustomLocationSuggestionsService(
         switch (request.TargetLevel?.Trim())
         {
             case "City":
-                var cityExists = await db.Cities.AsNoTracking().AnyAsync(c => c.CityId == request.TargetEntityId && !c.IsOtherOption, ct);
-                if (!cityExists) return Result<CustomLocationSuggestionDto>.Failure(new DomainError("Administration.Geography.Cities.NotFound", ErrorKind.NotFound));
+                var targetCity = await db.Cities.AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.CityId == request.TargetEntityId && !c.IsOtherOption, ct);
+                if (targetCity is null) return Result<CustomLocationSuggestionDto>.Failure(new DomainError("Administration.Geography.Cities.NotFound", ErrorKind.NotFound));
+                var cityRegionCountry = await db.Regions.AsNoTracking()
+                    .Where(r => r.RegionId == targetCity.RegionId)
+                    .Select(r => (Guid?)r.CountryId)
+                    .FirstOrDefaultAsync(ct);
+                if (cityRegionCountry != suggestion.CountryId)
+                {
+                    return Result<CustomLocationSuggestionDto>.Failure(
+                        new DomainError("Administration.Geography.Suggestions.CountryMismatch", ErrorKind.Unprocessable));
+                }
                 resolvedCityId = request.TargetEntityId;
                 break;
             case "District":
-                var distExists = await db.Districts.AsNoTracking().AnyAsync(d => d.DistrictId == request.TargetEntityId && !d.IsOtherOption, ct);
-                if (!distExists) return Result<CustomLocationSuggestionDto>.Failure(new DomainError("Administration.Geography.Districts.NotFound", ErrorKind.NotFound));
+                var targetDistrict = await db.Districts.AsNoTracking()
+                    .FirstOrDefaultAsync(d => d.DistrictId == request.TargetEntityId && !d.IsOtherOption, ct);
+                if (targetDistrict is null) return Result<CustomLocationSuggestionDto>.Failure(new DomainError("Administration.Geography.Districts.NotFound", ErrorKind.NotFound));
+                if (suggestion.ParentCityId.HasValue && targetDistrict.CityId != suggestion.ParentCityId.Value)
+                {
+                    return Result<CustomLocationSuggestionDto>.Failure(
+                        new DomainError("Administration.Geography.Suggestions.ParentMismatch", ErrorKind.Unprocessable));
+                }
+                var distCountry = await (
+                    from c in db.Cities.AsNoTracking()
+                    join r in db.Regions.AsNoTracking() on c.RegionId equals r.RegionId
+                    where c.CityId == targetDistrict.CityId
+                    select (Guid?)r.CountryId).FirstOrDefaultAsync(ct);
+                if (distCountry != suggestion.CountryId)
+                {
+                    return Result<CustomLocationSuggestionDto>.Failure(
+                        new DomainError("Administration.Geography.Suggestions.CountryMismatch", ErrorKind.Unprocessable));
+                }
                 resolvedDistrictId = request.TargetEntityId;
                 break;
             case "LogisticsHub":
-                var hubExists = await db.LogisticsHubs.AsNoTracking().AnyAsync(h => h.HubId == request.TargetEntityId, ct);
-                if (!hubExists) return Result<CustomLocationSuggestionDto>.Failure(new DomainError("Administration.Geography.Hubs.NotFound", ErrorKind.NotFound));
+                var targetHub = await db.LogisticsHubs.AsNoTracking()
+                    .FirstOrDefaultAsync(h => h.HubId == request.TargetEntityId, ct);
+                if (targetHub is null) return Result<CustomLocationSuggestionDto>.Failure(new DomainError("Administration.Geography.Hubs.NotFound", ErrorKind.NotFound));
+                var hubCountry = await db.Regions.AsNoTracking()
+                    .Where(r => r.RegionId == targetHub.RegionId)
+                    .Select(r => (Guid?)r.CountryId)
+                    .FirstOrDefaultAsync(ct);
+                if (hubCountry != suggestion.CountryId)
+                {
+                    return Result<CustomLocationSuggestionDto>.Failure(
+                        new DomainError("Administration.Geography.Suggestions.CountryMismatch", ErrorKind.Unprocessable));
+                }
                 resolvedHubId = request.TargetEntityId;
                 break;
             default:

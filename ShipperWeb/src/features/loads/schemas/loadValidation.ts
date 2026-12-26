@@ -182,14 +182,14 @@ export function validateDraftForPublish(
 
   for (let i = 0; i < payload.locations.length; i++) {
     const stop = payload.locations[i];
-    if (!stop.regionId) {
+    const hasExactPin = stop.latitude !== null && stop.longitude !== null;
+    if (!stop.regionId && (!hasExactPin || stop.cityId || stop.logisticsHubId)) {
       return {
         field: `stop-${i}-regionId`,
         messageKey: 'loads:editor.validation.stopOutOfScope',
         stepIndex: 0,
       };
     }
-    const hasExactPin = stop.latitude !== null && stop.longitude !== null;
     if (!stop.cityId && !stop.logisticsHubId && !hasExactPin) {
       return {
         field: `stop-${i}-cityOrPin`,

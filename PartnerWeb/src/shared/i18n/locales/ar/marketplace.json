@@ -46,6 +46,8 @@
       "allTruckTypes": "كل الشاحنات",
       "allCurrencies": "كل العملات",
       "radiusCity": "المدينة المرجعية",
+      "nearLatitude": "خط عرض (بديل عن المدينة)",
+      "nearLongitude": "خط طول (بديل عن المدينة)",
       "chooseRadiusCity": "اختر مدينة مرجعية",
       "chooseRadius": "اختر النطاق",
       "radiusKm": "نطاق البحث",
@@ -54,11 +56,15 @@
       "reset": "إعادة ضبط"
     },
     "validation": {
-      "radiusPairRequired": "اختر المدينة المرجعية ونطاق البحث معاً.",
+      "radiusPairRequired": "اختر المدينة المرجعية أو الإحداثيات ونطاق البحث معاً.",
+      "coordinatesPairRequired": "أدخل خط العرض وخط الطول معاً.",
+      "invalidCoordinates": "الإحداثيات خارج النطاق الصحيح.",
       "invalidRadius": "اختر أحد النطاقات المتاحة: 25 أو 50 أو 100 أو 250 أو 500 كم."
     },
     "card": {
       "originLabel": "نقطة التحميل",
+      "exactPinLabel": "نقطة محددة على الخريطة",
+      "exactPinBadge": "دبوس دقيق",
       "destinationLabel": "نقطة التفريغ",
       "openBiddingPrice": "مفتوح لعروض الأسعار",
       "indicativeBudget": "ميزانية استرشادية",

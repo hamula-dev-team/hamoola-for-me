@@ -154,7 +154,35 @@
     "setCenterPoint": "Set Center Point",
     "resetMap": "Center",
     "view": "View",
-    "viewOnMap": "View All on Map"
+    "viewOnMap": "View All on Map",
+    "approve": "Approve"
+  },
+  "hints": {
+    "uzlahWarning": "Note: Use 'Uzlah / Sector' for rural sub-units or sectors only — do not nest a Yemeni uzlah inside an urban city."
+  },
+  "accessPoints": {
+    "title": "Facility Gates & Access Points",
+    "subtitle": "Manage truck gates, customs entries, and loading docks. At most one active primary gate is allowed.",
+    "add": "Add Gate",
+    "edit": "Edit Gate",
+    "empty": "No gates or access points registered for this hub yet.",
+    "primary": "Primary",
+    "setPrimary": "Set Primary",
+    "nameAr": "Gate Name (Arabic)",
+    "nameEn": "Gate Name (English)",
+    "kind": "Gate Type",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "truckAccessNotes": "Truck Access Notes (post-escrow only)",
+    "saved": "Access point saved.",
+    "verified": "Access point approved.",
+    "kinds": {
+      "MainGate": "Main Gate",
+      "CargoGate": "Cargo Gate",
+      "CustomsGate": "Customs Gate",
+      "ReceivingDock": "Receiving Dock",
+      "Other": "Other"
+    }
   },
   "spatial": {
     "hardBlockedFallback": "Selected coordinates fall outside the approved boundary for this entity.",

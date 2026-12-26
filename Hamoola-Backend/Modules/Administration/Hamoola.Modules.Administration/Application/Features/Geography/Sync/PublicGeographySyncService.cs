@@ -18,6 +18,7 @@ internal sealed class PublicGeographySyncService(
     ISpatialValidationQuery spatialQuery)
 {
     public const string LogisticsHubsCatalogKey = "LOGISTICS_HUBS";
+    public const string LogisticsHubAccessPointsCatalogKey = "LOGISTICS_HUB_ACCESS_POINTS";
     private const string VerifiedStatus = "Verified";
 
     public async Task<Result<PublicSpatialResolveDto>> ResolveAsync(
@@ -41,7 +42,8 @@ internal sealed class PublicGeographySyncService(
         long citiesVersion,
         long districtsVersion,
         long logisticsHubsVersion,
-        CancellationToken ct)
+        CancellationToken ct,
+        long logisticsHubAccessPointsVersion = 0)
     {
         var versionMap = await db.CatalogVersions
             .AsNoTracking()
@@ -49,7 +51,8 @@ internal sealed class PublicGeographySyncService(
                      || v.CatalogKey == RegionsService.CatalogKey
                      || v.CatalogKey == CitiesService.CatalogKey
                      || v.CatalogKey == DistrictsService.CatalogKey
-                     || v.CatalogKey == LogisticsHubsCatalogKey)
+                     || v.CatalogKey == LogisticsHubsCatalogKey
+                     || v.CatalogKey == LogisticsHubAccessPointsCatalogKey)
             .ToDictionaryAsync(v => v.CatalogKey, v => v.CurrentVersion, ct);
 
         var serverVersions = new GeographyVersionsDto(
@@ -57,7 +60,8 @@ internal sealed class PublicGeographySyncService(
             Regions: versionMap.GetValueOrDefault(RegionsService.CatalogKey, 1),
             Cities: versionMap.GetValueOrDefault(CitiesService.CatalogKey, 1),
             Districts: versionMap.GetValueOrDefault(DistrictsService.CatalogKey, 1),
-            LogisticsHubs: versionMap.GetValueOrDefault(LogisticsHubsCatalogKey, 1));
+            LogisticsHubs: versionMap.GetValueOrDefault(LogisticsHubsCatalogKey, 1),
+            LogisticsHubAccessPoints: versionMap.GetValueOrDefault(LogisticsHubAccessPointsCatalogKey, 1));
 
         IReadOnlyList<SyncCountryItemDto>? countries = null;
         if (countriesVersion < serverVersions.Countries)
@@ -85,13 +89,17 @@ internal sealed class PublicGeographySyncService(
         IReadOnlyList<SyncRegionItemDto>? regions = null;
         if (regionsVersion < serverVersions.Regions)
         {
-            regions = await db.Regions
-                .AsNoTracking()
-                .Where(r => r.IsActive && r.VerificationStatus == VerifiedStatus)
-                .OrderBy(r => r.AdminLevel)
-                .ThenBy(r => r.SortOrder)
-                .ThenBy(r => r.NameAr)
-                .Select(r => new SyncRegionItemDto(
+            regions = await (
+                from r in db.Regions.AsNoTracking()
+                join co in db.Countries.AsNoTracking() on r.CountryId equals co.CountryId
+                where r.IsActive && r.VerificationStatus == VerifiedStatus
+                   && co.IsActive && co.VerificationStatus == VerifiedStatus
+                   && (r.ParentRegionId == null
+                       || db.Regions.Any(pr => pr.RegionId == r.ParentRegionId
+                                            && pr.IsActive
+                                            && pr.VerificationStatus == VerifiedStatus))
+                orderby r.AdminLevel, r.SortOrder, r.NameAr
+                select new SyncRegionItemDto(
                     r.RegionId,
                     r.CountryId,
                     r.NameAr,
@@ -106,13 +114,15 @@ internal sealed class PublicGeographySyncService(
         IReadOnlyList<SyncCityItemDto>? cities = null;
         if (citiesVersion < serverVersions.Cities)
         {
-            cities = await db.Cities
-                .AsNoTracking()
-                .Where(c => c.IsActive && c.VerificationStatus == VerifiedStatus)
-                .OrderBy(c => c.IsOtherOption)
-                .ThenBy(c => c.SortOrder)
-                .ThenBy(c => c.NameAr)
-                .Select(c => new SyncCityItemDto(
+            cities = await (
+                from c in db.Cities.AsNoTracking()
+                join r in db.Regions.AsNoTracking() on c.RegionId equals r.RegionId
+                join co in db.Countries.AsNoTracking() on r.CountryId equals co.CountryId
+                where c.IsActive && c.VerificationStatus == VerifiedStatus
+                   && r.IsActive && r.VerificationStatus == VerifiedStatus
+                   && co.IsActive && co.VerificationStatus == VerifiedStatus
+                orderby c.IsOtherOption, c.SortOrder, c.NameAr
+                select new SyncCityItemDto(
                     c.CityId,
                     c.RegionId,
                     c.NameAr,
@@ -131,13 +141,17 @@ internal sealed class PublicGeographySyncService(
         IReadOnlyList<SyncDistrictItemDto>? districts = null;
         if (districtsVersion < serverVersions.Districts)
         {
-            districts = await db.Districts
-                .AsNoTracking()
-                .Where(d => d.IsActive && d.VerificationStatus == VerifiedStatus)
-                .OrderBy(d => d.IsOtherOption)
-                .ThenBy(d => d.SortOrder)
-                .ThenBy(d => d.NameAr)
-                .Select(d => new SyncDistrictItemDto(
+            districts = await (
+                from d in db.Districts.AsNoTracking()
+                join c in db.Cities.AsNoTracking() on d.CityId equals c.CityId
+                join r in db.Regions.AsNoTracking() on c.RegionId equals r.RegionId
+                join co in db.Countries.AsNoTracking() on r.CountryId equals co.CountryId
+                where d.IsActive && d.VerificationStatus == VerifiedStatus
+                   && c.IsActive && c.VerificationStatus == VerifiedStatus
+                   && r.IsActive && r.VerificationStatus == VerifiedStatus
+                   && co.IsActive && co.VerificationStatus == VerifiedStatus
+                orderby d.IsOtherOption, d.SortOrder, d.NameAr
+                select new SyncDistrictItemDto(
                     d.DistrictId,
                     d.CityId,
                     d.NameAr,
@@ -155,12 +169,15 @@ internal sealed class PublicGeographySyncService(
         IReadOnlyList<SyncLogisticsHubItemDto>? hubs = null;
         if (logisticsHubsVersion < serverVersions.LogisticsHubs)
         {
-            hubs = await db.LogisticsHubs
-                .AsNoTracking()
-                .Where(h => h.IsActive && h.VerificationStatus == VerifiedStatus)
-                .OrderBy(h => h.SortOrder)
-                .ThenBy(h => h.NameAr)
-                .Select(h => new SyncLogisticsHubItemDto(
+            hubs = await (
+                from h in db.LogisticsHubs.AsNoTracking()
+                join r in db.Regions.AsNoTracking() on h.RegionId equals r.RegionId
+                join co in db.Countries.AsNoTracking() on r.CountryId equals co.CountryId
+                where h.IsActive && h.VerificationStatus == VerifiedStatus
+                   && r.IsActive && r.VerificationStatus == VerifiedStatus
+                   && co.IsActive && co.VerificationStatus == VerifiedStatus
+                orderby h.SortOrder, h.NameAr
+                select new SyncLogisticsHubItemDto(
                     h.HubId,
                     h.RegionId,
                     h.CityId,
@@ -176,7 +193,33 @@ internal sealed class PublicGeographySyncService(
                 .ToListAsync(ct);
         }
 
-        var upToDate = countries is null && regions is null && cities is null && districts is null && hubs is null;
+        IReadOnlyList<SyncLogisticsHubAccessPointItemDto>? accessPoints = null;
+        if (logisticsHubAccessPointsVersion < serverVersions.LogisticsHubAccessPoints)
+        {
+            accessPoints = await (
+                from ap in db.LogisticsHubAccessPoints.AsNoTracking()
+                join h in db.LogisticsHubs.AsNoTracking() on ap.HubId equals h.HubId
+                join r in db.Regions.AsNoTracking() on h.RegionId equals r.RegionId
+                join co in db.Countries.AsNoTracking() on r.CountryId equals co.CountryId
+                where ap.IsActive && ap.VerificationStatus == VerifiedStatus
+                   && h.IsActive && h.VerificationStatus == VerifiedStatus
+                   && r.IsActive && r.VerificationStatus == VerifiedStatus
+                   && co.IsActive && co.VerificationStatus == VerifiedStatus
+                orderby ap.HubId, ap.IsPrimary descending, ap.SortOrder, ap.NameAr
+                select new SyncLogisticsHubAccessPointItemDto(
+                    ap.AccessPointId,
+                    ap.HubId,
+                    ap.AccessPointKind,
+                    ap.NameAr,
+                    ap.NameEn,
+                    ap.Latitude,
+                    ap.Longitude,
+                    ap.IsPrimary,
+                    ap.SortOrder))
+                .ToListAsync(ct);
+        }
+
+        var upToDate = countries is null && regions is null && cities is null && districts is null && hubs is null && accessPoints is null;
 
         return Result<GeographySyncResponseDto>.Success(new GeographySyncResponseDto(
             UpToDate: upToDate,
@@ -185,6 +228,7 @@ internal sealed class PublicGeographySyncService(
             Regions: regions,
             Cities: cities,
             Districts: districts,
-            LogisticsHubs: hubs));
+            LogisticsHubs: hubs,
+            LogisticsHubAccessPoints: accessPoints));
     }
 }

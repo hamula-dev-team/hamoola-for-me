@@ -76,13 +76,14 @@ internal sealed class RegionsService(
             return Result<RegionDto>.Failure(validationErr);
         }
 
-        if (!await db.Countries.AsNoTracking().AnyAsync(c => c.CountryId == request.CountryId, ct))
+        var country = await db.Countries.AsNoTracking().FirstOrDefaultAsync(c => c.CountryId == request.CountryId, ct);
+        if (country is null)
         {
             return Result<RegionDto>.Failure(
                 new DomainError("Administration.Geography.Countries.NotFound", ErrorKind.NotFound));
         }
 
-        if (await ValidateParentHierarchyAsync(null, request.CountryId, request.ParentRegionId, ct) is { } hierarchyErr)
+        if (await ValidateParentHierarchyAsync(null, country, request.ParentRegionId, ct) is { } hierarchyErr)
         {
             return Result<RegionDto>.Failure(hierarchyErr);
         }
@@ -96,7 +97,7 @@ internal sealed class RegionsService(
             nowUtc,
             parentRegionId: request.ParentRegionId,
             dataSource: string.IsNullOrWhiteSpace(request.DataSource) ? "Manual" : request.DataSource,
-            verificationStatus: string.IsNullOrWhiteSpace(request.VerificationStatus) ? "Verified" : request.VerificationStatus,
+            verificationStatus: string.IsNullOrWhiteSpace(request.VerificationStatus) ? "NeedsReview" : request.VerificationStatus,
             verificationNotes: request.VerificationNotes);
 
         db.Regions.Add(region);
@@ -140,13 +141,14 @@ internal sealed class RegionsService(
             return Result<RegionDto>.Failure(versionErr);
         }
 
-        if (!await db.Countries.AsNoTracking().AnyAsync(c => c.CountryId == request.CountryId, ct))
+        var updateCountry = await db.Countries.AsNoTracking().FirstOrDefaultAsync(c => c.CountryId == request.CountryId, ct);
+        if (updateCountry is null)
         {
             return Result<RegionDto>.Failure(
                 new DomainError("Administration.Geography.Countries.NotFound", ErrorKind.NotFound));
         }
 
-        if (await ValidateParentHierarchyAsync(region, request.CountryId, request.ParentRegionId, ct) is { } hierarchyErr)
+        if (await ValidateParentHierarchyAsync(region, updateCountry, request.ParentRegionId, ct) is { } hierarchyErr)
         {
             return Result<RegionDto>.Failure(hierarchyErr);
         }
@@ -196,10 +198,11 @@ internal sealed class RegionsService(
 
     private async Task<DomainError?> ValidateParentHierarchyAsync(
         Region? existingRegion,
-        Guid countryId,
+        Country country,
         Guid? parentRegionId,
         CancellationToken ct)
     {
+        var countryId = country.CountryId;
         if (existingRegion is not null)
         {
             var hasChildren = await db.Regions.AsNoTracking().AnyAsync(r => r.ParentRegionId == existingRegion.RegionId, ct);
@@ -212,6 +215,12 @@ internal sealed class RegionsService(
         if (!parentRegionId.HasValue)
         {
             return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(country.SecondaryRegionLabelAr)
+            || string.IsNullOrWhiteSpace(country.SecondaryRegionLabelEn))
+        {
+            return new DomainError("Administration.Geography.Regions.SecondaryLevelDisabled", ErrorKind.Unprocessable);
         }
 
         if (existingRegion is not null && parentRegionId.Value == existingRegion.RegionId)

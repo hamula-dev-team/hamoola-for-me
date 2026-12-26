@@ -77,7 +77,15 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
     {
         return await db.LogisticsHubs
             .AsNoTracking()
-            .Where(h => h.HubId == hubId && h.IsActive && h.VerificationStatus == VerifiedStatus)
+            .Where(h => h.HubId == hubId
+                     && h.IsActive
+                     && h.VerificationStatus == VerifiedStatus
+                     && db.Regions.Any(r => r.RegionId == h.RegionId
+                                         && r.IsActive
+                                         && r.VerificationStatus == VerifiedStatus
+                                         && db.Countries.Any(c => c.CountryId == r.CountryId
+                                                               && c.IsActive
+                                                               && c.VerificationStatus == VerifiedStatus)))
             .Select(h => new GeoLogisticsHubSummary(
                 h.HubId,
                 h.RegionId,
@@ -87,6 +95,34 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 h.NameEn,
                 h.CenterLatitude,
                 h.CenterLongitude))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<GeoLogisticsHubAccessPointSummary?> GetVerifiedLogisticsHubAccessPointAsync(Guid accessPointId, CancellationToken ct = default)
+    {
+        return await (
+            from ap in db.LogisticsHubAccessPoints.AsNoTracking()
+            join h in db.LogisticsHubs.AsNoTracking() on ap.HubId equals h.HubId
+            join r in db.Regions.AsNoTracking() on h.RegionId equals r.RegionId
+            join c in db.Countries.AsNoTracking() on r.CountryId equals c.CountryId
+            where ap.AccessPointId == accessPointId
+               && ap.IsActive
+               && ap.VerificationStatus == VerifiedStatus
+               && h.IsActive
+               && h.VerificationStatus == VerifiedStatus
+               && r.IsActive
+               && r.VerificationStatus == VerifiedStatus
+               && c.IsActive
+               && c.VerificationStatus == VerifiedStatus
+            select new GeoLogisticsHubAccessPointSummary(
+                ap.AccessPointId,
+                ap.HubId,
+                ap.AccessPointKind,
+                ap.NameAr,
+                ap.NameEn,
+                ap.Latitude,
+                ap.Longitude,
+                ap.IsPrimary))
             .FirstOrDefaultAsync(ct);
     }
 

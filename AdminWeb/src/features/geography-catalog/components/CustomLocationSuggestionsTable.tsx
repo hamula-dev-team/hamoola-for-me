@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import { useTablePreferences } from '../../../shared/hooks/useTablePreferences.ts';
 import type {
   CityDto,
   CountryDto,
@@ -36,6 +38,7 @@ export function CustomLocationSuggestionsTable({
   onResetFilters,
 }: CustomLocationSuggestionsTableProps) {
   const { t, i18n } = useTranslation(['geography', 'common']);
+  const tablePrefs = useTablePreferences('geography-suggestions');
   const isEn = i18n.language.startsWith('en');
 
   const formatSuggestionDate = (iso: string) =>
@@ -88,6 +91,11 @@ export function CustomLocationSuggestionsTable({
 
   return (
     <div className="admin-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
+      <TableToolbar
+        density={tablePrefs.density}
+        onChangeDensity={tablePrefs.setDensity}
+        totalCount={rows.length}
+      />
       <div className="admin-table-shell max-h-[65vh]">
         <table className="admin-data-table min-w-[820px]">
           <thead>

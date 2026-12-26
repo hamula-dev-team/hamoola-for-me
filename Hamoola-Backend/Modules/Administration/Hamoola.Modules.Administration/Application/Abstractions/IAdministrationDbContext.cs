@@ -24,6 +24,7 @@ internal interface IAdministrationDbContext
     DbSet<GeoSourceEntityMapping> GeoSourceEntityMappings { get; }
     DbSet<GeoBoundaryRevision> GeoBoundaryRevisions { get; }
     DbSet<LogisticsHub> LogisticsHubs { get; }
+    DbSet<LogisticsHubAccessPoint> LogisticsHubAccessPoints { get; }
     DbSet<CustomLocationSuggestion> CustomLocationSuggestions { get; }
     DbSet<CustomLocationSuggestionSource> CustomLocationSuggestionSources { get; }
     DbSet<CargoCategory> CargoCategories { get; }

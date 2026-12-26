@@ -26,6 +26,8 @@ export interface MarketplaceSearchFilters {
   destinationDistrictId?: string;
   destinationHubId?: string;
   radiusCityId?: string;
+  nearLatitude?: number;
+  nearLongitude?: number;
   radiusKm?: number;
   currency?: string;
   truckTypeId?: string;
@@ -65,6 +67,14 @@ export interface MarketplaceLoadSummaryDto {
   biddingDeadlineUtc: string | null;
   ownBidStatus: BidStatus | string | null;
   routeStops: MarketplacePublicStop[];
+  originIsExactPinOnly?: boolean;
+  destinationIsExactPinOnly?: boolean;
+  originAccessPointNameAr?: string | null;
+  originAccessPointNameEn?: string | null;
+  originAccessPointKind?: string | null;
+  destinationAccessPointNameAr?: string | null;
+  destinationAccessPointNameEn?: string | null;
+  destinationAccessPointKind?: string | null;
 }
 
 export interface MarketplaceSearchResult {

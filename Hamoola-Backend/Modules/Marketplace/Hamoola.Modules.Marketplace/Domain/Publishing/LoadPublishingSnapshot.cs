@@ -34,15 +34,17 @@ public sealed class LoadPublishingSnapshot
     public decimal? FreightPriceAmount { get; private set; }
     public string LoadCurrency { get; private set; } = "YER";
 
-    public Guid OriginRegionId { get; private set; }
+    public Guid? OriginRegionId { get; private set; }
     public Guid? OriginCityId { get; private set; }
     public Guid? OriginLogisticsHubId { get; private set; }
+    public Guid? OriginLogisticsHubAccessPointId { get; private set; }
     public Guid? OriginDistrictId { get; private set; }
     public Point OriginSearchPoint { get; private set; } = null!;
 
-    public Guid DestinationRegionId { get; private set; }
+    public Guid? DestinationRegionId { get; private set; }
     public Guid? DestinationCityId { get; private set; }
     public Guid? DestinationLogisticsHubId { get; private set; }
+    public Guid? DestinationLogisticsHubAccessPointId { get; private set; }
     public Guid? DestinationDistrictId { get; private set; }
 
     public int StopCount { get; private set; }
@@ -76,13 +78,13 @@ public sealed class LoadPublishingSnapshot
         bool requiresSpecialPermit,
         decimal? freightPriceAmount,
         string loadCurrency,
-        Guid originRegionId,
+        Guid? originRegionId,
         Guid? originCityId,
         Guid? originLogisticsHubId,
         Guid? originDistrictId,
         decimal originLatitude,
         decimal originLongitude,
-        Guid destinationRegionId,
+        Guid? destinationRegionId,
         Guid? destinationCityId,
         Guid? destinationLogisticsHubId,
         Guid? destinationDistrictId,
@@ -93,7 +95,9 @@ public sealed class LoadPublishingSnapshot
         decimal? estimatedDistanceKm,
         int? estimatedDurationMinutes,
         string snapshotPayloadJson,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        Guid? originLogisticsHubAccessPointId = null,
+        Guid? destinationLogisticsHubAccessPointId = null)
     {
         return new LoadPublishingSnapshot
         {
@@ -120,11 +124,13 @@ public sealed class LoadPublishingSnapshot
             OriginRegionId = originRegionId,
             OriginCityId = originCityId,
             OriginLogisticsHubId = originLogisticsHubId,
+            OriginLogisticsHubAccessPointId = originLogisticsHubAccessPointId,
             OriginDistrictId = originDistrictId,
             OriginSearchPoint = new Point((double)originLongitude, (double)originLatitude) { SRID = 4326 },
             DestinationRegionId = destinationRegionId,
             DestinationCityId = destinationCityId,
             DestinationLogisticsHubId = destinationLogisticsHubId,
+            DestinationLogisticsHubAccessPointId = destinationLogisticsHubAccessPointId,
             DestinationDistrictId = destinationDistrictId,
             StopCount = stopCount,
             PickupWindowStartUtc = pickupWindowStartUtc,

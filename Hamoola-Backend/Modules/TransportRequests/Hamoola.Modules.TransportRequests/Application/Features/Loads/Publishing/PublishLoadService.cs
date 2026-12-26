@@ -400,7 +400,7 @@ internal sealed class PublishLoadService(
         var stopItems = storedStops.Select(s => new UpsertLoadLocationItem(
             s.LocationType,
             s.SequenceOrder,
-            s.RegionId ?? Guid.Empty,
+            s.RegionId,
             s.CityId,
             s.LogisticsHubId,
             s.DistrictId,
@@ -415,7 +415,8 @@ internal sealed class PublishLoadService(
             s.WindowStartUtc,
             s.WindowEndUtc,
             s.ContactName,
-            s.ContactPhone)).ToList();
+            s.ContactPhone,
+            s.LogisticsHubAccessPointId)).ToList();
 
         var resolvedResult = await locationResolver.ResolveStopsAsync(load.LoadId, stopItems, ct);
         if (!resolvedResult.IsSuccess)
@@ -521,12 +522,14 @@ internal sealed class PublishLoadService(
             var sourceStop = storedStops[i];
             var resolved = bundles[i];
 
-            if (!string.IsNullOrWhiteSpace(sourceStop.CustomCityName))
+            if (!string.IsNullOrWhiteSpace(sourceStop.CustomCityName)
+                && resolved.CountryId.HasValue
+                && resolved.Snapshot.RegionId.HasValue)
             {
                 var evt = new CustomLocationSuggestedEvent(
                     SourceLoadLocationId: sourceStop.LoadLocationId,
-                    CountryId: resolved.CountryId,
-                    ParentRegionId: resolved.Snapshot.RegionId,
+                    CountryId: resolved.CountryId.Value,
+                    ParentRegionId: resolved.Snapshot.RegionId.Value,
                     ParentCityId: null,
                     TargetLevel: "City",
                     EnteredName: sourceStop.CustomCityName.Trim(),
@@ -544,12 +547,15 @@ internal sealed class PublishLoadService(
                 count++;
             }
 
-            if (!string.IsNullOrWhiteSpace(sourceStop.CustomDistrictName) && sourceStop.CityId.HasValue)
+            if (!string.IsNullOrWhiteSpace(sourceStop.CustomDistrictName)
+                && sourceStop.CityId.HasValue
+                && resolved.CountryId.HasValue
+                && resolved.Snapshot.RegionId.HasValue)
             {
                 var evt = new CustomLocationSuggestedEvent(
                     SourceLoadLocationId: sourceStop.LoadLocationId,
-                    CountryId: resolved.CountryId,
-                    ParentRegionId: resolved.Snapshot.RegionId,
+                    CountryId: resolved.CountryId.Value,
+                    ParentRegionId: resolved.Snapshot.RegionId.Value,
                     ParentCityId: sourceStop.CityId.Value,
                     TargetLevel: "District",
                     EnteredName: sourceStop.CustomDistrictName.Trim(),

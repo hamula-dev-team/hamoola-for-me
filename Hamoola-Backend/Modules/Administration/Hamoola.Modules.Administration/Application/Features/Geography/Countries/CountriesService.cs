@@ -35,7 +35,8 @@ internal sealed partial class CountriesService(
                      || v.CatalogKey == "REGIONS"
                      || v.CatalogKey == "CITIES"
                      || v.CatalogKey == "DISTRICTS"
-                     || v.CatalogKey == "LOGISTICS_HUBS")
+                     || v.CatalogKey == "LOGISTICS_HUBS"
+                     || v.CatalogKey == "LOGISTICS_HUB_ACCESS_POINTS")
             .ToDictionaryAsync(v => v.CatalogKey, v => v.CurrentVersion, ct);
 
         return Result<GeographyVersionsDto>.Success(new GeographyVersionsDto(
@@ -43,7 +44,8 @@ internal sealed partial class CountriesService(
             Regions: map.GetValueOrDefault("REGIONS", 1),
             Cities: map.GetValueOrDefault("CITIES", 1),
             Districts: map.GetValueOrDefault("DISTRICTS", 1),
-            LogisticsHubs: map.GetValueOrDefault("LOGISTICS_HUBS", 1)));
+            LogisticsHubs: map.GetValueOrDefault("LOGISTICS_HUBS", 1),
+            LogisticsHubAccessPoints: map.GetValueOrDefault("LOGISTICS_HUB_ACCESS_POINTS", 1)));
     }
 
     public async Task<Result<IReadOnlyList<CountryDto>>> ListAsync(CancellationToken ct)
@@ -120,7 +122,7 @@ internal sealed partial class CountriesService(
             secondaryRegionLabelAr: request.SecondaryRegionLabelAr,
             secondaryRegionLabelEn: request.SecondaryRegionLabelEn,
             dataSource: string.IsNullOrWhiteSpace(request.DataSource) ? "Manual" : request.DataSource,
-            verificationStatus: string.IsNullOrWhiteSpace(request.VerificationStatus) ? "Verified" : request.VerificationStatus,
+            verificationStatus: string.IsNullOrWhiteSpace(request.VerificationStatus) ? "NeedsReview" : request.VerificationStatus,
             verificationNotes: request.VerificationNotes);
 
         db.Countries.Add(country);

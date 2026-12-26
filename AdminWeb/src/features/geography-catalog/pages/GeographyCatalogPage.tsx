@@ -374,6 +374,7 @@ export function GeographyCatalogPage() {
             onDrillDown={(row) => void geo.handleDrillDown(row)}
             onOpenSubRegions={(reg) => void geo.handleOpenSubRegions(reg)}
             onEdit={openEdit}
+            onVerify={(row) => void geo.handleVerifyRow(row)}
             onRequestToggle={geo.handleRequestToggle}
             onReorderIds={(ids) => void geo.handleReorderIds(ids)}
             onAddNew={openCreate}

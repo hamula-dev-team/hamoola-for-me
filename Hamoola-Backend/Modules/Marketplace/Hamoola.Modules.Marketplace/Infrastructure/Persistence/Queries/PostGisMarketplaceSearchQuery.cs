@@ -62,7 +62,7 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
 
         if (expandedOriginRegionIds is { Count: > 0 })
         {
-            query = query.Where(x => expandedOriginRegionIds.Contains(x.snap.OriginRegionId));
+            query = query.Where(x => x.snap.OriginRegionId.HasValue && expandedOriginRegionIds.Contains(x.snap.OriginRegionId.Value));
         }
 
         if (filters.OriginCityId.HasValue)
@@ -85,7 +85,7 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
 
         if (expandedDestRegionIds is { Count: > 0 })
         {
-            query = query.Where(x => expandedDestRegionIds.Contains(x.snap.DestinationRegionId));
+            query = query.Where(x => x.snap.DestinationRegionId.HasValue && expandedDestRegionIds.Contains(x.snap.DestinationRegionId.Value));
         }
 
         if (filters.DestinationCityId.HasValue)
@@ -137,9 +137,18 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                     ON hub.hub_id = snap.origin_logistics_hub_id
                 LEFT JOIN administration.cities AS city
                     ON city.city_id = COALESCE(snap.origin_city_id, hub.city_id)
-                WHERE COALESCE(hub.time_zone_id, city.time_zone_id) IS NOT NULL
-                  AND (snap.pickup_window_start_utc AT TIME ZONE COALESCE(hub.time_zone_id, city.time_zone_id)) < ({localDayEnd} AT TIME ZONE 'UTC')
-                  AND (snap.pickup_window_end_utc AT TIME ZONE COALESCE(hub.time_zone_id, city.time_zone_id)) > ({localDayStart} AT TIME ZONE 'UTC')
+                WHERE (
+                    COALESCE(hub.time_zone_id, city.time_zone_id) IS NOT NULL
+                    AND (snap.pickup_window_start_utc AT TIME ZONE COALESCE(hub.time_zone_id, city.time_zone_id)) < ({localDayEnd} AT TIME ZONE 'UTC')
+                    AND (snap.pickup_window_end_utc AT TIME ZONE COALESCE(hub.time_zone_id, city.time_zone_id)) > ({localDayStart} AT TIME ZONE 'UTC')
+                )
+                OR (
+                    snap.origin_region_id IS NULL
+                    AND snap.origin_city_id IS NULL
+                    AND snap.origin_logistics_hub_id IS NULL
+                    AND (snap.pickup_window_start_utc AT TIME ZONE 'UTC') < ({localDayEnd} AT TIME ZONE 'UTC')
+                    AND (snap.pickup_window_end_utc AT TIME ZONE 'UTC') > ({localDayStart} AT TIME ZONE 'UTC')
+                )
                 """);
             query = query.Where(x => pickupCyclesOnLocalDay.Contains(x.cycle.PublishingCycleId));
         }
@@ -173,9 +182,11 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                 x.snap.OriginRegionId,
                 x.snap.OriginCityId,
                 x.snap.OriginLogisticsHubId,
+                x.snap.OriginLogisticsHubAccessPointId,
                 x.snap.DestinationRegionId,
                 x.snap.DestinationCityId,
                 x.snap.DestinationLogisticsHubId,
+                x.snap.DestinationLogisticsHubAccessPointId,
                 x.snap.StopCount,
                 x.snap.PickupWindowStartUtc,
                 x.snap.PickupWindowEndUtc,
@@ -210,7 +221,8 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             new PublicStopReference(1, "Pickup", r.OriginRegionId, r.OriginCityId, r.OriginLogisticsHubId),
             new PublicStopReference(r.StopCount, "Dropoff", r.DestinationRegionId, r.DestinationCityId, r.DestinationLogisticsHubId),
             r.StopCount, r.PickupWindowStartUtc, r.PickupWindowEndUtc, r.PublishedAtUtc,
-            r.BiddingDeadlineUtc, ownBidStatuses.GetValueOrDefault(r.PublishingCycleId), r.SnapshotPayload)).ToArray();
+            r.BiddingDeadlineUtc, ownBidStatuses.GetValueOrDefault(r.PublishingCycleId), r.SnapshotPayload,
+            r.OriginLogisticsHubAccessPointId, r.DestinationLogisticsHubAccessPointId)).ToArray();
         var items = await MarketplacePublicProjection.ProjectAsync(sources, catalog, ct);
         var hasNextPage = page * pageSize < totalCount;
         return (items, new PaginationMeta(page, pageSize, totalCount, hasNextPage));
@@ -277,9 +289,11 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                 x.snap.OriginRegionId,
                 x.snap.OriginCityId,
                 x.snap.OriginLogisticsHubId,
+                x.snap.OriginLogisticsHubAccessPointId,
                 x.snap.DestinationRegionId,
                 x.snap.DestinationCityId,
                 x.snap.DestinationLogisticsHubId,
+                x.snap.DestinationLogisticsHubAccessPointId,
                 x.snap.StopCount,
                 x.snap.PickupWindowStartUtc,
                 x.snap.PickupWindowEndUtc,
@@ -324,7 +338,9 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             row.PublishedAtUtc,
             row.BiddingDeadlineUtc,
             ownBidStatus,
-            row.SnapshotPayload);
+            row.SnapshotPayload,
+            row.OriginLogisticsHubAccessPointId,
+            row.DestinationLogisticsHubAccessPointId);
 
         var projected = await MarketplacePublicProjection.ProjectAsync([source], catalog, ct);
         return projected[0];

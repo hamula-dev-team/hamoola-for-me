@@ -6,7 +6,11 @@ import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { useSaveShortcut } from '../../../shared/keyboard/usePortalShortcuts.ts';
+import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
+import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { GeographyFormBody } from '../components/GeographyFormDrawer.tsx';
+import { LogisticsHubAccessPointsSection } from '../components/LogisticsHubAccessPointsSection.tsx';
+import type { LogisticsHubDto } from '../types/geography.types.ts';
 import { saveGeographyDrawerEntity } from '../services/geographyMutationService.ts';
 import { loadGeographyWorkspace, type GeographyWorkspaceRequest } from '../utils/geographyWorkspace.ts';
 
@@ -27,6 +31,7 @@ const titleKeys = {
 export function GeographyWorkspace({ request, exitUrl, onSaved }: Props) {
   const { t, i18n } = useTranslation(['geography', 'common']);
   const navigate = useNavigate();
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast } = useToastNotifications();
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -141,11 +146,26 @@ export function GeographyWorkspace({ request, exitUrl, onSaved }: Props) {
             prefillLng={data.suggestion?.sampleLongitude ?? null} nextSortOrder={data.nextSortOrder}
             submitting={submitting} serverError={serverError} onDirtyChange={(value) => { dirtyRef.current = value; setDirty(value); }}
             onClose={() => setConfirmExit(true)} onSubmit={save} />
+          {request.level === 'logistics-hubs' && data.editingItem && 'hubId' in data.editingItem && (
+            <LogisticsHubAccessPointsSection
+              hubId={(data.editingItem as LogisticsHubDto).hubId}
+              defaultLatitude={(data.editingItem as LogisticsHubDto).centerLatitude}
+              defaultLongitude={(data.editingItem as LogisticsHubDto).centerLongitude}
+              onNotify={(tone, msg) => pushToast(tone, msg)}
+            />
+          )}
         </>}
       </div>
       <ConfirmDialog open={confirmExit} title={t('confirm.unsavedTitle')} description={t('confirm.unsavedDescription')}
         confirmLabel={t('common:actions.discard')} cancelLabel={t('common:actions.keepEditing')}
         onCancel={() => setConfirmExit(false)} onConfirm={exit} />
+      <ToastBanner
+        toasts={toasts}
+        dismissAriaLabel={t('common:actions.close')}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
     </AdminShell>
   );
 }

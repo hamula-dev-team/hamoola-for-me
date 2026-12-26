@@ -216,7 +216,7 @@ export function StopLocationFields({
                 if (nextHub) {
                   onSelectHub(nextHub);
                 } else {
-                  onChange({ ...stop, logisticsHubId: null });
+                  onChange({ ...stop, logisticsHubId: null, logisticsHubAccessPointId: null });
                 }
               }}
               className="shipper-input px-3 text-[13.5px]"
@@ -230,6 +230,59 @@ export function StopLocationFields({
             </SearchableSelect>
           </div>
         )}
+
+        {stop.logisticsHubId &&
+          (catalogs?.geography.logisticsHubAccessPoints ?? []).some(
+            (ap) => ap.hubId === stop.logisticsHubId,
+          ) && (
+            <div>
+              <label
+                htmlFor={`${uid}-access-point`}
+                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+              >
+                {t('loads:editor.locations.accessPointField')}
+              </label>
+              <SearchableSelect
+                emptyPrompt={t('loads:editor.locations.accessPointField')}
+                id={`${uid}-access-point`}
+                name={`stop-${stopIndex}-accessPointId`}
+                disabled={readOnly}
+                value={stop.logisticsHubAccessPointId ?? ''}
+                onValueChange={(selectedValue) => {
+                  const apId = selectedValue || null;
+                  const ap = apId
+                    ? catalogs?.geography.logisticsHubAccessPoints?.find(
+                        (item) => item.accessPointId === apId,
+                      )
+                    : null;
+                  onChange({
+                    ...stop,
+                    logisticsHubAccessPointId: apId,
+                    ...(ap
+                      ? {
+                          latitude: ap.latitude,
+                          longitude: ap.longitude,
+                          coordinatePrecision: 'ExactPin',
+                        }
+                      : {}),
+                  });
+                }}
+                className="shipper-input px-3 text-[13.5px]"
+              >
+                <option value="">{t('common:select.clearSelection')}</option>
+                {(catalogs?.geography.logisticsHubAccessPoints ?? [])
+                  .filter((ap) => ap.hubId === stop.logisticsHubId)
+                  .map((ap) => (
+                    <option key={ap.accessPointId} value={ap.accessPointId}>
+                      {(lang === 'en' ? ap.nameEn : ap.nameAr) +
+                        (ap.isPrimary
+                          ? ` (${t('loads:editor.locations.accessPointPrimary')})`
+                          : '')}
+                    </option>
+                  ))}
+              </SearchableSelect>
+            </div>
+          )}
       </div>
 
       {!stop.cityId && (!readOnly || Boolean(stop.customCityName)) && (

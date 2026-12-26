@@ -17,10 +17,16 @@ export type GeographyLevel =
   | 'logistics-hubs';
 
 export type BoundaryQuality = 'None' | 'Approximate' | 'Exact';
-export type VerificationStatus = 'Verified' | 'NeedsReview';
+export type VerificationStatus = 'Verified' | 'NeedsReview' | 'Draft';
 export type SettlementKind = 'City' | 'TownOrVillage';
 export type LocalUnitKind = 'Neighborhood' | 'UzlahOrSector';
 export type LogisticsHubKind = 'Port' | 'BorderCrossing' | 'IndustrialZone';
+export type AccessPointKind =
+  | 'MainGate'
+  | 'CargoGate'
+  | 'CustomsGate'
+  | 'ReceivingDock'
+  | 'Other';
 export type CustomSuggestionTargetLevel = 'City' | 'District' | 'LogisticsHub';
 export type CustomSuggestionStatus =
   | 'Pending'
@@ -35,6 +41,7 @@ export interface GeographyVersionsMap {
   CITIES?: number;
   DISTRICTS?: number;
   LOGISTICS_HUBS?: number;
+  LOGISTICS_HUB_ACCESS_POINTS?: number;
 }
 
 export interface CountryDto {
@@ -139,6 +146,37 @@ export interface LogisticsHubDto {
   timeZoneId?: string | null;
   rowVersion?: string;
   spatialWarning?: string | null;
+}
+
+export interface LogisticsHubAccessPointDto {
+  accessPointId: string;
+  hubId: string;
+  accessPointKind: AccessPointKind;
+  nameAr: string;
+  nameEn: string;
+  latitude: number;
+  longitude: number;
+  isPrimary: boolean;
+  truckAccessNotes?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  verificationStatus: VerificationStatus;
+  verificationNotes?: string | null;
+  rowVersion?: string;
+}
+
+export interface LogisticsHubAccessPointFormInput {
+  accessPointKind: AccessPointKind;
+  nameAr: string;
+  nameEn: string;
+  latitude: number;
+  longitude: number;
+  isPrimary: boolean;
+  truckAccessNotes?: string | null;
+  sortOrder?: number;
+  verificationStatus?: VerificationStatus;
+  verificationNotes?: string | null;
+  rowVersion?: string;
 }
 
 export interface CustomLocationSuggestionDto {

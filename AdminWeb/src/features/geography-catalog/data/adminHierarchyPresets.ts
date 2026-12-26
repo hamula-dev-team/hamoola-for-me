@@ -20,6 +20,7 @@ export const PRIMARY_REGION_LABEL_PRESETS: readonly AdminHierarchyLabelPreset[] 
 
 export const SECONDARY_REGION_LABEL_PRESETS: readonly AdminHierarchyLabelPreset[] = [
   { id: 'none', ar: '', en: '' },
+  { id: 'governorate', ar: 'المحافظة', en: 'Governorate' },
   { id: 'district', ar: 'المديرية', en: 'District' },
   { id: 'wilayat', ar: 'الولاية', en: 'Wilayat' },
   { id: 'center', ar: 'المركز / القسم', en: 'Center / Division' },
@@ -34,7 +35,7 @@ const COUNTRY_DEFAULT_HIERARCHY: Record<
 > = {
   YE: { primaryId: 'governorate', secondaryId: 'district' },
   OM: { primaryId: 'governorate', secondaryId: 'wilayat' },
-  SA: { primaryId: 'region', secondaryId: 'none' },
+  SA: { primaryId: 'region', secondaryId: 'governorate' },
   AE: { primaryId: 'emirate', secondaryId: 'none' },
   KW: { primaryId: 'governorate', secondaryId: 'none' },
   BH: { primaryId: 'governorate', secondaryId: 'none' },

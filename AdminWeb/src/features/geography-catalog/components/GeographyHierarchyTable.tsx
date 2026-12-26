@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import { TableToolbar } from '../../../shared/components/ui/TableToolbar.tsx';
+import { useTablePreferences } from '../../../shared/hooks/useTablePreferences.ts';
 import {
   type AnyGeographyRow,
   type CityDto,
@@ -34,6 +36,7 @@ export interface GeographyHierarchyTableProps {
   onDrillDown: (row: AnyGeographyRow) => void;
   onOpenSubRegions?: (region: RegionDto) => void;
   onEdit: (row: AnyGeographyRow) => void;
+  onVerify?: (row: AnyGeographyRow) => void;
   onRequestToggle: (row: AnyGeographyRow) => void;
   onReorderIds: (orderedIds: string[]) => void;
   onAddNew: () => void;
@@ -63,6 +66,7 @@ export function GeographyHierarchyTable({
   onDrillDown,
   onOpenSubRegions,
   onEdit,
+  onVerify,
   onRequestToggle,
   onReorderIds,
   onAddNew,
@@ -71,6 +75,7 @@ export function GeographyHierarchyTable({
 }: GeographyHierarchyTableProps) {
   const { t, i18n } = useTranslation(['geography', 'common']);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const tablePrefs = useTablePreferences(`geography-${level}`);
   const isEn = i18n.language.startsWith('en');
 
   if (loading) {
@@ -221,6 +226,11 @@ export function GeographyHierarchyTable({
           </button>
         )}
       </div>
+      <TableToolbar
+        density={tablePrefs.density}
+        onChangeDensity={tablePrefs.setDensity}
+        totalCount={rows.length}
+      />
       <div className="admin-table-shell max-h-[65vh]">
         <table className="admin-data-table min-w-[680px]">
           <thead>
@@ -660,6 +670,18 @@ export function GeographyHierarchyTable({
                           <span>{t('geography:actions.view')}</span>
                         </button>
                       )}
+
+                      {!isProtectedOther &&
+                        row.verificationStatus === 'NeedsReview' &&
+                        onVerify && (
+                          <button
+                            type="button"
+                            onClick={() => onVerify(row)}
+                            className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[10px] border border-success-border bg-success-soft px-2.5 text-[12px] font-bold text-success-strong transition-colors hover:opacity-90"
+                          >
+                            {t('geography:actions.approve')}
+                          </button>
+                        )}
 
                       {!isProtectedOther && (
                         <button

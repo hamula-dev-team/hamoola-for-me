@@ -46,6 +46,8 @@
       "allTruckTypes": "All Truck Types",
       "allCurrencies": "All Currencies",
       "radiusCity": "Reference city",
+      "nearLatitude": "Latitude (instead of city)",
+      "nearLongitude": "Longitude (instead of city)",
       "chooseRadiusCity": "Choose a reference city",
       "chooseRadius": "Choose a radius",
       "radiusKm": "Search radius",
@@ -54,11 +56,15 @@
       "reset": "Reset"
     },
     "validation": {
-      "radiusPairRequired": "Choose both a reference city and a search radius.",
+      "radiusPairRequired": "Choose a reference city or coordinates along with a search radius.",
+      "coordinatesPairRequired": "Enter both latitude and longitude.",
+      "invalidCoordinates": "Coordinates are out of valid range.",
       "invalidRadius": "Choose an available radius: 25, 50, 100, 250, or 500 km."
     },
     "card": {
       "originLabel": "Origin",
+      "exactPinLabel": "Exact Map Pin",
+      "exactPinBadge": "Exact Pin",
       "destinationLabel": "Destination",
       "openBiddingPrice": "Open for Bids",
       "indicativeBudget": "Indicative budget",

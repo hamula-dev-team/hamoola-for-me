@@ -696,6 +696,17 @@ export function useGeographyCatalog(enabled = true) {
     void executeToggleActive(row);
   };
 
+  const handleVerifyRow = async (row: AnyGeographyRow) => {
+    try {
+      const id = getGeographyRowId(currentLevel, row);
+      await geographyApi.verifyItem(currentLevel, id, 'Verified', null, row.rowVersion);
+      pushToast('success', t('geography:toasts.updated', { name: getRowName(row) }));
+      await reloadCurrentScope();
+    } catch (err) {
+      pushToast('error', translateError(err));
+    }
+  };
+
   const handleReorderIds = async (orderedIds: string[]) => {
     try {
       await geographyApi.reorder(currentLevel, orderedIds);
@@ -863,6 +874,7 @@ export function useGeographyCatalog(enabled = true) {
     handlePromoteSuggestion,
     handleRequestToggle,
     executeToggleActive,
+    handleVerifyRow,
     handleReorderIds,
     handleSubmitDrawer,
   };

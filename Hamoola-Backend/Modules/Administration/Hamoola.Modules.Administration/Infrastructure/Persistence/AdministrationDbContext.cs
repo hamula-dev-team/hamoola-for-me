@@ -33,6 +33,7 @@ internal sealed class AdministrationDbContext(
     public DbSet<GeoSourceEntityMapping> GeoSourceEntityMappings => Set<GeoSourceEntityMapping>();
     public DbSet<GeoBoundaryRevision> GeoBoundaryRevisions => Set<GeoBoundaryRevision>();
     public DbSet<LogisticsHub> LogisticsHubs => Set<LogisticsHub>();
+    public DbSet<LogisticsHubAccessPoint> LogisticsHubAccessPoints => Set<LogisticsHubAccessPoint>();
     public DbSet<CustomLocationSuggestion> CustomLocationSuggestions => Set<CustomLocationSuggestion>();
     public DbSet<CustomLocationSuggestionSource> CustomLocationSuggestionSources => Set<CustomLocationSuggestionSource>();
     public DbSet<CargoCategory> CargoCategories => Set<CargoCategory>();

@@ -79,6 +79,7 @@ public static class AdministrationModuleExtensions
         services.AddScoped<CitiesService>();
         services.AddScoped<DistrictsService>();
         services.AddScoped<LogisticsHubsService>();
+        services.AddScoped<LogisticsHubAccessPointsService>();
         services.AddScoped<SpatialToolsService>();
         services.AddScoped<CustomLocationSuggestionsService>();
         services.AddScoped<ICustomLocationSuggestionIngestion, CustomLocationSuggestionIngestionService>();

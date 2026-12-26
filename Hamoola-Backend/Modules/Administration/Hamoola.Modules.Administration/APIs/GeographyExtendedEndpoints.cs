@@ -78,6 +78,89 @@ internal static class GeographyExtendedEndpoints
             .Produces<ApiResponse<LogisticsHubDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<LogisticsHubDto>>(StatusCodes.Status422UnprocessableEntity);
 
+        geo.MapGet("/logistics-hubs/{hubId:guid}/access-points", async (
+            Guid hubId,
+            LogisticsHubAccessPointsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListByHubAsync(hubId, ct), http, loc, shared))
+            .WithName("ListLogisticsHubAccessPoints")
+            .WithSummary("Lists physical access points / gates belonging to a Logistics Hub.")
+            .Produces<ApiResponse<IReadOnlyList<LogisticsHubAccessPointDto>>>(StatusCodes.Status200OK);
+
+        geo.MapPost("/logistics-hubs/{hubId:guid}/access-points", async (
+            Guid hubId,
+            LogisticsHubAccessPointUpsertRequest request,
+            LogisticsHubAccessPointsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.CreateAsync(hubId, request, ct),
+                ap => $"/api/v1/admin/catalogs/geography/logistics-hubs/{hubId}/access-points/{ap.AccessPointId}",
+                http, loc, shared))
+            .WithName("CreateLogisticsHubAccessPoint")
+            .WithSummary("Creates a physical access point / gate under a Logistics Hub (defaults to NeedsReview).")
+            .Produces<ApiResponse<LogisticsHubAccessPointDto>>(StatusCodes.Status201Created);
+
+        geo.MapPut("/logistics-hubs/{hubId:guid}/access-points/{accessPointId:guid}", async (
+            Guid hubId,
+            Guid accessPointId,
+            LogisticsHubAccessPointUpsertRequest request,
+            LogisticsHubAccessPointsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateAsync(hubId, accessPointId, request, ct), http, loc, shared))
+            .WithName("UpdateLogisticsHubAccessPoint")
+            .WithSummary("Updates a Logistics Hub access point / gate with optimistic concurrency.")
+            .Produces<ApiResponse<LogisticsHubAccessPointDto>>(StatusCodes.Status200OK);
+
+        geo.MapPatch("/logistics-hubs/{hubId:guid}/access-points/{accessPointId:guid}/primary", async (
+            Guid hubId,
+            Guid accessPointId,
+            LogisticsHubAccessPointsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.SetPrimaryAsync(hubId, accessPointId, ct), http, loc, shared))
+            .WithName("SetPrimaryLogisticsHubAccessPoint")
+            .WithSummary("Marks an active access point as the single primary gate for the Logistics Hub.")
+            .Produces<ApiResponse<LogisticsHubAccessPointDto>>(StatusCodes.Status200OK);
+
+        geo.MapPatch("/logistics-hubs/{hubId:guid}/access-points/{accessPointId:guid}/active", async (
+            Guid hubId,
+            Guid accessPointId,
+            ToggleGeographyActiveRequest request,
+            LogisticsHubAccessPointsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.SetActiveAsync(hubId, accessPointId, request, ct), http, loc, shared))
+            .WithName("ToggleLogisticsHubAccessPointActive")
+            .WithSummary("Activates or deactivates a Logistics Hub access point.")
+            .Produces<ApiResponse<LogisticsHubAccessPointDto>>(StatusCodes.Status200OK);
+
+        geo.MapPatch("/logistics-hubs/{hubId:guid}/access-points/{accessPointId:guid}/verify", async (
+            Guid hubId,
+            Guid accessPointId,
+            VerifyGeographyEntityRequest request,
+            LogisticsHubAccessPointsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.VerifyAsync(hubId, accessPointId, request, ct), http, loc, shared))
+            .WithName("VerifyLogisticsHubAccessPoint")
+            .WithSummary("Explicitly approves or changes verification status of a Logistics Hub access point.")
+            .Produces<ApiResponse<LogisticsHubAccessPointDto>>(StatusCodes.Status200OK);
+
         return geo;
     }
 

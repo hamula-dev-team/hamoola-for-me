@@ -54,7 +54,15 @@ public sealed record MarketplaceLoadSummaryDto(
     DateTimeOffset PublishedAtUtc,
     DateTimeOffset? BiddingDeadlineUtc,
     string? OwnBidStatus,
-    IReadOnlyList<MarketplacePublicStopDto> RouteStops);
+    IReadOnlyList<MarketplacePublicStopDto> RouteStops,
+    bool OriginIsExactPinOnly = false,
+    bool DestinationIsExactPinOnly = false,
+    string? OriginAccessPointNameAr = null,
+    string? OriginAccessPointNameEn = null,
+    string? OriginAccessPointKind = null,
+    string? DestinationAccessPointNameAr = null,
+    string? DestinationAccessPointNameEn = null,
+    string? DestinationAccessPointKind = null);
 
 /// <summary>Public route information resolved from verified catalog entries only.</summary>
 public sealed record MarketplacePublicStopDto(int SequenceOrder, string LocationType, string DisplayAr, string DisplayEn);
@@ -111,7 +119,14 @@ internal sealed class MarketplaceSearchService(
                 new DomainError("Marketplace.Search.InvalidRadiusKm", ErrorKind.Validation));
         }
 
-        if (filters.RadiusKm.HasValue != filters.RadiusCityId.HasValue)
+        var hasRawPoint = filters.NearLatitude.HasValue && filters.NearLongitude.HasValue;
+        if (filters.RadiusKm.HasValue && !filters.RadiusCityId.HasValue && !hasRawPoint)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));
+        }
+
+        if (filters.RadiusCityId.HasValue && !filters.RadiusKm.HasValue)
         {
             return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
                 new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));

@@ -2,7 +2,7 @@ import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { FormFieldShell } from '../../../shared/components/form/FormFieldShell.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { geographyApi } from '../api/geographyApi.ts';
@@ -214,8 +214,9 @@ function SuggestionResolutionBody({
   };
 
   return (
-    <SlideOverDrawer
+    <CenteredModal
       open={true}
+      size="lg"
       title={
         mode === 'merge'
           ? t('geography:drawer.mergeSuggestionTitle', {
@@ -233,7 +234,7 @@ function SuggestionResolutionBody({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:border-ink-faint"
+            className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[12px] border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:border-ink-faint"
           >
             {t('common:actions.cancel')}
           </button>
@@ -241,7 +242,7 @@ function SuggestionResolutionBody({
             type="submit"
             form="suggestion-resolution-form"
             disabled={submitting || (mode === 'merge' && loadingCandidates)}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] bg-primary px-5 text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
+            className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[12px] bg-primary px-5 text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
           >
             {mode === 'merge'
               ? t('geography:actions.confirmMerge')
@@ -369,6 +370,6 @@ function SuggestionResolutionBody({
           />
         </FormFieldShell>
       </form>
-    </SlideOverDrawer>
+    </CenteredModal>
   );
 }

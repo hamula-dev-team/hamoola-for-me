@@ -74,6 +74,9 @@ public sealed class TransportRequestsAndMarketplaceTests
             return Task.FromResult<GeoLogisticsHubSummary?>(null);
         }
 
+        public Task<GeoLogisticsHubAccessPointSummary?> GetVerifiedLogisticsHubAccessPointAsync(Guid accessPointId, CancellationToken ct = default)
+            => Task.FromResult<GeoLogisticsHubAccessPointSummary?>(null);
+
         public Task<IReadOnlyList<Guid>> ExpandRegionHierarchyIdsAsync(Guid regionId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([regionId]);
 

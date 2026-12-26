@@ -10,6 +10,7 @@ public interface IGeographyReferenceReader
     Task<GeoCitySummary?> GetVerifiedCityAsync(Guid cityId, CancellationToken ct = default);
     Task<GeoDistrictSummary?> GetVerifiedDistrictAsync(Guid districtId, CancellationToken ct = default);
     Task<GeoLogisticsHubSummary?> GetVerifiedLogisticsHubAsync(Guid hubId, CancellationToken ct = default);
+    Task<GeoLogisticsHubAccessPointSummary?> GetVerifiedLogisticsHubAccessPointAsync(Guid accessPointId, CancellationToken ct = default);
     Task<IReadOnlyList<Guid>> ExpandRegionHierarchyIdsAsync(Guid regionId, CancellationToken ct = default);
     Task<bool> IsActiveCurrencyAsync(string currencyCode, CancellationToken ct = default);
     Task<bool> IsActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default);
@@ -63,6 +64,16 @@ public sealed record GeoLogisticsHubSummary(
     string NameEn,
     decimal CenterLatitude,
     decimal CenterLongitude);
+
+public sealed record GeoLogisticsHubAccessPointSummary(
+    Guid AccessPointId,
+    Guid HubId,
+    string AccessPointKind,
+    string NameAr,
+    string NameEn,
+    decimal Latitude,
+    decimal Longitude,
+    bool IsPrimary);
 
 public sealed record CatalogPackagingUnitSummary(
     Guid PackagingUnitId,

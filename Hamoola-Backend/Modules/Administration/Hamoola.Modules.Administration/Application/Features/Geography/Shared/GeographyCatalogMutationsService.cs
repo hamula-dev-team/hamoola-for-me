@@ -289,4 +289,115 @@ internal sealed class GeographyCatalogMutationsService(
 
         return null;
     }
+
+    public async Task<Result> VerifyAsync(
+        string level,
+        Guid id,
+        VerifyGeographyEntityRequest request,
+        CancellationToken ct)
+    {
+        if (accessGuard.EnsureAuthorized() is { } accessErr)
+        {
+            return Result.Failure(accessErr);
+        }
+
+        var status = request.VerificationStatus?.Trim() ?? string.Empty;
+        if (status is not ("Verified" or "NeedsReview" or "Draft"))
+        {
+            return Result.Failure(new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var error = level.Trim().ToLowerInvariant() switch
+        {
+            "countries" => await VerifyCountryAsync(id, status, request, nowUtc, ct),
+            "regions" => await VerifyRegionAsync(id, status, request, nowUtc, ct),
+            "cities" => await VerifyCityAsync(id, status, request, nowUtc, ct),
+            "districts" => await VerifyDistrictAsync(id, status, request, nowUtc, ct),
+            "logistics-hubs" => await VerifyHubAsync(id, status, request, nowUtc, ct),
+            _ => new DomainError("Administration.Geography.LevelNotImplemented", ErrorKind.NotFound),
+        };
+
+        if (error is not null)
+        {
+            return Result.Failure(error);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(CatalogMutationSupport.ConcurrencyConflict());
+        }
+    }
+
+    private async Task<DomainError?> VerifyCountryAsync(Guid id, string status, VerifyGeographyEntityRequest req, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        var entity = await db.Countries.FirstOrDefaultAsync(c => c.CountryId == id, ct);
+        if (entity is null) return new DomainError("Administration.Geography.Countries.NotFound", ErrorKind.NotFound);
+        if (mutationSupport.ApplyExpectedRowVersion(entity, req.RowVersion) is { } err) return err;
+        var prev = entity.VerificationStatus;
+        entity.Update(entity.IsoAlpha2, entity.IsoAlpha3, entity.DialCode, entity.NameAr, entity.NameEn, entity.SortOrder, nowUtc,
+            verificationStatus: status, verificationNotes: req.VerificationNotes ?? entity.VerificationNotes);
+        await mutationSupport.BumpVersionAndAuditAsync(CountriesService.CatalogKey, "Country", entity.CountryId,
+            "COUNTRY_VERIFICATION_UPDATED", $"Updated country {entity.IsoAlpha2} verification to {status}",
+            new { VerificationStatus = prev }, new { VerificationStatus = status }, nowUtc, ct, req.VerificationNotes);
+        return null;
+    }
+
+    private async Task<DomainError?> VerifyRegionAsync(Guid id, string status, VerifyGeographyEntityRequest req, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        var entity = await db.Regions.FirstOrDefaultAsync(r => r.RegionId == id, ct);
+        if (entity is null) return new DomainError("Administration.Geography.Regions.NotFound", ErrorKind.NotFound);
+        if (mutationSupport.ApplyExpectedRowVersion(entity, req.RowVersion) is { } err) return err;
+        var prev = entity.VerificationStatus;
+        entity.Update(entity.CountryId, entity.NameAr, entity.NameEn, entity.SortOrder, nowUtc,
+            parentRegionId: entity.ParentRegionId, verificationStatus: status, verificationNotes: req.VerificationNotes ?? entity.VerificationNotes);
+        await mutationSupport.BumpVersionAndAuditAsync(RegionsService.CatalogKey, "Region", entity.RegionId,
+            "REGION_VERIFICATION_UPDATED", $"Updated region {entity.NameEn} verification to {status}",
+            new { VerificationStatus = prev }, new { VerificationStatus = status }, nowUtc, ct, req.VerificationNotes);
+        return null;
+    }
+
+    private async Task<DomainError?> VerifyCityAsync(Guid id, string status, VerifyGeographyEntityRequest req, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        var entity = await db.Cities.FirstOrDefaultAsync(c => c.CityId == id, ct);
+        if (entity is null) return new DomainError("Administration.Geography.Cities.NotFound", ErrorKind.NotFound);
+        if (mutationSupport.ApplyExpectedRowVersion(entity, req.RowVersion) is { } err) return err;
+        var prev = entity.VerificationStatus;
+        entity.SetVerification(status, req.VerificationNotes ?? entity.VerificationNotes, nowUtc);
+        await mutationSupport.BumpVersionAndAuditAsync(CitiesService.CatalogKey, "City", entity.CityId,
+            "CITY_VERIFICATION_UPDATED", $"Updated city {entity.NameEn} verification to {status}",
+            new { VerificationStatus = prev }, new { VerificationStatus = status }, nowUtc, ct, req.VerificationNotes);
+        return null;
+    }
+
+    private async Task<DomainError?> VerifyDistrictAsync(Guid id, string status, VerifyGeographyEntityRequest req, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        var entity = await db.Districts.FirstOrDefaultAsync(d => d.DistrictId == id, ct);
+        if (entity is null) return new DomainError("Administration.Geography.Districts.NotFound", ErrorKind.NotFound);
+        if (mutationSupport.ApplyExpectedRowVersion(entity, req.RowVersion) is { } err) return err;
+        var prev = entity.VerificationStatus;
+        entity.SetVerification(status, req.VerificationNotes ?? entity.VerificationNotes, nowUtc);
+        await mutationSupport.BumpVersionAndAuditAsync(DistrictsService.CatalogKey, "District", entity.DistrictId,
+            "DISTRICT_VERIFICATION_UPDATED", $"Updated district {entity.NameEn} verification to {status}",
+            new { VerificationStatus = prev }, new { VerificationStatus = status }, nowUtc, ct, req.VerificationNotes);
+        return null;
+    }
+
+    private async Task<DomainError?> VerifyHubAsync(Guid id, string status, VerifyGeographyEntityRequest req, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        var entity = await db.LogisticsHubs.FirstOrDefaultAsync(h => h.HubId == id, ct);
+        if (entity is null) return new DomainError("Administration.Geography.Hubs.NotFound", ErrorKind.NotFound);
+        if (mutationSupport.ApplyExpectedRowVersion(entity, req.RowVersion) is { } err) return err;
+        var prev = entity.VerificationStatus;
+        entity.SetVerification(status, req.VerificationNotes ?? entity.VerificationNotes, nowUtc);
+        await mutationSupport.BumpVersionAndAuditAsync("LOGISTICS_HUBS", "LogisticsHub", entity.HubId,
+            "LOGISTICS_HUB_VERIFICATION_UPDATED", $"Updated hub {entity.NameEn} verification to {status}",
+            new { VerificationStatus = prev }, new { VerificationStatus = status }, nowUtc, ct, req.VerificationNotes);
+        return null;
+    }
 }

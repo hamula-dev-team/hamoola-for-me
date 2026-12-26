@@ -13,6 +13,7 @@ public sealed class LoadLocation
     public Guid? RegionId { get; private set; }
     public Guid? CityId { get; private set; }
     public Guid? LogisticsHubId { get; private set; }
+    public Guid? LogisticsHubAccessPointId { get; private set; }
     public string? CustomCityName { get; private set; }
     public Guid? DistrictId { get; private set; }
     public string? CustomDistrictName { get; private set; }
@@ -49,7 +50,8 @@ public sealed class LoadLocation
         DateTimeOffset? windowStartUtc,
         DateTimeOffset? windowEndUtc,
         string? contactName,
-        string? contactPhone)
+        string? contactPhone,
+        Guid? logisticsHubAccessPointId = null)
     {
         return new LoadLocation
         {
@@ -60,6 +62,7 @@ public sealed class LoadLocation
             RegionId = regionId,
             CityId = cityId,
             LogisticsHubId = logisticsHubId,
+            LogisticsHubAccessPointId = logisticsHubAccessPointId,
             CustomCityName = TrimOrNull(customCityName),
             DistrictId = districtId,
             CustomDistrictName = TrimOrNull(customDistrictName),

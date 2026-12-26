@@ -35,15 +35,17 @@ internal sealed class LoadPublishingSnapshotConfiguration : IEntityTypeConfigura
         builder.Property(x => x.FreightPriceAmount).HasColumnName("freight_price_amount").HasPrecision(12, 2);
         builder.Property(x => x.LoadCurrency).HasColumnName("load_currency").IsRequired();
 
-        builder.Property(x => x.OriginRegionId).HasColumnName("origin_region_id").IsRequired();
+        builder.Property(x => x.OriginRegionId).HasColumnName("origin_region_id");
         builder.Property(x => x.OriginCityId).HasColumnName("origin_city_id");
         builder.Property(x => x.OriginLogisticsHubId).HasColumnName("origin_logistics_hub_id");
+        builder.Property(x => x.OriginLogisticsHubAccessPointId).HasColumnName("origin_logistics_hub_access_point_id");
         builder.Property(x => x.OriginDistrictId).HasColumnName("origin_district_id");
         builder.Property(x => x.OriginSearchPoint).HasColumnName("origin_search_point").HasColumnType("geography(Point, 4326)").IsRequired();
 
-        builder.Property(x => x.DestinationRegionId).HasColumnName("destination_region_id").IsRequired();
+        builder.Property(x => x.DestinationRegionId).HasColumnName("destination_region_id");
         builder.Property(x => x.DestinationCityId).HasColumnName("destination_city_id");
         builder.Property(x => x.DestinationLogisticsHubId).HasColumnName("destination_logistics_hub_id");
+        builder.Property(x => x.DestinationLogisticsHubAccessPointId).HasColumnName("destination_logistics_hub_access_point_id");
         builder.Property(x => x.DestinationDistrictId).HasColumnName("destination_district_id");
 
         builder.Property(x => x.StopCount).HasColumnName("stop_count").IsRequired();

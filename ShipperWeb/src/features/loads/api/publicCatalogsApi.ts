@@ -19,6 +19,7 @@ interface GeoSyncResponse {
   cities: CachedGeographyCatalog['cities'] | null;
   districts: CachedGeographyCatalog['districts'] | null;
   logisticsHubs: CachedGeographyCatalog['logisticsHubs'] | null;
+  logisticsHubAccessPoints?: CachedGeographyCatalog['logisticsHubAccessPoints'] | null;
 }
 
 interface CargoSyncResponse {
@@ -56,6 +57,7 @@ async function syncGeographyCatalog(): Promise<CachedGeographyCatalog> {
     citiesVersion: String(v.CITIES ?? 0),
     districtsVersion: String(v.DISTRICTS ?? 0),
     logisticsHubsVersion: String(v.LOGISTICS_HUBS ?? 0),
+    logisticsHubAccessPointsVersion: String(v.LOGISTICS_HUB_ACCESS_POINTS ?? 0),
   });
 
   try {
@@ -69,6 +71,10 @@ async function syncGeographyCatalog(): Promise<CachedGeographyCatalog> {
       cities: res.cities ?? cached?.data.cities ?? [],
       districts: res.districts ?? cached?.data.districts ?? [],
       logisticsHubs: res.logisticsHubs ?? cached?.data.logisticsHubs ?? [],
+      logisticsHubAccessPoints:
+        res.logisticsHubAccessPoints ??
+        cached?.data.logisticsHubAccessPoints ??
+        [],
     };
 
     if (!res.upToDate || !cached) {

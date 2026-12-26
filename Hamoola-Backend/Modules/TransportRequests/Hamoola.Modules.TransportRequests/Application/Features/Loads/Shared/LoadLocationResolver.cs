@@ -8,7 +8,7 @@ namespace Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 internal sealed record ResolvedStopBundle(
     LoadLocation Entity,
     PublishedStopSnapshot Snapshot,
-    Guid CountryId);
+    Guid? CountryId);
 
 /// <summary>
 /// Validates and enriches load pickup/dropoff stops against active, verified Administration catalogs
@@ -66,8 +66,23 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                     new DomainError("TransportRequests.Locations.CityOrHubRequired", ErrorKind.Unprocessable));
             }
 
-            var region = await geoReader.GetVerifiedRegionAsync(item.RegionId, ct);
-            if (region is null)
+            if (item.LogisticsHubAccessPointId.HasValue && !item.LogisticsHubId.HasValue)
+            {
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                    new DomainError("TransportRequests.Locations.AccessPointRequiresHub", ErrorKind.Unprocessable));
+            }
+
+            GeoRegionSummary? region = null;
+            if (item.RegionId.HasValue && item.RegionId.Value != Guid.Empty)
+            {
+                region = await geoReader.GetVerifiedRegionAsync(item.RegionId.Value, ct);
+                if (region is null)
+                {
+                    return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                        new DomainError("TransportRequests.Locations.RegionNotVerified", ErrorKind.Unprocessable));
+                }
+            }
+            else if (!hasExactPin || item.CityId.HasValue || item.LogisticsHubId.HasValue || item.DistrictId.HasValue)
             {
                 return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
                     new DomainError("TransportRequests.Locations.RegionNotVerified", ErrorKind.Unprocessable));
@@ -77,10 +92,21 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
             if (item.LogisticsHubId.HasValue)
             {
                 hub = await geoReader.GetVerifiedLogisticsHubAsync(item.LogisticsHubId.Value, ct);
-                if (hub is null || hub.RegionId != region.RegionId)
+                if (hub is null || region is null || hub.RegionId != region.RegionId)
                 {
                     return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
                         new DomainError("TransportRequests.Locations.HubNotVerifiedOrMismatch", ErrorKind.Unprocessable));
+                }
+            }
+
+            GeoLogisticsHubAccessPointSummary? accessPoint = null;
+            if (item.LogisticsHubAccessPointId.HasValue)
+            {
+                accessPoint = await geoReader.GetVerifiedLogisticsHubAccessPointAsync(item.LogisticsHubAccessPointId.Value, ct);
+                if (accessPoint is null || hub is null || accessPoint.HubId != hub.HubId)
+                {
+                    return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                        new DomainError("TransportRequests.Locations.AccessPointNotVerifiedOrMismatch", ErrorKind.Unprocessable));
                 }
             }
 
@@ -89,7 +115,7 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
             if (effectiveCityId.HasValue)
             {
                 city = await geoReader.GetVerifiedCityAsync(effectiveCityId.Value, ct);
-                if (city is null || city.RegionId != region.RegionId)
+                if (city is null || region is null || city.RegionId != region.RegionId)
                 {
                     return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
                         new DomainError("TransportRequests.Locations.CityNotVerifiedOrMismatch", ErrorKind.Unprocessable));
@@ -144,6 +170,12 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 }
                 precision ??= "ExactPin";
             }
+            else if (accessPoint is not null)
+            {
+                lat = accessPoint.Latitude;
+                lng = accessPoint.Longitude;
+                precision = "ExactPin";
+            }
             else if (hub is not null)
             {
                 lat = hub.CenterLatitude;
@@ -173,7 +205,7 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 loadId,
                 type,
                 item.SequenceOrder,
-                region.RegionId,
+                region?.RegionId,
                 city?.CityId,
                 hub?.HubId,
                 item.CustomCityName,
@@ -188,20 +220,21 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 item.WindowStartUtc,
                 item.WindowEndUtc,
                 item.ContactName,
-                item.ContactPhone);
+                item.ContactPhone,
+                accessPoint?.AccessPointId);
 
             var snapshot = new PublishedStopSnapshot(
                 LocationType: entity.LocationType,
                 SequenceOrder: entity.SequenceOrder,
-                CountryId: region.CountryId,
-                CountryNameAr: region.CountryNameAr,
-                CountryNameEn: region.CountryNameEn,
-                RegionId: region.RegionId,
-                RegionNameAr: region.NameAr,
-                RegionNameEn: region.NameEn,
-                ParentRegionId: region.ParentRegionId,
-                ParentRegionNameAr: region.ParentNameAr,
-                ParentRegionNameEn: region.ParentNameEn,
+                CountryId: region?.CountryId,
+                CountryNameAr: region?.CountryNameAr,
+                CountryNameEn: region?.CountryNameEn,
+                RegionId: region?.RegionId,
+                RegionNameAr: region?.NameAr,
+                RegionNameEn: region?.NameEn,
+                ParentRegionId: region?.ParentRegionId,
+                ParentRegionNameAr: region?.ParentNameAr,
+                ParentRegionNameEn: region?.ParentNameEn,
                 CityId: city?.CityId,
                 CityNameAr: city?.NameAr,
                 CityNameEn: city?.NameEn,
@@ -217,9 +250,14 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 Latitude: lat.Value,
                 Longitude: lng.Value,
                 FacilityName: entity.FacilityName,
-                AddressLine: entity.AddressLine);
+                AddressLine: entity.AddressLine,
+                LogisticsHubAccessPointId: accessPoint?.AccessPointId,
+                AccessPointKind: accessPoint?.AccessPointKind,
+                AccessPointNameAr: accessPoint?.NameAr,
+                AccessPointNameEn: accessPoint?.NameEn,
+                CoordinatePrecision: entity.CoordinatePrecision);
 
-            bundles.Add(new ResolvedStopBundle(entity, snapshot, region.CountryId));
+            bundles.Add(new ResolvedStopBundle(entity, snapshot, region?.CountryId));
         }
 
         return Result<IReadOnlyList<ResolvedStopBundle>>.Success(bundles);

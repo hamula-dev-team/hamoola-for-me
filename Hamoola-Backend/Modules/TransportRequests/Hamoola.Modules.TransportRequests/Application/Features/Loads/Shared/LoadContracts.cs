@@ -66,7 +66,7 @@ public sealed record ReplaceLoadItemsRequest(
 public sealed record UpsertLoadLocationItem(
     string LocationType,
     int SequenceOrder,
-    Guid RegionId,
+    Guid? RegionId,
     Guid? CityId = null,
     Guid? LogisticsHubId = null,
     Guid? DistrictId = null,
@@ -81,7 +81,8 @@ public sealed record UpsertLoadLocationItem(
     DateTimeOffset? WindowStartUtc = null,
     DateTimeOffset? WindowEndUtc = null,
     string? ContactName = null,
-    string? ContactPhone = null);
+    string? ContactPhone = null,
+    Guid? LogisticsHubAccessPointId = null);
 
 /// <summary>Request payload replacing locations for an existing Draft load.</summary>
 public sealed record ReplaceLoadLocationsRequest(
@@ -126,7 +127,8 @@ public sealed record LoadLocationDto(
     DateTimeOffset? WindowStartUtc,
     DateTimeOffset? WindowEndUtc,
     string? ContactName,
-    string? ContactPhone);
+    string? ContactPhone,
+    Guid? LogisticsHubAccessPointId = null);
 
 public sealed record LoadDetailDto(
     Guid LoadId,
