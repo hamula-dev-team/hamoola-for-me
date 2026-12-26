@@ -7,6 +7,7 @@ using Hamoola.Modules.Finance.Application.Features.Escrow;
 using Hamoola.Modules.Finance.Application.Features.Ledger;
 using Hamoola.Modules.Finance.Application.Features.Providers;
 using Hamoola.Modules.Finance.Application.Features.Reporting;
+using Hamoola.Modules.Finance.Application.Features.SecurityDeposits;
 using Hamoola.Modules.Finance.Application.Features.Transfers;
 using Hamoola.Modules.Finance.Application.Features.Treasury;
 using Hamoola.Modules.Finance.Application.Features.Wallets;
@@ -47,6 +48,8 @@ public static class FinanceModuleExtensions
         services.TryAddScoped<IAccountDisplayReader, FallbackFinanceAccountDisplayReader>();
         services.AddScoped<DoubleEntryLedgerService>();
         services.AddScoped<WalletsAndLedgerService>();
+        services.AddScoped<SecurityDepositPolicyResolver>();
+        services.AddScoped<SecurityDepositService>();
         services.AddScoped<FinanceProvidersService>();
         services.AddScoped<AccountProofStorageService>();
         services.AddScoped<TransferReceiptStorageService>();
@@ -75,6 +78,7 @@ public static class FinanceModuleExtensions
         endpoints.MapAdminFinanceTreasuryEndpoints();
         endpoints.MapAdminFinanceReportsEndpoints();
         endpoints.MapAdminFinanceEscrowEndpoints();
+        endpoints.MapAdminFinanceSecurityDepositEndpoints();
         endpoints.MapFinanceWalletEndpoints();
         return endpoints;
     }

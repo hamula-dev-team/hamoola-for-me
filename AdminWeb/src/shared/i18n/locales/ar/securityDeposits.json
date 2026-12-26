@@ -1,0 +1,116 @@
+{
+  "title": "الكفالة التشغيلية",
+  "subtitle": "إدارة ضمان النزاعات والمخالفات، سياسات الأدوار، والاستثناءات الخاصة",
+  "tabs": {
+    "cases": "قضايا الكفالة والنزاعات",
+    "policies": "سياسات الأدوار",
+    "overrides": "استثناءات المستخدمين"
+  },
+  "kpi": {
+    "openCases": "قضايا مفتوحة",
+    "pendingApprovals": "بانتظار اعتماد المشرف الأعلى",
+    "activePolicies": "سياسات مفعّلة",
+    "activeOverrides": "استثناءات نشطة"
+  },
+  "roles": {
+    "IndividualShipper": "الشاحن العادي",
+    "CommercialShipper": "الشاحن التجاري",
+    "IndependentDriver": "سائق مستقل",
+    "TransportPartner": "شريك النقل"
+  },
+  "modes": {
+    "Exempt": "معفى",
+    "OptionalBadge": "اختياري (شارة ثقة)",
+    "FixedRequired": "مطلوب ثابت",
+    "ProgressiveReserve": "اقتطاع تدريجي"
+  },
+  "caseStatuses": {
+    "LockedForReview": "مقفول للمراجعة",
+    "PendingSuperAdminApproval": "بانتظار الاعتماد",
+    "Settled": "مُسوّى ومقتطع",
+    "Released": "مُفرج عنه",
+    "Cancelled": "ملغى"
+  },
+  "decisions": {
+    "Release": "إفراج كامل بدون اقتطاع",
+    "CompensateCounterparty": "تعويض الطرف المتضرر",
+    "PlatformPenalty": "غرامة لصالح حمولة",
+    "Split": "قرار مختلط (تعويض + غرامة)"
+  },
+  "actions": {
+    "lockNew": "قفل مبلغ كفالة",
+    "publishPolicy": "نشر سياسة جديدة",
+    "addOverride": "إضافة استثناء",
+    "adjudicate": "فصل / اعتماد",
+    "returnToReview": "إرجاع للمراجعة",
+    "cancelCase": "إلغاء وفك القفل",
+    "deactivate": "تعطيل",
+    "save": "حفظ وتطبيق",
+    "cancel": "إلغاء"
+  },
+  "columns": {
+    "caseRef": "مرجع القضية",
+    "violator": "المستخدم",
+    "harmed": "الطرف المتضرر",
+    "currency": "العملة",
+    "locked": "المقفل",
+    "compensation": "التعويض",
+    "penalty": "الغرامة",
+    "shortfall": "العجز",
+    "status": "الحالة",
+    "actions": "الإجراء",
+    "role": "الدور",
+    "mode": "النمط",
+    "requiredAmount": "المبلغ المطلوب",
+    "reserveRate": "نسبة الاقتطاع",
+    "graceHours": "مهلة الاستعاضة",
+    "cooldownHours": "فترة التبريد",
+    "threshold": "سقف الاعتماد الثنائي",
+    "version": "الإصدار",
+    "reason": "السبب"
+  },
+  "form": {
+    "violatorAccountId": "معرّف حساب المستخدم",
+    "harmedAccountId": "معرّف الطرف المتضرر (اختياري)",
+    "loadCode": "رمز الحمولة (اختياري)",
+    "currency": "العملة",
+    "amount": "المبلغ المقفل",
+    "reason": "السبب الموثق (5 أحرف على الأقل)",
+    "evidenceRef": "مرجع الدليل (اختياري)",
+    "decisionType": "نوع القرار",
+    "compensationAmount": "مبلغ التعويض للمتضرر",
+    "penaltyAmount": "مبلغ الغرامة للمنصة",
+    "role": "فئة المستخدم",
+    "mode": "نمط التطبيق",
+    "inheritPlaceholder": "وراثة من السياسة العامة",
+    "requiredAmount": "السقف المطلوب للكفالة",
+    "reserveRate": "نسبة الاقتطاع (0 إلى 1)",
+    "graceHours": "مهلة الاستعاضة (ساعات)",
+    "cooldownHours": "فترة التبريد قبل الاسترداد (ساعات)",
+    "threshold": "سقف الموافقة الثنائية (0 = المشرف الأعلى فقط)"
+  },
+  "empty": {
+    "noCasesTitle": "لا توجد قضايا كفالة",
+    "noCasesDesc": "ستظهر جميع حالات القفل والتسوية والغرامة هنا.",
+    "noPoliciesTitle": "لا توجد سياسات منشورة بعد",
+    "noPoliciesDesc": "لا يعتمد النظام قيماً افتراضية صامتة — انشر سياسة صريحة لكل دور وعملة.",
+    "noOverridesTitle": "لا توجد استثناءات خاصة",
+    "noOverridesDesc": "تُرث جميع الحقول الفارغة في الاستثناء تلقائياً من سياسة الدور العامة."
+  },
+  "toasts": {
+    "caseLocked": "تم قفل مبلغ الكفالة بنجاح",
+    "caseSettled": "تم تنفيذ القرار وتحديث الدفتر",
+    "proposalSubmitted": "تم رفع المقترح لاعتماد المشرف الأعلى",
+    "proposalReturned": "تم إرجاع القضية للمراجعة",
+    "caseCancelled": "تم إلغاء القضية وفك القفل",
+    "policyPublished": "تم نشر إصدار السياسة الجديد",
+    "overrideSaved": "تم حفظ استثناء المستخدم",
+    "overrideDeactivated": "تم تعطيل الاستثناء"
+  },
+  "hints": {
+    "makerCheckerNote": "فوق سقف الموافقة الثنائية يُرفع القرار كـ «بانتظار الاعتماد» للمشرف الأعلى.",
+    "hoursSuffix": "{{hours}} س",
+    "inherited": "موروث",
+    "noThreshold": "المشرف الأعلى فقط"
+  }
+}

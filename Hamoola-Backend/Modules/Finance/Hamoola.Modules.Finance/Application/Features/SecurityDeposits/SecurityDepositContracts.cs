@@ -1,0 +1,173 @@
+namespace Hamoola.Modules.Finance.Application.Features.SecurityDeposits;
+
+public sealed record ResolvedSecurityDepositPolicyDto(
+    bool HasActivePolicy,
+    Guid? PolicyId,
+    int? PolicyVersion,
+    Guid? OverrideId,
+    string ActorRoleCode,
+    string CurrencyCode,
+    string EnforcementMode,
+    decimal? RequiredAmount,
+    decimal? ReserveRatePerSettlement,
+    int? ReplenishGraceHours,
+    int? CooldownReleaseHours,
+    decimal SlashMakerCheckerThreshold,
+    bool IsOverridden,
+    DateTimeOffset? EffectiveFromUtc,
+    DateTimeOffset? EffectiveToUtc);
+
+public sealed record SecurityDepositPolicyDto(
+    Guid PolicyId,
+    string ActorRoleCode,
+    string CurrencyCode,
+    string EnforcementMode,
+    decimal? RequiredAmount,
+    decimal? ReserveRatePerSettlement,
+    int? ReplenishGraceHours,
+    int? CooldownReleaseHours,
+    decimal SlashMakerCheckerThreshold,
+    int PolicyVersion,
+    DateTimeOffset EffectiveFromUtc,
+    DateTimeOffset? EffectiveToUtc,
+    bool IsActive,
+    string AuditReason,
+    Guid CreatedByActorUserId,
+    DateTimeOffset CreatedAtUtc,
+    int ConcurrencyVersion);
+
+public sealed record PublishSecurityDepositPolicyRequest(
+    string ActorRoleCode,
+    string CurrencyCode,
+    string EnforcementMode,
+    decimal? RequiredAmount,
+    decimal? ReserveRatePerSettlement,
+    int? ReplenishGraceHours,
+    int? CooldownReleaseHours,
+    decimal SlashMakerCheckerThreshold,
+    DateTimeOffset? EffectiveFromUtc,
+    DateTimeOffset? EffectiveToUtc,
+    string AuditReason);
+
+public sealed record SecurityDepositUserOverrideDto(
+    Guid OverrideId,
+    Guid OwnerAccountId,
+    string OwnerDisplayName,
+    string? OwnerRoleLabel,
+    string CurrencyCode,
+    string? EnforcementMode,
+    decimal? RequiredAmount,
+    decimal? ReserveRatePerSettlement,
+    int? ReplenishGraceHours,
+    int? CooldownReleaseHours,
+    decimal? SlashMakerCheckerThreshold,
+    string Reason,
+    DateTimeOffset EffectiveFromUtc,
+    DateTimeOffset? EffectiveToUtc,
+    bool IsActive,
+    Guid ApprovedByActorUserId,
+    DateTimeOffset CreatedAtUtc,
+    int ConcurrencyVersion);
+
+public sealed record UpsertSecurityDepositOverrideRequest(
+    Guid OwnerAccountId,
+    string CurrencyCode,
+    string? EnforcementMode,
+    decimal? RequiredAmount,
+    decimal? ReserveRatePerSettlement,
+    int? ReplenishGraceHours,
+    int? CooldownReleaseHours,
+    decimal? SlashMakerCheckerThreshold,
+    DateTimeOffset? EffectiveFromUtc,
+    DateTimeOffset? EffectiveToUtc,
+    string Reason);
+
+public sealed record DeactivateSecurityDepositOverrideRequest(
+    int ConcurrencyVersion,
+    string Reason);
+
+public sealed record SecurityDepositCaseDto(
+    Guid CaseId,
+    string CaseReference,
+    Guid ViolatorOwnerAccountId,
+    string ViolatorDisplayName,
+    string? ViolatorRoleLabel,
+    Guid? HarmedOwnerAccountId,
+    string? HarmedDisplayName,
+    Guid? LoadId,
+    string? LoadCode,
+    string CurrencyCode,
+    string PolicySnapshotJson,
+    decimal LockedAmount,
+    decimal CompensationAmount,
+    decimal PenaltyAmount,
+    decimal ShortfallAmount,
+    string CaseStatus,
+    string? DecisionType,
+    string Reason,
+    string? DecisionReason,
+    string? EvidenceRef,
+    Guid? ProposedByActorUserId,
+    DateTimeOffset? ProposedAtUtc,
+    Guid? ResolvedByActorUserId,
+    DateTimeOffset? ResolvedAtUtc,
+    Guid CreatedByActorUserId,
+    DateTimeOffset CreatedAtUtc,
+    Guid? LedgerCommitId,
+    DateTimeOffset? EdgeAlertSentAtUtc,
+    DateTimeOffset? ReplenishDueAtUtc,
+    bool IsSelfOwnedCase,
+    bool CanCurrentActorApproveProposal,
+    int ConcurrencyVersion);
+
+public sealed record LockSecurityDepositCaseRequest(
+    Guid ViolatorOwnerAccountId,
+    Guid? HarmedOwnerAccountId,
+    Guid? LoadId,
+    string? LoadCode,
+    string CurrencyCode,
+    decimal Amount,
+    string Reason,
+    string? EvidenceRef,
+    string? ViolatorRoleCode = null);
+
+public sealed record AdjudicateSecurityDepositCaseRequest(
+    int ConcurrencyVersion,
+    string DecisionType,
+    decimal CompensationAmount,
+    decimal PenaltyAmount,
+    Guid? HarmedOwnerAccountId,
+    string DecisionReason,
+    string? EvidenceRef);
+
+public sealed record SecurityDepositCaseActionRequest(
+    int ConcurrencyVersion,
+    string Reason);
+
+public sealed record SecurityDepositCaseListQuery(
+    string? Status = null,
+    string? CurrencyCode = null,
+    Guid? ViolatorOwnerAccountId = null,
+    int Page = 1,
+    int PageSize = 50);
+
+public sealed record MySecurityDepositSummaryDto(
+    string CurrencyCode,
+    decimal SecurityDepositBalance,
+    decimal SecurityDepositLockedAmount,
+    decimal SecurityDepositFreeBalance,
+    decimal SecurityDepositShortfallAmount,
+    decimal AvailableBalance,
+    decimal HeldBalance,
+    int OpenCasesCount,
+    bool NeedsReplenishment,
+    decimal ReplenishmentGapAmount,
+    DateTimeOffset? ReplenishDueAtUtc,
+    DateTimeOffset? EdgeAlertSentAtUtc,
+    ResolvedSecurityDepositPolicyDto? EffectivePolicy);
+
+public sealed record SelfServiceSecurityDepositRequest(
+    string CurrencyCode,
+    decimal Amount,
+    string? Reason = null,
+    string? IdempotencyKey = null);

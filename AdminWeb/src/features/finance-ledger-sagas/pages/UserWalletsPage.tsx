@@ -625,37 +625,71 @@ export function UserWalletsPage() {
                     />
                   </div>
 
-                  {/* Balance Boxes */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-[12px] border border-success-border bg-success-soft/45 p-3">
-                      <p className="text-[11.5px] font-semibold text-ink-secondary">
+                  {/* 3 Balance Boxes: Available, Freight Escrow, Security Deposit */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-[12px] border border-success-border bg-success-soft/45 p-2.5">
+                      <p className="truncate text-[11px] font-semibold text-ink-secondary">
                         {t('ledgerSagas:walletsPage.colAvailable')}
                       </p>
                       <p
                         dir="ltr"
-                        className="mt-1 font-mono text-[15px] font-bold text-ink tabular-nums"
+                        className="mt-1 font-mono text-[13.5px] font-bold text-ink tabular-nums"
                       >
                         {formatMoney(w.availableBalance, decimalsMap, w.currencyCode)}
                       </p>
                     </div>
                     <div
-                      className={`rounded-[12px] border p-3 ${
+                      className={`rounded-[12px] border p-2.5 ${
                         hasHold
                           ? 'border-copper-border bg-copper-soft'
                           : 'border-line-subtle bg-surface-subtle'
                       }`}
                     >
-                      <p className="text-[11.5px] font-semibold text-ink-secondary">
+                      <p className="truncate text-[11px] font-semibold text-ink-secondary">
                         {t('ledgerSagas:walletsPage.colHeld')}
                       </p>
                       <p
                         dir="ltr"
-                        className={`mt-1 font-mono text-[15px] font-bold tabular-nums ${
+                        className={`mt-1 font-mono text-[13.5px] font-bold tabular-nums ${
                           hasHold ? 'text-copper' : 'text-ink-secondary'
                         }`}
                       >
                         {formatMoney(w.heldBalance, decimalsMap, w.currencyCode)}
                       </p>
+                    </div>
+                    <div
+                      className={`rounded-[12px] border p-2.5 ${
+                        (w.securityDepositShortfallAmount ?? 0) > 0
+                          ? 'border-danger-border bg-danger-subtle'
+                          : (w.securityDepositLockedAmount ?? 0) > 0
+                            ? 'border-warning-border bg-warning-soft'
+                            : 'border-line-subtle bg-surface-subtle'
+                      }`}
+                    >
+                      <p className="truncate text-[11px] font-semibold text-ink-secondary">
+                        {t('ledgerSagas:walletsPage.colDeposit')}
+                      </p>
+                      <p
+                        dir="ltr"
+                        className="mt-1 font-mono text-[13.5px] font-bold text-ink tabular-nums"
+                      >
+                        {formatMoney(
+                          w.securityDepositBalance ?? 0,
+                          decimalsMap,
+                          w.currencyCode,
+                        )}
+                      </p>
+                      {(w.securityDepositShortfallAmount ?? 0) > 0 && (
+                        <p className="mt-0.5 truncate text-[10.5px] font-bold text-danger-strong">
+                          {t('ledgerSagas:walletsPage.shortfallTag', {
+                            amount: formatMoney(
+                              w.securityDepositShortfallAmount ?? 0,
+                              decimalsMap,
+                              w.currencyCode,
+                            ),
+                          })}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -716,6 +750,7 @@ export function UserWalletsPage() {
                     <th>{t('ledgerSagas:walletsPage.colCurrency')}</th>
                     <th>{t('ledgerSagas:walletsPage.colAvailable')}</th>
                     <th>{t('ledgerSagas:walletsPage.colHeld')}</th>
+                    <th>{t('ledgerSagas:walletsPage.colDeposit')}</th>
                     <th>{t('ledgerSagas:walletsPage.colStatus')}</th>
                     <th>{t('ledgerSagas:walletsPage.colActions')}</th>
                   </tr>
@@ -750,6 +785,28 @@ export function UserWalletsPage() {
                           >
                             {formatMoney(w.heldBalance, decimalsMap, w.currencyCode)}
                           </span>
+                        </td>
+                        <td>
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span dir="ltr" className="font-mono font-bold text-ink tabular-nums">
+                              {formatMoney(
+                                w.securityDepositBalance ?? 0,
+                                decimalsMap,
+                                w.currencyCode,
+                              )}
+                            </span>
+                            {(w.securityDepositShortfallAmount ?? 0) > 0 && (
+                              <span className="text-[10.5px] font-bold text-danger-strong">
+                                {t('ledgerSagas:walletsPage.shortfallTag', {
+                                  amount: formatMoney(
+                                    w.securityDepositShortfallAmount ?? 0,
+                                    decimalsMap,
+                                    w.currencyCode,
+                                  ),
+                                })}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td>
                           <StatusBadge

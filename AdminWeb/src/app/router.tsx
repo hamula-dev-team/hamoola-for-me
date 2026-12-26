@@ -143,6 +143,10 @@ const UserWalletsPage = lazyFeaturePage(
   () => import('../features/finance-ledger-sagas/index.ts'),
   'UserWalletsPage',
 );
+const SecurityDepositsPage = lazyFeaturePage(
+  () => import('../features/finance-security-deposits/index.ts'),
+  'SecurityDepositsPage',
+);
 const FinanceCommissionsPage = lazyFeaturePage(
   () => import('../features/finance-commissions/index.ts'),
   'FinanceCommissionsPage',
@@ -572,6 +576,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <UserWalletsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/finance/security-deposits"
+            element={
+              <ProtectedModule withShell={false}>
+                <SecurityDepositsPage />
               </ProtectedModule>
             }
           />

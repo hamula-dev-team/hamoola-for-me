@@ -231,3 +231,42 @@ export interface SubmitPayoutRequest {
   requestedAmount: number;
   idempotencyKey: string;
 }
+
+export interface ResolvedSecurityDepositPolicyDto {
+  hasActivePolicy: boolean;
+  policyId?: string | null;
+  policyVersion?: number | null;
+  overrideId?: string | null;
+  actorRoleCode: string;
+  currencyCode: string;
+  enforcementMode: 'Exempt' | 'OptionalBadge' | 'FixedRequired' | 'ProgressiveReserve';
+  requiredAmount?: number | null;
+  reserveRatePerSettlement?: number | null;
+  replenishGraceHours?: number | null;
+  cooldownReleaseHours?: number | null;
+  slashMakerCheckerThreshold: number;
+  isOverridden: boolean;
+}
+
+export interface MySecurityDepositSummaryDto {
+  currencyCode: string;
+  securityDepositBalance: number;
+  securityDepositLockedAmount: number;
+  securityDepositFreeBalance: number;
+  securityDepositShortfallAmount: number;
+  availableBalance: number;
+  heldBalance: number;
+  openCasesCount: number;
+  needsReplenishment: boolean;
+  replenishmentGapAmount: number;
+  replenishDueAtUtc?: string | null;
+  edgeAlertSentAtUtc?: string | null;
+  effectivePolicy?: ResolvedSecurityDepositPolicyDto | null;
+}
+
+export interface SelfServiceSecurityDepositRequest {
+  currencyCode: string;
+  amount: number;
+  reason?: string;
+  idempotencyKey?: string;
+}

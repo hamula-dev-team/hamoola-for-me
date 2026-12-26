@@ -16,6 +16,10 @@ internal sealed class WalletConfiguration : IEntityTypeConfiguration<Wallet>
         builder.Property(w => w.CurrencyCode).HasColumnType("char(3)").HasMaxLength(3).IsRequired();
         builder.Property(w => w.AvailableBalance).HasPrecision(20, 4).IsRequired();
         builder.Property(w => w.HeldBalance).HasPrecision(20, 4).IsRequired();
+        builder.Property(w => w.SecurityDepositBalance).HasPrecision(20, 4).HasDefaultValue(0m).IsRequired();
+        builder.Property(w => w.SecurityDepositLockedAmount).HasPrecision(20, 4).HasDefaultValue(0m).IsRequired();
+        builder.Property(w => w.SecurityDepositShortfallAmount).HasPrecision(20, 4).HasDefaultValue(0m).IsRequired();
+        builder.Ignore(w => w.SecurityDepositFreeBalance);
         builder.Property(w => w.WalletStatus).HasMaxLength(32).IsRequired();
         builder.Property(w => w.FreezeReason);
         builder.Property(w => w.CloseReason);

@@ -12,6 +12,7 @@ import arLedgerSagas from './locales/ar/ledgerSagas.json';
 import arLoadsMarketplace from './locales/ar/loadsMarketplace.json';
 import arPolicies from './locales/ar/policies.json';
 import arProviders from './locales/ar/providers.json';
+import arSecurityDeposits from './locales/ar/securityDeposits.json';
 import arSettings from './locales/ar/settings.json';
 import arTopupsPayouts from './locales/ar/topupsPayouts.json';
 import arTreasuryReports from './locales/ar/treasuryReports.json';
@@ -28,6 +29,7 @@ import enLedgerSagas from './locales/en/ledgerSagas.json';
 import enLoadsMarketplace from './locales/en/loadsMarketplace.json';
 import enPolicies from './locales/en/policies.json';
 import enProviders from './locales/en/providers.json';
+import enSecurityDeposits from './locales/en/securityDeposits.json';
 import enSettings from './locales/en/settings.json';
 import enTopupsPayouts from './locales/en/topupsPayouts.json';
 import enTreasuryReports from './locales/en/treasuryReports.json';
@@ -75,6 +77,7 @@ void i18n.use(initReactI18next).init({
       loadsMarketplace: arLoadsMarketplace,
       policies: arPolicies,
       providers: arProviders,
+      securityDeposits: arSecurityDeposits,
       settings: arSettings,
       topupsPayouts: arTopupsPayouts,
       treasuryReports: arTreasuryReports,
@@ -93,6 +96,7 @@ void i18n.use(initReactI18next).init({
       loadsMarketplace: enLoadsMarketplace,
       policies: enPolicies,
       providers: enProviders,
+      securityDeposits: enSecurityDeposits,
       settings: enSettings,
       topupsPayouts: enTopupsPayouts,
       treasuryReports: enTreasuryReports,
@@ -115,6 +119,7 @@ void i18n.use(initReactI18next).init({
     'loadsMarketplace',
     'policies',
     'providers',
+    'securityDeposits',
     'settings',
     'topupsPayouts',
     'userAccounts',

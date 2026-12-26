@@ -129,5 +129,31 @@
     "noLedgerTitle": "No Ledger Entries for This Currency",
     "noLedgerDesc": "Deposits, escrow holds, and settlements will appear here."
   },
-  "loadingLedger": "Loading ledger statement..."
+  "loadingLedger": "Loading ledger statement...",
+  "securityDeposit": {
+    "title": "Operational Security Deposit",
+    "subtitle": "Separate from Available balance and Freight Escrow — reserved strictly for disputes & violations.",
+    "totalBalance": "Total Deposit",
+    "lockedAmount": "Locked (Disputes)",
+    "freeAmount": "Refundable",
+    "requiredAmount": "Required Minimum",
+    "shortfallAmount": "Shortfall Due",
+    "depositBtn": "Deposit Collateral",
+    "refundBtn": "Request Refund",
+    "depositModalTitle": "Fund Operational Security Deposit",
+    "refundModalTitle": "Refund Operational Security Deposit",
+    "amountLabel": "Amount",
+    "noteLabel": "Note (optional)",
+    "depositSuccess": "Transferred funds into your operational security deposit.",
+    "refundSuccess": "Refunded funds back to your available balance.",
+    "replenishBanner": "Your deposit is below minimum — please top up {{amount}} before the deadline.",
+    "shortfallBanner": "Outstanding shortfall of {{amount}} from a previous settlement.",
+    "modes": {
+      "Exempt": "Exempt",
+      "OptionalBadge": "Optional",
+      "FixedRequired": "Fixed Required",
+      "ProgressiveReserve": "Progressive Reserve",
+      "NoPolicy": "Not Set"
+    }
+  }
 }

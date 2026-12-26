@@ -124,6 +124,7 @@
       "userFinancialAccounts": "حسابات المستخدمين المالية",
       "topupsPayouts": "طلبات الشحن والسحب",
       "userWallets": "محافظ المستخدمين",
+      "securityDeposits": "الكفالة التشغيلية",
       "ledgerSagas": "القيود والتعويضات",
       "commissions": "عمولات المنصة",
       "verificationQueue": "توثيق الحسابات",

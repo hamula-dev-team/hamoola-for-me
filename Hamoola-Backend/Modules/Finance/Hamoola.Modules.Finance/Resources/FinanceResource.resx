@@ -327,4 +327,88 @@
   <data name="Finance.Payouts.DisabledByPolicy" xml:space="preserve">
     <value>Wallet payouts are currently disabled for this role by marketplace policy.</value>
   </data>
+  <data name="Finance.Wallets.InsufficientSecurityDepositBalance" xml:space="preserve">
+    <value>Insufficient unlocked security deposit balance for this operation.</value>
+  </data>
+  <data name="Finance.Wallets.SecurityDepositLocked" xml:space="preserve">
+    <value>Cannot deduct below the amount locked for open security deposit dispute cases.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.NoActivePolicy" xml:space="preserve">
+    <value>No active security deposit policy is configured for this role and currency.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidRoleCode" xml:space="preserve">
+    <value>Invalid actor role code for security deposit policy.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidEnforcementMode" xml:space="preserve">
+    <value>Invalid security deposit enforcement mode.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidPolicyConfig" xml:space="preserve">
+    <value>One or more security deposit policy parameters are invalid.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.RequiredAmountMissing" xml:space="preserve">
+    <value>A positive required deposit amount must be configured for this enforcement mode.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidReserveRate" xml:space="preserve">
+    <value>Progressive reserve rate must be greater than 0 and at most 1.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.ReserveRateMissing" xml:space="preserve">
+    <value>Progressive reserve rate is required for ProgressiveReserve mode.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidEffectiveWindow" xml:space="preserve">
+    <value>Effective end timestamp must be after the effective start timestamp.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.AuditReasonRequired" xml:space="preserve">
+    <value>Please provide a clear audit reason (at least 5 characters).</value>
+  </data>
+  <data name="Finance.SecurityDeposit.OwnerRequired" xml:space="preserve">
+    <value>Owner account ID is required.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.OverrideNotFound" xml:space="preserve">
+    <value>The requested security deposit override was not found.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.CaseNotFound" xml:space="preserve">
+    <value>The requested security deposit case was not found.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SameCounterparty" xml:space="preserve">
+    <value>The harmed party cannot be the same account as the violator.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.ReasonRequired" xml:space="preserve">
+    <value>A documented reason (at least 5 characters) is required.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SnapshotRequired" xml:space="preserve">
+    <value>An immutable policy snapshot is required to open a collateral case.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidCaseStatus" xml:space="preserve">
+    <value>This security deposit case cannot perform that transition from its current status.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidDecisionType" xml:space="preserve">
+    <value>Unsupported security deposit decision type.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidDecisionAmounts" xml:space="preserve">
+    <value>Decision amounts or harmed counterparty do not match the selected decision type.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidLockRelease" xml:space="preserve">
+    <value>Cannot release more locked collateral than is currently reserved.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SelfActionForbidden" xml:space="preserve">
+    <value>Administrators cannot lock or adjudicate their own security deposit case.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SelfApprovalForbidden" xml:space="preserve">
+    <value>The administrator who proposed a slash decision cannot approve their own proposal.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.LockedByOpenCase" xml:space="preserve">
+    <value>Security deposit cannot be refunded while an open dispute or violation case locks it.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.OpenTripObligations" xml:space="preserve">
+    <value>Security deposit cannot be refunded while trip escrow obligations remain held.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.ShortfallOutstanding" xml:space="preserve">
+    <value>Security deposit cannot be refunded while an unpaid shortfall balance exists.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.BelowRequiredMinimum" xml:space="preserve">
+    <value>Refunding this amount would drop your security deposit below the required minimum.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.CooldownActive" xml:space="preserve">
+    <value>Security deposit refund is temporarily unavailable until the post-case cooldown period ends.</value>
+  </data>
 </root>

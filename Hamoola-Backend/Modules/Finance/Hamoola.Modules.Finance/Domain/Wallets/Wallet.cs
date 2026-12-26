@@ -15,6 +15,10 @@ public sealed class Wallet
     public string CurrencyCode { get; private set; } = null!;
     public decimal AvailableBalance { get; private set; }
     public decimal HeldBalance { get; private set; }
+    public decimal SecurityDepositBalance { get; private set; }
+    public decimal SecurityDepositLockedAmount { get; private set; }
+    public decimal SecurityDepositShortfallAmount { get; private set; }
+    public decimal SecurityDepositFreeBalance => SecurityDepositBalance - SecurityDepositLockedAmount;
     public string WalletStatus { get; private set; } = "Active";
 
     public DateTimeOffset? FrozenAtUtc { get; private set; }
@@ -49,6 +53,9 @@ public sealed class Wallet
             CurrencyCode = normalized,
             AvailableBalance = 0m,
             HeldBalance = 0m,
+            SecurityDepositBalance = 0m,
+            SecurityDepositLockedAmount = 0m,
+            SecurityDepositShortfallAmount = 0m,
             WalletStatus = "Active",
             LastAppliedLedgerSequence = 0,
             CreatedAtUtc = nowUtc,
@@ -121,6 +128,21 @@ public sealed class Wallet
             }
             HeldBalance = next;
         }
+        else if (balanceBucket == "SecurityDeposit")
+        {
+            var next = SecurityDepositBalance + delta;
+            if (next < 0m)
+            {
+                return Result.Failure(
+                    new DomainError("Finance.Wallets.InsufficientSecurityDepositBalance", ErrorKind.Unprocessable));
+            }
+            if (entrySide == "Debit" && next < SecurityDepositLockedAmount)
+            {
+                return Result.Failure(
+                    new DomainError("Finance.Wallets.SecurityDepositLocked", ErrorKind.Unprocessable));
+            }
+            SecurityDepositBalance = next;
+        }
         else
         {
             return Result.Failure(
@@ -136,6 +158,72 @@ public sealed class Wallet
         UpdatedAtUtc = nowUtc;
         ConcurrencyVersion++;
         return Result.Success();
+    }
+
+    public Result LockSecurityDepositForCase(decimal amount, DateTimeOffset nowUtc)
+    {
+        if (amount <= 0m)
+        {
+            return Result.Failure(new DomainError("Finance.Wallets.InvalidAmount", ErrorKind.Validation));
+        }
+
+        if (WalletStatus == "Closed")
+        {
+            return Result.Failure(new DomainError("Finance.Wallets.AlreadyClosed", ErrorKind.Conflict));
+        }
+
+        if (SecurityDepositFreeBalance < amount)
+        {
+            return Result.Failure(new DomainError("Finance.Wallets.InsufficientSecurityDepositBalance", ErrorKind.Unprocessable));
+        }
+
+        SecurityDepositLockedAmount += amount;
+        BalanceUpdatedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+        ConcurrencyVersion++;
+        return Result.Success();
+    }
+
+    public Result ReleaseSecurityDepositLock(decimal amount, DateTimeOffset nowUtc)
+    {
+        if (amount <= 0m)
+        {
+            return Result.Failure(new DomainError("Finance.Wallets.InvalidAmount", ErrorKind.Validation));
+        }
+
+        if (SecurityDepositLockedAmount < amount)
+        {
+            return Result.Failure(new DomainError("Finance.SecurityDeposit.InvalidLockRelease", ErrorKind.Conflict));
+        }
+
+        SecurityDepositLockedAmount -= amount;
+        BalanceUpdatedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+        ConcurrencyVersion++;
+        return Result.Success();
+    }
+
+    public Result RecordSecurityDepositShortfall(decimal amount, DateTimeOffset nowUtc)
+    {
+        if (amount <= 0m)
+        {
+            return Result.Failure(new DomainError("Finance.Wallets.InvalidAmount", ErrorKind.Validation));
+        }
+
+        SecurityDepositShortfallAmount += amount;
+        BalanceUpdatedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+        ConcurrencyVersion++;
+        return Result.Success();
+    }
+
+    public void ReduceSecurityDepositShortfall(decimal amount, DateTimeOffset nowUtc)
+    {
+        if (amount <= 0m || SecurityDepositShortfallAmount <= 0m) return;
+        SecurityDepositShortfallAmount = Math.Max(0m, SecurityDepositShortfallAmount - amount);
+        BalanceUpdatedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+        ConcurrencyVersion++;
     }
 
     public Result Freeze(
@@ -223,7 +311,7 @@ public sealed class Wallet
             return Result.Failure(new DomainError("Finance.Wallets.AlreadyClosed", ErrorKind.Conflict));
         }
 
-        if (AvailableBalance > 0m || HeldBalance > 0m)
+        if (AvailableBalance > 0m || HeldBalance > 0m || SecurityDepositBalance > 0m || SecurityDepositLockedAmount > 0m || SecurityDepositShortfallAmount > 0m)
         {
             return Result.Failure(
                 new DomainError("Finance.Wallets.CannotCloseWithNonZeroBalance", ErrorKind.Unprocessable));

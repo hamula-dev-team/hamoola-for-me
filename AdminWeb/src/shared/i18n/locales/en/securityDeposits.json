@@ -1,0 +1,116 @@
+{
+  "title": "Security Deposits",
+  "subtitle": "Manage dispute collateral cases, role-based deposit policies, and user overrides",
+  "tabs": {
+    "cases": "Collateral Cases",
+    "policies": "Role Policies",
+    "overrides": "User Overrides"
+  },
+  "kpi": {
+    "openCases": "Open Cases",
+    "pendingApprovals": "Pending SuperAdmin",
+    "activePolicies": "Active Policies",
+    "activeOverrides": "Active Overrides"
+  },
+  "roles": {
+    "IndividualShipper": "Individual Shipper",
+    "CommercialShipper": "Commercial Shipper",
+    "IndependentDriver": "Independent Driver",
+    "TransportPartner": "Transport Partner"
+  },
+  "modes": {
+    "Exempt": "Exempt",
+    "OptionalBadge": "Optional Badge",
+    "FixedRequired": "Fixed Required",
+    "ProgressiveReserve": "Progressive Reserve"
+  },
+  "caseStatuses": {
+    "LockedForReview": "Locked for Review",
+    "PendingSuperAdminApproval": "Pending Approval",
+    "Settled": "Settled & Slashed",
+    "Released": "Released",
+    "Cancelled": "Cancelled"
+  },
+  "decisions": {
+    "Release": "Full Release (No Slash)",
+    "CompensateCounterparty": "Compensate Harmed Party",
+    "PlatformPenalty": "Platform Penalty",
+    "Split": "Split (Compensation + Penalty)"
+  },
+  "actions": {
+    "lockNew": "Lock Collateral",
+    "publishPolicy": "Publish Policy",
+    "addOverride": "Add Override",
+    "adjudicate": "Adjudicate",
+    "returnToReview": "Return to Review",
+    "cancelCase": "Cancel & Unlock",
+    "deactivate": "Deactivate",
+    "save": "Save & Apply",
+    "cancel": "Cancel"
+  },
+  "columns": {
+    "caseRef": "Case Ref",
+    "violator": "Account",
+    "harmed": "Harmed Party",
+    "currency": "Currency",
+    "locked": "Locked",
+    "compensation": "Compensation",
+    "penalty": "Penalty",
+    "shortfall": "Shortfall",
+    "status": "Status",
+    "actions": "Action",
+    "role": "Role",
+    "mode": "Mode",
+    "requiredAmount": "Required Amount",
+    "reserveRate": "Reserve Rate",
+    "graceHours": "Grace Window",
+    "cooldownHours": "Cooldown",
+    "threshold": "Maker-Checker Cap",
+    "version": "Version",
+    "reason": "Reason"
+  },
+  "form": {
+    "violatorAccountId": "Owner Account ID",
+    "harmedAccountId": "Harmed Party ID (optional)",
+    "loadCode": "Load Code (optional)",
+    "currency": "Currency",
+    "amount": "Locked Amount",
+    "reason": "Documented Reason (min 5 chars)",
+    "evidenceRef": "Evidence Reference (optional)",
+    "decisionType": "Decision Type",
+    "compensationAmount": "Compensation Amount",
+    "penaltyAmount": "Penalty Amount",
+    "role": "Actor Role",
+    "mode": "Enforcement Mode",
+    "inheritPlaceholder": "Inherit from global policy",
+    "requiredAmount": "Required Deposit Amount",
+    "reserveRate": "Reserve Rate (0 to 1)",
+    "graceHours": "Replenish Grace (hours)",
+    "cooldownHours": "Cooldown Before Refund (hours)",
+    "threshold": "Maker-Checker Threshold (0 = SuperAdmin only)"
+  },
+  "empty": {
+    "noCasesTitle": "No collateral cases",
+    "noCasesDesc": "All locks, slashes, compensations, and releases appear here.",
+    "noPoliciesTitle": "No active policies yet",
+    "noPoliciesDesc": "Zero hardcoded defaults — publish an explicit policy for each role and currency.",
+    "noOverridesTitle": "No user overrides",
+    "noOverridesDesc": "Blank override fields automatically inherit from the global role policy."
+  },
+  "toasts": {
+    "caseLocked": "Collateral locked for dispute review",
+    "caseSettled": "Decision settled and posted to ledger",
+    "proposalSubmitted": "Proposal submitted for SuperAdmin approval",
+    "proposalReturned": "Case returned to review",
+    "caseCancelled": "Case cancelled and lock released",
+    "policyPublished": "New policy version published",
+    "overrideSaved": "User override saved",
+    "overrideDeactivated": "User override deactivated"
+  },
+  "hints": {
+    "makerCheckerNote": "Amounts above the threshold become Pending Approval for SuperAdmin.",
+    "hoursSuffix": "{{hours}}h",
+    "inherited": "Inherited",
+    "noThreshold": "SuperAdmin only"
+  }
+}

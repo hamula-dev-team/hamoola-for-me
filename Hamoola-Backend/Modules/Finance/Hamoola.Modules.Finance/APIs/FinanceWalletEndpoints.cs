@@ -4,6 +4,7 @@ using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.Modules.Finance.Application.Features.Providers;
 using Hamoola.Modules.Finance.Application.Features.Reporting;
+using Hamoola.Modules.Finance.Application.Features.SecurityDeposits;
 using Hamoola.Modules.Finance.Application.Features.Transfers;
 using Hamoola.Modules.Finance.Application.Features.Wallets;
 using Hamoola.Modules.Finance.Resources;
@@ -404,6 +405,48 @@ internal static class FinanceWalletEndpoints
             .Produces<ApiResponse<PayoutRequestDto>>(StatusCodes.Status201Created)
             .Produces<ApiResponse<PayoutRequestDto>>(StatusCodes.Status403Forbidden)
             .Produces<ApiResponse<PayoutRequestDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/my-security-deposit", async (
+            string? currencyCode,
+            SecurityDepositService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetMySummaryAsync(currencyCode ?? "YER", ct), http, loc, shared))
+            .WithName("GetMySecurityDeposit")
+            .WithSummary("Returns the authenticated account's operational security deposit summary, effective policy, and replenishment status.")
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/my-security-deposit/deposit", async (
+            SelfServiceSecurityDepositRequest request,
+            SecurityDepositService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.DepositSelfAsync(request, ct), http, loc, shared))
+            .WithName("DepositMySecurityDeposit")
+            .WithSummary("Transfers funds from the user's Available wallet bucket to their SecurityDeposit bucket via double-entry ledger commit.")
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/my-security-deposit/refund", async (
+            SelfServiceSecurityDepositRequest request,
+            SecurityDepositService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.RefundSelfAsync(request, ct), http, loc, shared))
+            .WithName("RefundMySecurityDeposit")
+            .WithSummary("Releases unlocked security deposit back to Available balance when no disputes, obligations, or cooldown block it.")
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<MySecurityDepositSummaryDto>>(StatusCodes.Status422UnprocessableEntity);
 
         return endpoints;
     }

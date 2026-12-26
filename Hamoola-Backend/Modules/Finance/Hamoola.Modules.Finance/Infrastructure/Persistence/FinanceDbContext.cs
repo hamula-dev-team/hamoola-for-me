@@ -2,6 +2,7 @@ using Hamoola.Modules.Finance.Application.Abstractions;
 using Hamoola.Modules.Finance.Domain.Escrow;
 using Hamoola.Modules.Finance.Domain.Ledger;
 using Hamoola.Modules.Finance.Domain.Providers;
+using Hamoola.Modules.Finance.Domain.SecurityDeposits;
 using Hamoola.Modules.Finance.Domain.Transfers;
 using Hamoola.Modules.Finance.Domain.Treasury;
 using Hamoola.Modules.Finance.Domain.Wallets;
@@ -33,6 +34,12 @@ internal sealed class FinanceDbContext(
     public DbSet<WalletTopUpRequest> WalletTopUpRequests => Set<WalletTopUpRequest>();
     public DbSet<PayoutRequest> PayoutRequests => Set<PayoutRequest>();
     public DbSet<TreasuryReconciliationSnapshot> TreasuryReconciliationSnapshots => Set<TreasuryReconciliationSnapshot>();
+    public DbSet<SecurityDepositPolicy> SecurityDepositPolicies => Set<SecurityDepositPolicy>();
+    public DbSet<SecurityDepositUserOverride> SecurityDepositUserOverrides => Set<SecurityDepositUserOverride>();
+    public DbSet<SecurityDepositCase> SecurityDepositCases => Set<SecurityDepositCase>();
+
+    public Task ReloadAsync<TEntity>(TEntity entity, CancellationToken cancellationToken = default) where TEntity : class
+        => Entry(entity).ReloadAsync(cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

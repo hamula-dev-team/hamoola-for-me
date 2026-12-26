@@ -327,4 +327,88 @@
   <data name="Finance.Payouts.DisabledByPolicy" xml:space="preserve">
     <value>تم تعطيل السحب لهذا الدور مؤقتاً وفق سياسات السوق.</value>
   </data>
+  <data name="Finance.Wallets.InsufficientSecurityDepositBalance" xml:space="preserve">
+    <value>رصيد الكفالة التشغيلية غير المقفول غير كافٍ لإتمام هذه العملية.</value>
+  </data>
+  <data name="Finance.Wallets.SecurityDepositLocked" xml:space="preserve">
+    <value>لا يمكن الخصم إلى ما دون المبلغ المقفل لقضايا النزاعات أو المخالفات المفتوحة.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.NoActivePolicy" xml:space="preserve">
+    <value>لا توجد سياسة كفالة تشغيلية مفعّلة لهذا الدور وهذه العملة.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidRoleCode" xml:space="preserve">
+    <value>رمز الدور المحدد لسياسة الكفالة غير صالح.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidEnforcementMode" xml:space="preserve">
+    <value>نمط تطبيق الكفالة التشغيلية غير صالح.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidPolicyConfig" xml:space="preserve">
+    <value>إحدى قيم سياسة الكفالة التشغيلية غير صالحة.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.RequiredAmountMissing" xml:space="preserve">
+    <value>يجب تحديد مبلغ كفالة مطلوب أكبر من صفر لهذا النمط.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidReserveRate" xml:space="preserve">
+    <value>نسبة الاقتطاع التدريجي يجب أن تكون أكبر من 0 وحتى 1.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.ReserveRateMissing" xml:space="preserve">
+    <value>نسبة الاقتطاع التدريجي إلزامية في نمط الاستقطاع المتدرج.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidEffectiveWindow" xml:space="preserve">
+    <value>تاريخ انتهاء سريان السياسة يجب أن يكون بعد تاريخ بدايتها.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.AuditReasonRequired" xml:space="preserve">
+    <value>يرجى كتابة سبب تدقيق واضح لا يقل عن 5 أحرف.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.OwnerRequired" xml:space="preserve">
+    <value>معرّف حساب المستخدم مطلوب.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.OverrideNotFound" xml:space="preserve">
+    <value>الاستثناء المطلوب لسياسة الكفالة غير موجود.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.CaseNotFound" xml:space="preserve">
+    <value>قضية الكفالة التشغيلية المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SameCounterparty" xml:space="preserve">
+    <value>لا يمكن أن يكون الطرف المتضرر هو نفس حساب المخالف.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.ReasonRequired" xml:space="preserve">
+    <value>يجب توثيق سبب واضح لا يقل عن 5 أحرف.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SnapshotRequired" xml:space="preserve">
+    <value>اللقطة الثابتة لسياسة الكفالة مطلوبة عند فتح القضية.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidCaseStatus" xml:space="preserve">
+    <value>لا يمكن تنفيذ هذا الإجراء على قضية الكفالة من حالتها الحالية.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidDecisionType" xml:space="preserve">
+    <value>نوع القرار المحدد غير مدعوم.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidDecisionAmounts" xml:space="preserve">
+    <value>مبالغ القرار أو الطرف المتضرر لا تتطابق مع نوع القرار المختار.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidLockRelease" xml:space="preserve">
+    <value>لا يمكن فك قفل مبلغ أكبر من الرصيد المقفل حالياً.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SelfActionForbidden" xml:space="preserve">
+    <value>لا يُسمح للمشرف بقفل أو الفصل في قضية كفالة تخص حسابه.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.SelfApprovalForbidden" xml:space="preserve">
+    <value>لا يُسمح لمن اقترح قرار الخصم باعتماد مقترحه بنفسه.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.LockedByOpenCase" xml:space="preserve">
+    <value>لا يمكن استرداد الكفالة أثناء وجود قضية نزاع أو مخالفة مفتوحة.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.OpenTripObligations" xml:space="preserve">
+    <value>لا يمكن استرداد الكفالة أثناء وجود التزامات ضمان رحلات محجوزة.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.ShortfallOutstanding" xml:space="preserve">
+    <value>لا يمكن استرداد الكفالة قبل تسوية مبلغ العجز المستحق.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.BelowRequiredMinimum" xml:space="preserve">
+    <value>لا يمكن استرداد مبلغ يُنقص الكفالة عن الحد الأدنى المطلوب لسياسة دورك.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.CooldownActive" xml:space="preserve">
+    <value>استرداد الكفالة متوقف مؤقتاً لحين انتهاء مهلة التبريد بعد آخر قضية.</value>
+  </data>
 </root>

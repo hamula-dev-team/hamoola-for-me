@@ -14,12 +14,15 @@ export function resolveCommitTone(
     case 'PayoutSettled':
     case 'PayoutHold':
     case 'TreasuryTransfer':
+    case 'SecurityDepositLock':
       return 'info';
     case 'PayoutReleasedBack':
     case 'EscrowHold':
     case 'PublishPreHold':
+    case 'SecurityDepositSlash':
       return 'warning';
     case 'TreasuryFunding':
+    case 'SecurityDepositRelease':
       return 'success';
     case 'EscrowCompensation':
     case 'EscrowDisposition':
@@ -46,15 +49,20 @@ export type LedgerCommitType =
   | 'PayoutReleasedBack'
   | 'Adjustment'
   | 'TreasuryTransfer'
-  | 'TreasuryFunding';
+  | 'TreasuryFunding'
+  | 'SecurityDepositLock'
+  | 'SecurityDepositRelease'
+  | 'SecurityDepositSlash';
 
 export type LedgerAccountDisplayKey =
   | 'WalletAvailable'
   | 'WalletHeld'
+  | 'WalletSecurityDeposit'
   | 'PlatformTreasury'
   | 'TopUpClearing'
   | 'PayoutClearing'
   | 'PlatformFeeRevenue'
+  | 'PlatformPenaltyRevenue'
   | 'AdjustmentOffset'
   | 'PlatformTreasuryEquity'
   | 'TreasuryTransferFeeExpense'
@@ -97,7 +105,7 @@ export interface LedgerEntryDto {
   accountName: string;
   accountType: 'Wallet' | 'System';
   walletId?: string | null;
-  balanceBucket: 'Available' | 'Held' | 'NotApplicable';
+  balanceBucket: 'Available' | 'Held' | 'SecurityDeposit' | 'NotApplicable';
   entrySide: 'Debit' | 'Credit';
   amount: number;
   currencyCode: string;
@@ -215,6 +223,9 @@ export interface WalletCurrencySummaryDto {
   frozenCount: number;
   closedCount: number;
   totalCount: number;
+  totalSecurityDeposit?: number;
+  totalSecurityDepositLocked?: number;
+  totalSecurityDepositShortfall?: number;
 }
 
 export interface WalletListQuery {
@@ -234,6 +245,9 @@ export interface WalletRecordDto {
   currencyCode: string;
   availableBalance: number;
   heldBalance: number;
+  securityDepositBalance?: number;
+  securityDepositLockedAmount?: number;
+  securityDepositShortfallAmount?: number;
   walletStatus: WalletStatus;
   frozenAtUtc?: string | null;
   freezeReason?: string | null;
@@ -255,6 +269,9 @@ export interface WalletReconciliationResultDto {
   ledgerHeld: number;
   availableDelta: number;
   heldDelta: number;
+  projectedSecurityDeposit?: number;
+  ledgerSecurityDeposit?: number;
+  securityDepositDelta?: number;
   checkedAtUtc: string;
 }
 
@@ -283,6 +300,9 @@ const KNOWN_SOURCE_OPS = new Set([
   'WalletAdjustment',
   'TreasuryInternalTransfer',
   'TreasuryCapitalFunding',
+  'SecurityDepositCase',
+  'SecurityDepositSelfDeposit',
+  'SecurityDepositSelfRefund',
   'DevOpeningBalance',
   'LedgerReversal',
   'CompensationSaga',
@@ -375,6 +395,12 @@ export function formatLedgerEntryTitle(
       return owner
         ? t('ledgerSagas:accountLabels.WalletHeld', { owner })
         : t('ledgerSagas:accountLabels.WalletHeldGeneric');
+    case 'WalletSecurityDeposit':
+      return owner
+        ? t('ledgerSagas:accountLabels.WalletSecurityDeposit', { owner })
+        : t('ledgerSagas:accountLabels.WalletSecurityDepositGeneric');
+    case 'PlatformPenaltyRevenue':
+      return t('ledgerSagas:accountLabels.PlatformPenaltyRevenue');
     case 'PlatformTreasury':
       if (
         isArabic &&

@@ -27,6 +27,7 @@ import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { partnerWalletApi } from '../api/walletApi.ts';
 import { PlatformAccountPicker } from '../components/PlatformAccountPicker.tsx';
+import { SecurityDepositCard } from '../components/SecurityDepositCard.tsx';
 import { buildCustomerLedgerRows } from '../utils/formatCustomerLedger.ts';
 import type {
   FundingOptionsDto,
@@ -741,6 +742,13 @@ export function PartnerWalletPage() {
             <p className="mt-1.5 text-[12px] text-ink-muted">{t('wallet:balances.pendingReviewSub')}</p>
           </article>
         </section>
+
+        <SecurityDepositCard
+          currencyCode={displayCurrency}
+          actor={actor}
+          onChanged={() => void loadWorkspace()}
+          onToast={(kind, text) => pushToast(kind, text)}
+        />
 
         {/* Compact My Financial Accounts Mini-Cards Strip */}
         <section className="space-y-3">

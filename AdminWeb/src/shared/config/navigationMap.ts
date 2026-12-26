@@ -180,6 +180,14 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         implemented: true,
       },
       {
+        id: 'security-deposits',
+        path: '/finance/security-deposits',
+        labelKey: 'nav.items.securityDeposits',
+        icon: 'lock',
+        roles: ['SuperAdmin', 'FinanceAdmin'],
+        implemented: true,
+      },
+      {
         id: 'ledger-sagas',
         path: '/finance/ledger-sagas',
         labelKey: 'nav.items.ledgerSagas',

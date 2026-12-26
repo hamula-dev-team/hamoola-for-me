@@ -24,6 +24,9 @@ public sealed class LedgerCommit
         "Adjustment",
         "TreasuryTransfer",
         "TreasuryFunding",
+        "SecurityDepositLock",
+        "SecurityDepositRelease",
+        "SecurityDepositSlash",
     };
 
     private readonly List<LedgerEntry> _entries = [];

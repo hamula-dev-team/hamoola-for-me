@@ -57,7 +57,7 @@ public sealed class LedgerEntry
 
         var validBucketPair = walletId is null
             ? balanceBucket == "NotApplicable"
-            : balanceBucket is "Available" or "Held";
+            : balanceBucket is "Available" or "Held" or "SecurityDeposit";
 
         if (!validBucketPair)
         {

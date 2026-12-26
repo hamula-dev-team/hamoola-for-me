@@ -1127,6 +1127,345 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("platform_financial_accounts", "finance");
                 });
 
+            modelBuilder.Entity("Hamoola.Modules.Finance.Domain.SecurityDeposits.SecurityDepositCase", b =>
+                {
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<string>("CaseReference")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("case_reference");
+
+                    b.Property<string>("CaseStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("case_status");
+
+                    b.Property<decimal>("CompensationAmount")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("compensation_amount");
+
+                    b.Property<int>("ConcurrencyVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("concurrency_version");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("CreatedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_actor_user_id");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency_code");
+
+                    b.Property<string>("DecisionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<string>("DecisionType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("decision_type");
+
+                    b.Property<DateTimeOffset?>("EdgeAlertSentAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edge_alert_sent_at_utc");
+
+                    b.Property<string>("EvidenceRef")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("evidence_ref");
+
+                    b.Property<Guid?>("HarmedOwnerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("harmed_owner_account_id");
+
+                    b.Property<Guid?>("LedgerCommitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ledger_commit_id");
+
+                    b.Property<string>("LoadCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("load_code");
+
+                    b.Property<Guid?>("LoadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("load_id");
+
+                    b.Property<decimal>("LockedAmount")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("locked_amount");
+
+                    b.Property<decimal>("PenaltyAmount")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("penalty_amount");
+
+                    b.Property<string>("PolicySnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("policy_snapshot_json");
+
+                    b.Property<DateTimeOffset?>("ProposedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_at_utc");
+
+                    b.Property<Guid?>("ProposedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposed_by_actor_user_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("ReplenishDueAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replenish_due_at_utc");
+
+                    b.Property<DateTimeOffset?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at_utc");
+
+                    b.Property<Guid?>("ResolvedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by_actor_user_id");
+
+                    b.Property<decimal>("ShortfallAmount")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("shortfall_amount");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("ViolatorOwnerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("violator_owner_account_id");
+
+                    b.HasKey("CaseId")
+                        .HasName("pk_security_deposit_cases");
+
+                    b.HasIndex("CaseReference")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sdc_case_reference");
+
+                    b.HasIndex("CaseStatus", "CurrencyCode", "CreatedAtUtc")
+                        .HasDatabaseName("ix_sdc_status_currency");
+
+                    b.HasIndex("ViolatorOwnerAccountId", "CaseStatus", "CreatedAtUtc")
+                        .HasDatabaseName("ix_sdc_violator_status");
+
+                    b.ToTable("security_deposit_cases", "finance");
+                });
+
+            modelBuilder.Entity("Hamoola.Modules.Finance.Domain.SecurityDeposits.SecurityDepositPolicy", b =>
+                {
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("policy_id");
+
+                    b.Property<string>("ActorRoleCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_role_code");
+
+                    b.Property<string>("AuditReason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("audit_reason");
+
+                    b.Property<int>("ConcurrencyVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("concurrency_version");
+
+                    b.Property<int?>("CooldownReleaseHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("cooldown_release_hours");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("CreatedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_actor_user_id");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency_code");
+
+                    b.Property<DateTimeOffset>("EffectiveFromUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from_utc");
+
+                    b.Property<DateTimeOffset?>("EffectiveToUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_to_utc");
+
+                    b.Property<string>("EnforcementMode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("enforcement_mode");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("PolicyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_version");
+
+                    b.Property<int?>("ReplenishGraceHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("replenish_grace_hours");
+
+                    b.Property<decimal?>("RequiredAmount")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("required_amount");
+
+                    b.Property<decimal?>("ReserveRatePerSettlement")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("reserve_rate_per_settlement");
+
+                    b.Property<decimal>("SlashMakerCheckerThreshold")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("slash_maker_checker_threshold");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid?>("UpdatedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_actor_user_id");
+
+                    b.HasKey("PolicyId")
+                        .HasName("pk_security_deposit_policies");
+
+                    b.HasIndex("ActorRoleCode", "CurrencyCode")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sdp_active_role_currency")
+                        .HasFilter("is_active = true");
+
+                    b.HasIndex("ActorRoleCode", "CurrencyCode", "PolicyVersion")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sdp_role_currency_version");
+
+                    b.ToTable("security_deposit_policies", "finance");
+                });
+
+            modelBuilder.Entity("Hamoola.Modules.Finance.Domain.SecurityDeposits.SecurityDepositUserOverride", b =>
+                {
+                    b.Property<Guid>("OverrideId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("override_id");
+
+                    b.Property<Guid>("ApprovedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_actor_user_id");
+
+                    b.Property<int>("ConcurrencyVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("concurrency_version");
+
+                    b.Property<int?>("CooldownReleaseHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("cooldown_release_hours");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency_code");
+
+                    b.Property<DateTimeOffset>("EffectiveFromUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from_utc");
+
+                    b.Property<DateTimeOffset?>("EffectiveToUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_to_utc");
+
+                    b.Property<string>("EnforcementMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("enforcement_mode");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<Guid>("OwnerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_account_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<int?>("ReplenishGraceHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("replenish_grace_hours");
+
+                    b.Property<decimal?>("RequiredAmount")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("required_amount");
+
+                    b.Property<decimal?>("ReserveRatePerSettlement")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("reserve_rate_per_settlement");
+
+                    b.Property<decimal?>("SlashMakerCheckerThreshold")
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasColumnName("slash_maker_checker_threshold");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("OverrideId")
+                        .HasName("pk_security_deposit_user_overrides");
+
+                    b.HasIndex("OwnerAccountId", "CurrencyCode")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sduo_active_owner_currency")
+                        .HasFilter("is_active = true");
+
+                    b.ToTable("security_deposit_user_overrides", "finance");
+                });
+
             modelBuilder.Entity("Hamoola.Modules.Finance.Domain.Transfers.PayoutRequest", b =>
                 {
                     b.Property<Guid>("PayoutRequestId")
@@ -1691,6 +2030,27 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_account_id");
+
+                    b.Property<decimal>("SecurityDepositBalance")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("security_deposit_balance");
+
+                    b.Property<decimal>("SecurityDepositLockedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("security_deposit_locked_amount");
+
+                    b.Property<decimal>("SecurityDepositShortfallAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(20, 4)
+                        .HasColumnType("numeric(20,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("security_deposit_shortfall_amount");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")

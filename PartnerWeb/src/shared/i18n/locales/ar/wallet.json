@@ -130,5 +130,31 @@
     "noLedgerTitle": "لا توجد حركات مسجلة لهذه العملة",
     "noLedgerDesc": "ستظهر هنا جميع مستحقات الرحلات والإيداعات وطلبات السحب."
   },
-  "loadingLedger": "جارٍ تحميل سجل الحركات..."
+  "loadingLedger": "جارٍ تحميل سجل الحركات...",
+  "securityDeposit": {
+    "title": "الضمان المالي التشغيلي (الكفالة)",
+    "subtitle": "منفصل تماماً عن الرصيد المتاح وضمان أجرة الحمولات — مخصّص لتغطية النزاعات والمخالفات.",
+    "totalBalance": "إجمالي الكفالة",
+    "lockedAmount": "مقفول لنزاعات",
+    "freeAmount": "قابل للاسترداد",
+    "requiredAmount": "الحد المطلوب",
+    "shortfallAmount": "العجز المستحق",
+    "depositBtn": "إيداع في الكفالة",
+    "refundBtn": "طلب استرداد",
+    "depositModalTitle": "إيداع مبلغ في الكفالة التشغيلية",
+    "refundModalTitle": "استرداد مبلغ من الكفالة التشغيلية",
+    "amountLabel": "المبلغ",
+    "noteLabel": "ملاحظة (اختياري)",
+    "depositSuccess": "تم تحويل المبلغ إلى رصيد الكفالة التشغيلية بنجاح.",
+    "refundSuccess": "تم إرجاع المبلغ من الكفالة إلى رصيدك المتاح.",
+    "replenishBanner": "كفالتك دون الحد المطلوب — يرجى استكمال مبلغ {{amount}} ضمن المهلة.",
+    "shortfallBanner": "يوجد عجز مستحق بقيمة {{amount}} نتيجة تسوية مخالفة سابقة.",
+    "modes": {
+      "Exempt": "معفى",
+      "OptionalBadge": "اختياري",
+      "FixedRequired": "مطلوب ثابت",
+      "ProgressiveReserve": "اقتطاع تدريجي",
+      "NoPolicy": "غير محددة"
+    }
+  }
 }

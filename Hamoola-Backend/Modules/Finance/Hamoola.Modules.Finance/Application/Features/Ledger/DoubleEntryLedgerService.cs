@@ -44,6 +44,8 @@ internal sealed class DoubleEntryLedgerService(
     public const string PlatformFeeRevenueCode = "SYS:PLATFORM_FEE_REVENUE";
     public const string PlatformTreasuryEquityCode = "SYS:PLATFORM_TREASURY_EQUITY";
     public const string TreasuryTransferFeeExpenseCode = "SYS:TREASURY_TRANSFER_FEE_EXPENSE";
+    public static string PlatformPenaltyRevenueCode(string currencyCode)
+        => $"SYS:REV:PENALTIES:{currencyCode.Trim().ToUpperInvariant()}";
 
     public async Task<Result<(Wallet Wallet, LedgerAccount LedgerAccount)>> EnsureWalletWithLedgerAccountAsync(
         Guid ownerAccountId,

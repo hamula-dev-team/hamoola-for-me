@@ -84,6 +84,9 @@ export function WalletGovernanceModal({
       !selfBlocked &&
       wallet.availableBalance === 0 &&
       wallet.heldBalance === 0 &&
+      (wallet.securityDepositBalance ?? 0) === 0 &&
+      (wallet.securityDepositLockedAmount ?? 0) === 0 &&
+      (wallet.securityDepositShortfallAmount ?? 0) === 0 &&
       !wallet.hasOpenObligations,
   );
 
@@ -230,11 +233,11 @@ export function WalletGovernanceModal({
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               {/* Start Column: Balances, Live Reconciliation Proof & Freeze Protection */}
               <section className="space-y-3 lg:col-span-6">
-                {/* Side-by-side Balance Boxes */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[12px] font-semibold text-ink-muted">
+                {/* 3 Balance Boxes: Available, Held, Security Deposit */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-[14px] border border-line-subtle bg-surface-subtle p-3">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="truncate text-[11px] font-semibold text-ink-muted">
                         {t('ledgerSagas:drawer.availableCardLabel')}
                       </p>
                       <StatusBadge
@@ -252,7 +255,7 @@ export function WalletGovernanceModal({
                     </div>
                     <p
                       dir="ltr"
-                      className="mt-2 font-mono text-[19px] font-bold text-ink tabular-nums"
+                      className="mt-2 font-mono text-[16px] font-bold text-ink tabular-nums"
                     >
                       {formatMoney(
                         wallet.availableBalance,
@@ -262,13 +265,13 @@ export function WalletGovernanceModal({
                     </p>
                   </div>
 
-                  <div className="rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
-                    <p className="text-[12px] font-semibold text-ink-muted">
+                  <div className="rounded-[14px] border border-line-subtle bg-surface-subtle p-3">
+                    <p className="truncate text-[11px] font-semibold text-ink-muted">
                       {t('ledgerSagas:drawer.heldCardLabel')}
                     </p>
                     <p
                       dir="ltr"
-                      className="mt-2 font-mono text-[19px] font-bold text-ink-secondary tabular-nums"
+                      className="mt-2 font-mono text-[16px] font-bold text-ink-secondary tabular-nums"
                     >
                       {formatMoney(
                         wallet.heldBalance,
@@ -276,6 +279,39 @@ export function WalletGovernanceModal({
                         wallet.currencyCode,
                       )}
                     </p>
+                  </div>
+
+                  <div
+                    className={`rounded-[14px] border p-3 ${
+                      (wallet.securityDepositShortfallAmount ?? 0) > 0
+                        ? 'border-danger-border bg-danger-subtle'
+                        : 'border-line-subtle bg-surface-subtle'
+                    }`}
+                  >
+                    <p className="truncate text-[11px] font-semibold text-ink-muted">
+                      {t('ledgerSagas:drawer.depositCardLabel')}
+                    </p>
+                    <p
+                      dir="ltr"
+                      className="mt-2 font-mono text-[16px] font-bold text-ink tabular-nums"
+                    >
+                      {formatMoney(
+                        wallet.securityDepositBalance ?? 0,
+                        decimalsMap,
+                        wallet.currencyCode,
+                      )}
+                    </p>
+                    {(wallet.securityDepositShortfallAmount ?? 0) > 0 && (
+                      <p className="mt-0.5 text-[10.5px] font-bold text-danger-strong">
+                        {t('ledgerSagas:walletsPage.shortfallTag', {
+                          amount: formatMoney(
+                            wallet.securityDepositShortfallAmount ?? 0,
+                            decimalsMap,
+                            wallet.currencyCode,
+                          ),
+                        })}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -368,6 +404,14 @@ export function WalletGovernanceModal({
                       </div>
                       <div className="flex items-center justify-between gap-3 py-1.5">
                         <dt className="text-ink-muted">
+                          {t('ledgerSagas:drawer.reconcileWalletDeposit')}
+                        </dt>
+                        <dd dir="ltr" className="font-mono font-bold text-ink tabular-nums">
+                          {formatMoney(reconcileResult.projectedSecurityDeposit ?? 0, decimalsMap, wallet.currencyCode)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 py-1.5">
+                        <dt className="text-ink-muted">
                           {t('ledgerSagas:drawer.reconcileTotalDelta')}
                         </dt>
                         <dd
@@ -377,7 +421,9 @@ export function WalletGovernanceModal({
                           }`}
                         >
                           {formatMoney(
-                            reconcileResult.availableDelta + reconcileResult.heldDelta,
+                            reconcileResult.availableDelta +
+                              reconcileResult.heldDelta +
+                              (reconcileResult.securityDepositDelta ?? 0),
                             decimalsMap,
                             wallet.currencyCode,
                           )}

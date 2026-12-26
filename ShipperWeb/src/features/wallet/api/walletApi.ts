@@ -6,8 +6,10 @@ import type {
   CreateUserFinancialAccountRequest,
   FundingOptionsDto,
   LedgerEntryDto,
+  MySecurityDepositSummaryDto,
   PayoutRequestDto,
   ResubmitUserFinancialAccountRequest,
+  SelfServiceSecurityDepositRequest,
   SetDefaultUserFinancialAccountRequest,
   SubmitPayoutRequest,
   SubmitTopUpRequest,
@@ -188,6 +190,40 @@ export const shipperWalletApi = {
   ): Promise<PayoutRequestDto> {
     return requestShipperApi<PayoutRequestDto>(
       '/api/v1/finance/my-payouts',
+      { method: 'POST', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  getMySecurityDeposit(
+    currencyCode: string,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<MySecurityDepositSummaryDto> {
+    return requestShipperApi<MySecurityDepositSummaryDto>(
+      `/api/v1/finance/my-security-deposit?currencyCode=${encodeURIComponent(currencyCode)}`,
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  depositSecurityDeposit(
+    payload: SelfServiceSecurityDepositRequest,
+    actor: RequestActorContext,
+  ): Promise<MySecurityDepositSummaryDto> {
+    return requestShipperApi<MySecurityDepositSummaryDto>(
+      '/api/v1/finance/my-security-deposit/deposit',
+      { method: 'POST', body: JSON.stringify(payload) },
+      actor,
+    );
+  },
+
+  refundSecurityDeposit(
+    payload: SelfServiceSecurityDepositRequest,
+    actor: RequestActorContext,
+  ): Promise<MySecurityDepositSummaryDto> {
+    return requestShipperApi<MySecurityDepositSummaryDto>(
+      '/api/v1/finance/my-security-deposit/refund',
       { method: 'POST', body: JSON.stringify(payload) },
       actor,
     );

@@ -33,7 +33,10 @@ public sealed record WalletCurrencySummaryDto(
     int ActiveCount,
     int FrozenCount,
     int ClosedCount,
-    int TotalCount);
+    int TotalCount,
+    decimal TotalSecurityDeposit = 0m,
+    decimal TotalSecurityDepositLocked = 0m,
+    decimal TotalSecurityDepositShortfall = 0m);
 
 /// <summary>Operational wallet DTO aligned with <c>AdminWeb/src/features/finance-ledger-sagas</c>.</summary>
 public sealed record WalletRecordDto(
@@ -53,7 +56,10 @@ public sealed record WalletRecordDto(
     bool IsSelfOwnedWallet,
     long LastAppliedLedgerSequence,
     int ConcurrencyVersion,
-    DateTimeOffset BalanceUpdatedAtUtc);
+    DateTimeOffset BalanceUpdatedAtUtc,
+    decimal SecurityDepositBalance = 0m,
+    decimal SecurityDepositLockedAmount = 0m,
+    decimal SecurityDepositShortfallAmount = 0m);
 
 /// <summary>Result comparing cached wallet balances against authoritative ledger sums.</summary>
 public sealed record WalletReconciliationResultDto(
@@ -65,7 +71,10 @@ public sealed record WalletReconciliationResultDto(
     decimal LedgerHeld,
     decimal AvailableDelta,
     decimal HeldDelta,
-    DateTimeOffset CheckedAtUtc);
+    DateTimeOffset CheckedAtUtc,
+    decimal ProjectedSecurityDeposit = 0m,
+    decimal LedgerSecurityDeposit = 0m,
+    decimal SecurityDepositDelta = 0m);
 
 /// <summary>Append-only ledger entry DTO aligned with <c>AdminWeb/src/features/finance-ledger-sagas</c>.</summary>
 public sealed record LedgerEntryDto(

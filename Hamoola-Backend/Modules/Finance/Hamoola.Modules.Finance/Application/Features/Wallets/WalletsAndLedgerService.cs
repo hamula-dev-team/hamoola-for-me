@@ -121,7 +121,10 @@ internal sealed class WalletsAndLedgerService(
                 g.Count(x => x.WalletStatus == "Active"),
                 g.Count(x => x.WalletStatus == "Frozen"),
                 g.Count(x => x.WalletStatus == "Closed"),
-                g.Count()))
+                g.Count(),
+                g.Sum(x => x.SecurityDepositBalance),
+                g.Sum(x => x.SecurityDepositLockedAmount),
+                g.Sum(x => x.SecurityDepositShortfallAmount)))
             .OrderBy(x => x.CurrencyCode)
             .ToListAsync(ct);
 
@@ -165,25 +168,31 @@ internal sealed class WalletsAndLedgerService(
 
         decimal ledgerAvailable = 0m;
         decimal ledgerHeld = 0m;
+        decimal ledgerSecurityDeposit = 0m;
         foreach (var e in entries)
         {
             var signed = e.EntrySide == "Credit" ? e.Amount : -e.Amount;
             if (e.BalanceBucket == "Available") ledgerAvailable += signed;
             else if (e.BalanceBucket == "Held") ledgerHeld += signed;
+            else if (e.BalanceBucket == "SecurityDeposit") ledgerSecurityDeposit += signed;
         }
 
         var availDelta = wallet.AvailableBalance - ledgerAvailable;
         var heldDelta = wallet.HeldBalance - ledgerHeld;
+        var depositDelta = wallet.SecurityDepositBalance - ledgerSecurityDeposit;
         return Result<WalletReconciliationResultDto>.Success(new WalletReconciliationResultDto(
             WalletId: wallet.WalletId,
-            IsBalanced: availDelta == 0m && heldDelta == 0m,
+            IsBalanced: availDelta == 0m && heldDelta == 0m && depositDelta == 0m,
             ProjectedAvailable: wallet.AvailableBalance,
             LedgerAvailable: ledgerAvailable,
             ProjectedHeld: wallet.HeldBalance,
             LedgerHeld: ledgerHeld,
             AvailableDelta: availDelta,
             HeldDelta: heldDelta,
-            CheckedAtUtc: timeProvider.GetUtcNow()));
+            CheckedAtUtc: timeProvider.GetUtcNow(),
+            ProjectedSecurityDeposit: wallet.SecurityDepositBalance,
+            LedgerSecurityDeposit: ledgerSecurityDeposit,
+            SecurityDepositDelta: depositDelta));
     }
 
     public async Task<Result<WalletRecordDto>> FreezeWalletAsync(
@@ -577,11 +586,14 @@ internal sealed class WalletsAndLedgerService(
                 FreezeReason: w.FreezeReason,
                 ClosedAtUtc: w.ClosedAtUtc,
                 CloseReason: w.CloseReason,
-                HasOpenObligations: w.HeldBalance > 0m,
+                HasOpenObligations: w.HeldBalance > 0m || w.SecurityDepositLockedAmount > 0m || w.SecurityDepositShortfallAmount > 0m,
                 IsSelfOwnedWallet: currentActorAccountId.HasValue && w.OwnerAccountId == currentActorAccountId.Value,
                 LastAppliedLedgerSequence: w.LastAppliedLedgerSequence,
                 ConcurrencyVersion: w.ConcurrencyVersion,
-                BalanceUpdatedAtUtc: w.BalanceUpdatedAtUtc);
+                BalanceUpdatedAtUtc: w.BalanceUpdatedAtUtc,
+                SecurityDepositBalance: w.SecurityDepositBalance,
+                SecurityDepositLockedAmount: w.SecurityDepositLockedAmount,
+                SecurityDepositShortfallAmount: w.SecurityDepositShortfallAmount);
         }).ToList();
     }
 
@@ -877,6 +889,9 @@ internal sealed class WalletsAndLedgerService(
             "WalletAdjustment" => $"ADJ-{shortHex}",
             "TreasuryInternalTransfer" => $"TRN-{shortHex}",
             "TreasuryCapitalFunding" => $"FND-{shortHex}",
+            "SecurityDepositCase" => $"SDC-{shortHex}",
+            "SecurityDepositSelfDeposit" => $"DEP-{shortHex}",
+            "SecurityDepositSelfRefund" => $"RFD-{shortHex}",
             "DevOpeningBalance" => $"OPN-{shortHex}",
             "LedgerReversal" => !string.IsNullOrWhiteSpace(reversesCommitReference)
                 ? reversesCommitReference
@@ -892,12 +907,22 @@ internal sealed class WalletsAndLedgerService(
     {
         if (entry.WalletId.HasValue || string.Equals(account?.AccountType, "Wallet", StringComparison.OrdinalIgnoreCase))
         {
-            return entry.BalanceBucket == "Held" ? "WalletHeld" : "WalletAvailable";
+            return entry.BalanceBucket switch
+            {
+                "Held" => "WalletHeld",
+                "SecurityDeposit" => "WalletSecurityDeposit",
+                _ => "WalletAvailable",
+            };
         }
 
         if (treasuryAccount is not null || (account?.AccountCode?.StartsWith("SYS:PLAT:", StringComparison.OrdinalIgnoreCase) == true))
         {
             return "PlatformTreasury";
+        }
+
+        if (account?.AccountCode?.StartsWith("SYS:REV:PENALTIES", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return "PlatformPenaltyRevenue";
         }
 
         return account?.AccountCode?.ToUpperInvariant() switch
