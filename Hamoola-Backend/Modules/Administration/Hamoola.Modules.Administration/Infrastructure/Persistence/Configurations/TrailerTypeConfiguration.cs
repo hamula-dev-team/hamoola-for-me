@@ -16,6 +16,7 @@ internal sealed class TrailerTypeConfiguration : IEntityTypeConfiguration<Traile
         builder.Property(x => x.NameAr).HasColumnName("name_ar").IsRequired();
         builder.Property(x => x.NameEn).HasColumnName("name_en").IsRequired();
         builder.Property(x => x.EquivalentBodyTypeId).HasColumnName("equivalent_body_type_id");
+        builder.Property(x => x.RequiresTemperatureControl).HasColumnName("requires_temperature_control").IsRequired();
         builder.Property(x => x.StandardLengthFeet).HasColumnName("standard_length_feet").HasPrecision(6, 2);
         builder.Property(x => x.MaxPayloadTons).HasColumnName("max_payload_tons").HasPrecision(8, 2).IsRequired();
         builder.Property(x => x.IconKey).HasColumnName("icon_key").IsRequired();

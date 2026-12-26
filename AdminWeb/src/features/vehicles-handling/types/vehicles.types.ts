@@ -151,6 +151,7 @@ export interface TrailerTypeDto {
   nameAr: string;
   nameEn: string;
   equivalentBodyTypeId: string | null;
+  requiresTemperatureControl?: boolean;
   standardLengthFeet: number | null;
   maxPayloadTons: number;
   iconKey: string;
@@ -169,6 +170,9 @@ export interface HandlingRequirementDto {
   requiresCustomDescription: boolean;
   visibleToIndividualShipper: boolean;
   compatibleBodyTypeIds: string[];
+  compatibleTrailerTypeIds?: string[];
+  mandatoryBodyTypeIds?: string[];
+  mandatoryTrailerTypeIds?: string[];
   iconKey: string;
   sortOrder: number;
   isActive: boolean;
@@ -227,6 +231,7 @@ export interface TrailerTypeFormInput {
   nameAr: string;
   nameEn: string;
   equivalentBodyTypeId: string;
+  requiresTemperatureControl: boolean;
   standardLengthFeet: string;
   maxPayloadTons: string;
   iconKey: string;
@@ -241,6 +246,9 @@ export interface HandlingRequirementFormInput {
   appliesToAllVehicles: boolean;
   visibleToIndividualShipper: boolean;
   compatibleBodyTypeIds: string[];
+  compatibleTrailerTypeIds: string[];
+  mandatoryBodyTypeIds: string[];
+  mandatoryTrailerTypeIds: string[];
   iconKey: string;
   sortOrder: number;
 }

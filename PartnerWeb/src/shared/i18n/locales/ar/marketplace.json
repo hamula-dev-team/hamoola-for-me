@@ -30,6 +30,10 @@
       "destinationHub": "مرفق التفريغ",
       "pricingMode": "آلية التسعير",
       "truckType": "نوع الشاحنة",
+      "bodyType": "هيكل النقل (مدمج)",
+      "trailerType": "المقطورة (مفصولة)",
+      "allBodyTypes": "كل الهياكل",
+      "allTrailerTypes": "كل المقطورات",
       "currency": "العملة",
       "pickupDate": "موعد التحميل",
       "pickupLocation": "من أين؟",
@@ -79,7 +83,11 @@
       "biddingDeadline": "آخر موعد للعروض",
       "ownBidStatus": "حالة عرضك",
       "ownBidPending": "لديك عرض قيد الانتظار",
-      "inspectDetails": "تفاصيل الحمولة"
+      "inspectDetails": "تفاصيل الحمولة",
+      "specialPermitBadge": "يتطلب تصريح خاص",
+      "handlingCountBadge": "{{count}} شروط مناولة",
+      "tempRangeBadge": "{{min}}° – {{max}}° م",
+      "tempMinBadge": "≤ {{min}}° م"
     },
     "map": {
       "pageNote": "الخريطة تعرض {{count}} من نتائج الصفحة {{page}} فقط.",
@@ -131,6 +139,17 @@
     "summaryHeading": "ملخص التشغيل",
     "routeHeading": "مسار الرحلة والمحطات",
     "cargoCategory": "فئة البضاعة",
+    "bodyType": "الهيكل المدمج",
+    "trailerType": "المقطورة المفصولة",
+    "temperatureControl": "التحكم الحراري",
+    "tempModes": {
+      "Continuous": "تبريد مستمر",
+      "StartStop": "تشغيل وإيقاف تلقائي"
+    },
+    "specialPermit": "تصريح خاص",
+    "specialPermitRequired": "مطلوب",
+    "handlingRequirementsHeading": "شروط المناولة والتجهيز المطلوبة",
+    "mandatoryBadge": "إلزامي",
     "itemsHeading": "تفاصيل البضاعة",
     "photosCount": "صور البضاعة المرفقة: {{count}}",
     "noItems": "لا توجد بنود تفصيلية مرفقة في لقطة النشر.",

@@ -38,7 +38,26 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
             .Where(t => request.TruckTypeIds.Contains(t.TruckTypeId) && t.IsActive)
             .Select(t => new { t.TruckTypeId, t.NameAr, t.NameEn })
             .ToDictionaryAsync(t => t.TruckTypeId, t => new CatalogDisplayName(t.NameAr, t.NameEn), ct);
-        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks, accessPoints);
+        var bodies = request.BodyTypeIds.Count == 0
+            ? new Dictionary<Guid, CatalogDisplayName>()
+            : await db.BodyTypes.AsNoTracking()
+                .Where(b => request.BodyTypeIds.Contains(b.BodyTypeId) && b.IsActive)
+                .Select(b => new { b.BodyTypeId, b.NameAr, b.NameEn })
+                .ToDictionaryAsync(b => b.BodyTypeId, b => new CatalogDisplayName(b.NameAr, b.NameEn), ct);
+        var trailers = request.TrailerTypeIds.Count == 0
+            ? new Dictionary<Guid, CatalogDisplayName>()
+            : await db.TrailerTypes.AsNoTracking()
+                .Where(tr => request.TrailerTypeIds.Contains(tr.TrailerTypeId) && tr.IsActive)
+                .Select(tr => new { tr.TrailerTypeId, tr.NameAr, tr.NameEn })
+                .ToDictionaryAsync(tr => tr.TrailerTypeId, tr => new CatalogDisplayName(tr.NameAr, tr.NameEn), ct);
+        var handlingIds = request.HandlingRequirementIds ?? [];
+        var handling = handlingIds.Count == 0
+            ? new Dictionary<Guid, CatalogDisplayName>()
+            : await db.HandlingRequirements.AsNoTracking()
+                .Where(h => handlingIds.Contains(h.RequirementId) && h.IsActive)
+                .Select(h => new { h.RequirementId, h.NameAr, h.NameEn })
+                .ToDictionaryAsync(h => h.RequirementId, h => new CatalogDisplayName(h.NameAr, h.NameEn), ct);
+        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks, accessPoints, bodies, trailers, handling);
     }
 
     public async Task<CatalogDisplayLabelsDto> GetDisplayLabelsAsync(

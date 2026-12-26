@@ -226,7 +226,25 @@ export interface TrailerTypeItem {
   code: string;
   nameAr: string;
   nameEn: string;
+  requiresTemperatureControl?: boolean;
   maxPayloadTons: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface HandlingRequirementItem {
+  requirementId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  appliesToAllVehicles: boolean;
+  requiresCustomDescription: boolean;
+  visibleToIndividualShipper: boolean;
+  compatibleBodyTypeIds: string[];
+  compatibleTrailerTypeIds?: string[];
+  mandatoryBodyTypeIds?: string[];
+  mandatoryTrailerTypeIds?: string[];
+  iconKey?: string;
   sortOrder: number;
   isActive: boolean;
 }
@@ -236,6 +254,7 @@ export interface CachedVehiclesCatalog {
   trucks: TruckTypeItem[];
   bodies: BodyTypeItem[];
   trailers: TrailerTypeItem[];
+  handling?: HandlingRequirementItem[];
 }
 
 export interface CurrencyItem {
@@ -374,7 +393,14 @@ export interface UpsertLoadDraftRequest {
   loadCurrency: string | null;
   locations: UpsertLoadLocationItem[] | null;
   items?: UpsertLoadItemRequest[] | null;
+  handlingRequirements?: UpsertLoadHandlingRequirementItem[] | null;
   rowVersion: string | null;
+}
+
+export interface UpsertLoadHandlingRequirementItem {
+  requirementId: string;
+  isMandatory: boolean;
+  customDescription?: string | null;
 }
 
 export interface UpsertLoadItemRequest {
@@ -447,6 +473,7 @@ export interface LoadDetailDto {
   isReadyToPublish: boolean;
   items?: LoadItemDto[];
   attachments?: LoadAttachmentDto[];
+  handlingRequirements?: UpsertLoadHandlingRequirementItem[];
 }
 
 export interface LoadAttachmentDto {

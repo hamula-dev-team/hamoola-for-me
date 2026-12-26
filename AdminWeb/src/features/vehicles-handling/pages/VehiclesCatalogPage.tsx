@@ -50,6 +50,7 @@ export function VehiclesCatalogPage() {
   const deferredSearch = useDeferredValue(search);
   const [activeChip, setActiveChip] = useState<string>('all');
   const [previewBodyId, setPreviewBodyId] = useState<string>('');
+  const [previewTrailerId, setPreviewTrailerId] = useState<string>('');
 
   const [presets, setPresets] = useState<VehiclePresetDto[]>([]);
   const [trucks, setTrucks] = useState<TruckTypeDto[]>([]);
@@ -162,11 +163,12 @@ export function VehiclesCatalogPage() {
       .filter((b) => b.requiresTemperatureControl)
       .map((b) => b.bodyTypeId),
   );
-  const cooledTrailersCount = trailers.filter(
+  const activeTrailers = trailers.filter((tr) => tr.isActive);
+  const cooledTrailersCount = activeTrailers.filter(
     (tr) =>
-      tr.isActive &&
-      tr.equivalentBodyTypeId !== null &&
-      cooledBodyIds.has(tr.equivalentBodyTypeId),
+      Boolean(tr.requiresTemperatureControl) ||
+      (tr.equivalentBodyTypeId !== null &&
+        cooledBodyIds.has(tr.equivalentBodyTypeId)),
   ).length;
   const totalCooledCount = cooledBodyIds.size + cooledTrailersCount;
 
@@ -175,7 +177,10 @@ export function VehiclesCatalogPage() {
     (h) => h.appliesToAllVehicles,
   ).length;
   const orphanHandlingCount = handling.filter(
-    (h) => !h.appliesToAllVehicles && h.compatibleBodyTypeIds.length === 0,
+    (h) =>
+      !h.appliesToAllVehicles &&
+      h.compatibleBodyTypeIds.length === 0 &&
+      (h.compatibleTrailerTypeIds?.length ?? 0) === 0,
   ).length;
 
   const currentTabRows: AnyVehicleRow[] =
@@ -250,23 +255,30 @@ export function VehiclesCatalogPage() {
       const eq = tr.equivalentBodyTypeId
         ? bodyMap.get(tr.equivalentBodyTypeId)
         : undefined;
-      if (activeChip === 'temp' && !eq?.requiresTemperatureControl) {
+      if (
+        activeChip === 'temp' &&
+        !tr.requiresTemperatureControl &&
+        !eq?.requiresTemperatureControl
+      ) {
         return false;
       }
     } else if (activeTab === 'handling') {
       const h = row as HandlingRequirementDto;
+      const linkedCount =
+        h.compatibleBodyTypeIds.length +
+        (h.compatibleTrailerTypeIds?.length ?? 0);
       if (activeChip === 'allVehicles' && !h.appliesToAllVehicles) {
         return false;
       }
       if (
         activeChip === 'bodySpecific' &&
-        (h.appliesToAllVehicles || h.compatibleBodyTypeIds.length === 0)
+        (h.appliesToAllVehicles || linkedCount === 0)
       ) {
         return false;
       }
       if (
         activeChip === 'orphan' &&
-        (h.appliesToAllVehicles || h.compatibleBodyTypeIds.length > 0)
+        (h.appliesToAllVehicles || linkedCount > 0)
       ) {
         return false;
       }
@@ -274,6 +286,14 @@ export function VehiclesCatalogPage() {
         if (
           !h.appliesToAllVehicles &&
           !h.compatibleBodyTypeIds.includes(previewBodyId)
+        ) {
+          return false;
+        }
+      }
+      if (previewTrailerId) {
+        if (
+          !h.appliesToAllVehicles &&
+          !(h.compatibleTrailerTypeIds ?? []).includes(previewTrailerId)
         ) {
           return false;
         }
@@ -335,7 +355,10 @@ export function VehiclesCatalogPage() {
   })();
 
   const hasActiveFilters =
-    Boolean(search.trim()) || activeChip !== 'all' || Boolean(previewBodyId);
+    Boolean(search.trim()) ||
+    activeChip !== 'all' ||
+    Boolean(previewBodyId) ||
+    Boolean(previewTrailerId);
 
   const nextSortOrder =
     currentTabRows
@@ -767,27 +790,58 @@ export function VehiclesCatalogPage() {
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             {activeTab === 'handling' && (
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="vh-preview-body"
-                  className="shrink-0 text-[12.5px] font-semibold text-ink-secondary"
-                >
-                  {t('vehicles:filters.previewBodyLabel')}:
-                </label>
-                <SearchableSelect
-                  id="vh-preview-body"
-                  name="previewBodyId"
-                  value={previewBodyId}
-                  onValueChange={(value) => setPreviewBodyId(value)}
-                  className="admin-input h-10 min-w-[175px] py-1.5 text-[13px]"
-                >
-                  <option value="">{t('vehicles:filters.all')}</option>
-                  {activeBodies.map((b) => (
-                    <option key={b.bodyTypeId} value={b.bodyTypeId}>
-                      {isArabic ? b.nameAr : b.nameEn}
-                    </option>
-                  ))}
-                </SearchableSelect>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="vh-preview-body"
+                    className="shrink-0 text-[12.5px] font-semibold text-ink-secondary"
+                  >
+                    {t('vehicles:filters.previewBodyLabel')}:
+                  </label>
+                  <SearchableSelect
+                    id="vh-preview-body"
+                    name="previewBodyId"
+                    value={previewBodyId}
+                    onValueChange={(value) => {
+                      setPreviewBodyId(value);
+                      if (value) setPreviewTrailerId('');
+                    }}
+                    className="admin-input h-10 min-w-[160px] py-1.5 text-[13px]"
+                  >
+                    <option value="">{t('vehicles:filters.all')}</option>
+                    {activeBodies.map((b) => (
+                      <option key={b.bodyTypeId} value={b.bodyTypeId}>
+                        {isArabic ? b.nameAr : b.nameEn}
+                      </option>
+                    ))}
+                  </SearchableSelect>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="vh-preview-trailer"
+                    className="shrink-0 text-[12.5px] font-semibold text-ink-secondary"
+                  >
+                    {t('vehicles:filters.previewTrailerLabel')}:
+                  </label>
+                  <SearchableSelect
+                    id="vh-preview-trailer"
+                    name="previewTrailerId"
+                    value={previewTrailerId}
+                    onValueChange={(value) => {
+                      setPreviewTrailerId(value);
+                      if (value) setPreviewBodyId('');
+                    }}
+                    className="admin-input h-10 min-w-[160px] py-1.5 text-[13px]"
+                  >
+                    <option value="">{t('vehicles:filters.all')}</option>
+                    {activeTrailers.map((tr) => (
+                      <option key={tr.trailerTypeId} value={tr.trailerTypeId}>
+                        {isArabic ? tr.nameAr : tr.nameEn}
+                      </option>
+                    ))}
+                  </SearchableSelect>
+                </div>
               </div>
             )}
 
@@ -835,6 +889,7 @@ export function VehiclesCatalogPage() {
             setSearch('');
             setActiveChip('all');
             setPreviewBodyId('');
+            setPreviewTrailerId('');
           }}
           onRetry={() => void refreshAll()}
         />

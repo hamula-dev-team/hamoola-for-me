@@ -38,6 +38,7 @@ interface VehiclesSyncResponse {
   trucks: CachedVehiclesCatalog['trucks'] | null;
   bodies: CachedVehiclesCatalog['bodies'] | null;
   trailers: CachedVehiclesCatalog['trailers'] | null;
+  handling?: CachedVehiclesCatalog['handling'] | null;
 }
 
 interface CurrencySyncResponse {
@@ -153,6 +154,7 @@ async function syncVehiclesCatalog(): Promise<CachedVehiclesCatalog> {
     trucksVersion: String(v.trucks ?? 0),
     bodiesVersion: String(v.bodies ?? 0),
     trailersVersion: String(v.trailers ?? 0),
+    handlingVersion: String(cached?.data.handling ? (v.handling ?? 0) : 0),
   });
 
   try {
@@ -165,9 +167,18 @@ async function syncVehiclesCatalog(): Promise<CachedVehiclesCatalog> {
       trucks: res.trucks ?? cached?.data.trucks ?? [],
       bodies: res.bodies ?? cached?.data.bodies ?? [],
       trailers: res.trailers ?? cached?.data.trailers ?? [],
+      handling: res.handling ?? cached?.data.handling ?? [],
     };
 
-    if (res.fullSyncRequired || !cached) {
+    if (
+      res.fullSyncRequired ||
+      !cached ||
+      res.presets ||
+      res.trucks ||
+      res.bodies ||
+      res.trailers ||
+      res.handling
+    ) {
       await shipperIndexedDb.putCachedCatalog({
         catalogKey: 'VEHICLES',
         versions: res.versions,

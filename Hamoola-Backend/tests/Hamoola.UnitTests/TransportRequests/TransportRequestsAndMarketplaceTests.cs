@@ -92,6 +92,12 @@ public sealed class TransportRequestsAndMarketplaceTests
 
         public Task<bool> IsActiveTruckSpecAsync(Guid truckTypeId, Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default)
             => Task.FromResult(true);
+        public Task<bool> DoesTruckSpecRequireTemperatureAsync(Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default)
+            => Task.FromResult(false);
+        public Task<IReadOnlyList<CatalogHandlingRequirementSummary>> GetActiveHandlingRequirementsAsync(IReadOnlyCollection<Guid> requirementIds, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<CatalogHandlingRequirementSummary>>([]);
+        public Task<IReadOnlyList<CatalogHandlingRequirementSummary>> GetMandatoryHandlingRequirementsForSpecAsync(Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<CatalogHandlingRequirementSummary>>([]);
 
         public Task<bool> IsActiveVehiclePresetAsync(Guid presetId, CancellationToken ct = default)
             => Task.FromResult(true);

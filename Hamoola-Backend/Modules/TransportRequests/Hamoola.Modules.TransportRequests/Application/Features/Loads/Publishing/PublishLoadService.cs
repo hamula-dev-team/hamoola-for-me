@@ -5,6 +5,7 @@ using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
 using Hamoola.Modules.TransportRequests.Domain.Outbox;
@@ -457,6 +458,29 @@ internal sealed class PublishLoadService(
             }
         }
 
+        var storedHandling = await db.LoadHandlingRequirements
+            .AsNoTracking()
+            .Where(h => h.LoadId == load.LoadId)
+            .ToListAsync(ct);
+
+        var handlingInputs = storedHandling
+            .Select(h => new UpsertLoadHandlingRequirementItem(h.RequirementId, h.IsMandatory, h.CustomDescription))
+            .ToList();
+
+        var handlingValidation = await LoadDraftsService.BuildValidatedHandlingRequirementsAsync(
+            load.LoadId,
+            handlingInputs,
+            load.BodyTypeId,
+            load.TrailerTypeId,
+            geoReader,
+            isPublish: true,
+            nowUtc,
+            ct);
+        if (!handlingValidation.IsSuccess)
+        {
+            return Result<PreparedPublishContext>.Failure(handlingValidation.Error!);
+        }
+
         var publishCmd = new PublishLoadCycleCommand(
             LoadId: load.LoadId,
             OwnerAccountId: load.OwnerAccountId,
@@ -499,7 +523,8 @@ internal sealed class PublishLoadService(
             DefaultNetworkPhaseMinutes: gov.SystemSettings.DefaultNetworkPhaseMinutes,
             RequirePreHoldOnInstantBookPublish: gov.SystemSettings.RequirePreHoldOnInstantBookPublish,
             Items: itemsValidation.Value!,
-            CargoPhotos: cleanPhotos.Select(p => new PublishedPhotoSnapshot(p.AttachmentId, p.DisplayOrder, p.MimeType)).ToList());
+            CargoPhotos: cleanPhotos.Select(p => new PublishedPhotoSnapshot(p.AttachmentId, p.DisplayOrder, p.MimeType)).ToList(),
+            HandlingRequirements: handlingValidation.Value!.Snapshots);
 
         return Result<PreparedPublishContext>.Success(new PreparedPublishContext(
             load,

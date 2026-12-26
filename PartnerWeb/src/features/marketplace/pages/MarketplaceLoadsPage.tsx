@@ -175,6 +175,14 @@ export function MarketplaceLoadsPage() {
       const truck = catalogs.trucks.find((item) => item.truckTypeId === committedFilters.truckTypeId);
       chips.push({ key: 'truckTypeId', label: `${t('marketplace:search.filters.truckType')}: ${truck ? (lang === 'en' ? truck.nameEn : truck.nameAr) : '—'}` });
     }
+    if (committedFilters.bodyTypeId) {
+      const body = catalogs.bodies.find((item) => item.bodyTypeId === committedFilters.bodyTypeId);
+      chips.push({ key: 'bodyTypeId', label: `${t('marketplace:search.filters.bodyType')}: ${body ? (lang === 'en' ? body.nameEn : body.nameAr) : '—'}` });
+    }
+    if (committedFilters.trailerTypeId) {
+      const trailer = catalogs.trailers.find((item) => item.trailerTypeId === committedFilters.trailerTypeId);
+      chips.push({ key: 'trailerTypeId', label: `${t('marketplace:search.filters.trailerType')}: ${trailer ? (lang === 'en' ? trailer.nameEn : trailer.nameAr) : '—'}` });
+    }
     if (committedFilters.pricingMode) chips.push({ key: 'pricingMode', label: `${t('marketplace:search.filters.pricingMode')}: ${t(`marketplace:search.pricingModes.${committedFilters.pricingMode}`)}` });
     if (committedFilters.currency) chips.push({ key: 'currency', label: `${t('marketplace:search.filters.currency')}: ${committedFilters.currency}` });
     if (committedFilters.pickupDate) chips.push({ key: 'pickupDate', label: `${t('marketplace:search.filters.pickupDate')}: ${committedFilters.pickupDate}` });

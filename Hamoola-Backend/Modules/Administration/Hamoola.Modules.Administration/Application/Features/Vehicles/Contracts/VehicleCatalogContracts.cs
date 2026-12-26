@@ -76,7 +76,8 @@ public sealed record TrailerTypeDto(
     string? ImageUrl,
     int SortOrder,
     bool IsActive,
-    string RowVersion);
+    string RowVersion,
+    bool RequiresTemperatureControl = false);
 
 /// <summary>Upsert payload for TrailerType entries.</summary>
 public sealed record TrailerTypeUpsertRequest(
@@ -89,9 +90,10 @@ public sealed record TrailerTypeUpsertRequest(
     string IconKey,
     string? ImageUrl,
     int SortOrder,
-    string? RowVersion);
+    string? RowVersion,
+    bool RequiresTemperatureControl = false);
 
-/// <summary>Operational handling requirement with body-type compatibility list.</summary>
+/// <summary>Operational handling requirement with body-type and detached trailer-type compatibility lists.</summary>
 public sealed record HandlingRequirementDto(
     Guid RequirementId,
     string Code,
@@ -104,7 +106,10 @@ public sealed record HandlingRequirementDto(
     string IconKey,
     int SortOrder,
     bool IsActive,
-    string RowVersion);
+    string RowVersion,
+    IReadOnlyList<Guid>? CompatibleTrailerTypeIds = null,
+    IReadOnlyList<Guid>? MandatoryBodyTypeIds = null,
+    IReadOnlyList<Guid>? MandatoryTrailerTypeIds = null);
 
 /// <summary>Upsert payload for HandlingRequirement entries.</summary>
 public sealed record HandlingRequirementUpsertRequest(
@@ -116,7 +121,10 @@ public sealed record HandlingRequirementUpsertRequest(
     IReadOnlyList<Guid> CompatibleBodyTypeIds,
     string IconKey,
     int SortOrder,
-    string? RowVersion);
+    string? RowVersion,
+    IReadOnlyList<Guid>? CompatibleTrailerTypeIds = null,
+    IReadOnlyList<Guid>? MandatoryBodyTypeIds = null,
+    IReadOnlyList<Guid>? MandatoryTrailerTypeIds = null);
 
 /// <summary>Pre-configured truck preset pairing TruckType with BodyType or TrailerType and derived preview asset.</summary>
 public sealed record VehiclePresetDto(

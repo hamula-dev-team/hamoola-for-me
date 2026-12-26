@@ -92,6 +92,7 @@ export function createEmptyDraftPayload(
     loadCurrency: defaultCurrency,
     locations: [createDefaultStop('Pickup', 1), createDefaultStop('Dropoff', 2)],
     items: [],
+    handlingRequirements: [],
   };
 }
 
@@ -169,6 +170,11 @@ export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload 
     loadCurrency: detail.loadCurrency ?? 'YER',
     locations: stops,
     items,
+    handlingRequirements: (detail.handlingRequirements ?? []).map((h) => ({
+      requirementId: h.requirementId,
+      isMandatory: h.isMandatory,
+      customDescription: h.customDescription ?? null,
+    })),
   };
 }
 
@@ -261,6 +267,11 @@ export function payloadToUpsertRequest(
     loadCurrency: payload.loadCurrency,
     locations: validLocations.length >= 2 ? validLocations : null,
     items: normalizedItems,
+    handlingRequirements: (payload.handlingRequirements ?? []).map((h) => ({
+      requirementId: h.requirementId,
+      isMandatory: h.isMandatory,
+      customDescription: h.customDescription?.trim() || null,
+    })),
     rowVersion,
   };
 }

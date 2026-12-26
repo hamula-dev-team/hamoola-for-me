@@ -297,6 +297,21 @@ internal sealed class LoadDraftsService(
         var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(resolvedItems);
         load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
 
+        var handlingResult = await BuildValidatedHandlingRequirementsAsync(
+            load.LoadId,
+            request.HandlingRequirements,
+            load.BodyTypeId,
+            load.TrailerTypeId,
+            geoReader,
+            isPublish: false,
+            nowUtc,
+            ct);
+        if (!handlingResult.IsSuccess)
+        {
+            return Result<LoadDetailDto>.Failure(handlingResult.Error!);
+        }
+        var resolvedHandling = handlingResult.Value!.Entities;
+
         db.Loads.Add(load);
         db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
             load.LoadId,
@@ -316,11 +331,15 @@ internal sealed class LoadDraftsService(
         {
             db.LoadItems.AddRange(resolvedItems);
         }
+        if (resolvedHandling.Count > 0)
+        {
+            db.LoadHandlingRequirements.AddRange(resolvedHandling);
+        }
 
         await db.SaveChangesAsync(ct);
 
         var isPhotoRequired = await IsCategoryPhotoRequiredAsync(load.PrimaryCargoCategoryId, ct);
-        return Result<LoadDetailDto>.Success(ToDto(load, resolvedLocations, resolvedItems, [], isPhotoRequired));
+        return Result<LoadDetailDto>.Success(ToDto(load, resolvedLocations, resolvedItems, [], isPhotoRequired, resolvedHandling));
     }
 
     public async Task<Result<LoadDetailDto>> UpdateDraftAsync(
@@ -481,6 +500,42 @@ internal sealed class LoadDraftsService(
         var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(currentItems);
         load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
 
+        List<LoadHandlingRequirement> currentHandling;
+        if (request.HandlingRequirements is not null)
+        {
+            var handlingResult = await BuildValidatedHandlingRequirementsAsync(
+                load.LoadId,
+                request.HandlingRequirements,
+                load.BodyTypeId,
+                load.TrailerTypeId,
+                geoReader,
+                isPublish: false,
+                nowUtc,
+                ct);
+            if (!handlingResult.IsSuccess)
+            {
+                return Result<LoadDetailDto>.Failure(handlingResult.Error!);
+            }
+
+            var existingHandling = await db.LoadHandlingRequirements
+                .Where(h => h.LoadId == load.LoadId)
+                .ToListAsync(ct);
+            db.LoadHandlingRequirements.RemoveRange(existingHandling);
+
+            currentHandling = handlingResult.Value!.Entities;
+            if (currentHandling.Count > 0)
+            {
+                db.LoadHandlingRequirements.AddRange(currentHandling);
+            }
+        }
+        else
+        {
+            currentHandling = await db.LoadHandlingRequirements
+                .AsNoTracking()
+                .Where(h => h.LoadId == load.LoadId)
+                .ToListAsync(ct);
+        }
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -492,7 +547,7 @@ internal sealed class LoadDraftsService(
         }
 
         var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
-        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, currentItems, attachments, isPhotoRequired));
+        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, currentItems, attachments, isPhotoRequired, currentHandling));
     }
 
     public async Task<Result> DeleteDraftAsync(
@@ -623,7 +678,11 @@ internal sealed class LoadDraftsService(
             .ToListAsync(ct);
 
         var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
-        return Result<LoadDetailDto>.Success(ToDto(load, nextStops, currentItems, attachments, isPhotoRequired));
+        var handlingRows = await db.LoadHandlingRequirements
+            .AsNoTracking()
+            .Where(h => h.LoadId == load.LoadId)
+            .ToListAsync(ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, nextStops, currentItems, attachments, isPhotoRequired, handlingRows));
     }
 
     public async Task<Result<LoadDetailDto>> ReplaceItemsAsync(
@@ -696,7 +755,11 @@ internal sealed class LoadDraftsService(
         }
 
         var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
-        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, nextItems, attachments, isPhotoRequired));
+        var handlingRows = await db.LoadHandlingRequirements
+            .AsNoTracking()
+            .Where(h => h.LoadId == load.LoadId)
+            .ToListAsync(ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, currentStops, nextItems, attachments, isPhotoRequired, handlingRows));
     }
 
     public async Task<Result<LoadDetailDto>> GetByIdAsync(Guid loadId, bool draftOnly, CancellationToken ct)
@@ -732,7 +795,11 @@ internal sealed class LoadDraftsService(
             .ToListAsync(ct);
 
         var (attachments, isPhotoRequired) = await LoadAttachmentsAndPhotoFlagAsync(load, ct);
-        return Result<LoadDetailDto>.Success(ToDto(load, stops, loadItems, attachments, isPhotoRequired));
+        var handlingRows = await db.LoadHandlingRequirements
+            .AsNoTracking()
+            .Where(h => h.LoadId == loadId)
+            .ToListAsync(ct);
+        return Result<LoadDetailDto>.Success(ToDto(load, stops, loadItems, attachments, isPhotoRequired, handlingRows));
     }
 
     private async Task<bool> IsCategoryPhotoRequiredAsync(Guid? cargoCategoryId, CancellationToken ct)
@@ -946,12 +1013,99 @@ internal sealed class LoadDraftsService(
         return true;
     }
 
+    internal sealed record ValidatedHandlingBundle(
+        List<LoadHandlingRequirement> Entities,
+        List<Hamoola.BuildingBlocks.Marketplace.PublishedHandlingRequirementSnapshot> Snapshots);
+
+    internal static async Task<Result<ValidatedHandlingBundle>> BuildValidatedHandlingRequirementsAsync(
+        Guid loadId,
+        IReadOnlyList<UpsertLoadHandlingRequirementItem>? requested,
+        Guid? bodyTypeId,
+        Guid? trailerTypeId,
+        IGeographyReferenceReader geoReader,
+        bool isPublish,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        var requestedMap = new Dictionary<Guid, UpsertLoadHandlingRequirementItem>();
+        foreach (var item in requested ?? [])
+        {
+            if (item.RequirementId == Guid.Empty) continue;
+            requestedMap[item.RequirementId] = item;
+        }
+
+        var mandatoryDefaults = await geoReader.GetMandatoryHandlingRequirementsForSpecAsync(
+            bodyTypeId, trailerTypeId, ct);
+        var mandatoryIds = mandatoryDefaults.Select(m => m.RequirementId).ToHashSet();
+
+        var allIds = requestedMap.Keys.Union(mandatoryIds).ToArray();
+        if (allIds.Length == 0)
+        {
+            return Result<ValidatedHandlingBundle>.Success(new ValidatedHandlingBundle([], []));
+        }
+
+        var activeReqs = await geoReader.GetActiveHandlingRequirementsAsync(allIds, ct);
+        var activeMap = activeReqs.ToDictionary(r => r.RequirementId);
+
+        foreach (var reqId in requestedMap.Keys)
+        {
+            if (!activeMap.ContainsKey(reqId))
+            {
+                return Result<ValidatedHandlingBundle>.Failure(
+                    new DomainError("TransportRequests.Loads.HandlingRequirementNotActive", ErrorKind.Unprocessable));
+            }
+        }
+
+        var checkCompat = bodyTypeId.HasValue || trailerTypeId.HasValue || isPublish;
+        var entities = new List<LoadHandlingRequirement>(activeMap.Count);
+        var snapshots = new List<Hamoola.BuildingBlocks.Marketplace.PublishedHandlingRequirementSnapshot>(activeMap.Count);
+
+        foreach (var req in activeReqs)
+        {
+            var isMandatoryAuto = mandatoryIds.Contains(req.RequirementId);
+            if (!isMandatoryAuto && checkCompat && !req.AppliesToAllVehicles)
+            {
+                var matchesBody = bodyTypeId.HasValue && req.CompatibleBodyTypeIds.Contains(bodyTypeId.Value);
+                var matchesTrailer = trailerTypeId.HasValue && req.CompatibleTrailerTypeIds.Contains(trailerTypeId.Value);
+                if (!matchesBody && !matchesTrailer)
+                {
+                    return Result<ValidatedHandlingBundle>.Failure(
+                        new DomainError("TransportRequests.Loads.HandlingRequirementIncompatible", ErrorKind.Unprocessable));
+                }
+            }
+
+            requestedMap.TryGetValue(req.RequirementId, out var reqItem);
+            var customDesc = string.IsNullOrWhiteSpace(reqItem?.CustomDescription)
+                ? null
+                : reqItem!.CustomDescription!.Trim();
+
+            if (isPublish && req.RequiresCustomDescription && customDesc is null)
+            {
+                return Result<ValidatedHandlingBundle>.Failure(
+                    new DomainError("TransportRequests.Loads.HandlingCustomDescriptionRequired", ErrorKind.Unprocessable));
+            }
+
+            var isMandatory = isMandatoryAuto || (reqItem?.IsMandatory ?? true);
+            entities.Add(LoadHandlingRequirement.Create(loadId, req.RequirementId, isMandatory, customDesc, nowUtc));
+            snapshots.Add(new Hamoola.BuildingBlocks.Marketplace.PublishedHandlingRequirementSnapshot(
+                req.RequirementId,
+                req.Code,
+                req.NameAr,
+                req.NameEn,
+                isMandatory,
+                customDesc));
+        }
+
+        return Result<ValidatedHandlingBundle>.Success(new ValidatedHandlingBundle(entities, snapshots));
+    }
+
     internal static LoadDetailDto ToDto(
         Load load,
         IReadOnlyList<LoadLocation> stops,
         IReadOnlyList<LoadItem> items,
         IReadOnlyList<LoadAttachment>? attachments = null,
-        bool isPhotoRequired = false) => new(
+        bool isPhotoRequired = false,
+        IReadOnlyList<LoadHandlingRequirement>? handlingRequirements = null) => new(
         LoadId: load.LoadId,
         PublicLoadNumber: load.PublicLoadNumber ?? string.Empty,
         OwnerAccountId: load.OwnerAccountId,
@@ -1016,5 +1170,8 @@ internal sealed class LoadDraftsService(
         LoadCurrency: load.LoadCurrency,
         IsReadyToPublish: IsReadyToPublish(load, stops, items, attachments, isPhotoRequired),
         Items: items.OrderBy(i => i.ItemOrder).Select(LoadItemsProcessor.ToDto).ToList(),
-        Attachments: (attachments ?? []).Select(LoadAttachmentsService.ToDto).ToList());
+        Attachments: (attachments ?? []).Select(LoadAttachmentsService.ToDto).ToList(),
+        HandlingRequirements: (handlingRequirements ?? [])
+            .Select(h => new LoadHandlingRequirementDto(h.RequirementId, h.IsMandatory, h.CustomDescription))
+            .ToList());
 }

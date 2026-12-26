@@ -16,6 +16,14 @@ public interface IGeographyReferenceReader
     Task<bool> IsActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default);
     Task<CatalogCargoCategorySummary?> GetActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default);
     Task<bool> IsActiveTruckSpecAsync(Guid truckTypeId, Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default);
+    Task<bool> DoesTruckSpecRequireTemperatureAsync(Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default);
+    Task<IReadOnlyList<CatalogHandlingRequirementSummary>> GetActiveHandlingRequirementsAsync(
+        IReadOnlyCollection<Guid> requirementIds,
+        CancellationToken ct = default);
+    Task<IReadOnlyList<CatalogHandlingRequirementSummary>> GetMandatoryHandlingRequirementsForSpecAsync(
+        Guid? bodyTypeId,
+        Guid? trailerTypeId,
+        CancellationToken ct = default);
     Task<bool> IsActiveVehiclePresetAsync(Guid presetId, CancellationToken ct = default);
     Task<bool> IsActiveWeightUnitAsync(Guid unitId, CancellationToken ct = default);
     Task<CatalogPackagingUnitSummary?> GetActivePackagingUnitAsync(Guid packagingUnitId, CancellationToken ct = default);
@@ -92,3 +100,16 @@ public sealed record CatalogDocumentTypeSummary(
     string Code,
     bool RequiresCustomDescription,
     bool VisibleToIndividualShipper);
+
+public sealed record CatalogHandlingRequirementSummary(
+    Guid RequirementId,
+    string Code,
+    string NameAr,
+    string NameEn,
+    bool AppliesToAllVehicles,
+    bool RequiresCustomDescription,
+    bool VisibleToIndividualShipper,
+    IReadOnlyList<Guid> CompatibleBodyTypeIds,
+    IReadOnlyList<Guid> CompatibleTrailerTypeIds,
+    IReadOnlyList<Guid> MandatoryBodyTypeIds,
+    IReadOnlyList<Guid> MandatoryTrailerTypeIds);

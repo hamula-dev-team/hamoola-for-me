@@ -41,6 +41,7 @@ internal sealed class HandlingRequirementBodyTypeConfiguration : IEntityTypeConf
 
         builder.Property(x => x.RequirementId).HasColumnName("requirement_id");
         builder.Property(x => x.BodyTypeId).HasColumnName("body_type_id");
+        builder.Property(x => x.IsMandatoryDefault).HasColumnName("is_mandatory_default").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
 
         builder.HasOne<HandlingRequirement>()
@@ -51,6 +52,30 @@ internal sealed class HandlingRequirementBodyTypeConfiguration : IEntityTypeConf
         builder.HasOne<BodyType>()
             .WithMany()
             .HasForeignKey(x => x.BodyTypeId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class HandlingRequirementTrailerTypeConfiguration : IEntityTypeConfiguration<HandlingRequirementTrailerType>
+{
+    public void Configure(EntityTypeBuilder<HandlingRequirementTrailerType> builder)
+    {
+        builder.ToTable("handling_requirement_trailer_types");
+        builder.HasKey(x => new { x.RequirementId, x.TrailerTypeId });
+
+        builder.Property(x => x.RequirementId).HasColumnName("requirement_id");
+        builder.Property(x => x.TrailerTypeId).HasColumnName("trailer_type_id");
+        builder.Property(x => x.IsMandatoryDefault).HasColumnName("is_mandatory_default").IsRequired();
+        builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+
+        builder.HasOne<HandlingRequirement>()
+            .WithMany()
+            .HasForeignKey(x => x.RequirementId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<TrailerType>()
+            .WithMany()
+            .HasForeignKey(x => x.TrailerTypeId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

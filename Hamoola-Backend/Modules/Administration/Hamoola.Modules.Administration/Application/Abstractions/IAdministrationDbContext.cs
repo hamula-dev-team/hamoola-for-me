@@ -36,6 +36,7 @@ internal interface IAdministrationDbContext
     DbSet<TrailerType> TrailerTypes { get; }
     DbSet<HandlingRequirement> HandlingRequirements { get; }
     DbSet<HandlingRequirementBodyType> HandlingRequirementBodyTypes { get; }
+    DbSet<HandlingRequirementTrailerType> HandlingRequirementTrailerTypes { get; }
     DbSet<VehiclePreset> VehiclePresets { get; }
     DbSet<Currency> Currencies { get; }
     DbSet<PublishingAudiencePolicy> PublishingAudiencePolicies { get; }

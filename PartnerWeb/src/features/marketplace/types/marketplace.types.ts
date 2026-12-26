@@ -31,6 +31,8 @@ export interface MarketplaceSearchFilters {
   radiusKm?: number;
   currency?: string;
   truckTypeId?: string;
+  bodyTypeId?: string;
+  trailerTypeId?: string;
   pricingMode?: MarketplacePricingMode | '';
   pickupDate?: string;
   page?: number;
@@ -75,6 +77,20 @@ export interface MarketplaceLoadSummaryDto {
   destinationAccessPointNameAr?: string | null;
   destinationAccessPointNameEn?: string | null;
   destinationAccessPointKind?: string | null;
+  bodyType?: { ar: string; en: string } | null;
+  trailerType?: { ar: string; en: string } | null;
+  requiredTempMinC?: number | null;
+  requiredTempMaxC?: number | null;
+  tempControlMode?: string | null;
+  requiresSpecialPermit?: boolean;
+  handlingRequirements?: MarketplacePublicHandlingRequirement[];
+}
+
+export interface MarketplacePublicHandlingRequirement {
+  requirementId: string;
+  displayAr: string;
+  displayEn: string;
+  isMandatory: boolean;
 }
 
 export interface MarketplaceSearchResult {

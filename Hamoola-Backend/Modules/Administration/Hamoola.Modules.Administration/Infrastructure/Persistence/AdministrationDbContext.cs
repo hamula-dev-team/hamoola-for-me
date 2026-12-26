@@ -45,6 +45,7 @@ internal sealed class AdministrationDbContext(
     public DbSet<TrailerType> TrailerTypes => Set<TrailerType>();
     public DbSet<HandlingRequirement> HandlingRequirements => Set<HandlingRequirement>();
     public DbSet<HandlingRequirementBodyType> HandlingRequirementBodyTypes => Set<HandlingRequirementBodyType>();
+    public DbSet<HandlingRequirementTrailerType> HandlingRequirementTrailerTypes => Set<HandlingRequirementTrailerType>();
     public DbSet<VehiclePreset> VehiclePresets => Set<VehiclePreset>();
     public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<PublishingAudiencePolicy> PublishingAudiencePolicies => Set<PublishingAudiencePolicy>();

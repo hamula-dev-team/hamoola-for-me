@@ -66,7 +66,8 @@ internal sealed class TrailerTypesService(
             request.IconKey,
             request.ImageUrl,
             request.SortOrder,
-            nowUtc);
+            nowUtc,
+            request.RequiresTemperatureControl);
 
         db.TrailerTypes.Add(entity);
         await mutationSupport.BumpVersionAndAuditAsync(
@@ -76,7 +77,7 @@ internal sealed class TrailerTypesService(
             "TRAILER_TYPE_CREATED",
             $"Created trailer type {entity.Code}",
             null,
-            new { entity.Code, entity.MaxPayloadTons, entity.StandardLengthFeet, entity.ImageUrl },
+            new { entity.Code, entity.MaxPayloadTons, entity.StandardLengthFeet, entity.RequiresTemperatureControl, entity.ImageUrl },
             nowUtc,
             ct);
 
@@ -117,7 +118,7 @@ internal sealed class TrailerTypesService(
             return Result<TrailerTypeDto>.Failure(versionErr);
         }
 
-        var previous = new { entity.NameAr, entity.NameEn, entity.MaxPayloadTons, entity.StandardLengthFeet, entity.ImageUrl };
+        var previous = new { entity.NameAr, entity.NameEn, entity.MaxPayloadTons, entity.StandardLengthFeet, entity.RequiresTemperatureControl, entity.ImageUrl };
         var nowUtc = timeProvider.GetUtcNow();
 
         entity.Update(
@@ -129,7 +130,8 @@ internal sealed class TrailerTypesService(
             request.IconKey,
             request.ImageUrl,
             request.SortOrder,
-            nowUtc);
+            nowUtc,
+            request.RequiresTemperatureControl);
 
         await mutationSupport.BumpVersionAndAuditAsync(
             VehicleCatalogSupport.TrailersKey,
@@ -138,7 +140,7 @@ internal sealed class TrailerTypesService(
             "TRAILER_TYPE_UPDATED",
             $"Updated trailer type {entity.Code}",
             previous,
-            new { entity.NameAr, entity.NameEn, entity.MaxPayloadTons, entity.StandardLengthFeet, entity.ImageUrl },
+            new { entity.NameAr, entity.NameEn, entity.MaxPayloadTons, entity.StandardLengthFeet, entity.RequiresTemperatureControl, entity.ImageUrl },
             nowUtc,
             ct);
 
@@ -258,5 +260,6 @@ internal sealed class TrailerTypesService(
         t.ImageUrl,
         t.SortOrder,
         t.IsActive,
-        t.RowVersion.ToString());
+        t.RowVersion.ToString(),
+        t.RequiresTemperatureControl);
 }

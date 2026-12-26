@@ -10,6 +10,7 @@ public sealed class TrailerType
     public string NameAr { get; private set; } = string.Empty;
     public string NameEn { get; private set; } = string.Empty;
     public Guid? EquivalentBodyTypeId { get; private set; }
+    public bool RequiresTemperatureControl { get; private set; }
     public decimal? StandardLengthFeet { get; private set; }
     public decimal MaxPayloadTons { get; private set; }
     public string IconKey { get; private set; } = string.Empty;
@@ -30,7 +31,8 @@ public sealed class TrailerType
         string iconKey,
         string? imageUrl,
         int sortOrder,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        bool requiresTemperatureControl = false)
     {
         return new TrailerType
         {
@@ -39,6 +41,7 @@ public sealed class TrailerType
             NameAr = nameAr.Trim(),
             NameEn = nameEn.Trim(),
             EquivalentBodyTypeId = equivalentBodyTypeId,
+            RequiresTemperatureControl = requiresTemperatureControl,
             StandardLengthFeet = standardLengthFeet is { } len
                 ? decimal.Round(len, 2, MidpointRounding.AwayFromZero)
                 : null,
@@ -61,11 +64,13 @@ public sealed class TrailerType
         string iconKey,
         string? imageUrl,
         int sortOrder,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        bool requiresTemperatureControl = false)
     {
         NameAr = nameAr.Trim();
         NameEn = nameEn.Trim();
         EquivalentBodyTypeId = equivalentBodyTypeId;
+        RequiresTemperatureControl = requiresTemperatureControl;
         StandardLengthFeet = standardLengthFeet is { } len
             ? decimal.Round(len, 2, MidpointRounding.AwayFromZero)
             : null;

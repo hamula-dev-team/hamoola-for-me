@@ -212,7 +212,13 @@
       "tempMin": "الحد الأدنى (°م)",
       "tempMax": "الحد الأقصى (°م)",
       "specialPermit": "يتطلب تصريح مرور أو مناولة خاصة",
-      "handlingNotes": "تعليمات التحميل والمناولة"
+      "handlingNotes": "تعليمات التحميل والمناولة",
+      "customTruckSpec": "وصف المواصفة المخصصة للشاحنة",
+      "handlingRequirementsTitle": "شروط المناولة والتجهيز المطلوبة",
+      "handlingRequirementsHint": "تظهر الشروط المتوافقة مع الهيكل أو المقطورة المختارة فقط.",
+      "autoMandatoryBadge": "إلزامي تلقائياً",
+      "handlingCustomDescLabel": "تفاصيل شرط المناولة الآخر",
+      "handlingCustomDescPlaceholder": "اكتب تفاصيل التجهيز أو المناولة المطلوبة..."
     },
     "pricing": {
       "pickupStart": "بداية التحميل",

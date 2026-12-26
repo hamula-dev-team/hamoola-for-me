@@ -10,9 +10,13 @@ internal sealed record MarketplacePublicSource(
     Guid CargoCategoryId, Guid? TruckTypeId, PublicStopReference Origin, PublicStopReference Destination,
     int StopCount, DateTimeOffset PickupWindowStartUtc, DateTimeOffset PickupWindowEndUtc,
     DateTimeOffset PublishedAtUtc, DateTimeOffset? BiddingDeadlineUtc, string? OwnBidStatus, string StoredPayload,
-    Guid? OriginAccessPointId = null, Guid? DestinationAccessPointId = null);
+    Guid? OriginAccessPointId = null, Guid? DestinationAccessPointId = null,
+    Guid? BodyTypeId = null, Guid? TrailerTypeId = null,
+    decimal? RequiredTempMinC = null, decimal? RequiredTempMaxC = null,
+    string? TempControlMode = null, bool RequiresSpecialPermit = false);
 
 internal sealed record PublicStopReference(int SequenceOrder, string LocationType, Guid? RegionId, Guid? CityId, Guid? HubId);
+internal sealed record PublicHandlingReference(Guid RequirementId, bool IsMandatory);
 
 /// <summary>Builds the pre-funding response from catalog references and explicit scalar fields only.</summary>
 internal static class MarketplacePublicProjection
@@ -26,6 +30,7 @@ internal static class MarketplacePublicProjection
         var routes = sources.Select(s => ReadRoute(s.StoredPayload) is { Count: > 0 } stops
             ? stops
             : new[] { s.Origin, s.Destination }).ToList();
+        var handlingLists = sources.Select(s => ReadHandlingRefs(s.StoredPayload)).ToList();
         var references = routes.SelectMany(r => r)
             .Concat(sources.SelectMany(s => new[] { s.Origin, s.Destination })).ToList();
         var accessPointIds = sources
@@ -34,13 +39,16 @@ internal static class MarketplacePublicProjection
             .Select(id => id!.Value)
             .Distinct()
             .ToArray();
+        var bodyIds = sources.Where(s => s.BodyTypeId.HasValue).Select(s => s.BodyTypeId!.Value).Distinct().ToArray();
+        var trailerIds = sources.Where(s => s.TrailerTypeId.HasValue).Select(s => s.TrailerTypeId!.Value).Distinct().ToArray();
+        var handlingIds = handlingLists.SelectMany(h => h).Select(h => h.RequirementId).Distinct().ToArray();
         var labels = await catalog.GetPublicLabelsAsync(new CatalogDisplayLookupRequest(
             references.Where(r => r.RegionId.HasValue).Select(r => r.RegionId!.Value).Distinct().ToArray(),
             references.Where(r => r.CityId.HasValue).Select(r => r.CityId!.Value).Distinct().ToArray(),
             references.Where(r => r.HubId.HasValue).Select(r => r.HubId!.Value).Distinct().ToArray(),
             sources.Select(s => s.CargoCategoryId).Distinct().ToArray(),
             sources.Where(s => s.TruckTypeId.HasValue).Select(s => s.TruckTypeId!.Value).Distinct().ToArray(),
-            [], [], [], accessPointIds), ct);
+            bodyIds, trailerIds, [], accessPointIds, handlingIds), ct);
 
         return sources.Select((s, i) =>
         {
@@ -52,6 +60,17 @@ internal static class MarketplacePublicProjection
             var destApKind = ReadAccessPointKind(s.StoredPayload, "destination");
             var originApLabel = labels.LogisticsHubAccessPoints is not null ? Find(labels.LogisticsHubAccessPoints, s.OriginAccessPointId) : null;
             var destApLabel = labels.LogisticsHubAccessPoints is not null ? Find(labels.LogisticsHubAccessPoints, s.DestinationAccessPointId) : null;
+            var bodyLabel = labels.BodyTypes is not null ? Find(labels.BodyTypes, s.BodyTypeId) : null;
+            var trailerLabel = labels.TrailerTypes is not null ? Find(labels.TrailerTypes, s.TrailerTypeId) : null;
+            var handlingDtos = handlingLists[i]
+                .Select(hr =>
+                {
+                    var name = labels.HandlingRequirements is not null ? Find(labels.HandlingRequirements, hr.RequirementId) : null;
+                    return name is null ? null : new MarketplacePublicHandlingRequirementDto(hr.RequirementId, name.Ar, name.En, hr.IsMandatory);
+                })
+                .Where(x => x is not null)
+                .Select(x => x!)
+                .ToArray();
             var route = routes[i].OrderBy(r => r.SequenceOrder).Select(r =>
             {
                 var name = Resolve(r, labels);
@@ -73,7 +92,14 @@ internal static class MarketplacePublicProjection
                 OriginAccessPointKind: originApLabel is not null ? originApKind : null,
                 DestinationAccessPointNameAr: destApLabel?.Ar,
                 DestinationAccessPointNameEn: destApLabel?.En,
-                DestinationAccessPointKind: destApLabel is not null ? destApKind : null);
+                DestinationAccessPointKind: destApLabel is not null ? destApKind : null,
+                BodyType: bodyLabel,
+                TrailerType: trailerLabel,
+                RequiredTempMinC: s.RequiredTempMinC,
+                RequiredTempMaxC: s.RequiredTempMaxC,
+                TempControlMode: s.TempControlMode,
+                RequiresSpecialPermit: s.RequiresSpecialPermit,
+                HandlingRequirements: handlingDtos);
         }).ToArray();
     }
 
@@ -133,6 +159,36 @@ internal static class MarketplacePublicProjection
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    // Only requirementId and isMandatory are read from payload; names always come from authoritative catalog.
+    private static IReadOnlyList<PublicHandlingReference> ReadHandlingRefs(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("handlingRequirements", out var arr)
+                || arr.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var result = new List<PublicHandlingReference>();
+            foreach (var item in arr.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                var reqId = ReadId(item, "requirementId");
+                if (!reqId.HasValue) continue;
+                var isMandatory = item.TryGetProperty("isMandatory", out var m) && m.ValueKind == JsonValueKind.True;
+                result.Add(new PublicHandlingReference(reqId.Value, isMandatory));
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            return [];
         }
     }
 

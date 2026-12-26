@@ -400,20 +400,57 @@ export function useLoadDraftWorkspace(
     [catalogs, payload.bodyTypeId],
   );
 
+  const selectedTrailer = useMemo(
+    () =>
+      catalogs?.vehicles.trailers.find(
+        (tr) => tr.trailerTypeId === payload.trailerTypeId,
+      ) ?? null,
+    [catalogs, payload.trailerTypeId],
+  );
+
   const handleSelectPreset = useCallback(
     (presetId: string) => {
       const preset = vehiclePresets.find((p) => p.presetId === presetId);
       if (!preset) return;
-      updatePayload((prev) => ({
-        ...prev,
-        selectedPresetId: preset.presetId,
-        truckTypeSelectionMode: 'Standard',
-        truckTypeId: preset.truckTypeId,
-        bodyTypeId: preset.bodyTypeId,
-        trailerTypeId: preset.trailerTypeId,
-      }));
+      const handlingCatalog = catalogs?.vehicles.handling ?? [];
+      updatePayload((prev) => {
+        const nextBodyId = preset.bodyTypeId;
+        const nextTrailerId = preset.trailerTypeId;
+        const retained = (prev.handlingRequirements ?? []).filter((sel) => {
+          const def = handlingCatalog.find((h) => h.requirementId === sel.requirementId);
+          if (!def) return false;
+          if (def.appliesToAllVehicles) return true;
+          return Boolean(
+            (nextBodyId && def.compatibleBodyTypeIds.includes(nextBodyId)) ||
+              (nextTrailerId && (def.compatibleTrailerTypeIds ?? []).includes(nextTrailerId)),
+          );
+        });
+        const existingIds = new Set(retained.map((x) => x.requirementId));
+        for (const def of handlingCatalog) {
+          const isMand = Boolean(
+            (nextBodyId && (def.mandatoryBodyTypeIds ?? []).includes(nextBodyId)) ||
+              (nextTrailerId && (def.mandatoryTrailerTypeIds ?? []).includes(nextTrailerId)),
+          );
+          if (isMand && !existingIds.has(def.requirementId)) {
+            retained.push({
+              requirementId: def.requirementId,
+              isMandatory: true,
+              customDescription: null,
+            });
+          }
+        }
+        return {
+          ...prev,
+          selectedPresetId: preset.presetId,
+          truckTypeSelectionMode: 'Standard',
+          truckTypeId: preset.truckTypeId,
+          bodyTypeId: nextBodyId,
+          trailerTypeId: nextTrailerId,
+          handlingRequirements: retained,
+        };
+      });
     },
-    [updatePayload, vehiclePresets],
+    [catalogs?.vehicles.handling, updatePayload, vehiclePresets],
   );
 
   const handleSaveOfficial = async (options?: {
@@ -674,6 +711,7 @@ export function useLoadDraftWorkspace(
     packagingUnits,
     vehiclePresets,
     selectedBody,
+    selectedTrailer,
     updatePayload,
     handleSelectPreset,
     handleSaveOfficial,

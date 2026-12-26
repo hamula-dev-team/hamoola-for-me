@@ -172,6 +172,30 @@ export function MarketplaceLoadCard({
             {load.truckType[lang]}
           </span>
         )}
+        {(load.bodyType?.[lang] || load.trailerType?.[lang]) && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-border bg-primary-soft px-2.5 py-1 text-[12px] font-semibold text-primary-text">
+            {load.bodyType?.[lang] ?? load.trailerType?.[lang]}
+          </span>
+        )}
+        {typeof load.requiredTempMinC === 'number' && (
+          <span dir="ltr" className="inline-flex items-center gap-1 rounded-full border border-info-border bg-info-soft px-2.5 py-1 text-[12px] font-bold text-info-strong tabular-nums">
+            {typeof load.requiredTempMaxC === 'number'
+              ? t('search.card.tempRangeBadge', { min: load.requiredTempMinC, max: load.requiredTempMaxC })
+              : t('search.card.tempMinBadge', { min: load.requiredTempMinC })}
+          </span>
+        )}
+        {load.requiresSpecialPermit && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-copper-border bg-copper-soft px-2.5 py-1 text-[12px] font-bold text-copper">
+            <AppIcon name="shieldWarning" size="xs" />
+            {t('search.card.specialPermitBadge')}
+          </span>
+        )}
+        {(load.handlingRequirements?.length ?? 0) > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-ink-secondary">
+            <AppIcon name="shield-check" size="xs" />
+            {t('search.card.handlingCountBadge', { count: load.handlingRequirements!.length })}
+          </span>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-3">

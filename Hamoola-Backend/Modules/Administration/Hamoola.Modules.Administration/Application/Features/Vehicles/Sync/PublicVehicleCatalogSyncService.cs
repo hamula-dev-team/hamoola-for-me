@@ -97,12 +97,26 @@ internal sealed class PublicVehicleCatalogSyncService(IAdministrationDbContext d
                 .OrderBy(r => r.SortOrder)
                 .ToListAsync(ct);
             var links = await db.HandlingRequirementBodyTypes.AsNoTracking().ToListAsync(ct);
-            var linksMap = links
+            var trailerLinks = await db.HandlingRequirementTrailerTypes.AsNoTracking().ToListAsync(ct);
+            var bodyMap = links
                 .GroupBy(x => x.RequirementId)
-                .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(x => x.BodyTypeId).ToList());
+                .ToDictionary(g => g.Key, g => g.ToList());
+            var trailerMap = trailerLinks
+                .GroupBy(x => x.RequirementId)
+                .ToDictionary(g => g.Key, g => g.ToList());
 
             handling = reqRows
-                .Select(r => HandlingRequirementsService.ToDto(r, linksMap.GetValueOrDefault(r.RequirementId, [])))
+                .Select(r =>
+                {
+                    var bList = bodyMap.GetValueOrDefault(r.RequirementId, []);
+                    var tList = trailerMap.GetValueOrDefault(r.RequirementId, []);
+                    return HandlingRequirementsService.ToDto(
+                        r,
+                        bList.Select(x => x.BodyTypeId).ToList(),
+                        tList.Select(x => x.TrailerTypeId).ToList(),
+                        bList.Where(x => x.IsMandatoryDefault).Select(x => x.BodyTypeId).ToList(),
+                        tList.Where(x => x.IsMandatoryDefault).Select(x => x.TrailerTypeId).ToList());
+                })
                 .ToList();
         }
 

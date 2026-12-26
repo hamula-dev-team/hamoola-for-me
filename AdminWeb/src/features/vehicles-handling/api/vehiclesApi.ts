@@ -185,6 +185,7 @@ export const vehiclesApi = {
         nameAr: input.nameAr.trim(),
         nameEn: input.nameEn.trim(),
         equivalentBodyTypeId: input.equivalentBodyTypeId || null,
+        requiresTemperatureControl: input.requiresTemperatureControl,
         standardLengthFeet:
           input.standardLengthFeet.trim() === ''
             ? null
@@ -208,6 +209,7 @@ export const vehiclesApi = {
         nameAr: input.nameAr.trim(),
         nameEn: input.nameEn.trim(),
         equivalentBodyTypeId: input.equivalentBodyTypeId || null,
+        requiresTemperatureControl: input.requiresTemperatureControl,
         standardLengthFeet:
           input.standardLengthFeet.trim() === ''
             ? null
@@ -237,6 +239,15 @@ export const vehiclesApi = {
           compatibleBodyTypeIds: input.appliesToAllVehicles
             ? []
             : input.compatibleBodyTypeIds,
+          compatibleTrailerTypeIds: input.appliesToAllVehicles
+            ? []
+            : input.compatibleTrailerTypeIds,
+          mandatoryBodyTypeIds: input.appliesToAllVehicles
+            ? []
+            : input.mandatoryBodyTypeIds,
+          mandatoryTrailerTypeIds: input.appliesToAllVehicles
+            ? []
+            : input.mandatoryTrailerTypeIds,
           iconKey: input.iconKey,
           sortOrder: input.sortOrder,
         }),
@@ -263,6 +274,18 @@ export const vehiclesApi = {
             isProtected || input.appliesToAllVehicles
               ? []
               : input.compatibleBodyTypeIds,
+          compatibleTrailerTypeIds:
+            isProtected || input.appliesToAllVehicles
+              ? []
+              : input.compatibleTrailerTypeIds,
+          mandatoryBodyTypeIds:
+            isProtected || input.appliesToAllVehicles
+              ? []
+              : input.mandatoryBodyTypeIds,
+          mandatoryTrailerTypeIds:
+            isProtected || input.appliesToAllVehicles
+              ? []
+              : input.mandatoryTrailerTypeIds,
           iconKey: input.iconKey,
           sortOrder: input.sortOrder,
           rowVersion,

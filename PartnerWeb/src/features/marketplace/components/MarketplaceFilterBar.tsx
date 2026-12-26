@@ -199,6 +199,8 @@ export function MarketplaceFilterBar({
       pricingMode: draft.pricingMode || undefined,
       pickupDate: draft.pickupDate || undefined,
       truckTypeId: draft.truckTypeId || undefined,
+      bodyTypeId: draft.bodyTypeId || undefined,
+      trailerTypeId: draft.trailerTypeId || undefined,
       currency: draft.currency || undefined,
       radiusCityId,
       nearLatitude: radiusCityId ? undefined : nearLatitude,
@@ -497,6 +499,54 @@ export function MarketplaceFilterBar({
             {(catalogs?.trucks ?? []).map((truck) => (
               <option key={truck.truckTypeId} value={truck.truckTypeId}>
                 {lang === 'en' ? truck.nameEn : truck.nameAr}
+              </option>
+            ))}
+          </SearchableSelect>
+        </div>
+
+        <div>
+          <label
+            htmlFor="filter-body-type"
+            className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+          >
+            {t('search.filters.bodyType')}
+          </label>
+          <SearchableSelect
+            id="filter-body-type"
+            value={draft.bodyTypeId}
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, bodyTypeId: value, trailerTypeId: value ? '' : draft.trailerTypeId })
+            }
+            className="partner-input px-3 text-[13.5px]"
+          >
+            <option value="">{t('search.filters.allBodyTypes')}</option>
+            {(catalogs?.bodies ?? []).map((body) => (
+              <option key={body.bodyTypeId} value={body.bodyTypeId}>
+                {lang === 'en' ? body.nameEn : body.nameAr}
+              </option>
+            ))}
+          </SearchableSelect>
+        </div>
+
+        <div>
+          <label
+            htmlFor="filter-trailer-type"
+            className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+          >
+            {t('search.filters.trailerType')}
+          </label>
+          <SearchableSelect
+            id="filter-trailer-type"
+            value={draft.trailerTypeId}
+            onValueChange={(value) =>
+              onChangeDraft({ ...draft, trailerTypeId: value, bodyTypeId: value ? '' : draft.bodyTypeId })
+            }
+            className="partner-input px-3 text-[13.5px]"
+          >
+            <option value="">{t('search.filters.allTrailerTypes')}</option>
+            {(catalogs?.trailers ?? []).map((trailer) => (
+              <option key={trailer.trailerTypeId} value={trailer.trailerTypeId}>
+                {lang === 'en' ? trailer.nameEn : trailer.nameAr}
               </option>
             ))}
           </SearchableSelect>

@@ -61,6 +61,8 @@ export function serializeMarketplaceSearchFilters(
   }
   if (filters.currency) params.set('currency', filters.currency);
   if (filters.truckTypeId) params.set('truckTypeId', filters.truckTypeId);
+  if (filters.bodyTypeId) params.set('bodyTypeId', filters.bodyTypeId);
+  if (filters.trailerTypeId) params.set('trailerTypeId', filters.trailerTypeId);
   if (filters.pricingMode) params.set('pricingMode', filters.pricingMode);
   if (filters.pickupDate) params.set('pickupDate', filters.pickupDate);
   if (typeof filters.page === 'number' && filters.page > 1) {
@@ -98,6 +100,8 @@ export function parseMarketplaceSearchFilters(query: string): MarketplaceSearchF
     radiusKm: readNumber('radiusKm'),
     currency: readText('currency'),
     truckTypeId: readText('truckTypeId'),
+    bodyTypeId: readText('bodyTypeId'),
+    trailerTypeId: readText('trailerTypeId'),
     pricingMode: readText('pricingMode') as MarketplaceSearchFilters['pricingMode'],
     pickupDate: readText('pickupDate'),
     page: Math.max(1, Math.floor(readNumber('page') ?? 1)),

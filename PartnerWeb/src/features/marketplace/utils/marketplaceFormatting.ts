@@ -17,6 +17,8 @@ export interface MarketplaceFilterDraft {
   pricingMode: '' | MarketplacePricingMode;
   pickupDate: string;
   truckTypeId: string;
+  bodyTypeId: string;
+  trailerTypeId: string;
   currency: string;
   radiusCityId: string;
   nearLatitude: string;
@@ -36,6 +38,8 @@ export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   pricingMode: '',
   pickupDate: '',
   truckTypeId: '',
+  bodyTypeId: '',
+  trailerTypeId: '',
   currency: '',
   radiusCityId: '',
   nearLatitude: '',
@@ -58,6 +62,8 @@ export function marketplaceFilterDraftFromFilters(
     pricingMode: filters.pricingMode ?? '',
     pickupDate: filters.pickupDate ?? '',
     truckTypeId: filters.truckTypeId ?? '',
+    bodyTypeId: filters.bodyTypeId ?? '',
+    trailerTypeId: filters.trailerTypeId ?? '',
     currency: filters.currency ?? '',
     radiusCityId: filters.radiusCityId ?? '',
     nearLatitude: filters.nearLatitude === undefined ? '' : String(filters.nearLatitude),

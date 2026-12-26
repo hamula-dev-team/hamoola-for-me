@@ -55,7 +55,16 @@ public sealed record PublishLoadCycleCommand(
     int DefaultNetworkPhaseMinutes = 60,
     bool RequirePreHoldOnInstantBookPublish = false,
     IReadOnlyList<PublishedItemSnapshot>? Items = null,
-    IReadOnlyList<PublishedPhotoSnapshot>? CargoPhotos = null);
+    IReadOnlyList<PublishedPhotoSnapshot>? CargoPhotos = null,
+    IReadOnlyList<PublishedHandlingRequirementSnapshot>? HandlingRequirements = null);
+
+public sealed record PublishedHandlingRequirementSnapshot(
+    Guid RequirementId,
+    string Code,
+    string NameAr,
+    string NameEn,
+    bool IsMandatory,
+    string? CustomDescription = null);
 
 public sealed record PublishedPhotoSnapshot(
     Guid AttachmentId,

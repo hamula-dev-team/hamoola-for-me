@@ -317,7 +317,9 @@ export function LoadDraftWorkspacePage() {
             trucks={ws.catalogs?.vehicles.trucks ?? []}
             bodies={ws.catalogs?.vehicles.bodies ?? []}
             trailers={ws.catalogs?.vehicles.trailers ?? []}
+            handlingRequirements={ws.catalogs?.vehicles.handling ?? []}
             selectedBody={ws.selectedBody}
+            selectedTrailer={ws.selectedTrailer}
             onSelectPreset={ws.handleSelectPreset}
             onUpdatePayload={ws.updatePayload}
           />

@@ -217,6 +217,14 @@ internal sealed class MarketplacePublishingCoordinator(
                 displayOrder = p.DisplayOrder,
                 mimeType = p.MimeType,
             }),
+            handlingRequirements = (cmd.HandlingRequirements ?? []).Select(h => new
+            {
+                requirementId = h.RequirementId,
+                code = h.Code,
+                nameAr = h.NameAr,
+                nameEn = h.NameEn,
+                isMandatory = h.IsMandatory,
+            }),
         };
         return JsonSerializer.Serialize(payload, SnapshotJsonOptions);
     }

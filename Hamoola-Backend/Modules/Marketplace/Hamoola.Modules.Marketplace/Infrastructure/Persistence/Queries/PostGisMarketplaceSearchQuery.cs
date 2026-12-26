@@ -118,6 +118,18 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             query = query.Where(x => x.snap.TruckTypeId == truckId);
         }
 
+        if (filters.BodyTypeId.HasValue)
+        {
+            var bodyId = filters.BodyTypeId.Value;
+            query = query.Where(x => x.snap.BodyTypeId == bodyId);
+        }
+
+        if (filters.TrailerTypeId.HasValue)
+        {
+            var trailerId = filters.TrailerTypeId.Value;
+            query = query.Where(x => x.snap.TrailerTypeId == trailerId);
+        }
+
         if (!string.IsNullOrWhiteSpace(filters.PricingMode))
         {
             var mode = filters.PricingMode.Trim();
@@ -179,6 +191,12 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                 x.snap.EstimatedTotalVolumeCbm,
                 x.snap.PrimaryCargoCategoryId,
                 x.snap.TruckTypeId,
+                x.snap.BodyTypeId,
+                x.snap.TrailerTypeId,
+                x.snap.RequiredTempMinC,
+                x.snap.RequiredTempMaxC,
+                x.snap.TempControlMode,
+                x.snap.RequiresSpecialPermit,
                 x.snap.OriginRegionId,
                 x.snap.OriginCityId,
                 x.snap.OriginLogisticsHubId,
@@ -222,7 +240,10 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             new PublicStopReference(r.StopCount, "Dropoff", r.DestinationRegionId, r.DestinationCityId, r.DestinationLogisticsHubId),
             r.StopCount, r.PickupWindowStartUtc, r.PickupWindowEndUtc, r.PublishedAtUtc,
             r.BiddingDeadlineUtc, ownBidStatuses.GetValueOrDefault(r.PublishingCycleId), r.SnapshotPayload,
-            r.OriginLogisticsHubAccessPointId, r.DestinationLogisticsHubAccessPointId)).ToArray();
+            r.OriginLogisticsHubAccessPointId, r.DestinationLogisticsHubAccessPointId,
+            r.BodyTypeId, r.TrailerTypeId,
+            r.RequiredTempMinC, r.RequiredTempMaxC,
+            r.TempControlMode, r.RequiresSpecialPermit)).ToArray();
         var items = await MarketplacePublicProjection.ProjectAsync(sources, catalog, ct);
         var hasNextPage = page * pageSize < totalCount;
         return (items, new PaginationMeta(page, pageSize, totalCount, hasNextPage));
@@ -286,6 +307,12 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                 x.snap.EstimatedTotalVolumeCbm,
                 x.snap.PrimaryCargoCategoryId,
                 x.snap.TruckTypeId,
+                x.snap.BodyTypeId,
+                x.snap.TrailerTypeId,
+                x.snap.RequiredTempMinC,
+                x.snap.RequiredTempMaxC,
+                x.snap.TempControlMode,
+                x.snap.RequiresSpecialPermit,
                 x.snap.OriginRegionId,
                 x.snap.OriginCityId,
                 x.snap.OriginLogisticsHubId,
@@ -340,7 +367,13 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             ownBidStatus,
             row.SnapshotPayload,
             row.OriginLogisticsHubAccessPointId,
-            row.DestinationLogisticsHubAccessPointId);
+            row.DestinationLogisticsHubAccessPointId,
+            row.BodyTypeId,
+            row.TrailerTypeId,
+            row.RequiredTempMinC,
+            row.RequiredTempMaxC,
+            row.TempControlMode,
+            row.RequiresSpecialPermit);
 
         var projected = await MarketplacePublicProjection.ProjectAsync([source], catalog, ct);
         return projected[0];

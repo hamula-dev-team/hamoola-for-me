@@ -24,7 +24,15 @@ public sealed record MarketplaceSearchFilters(
     int? Page = 1,
     int? PageSize = 20,
     DateOnly? PickupDate = null,
-    Guid? RadiusCityId = null);
+    Guid? RadiusCityId = null,
+    Guid? BodyTypeId = null,
+    Guid? TrailerTypeId = null);
+
+public sealed record MarketplacePublicHandlingRequirementDto(
+    Guid RequirementId,
+    string DisplayAr,
+    string DisplayEn,
+    bool IsMandatory);
 
 public sealed record MarketplaceLoadSummaryDto(
     Guid PublishingCycleId,
@@ -62,7 +70,14 @@ public sealed record MarketplaceLoadSummaryDto(
     string? OriginAccessPointKind = null,
     string? DestinationAccessPointNameAr = null,
     string? DestinationAccessPointNameEn = null,
-    string? DestinationAccessPointKind = null);
+    string? DestinationAccessPointKind = null,
+    CatalogDisplayName? BodyType = null,
+    CatalogDisplayName? TrailerType = null,
+    decimal? RequiredTempMinC = null,
+    decimal? RequiredTempMaxC = null,
+    string? TempControlMode = null,
+    bool RequiresSpecialPermit = false,
+    IReadOnlyList<MarketplacePublicHandlingRequirementDto>? HandlingRequirements = null);
 
 /// <summary>Public route information resolved from verified catalog entries only.</summary>
 public sealed record MarketplacePublicStopDto(int SequenceOrder, string LocationType, string DisplayAr, string DisplayEn);

@@ -241,7 +241,8 @@ export function validateHandlingForm(
   if (
     !isProtectedOther &&
     !input.appliesToAllVehicles &&
-    input.compatibleBodyTypeIds.length === 0
+    input.compatibleBodyTypeIds.length === 0 &&
+    input.compatibleTrailerTypeIds.length === 0
   ) {
     return {
       field: 'compatibleBodyTypeIds',

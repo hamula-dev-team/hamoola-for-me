@@ -10,6 +10,7 @@ internal interface ITransportRequestsDbContext
     DbSet<Load> Loads { get; }
     DbSet<LoadLocation> LoadLocations { get; }
     DbSet<LoadItem> LoadItems { get; }
+    DbSet<LoadHandlingRequirement> LoadHandlingRequirements { get; }
     DbSet<LoadAttachment> LoadAttachments { get; }
     DbSet<LoadStatusHistory> LoadStatusHistory { get; }
     DbSet<OutboxMessage> OutboxMessages { get; }

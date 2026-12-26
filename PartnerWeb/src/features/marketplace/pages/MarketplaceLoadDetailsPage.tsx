@@ -363,16 +363,76 @@ export function MarketplaceLoadDetailsPage() {
                   </ol>
                 </section>
 
-                <section className="partner-surface-card space-y-3 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
+                <section className="partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
                   <h2 className="text-[15px] font-bold text-ink">{t('marketplace:details.itemsHeading')}</h2>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <SummaryValue label={t('marketplace:details.cargoCategory')}>
                       {load.cargoCategory?.[lang] || '—'}
                     </SummaryValue>
                     <SummaryValue label={t('marketplace:search.filters.truckType')}>
                       {load.truckType?.[lang] || '—'}
                     </SummaryValue>
+                    {load.bodyType?.[lang] && (
+                      <SummaryValue label={t('marketplace:details.bodyType')}>
+                        {load.bodyType[lang]}
+                      </SummaryValue>
+                    )}
+                    {load.trailerType?.[lang] && (
+                      <SummaryValue label={t('marketplace:details.trailerType')}>
+                        {load.trailerType[lang]}
+                      </SummaryValue>
+                    )}
+                    {(typeof load.requiredTempMinC === 'number' || load.tempControlMode) && (
+                      <SummaryValue label={t('marketplace:details.temperatureControl')}>
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          {typeof load.requiredTempMinC === 'number' && (
+                            <span dir="ltr" className="tabular-nums">
+                              {typeof load.requiredTempMaxC === 'number'
+                                ? t('marketplace:search.card.tempRangeBadge', { min: load.requiredTempMinC, max: load.requiredTempMaxC })
+                                : t('marketplace:search.card.tempMinBadge', { min: load.requiredTempMinC })}
+                            </span>
+                          )}
+                          {load.tempControlMode && (
+                            <span className="text-[12px] font-semibold text-ink-secondary">
+                              {t(`marketplace:details.tempModes.${load.tempControlMode}`, { defaultValue: load.tempControlMode })}
+                            </span>
+                          )}
+                        </span>
+                      </SummaryValue>
+                    )}
+                    {load.requiresSpecialPermit && (
+                      <SummaryValue label={t('marketplace:details.specialPermit')}>
+                        <StatusBadge label={t('marketplace:details.specialPermitRequired')} tone="warning" showDot />
+                      </SummaryValue>
+                    )}
                   </div>
+                  {(load.handlingRequirements?.length ?? 0) > 0 && (
+                    <div className="space-y-2 border-t border-line-subtle pt-3">
+                      <p className="text-[12.5px] font-bold text-ink-secondary">
+                        {t('marketplace:details.handlingRequirementsHeading')}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {load.handlingRequirements!.map((req) => (
+                          <span
+                            key={req.requirementId}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-semibold ${
+                              req.isMandatory
+                                ? 'border-copper-border bg-copper-soft text-copper'
+                                : 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                            }`}
+                          >
+                            {req.isMandatory && <AppIcon name="lock" size="xs" />}
+                            <span>{lang === 'en' ? req.displayEn : req.displayAr}</span>
+                            {req.isMandatory && (
+                              <span className="rounded-full bg-surface px-1.5 py-0.5 text-[10.5px] font-bold text-copper">
+                                {t('marketplace:details.mandatoryBadge')}
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </section>
               </div>
 

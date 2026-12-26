@@ -212,7 +212,13 @@
       "tempMin": "Min Temp (°C)",
       "tempMax": "Max Temp (°C)",
       "specialPermit": "Requires special road/handling permit",
-      "handlingNotes": "Loading & Handling Instructions"
+      "handlingNotes": "Loading & Handling Instructions",
+      "customTruckSpec": "Custom truck specification",
+      "handlingRequirementsTitle": "Required Handling & Equipment Rules",
+      "handlingRequirementsHint": "Shows only rules compatible with the selected body or trailer.",
+      "autoMandatoryBadge": "Auto-Mandatory",
+      "handlingCustomDescLabel": "Custom handling requirement details",
+      "handlingCustomDescPlaceholder": "Describe the required handling or equipment..."
     },
     "pricing": {
       "pickupStart": "Pickup Start",

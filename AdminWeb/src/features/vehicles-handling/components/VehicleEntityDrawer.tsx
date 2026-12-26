@@ -2,7 +2,7 @@ import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import {
   FormFieldShell,
   ToggleFieldRow,
@@ -216,6 +216,7 @@ function VehicleEntityDrawerBody({
         nameAr: mode.item.nameAr,
         nameEn: mode.item.nameEn,
         equivalentBodyTypeId: mode.item.equivalentBodyTypeId ?? '',
+        requiresTemperatureControl: Boolean(mode.item.requiresTemperatureControl),
         standardLengthFeet:
           mode.item.standardLengthFeet !== null
             ? String(mode.item.standardLengthFeet)
@@ -231,6 +232,7 @@ function VehicleEntityDrawerBody({
       nameAr: '',
       nameEn: '',
       equivalentBodyTypeId: '',
+      requiresTemperatureControl: false,
       standardLengthFeet: '40',
       maxPayloadTons: '25',
       iconKey: 'trailer_flatbed',
@@ -249,6 +251,9 @@ function VehicleEntityDrawerBody({
           appliesToAllVehicles: mode.item.appliesToAllVehicles,
           visibleToIndividualShipper: mode.item.visibleToIndividualShipper,
           compatibleBodyTypeIds: [...mode.item.compatibleBodyTypeIds],
+          compatibleTrailerTypeIds: [...(mode.item.compatibleTrailerTypeIds ?? [])],
+          mandatoryBodyTypeIds: [...(mode.item.mandatoryBodyTypeIds ?? [])],
+          mandatoryTrailerTypeIds: [...(mode.item.mandatoryTrailerTypeIds ?? [])],
           iconKey: mode.item.iconKey || 'req_tarp',
           sortOrder: mode.item.sortOrder,
         };
@@ -260,6 +265,9 @@ function VehicleEntityDrawerBody({
         appliesToAllVehicles: false,
         visibleToIndividualShipper: true,
         compatibleBodyTypeIds: [],
+        compatibleTrailerTypeIds: [],
+        mandatoryBodyTypeIds: [],
+        mandatoryTrailerTypeIds: [],
         iconKey: 'req_tarp',
         sortOrder: nextSortOrder,
       };
@@ -300,7 +308,10 @@ function VehicleEntityDrawerBody({
       handlingForm.compatibleBodyTypeIds.includes(b.bodyTypeId),
   );
   const selectableTrailers = trailers.filter(
-    (tr) => tr.isActive || tr.trailerTypeId === presetForm.trailerTypeId,
+    (tr) =>
+      tr.isActive ||
+      tr.trailerTypeId === presetForm.trailerTypeId ||
+      handlingForm.compatibleTrailerTypeIds.includes(tr.trailerTypeId),
   );
 
   // Derived visual preview for preset (mirrors server logic: trailer -> body -> truck)
@@ -514,8 +525,9 @@ function VehicleEntityDrawerBody({
     mode.kind !== 'preset' ? getIconOptionsForTab(mode.kind) : [];
 
   return (
-    <SlideOverDrawer
+    <CenteredModal
       open
+      size="lg"
       title={getTitle()}
       closeAriaLabel={t('vehicles:drawer.closeAria')}
       onClose={onRequestClose}
@@ -1091,6 +1103,20 @@ function VehicleEntityDrawerBody({
                 />
               </FormFieldShell>
             </div>
+
+            <ToggleFieldRow
+              id="vh-trailer-temp"
+              label={t('vehicles:fields.requiresTemperatureControl')}
+              hint={t('vehicles:fields.trailerRequiresTempHint')}
+              checked={trailerForm.requiresTemperatureControl}
+              onChange={(next) => {
+                markDirty();
+                setTrailerForm((p) => ({
+                  ...p,
+                  requiresTemperatureControl: next,
+                }));
+              }}
+            />
           </>
         )}
 
@@ -1113,66 +1139,171 @@ function VehicleEntityDrawerBody({
             />
 
             {!isProtectedOther && !handlingForm.appliesToAllVehicles && (
-              <FormFieldShell
-                id="vh-handling-bodies"
-                label={t('vehicles:fields.compatibleBodies')}
-                error={errFor('compatibleBodyTypeIds')}
-                isGroup
-              >
-                <div
-                  id="vh-handling-bodies"
-                  role="group"
-                  aria-labelledby="vh-handling-bodies-label"
-                  className={`grid grid-cols-2 gap-2 rounded-[12px] border p-3 ${
-                    errFor('compatibleBodyTypeIds')
-                      ? 'border-danger bg-danger-subtle'
-                      : 'border-line-subtle bg-surface-subtle'
-                  }`}
-                >
-                  {selectableBodies.map((body) => {
-                    const checked =
-                      handlingForm.compatibleBodyTypeIds.includes(
-                        body.bodyTypeId,
-                      );
-                    return (
-                      <label
-                        key={body.bodyTypeId}
-                        htmlFor={`vh-body-chk-${body.bodyTypeId}`}
-                        className={`flex cursor-pointer items-center gap-2 rounded-[9px] border px-2.5 py-2 text-[12.5px] font-semibold transition ${
-                          checked
-                            ? 'border-primary bg-primary-soft text-primary-text'
-                            : 'border-line-subtle bg-surface text-ink-body'
-                        }`}
-                      >
-                        <input
-                          id={`vh-body-chk-${body.bodyTypeId}`}
-                          name={`compatibleBodyType_${body.bodyTypeId}`}
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => {
-                            markDirty();
-                            setHandlingForm((prev) => ({
-                              ...prev,
-                              compatibleBodyTypeIds: checked
-                                ? prev.compatibleBodyTypeIds.filter(
-                                    (id) => id !== body.bodyTypeId,
-                                  )
-                                : [
-                                    ...prev.compatibleBodyTypeIds,
-                                    body.bodyTypeId,
-                                  ],
-                            }));
-                          }}
-                          className="h-4 w-4 rounded border-line text-primary-text focus:ring-primary"
-                        />
-                        <span className="truncate">
-                          {isArabic ? body.nameAr : body.nameEn}
-                        </span>
-                      </label>
-                    );
-                  })}
+              <div className="space-y-2.5">
+                <p className="text-[12px] font-medium text-ink-muted">
+                  {t('vehicles:fields.mandatoryDefaultHint')}
+                </p>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <FormFieldShell
+                    id="vh-handling-bodies"
+                    label={t('vehicles:fields.compatibleBodies')}
+                    error={errFor('compatibleBodyTypeIds')}
+                    isGroup
+                  >
+                    <div
+                      id="vh-handling-bodies"
+                      role="group"
+                      aria-labelledby="vh-handling-bodies-label"
+                      className={`space-y-1.5 rounded-[12px] border p-2.5 ${
+                        errFor('compatibleBodyTypeIds')
+                          ? 'border-danger bg-danger-subtle'
+                          : 'border-line-subtle bg-surface-subtle'
+                      }`}
+                    >
+                      {selectableBodies.map((body) => {
+                        const checked = handlingForm.compatibleBodyTypeIds.includes(body.bodyTypeId);
+                        const isMandatory = handlingForm.mandatoryBodyTypeIds.includes(body.bodyTypeId);
+                        return (
+                          <div
+                            key={body.bodyTypeId}
+                            className={`flex items-center justify-between gap-2 rounded-[9px] border px-2.5 py-1.5 text-[12.5px] font-semibold transition ${
+                              checked
+                                ? 'border-primary bg-primary-soft text-primary-text'
+                                : 'border-line-subtle bg-surface text-ink-body'
+                            }`}
+                          >
+                            <label
+                              htmlFor={`vh-body-chk-${body.bodyTypeId}`}
+                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"
+                            >
+                              <input
+                                id={`vh-body-chk-${body.bodyTypeId}`}
+                                name={`compatibleBodyType_${body.bodyTypeId}`}
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  markDirty();
+                                  setHandlingForm((prev) => ({
+                                    ...prev,
+                                    compatibleBodyTypeIds: checked
+                                      ? prev.compatibleBodyTypeIds.filter((id) => id !== body.bodyTypeId)
+                                      : [...prev.compatibleBodyTypeIds, body.bodyTypeId],
+                                    mandatoryBodyTypeIds: checked
+                                      ? prev.mandatoryBodyTypeIds.filter((id) => id !== body.bodyTypeId)
+                                      : prev.mandatoryBodyTypeIds,
+                                  }));
+                                }}
+                                className="h-4 w-4 rounded border-line text-primary-text focus:ring-primary"
+                              />
+                              <span className="truncate">
+                                {isArabic ? body.nameAr : body.nameEn}
+                              </span>
+                            </label>
+                            {checked && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  markDirty();
+                                  setHandlingForm((prev) => ({
+                                    ...prev,
+                                    mandatoryBodyTypeIds: isMandatory
+                                      ? prev.mandatoryBodyTypeIds.filter((id) => id !== body.bodyTypeId)
+                                      : [...prev.mandatoryBodyTypeIds, body.bodyTypeId],
+                                  }));
+                                }}
+                                className={`shrink-0 cursor-pointer rounded-full border px-2 py-0.5 text-[10.5px] font-bold transition ${
+                                  isMandatory
+                                    ? 'border-copper-border bg-copper-soft text-copper'
+                                    : 'border-line bg-surface text-ink-muted hover:text-ink'
+                                }`}
+                              >
+                                {t('vehicles:badges.mandatoryShort')}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </FormFieldShell>
+
+                  <FormFieldShell
+                    id="vh-handling-trailers"
+                    label={t('vehicles:fields.compatibleTrailers')}
+                    isGroup
+                  >
+                    <div
+                      id="vh-handling-trailers"
+                      role="group"
+                      aria-labelledby="vh-handling-trailers-label"
+                      className="space-y-1.5 rounded-[12px] border border-line-subtle bg-surface-subtle p-2.5"
+                    >
+                      {selectableTrailers.map((trailer) => {
+                        const checked = handlingForm.compatibleTrailerTypeIds.includes(trailer.trailerTypeId);
+                        const isMandatory = handlingForm.mandatoryTrailerTypeIds.includes(trailer.trailerTypeId);
+                        return (
+                          <div
+                            key={trailer.trailerTypeId}
+                            className={`flex items-center justify-between gap-2 rounded-[9px] border px-2.5 py-1.5 text-[12.5px] font-semibold transition ${
+                              checked
+                                ? 'border-primary bg-primary-soft text-primary-text'
+                                : 'border-line-subtle bg-surface text-ink-body'
+                            }`}
+                          >
+                            <label
+                              htmlFor={`vh-trailer-chk-${trailer.trailerTypeId}`}
+                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"
+                            >
+                              <input
+                                id={`vh-trailer-chk-${trailer.trailerTypeId}`}
+                                name={`compatibleTrailerType_${trailer.trailerTypeId}`}
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  markDirty();
+                                  setHandlingForm((prev) => ({
+                                    ...prev,
+                                    compatibleTrailerTypeIds: checked
+                                      ? prev.compatibleTrailerTypeIds.filter((id) => id !== trailer.trailerTypeId)
+                                      : [...prev.compatibleTrailerTypeIds, trailer.trailerTypeId],
+                                    mandatoryTrailerTypeIds: checked
+                                      ? prev.mandatoryTrailerTypeIds.filter((id) => id !== trailer.trailerTypeId)
+                                      : prev.mandatoryTrailerTypeIds,
+                                  }));
+                                }}
+                                className="h-4 w-4 rounded border-line text-primary-text focus:ring-primary"
+                              />
+                              <span className="truncate">
+                                {isArabic ? trailer.nameAr : trailer.nameEn}
+                              </span>
+                            </label>
+                            {checked && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  markDirty();
+                                  setHandlingForm((prev) => ({
+                                    ...prev,
+                                    mandatoryTrailerTypeIds: isMandatory
+                                      ? prev.mandatoryTrailerTypeIds.filter((id) => id !== trailer.trailerTypeId)
+                                      : [...prev.mandatoryTrailerTypeIds, trailer.trailerTypeId],
+                                  }));
+                                }}
+                                className={`shrink-0 cursor-pointer rounded-full border px-2 py-0.5 text-[10.5px] font-bold transition ${
+                                  isMandatory
+                                    ? 'border-copper-border bg-copper-soft text-copper'
+                                    : 'border-line bg-surface text-ink-muted hover:text-ink'
+                                }`}
+                              >
+                                {t('vehicles:badges.mandatoryShort')}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </FormFieldShell>
                 </div>
-              </FormFieldShell>
+              </div>
             )}
 
             <ToggleFieldRow
@@ -1279,7 +1410,7 @@ function VehicleEntityDrawerBody({
           />
         </FormFieldShell>
       </form>
-    </SlideOverDrawer>
+    </CenteredModal>
   );
 }
 

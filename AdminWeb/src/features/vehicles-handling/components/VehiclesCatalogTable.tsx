@@ -121,9 +121,18 @@ export function VehiclesCatalogTable({
     return linkedPresets + linkedTrailers + linkedHandling;
   };
 
-  const countPresetsForTrailer = (trailerTypeId: string) =>
-    presets.filter((p) => p.trailerTypeId === trailerTypeId && p.isActive)
-      .length;
+  const countPresetsForTrailer = (trailerTypeId: string) => {
+    const linkedPresets = presets.filter(
+      (p) => p.trailerTypeId === trailerTypeId && p.isActive,
+    ).length;
+    const linkedHandling = handling.filter(
+      (h) =>
+        !h.appliesToAllVehicles &&
+        (h.compatibleTrailerTypeIds ?? []).includes(trailerTypeId) &&
+        h.isActive,
+    ).length;
+    return linkedPresets + linkedHandling;
+  };
 
   const baseSortedRows = [...rows].sort((a, b) => {
     const aProt = isVehicleRowProtected(tab, a);
@@ -379,22 +388,30 @@ export function VehiclesCatalogTable({
       const eqBody = trailer.equivalentBodyTypeId
         ? bodyMap.get(trailer.equivalentBodyTypeId)
         : undefined;
+      const isCooled = Boolean(
+        trailer.requiresTemperatureControl || eqBody?.requiresTemperatureControl,
+      );
       return (
         <>
           <td className="px-4 py-3.5">
             {eqBody ? (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <StatusBadge
                   label={isArabic ? eqBody.nameAr : eqBody.nameEn}
                   tone="info"
                 />
-                {eqBody.requiresTemperatureControl && (
+                {isCooled && (
                   <StatusBadge
                     label={t('vehicles:badges.tempRequired')}
                     tone="warning"
                   />
                 )}
               </div>
+            ) : isCooled ? (
+              <StatusBadge
+                label={t('vehicles:badges.tempRequired')}
+                tone="warning"
+              />
             ) : (
               <StatusBadge
                 label={t('vehicles:badges.orphanWarning')}
@@ -413,7 +430,7 @@ export function VehiclesCatalogTable({
             {t('vehicles:badges.tonsSingle', { tons: trailer.maxPayloadTons })}
           </td>
           <td className="px-4 py-3.5 text-[13px] text-ink-secondary">
-            {t('vehicles:badges.presetsCount', {
+            {t('vehicles:badges.linksCount', {
               count: countPresetsForTrailer(trailer.trailerTypeId),
             })}
           </td>
@@ -425,6 +442,12 @@ export function VehiclesCatalogTable({
     const linkedBodies = req.compatibleBodyTypeIds
       .map((id) => bodyMap.get(id))
       .filter((b): b is BodyTypeDto => Boolean(b));
+    const linkedTrailers = (req.compatibleTrailerTypeIds ?? [])
+      .map((id) => trailerMap.get(id))
+      .filter((tr): tr is TrailerTypeDto => Boolean(tr));
+    const mandatoryBodySet = new Set(req.mandatoryBodyTypeIds ?? []);
+    const mandatoryTrailerSet = new Set(req.mandatoryTrailerTypeIds ?? []);
+    const totalLinked = linkedBodies.length + linkedTrailers.length;
 
     return (
       <>
@@ -435,25 +458,49 @@ export function VehiclesCatalogTable({
               tone="info"
               showDot
             />
-          ) : linkedBodies.length === 0 ? (
+          ) : totalLinked === 0 ? (
             <StatusBadge
               label={t('vehicles:badges.orphanWarning')}
               tone="warning"
               showDot
             />
           ) : (
-            <div className="flex flex-wrap items-center gap-1">
-              {linkedBodies.slice(0, 3).map((body) => (
-                <span
-                  key={body.bodyTypeId}
-                  className="inline-flex items-center rounded-md border border-line-subtle bg-surface-subtle px-2 py-0.5 text-[11.5px] font-semibold text-ink-body"
-                >
-                  {isArabic ? body.nameAr : body.nameEn}
-                </span>
-              ))}
-              {linkedBodies.length > 3 && (
-                <span className="inline-flex items-center rounded-md bg-primary-soft px-2 py-0.5 text-[11.5px] font-bold text-primary-text">
-                  +{linkedBodies.length - 3}
+            <div className="flex flex-wrap items-center justify-center gap-1">
+              {linkedBodies.slice(0, 2).map((body) => {
+                const mand = mandatoryBodySet.has(body.bodyTypeId);
+                return (
+                  <span
+                    key={`b-${body.bodyTypeId}`}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11.5px] font-semibold ${
+                      mand
+                        ? 'border-copper-border bg-copper-soft text-copper'
+                        : 'border-line-subtle bg-surface-subtle text-ink-body'
+                    }`}
+                  >
+                    {mand && <AppIcon name="lock" size="xs" />}
+                    {isArabic ? body.nameAr : body.nameEn}
+                  </span>
+                );
+              })}
+              {linkedTrailers.slice(0, 2).map((tr) => {
+                const mand = mandatoryTrailerSet.has(tr.trailerTypeId);
+                return (
+                  <span
+                    key={`t-${tr.trailerTypeId}`}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11.5px] font-semibold ${
+                      mand
+                        ? 'border-copper-border bg-copper-soft text-copper'
+                        : 'border-primary-border bg-primary-soft text-primary-text'
+                    }`}
+                  >
+                    {mand && <AppIcon name="lock" size="xs" />}
+                    {isArabic ? tr.nameAr : tr.nameEn}
+                  </span>
+                );
+              })}
+              {totalLinked > 4 && (
+                <span className="inline-flex items-center rounded-md bg-canvas px-2 py-0.5 text-[11.5px] font-bold text-ink-secondary">
+                  +{totalLinked - 4}
                 </span>
               )}
             </div>

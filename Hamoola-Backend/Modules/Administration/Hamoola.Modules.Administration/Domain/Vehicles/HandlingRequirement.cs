@@ -86,13 +86,53 @@ public sealed class HandlingRequirementBodyType
 
     public Guid RequirementId { get; private set; }
     public Guid BodyTypeId { get; private set; }
+    public bool IsMandatoryDefault { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    public static HandlingRequirementBodyType Create(Guid requirementId, Guid bodyTypeId, DateTimeOffset nowUtc)
+    public static HandlingRequirementBodyType Create(
+        Guid requirementId,
+        Guid bodyTypeId,
+        DateTimeOffset nowUtc,
+        bool isMandatoryDefault = false)
         => new()
         {
             RequirementId = requirementId,
             BodyTypeId = bodyTypeId,
+            IsMandatoryDefault = isMandatoryDefault,
             CreatedAtUtc = nowUtc,
         };
+
+    public void SetMandatoryDefault(bool isMandatoryDefault)
+    {
+        IsMandatoryDefault = isMandatoryDefault;
+    }
+}
+
+/// <summary>Many-to-many link pairing a HandlingRequirement directly with detached TrailerTypes.</summary>
+public sealed class HandlingRequirementTrailerType
+{
+    private HandlingRequirementTrailerType() { }
+
+    public Guid RequirementId { get; private set; }
+    public Guid TrailerTypeId { get; private set; }
+    public bool IsMandatoryDefault { get; private set; }
+    public DateTimeOffset CreatedAtUtc { get; private set; }
+
+    public static HandlingRequirementTrailerType Create(
+        Guid requirementId,
+        Guid trailerTypeId,
+        DateTimeOffset nowUtc,
+        bool isMandatoryDefault = false)
+        => new()
+        {
+            RequirementId = requirementId,
+            TrailerTypeId = trailerTypeId,
+            IsMandatoryDefault = isMandatoryDefault,
+            CreatedAtUtc = nowUtc,
+        };
+
+    public void SetMandatoryDefault(bool isMandatoryDefault)
+    {
+        IsMandatoryDefault = isMandatoryDefault;
+    }
 }

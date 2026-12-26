@@ -38,7 +38,19 @@ public sealed record UpsertLoadDraftRequest(
     string? LoadCurrency = "YER",
     IReadOnlyList<UpsertLoadLocationItem>? Locations = null,
     IReadOnlyList<UpsertLoadItemRequest>? Items = null,
+    IReadOnlyList<UpsertLoadHandlingRequirementItem>? HandlingRequirements = null,
     string? RowVersion = null);
+
+/// <summary>Structured handling requirement linked to a Load draft.</summary>
+public sealed record UpsertLoadHandlingRequirementItem(
+    Guid RequirementId,
+    bool IsMandatory = true,
+    string? CustomDescription = null);
+
+public sealed record LoadHandlingRequirementDto(
+    Guid RequirementId,
+    bool IsMandatory,
+    string? CustomDescription = null);
 
 /// <summary>Single cargo item line attached to a Load draft.</summary>
 public sealed record UpsertLoadItemRequest(
@@ -175,7 +187,8 @@ public sealed record LoadDetailDto(
     string? LoadCurrency = null,
     bool IsReadyToPublish = false,
     IReadOnlyList<LoadItemDto>? Items = null,
-    IReadOnlyList<LoadAttachmentDto>? Attachments = null);
+    IReadOnlyList<LoadAttachmentDto>? Attachments = null,
+    IReadOnlyList<LoadHandlingRequirementDto>? HandlingRequirements = null);
 
 public sealed record LoadAttachmentDto(
     Guid AttachmentId,

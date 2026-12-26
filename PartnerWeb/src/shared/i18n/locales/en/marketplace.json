@@ -30,6 +30,10 @@
       "destinationHub": "Destination Hub",
       "pricingMode": "Pricing Mode",
       "truckType": "Truck Type",
+      "bodyType": "Body Type (Integrated)",
+      "trailerType": "Trailer Type (Detached)",
+      "allBodyTypes": "All Bodies",
+      "allTrailerTypes": "All Trailers",
       "currency": "Currency",
       "pickupDate": "Pickup date",
       "pickupLocation": "Pickup location",
@@ -79,7 +83,11 @@
       "biddingDeadline": "Bidding closes",
       "ownBidStatus": "Your bid status",
       "ownBidPending": "You have a pending bid",
-      "inspectDetails": "Load Details"
+      "inspectDetails": "Load Details",
+      "specialPermitBadge": "Special Permit",
+      "handlingCountBadge": "{{count}} handling rules",
+      "tempRangeBadge": "{{min}}° – {{max}}°C",
+      "tempMinBadge": "{{min}}°C"
     },
     "map": {
       "pageNote": "Map shows {{count}} results from page {{page}} only.",
@@ -131,6 +139,17 @@
     "summaryHeading": "Operational Summary",
     "routeHeading": "Route & Stops",
     "cargoCategory": "Cargo category",
+    "bodyType": "Body Type",
+    "trailerType": "Trailer Type",
+    "temperatureControl": "Temperature Control",
+    "tempModes": {
+      "Continuous": "Continuous Cooling",
+      "StartStop": "Start-Stop"
+    },
+    "specialPermit": "Special Permit",
+    "specialPermitRequired": "Required",
+    "handlingRequirementsHeading": "Required Handling & Equipment",
+    "mandatoryBadge": "Mandatory",
     "itemsHeading": "Cargo Items",
     "photosCount": "Attached Cargo Photos: {{count}}",
     "noItems": "No itemized cargo lines included in this publishing snapshot.",

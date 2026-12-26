@@ -75,6 +75,11 @@ export interface LocalDraftPayload {
   loadCurrency: string | null;
   locations: LocalDraftStopPayload[];
   items: LocalDraftItemPayload[];
+  handlingRequirements?: Array<{
+    requirementId: string;
+    isMandatory: boolean;
+    customDescription?: string | null;
+  }>;
 }
 
 export interface LocalDraftRecord {

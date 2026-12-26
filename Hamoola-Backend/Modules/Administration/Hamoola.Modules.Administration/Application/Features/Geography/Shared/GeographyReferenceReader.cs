@@ -173,28 +173,138 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
         Guid? trailerTypeId,
         CancellationToken ct = default)
     {
-        var truckOk = await db.TruckTypes
+        var truck = await db.TruckTypes
             .AsNoTracking()
-            .AnyAsync(t => t.TruckTypeId == truckTypeId && t.IsActive, ct);
-        if (!truckOk) return false;
+            .Where(t => t.TruckTypeId == truckTypeId && t.IsActive)
+            .Select(t => new { t.TruckTypeId, t.StructuralCategory })
+            .FirstOrDefaultAsync(ct);
+        if (truck is null) return false;
 
+        if (truck.StructuralCategory == "Rigid")
+        {
+            if (trailerTypeId.HasValue) return false;
+            if (bodyTypeId.HasValue)
+            {
+                return await db.BodyTypes
+                    .AsNoTracking()
+                    .AnyAsync(b => b.BodyTypeId == bodyTypeId.Value && b.IsActive, ct);
+            }
+            return true;
+        }
+
+        if (truck.StructuralCategory == "Articulated")
+        {
+            if (bodyTypeId.HasValue) return false;
+            if (trailerTypeId.HasValue)
+            {
+                return await db.TrailerTypes
+                    .AsNoTracking()
+                    .AnyAsync(t => t.TrailerTypeId == trailerTypeId.Value && t.IsActive, ct);
+            }
+            return true;
+        }
+
+        // Custom truck type must not attach conflicting rigid/articulated catalog IDs
+        return !bodyTypeId.HasValue && !trailerTypeId.HasValue;
+    }
+
+    public async Task<bool> DoesTruckSpecRequireTemperatureAsync(
+        Guid? bodyTypeId,
+        Guid? trailerTypeId,
+        CancellationToken ct = default)
+    {
+        if (bodyTypeId.HasValue && await db.BodyTypes.AsNoTracking()
+            .AnyAsync(b => b.BodyTypeId == bodyTypeId.Value && b.IsActive && b.RequiresTemperatureControl, ct))
+        {
+            return true;
+        }
+
+        if (trailerTypeId.HasValue && await db.TrailerTypes.AsNoTracking()
+            .AnyAsync(t => t.TrailerTypeId == trailerTypeId.Value && t.IsActive && t.RequiresTemperatureControl, ct))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public async Task<IReadOnlyList<CatalogHandlingRequirementSummary>> GetActiveHandlingRequirementsAsync(
+        IReadOnlyCollection<Guid> requirementIds,
+        CancellationToken ct = default)
+    {
+        if (requirementIds.Count == 0) return [];
+
+        var distinctIds = requirementIds.Distinct().ToArray();
+        var reqs = await db.HandlingRequirements
+            .AsNoTracking()
+            .Where(r => distinctIds.Contains(r.RequirementId) && r.IsActive)
+            .OrderBy(r => r.SortOrder)
+            .ToListAsync(ct);
+        if (reqs.Count == 0) return [];
+
+        var reqIds = reqs.Select(r => r.RequirementId).ToArray();
+        var bodyLinks = await db.HandlingRequirementBodyTypes
+            .AsNoTracking()
+            .Where(x => reqIds.Contains(x.RequirementId))
+            .ToListAsync(ct);
+        var trailerLinks = await db.HandlingRequirementTrailerTypes
+            .AsNoTracking()
+            .Where(x => reqIds.Contains(x.RequirementId))
+            .ToListAsync(ct);
+
+        var bodyByReq = bodyLinks.GroupBy(x => x.RequirementId).ToDictionary(g => g.Key, g => g.ToList());
+        var trailerByReq = trailerLinks.GroupBy(x => x.RequirementId).ToDictionary(g => g.Key, g => g.ToList());
+
+        return reqs.Select(r =>
+        {
+            var bl = bodyByReq.GetValueOrDefault(r.RequirementId, []);
+            var tl = trailerByReq.GetValueOrDefault(r.RequirementId, []);
+            return new CatalogHandlingRequirementSummary(
+                r.RequirementId,
+                r.Code,
+                r.NameAr,
+                r.NameEn,
+                r.AppliesToAllVehicles,
+                r.RequiresCustomDescription,
+                r.VisibleToIndividualShipper,
+                bl.Select(x => x.BodyTypeId).ToList(),
+                tl.Select(x => x.TrailerTypeId).ToList(),
+                bl.Where(x => x.IsMandatoryDefault).Select(x => x.BodyTypeId).ToList(),
+                tl.Where(x => x.IsMandatoryDefault).Select(x => x.TrailerTypeId).ToList());
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyList<CatalogHandlingRequirementSummary>> GetMandatoryHandlingRequirementsForSpecAsync(
+        Guid? bodyTypeId,
+        Guid? trailerTypeId,
+        CancellationToken ct = default)
+    {
+        if (!bodyTypeId.HasValue && !trailerTypeId.HasValue) return [];
+
+        var reqIds = new HashSet<Guid>();
         if (bodyTypeId.HasValue)
         {
-            var bodyOk = await db.BodyTypes
+            var ids = await db.HandlingRequirementBodyTypes
                 .AsNoTracking()
-                .AnyAsync(b => b.BodyTypeId == bodyTypeId.Value && b.IsActive, ct);
-            if (!bodyOk) return false;
+                .Where(x => x.BodyTypeId == bodyTypeId.Value && x.IsMandatoryDefault)
+                .Select(x => x.RequirementId)
+                .ToListAsync(ct);
+            foreach (var id in ids) reqIds.Add(id);
         }
 
         if (trailerTypeId.HasValue)
         {
-            var trailerOk = await db.TrailerTypes
+            var ids = await db.HandlingRequirementTrailerTypes
                 .AsNoTracking()
-                .AnyAsync(t => t.TrailerTypeId == trailerTypeId.Value && t.IsActive, ct);
-            if (!trailerOk) return false;
+                .Where(x => x.TrailerTypeId == trailerTypeId.Value && x.IsMandatoryDefault)
+                .Select(x => x.RequirementId)
+                .ToListAsync(ct);
+            foreach (var id in ids) reqIds.Add(id);
         }
 
-        return true;
+        return reqIds.Count == 0
+            ? []
+            : await GetActiveHandlingRequirementsAsync(reqIds, ct);
     }
 
     public async Task<bool> IsActiveVehiclePresetAsync(Guid presetId, CancellationToken ct = default)
