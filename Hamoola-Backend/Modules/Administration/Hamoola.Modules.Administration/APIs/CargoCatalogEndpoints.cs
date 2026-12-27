@@ -302,6 +302,102 @@ internal static class CargoCatalogEndpoints
             .WithSummary("Reorders document types while keeping protected OTHER last.")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
 
+        // Cargo Item Types (sub-level official catalog)
+        catalogs.MapGet("/cargo-item-types", async (
+            Guid? cargoCategoryId,
+            CargoItemTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(cargoCategoryId, ct), http, loc, shared))
+            .WithName("ListCargoItemTypes")
+            .WithSummary("Lists sub-level official cargo item types, optionally filtered by cargoCategoryId.")
+            .Produces<ApiResponse<IReadOnlyList<CargoItemTypeDto>>>(StatusCodes.Status200OK);
+
+        catalogs.MapPost("/cargo-item-types", async (
+            CargoItemTypeUpsertRequest request,
+            CargoItemTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.CreateAsync(request, ct),
+                i => $"/api/v1/admin/catalogs/cargo-item-types/{i.CargoItemTypeId}",
+                http, loc, shared))
+            .WithName("CreateCargoItemType")
+            .WithSummary("Creates a new sub-level cargo item type under a top-level cargo category.")
+            .Produces<ApiResponse<CargoItemTypeDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<CargoItemTypeDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPut("/cargo-item-types/{id:guid}", async (
+            Guid id,
+            CargoItemTypeUpsertRequest request,
+            CargoItemTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateAsync(id, request, ct), http, loc, shared))
+            .WithName("UpdateCargoItemType")
+            .WithSummary("Updates an existing cargo item type with optimistic concurrency check.")
+            .Produces<ApiResponse<CargoItemTypeDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<CargoItemTypeDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPatch("/cargo-item-types/{id:guid}/active", async (
+            Guid id,
+            CatalogToggleActiveRequest request,
+            CargoItemTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ToggleActiveAsync(id, request, ct), http, loc, shared))
+            .WithName("ToggleCargoItemTypeActive")
+            .WithSummary("Activates or deactivates a cargo item type.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        catalogs.MapPut("/cargo-item-types/reorder", async (
+            CatalogReorderRequest request,
+            CargoItemTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReorderAsync(request, ct), http, loc, shared))
+            .WithName("ReorderCargoItemTypes")
+            .WithSummary("Persists sequential sort order for cargo item types.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        // Zero-PII Cargo Item Suggestions Moderation Queue
+        catalogs.MapGet("/cargo-item-suggestions", async (
+            string? status,
+            Guid? cargoCategoryId,
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListForAdminAsync(status, cargoCategoryId, ct), http, loc, shared))
+            .WithName("ListCargoItemSuggestions")
+            .WithSummary("Lists zero-PII shipper cargo item suggestions awaiting admin moderation.")
+            .Produces<ApiResponse<IReadOnlyList<CargoItemSuggestionDto>>>(StatusCodes.Status200OK);
+
+        catalogs.MapPost("/cargo-item-suggestions/{id:guid}/review", async (
+            Guid id,
+            ReviewCargoItemSuggestionRequest request,
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReviewAsync(id, request, ct), http, loc, shared))
+            .WithName("ReviewCargoItemSuggestion")
+            .WithSummary("Moderates a cargo item suggestion (Approve, MatchExisting, NeedsClarification, Reject, ReferToSafety).")
+            .Produces<ApiResponse<CargoItemSuggestionDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<CargoItemSuggestionDto>>(StatusCodes.Status409Conflict);
+
         return adminGroup;
     }
 }

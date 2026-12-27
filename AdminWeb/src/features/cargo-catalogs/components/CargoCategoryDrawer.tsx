@@ -37,6 +37,8 @@ function toInitialForm(
       nameEn: '',
       iconKey: 'cargo_general',
       visibleToIndividualShipper: true,
+      visibleToCommercialShipper: true,
+      visibleToTransportPartner: true,
       isPhotoRequired: false,
       isRestrictedOrHazardous: false,
       sortOrder: nextSortOrder,
@@ -48,6 +50,8 @@ function toInitialForm(
     nameEn: item.nameEn,
     iconKey: item.iconKey,
     visibleToIndividualShipper: item.visibleToIndividualShipper,
+    visibleToCommercialShipper: item.visibleToCommercialShipper ?? true,
+    visibleToTransportPartner: item.visibleToTransportPartner ?? true,
     isPhotoRequired: item.isPhotoRequired,
     isRestrictedOrHazardous: item.isRestrictedOrHazardous,
     sortOrder: item.sortOrder,
@@ -293,6 +297,22 @@ function CargoCategoryFormBody({
           disabled={isProtectedOther}
           checked={form.visibleToIndividualShipper}
           onChange={(val) => updateForm('visibleToIndividualShipper', val)}
+        />
+        <ToggleFieldRow
+          id="cargo-visible-commercial"
+          label={t('catalogs:fields.visibleToCommercial')}
+          hint={t('catalogs:fields.visibleToCommercialHint')}
+          disabled={isProtectedOther}
+          checked={form.visibleToCommercialShipper}
+          onChange={(val) => updateForm('visibleToCommercialShipper', val)}
+        />
+        <ToggleFieldRow
+          id="cargo-visible-partner"
+          label={t('catalogs:fields.visibleToPartner')}
+          hint={t('catalogs:fields.visibleToPartnerHint')}
+          disabled={isProtectedOther}
+          checked={form.visibleToTransportPartner}
+          onChange={(val) => updateForm('visibleToTransportPartner', val)}
         />
         <ToggleFieldRow
           id="cargo-photo-required"

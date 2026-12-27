@@ -80,7 +80,13 @@ public sealed record PublishedItemSnapshot(
     decimal? UnitWeightKg,
     decimal? TotalItemWeightKg,
     decimal? UnitVolumeCbm,
-    bool IsStackable);
+    bool IsStackable,
+    Guid? CargoItemTypeId = null,
+    string? CargoItemTypeCode = null,
+    string? CargoItemTypeNameAr = null,
+    string? CargoItemTypeNameEn = null,
+    string? HsCodePrefix = null,
+    bool RequiresSpecialHandlingNotice = false);
 
 public sealed record PublishedStopSnapshot(
     string LocationType,

@@ -210,6 +210,12 @@ internal sealed class MarketplacePublishingCoordinator(
                 totalItemWeightKg = i.TotalItemWeightKg,
                 unitVolumeCbm = i.UnitVolumeCbm,
                 isStackable = i.IsStackable,
+                cargoItemTypeId = i.CargoItemTypeId,
+                cargoItemTypeCode = i.CargoItemTypeCode,
+                cargoItemTypeNameAr = i.CargoItemTypeNameAr,
+                cargoItemTypeNameEn = i.CargoItemTypeNameEn,
+                hsCodePrefix = i.HsCodePrefix,
+                requiresSpecialHandlingNotice = i.RequiresSpecialHandlingNotice,
             }),
             cargoPhotos = (cmd.CargoPhotos ?? []).Select(p => new
             {

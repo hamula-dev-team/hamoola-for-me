@@ -5,7 +5,8 @@ public sealed record CargoCatalogVersionsDto(
     long CargoCategories,
     long MeasurementUnits,
     long PackagingUnits,
-    long DocumentTypes);
+    long DocumentTypes,
+    long CargoItemTypes = 1);
 
 /// <summary>Cargo category representation returned to AdminWeb and mobile sync consumers.</summary>
 public sealed record CargoCategoryDto(
@@ -20,7 +21,9 @@ public sealed record CargoCategoryDto(
     string IconKey,
     int SortOrder,
     bool IsActive,
-    string RowVersion);
+    string RowVersion,
+    bool VisibleToCommercialShipper = true,
+    bool VisibleToTransportPartner = true);
 
 /// <summary>Request payload for creating or updating a CargoCategory.</summary>
 public sealed record CargoCategoryUpsertRequest(
@@ -32,6 +35,79 @@ public sealed record CargoCategoryUpsertRequest(
     bool IsRestrictedOrHazardous,
     bool IsPhotoRequired,
     int SortOrder,
+    string? RowVersion,
+    bool? VisibleToCommercialShipper = null,
+    bool? VisibleToTransportPartner = null);
+
+/// <summary>Sub-level official cargo item type belonging to a top-level CargoCategory.</summary>
+public sealed record CargoItemTypeDto(
+    Guid CargoItemTypeId,
+    Guid CargoCategoryId,
+    string Code,
+    string NameAr,
+    string NameEn,
+    string? HsCodePrefix,
+    string? AdvisoryNotesAr,
+    string? AdvisoryNotesEn,
+    bool VisibleToIndividualShipper,
+    bool VisibleToCommercialShipper,
+    bool IsRestrictedOrHazardous,
+    bool RequiresSpecialHandlingNotice,
+    int SortOrder,
+    bool IsActive,
+    string RowVersion);
+
+/// <summary>Request payload for creating or updating a CargoItemType.</summary>
+public sealed record CargoItemTypeUpsertRequest(
+    Guid CargoCategoryId,
+    string Code,
+    string NameAr,
+    string NameEn,
+    string? HsCodePrefix,
+    string? AdvisoryNotesAr,
+    string? AdvisoryNotesEn,
+    bool VisibleToIndividualShipper,
+    bool VisibleToCommercialShipper,
+    bool IsRestrictedOrHazardous,
+    bool RequiresSpecialHandlingNotice,
+    int SortOrder,
+    string? RowVersion);
+
+/// <summary>Zero-PII shipper suggestion DTO returned to AdminWeb moderation queue.</summary>
+public sealed record CargoItemSuggestionDto(
+    Guid SuggestionId,
+    Guid CargoCategoryId,
+    string ProposedName,
+    string? ShortDescription,
+    string SubmittedAccountType,
+    int OccurrenceCount,
+    string Status,
+    Guid? MatchedItemTypeId,
+    string? AdminResolutionNote,
+    DateTimeOffset FirstSeenAtUtc,
+    DateTimeOffset LastSeenAtUtc,
+    string RowVersion);
+
+/// <summary>Shipper request payload to submit a new cargo item suggestion.</summary>
+public sealed record SubmitCargoItemSuggestionRequest(
+    Guid CargoCategoryId,
+    string ProposedName,
+    string? ShortDescription);
+
+/// <summary>Result returned to the shipper when checking duplicates or submitting a suggestion.</summary>
+public sealed record CargoItemSuggestionCheckResult(
+    bool DuplicateFound,
+    Guid? SuggestionId,
+    string? ProposedName,
+    string? Status,
+    int? OccurrenceCount);
+
+/// <summary>Admin decision request for moderating a CargoItemSuggestion.</summary>
+public sealed record ReviewCargoItemSuggestionRequest(
+    string Action,
+    string? AdminNote,
+    Guid? MatchedItemTypeId,
+    CargoItemTypeUpsertRequest? NewItemType,
     string? RowVersion);
 
 /// <summary>Measurement unit representation including conversion factor relative to KG or CBM.</summary>
@@ -122,4 +198,5 @@ public sealed record PublicCargoCatalogSyncResponse(
     IReadOnlyList<CargoCategoryDto>? CargoCategories,
     IReadOnlyList<MeasurementUnitDto>? MeasurementUnits,
     IReadOnlyList<PackagingUnitDto>? PackagingUnits,
-    IReadOnlyList<DocumentTypeDto>? DocumentTypes);
+    IReadOnlyList<DocumentTypeDto>? DocumentTypes,
+    IReadOnlyList<CargoItemTypeDto>? ItemTypes = null);

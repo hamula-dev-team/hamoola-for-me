@@ -4,6 +4,8 @@
   "syncLabel": "محدّث",
   "tabs": {
     "cargo": "تصنيفات البضائع",
+    "itemTypes": "أنواع البضائع",
+    "suggestions": "اقتراحات الأصناف",
     "units": "وحدات القياس",
     "packaging": "وحدات التعبئة",
     "documents": "أنواع الوثائق"
@@ -39,6 +41,8 @@
   },
   "addButtons": {
     "cargo": "إضافة تصنيف بضاعة",
+    "itemTypes": "إضافة نوع بضاعة",
+    "suggestions": "مراجعة الاقتراحات",
     "units": "إضافة وحدة قياس",
     "packaging": "إضافة وحدة تعبئة",
     "documents": "إضافة نوع وثيقة"
@@ -46,6 +50,8 @@
   "columns": {
     "order": "الترتيب",
     "name": "الاسم",
+    "parentCategory": "التصنيف الرئيسي",
+    "hsCode": "رمز HS",
     "code": "الكود",
     "visibility": "نطاق الظهور",
     "photoRequired": "إلزامية الصورة",
@@ -63,6 +69,11 @@
     "protected": "مفعل (محمي)",
     "individualAllowed": "متاح للجميع",
     "commercialOnly": "للتجاري فقط",
+    "audienceIndividual": "عادي",
+    "audienceCommercial": "تجاري",
+    "audiencePartner": "شريك نقل",
+    "closedAudience": "مغلق",
+    "specialHandling": "تنبيه مناولة",
     "photoRequiredYes": "نعم",
     "photoRequiredNo": "لا",
     "hazardous": "خطرة / مقيدة",
@@ -76,6 +87,8 @@
     "closeAria": "إغلاق لوحة التحرير",
     "createCargoTitle": "إضافة تصنيف بضاعة",
     "editCargoTitle": "تعديل التصنيف: {{name}}",
+    "createItemTypeTitle": "إضافة نوع بضاعة رسمي",
+    "editItemTypeTitle": "تعديل نوع البضاعة: {{name}}",
     "createUnitTitle": "إضافة وحدة قياس",
     "editUnitTitle": "تعديل الوحدة: {{name}}",
     "createPackagingTitle": "إضافة وحدة تعبئة",
@@ -123,7 +136,16 @@
     "unitNamePlaceholder": "الوحدة",
     "iconPicker": "أيقونة العرض",
     "visibleToIndividual": "متاح للشاحن العادي",
-    "visibleToIndividualHint": "عند الإيقاف يظهر للشاحن التجاري وشريك النقل فقط.",
+    "visibleToIndividualHint": "عند الإيقاف لا يظهر للشاحن العادي.",
+    "visibleToCommercial": "متاح للشاحن التجاري",
+    "visibleToCommercialHint": "متاح بعد توثيق ملف الشاحن التجاري وأهليته.",
+    "visibleToPartner": "متاح لقدرات شريك النقل",
+    "visibleToPartnerHint": "يظهر لشريك النقل لتعريف قدرات النقل الرئيسية فقط.",
+    "parentCategory": "التصنيف الرئيسي",
+    "hsCodePrefix": "بادئة رمز HS الجمركي (اختياري)",
+    "advisoryNotesAr": "إرشادات مناولة بالعربية (غير مانعة للنشر)",
+    "advisoryNotesEn": "إرشادات مناولة بالإنجليزية (غير مانعة للنشر)",
+    "requiresSpecialHandlingNotice": "إظهار شارة تنبيه مناولة خاصة",
     "isPhotoRequired": "إلزامية صورة البضاعة عند النشر",
     "isRestrictedOrHazardous": "تصنيف خطر / مقيد السلامة",
     "requiresCustomDescription": "يفتح حقل وصف مخصص (محصور على OTHER)",
@@ -153,6 +175,8 @@
     "conversionPositive": "يجب أن يكون معامل التحويل رقماً أكبر من صفر.",
     "iconRequired": "يرجى اختيار أيقونة مناسبة لهذا العنصر.",
     "sortOrderInvalid": "ترتيب العرض يجب أن يكون رقماً صحيحاً غير سالب.",
+    "categoryRequired": "يرجى اختيار التصنيف الرئيسي.",
+    "hsCodeFormat": "رمز HS يجب أن يتكون من 2 إلى 6 أرقام فقط.",
     "lastIndividualProtected": "لا يمكن تعطيل آخر عنصر متاح للشاحن العادي في هذا التبويب.",
     "protectedRowLocked": "هذا الصف نظامي محمي ولا يمكن تعطيله."
   },
@@ -162,5 +186,34 @@
     "toggledActive": "تم تفعيل «{{name}}» بنجاح.",
     "toggledInactive": "تم تعطيل «{{name}}» للطلبات الجديدة.",
     "reordered": "تم تحديث ترتيب العرض وإصدار المزامنة."
+  },
+  "itemTypeForm": {
+    "identitySection": "1. الهوية والتصنيف الرئيسي",
+    "audienceSection": "2. إتاحة الجمهور",
+    "advisorySection": "3. التنبيهات الإرشادية والسلامة",
+    "parentVisibilityWarning": "تنبيه: التصنيف الرئيسي مغلق حالياً لأحد الجمهورين، ولن يظهر الصنف لذلك الجمهور حتى يُفعّل التصنيف الرئيسي."
+  },
+  "suggestions": {
+    "emptyTitle": "لا توجد اقتراحات حالياً",
+    "emptyDescription": "ستظهر هنا اقتراحات الشاحنين الخالية من البيانات الشخصية لمراجعتها.",
+    "firstSeen": "أول ورود",
+    "lastSeen": "آخر ورود",
+    "selectExistingPlaceholder": "اختر النوع القائم للمطابقة...",
+    "confirmMatch": "تأكيد المطابقة",
+    "status": {
+      "Pending": "قيد المراجعة",
+      "NeedsClarification": "بانتظار توضيح",
+      "Approved": "معتمد",
+      "MatchedExisting": "مطابق لنوع قائم",
+      "Rejected": "مرفوض",
+      "ReferredToSafety": "محال للسلامة"
+    },
+    "actions": {
+      "approve": "اعتماد كنوع جديد",
+      "matchExisting": "مطابقة مع قائم",
+      "clarify": "طلب توضيح",
+      "referSafety": "إحالة للسلامة",
+      "reject": "رفض"
+    }
   }
 }

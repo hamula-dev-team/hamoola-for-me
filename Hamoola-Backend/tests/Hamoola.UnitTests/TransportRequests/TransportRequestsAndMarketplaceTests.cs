@@ -89,6 +89,12 @@ public sealed class TransportRequestsAndMarketplaceTests
         public Task<CatalogCargoCategorySummary?> GetActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default)
             => Task.FromResult<CatalogCargoCategorySummary?>(
                 new CatalogCargoCategorySummary(categoryId, "FOOD", false, false));
+        public Task<CatalogCargoItemTypeSummary?> GetActiveCargoItemTypeAsync(Guid itemTypeId, CancellationToken ct = default)
+            => Task.FromResult<CatalogCargoItemTypeSummary?>(null);
+        public Task<bool> IsActiveCargoItemTypeForCategoryAsync(Guid itemTypeId, Guid categoryId, bool commercialEligible, CancellationToken ct = default)
+            => Task.FromResult(true);
+        public Task<bool> IsCargoCategoryEligibleAsync(Guid categoryId, bool commercialEligible, CancellationToken ct = default)
+            => Task.FromResult(true);
 
         public Task<bool> IsActiveTruckSpecAsync(Guid truckTypeId, Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default)
             => Task.FromResult(true);

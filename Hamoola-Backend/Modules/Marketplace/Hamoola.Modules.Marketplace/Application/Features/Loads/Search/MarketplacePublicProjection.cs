@@ -17,6 +17,7 @@ internal sealed record MarketplacePublicSource(
 
 internal sealed record PublicStopReference(int SequenceOrder, string LocationType, Guid? RegionId, Guid? CityId, Guid? HubId);
 internal sealed record PublicHandlingReference(Guid RequirementId, bool IsMandatory);
+internal sealed record PublicCargoItemReference(Guid CargoItemTypeId, string? HsCodePrefix, bool RequiresSpecialHandlingNotice);
 
 /// <summary>Builds the pre-funding response from catalog references and explicit scalar fields only.</summary>
 internal static class MarketplacePublicProjection
@@ -31,6 +32,7 @@ internal static class MarketplacePublicProjection
             ? stops
             : new[] { s.Origin, s.Destination }).ToList();
         var handlingLists = sources.Select(s => ReadHandlingRefs(s.StoredPayload)).ToList();
+        var itemTypeLists = sources.Select(s => ReadCargoItemRefs(s.StoredPayload)).ToList();
         var references = routes.SelectMany(r => r)
             .Concat(sources.SelectMany(s => new[] { s.Origin, s.Destination })).ToList();
         var accessPointIds = sources
@@ -42,13 +44,14 @@ internal static class MarketplacePublicProjection
         var bodyIds = sources.Where(s => s.BodyTypeId.HasValue).Select(s => s.BodyTypeId!.Value).Distinct().ToArray();
         var trailerIds = sources.Where(s => s.TrailerTypeId.HasValue).Select(s => s.TrailerTypeId!.Value).Distinct().ToArray();
         var handlingIds = handlingLists.SelectMany(h => h).Select(h => h.RequirementId).Distinct().ToArray();
+        var cargoItemTypeIds = itemTypeLists.SelectMany(it => it).Select(it => it.CargoItemTypeId).Distinct().ToArray();
         var labels = await catalog.GetPublicLabelsAsync(new CatalogDisplayLookupRequest(
             references.Where(r => r.RegionId.HasValue).Select(r => r.RegionId!.Value).Distinct().ToArray(),
             references.Where(r => r.CityId.HasValue).Select(r => r.CityId!.Value).Distinct().ToArray(),
             references.Where(r => r.HubId.HasValue).Select(r => r.HubId!.Value).Distinct().ToArray(),
             sources.Select(s => s.CargoCategoryId).Distinct().ToArray(),
             sources.Where(s => s.TruckTypeId.HasValue).Select(s => s.TruckTypeId!.Value).Distinct().ToArray(),
-            bodyIds, trailerIds, [], accessPointIds, handlingIds), ct);
+            bodyIds, trailerIds, [], accessPointIds, handlingIds, cargoItemTypeIds), ct);
 
         return sources.Select((s, i) =>
         {
@@ -67,6 +70,19 @@ internal static class MarketplacePublicProjection
                 {
                     var name = labels.HandlingRequirements is not null ? Find(labels.HandlingRequirements, hr.RequirementId) : null;
                     return name is null ? null : new MarketplacePublicHandlingRequirementDto(hr.RequirementId, name.Ar, name.En, hr.IsMandatory);
+                })
+                .Where(x => x is not null)
+                .Select(x => x!)
+                .ToArray();
+            var cargoItemDtos = itemTypeLists[i]
+                .DistinctBy(x => x.CargoItemTypeId)
+                .Select(it =>
+                {
+                    var name = labels.CargoItemTypes is not null ? Find(labels.CargoItemTypes, it.CargoItemTypeId) : null;
+                    return name is null
+                        ? null
+                        : new MarketplacePublicCargoItemTypeDto(
+                            it.CargoItemTypeId, name.Ar, name.En, it.HsCodePrefix, it.RequiresSpecialHandlingNotice);
                 })
                 .Where(x => x is not null)
                 .Select(x => x!)
@@ -99,7 +115,8 @@ internal static class MarketplacePublicProjection
                 RequiredTempMaxC: s.RequiredTempMaxC,
                 TempControlMode: s.TempControlMode,
                 RequiresSpecialPermit: s.RequiresSpecialPermit,
-                HandlingRequirements: handlingDtos);
+                HandlingRequirements: handlingDtos,
+                CargoItemTypes: cargoItemDtos);
         }).ToArray();
     }
 
@@ -183,6 +200,41 @@ internal static class MarketplacePublicProjection
                 if (!reqId.HasValue) continue;
                 var isMandatory = item.TryGetProperty("isMandatory", out var m) && m.ValueKind == JsonValueKind.True;
                 result.Add(new PublicHandlingReference(reqId.Value, isMandatory));
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    // Only cargoItemTypeId, hsCodePrefix, and notice flag are read; labels always resolve from authoritative catalog.
+    private static IReadOnlyList<PublicCargoItemReference> ReadCargoItemRefs(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("items", out var arr)
+                || arr.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var result = new List<PublicCargoItemReference>();
+            foreach (var item in arr.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                var itemTypeId = ReadId(item, "cargoItemTypeId");
+                if (!itemTypeId.HasValue) continue;
+                string? hsCode = null;
+                if (item.TryGetProperty("hsCodePrefix", out var hs) && hs.ValueKind == JsonValueKind.String)
+                {
+                    hsCode = hs.GetString();
+                }
+                var notice = item.TryGetProperty("requiresSpecialHandlingNotice", out var n) && n.ValueKind == JsonValueKind.True;
+                result.Add(new PublicCargoItemReference(itemTypeId.Value, hsCode, notice));
             }
             return result;
         }

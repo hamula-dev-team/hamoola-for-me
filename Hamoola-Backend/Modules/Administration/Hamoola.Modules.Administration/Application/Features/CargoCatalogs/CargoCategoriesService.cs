@@ -25,6 +25,7 @@ internal sealed class CargoCategoriesService(
         var map = await db.CatalogVersions
             .AsNoTracking()
             .Where(v => v.CatalogKey == CargoCatalogSupport.CargoKey
+                     || v.CatalogKey == CargoCatalogSupport.ItemTypesKey
                      || v.CatalogKey == CargoCatalogSupport.UnitsKey
                      || v.CatalogKey == CargoCatalogSupport.PackagingKey
                      || v.CatalogKey == CargoCatalogSupport.DocumentsKey)
@@ -34,7 +35,8 @@ internal sealed class CargoCategoriesService(
             CargoCategories: map.GetValueOrDefault(CargoCatalogSupport.CargoKey, 1),
             MeasurementUnits: map.GetValueOrDefault(CargoCatalogSupport.UnitsKey, 1),
             PackagingUnits: map.GetValueOrDefault(CargoCatalogSupport.PackagingKey, 1),
-            DocumentTypes: map.GetValueOrDefault(CargoCatalogSupport.DocumentsKey, 1)));
+            DocumentTypes: map.GetValueOrDefault(CargoCatalogSupport.DocumentsKey, 1),
+            CargoItemTypes: map.GetValueOrDefault(CargoCatalogSupport.ItemTypesKey, 1)));
     }
 
     public async Task<Result<IReadOnlyList<CargoCategoryDto>>> ListAsync(CancellationToken ct)
@@ -88,7 +90,9 @@ internal sealed class CargoCategoriesService(
             request.IsRestrictedOrHazardous,
             request.IsPhotoRequired,
             request.SortOrder,
-            nowUtc);
+            nowUtc,
+            request.VisibleToCommercialShipper ?? true,
+            request.VisibleToTransportPartner ?? true);
 
         db.CargoCategories.Add(entity);
         await mutationSupport.BumpVersionAndAuditAsync(
@@ -166,7 +170,9 @@ internal sealed class CargoCategoriesService(
             request.IsRestrictedOrHazardous,
             request.IsPhotoRequired,
             entity.RequiresCustomDescription ? 999 : request.SortOrder,
-            nowUtc);
+            nowUtc,
+            request.VisibleToCommercialShipper,
+            request.VisibleToTransportPartner);
 
         await mutationSupport.BumpVersionAndAuditAsync(
             CargoCatalogSupport.CargoKey,
@@ -290,5 +296,7 @@ internal sealed class CargoCategoriesService(
         c.IconKey,
         c.SortOrder,
         c.IsActive,
-        c.RowVersion.ToString());
+        c.RowVersion.ToString(),
+        c.VisibleToCommercialShipper,
+        c.VisibleToTransportPartner);
 }

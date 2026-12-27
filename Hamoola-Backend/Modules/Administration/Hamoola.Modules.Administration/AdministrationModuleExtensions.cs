@@ -88,6 +88,9 @@ public static class AdministrationModuleExtensions
         services.AddScoped<GeographyCatalogMutationsService>();
         services.AddScoped<PublicGeographySyncService>();
         services.AddScoped<CargoCategoriesService>();
+        services.AddScoped<CargoCatalogEligibilityService>();
+        services.AddScoped<CargoItemTypesService>();
+        services.AddScoped<CargoItemSuggestionsService>();
         services.AddScoped<MeasurementUnitsService>();
         services.AddScoped<PackagingUnitsService>();
         services.AddScoped<DocumentTypesService>();

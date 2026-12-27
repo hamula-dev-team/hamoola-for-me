@@ -22,12 +22,19 @@ import {
 } from '../api/cargoCatalogsApi.ts';
 import { CargoCategoryDrawer } from '../components/CargoCategoryDrawer.tsx';
 import { CargoCatalogsTable } from '../components/CargoCatalogsTable.tsx';
+import { CargoItemSuggestionsPanel } from '../components/CargoItemSuggestionsPanel.tsx';
+import { CargoItemTypeDrawer } from '../components/CargoItemTypeDrawer.tsx';
+import { CargoItemTypesTable } from '../components/CargoItemTypesTable.tsx';
 import { MeasurementUnitDrawer } from '../components/MeasurementUnitDrawer.tsx';
 import { PackagingDocumentDrawer } from '../components/PackagingDocumentDrawer.tsx';
 import {
   type AnyCatalogRow,
   type CargoCategoryDto,
   type CargoCategoryFormInput,
+  type CargoItemSuggestionDto,
+  type CargoItemTypeDto,
+  type CargoItemTypeFormInput,
+  type CargoSuggestionReviewAction,
   type CargoTabKey,
   type CatalogVersionsMap,
   type DocumentTypeDto,
@@ -50,10 +57,19 @@ type FilterKind =
   | 'photoRequired'
   | 'hazardous';
 
-const TAB_ORDER: CargoTabKey[] = ['cargo', 'units', 'packaging', 'documents'];
+const TAB_ORDER: CargoTabKey[] = [
+  'cargo',
+  'itemTypes',
+  'suggestions',
+  'units',
+  'packaging',
+  'documents',
+];
 
 const VERSION_KEY_FOR_TAB: Record<CargoTabKey, keyof CatalogVersionsMap> = {
   cargo: 'cargoCategories',
+  itemTypes: 'cargoItemTypes',
+  suggestions: 'cargoItemTypes',
   units: 'measurementUnits',
   packaging: 'packagingUnits',
   documents: 'documentTypes',
@@ -75,6 +91,12 @@ export function CargoCatalogsPage() {
 
   const [versions, setVersions] = useState<CatalogVersionsMap>({});
   const [cargoItems, setCargoItems] = useState<CargoCategoryDto[]>([]);
+  const [itemTypes, setItemTypes] = useState<CargoItemTypeDto[]>([]);
+  const [suggestions, setSuggestions] = useState<CargoItemSuggestionDto[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [itemTypeModalOpen, setItemTypeModalOpen] = useState(false);
+  const [editingItemType, setEditingItemType] = useState<CargoItemTypeDto | null>(null);
+  const [approvingSuggestion, setApprovingSuggestion] = useState<CargoItemSuggestionDto | null>(null);
   const [unitItems, setUnitItems] = useState<MeasurementUnitDto[]>([]);
   const [packagingItems, setPackagingItems] = useState<PackagingUnitDto[]>([]);
   const [documentItems, setDocumentItems] = useState<DocumentTypeDto[]>([]);
@@ -127,15 +149,19 @@ export function CargoCatalogsPage() {
 
   const fetchAllCatalogs = useCallback(async () => {
     try {
-      const [ver, cargo, units, packaging, docs] = await Promise.all([
+      const [ver, cargo, items, suggs, units, packaging, docs] = await Promise.all([
         cargoCatalogsApi.getVersions(),
         cargoCatalogsApi.listCargoCategories(),
+        cargoCatalogsApi.listCargoItemTypes(),
+        cargoCatalogsApi.listCargoItemSuggestions(),
         cargoCatalogsApi.listMeasurementUnits(),
         cargoCatalogsApi.listPackagingUnits(),
         cargoCatalogsApi.listDocumentTypes(),
       ]);
       setVersions(ver);
       setCargoItems(cargo);
+      setItemTypes(items);
+      setSuggestions(suggs);
       setUnitItems(units);
       setPackagingItems(packaging);
       setDocumentItems(docs);
@@ -160,9 +186,11 @@ export function CargoCatalogsPage() {
     let active = true;
     void (async () => {
       try {
-        const [ver, cargo, units, packaging, docs] = await Promise.all([
+        const [ver, cargo, items, suggs, units, packaging, docs] = await Promise.all([
           cargoCatalogsApi.getVersions(),
           cargoCatalogsApi.listCargoCategories(),
+          cargoCatalogsApi.listCargoItemTypes(),
+          cargoCatalogsApi.listCargoItemSuggestions(),
           cargoCatalogsApi.listMeasurementUnits(),
           cargoCatalogsApi.listPackagingUnits(),
           cargoCatalogsApi.listDocumentTypes(),
@@ -170,6 +198,8 @@ export function CargoCatalogsPage() {
         if (!active) return;
         setVersions(ver);
         setCargoItems(cargo);
+        setItemTypes(items);
+        setSuggestions(suggs);
         setUnitItems(units);
         setPackagingItems(packaging);
         setDocumentItems(docs);
@@ -200,8 +230,41 @@ export function CargoCatalogsPage() {
         return packagingItems;
       case 'documents':
         return documentItems;
+      case 'itemTypes':
+      case 'suggestions':
+        return [];
     }
   }, [activeTab, cargoItems, unitItems, packagingItems, documentItems]);
+
+  const filteredItemTypes = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
+    return itemTypes.filter((item) => {
+      if (selectedCategoryId !== 'all' && item.cargoCategoryId !== selectedCategoryId) {
+        return false;
+      }
+      if (q) {
+        const hay = `${item.nameAr} ${item.nameEn} ${item.code} ${item.hsCodePrefix ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (filter === 'individual') return item.visibleToIndividualShipper;
+      if (filter === 'commercialOnly') return !item.visibleToIndividualShipper && item.visibleToCommercialShipper;
+      if (filter === 'active') return item.isActive;
+      if (filter === 'inactive') return !item.isActive;
+      if (filter === 'hazardous') return item.isRestrictedOrHazardous;
+      return true;
+    });
+  }, [deferredSearch, filter, itemTypes, selectedCategoryId]);
+
+  const pendingSuggestionsCount = useMemo(
+    () =>
+      suggestions.filter(
+        (s) =>
+          s.status === 'Pending' ||
+          s.status === 'NeedsClarification' ||
+          s.status === 'ReferredToSafety',
+      ).length,
+    [suggestions],
+  );
 
   const filteredRows = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
@@ -338,9 +401,105 @@ export function CargoCatalogsPage() {
   };
 
   const handleOpenCreate = () => {
+    if (activeTab === 'itemTypes') {
+      setEditingItemType(null);
+      setApprovingSuggestion(null);
+      setDrawerServerError(null);
+      setItemTypeModalOpen(true);
+      return;
+    }
+    if (activeTab === 'suggestions') {
+      return;
+    }
     setEditingItem(null);
     setDrawerServerError(null);
     setDrawerOpen(true);
+  };
+
+  const handleItemTypeSubmit = async (payload: CargoItemTypeFormInput) => {
+    setSubmitting(true);
+    setDrawerServerError(null);
+    try {
+      const label = isEn ? payload.nameEn : payload.nameAr;
+      if (approvingSuggestion) {
+        await cargoCatalogsApi.reviewCargoItemSuggestion(
+          approvingSuggestion.suggestionId,
+          {
+            action: 'Approve',
+            newItemType: {
+              ...payload,
+              hsCodePrefix: payload.hsCodePrefix.trim() || null,
+              advisoryNotesAr: payload.advisoryNotesAr.trim() || null,
+              advisoryNotesEn: payload.advisoryNotesEn.trim() || null,
+              rowVersion: null,
+            },
+            rowVersion: approvingSuggestion.rowVersion,
+          },
+        );
+        pushToast('success', t('catalogs:toasts.created', { name: label }));
+      } else if (editingItemType) {
+        await cargoCatalogsApi.updateCargoItemType(
+          editingItemType.cargoItemTypeId,
+          payload,
+          editingItemType.rowVersion,
+        );
+        pushToast('success', t('catalogs:toasts.updated', { name: label }));
+      } else {
+        await cargoCatalogsApi.createCargoItemType(payload);
+        pushToast('success', t('catalogs:toasts.created', { name: label }));
+      }
+      setDrawerDirty(false);
+      setItemTypeModalOpen(false);
+      setEditingItemType(null);
+      setApprovingSuggestion(null);
+      await loadAllCatalogs();
+    } catch (err) {
+      setDrawerServerError(mapApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleItemTypeActive = async (item: CargoItemTypeDto) => {
+    try {
+      await cargoCatalogsApi.toggleActive(
+        'itemTypes',
+        item.cargoItemTypeId,
+        !item.isActive,
+        item.rowVersion,
+      );
+      pushToast(
+        'success',
+        t(
+          !item.isActive
+            ? 'catalogs:toasts.toggledActive'
+            : 'catalogs:toasts.toggledInactive',
+          { name: isEn ? item.nameEn : item.nameAr },
+        ),
+      );
+      await loadAllCatalogs();
+    } catch (err) {
+      pushToast('error', mapApiErrorMessage(err));
+    }
+  };
+
+  const handleSuggestionReviewAction = async (
+    suggestion: CargoItemSuggestionDto,
+    action: Exclude<CargoSuggestionReviewAction, 'Approve'>,
+    options?: { matchedItemTypeId?: string; adminNote?: string },
+  ) => {
+    try {
+      await cargoCatalogsApi.reviewCargoItemSuggestion(suggestion.suggestionId, {
+        action,
+        matchedItemTypeId: options?.matchedItemTypeId ?? null,
+        adminNote: options?.adminNote ?? null,
+        rowVersion: suggestion.rowVersion,
+      });
+      pushToast('success', t('catalogs:toasts.updated', { name: suggestion.proposedName }));
+      await loadAllCatalogs();
+    } catch (err) {
+      pushToast('error', mapApiErrorMessage(err));
+    }
   };
 
   const handleOpenEdit = (row: AnyCatalogRow) => {
@@ -371,6 +530,7 @@ export function CargoCatalogsPage() {
   };
 
   const executeToggleActive = async (row: AnyCatalogRow) => {
+    if (activeTab === 'suggestions') return;
     const id = getCatalogRowId(activeTab, row);
     const nextActive = !row.isActive;
     try {
@@ -406,6 +566,7 @@ export function CargoCatalogsPage() {
   };
 
   const handleReorderIds = async (orderedIds: string[]) => {
+    if (activeTab === 'suggestions') return;
     try {
       await cargoCatalogsApi.reorder(activeTab, orderedIds);
       pushToast('success', t('catalogs:toasts.reordered'));
@@ -544,14 +705,16 @@ export function CargoCatalogsPage() {
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <AppIcon name="plus" size="sm" />
-            <span>{t(`catalogs:addButtons.${activeTab}`)}</span>
-          </button>
+          {activeTab !== 'suggestions' && (
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <AppIcon name="plus" size="sm" />
+              <span>{t(`catalogs:addButtons.${activeTab}`)}</span>
+            </button>
+          )}
         </div>
 
         {/* Underline Tabs (Flush Start-Aligned) */}
@@ -577,6 +740,11 @@ export function CargoCatalogsPage() {
                   }`}
                 >
                   {t(`catalogs:tabs.${tabKey}`)}
+                  {tabKey === 'suggestions' && pendingSuggestionsCount > 0 && (
+                    <span className="ms-1.5 inline-flex min-w-[20px] items-center justify-center rounded-full bg-warning-soft px-1.5 py-0.5 text-[11px] font-extrabold text-warning tabular-nums">
+                      {pendingSuggestionsCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -763,26 +931,94 @@ export function CargoCatalogsPage() {
           </div>
         </div>
 
-        {/* Full-Width Data Table (100%) */}
-        <CargoCatalogsTable
-          tab={activeTab}
-          rows={filteredRows}
-          totalCount={activeRows.length}
-          loading={loading}
-          apiUnavailable={apiUnavailable}
-          hasActiveFilters={hasActiveFilters}
-          canDragReorder={!hasActiveFilters}
-          onEdit={handleOpenEdit}
-          onRequestToggle={handleRequestToggle}
-          onReorderIds={(ids) => void handleReorderIds(ids)}
-          onAddNew={handleOpenCreate}
-          onResetFilters={() => {
-            setFilter('all');
-            setSearchQuery('');
-          }}
-          onRetryFetch={() => void loadAllCatalogs()}
-        />
+        {/* Full-Width Data Workspace */}
+        {activeTab === 'itemTypes' ? (
+          <CargoItemTypesTable
+            categories={cargoItems}
+            selectedCategoryId={selectedCategoryId}
+            items={filteredItemTypes}
+            allItems={itemTypes}
+            loading={loading}
+            onSelectCategory={setSelectedCategoryId}
+            onEdit={(item) => {
+              setEditingItemType(item);
+              setApprovingSuggestion(null);
+              setDrawerServerError(null);
+              setItemTypeModalOpen(true);
+            }}
+            onToggleActive={(item) => void handleToggleItemTypeActive(item)}
+            onAddNew={handleOpenCreate}
+          />
+        ) : activeTab === 'suggestions' ? (
+          <CargoItemSuggestionsPanel
+            suggestions={suggestions}
+            categories={cargoItems}
+            itemTypes={itemTypes}
+            loading={loading}
+            onApproveCreate={(s) => {
+              setEditingItemType(null);
+              setApprovingSuggestion(s);
+              setDrawerServerError(null);
+              setItemTypeModalOpen(true);
+            }}
+            onReviewAction={handleSuggestionReviewAction}
+          />
+        ) : (
+          <CargoCatalogsTable
+            tab={activeTab}
+            rows={filteredRows}
+            totalCount={activeRows.length}
+            loading={loading}
+            apiUnavailable={apiUnavailable}
+            hasActiveFilters={hasActiveFilters}
+            canDragReorder={!hasActiveFilters}
+            onEdit={handleOpenEdit}
+            onRequestToggle={handleRequestToggle}
+            onReorderIds={(ids) => void handleReorderIds(ids)}
+            onAddNew={handleOpenCreate}
+            onResetFilters={() => {
+              setFilter('all');
+              setSearchQuery('');
+            }}
+            onRetryFetch={() => void loadAllCatalogs()}
+          />
+        )}
       </div>
+
+      {/* Cargo Item Type Modal (used by itemTypes tab and Approve suggestion flow) */}
+      <CargoItemTypeDrawer
+        open={itemTypeModalOpen}
+        categories={cargoItems}
+        defaultCategoryId={
+          selectedCategoryId !== 'all' ? selectedCategoryId : undefined
+        }
+        editingItem={editingItemType}
+        prefill={
+          approvingSuggestion
+            ? {
+                cargoCategoryId: approvingSuggestion.cargoCategoryId,
+                nameAr: approvingSuggestion.proposedName,
+                advisoryNotesAr: approvingSuggestion.shortDescription ?? undefined,
+              }
+            : null
+        }
+        nextSortOrder={
+          itemTypes.length === 0
+            ? 1
+            : Math.max(...itemTypes.map((i) => i.sortOrder)) + 1
+        }
+        submitting={submitting}
+        serverError={drawerServerError}
+        onDirtyChange={setDrawerDirty}
+        onClose={() => {
+          setItemTypeModalOpen(false);
+          setEditingItemType(null);
+          setApprovingSuggestion(null);
+          setDrawerDirty(false);
+          setDrawerServerError(null);
+        }}
+        onSubmit={handleItemTypeSubmit}
+      />
 
       {/* Tab-Specific On-Demand Slide-over Drawers */}
       {activeTab === 'cargo' && (

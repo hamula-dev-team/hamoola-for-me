@@ -15,6 +15,8 @@ public sealed partial class CargoCategory
     public string NameAr { get; private set; } = string.Empty;
     public string NameEn { get; private set; } = string.Empty;
     public bool VisibleToIndividualShipper { get; private set; }
+    public bool VisibleToCommercialShipper { get; private set; } = true;
+    public bool VisibleToTransportPartner { get; private set; } = true;
     public bool RequiresCustomDescription { get; private set; }
     public bool IsRestrictedOrHazardous { get; private set; }
     public bool IsPhotoRequired { get; private set; }
@@ -34,7 +36,9 @@ public sealed partial class CargoCategory
         bool isRestrictedOrHazardous,
         bool isPhotoRequired,
         int sortOrder,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        bool visibleToCommercialShipper = true,
+        bool visibleToTransportPartner = true)
     {
         return new CargoCategory
         {
@@ -44,6 +48,8 @@ public sealed partial class CargoCategory
             NameEn = nameEn.Trim(),
             IconKey = iconKey.Trim(),
             VisibleToIndividualShipper = visibleToIndividualShipper,
+            VisibleToCommercialShipper = visibleToCommercialShipper,
+            VisibleToTransportPartner = visibleToTransportPartner,
             RequiresCustomDescription = false,
             IsRestrictedOrHazardous = isRestrictedOrHazardous,
             IsPhotoRequired = isPhotoRequired,
@@ -62,12 +68,22 @@ public sealed partial class CargoCategory
         bool isRestrictedOrHazardous,
         bool isPhotoRequired,
         int sortOrder,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        bool? visibleToCommercialShipper = null,
+        bool? visibleToTransportPartner = null)
     {
         NameAr = nameAr.Trim();
         NameEn = nameEn.Trim();
         IconKey = iconKey.Trim();
         VisibleToIndividualShipper = RequiresCustomDescription || visibleToIndividualShipper;
+        if (visibleToCommercialShipper.HasValue)
+        {
+            VisibleToCommercialShipper = RequiresCustomDescription || visibleToCommercialShipper.Value;
+        }
+        if (visibleToTransportPartner.HasValue)
+        {
+            VisibleToTransportPartner = !RequiresCustomDescription && visibleToTransportPartner.Value;
+        }
         IsRestrictedOrHazardous = isRestrictedOrHazardous;
         IsPhotoRequired = isPhotoRequired;
         SortOrder = sortOrder;

@@ -1,9 +1,10 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
 import type {
   CargoCategoryItem,
+  CargoItemTypeItem,
   MeasurementUnitItem,
   PackagingUnitItem,
 } from '../types/loads.types.ts';
@@ -15,6 +16,7 @@ export interface CargoWeightStepProps {
   isEditing: boolean;
   isCommercial: boolean;
   cargoCategories: CargoCategoryItem[];
+  cargoItemTypes?: CargoItemTypeItem[];
   weightUnits: MeasurementUnitItem[];
   packagingUnits: PackagingUnitItem[];
   maxItemsLimit: number;
@@ -27,6 +29,7 @@ export function CargoWeightStep({
   isEditing,
   isCommercial,
   cargoCategories,
+  cargoItemTypes = [],
   weightUnits,
   packagingUnits,
   maxItemsLimit,
@@ -34,6 +37,15 @@ export function CargoWeightStep({
 }: CargoWeightStepProps) {
   const { t } = useTranslation('loads');
   const uid = useId();
+  const [clearedItemsNotice, setClearedItemsNotice] = useState(false);
+  const selectedCategory =
+    cargoCategories.find((c) => c.cargoCategoryId === payload.primaryCargoCategoryId) ?? null;
+  const availableItemTypes = payload.primaryCargoCategoryId
+    ? cargoItemTypes.filter(
+        (it) =>
+          it.isActive && it.cargoCategoryId === payload.primaryCargoCategoryId,
+      )
+    : [];
   const isItemizedMode = payload.weightInputMode === 'ItemizedWeightRequired';
   const items = payload.items ?? [];
   const itemizedWeightKg = items.reduce((acc, item) => {
@@ -69,12 +81,27 @@ export function CargoWeightStep({
             data-validation-field="primaryCargoCategoryId"
             disabled={!isEditing}
             value={payload.primaryCargoCategoryId ?? ''}
-            onValueChange={(selectedValue) =>
+            onValueChange={(selectedValue) => {
+              const nextCatId = selectedValue || null;
+              const allowedIds = new Set(
+                cargoItemTypes
+                  .filter((it) => it.cargoCategoryId === nextCatId)
+                  .map((it) => it.cargoItemTypeId),
+              );
+              const hadMismatch = (payload.items ?? []).some(
+                (item) => item.cargoItemTypeId && !allowedIds.has(item.cargoItemTypeId),
+              );
+              setClearedItemsNotice(hadMismatch);
               onUpdatePayload((prev) => ({
                 ...prev,
-                primaryCargoCategoryId: selectedValue || null,
-              }))
-            }
+                primaryCargoCategoryId: nextCatId,
+                items: (prev.items ?? []).map((item) =>
+                  item.cargoItemTypeId && !allowedIds.has(item.cargoItemTypeId)
+                    ? { ...item, cargoItemTypeId: null }
+                    : item,
+                ),
+              }));
+            }}
             className="shipper-input px-3 text-[14px]"
           >
             <option value="">{t('editor.cargo.selectCategory')}</option>
@@ -290,12 +317,30 @@ export function CargoWeightStep({
         )}
       </div>
 
+      {clearedItemsNotice && (
+        <div
+          role="status"
+          className="mt-3 rounded-[10px] border border-warning/30 bg-warning-soft px-3 py-2 text-[12.5px] font-bold text-warning"
+        >
+          {t('editor.cargo.categoryChangedClearedItems')}
+        </div>
+      )}
+
       <LoadItemsEditor
         items={items}
         lang={lang}
         isEditing={isEditing}
         isCommercial={isCommercial}
         isItemizedWeight={isItemizedMode}
+        primaryCargoCategoryId={payload.primaryCargoCategoryId}
+        primaryCategoryLabel={
+          selectedCategory
+            ? lang === 'en'
+              ? selectedCategory.nameEn
+              : selectedCategory.nameAr
+            : ''
+        }
+        availableItemTypes={availableItemTypes}
         packagingUnits={packagingUnits}
         maxItemsLimit={maxItemsLimit}
         onUpdateItems={(updater) =>

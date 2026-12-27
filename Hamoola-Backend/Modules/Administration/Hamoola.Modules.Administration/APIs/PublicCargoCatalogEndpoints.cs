@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Resources;
+using Hamoola.Modules.Administration.Application.Features.CargoCatalogs;
 using Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Contracts;
 using Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Sync;
 using Hamoola.Modules.Administration.Resources;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.Localization;
 
 namespace Hamoola.Modules.Administration.APIs;
 
-/// <summary>Public read-only delta synchronization endpoints for Cargo, Measurement Units, Packaging &amp; Documents.</summary>
+/// <summary>Public read-only delta synchronization and shipper suggestion endpoints for Cargo catalogs.</summary>
 internal static class PublicCargoCatalogEndpoints
 {
     public static IEndpointRouteBuilder MapPublicCargoCatalogEndpoints(this IEndpointRouteBuilder endpoints)
@@ -24,6 +25,7 @@ internal static class PublicCargoCatalogEndpoints
             long? unitsVersion,
             long? packagingVersion,
             long? documentsVersion,
+            long? itemTypesVersion,
             PublicCargoCatalogSyncService svc,
             HttpContext http,
             IStringLocalizer<AdministrationResource> loc,
@@ -35,13 +37,46 @@ internal static class PublicCargoCatalogEndpoints
                     unitsVersion ?? 0,
                     packagingVersion ?? 0,
                     documentsVersion ?? 0,
-                    ct),
+                    ct,
+                    itemTypesVersion ?? 0),
                 http,
                 loc,
                 shared))
             .WithName("SyncPublicCargoCatalogs")
-            .WithSummary("Delta synchronization endpoint returning active Cargo Categories, Units, Packaging & Document Types when client versions lag.")
+            .WithSummary("Delta synchronization endpoint returning active Cargo Categories, Sub-Item Types, Units, Packaging & Document Types when client versions lag.")
             .Produces<ApiResponse<PublicCargoCatalogSyncResponse>>(StatusCodes.Status200OK);
+
+        var suggestions = endpoints.MapGroup("/api/v1/catalogs/cargo-item-suggestions")
+            .WithTags("Catalogs - Cargo Item Suggestions");
+
+        suggestions.MapGet("/check-duplicate", async (
+            Guid cargoCategoryId,
+            string? proposedName,
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.CheckDuplicateAsync(cargoCategoryId, proposedName, ct),
+                http, loc, shared))
+            .WithName("CheckCargoItemSuggestionDuplicate")
+            .WithSummary("Checks if an active cargo item suggestion with the same normalized name already exists in the category.")
+            .Produces<ApiResponse<CargoItemSuggestionCheckResult>>(StatusCodes.Status200OK);
+
+        suggestions.MapPost("/", async (
+            SubmitCargoItemSuggestionRequest request,
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.SubmitAsync(request, ct),
+                http, loc, shared))
+            .WithName("SubmitCargoItemSuggestion")
+            .WithSummary("Submits a zero-PII cargo item suggestion for admin review without modifying the active load draft.")
+            .Produces<ApiResponse<CargoItemSuggestionCheckResult>>(StatusCodes.Status200OK);
 
         return endpoints;
     }

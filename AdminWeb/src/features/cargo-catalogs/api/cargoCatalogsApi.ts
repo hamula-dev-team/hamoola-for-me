@@ -4,6 +4,10 @@ import {
 import type {
   CargoCategoryDto,
   CargoCategoryFormInput,
+  CargoItemSuggestionDto,
+  CargoItemTypeDto,
+  CargoItemTypeFormInput,
+  CargoSuggestionReviewAction,
   CargoTabKey,
   CatalogVersionsMap,
   DocumentTypeDto,
@@ -16,8 +20,9 @@ import type {
 const API_BASE = '/api/v1/admin/catalogs';
 const requestJson = createApiClient(API_BASE);
 
-const TAB_ENDPOINT: Record<CargoTabKey, string> = {
+const TAB_ENDPOINT: Record<Exclude<CargoTabKey, 'suggestions'>, string> = {
   cargo: 'cargo-categories',
+  itemTypes: 'cargo-item-types',
   units: 'measurement-units',
   packaging: 'packaging-units',
   documents: 'document-types',
@@ -136,8 +141,82 @@ export const cargoCatalogsApi = {
     });
   },
 
+  listCargoItemTypes(
+    cargoCategoryId?: string,
+    signal?: AbortSignal,
+  ): Promise<CargoItemTypeDto[]> {
+    const qs = cargoCategoryId
+      ? `?cargoCategoryId=${encodeURIComponent(cargoCategoryId)}`
+      : '';
+    return requestJson<CargoItemTypeDto[]>(`/${TAB_ENDPOINT.itemTypes}${qs}`, {
+      signal,
+    });
+  },
+  createCargoItemType(
+    payload: CargoItemTypeFormInput,
+  ): Promise<CargoItemTypeDto> {
+    return requestJson<CargoItemTypeDto>(`/${TAB_ENDPOINT.itemTypes}`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        hsCodePrefix: payload.hsCodePrefix.trim() || null,
+        advisoryNotesAr: payload.advisoryNotesAr.trim() || null,
+        advisoryNotesEn: payload.advisoryNotesEn.trim() || null,
+      }),
+    });
+  },
+  updateCargoItemType(
+    id: string,
+    payload: CargoItemTypeFormInput,
+    rowVersion?: string,
+  ): Promise<CargoItemTypeDto> {
+    return requestJson<CargoItemTypeDto>(`/${TAB_ENDPOINT.itemTypes}/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...payload,
+        hsCodePrefix: payload.hsCodePrefix.trim() || null,
+        advisoryNotesAr: payload.advisoryNotesAr.trim() || null,
+        advisoryNotesEn: payload.advisoryNotesEn.trim() || null,
+        rowVersion,
+      }),
+    });
+  },
+
+  listCargoItemSuggestions(
+    status?: string,
+    cargoCategoryId?: string,
+    signal?: AbortSignal,
+  ): Promise<CargoItemSuggestionDto[]> {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (cargoCategoryId) params.set('cargoCategoryId', cargoCategoryId);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return requestJson<CargoItemSuggestionDto[]>(
+      `/cargo-item-suggestions${qs}`,
+      { signal },
+    );
+  },
+  reviewCargoItemSuggestion(
+    id: string,
+    payload: {
+      action: CargoSuggestionReviewAction;
+      adminNote?: string | null;
+      matchedItemTypeId?: string | null;
+      newItemType?: Record<string, unknown> | null;
+      rowVersion?: string;
+    },
+  ): Promise<CargoItemSuggestionDto> {
+    return requestJson<CargoItemSuggestionDto>(
+      `/cargo-item-suggestions/${id}/review`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
   toggleActive(
-    tab: CargoTabKey,
+    tab: Exclude<CargoTabKey, 'suggestions'>,
     id: string,
     isActive: boolean,
     rowVersion?: string,
@@ -149,7 +228,7 @@ export const cargoCatalogsApi = {
   },
 
   reorder(
-    tab: CargoTabKey,
+    tab: Exclude<CargoTabKey, 'suggestions'>,
     orderedIds: string[],
   ): Promise<boolean> {
     return requestJson<boolean>(`/${TAB_ENDPOINT[tab]}/reorder`, {

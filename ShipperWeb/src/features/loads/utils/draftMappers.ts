@@ -41,6 +41,7 @@ export function createDefaultLoadItem(
 ): LocalDraftItemPayload {
   return {
     itemOrder,
+    cargoItemTypeId: null,
     pickupLocationId: null,
     dropoffLocationId: null,
     itemDescription: null,
@@ -124,6 +125,7 @@ export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload 
 
   const items: LocalDraftItemPayload[] = (detail.items ?? []).map((item) => ({
     itemOrder: item.itemOrder,
+    cargoItemTypeId: item.cargoItemTypeId ?? null,
     pickupLocationId: item.pickupLocationId,
     dropoffLocationId: item.dropoffLocationId,
     itemDescription: item.itemDescription,
@@ -206,6 +208,7 @@ export function payloadToUpsertRequest(
     )
     .map((item, idx) => ({
       itemOrder: idx + 1,
+      cargoItemTypeId: item.cargoItemTypeId ?? null,
       pickupLocationId: item.pickupLocationId,
       dropoffLocationId: item.dropoffLocationId,
       itemDescription: item.itemDescription?.trim() || null,

@@ -67,7 +67,8 @@ public sealed record UpsertLoadItemRequest(
     decimal? HeightCm = null,
     decimal? UnitVolumeCbm = null,
     bool IsStackable = true,
-    string? Notes = null);
+    string? Notes = null,
+    Guid? CargoItemTypeId = null);
 
 /// <summary>Request payload replacing itemized cargo lines on an existing Draft load.</summary>
 public sealed record ReplaceLoadItemsRequest(
@@ -232,7 +233,8 @@ public sealed record LoadItemDto(
     decimal? HeightCm,
     decimal? UnitVolumeCbm,
     bool IsStackable,
-    string? Notes);
+    string? Notes,
+    Guid? CargoItemTypeId = null);
 
 public sealed record LoadListItemDto(
     Guid LoadId,

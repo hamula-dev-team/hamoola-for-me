@@ -354,18 +354,49 @@ export function CargoCatalogsTable({
                     </>
                   )}
 
-                  {/* Individual Visibility */}
+                  {/* Audience Visibility */}
                   <td>
-                    <StatusBadge
-                      label={
-                        row.visibleToIndividualShipper
-                          ? t('catalogs:badges.individualAllowed')
-                          : t('catalogs:badges.commercialOnly')
-                      }
-                      tone={
-                        row.visibleToIndividualShipper ? 'success' : 'warning'
-                      }
-                    />
+                    {tab === 'cargo' ? (
+                      <div className="flex flex-wrap gap-1">
+                        {row.visibleToIndividualShipper && (
+                          <StatusBadge
+                            label={t('catalogs:badges.audienceIndividual')}
+                            tone="success"
+                          />
+                        )}
+                        {(row as CargoCategoryDto).visibleToCommercialShipper !== false && (
+                          <StatusBadge
+                            label={t('catalogs:badges.audienceCommercial')}
+                            tone="info"
+                          />
+                        )}
+                        {(row as CargoCategoryDto).visibleToTransportPartner !== false && (
+                          <StatusBadge
+                            label={t('catalogs:badges.audiencePartner')}
+                            tone="neutral"
+                          />
+                        )}
+                        {!row.visibleToIndividualShipper &&
+                          (row as CargoCategoryDto).visibleToCommercialShipper === false &&
+                          (row as CargoCategoryDto).visibleToTransportPartner === false && (
+                            <StatusBadge
+                              label={t('catalogs:badges.closedAudience')}
+                              tone="warning"
+                            />
+                          )}
+                      </div>
+                    ) : (
+                      <StatusBadge
+                        label={
+                          row.visibleToIndividualShipper
+                            ? t('catalogs:badges.individualAllowed')
+                            : t('catalogs:badges.commercialOnly')
+                        }
+                        tone={
+                          row.visibleToIndividualShipper ? 'success' : 'warning'
+                        }
+                      />
+                    )}
                   </td>
 
                   {/* Cargo specific flags */}

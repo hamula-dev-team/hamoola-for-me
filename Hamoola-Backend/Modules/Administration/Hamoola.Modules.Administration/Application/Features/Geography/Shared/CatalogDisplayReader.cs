@@ -57,7 +57,14 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
                 .Where(h => handlingIds.Contains(h.RequirementId) && h.IsActive)
                 .Select(h => new { h.RequirementId, h.NameAr, h.NameEn })
                 .ToDictionaryAsync(h => h.RequirementId, h => new CatalogDisplayName(h.NameAr, h.NameEn), ct);
-        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks, accessPoints, bodies, trailers, handling);
+        var cargoItemTypeIds = request.CargoItemTypeIds ?? [];
+        var cargoItemTypes = cargoItemTypeIds.Count == 0
+            ? new Dictionary<Guid, CatalogDisplayName>()
+            : await db.CargoItemTypes.AsNoTracking()
+                .Where(i => cargoItemTypeIds.Contains(i.CargoItemTypeId) && i.IsActive)
+                .Select(i => new { i.CargoItemTypeId, i.NameAr, i.NameEn })
+                .ToDictionaryAsync(i => i.CargoItemTypeId, i => new CatalogDisplayName(i.NameAr, i.NameEn), ct);
+        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks, accessPoints, bodies, trailers, handling, cargoItemTypes);
     }
 
     public async Task<CatalogDisplayLabelsDto> GetDisplayLabelsAsync(

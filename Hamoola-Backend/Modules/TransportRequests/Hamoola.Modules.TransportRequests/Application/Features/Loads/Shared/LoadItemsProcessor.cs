@@ -16,7 +16,9 @@ internal sealed class LoadItemsProcessor(IGeographyReferenceReader geoReader)
         IReadOnlyList<UpsertLoadItemRequest> requests,
         IReadOnlyList<LoadLocation> currentStops,
         int maxItemsPerLoad,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? primaryCargoCategoryId = null,
+        bool commercialEligible = false)
     {
         if (requests.Count > maxItemsPerLoad)
         {
@@ -98,6 +100,26 @@ internal sealed class LoadItemsProcessor(IGeographyReferenceReader geoReader)
                 }
             }
 
+            if (req.CargoItemTypeId.HasValue)
+            {
+                if (!primaryCargoCategoryId.HasValue)
+                {
+                    return Result<List<LoadItem>>.Failure(
+                        new DomainError("TransportRequests.Loads.CargoCategoryRequiredForItemType", ErrorKind.Validation));
+                }
+
+                var eligibleItem = await geoReader.IsActiveCargoItemTypeForCategoryAsync(
+                    req.CargoItemTypeId.Value,
+                    primaryCargoCategoryId.Value,
+                    commercialEligible,
+                    ct);
+                if (!eligibleItem)
+                {
+                    return Result<List<LoadItem>>.Failure(
+                        new DomainError("TransportRequests.Loads.CargoItemTypeInvalidOrIneligible", ErrorKind.Unprocessable));
+                }
+            }
+
             entities.Add(LoadItem.Create(
                 loadId: loadId,
                 itemOrder: req.ItemOrder,
@@ -113,7 +135,8 @@ internal sealed class LoadItemsProcessor(IGeographyReferenceReader geoReader)
                 heightCm: req.HeightCm,
                 unitVolumeCbm: req.UnitVolumeCbm,
                 isStackable: req.IsStackable,
-                notes: req.Notes));
+                notes: req.Notes,
+                cargoItemTypeId: req.CargoItemTypeId));
         }
 
         return Result<List<LoadItem>>.Success(entities);
@@ -199,6 +222,17 @@ internal sealed class LoadItemsProcessor(IGeographyReferenceReader geoReader)
                     new DomainError("TransportRequests.Loads.CustomPackagingNameRequired", ErrorKind.Unprocessable));
             }
 
+            CatalogCargoItemTypeSummary? itemType = null;
+            if (item.CargoItemTypeId.HasValue)
+            {
+                itemType = await geoReader.GetActiveCargoItemTypeAsync(item.CargoItemTypeId.Value, ct);
+                if (itemType is null || (load.PrimaryCargoCategoryId.HasValue && itemType.CargoCategoryId != load.PrimaryCargoCategoryId.Value))
+                {
+                    return Result<IReadOnlyList<PublishedItemSnapshot>>.Failure(
+                        new DomainError("TransportRequests.Loads.CargoItemTypeInvalidOrIneligible", ErrorKind.Unprocessable));
+                }
+            }
+
             snapshots.Add(new PublishedItemSnapshot(
                 item.ItemOrder,
                 item.ItemDescription,
@@ -208,7 +242,13 @@ internal sealed class LoadItemsProcessor(IGeographyReferenceReader geoReader)
                 item.UnitWeightKg,
                 item.TotalItemWeightKg,
                 item.UnitVolumeCbm,
-                item.IsStackable));
+                item.IsStackable,
+                CargoItemTypeId: itemType?.CargoItemTypeId,
+                CargoItemTypeCode: itemType?.Code,
+                CargoItemTypeNameAr: itemType?.NameAr,
+                CargoItemTypeNameEn: itemType?.NameEn,
+                HsCodePrefix: itemType?.HsCodePrefix,
+                RequiresSpecialHandlingNotice: itemType?.RequiresSpecialHandlingNotice ?? false));
         }
 
         return Result<IReadOnlyList<PublishedItemSnapshot>>.Success(snapshots);
@@ -230,5 +270,6 @@ internal sealed class LoadItemsProcessor(IGeographyReferenceReader geoReader)
         item.HeightCm,
         item.UnitVolumeCbm,
         item.IsStackable,
-        item.Notes);
+        item.Notes,
+        item.CargoItemTypeId);
 }

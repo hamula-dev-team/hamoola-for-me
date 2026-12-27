@@ -37,6 +37,8 @@ internal sealed class AdministrationDbContext(
     public DbSet<CustomLocationSuggestion> CustomLocationSuggestions => Set<CustomLocationSuggestion>();
     public DbSet<CustomLocationSuggestionSource> CustomLocationSuggestionSources => Set<CustomLocationSuggestionSource>();
     public DbSet<CargoCategory> CargoCategories => Set<CargoCategory>();
+    public DbSet<CargoItemType> CargoItemTypes => Set<CargoItemType>();
+    public DbSet<CargoItemSuggestion> CargoItemSuggestions => Set<CargoItemSuggestion>();
     public DbSet<MeasurementUnit> MeasurementUnits => Set<MeasurementUnit>();
     public DbSet<PackagingUnit> PackagingUnits => Set<PackagingUnit>();
     public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();

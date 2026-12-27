@@ -29,6 +29,7 @@ export interface LocalDraftStopPayload {
 
 export interface LocalDraftItemPayload {
   itemOrder: number;
+  cargoItemTypeId?: string | null;
   pickupLocationId: string | null;
   dropoffLocationId: string | null;
   itemDescription: string | null;

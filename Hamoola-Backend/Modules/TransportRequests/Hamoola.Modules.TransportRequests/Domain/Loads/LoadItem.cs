@@ -10,6 +10,7 @@ public sealed class LoadItem
     public int ItemOrder { get; private set; }
     public Guid? PickupLocationId { get; private set; }
     public Guid? DropoffLocationId { get; private set; }
+    public Guid? CargoItemTypeId { get; private set; }
 
     public string? ItemDescription { get; private set; }
     public decimal? Quantity { get; private set; }
@@ -40,7 +41,8 @@ public sealed class LoadItem
         decimal? heightCm,
         decimal? unitVolumeCbm,
         bool isStackable,
-        string? notes)
+        string? notes,
+        Guid? cargoItemTypeId = null)
     {
         var roundedQty = quantity.HasValue
             ? decimal.Round(quantity.Value, 2, MidpointRounding.AwayFromZero)
@@ -75,6 +77,7 @@ public sealed class LoadItem
             ItemOrder = itemOrder,
             PickupLocationId = pickupLocationId,
             DropoffLocationId = dropoffLocationId,
+            CargoItemTypeId = cargoItemTypeId,
             ItemDescription = TrimOrNull(itemDescription),
             Quantity = roundedQty,
             PackagingUnitId = packagingUnitId,

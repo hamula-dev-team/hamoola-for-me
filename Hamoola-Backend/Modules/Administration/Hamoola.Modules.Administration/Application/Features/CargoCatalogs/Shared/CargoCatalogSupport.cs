@@ -7,6 +7,7 @@ namespace Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Shar
 internal static class CargoCatalogSupport
 {
     public const string CargoKey = "CARGO_CATEGORIES";
+    public const string ItemTypesKey = "CARGO_ITEM_TYPES";
     public const string UnitsKey = "MEASUREMENT_UNITS";
     public const string PackagingKey = "PACKAGING_UNITS";
     public const string DocumentsKey = "DOCUMENT_TYPES";
@@ -86,5 +87,40 @@ internal static class CargoCatalogSupport
         }
 
         return null;
+    }
+
+    /// <summary>Normalizes Arabic and English suggestion names for v1 duplicate prevention.</summary>
+    public static string NormalizeSuggestionName(string? rawName)
+    {
+        if (string.IsNullOrWhiteSpace(rawName)) return string.Empty;
+        var chars = new List<char>(rawName.Length);
+        var lastWasSpace = true;
+        foreach (var ch in rawName.Trim())
+        {
+            // Strip Arabic harakat / tatweel
+            if (ch is >= '\u064B' and <= '\u065F' or '\u0670' or '\u0640')
+            {
+                continue;
+            }
+            if (char.IsWhiteSpace(ch))
+            {
+                if (!lastWasSpace)
+                {
+                    chars.Add(' ');
+                    lastWasSpace = true;
+                }
+                continue;
+            }
+            var mapped = ch switch
+            {
+                '\u0622' or '\u0623' or '\u0625' or '\u0671' => '\u0627', // آ أ إ ٱ -> ا
+                '\u0629' => '\u0647', // ة -> ه
+                '\u0649' => '\u064A', // ى -> ي
+                _ => char.ToLowerInvariant(ch),
+            };
+            chars.Add(mapped);
+            lastWasSpace = false;
+        }
+        return new string(chars.ToArray()).Trim();
     }
 }

@@ -4,6 +4,7 @@ import type {
   CachedCargoCatalog,
   CachedGeographyCatalog,
   CachedVehiclesCatalog,
+  CargoItemSuggestionCheckResult,
   CurrencyItem,
   ExternalMapCandidate,
   PublicGovernanceSync,
@@ -26,6 +27,7 @@ interface CargoSyncResponse {
   versions: Record<string, number>;
   fullSyncRequired: boolean;
   cargoCategories: CachedCargoCatalog['cargoCategories'] | null;
+  itemTypes?: CachedCargoCatalog['itemTypes'] | null;
   measurementUnits: CachedCargoCatalog['measurementUnits'] | null;
   packagingUnits: CachedCargoCatalog['packagingUnits'] | null;
   documentTypes: CachedCargoCatalog['documentTypes'] | null;
@@ -100,9 +102,11 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
   const v = cached?.versions ?? {};
   const missingPackaging = !cached?.data.packagingUnits?.length;
   const missingDocuments = !cached?.data.documentTypes?.length;
+  const missingItemTypes = !cached?.data.itemTypes?.length;
 
   const qs = new URLSearchParams({
     cargoVersion: String(v.cargoCategories ?? 0),
+    itemTypesVersion: String(missingItemTypes ? 0 : (v.cargoItemTypes ?? 0)),
     unitsVersion: String(v.measurementUnits ?? 0),
     packagingVersion: String(missingPackaging ? 0 : (v.packagingUnits ?? 0)),
     documentsVersion: String(missingDocuments ? 0 : (v.documentTypes ?? 0)),
@@ -115,6 +119,7 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
 
     const nextData: CachedCargoCatalog = {
       cargoCategories: res.cargoCategories ?? cached?.data.cargoCategories ?? [],
+      itemTypes: res.itemTypes ?? cached?.data.itemTypes ?? [],
       measurementUnits:
         res.measurementUnits ?? cached?.data.measurementUnits ?? [],
       packagingUnits: res.packagingUnits ?? cached?.data.packagingUnits ?? [],
@@ -125,6 +130,7 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
       res.fullSyncRequired ||
       !cached ||
       res.cargoCategories ||
+      res.itemTypes ||
       res.measurementUnits ||
       res.packagingUnits ||
       res.documentTypes
@@ -142,6 +148,32 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
     if (cached) return cached.data;
     throw err;
   }
+}
+
+export function checkCargoItemSuggestionDuplicate(
+  cargoCategoryId: string,
+  proposedName: string,
+  signal?: AbortSignal,
+): Promise<CargoItemSuggestionCheckResult> {
+  const qs = new URLSearchParams({ cargoCategoryId, proposedName });
+  return requestShipperApi<CargoItemSuggestionCheckResult>(
+    `/api/v1/catalogs/cargo-item-suggestions/check-duplicate?${qs.toString()}`,
+    { signal },
+  );
+}
+
+export function submitCargoItemSuggestion(payload: {
+  cargoCategoryId: string;
+  proposedName: string;
+  shortDescription?: string | null;
+}): Promise<CargoItemSuggestionCheckResult> {
+  return requestShipperApi<CargoItemSuggestionCheckResult>(
+    '/api/v1/catalogs/cargo-item-suggestions',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 async function syncVehiclesCatalog(): Promise<CachedVehiclesCatalog> {

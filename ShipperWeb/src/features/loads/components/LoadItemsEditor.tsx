@@ -1,10 +1,14 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { LocalDraftItemPayload } from '../../../shared/storage/shipperIndexedDb.ts';
-import type { PackagingUnitItem } from '../types/loads.types.ts';
+import type {
+  CargoItemTypeItem,
+  PackagingUnitItem,
+} from '../types/loads.types.ts';
 import { createDefaultLoadItem } from '../utils/draftMappers.ts';
+import { SuggestCargoItemModal } from './SuggestCargoItemModal.tsx';
 
 export interface LoadItemsEditorProps {
   items: LocalDraftItemPayload[];
@@ -12,6 +16,9 @@ export interface LoadItemsEditorProps {
   isEditing: boolean;
   isCommercial: boolean;
   isItemizedWeight: boolean;
+  primaryCargoCategoryId?: string | null;
+  primaryCategoryLabel?: string;
+  availableItemTypes?: CargoItemTypeItem[];
   packagingUnits: PackagingUnitItem[];
   maxItemsLimit: number;
   onUpdateItems: (
@@ -25,12 +32,16 @@ export function LoadItemsEditor({
   isEditing,
   isCommercial,
   isItemizedWeight,
+  primaryCargoCategoryId = null,
+  primaryCategoryLabel = '',
+  availableItemTypes = [],
   packagingUnits,
   maxItemsLimit,
   onUpdateItems,
 }: LoadItemsEditorProps) {
   const { t } = useTranslation('loads');
   const uid = useId();
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const defaultUnitId = packagingUnits[0]?.packagingUnitId ?? null;
 
   const updateItemAt = (
@@ -81,20 +92,34 @@ export function LoadItemsEditor({
           </span>
         </div>
 
-        {isEditing && items.length < maxItemsLimit && (
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateItems((prev) => [
-                ...prev,
-                createDefaultLoadItem(prev.length + 1, defaultUnitId),
-              ])
-            }
-            className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary bg-primary-soft px-3 text-[13px] font-bold text-primary-text hover:bg-primary/15"
-          >
-            <AppIcon name="plus" size="xs" />
-            <span>{t('editor.cargo.addItemBtn')}</span>
-          </button>
+        {isEditing && (
+          <div className="flex flex-wrap items-center gap-2">
+            {primaryCargoCategoryId && (
+              <button
+                type="button"
+                onClick={() => setSuggestOpen(true)}
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-bold text-ink-secondary hover:bg-surface-subtle"
+              >
+                <AppIcon name="plus" size="xs" />
+                <span>{t('editor.cargo.suggestNewItemBtn')}</span>
+              </button>
+            )}
+            {items.length < maxItemsLimit && (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateItems((prev) => [
+                    ...prev,
+                    createDefaultLoadItem(prev.length + 1, defaultUnitId),
+                  ])
+                }
+                className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary bg-primary-soft px-3 text-[13px] font-bold text-primary-text hover:bg-primary/15"
+              >
+                <AppIcon name="plus" size="xs" />
+                <span>{t('editor.cargo.addItemBtn')}</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -113,6 +138,17 @@ export function LoadItemsEditor({
               item.quantity && item.quantity > 0 && item.unitWeightKg && item.unitWeightKg > 0
                 ? Number((item.quantity * item.unitWeightKg).toFixed(2))
                 : null;
+
+            const selectedItemType = item.cargoItemTypeId
+              ? availableItemTypes.find(
+                  (it) => it.cargoItemTypeId === item.cargoItemTypeId,
+                ) ?? null
+              : null;
+            const advisoryNote = selectedItemType
+              ? lang === 'en'
+                ? selectedItemType.advisoryNotesEn ?? selectedItemType.advisoryNotesAr
+                : selectedItemType.advisoryNotesAr ?? selectedItemType.advisoryNotesEn
+              : null;
 
             return (
               <div
@@ -160,6 +196,44 @@ export function LoadItemsEditor({
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-12">
+                  {primaryCargoCategoryId && availableItemTypes.length > 0 && (
+                    <div className="sm:col-span-12">
+                      <label
+                        htmlFor={`${uid}-item-type-${idx}`}
+                        className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                      >
+                        {t('editor.cargo.itemTypeLabel')}
+                      </label>
+                      <SearchableSelect
+                        id={`${uid}-item-type-${idx}`}
+                        disabled={!isEditing}
+                        value={item.cargoItemTypeId ?? ''}
+                        onValueChange={(val) =>
+                          updateItemAt(idx, {
+                            cargoItemTypeId: val || null,
+                          })
+                        }
+                        className="shipper-input px-3 text-[13.5px]"
+                      >
+                        <option value="">
+                          {t('editor.cargo.itemTypeOtherOption')}
+                        </option>
+                        {availableItemTypes.map((it) => (
+                          <option key={it.cargoItemTypeId} value={it.cargoItemTypeId}>
+                            {lang === 'en' ? it.nameEn : it.nameAr}
+                            {it.hsCodePrefix ? ` (HS ${it.hsCodePrefix})` : ''}
+                          </option>
+                        ))}
+                      </SearchableSelect>
+                      {advisoryNote && (
+                        <div className="mt-2 flex items-start gap-2 rounded-[10px] border border-primary/20 bg-primary-soft/60 px-3 py-2 text-[12px] font-semibold text-primary-text">
+                          <AppIcon name="info" size="xs" className="mt-0.5 shrink-0" />
+                          <span>{advisoryNote}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="sm:col-span-5">
                     <label
                       htmlFor={`${uid}-item-desc-${idx}`}
@@ -387,6 +461,13 @@ export function LoadItemsEditor({
           })}
         </div>
       )}
+
+      <SuggestCargoItemModal
+        open={suggestOpen && Boolean(primaryCargoCategoryId)}
+        cargoCategoryId={primaryCargoCategoryId ?? ''}
+        categoryLabel={primaryCategoryLabel}
+        onClose={() => setSuggestOpen(false)}
+      />
     </div>
   );
 }

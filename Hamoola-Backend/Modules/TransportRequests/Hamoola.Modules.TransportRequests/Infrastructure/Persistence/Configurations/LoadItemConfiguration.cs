@@ -16,6 +16,7 @@ internal sealed class LoadItemConfiguration : IEntityTypeConfiguration<LoadItem>
         builder.Property(x => x.ItemOrder).HasColumnName("item_order").IsRequired();
         builder.Property(x => x.PickupLocationId).HasColumnName("pickup_location_id");
         builder.Property(x => x.DropoffLocationId).HasColumnName("dropoff_location_id");
+        builder.Property(x => x.CargoItemTypeId).HasColumnName("cargo_item_type_id");
 
         builder.Property(x => x.ItemDescription).HasColumnName("item_description");
         builder.Property(x => x.Quantity).HasColumnName("quantity").HasPrecision(12, 2);

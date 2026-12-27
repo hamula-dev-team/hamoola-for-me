@@ -139,6 +139,7 @@
     "summaryHeading": "Operational Summary",
     "routeHeading": "Route & Stops",
     "cargoCategory": "Cargo category",
+    "cargoItemTypesHeading": "Listed cargo item types",
     "bodyType": "Body Type",
     "trailerType": "Trailer Type",
     "temperatureControl": "Temperature Control",

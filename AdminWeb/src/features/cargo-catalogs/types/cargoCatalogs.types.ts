@@ -1,11 +1,12 @@
 import type { AppIconName } from '../../../shared/components/icons/iconNames.ts';
 
-export type CargoTabKey = 'cargo' | 'units' | 'packaging' | 'documents';
+export type CargoTabKey = 'cargo' | 'itemTypes' | 'suggestions' | 'units' | 'packaging' | 'documents';
 
 export type MeasurementUnitCategory = 'Weight' | 'Volume';
 
 export interface CatalogVersionsMap {
   cargoCategories?: number;
+  cargoItemTypes?: number;
   measurementUnits?: number;
   packagingUnits?: number;
   documentTypes?: number;
@@ -17,6 +18,8 @@ export interface CargoCategoryDto {
   nameAr: string;
   nameEn: string;
   visibleToIndividualShipper: boolean;
+  visibleToCommercialShipper?: boolean;
+  visibleToTransportPartner?: boolean;
   requiresCustomDescription: boolean;
   isRestrictedOrHazardous: boolean;
   isPhotoRequired: boolean;
@@ -25,6 +28,69 @@ export interface CargoCategoryDto {
   isActive: boolean;
   rowVersion?: string;
 }
+
+export interface CargoItemTypeDto {
+  cargoItemTypeId: string;
+  cargoCategoryId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  hsCodePrefix?: string | null;
+  advisoryNotesAr?: string | null;
+  advisoryNotesEn?: string | null;
+  visibleToIndividualShipper: boolean;
+  visibleToCommercialShipper: boolean;
+  isRestrictedOrHazardous: boolean;
+  requiresSpecialHandlingNotice: boolean;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion?: string;
+}
+
+export interface CargoItemTypeFormInput {
+  cargoCategoryId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  hsCodePrefix: string;
+  advisoryNotesAr: string;
+  advisoryNotesEn: string;
+  visibleToIndividualShipper: boolean;
+  visibleToCommercialShipper: boolean;
+  isRestrictedOrHazardous: boolean;
+  requiresSpecialHandlingNotice: boolean;
+  sortOrder: number;
+}
+
+export type CargoSuggestionStatus =
+  | 'Pending'
+  | 'NeedsClarification'
+  | 'Approved'
+  | 'MatchedExisting'
+  | 'Rejected'
+  | 'ReferredToSafety';
+
+export interface CargoItemSuggestionDto {
+  suggestionId: string;
+  cargoCategoryId: string;
+  proposedName: string;
+  shortDescription?: string | null;
+  submittedAccountType: string;
+  occurrenceCount: number;
+  status: CargoSuggestionStatus;
+  matchedItemTypeId?: string | null;
+  adminResolutionNote?: string | null;
+  firstSeenAtUtc: string;
+  lastSeenAtUtc: string;
+  rowVersion?: string;
+}
+
+export type CargoSuggestionReviewAction =
+  | 'Approve'
+  | 'MatchExisting'
+  | 'NeedsClarification'
+  | 'Reject'
+  | 'ReferToSafety';
 
 export interface MeasurementUnitDto {
   unitId: string;
@@ -72,6 +138,8 @@ export interface CargoCategoryFormInput {
   nameEn: string;
   iconKey: string;
   visibleToIndividualShipper: boolean;
+  visibleToCommercialShipper: boolean;
+  visibleToTransportPartner: boolean;
   isPhotoRequired: boolean;
   isRestrictedOrHazardous: boolean;
   sortOrder: number;
@@ -165,6 +233,9 @@ export function getCatalogRowId(tab: CargoTabKey, row: AnyCatalogRow): string {
       return (row as PackagingUnitDto).packagingUnitId;
     case 'documents':
       return (row as DocumentTypeDto).documentTypeId;
+    case 'itemTypes':
+    case 'suggestions':
+      return '';
   }
 }
 

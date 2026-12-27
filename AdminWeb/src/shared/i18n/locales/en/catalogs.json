@@ -4,6 +4,8 @@
   "syncLabel": "Synced",
   "tabs": {
     "cargo": "Cargo Categories",
+    "itemTypes": "Cargo Item Types",
+    "suggestions": "Item Suggestions",
     "units": "Measurement Units",
     "packaging": "Packaging Units",
     "documents": "Document Types"
@@ -39,6 +41,8 @@
   },
   "addButtons": {
     "cargo": "Add Cargo Category",
+    "itemTypes": "Add Cargo Item Type",
+    "suggestions": "Review Suggestions",
     "units": "Add Measurement Unit",
     "packaging": "Add Packaging Unit",
     "documents": "Add Document Type"
@@ -46,6 +50,8 @@
   "columns": {
     "order": "Order",
     "name": "Name",
+    "parentCategory": "Parent Category",
+    "hsCode": "HS Code",
     "code": "Code",
     "visibility": "Visibility",
     "photoRequired": "Photo Required",
@@ -63,6 +69,11 @@
     "protected": "Active (Protected)",
     "individualAllowed": "All Shippers",
     "commercialOnly": "Commercial Only",
+    "audienceIndividual": "Individual",
+    "audienceCommercial": "Commercial",
+    "audiencePartner": "Partner",
+    "closedAudience": "Closed",
+    "specialHandling": "Handling Notice",
     "photoRequiredYes": "Required",
     "photoRequiredNo": "Optional",
     "hazardous": "Restricted / Hazmat",
@@ -76,6 +87,8 @@
     "closeAria": "Close editor drawer",
     "createCargoTitle": "Add Cargo Category",
     "editCargoTitle": "Edit Category: {{name}}",
+    "createItemTypeTitle": "Add Official Cargo Item Type",
+    "editItemTypeTitle": "Edit Item Type: {{name}}",
     "createUnitTitle": "Add Measurement Unit",
     "editUnitTitle": "Edit Unit: {{name}}",
     "createPackagingTitle": "Add Packaging Unit",
@@ -123,7 +136,16 @@
     "unitNamePlaceholder": "Unit",
     "iconPicker": "Display Icon",
     "visibleToIndividual": "Visible to Individual Shipper",
-    "visibleToIndividualHint": "When off, shown only to Commercial Shippers & Partners.",
+    "visibleToIndividualHint": "When off, hidden from individual shippers.",
+    "visibleToCommercial": "Visible to Commercial Shipper",
+    "visibleToCommercialHint": "Available once commercial shipper profile is verified.",
+    "visibleToPartner": "Visible for Partner Capabilities",
+    "visibleToPartnerHint": "Allows transport partners to declare top-level capabilities.",
+    "parentCategory": "Parent Category",
+    "hsCodePrefix": "HS Code Prefix (Optional)",
+    "advisoryNotesAr": "Advisory Notes (Arabic, non-blocking)",
+    "advisoryNotesEn": "Advisory Notes (English, non-blocking)",
+    "requiresSpecialHandlingNotice": "Show Special Handling Notice Badge",
     "isPhotoRequired": "Require Cargo Photo on Publish",
     "isRestrictedOrHazardous": "Restricted / Hazardous Cargo",
     "requiresCustomDescription": "Opens Custom Description Field (Locked to OTHER)",
@@ -153,6 +175,8 @@
     "conversionPositive": "Conversion factor must be a number greater than zero.",
     "iconRequired": "Please select a display icon.",
     "sortOrderInvalid": "Sort order must be a non-negative integer.",
+    "categoryRequired": "Please select a parent category.",
+    "hsCodeFormat": "HS code prefix must be 2 to 6 digits.",
     "lastIndividualProtected": "Cannot deactivate the last active option visible to Individual Shippers.",
     "protectedRowLocked": "This system row is protected and cannot be deactivated."
   },
@@ -162,5 +186,34 @@
     "toggledActive": "Activated \"{{name}}\".",
     "toggledInactive": "Deactivated \"{{name}}\" for new loads.",
     "reordered": "Updated display order and catalog sync version."
+  },
+  "itemTypeForm": {
+    "identitySection": "1. Identity & Parent Category",
+    "audienceSection": "2. Audience Visibility",
+    "advisorySection": "3. Advisory Notes & Safety",
+    "parentVisibilityWarning": "Warning: the parent category is currently hidden for one of the audiences; this item stays hidden until the category is enabled."
+  },
+  "suggestions": {
+    "emptyTitle": "No Pending Suggestions",
+    "emptyDescription": "Zero-PII shipper cargo suggestions will appear here for moderation.",
+    "firstSeen": "First seen",
+    "lastSeen": "Last seen",
+    "selectExistingPlaceholder": "Select existing item type...",
+    "confirmMatch": "Confirm Match",
+    "status": {
+      "Pending": "Pending",
+      "NeedsClarification": "Needs Clarification",
+      "Approved": "Approved",
+      "MatchedExisting": "Matched Existing",
+      "Rejected": "Rejected",
+      "ReferredToSafety": "Referred to Safety"
+    },
+    "actions": {
+      "approve": "Approve as New",
+      "matchExisting": "Match Existing",
+      "clarify": "Request Clarification",
+      "referSafety": "Refer to Safety",
+      "reject": "Reject"
+    }
   }
 }

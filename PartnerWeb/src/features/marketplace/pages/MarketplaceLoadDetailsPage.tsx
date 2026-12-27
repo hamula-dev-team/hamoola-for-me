@@ -406,6 +406,31 @@ export function MarketplaceLoadDetailsPage() {
                       </SummaryValue>
                     )}
                   </div>
+                  {(load.cargoItemTypes?.length ?? 0) > 0 && (
+                    <div className="space-y-2 border-t border-line-subtle pt-3">
+                      <p className="text-[12.5px] font-bold text-ink-secondary">
+                        {t('marketplace:details.cargoItemTypesHeading')}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {load.cargoItemTypes!.map((it) => (
+                          <span
+                            key={it.cargoItemTypeId}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-primary-border/60 bg-primary-soft px-3 py-1 text-[12.5px] font-semibold text-primary-text"
+                          >
+                            <span>{lang === 'en' ? it.displayEn : it.displayAr}</span>
+                            {it.hsCodePrefix && (
+                              <span dir="ltr" className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-ink-secondary">
+                                HS {it.hsCodePrefix}
+                              </span>
+                            )}
+                            {it.requiresSpecialHandlingNotice && (
+                              <AppIcon name="alertTriangle" size="xs" className="text-warning" />
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {(load.handlingRequirements?.length ?? 0) > 0 && (
                     <div className="space-y-2 border-t border-line-subtle pt-3">
                       <p className="text-[12.5px] font-bold text-ink-secondary">

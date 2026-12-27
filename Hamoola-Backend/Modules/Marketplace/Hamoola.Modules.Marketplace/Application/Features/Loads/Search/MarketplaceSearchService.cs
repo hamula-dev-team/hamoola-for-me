@@ -34,6 +34,13 @@ public sealed record MarketplacePublicHandlingRequirementDto(
     string DisplayEn,
     bool IsMandatory);
 
+public sealed record MarketplacePublicCargoItemTypeDto(
+    Guid CargoItemTypeId,
+    string DisplayAr,
+    string DisplayEn,
+    string? HsCodePrefix = null,
+    bool RequiresSpecialHandlingNotice = false);
+
 public sealed record MarketplaceLoadSummaryDto(
     Guid PublishingCycleId,
     Guid LoadId,
@@ -77,7 +84,8 @@ public sealed record MarketplaceLoadSummaryDto(
     decimal? RequiredTempMaxC = null,
     string? TempControlMode = null,
     bool RequiresSpecialPermit = false,
-    IReadOnlyList<MarketplacePublicHandlingRequirementDto>? HandlingRequirements = null);
+    IReadOnlyList<MarketplacePublicHandlingRequirementDto>? HandlingRequirements = null,
+    IReadOnlyList<MarketplacePublicCargoItemTypeDto>? CargoItemTypes = null);
 
 /// <summary>Public route information resolved from verified catalog entries only.</summary>
 public sealed record MarketplacePublicStopDto(int SequenceOrder, string LocationType, string DisplayAr, string DisplayEn);

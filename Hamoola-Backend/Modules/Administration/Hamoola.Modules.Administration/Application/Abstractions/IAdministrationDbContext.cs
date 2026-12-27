@@ -28,6 +28,8 @@ internal interface IAdministrationDbContext
     DbSet<CustomLocationSuggestion> CustomLocationSuggestions { get; }
     DbSet<CustomLocationSuggestionSource> CustomLocationSuggestionSources { get; }
     DbSet<CargoCategory> CargoCategories { get; }
+    DbSet<CargoItemType> CargoItemTypes { get; }
+    DbSet<CargoItemSuggestion> CargoItemSuggestions { get; }
     DbSet<MeasurementUnit> MeasurementUnits { get; }
     DbSet<PackagingUnit> PackagingUnits { get; }
     DbSet<DocumentType> DocumentTypes { get; }

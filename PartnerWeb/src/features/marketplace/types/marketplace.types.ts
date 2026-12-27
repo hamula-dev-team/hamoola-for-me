@@ -84,6 +84,15 @@ export interface MarketplaceLoadSummaryDto {
   tempControlMode?: string | null;
   requiresSpecialPermit?: boolean;
   handlingRequirements?: MarketplacePublicHandlingRequirement[];
+  cargoItemTypes?: MarketplacePublicCargoItemType[];
+}
+
+export interface MarketplacePublicCargoItemType {
+  cargoItemTypeId: string;
+  displayAr: string;
+  displayEn: string;
+  hsCodePrefix?: string | null;
+  requiresSpecialHandlingNotice?: boolean;
 }
 
 export interface MarketplacePublicHandlingRequirement {

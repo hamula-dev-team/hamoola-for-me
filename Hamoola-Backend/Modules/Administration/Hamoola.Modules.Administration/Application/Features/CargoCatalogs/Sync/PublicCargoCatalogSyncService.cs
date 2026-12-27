@@ -6,19 +6,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Sync;
 
-/// <summary>Public read-only delta synchronization service for ShipperApp &amp; DriverApp cargo catalogs.</summary>
-internal sealed class PublicCargoCatalogSyncService(IAdministrationDbContext db)
+/// <summary>Public read-only delta synchronization service for Cargo Categories, Sub-Item Types, Units, Packaging &amp; Documents.</summary>
+internal sealed class PublicCargoCatalogSyncService(
+    IAdministrationDbContext db,
+    CargoCatalogEligibilityService eligibility)
 {
     public async Task<Result<PublicCargoCatalogSyncResponse>> SyncAsync(
         long clientCargoVersion,
         long clientUnitsVersion,
         long clientPackagingVersion,
         long clientDocumentsVersion,
-        CancellationToken ct)
+        CancellationToken ct,
+        long clientItemTypesVersion = 0)
     {
+        var audience = await eligibility.ResolveAsync(ct);
+
         var map = await db.CatalogVersions
             .AsNoTracking()
             .Where(v => v.CatalogKey == CargoCatalogSupport.CargoKey
+                     || v.CatalogKey == CargoCatalogSupport.ItemTypesKey
                      || v.CatalogKey == CargoCatalogSupport.UnitsKey
                      || v.CatalogKey == CargoCatalogSupport.PackagingKey
                      || v.CatalogKey == CargoCatalogSupport.DocumentsKey)
@@ -28,21 +34,79 @@ internal sealed class PublicCargoCatalogSyncService(IAdministrationDbContext db)
             CargoCategories: map.GetValueOrDefault(CargoCatalogSupport.CargoKey, 1),
             MeasurementUnits: map.GetValueOrDefault(CargoCatalogSupport.UnitsKey, 1),
             PackagingUnits: map.GetValueOrDefault(CargoCatalogSupport.PackagingKey, 1),
-            DocumentTypes: map.GetValueOrDefault(CargoCatalogSupport.DocumentsKey, 1));
+            DocumentTypes: map.GetValueOrDefault(CargoCatalogSupport.DocumentsKey, 1),
+            CargoItemTypes: map.GetValueOrDefault(CargoCatalogSupport.ItemTypesKey, 1));
 
         var fullSyncRequired = clientCargoVersion == 0
                             || clientUnitsVersion == 0
                             || clientPackagingVersion == 0
-                            || clientDocumentsVersion == 0;
+                            || clientDocumentsVersion == 0
+                            || clientItemTypesVersion == 0;
 
         IReadOnlyList<CargoCategoryDto>? cargo = null;
         if (clientCargoVersion < versions.CargoCategories)
         {
-            cargo = await db.CargoCategories
+            var cargoQuery = db.CargoCategories
                 .AsNoTracking()
-                .Where(c => c.IsActive)
+                .Where(c => c.IsActive);
+
+            // Enforce authoritative audience visibility when a non-staff portal caller requests the catalog
+            if (audience.IsAuthenticated && !audience.IsStaff)
+            {
+                if (audience.IsTransportPartner)
+                {
+                    cargoQuery = cargoQuery.Where(c => c.VisibleToTransportPartner);
+                }
+                else if (audience.CommercialShipperEligible)
+                {
+                    cargoQuery = cargoQuery.Where(c => c.VisibleToIndividualShipper || c.VisibleToCommercialShipper);
+                }
+                else
+                {
+                    cargoQuery = cargoQuery.Where(c => c.VisibleToIndividualShipper);
+                }
+            }
+
+            cargo = await cargoQuery
                 .OrderBy(c => c.SortOrder)
                 .Select(c => CargoCategoriesService.ToDto(c))
+                .ToListAsync(ct);
+        }
+
+        IReadOnlyList<CargoItemTypeDto>? itemTypes = null;
+        if (clientItemTypesVersion < versions.CargoItemTypes)
+        {
+            // Parent category AND item type must BOTH be active & eligible for the caller
+            var itemQuery = from i in db.CargoItemTypes.AsNoTracking()
+                            join c in db.CargoCategories.AsNoTracking() on i.CargoCategoryId equals c.CargoCategoryId
+                            where i.IsActive && c.IsActive
+                            select new { Item = i, Category = c };
+
+            if (audience.IsAuthenticated && !audience.IsStaff && !audience.IsTransportPartner)
+            {
+                if (audience.CommercialShipperEligible)
+                {
+                    itemQuery = itemQuery.Where(x =>
+                        (x.Category.VisibleToIndividualShipper || x.Category.VisibleToCommercialShipper)
+                        && (x.Item.VisibleToIndividualShipper || x.Item.VisibleToCommercialShipper));
+                }
+                else
+                {
+                    itemQuery = itemQuery.Where(x =>
+                        x.Category.VisibleToIndividualShipper
+                        && x.Item.VisibleToIndividualShipper);
+                }
+            }
+            else if (audience.IsAuthenticated && audience.IsTransportPartner)
+            {
+                itemQuery = itemQuery.Where(x => x.Category.VisibleToTransportPartner);
+            }
+
+            itemTypes = await itemQuery
+                .OrderBy(x => x.Category.SortOrder)
+                .ThenBy(x => x.Item.SortOrder)
+                .ThenBy(x => x.Item.NameAr)
+                .Select(x => CargoItemTypesService.ToDto(x.Item))
                 .ToListAsync(ct);
         }
 
@@ -80,6 +144,6 @@ internal sealed class PublicCargoCatalogSyncService(IAdministrationDbContext db)
         }
 
         return Result<PublicCargoCatalogSyncResponse>.Success(
-            new PublicCargoCatalogSyncResponse(versions, fullSyncRequired, cargo, units, packaging, docs));
+            new PublicCargoCatalogSyncResponse(versions, fullSyncRequired, cargo, units, packaging, docs, itemTypes));
     }
 }

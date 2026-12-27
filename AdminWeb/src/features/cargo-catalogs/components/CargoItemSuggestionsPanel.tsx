@@ -1,0 +1,256 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
+import type {
+  CargoCategoryDto,
+  CargoItemSuggestionDto,
+  CargoItemTypeDto,
+  CargoSuggestionReviewAction,
+} from '../types/cargoCatalogs.types.ts';
+
+export interface CargoItemSuggestionsPanelProps {
+  suggestions: CargoItemSuggestionDto[];
+  categories: CargoCategoryDto[];
+  itemTypes: CargoItemTypeDto[];
+  loading: boolean;
+  onApproveCreate: (suggestion: CargoItemSuggestionDto) => void;
+  onReviewAction: (
+    suggestion: CargoItemSuggestionDto,
+    action: Exclude<CargoSuggestionReviewAction, 'Approve'>,
+    options?: { matchedItemTypeId?: string; adminNote?: string },
+  ) => Promise<void>;
+}
+
+const STATUS_TONE: Record<
+  CargoItemSuggestionDto['status'],
+  'warning' | 'info' | 'success' | 'neutral'
+> = {
+  Pending: 'warning',
+  NeedsClarification: 'info',
+  ReferredToSafety: 'warning',
+  Approved: 'success',
+  MatchedExisting: 'info',
+  Rejected: 'neutral',
+};
+
+/**
+ * Zero-PII shipper suggestion moderation queue.
+ * Never displays shipper phone, email, user ID, or direct load links.
+ */
+export function CargoItemSuggestionsPanel({
+  suggestions,
+  categories,
+  itemTypes,
+  loading,
+  onApproveCreate,
+  onReviewAction,
+}: CargoItemSuggestionsPanelProps) {
+  const { t, i18n } = useTranslation(['catalogs', 'common']);
+  const isEn = i18n.language.startsWith('en');
+  const categoryMap = new Map(categories.map((c) => [c.cargoCategoryId, c]));
+  const [matchingId, setMatchingId] = useState<string | null>(null);
+  const [selectedMatchItemId, setSelectedMatchItemId] = useState<string>('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const accountLabel = (type: string) => {
+    if (type === 'SHIPPER_BUSINESS') return t('catalogs:badges.audienceCommercial');
+    if (type === 'TRANSPORT_PARTNER') return t('catalogs:badges.audiencePartner');
+    return t('catalogs:badges.audienceIndividual');
+  };
+
+  if (loading) {
+    return (
+      <div className="grid gap-3 md:grid-cols-2">
+        {[1, 2].map((n) => (
+          <div
+            key={n}
+            className="h-36 animate-pulse rounded-[16px] border border-line-subtle bg-surface"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (suggestions.length === 0) {
+    return (
+      <div className="rounded-[16px] border border-line-subtle bg-surface">
+        <EmptyState
+          icon="check"
+          title={t('catalogs:suggestions.emptyTitle')}
+          description={t('catalogs:suggestions.emptyDescription')}
+        />
+      </div>
+    );
+  }
+
+  const runAction = async (
+    s: CargoItemSuggestionDto,
+    action: Exclude<CargoSuggestionReviewAction, 'Approve'>,
+    options?: { matchedItemTypeId?: string; adminNote?: string },
+  ) => {
+    setBusyId(s.suggestionId);
+    try {
+      await onReviewAction(s, action, options);
+      setMatchingId(null);
+      setSelectedMatchItemId('');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {suggestions.map((s) => {
+        const cat = categoryMap.get(s.cargoCategoryId);
+        const isClosed =
+          s.status === 'Approved' ||
+          s.status === 'MatchedExisting' ||
+          s.status === 'Rejected';
+        const isMatching = matchingId === s.suggestionId;
+        const categoryItems = itemTypes.filter(
+          (i) => i.cargoCategoryId === s.cargoCategoryId && i.isActive,
+        );
+
+        return (
+          <article
+            key={s.suggestionId}
+            className="flex flex-col justify-between gap-3 rounded-[16px] border border-line-subtle bg-surface p-4"
+          >
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-[15px] font-extrabold text-ink">
+                    {s.proposedName}
+                  </h3>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
+                    <span>{cat ? (isEn ? cat.nameEn : cat.nameAr) : '—'}</span>
+                    <span>•</span>
+                    <span>{accountLabel(s.submittedAccountType)}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11.5px] font-extrabold text-primary-text tabular-nums">
+                    ×{s.occurrenceCount}
+                  </span>
+                  <StatusBadge
+                    label={t(`catalogs:suggestions.status.${s.status}`)}
+                    tone={STATUS_TONE[s.status]}
+                  />
+                </div>
+              </div>
+
+              {s.shortDescription && (
+                <p className="rounded-[10px] bg-surface-subtle px-3 py-2 text-[12.5px] font-medium text-ink-secondary">
+                  {s.shortDescription}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-semibold text-ink-faint">
+                <span>
+                  {t('catalogs:suggestions.firstSeen')}:{' '}
+                  {new Date(s.firstSeenAtUtc).toLocaleDateString(
+                    isEn ? 'en-GB' : 'ar-YE',
+                  )}
+                </span>
+                <span>
+                  {t('catalogs:suggestions.lastSeen')}:{' '}
+                  {new Date(s.lastSeenAtUtc).toLocaleDateString(
+                    isEn ? 'en-GB' : 'ar-YE',
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {!isClosed && (
+              <div className="space-y-2 border-t border-line-subtle pt-3">
+                {isMatching ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={selectedMatchItemId}
+                      onChange={(e) => setSelectedMatchItemId(e.target.value)}
+                      className="admin-input min-w-[180px] flex-1 px-3 text-[12.5px]"
+                    >
+                      <option value="">
+                        {t('catalogs:suggestions.selectExistingPlaceholder')}
+                      </option>
+                      {categoryItems.map((it) => (
+                        <option key={it.cargoItemTypeId} value={it.cargoItemTypeId}>
+                          {isEn ? it.nameEn : it.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!selectedMatchItemId || busyId === s.suggestionId}
+                      onClick={() =>
+                        void runAction(s, 'MatchExisting', {
+                          matchedItemTypeId: selectedMatchItemId,
+                        })
+                      }
+                      className="cursor-pointer rounded-[10px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white disabled:opacity-50"
+                    >
+                      {t('catalogs:suggestions.confirmMatch')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMatchingId(null)}
+                      className="cursor-pointer rounded-[10px] border border-line px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary"
+                    >
+                      {t('common:actions.cancel')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busyId === s.suggestionId}
+                      onClick={() => onApproveCreate(s)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-[10px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white hover:bg-primary-hover"
+                    >
+                      <AppIcon name="check" size="xs" />
+                      <span>{t('catalogs:suggestions.actions.approve')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === s.suggestionId}
+                      onClick={() => setMatchingId(s.suggestionId)}
+                      className="cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] font-bold text-ink hover:bg-surface-subtle"
+                    >
+                      {t('catalogs:suggestions.actions.matchExisting')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === s.suggestionId}
+                      onClick={() => void runAction(s, 'NeedsClarification')}
+                      className="cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary hover:bg-surface-subtle"
+                    >
+                      {t('catalogs:suggestions.actions.clarify')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === s.suggestionId}
+                      onClick={() => void runAction(s, 'ReferToSafety')}
+                      className="cursor-pointer rounded-[10px] border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-[12px] font-bold text-warning"
+                    >
+                      {t('catalogs:suggestions.actions.referSafety')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === s.suggestionId}
+                      onClick={() => void runAction(s, 'Reject')}
+                      className="cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] font-bold text-danger hover:bg-danger-soft"
+                    >
+                      {t('catalogs:suggestions.actions.reject')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}

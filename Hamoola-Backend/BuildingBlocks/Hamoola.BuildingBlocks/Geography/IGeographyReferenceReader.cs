@@ -15,6 +15,9 @@ public interface IGeographyReferenceReader
     Task<bool> IsActiveCurrencyAsync(string currencyCode, CancellationToken ct = default);
     Task<bool> IsActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default);
     Task<CatalogCargoCategorySummary?> GetActiveCargoCategoryAsync(Guid categoryId, CancellationToken ct = default);
+    Task<CatalogCargoItemTypeSummary?> GetActiveCargoItemTypeAsync(Guid itemTypeId, CancellationToken ct = default);
+    Task<bool> IsActiveCargoItemTypeForCategoryAsync(Guid itemTypeId, Guid categoryId, bool commercialEligible, CancellationToken ct = default);
+    Task<bool> IsCargoCategoryEligibleAsync(Guid categoryId, bool commercialEligible, CancellationToken ct = default);
     Task<bool> IsActiveTruckSpecAsync(Guid truckTypeId, Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default);
     Task<bool> DoesTruckSpecRequireTemperatureAsync(Guid? bodyTypeId, Guid? trailerTypeId, CancellationToken ct = default);
     Task<IReadOnlyList<CatalogHandlingRequirementSummary>> GetActiveHandlingRequirementsAsync(
@@ -93,7 +96,22 @@ public sealed record CatalogCargoCategorySummary(
     Guid CargoCategoryId,
     string Code,
     bool IsPhotoRequired,
-    bool RequiresCustomDescription);
+    bool RequiresCustomDescription,
+    bool VisibleToIndividualShipper = true,
+    bool VisibleToCommercialShipper = true,
+    bool VisibleToTransportPartner = true);
+
+public sealed record CatalogCargoItemTypeSummary(
+    Guid CargoItemTypeId,
+    Guid CargoCategoryId,
+    string Code,
+    string NameAr,
+    string NameEn,
+    string? HsCodePrefix,
+    bool VisibleToIndividualShipper,
+    bool VisibleToCommercialShipper,
+    bool IsRestrictedOrHazardous,
+    bool RequiresSpecialHandlingNotice);
 
 public sealed record CatalogDocumentTypeSummary(
     Guid DocumentTypeId,

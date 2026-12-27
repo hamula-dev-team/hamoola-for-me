@@ -163,8 +163,65 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 c.CargoCategoryId,
                 c.Code,
                 c.IsPhotoRequired,
-                c.RequiresCustomDescription))
+                c.RequiresCustomDescription,
+                c.VisibleToIndividualShipper,
+                c.VisibleToCommercialShipper,
+                c.VisibleToTransportPartner))
             .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<CatalogCargoItemTypeSummary?> GetActiveCargoItemTypeAsync(Guid itemTypeId, CancellationToken ct = default)
+    {
+        return await db.CargoItemTypes
+            .AsNoTracking()
+            .Where(i => i.CargoItemTypeId == itemTypeId && i.IsActive)
+            .Select(i => new CatalogCargoItemTypeSummary(
+                i.CargoItemTypeId,
+                i.CargoCategoryId,
+                i.Code,
+                i.NameAr,
+                i.NameEn,
+                i.HsCodePrefix,
+                i.VisibleToIndividualShipper,
+                i.VisibleToCommercialShipper,
+                i.IsRestrictedOrHazardous,
+                i.RequiresSpecialHandlingNotice))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<bool> IsCargoCategoryEligibleAsync(Guid categoryId, bool commercialEligible, CancellationToken ct = default)
+    {
+        var query = db.CargoCategories
+            .AsNoTracking()
+            .Where(c => c.CargoCategoryId == categoryId && c.IsActive);
+
+        query = commercialEligible
+            ? query.Where(c => c.VisibleToIndividualShipper || c.VisibleToCommercialShipper)
+            : query.Where(c => c.VisibleToIndividualShipper);
+
+        return await query.AnyAsync(ct);
+    }
+
+    public async Task<bool> IsActiveCargoItemTypeForCategoryAsync(
+        Guid itemTypeId,
+        Guid categoryId,
+        bool commercialEligible,
+        CancellationToken ct = default)
+    {
+        var query = from i in db.CargoItemTypes.AsNoTracking()
+                    join c in db.CargoCategories.AsNoTracking() on i.CargoCategoryId equals c.CargoCategoryId
+                    where i.CargoItemTypeId == itemTypeId
+                       && i.CargoCategoryId == categoryId
+                       && i.IsActive
+                       && c.IsActive
+                    select new { Item = i, Category = c };
+
+        query = commercialEligible
+            ? query.Where(x => (x.Category.VisibleToIndividualShipper || x.Category.VisibleToCommercialShipper)
+                            && (x.Item.VisibleToIndividualShipper || x.Item.VisibleToCommercialShipper))
+            : query.Where(x => x.Category.VisibleToIndividualShipper && x.Item.VisibleToIndividualShipper);
+
+        return await query.AnyAsync(ct);
     }
 
     public async Task<bool> IsActiveTruckSpecAsync(

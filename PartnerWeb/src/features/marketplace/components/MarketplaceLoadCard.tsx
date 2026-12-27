@@ -166,6 +166,15 @@ export function MarketplaceLoadCard({
             {load.cargoCategory[lang]}
           </span>
         )}
+        {load.cargoItemTypes && load.cargoItemTypes.length > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary-border/60 bg-primary-soft px-2.5 py-1 text-[11.5px] font-bold text-primary-text">
+            {load.cargoItemTypes
+              .slice(0, 2)
+              .map((it) => (lang === 'en' ? it.displayEn : it.displayAr))
+              .join(' · ')}
+            {load.cargoItemTypes.length > 2 ? ` +${load.cargoItemTypes.length - 2}` : ''}
+          </span>
+        )}
         {load.truckType?.[lang] && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-ink-secondary">
             <AppIcon name="truck" size="xs" />

@@ -251,7 +251,9 @@ internal sealed class LoadDraftsService(
                 request.Items,
                 resolvedLocations,
                 gov.SystemSettings.MaxItemsPerLoad,
-                ct);
+                ct,
+                request.PrimaryCargoCategoryId,
+                IsCommercialShipperEligible());
             if (!itemsResult.IsSuccess)
             {
                 return Result<LoadDetailDto>.Failure(itemsResult.Error!);
@@ -437,7 +439,9 @@ internal sealed class LoadDraftsService(
                     request.Items,
                     currentStops,
                     gov!.SystemSettings.MaxItemsPerLoad,
-                    ct);
+                    ct,
+                    request.PrimaryCargoCategoryId,
+                    IsCommercialShipperEligible());
                 if (!itemsResult.IsSuccess)
                 {
                     return Result<LoadDetailDto>.Failure(itemsResult.Error!);
@@ -725,7 +729,9 @@ internal sealed class LoadDraftsService(
             request.Items,
             currentStops,
             gov.SystemSettings.MaxItemsPerLoad,
-            ct);
+            ct,
+            load.PrimaryCargoCategoryId,
+            IsCommercialShipperEligible());
         if (!itemsResult.IsSuccess)
         {
             return Result<LoadDetailDto>.Failure(itemsResult.Error!);
@@ -801,6 +807,11 @@ internal sealed class LoadDraftsService(
             .ToListAsync(ct);
         return Result<LoadDetailDto>.Success(ToDto(load, stops, loadItems, attachments, isPhotoRequired, handlingRows));
     }
+
+    private bool IsCommercialShipperEligible() =>
+        actor.IsInRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin, HamoolaActorRoles.FinanceAdmin)
+        || (string.Equals(actor.AccountType, "SHIPPER_BUSINESS", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(actor.VerificationStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase));
 
     private async Task<bool> IsCategoryPhotoRequiredAsync(Guid? cargoCategoryId, CancellationToken ct)
     {

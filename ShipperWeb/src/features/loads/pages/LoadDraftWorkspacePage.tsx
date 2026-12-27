@@ -299,6 +299,7 @@ export function LoadDraftWorkspacePage() {
             isEditing={ws.isEditing}
             isCommercial={ws.isCommercial}
             cargoCategories={ws.cargoCategories}
+            cargoItemTypes={ws.catalogs?.cargo.itemTypes ?? []}
             weightUnits={ws.weightUnits}
             packagingUnits={ws.packagingUnits}
             maxItemsLimit={ws.maxItemsLimit}

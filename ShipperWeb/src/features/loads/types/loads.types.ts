@@ -180,8 +180,34 @@ export interface MeasurementUnitItem {
   isActive: boolean;
 }
 
+export interface CargoItemTypeItem {
+  cargoItemTypeId: string;
+  cargoCategoryId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  hsCodePrefix?: string | null;
+  advisoryNotesAr?: string | null;
+  advisoryNotesEn?: string | null;
+  visibleToIndividualShipper: boolean;
+  visibleToCommercialShipper: boolean;
+  isRestrictedOrHazardous: boolean;
+  requiresSpecialHandlingNotice: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface CargoItemSuggestionCheckResult {
+  duplicateFound: boolean;
+  suggestionId: string | null;
+  proposedName: string | null;
+  status: string | null;
+  occurrenceCount: number | null;
+}
+
 export interface CachedCargoCatalog {
   cargoCategories: CargoCategoryItem[];
+  itemTypes?: CargoItemTypeItem[];
   measurementUnits: MeasurementUnitItem[];
   packagingUnits?: PackagingUnitItem[];
   documentTypes?: DocumentTypeItem[];
@@ -405,6 +431,7 @@ export interface UpsertLoadHandlingRequirementItem {
 
 export interface UpsertLoadItemRequest {
   itemOrder: number;
+  cargoItemTypeId?: string | null;
   pickupLocationId: string | null;
   dropoffLocationId: string | null;
   itemDescription: string | null;
