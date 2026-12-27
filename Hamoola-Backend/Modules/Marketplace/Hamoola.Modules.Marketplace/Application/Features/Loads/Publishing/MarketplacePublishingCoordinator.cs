@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
@@ -10,11 +11,13 @@ namespace Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 
 /// <summary>
 /// Implements <see cref="ILoadPublishingCoordinator"/> to atomically create an active publishing cycle
-/// and freeze its immutable geographical snapshot (including Logistics Hubs, Regions, Cities, and Districts).
+/// and freeze its immutable geographical snapshot (including Logistics Hubs, Regions, Cities, and Districts)
+/// alongside a physically separated Fail-Closed <see cref="LoadPublicSearchIndex"/> row.
 /// </summary>
 internal sealed class MarketplacePublishingCoordinator(
     IMarketplaceDbContext db,
-    TimeProvider timeProvider) : ILoadPublishingCoordinator
+    TimeProvider timeProvider,
+    IGeographyReferenceReader? geoReader = null) : ILoadPublishingCoordinator
 {
     private static readonly string[] AllowedPricingModes = ["OpenBidding", "FixedPriceInstantBook"];
     private static readonly string[] AllowedAudiences = ["AllProviders", "IndependentDriversOnly", "TransportPartnersOnly"];
@@ -171,14 +174,59 @@ internal sealed class MarketplacePublishingCoordinator(
             command.Origin.LogisticsHubAccessPointId,
             command.Destination.LogisticsHubAccessPointId);
 
+        var originAnchor = await ResolvePublicAnchorAsync(command.Origin, ct);
+        var destAnchor = await ResolvePublicAnchorAsync(command.Destination, ct);
+        var publicSearchIndex = LoadPublicSearchIndex.Create(
+            cycle.PublishingCycleId,
+            originAnchor.Source,
+            originAnchor.Latitude,
+            originAnchor.Longitude,
+            destAnchor.Source,
+            destAnchor.Latitude,
+            destAnchor.Longitude,
+            nowUtc);
+
         db.LoadPublishingCycles.Add(cycle);
         db.LoadPublishingSnapshots.Add(snapshot);
+        db.LoadPublicSearchIndices.Add(publicSearchIndex);
         await db.SaveChangesAsync(ct);
 
         return Result<PublishLoadCycleResult>.Success(new PublishLoadCycleResult(
             cycle.PublishingCycleId,
             cycle.CycleNumber,
             cycle.PublishedAtUtc));
+    }
+
+    private async Task<(string Source, decimal? Latitude, decimal? Longitude)> ResolvePublicAnchorAsync(
+        PublishedStopSnapshot stop,
+        CancellationToken ct)
+    {
+        // Fail-Closed: without an authoritative geography reader or when custom fallback text is present,
+        // never promote a stop to a public anchor. Never read stop.Latitude / stop.Longitude here.
+        if (geoReader is null || !string.IsNullOrWhiteSpace(stop.CustomCityName))
+        {
+            return (LoadPublicSearchIndex.AnchorNone, null, null);
+        }
+
+        if (stop.LogisticsHubId is Guid hubId)
+        {
+            var hub = await geoReader.GetVerifiedLogisticsHubAsync(hubId, ct);
+            if (hub is not null)
+            {
+                return (LoadPublicSearchIndex.AnchorVerifiedLogisticsHub, hub.CenterLatitude, hub.CenterLongitude);
+            }
+        }
+
+        if (stop.CityId is Guid cityId)
+        {
+            var city = await geoReader.GetVerifiedCityAsync(cityId, ct);
+            if (city is not null && !city.IsOtherOption)
+            {
+                return (LoadPublicSearchIndex.AnchorVerifiedCity, city.CenterLatitude, city.CenterLongitude);
+            }
+        }
+
+        return (LoadPublicSearchIndex.AnchorNone, null, null);
     }
 
     private static readonly JsonSerializerOptions SnapshotJsonOptions = new()

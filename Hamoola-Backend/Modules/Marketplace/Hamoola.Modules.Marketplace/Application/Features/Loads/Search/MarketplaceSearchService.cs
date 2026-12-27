@@ -3,8 +3,21 @@ using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
+
+/// <summary>
+/// Pagination metadata for Marketplace search separating current-page unmapped items
+/// from the spatial-independent count of private-location loads matching non-spatial filters.
+/// </summary>
+public sealed record MarketplaceSearchPaginationMeta(
+    int Page,
+    int PageSize,
+    int TotalCount,
+    bool HasNextPage,
+    int UnmappedOnCurrentPageCount = 0,
+    int PrivateLocationMatchesCount = 0);
 
 public sealed record MarketplaceSearchFilters(
     Guid? OriginRegionId = null,
@@ -26,7 +39,8 @@ public sealed record MarketplaceSearchFilters(
     DateOnly? PickupDate = null,
     Guid? RadiusCityId = null,
     Guid? BodyTypeId = null,
-    Guid? TrailerTypeId = null);
+    Guid? TrailerTypeId = null,
+    string? LocationVisibility = null);
 
 public sealed record MarketplacePublicHandlingRequirementDto(
     Guid RequirementId,
@@ -108,7 +122,11 @@ public sealed record MarketplaceLoadSummaryDto(
     string? DisclosureSnapshotHash = null,
     bool InstantBookBlockedForReview = false,
     string? InstantBookBlockReasonCode = null,
-    IReadOnlyList<MarketplacePublicItemSummaryDto>? ItemSummaries = null);
+    IReadOnlyList<MarketplacePublicItemSummaryDto>? ItemSummaries = null,
+    bool OriginIsPrivateLocation = false,
+    bool DestinationIsPrivateLocation = false,
+    string OriginAnchorSource = "None",
+    string DestinationAnchorSource = "None");
 
 /// <summary>Public route information resolved from verified catalog entries only.</summary>
 public sealed record MarketplacePublicStopDto(int SequenceOrder, string LocationType, string DisplayAr, string DisplayEn);
@@ -119,79 +137,122 @@ internal sealed class MarketplaceSearchService(
     IGeographyReferenceReader geoReader,
     IMarketplaceSearchQuery searchQuery,
     INetworkMembershipReader networkMembershipReader,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IOptions<MarketplaceSearchOptions>? searchOptions = null)
 {
     private static readonly string[] IndependentDriverAudiences = ["AllProviders", "IndependentDriversOnly"];
     private static readonly string[] TransportPartnerAudiences = ["AllProviders", "TransportPartnersOnly"];
     private static readonly decimal[] SupportedRadiusKm = [25m, 50m, 100m, 250m, 500m];
 
-    public async Task<Result<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)>> SearchAsync(
+    public async Task<Result<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, MarketplaceSearchPaginationMeta Meta)>> SearchAsync(
         MarketplaceSearchFilters filters,
         CancellationToken ct)
     {
         if (!actor.IsAuthenticated || actor.ActorUserId is null)
         {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
                 new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
         }
 
         if (actor.IsInAnyRole(HamoolaActorRoles.FleetDriver))
         {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
                 new DomainError("Marketplace.Search.FleetDriverForbidden", ErrorKind.Forbidden));
+        }
+
+        // R1 privacy policy (F03-BR-021): public marketplace search never allows district/neighborhood probing
+        // for any role (including Admin/FinanceAdmin, who use dedicated audited operational endpoints).
+        if (filters.OriginDistrictId.HasValue || filters.DestinationDistrictId.HasValue)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.DistrictFilterDisabled", ErrorKind.Validation));
         }
 
         var visibilityResult = await ResolveVisibilityAsync(timeProvider.GetUtcNow(), ct);
         if (!visibilityResult.IsSuccess)
         {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(visibilityResult.Error!);
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(visibilityResult.Error!);
         }
 
-        if (filters.NearLatitude.HasValue ^ filters.NearLongitude.HasValue)
+        var normalizedLocationVisibility = NormalizeLocationVisibility(filters.LocationVisibility);
+        if (normalizedLocationVisibility is null)
         {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
-                new DomainError("Marketplace.Search.CoordinatePairRequired", ErrorKind.Validation));
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.InvalidLocationVisibility", ErrorKind.Validation));
         }
 
-        if (filters.NearLatitude.HasValue && (filters.NearLatitude.Value is < -90m or > 90m || filters.NearLongitude!.Value is < -180m or > 180m))
+        if (string.Equals(normalizedLocationVisibility, "PrivateOnly", StringComparison.Ordinal))
         {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
-                new DomainError("Marketplace.Search.InvalidCoordinates", ErrorKind.Validation));
-        }
-
-        if (filters.RadiusKm.HasValue && !SupportedRadiusKm.Contains(filters.RadiusKm.Value))
-        {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
-                new DomainError("Marketplace.Search.InvalidRadiusKm", ErrorKind.Validation));
-        }
-
-        var hasRawPoint = filters.NearLatitude.HasValue && filters.NearLongitude.HasValue;
-        if (filters.RadiusKm.HasValue && !filters.RadiusCityId.HasValue && !hasRawPoint)
-        {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
-                new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));
-        }
-
-        if (filters.RadiusCityId.HasValue && !filters.RadiusKm.HasValue)
-        {
-            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
-                new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));
-        }
-
-        if (filters.RadiusCityId is Guid radiusCityId)
-        {
-            var radiusCity = await geoReader.GetVerifiedCityAsync(radiusCityId, ct);
-            if (radiusCity is null || radiusCity.IsOtherOption)
-            {
-                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Failure(
-                    new DomainError("Marketplace.Search.RadiusCityInvalid", ErrorKind.Validation));
-            }
-
+            // Strict independence: PrivateOnly section never reads, validates, or depends on spatial radius parameters.
             filters = filters with
             {
-                NearLatitude = radiusCity.CenterLatitude,
-                NearLongitude = radiusCity.CenterLongitude,
+                LocationVisibility = "PrivateOnly",
+                NearLatitude = null,
+                NearLongitude = null,
+                RadiusKm = null,
+                RadiusCityId = null,
             };
+        }
+        else
+        {
+            filters = filters with { LocationVisibility = normalizedLocationVisibility };
+
+            var hasAnySpatialFilter = filters.NearLatitude.HasValue
+                || filters.NearLongitude.HasValue
+                || filters.RadiusKm.HasValue
+                || filters.RadiusCityId.HasValue;
+            if (hasAnySpatialFilter && !(searchOptions?.Value.EnableRadiusSearch ?? true))
+            {
+                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                    new DomainError("Marketplace.Search.RadiusSearchDisabled", ErrorKind.ServiceUnavailable));
+            }
+
+            if (filters.NearLatitude.HasValue ^ filters.NearLongitude.HasValue)
+            {
+                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                    new DomainError("Marketplace.Search.CoordinatePairRequired", ErrorKind.Validation));
+            }
+
+            if (filters.NearLatitude.HasValue && (filters.NearLatitude.Value is < -90m or > 90m || filters.NearLongitude!.Value is < -180m or > 180m))
+            {
+                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                    new DomainError("Marketplace.Search.InvalidCoordinates", ErrorKind.Validation));
+            }
+
+            if (filters.RadiusKm.HasValue && !SupportedRadiusKm.Contains(filters.RadiusKm.Value))
+            {
+                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                    new DomainError("Marketplace.Search.InvalidRadiusKm", ErrorKind.Validation));
+            }
+
+            var hasRawPoint = filters.NearLatitude.HasValue && filters.NearLongitude.HasValue;
+            if (filters.RadiusKm.HasValue && !filters.RadiusCityId.HasValue && !hasRawPoint)
+            {
+                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                    new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));
+            }
+
+            if (filters.RadiusCityId.HasValue && !filters.RadiusKm.HasValue)
+            {
+                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                    new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));
+            }
+
+            if (filters.RadiusCityId is Guid radiusCityId)
+            {
+                var radiusCity = await geoReader.GetVerifiedCityAsync(radiusCityId, ct);
+                if (radiusCity is null || radiusCity.IsOtherOption)
+                {
+                    return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                        new DomainError("Marketplace.Search.RadiusCityInvalid", ErrorKind.Validation));
+                }
+
+                filters = filters with
+                {
+                    NearLatitude = radiusCity.CenterLatitude,
+                    NearLongitude = radiusCity.CenterLongitude,
+                };
+            }
         }
 
         IReadOnlyList<Guid>? expandedOrigin = null;
@@ -212,7 +273,17 @@ internal sealed class MarketplaceSearchService(
             expandedDest,
             visibilityResult.Value!,
             ct);
-        return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>.Success(result);
+        return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Success(result);
+    }
+
+    private static string? NormalizeLocationVisibility(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "All";
+        var trimmed = raw.Trim();
+        if (string.Equals(trimmed, "All", StringComparison.OrdinalIgnoreCase)) return "All";
+        if (string.Equals(trimmed, "PublicOnly", StringComparison.OrdinalIgnoreCase)) return "PublicOnly";
+        if (string.Equals(trimmed, "PrivateOnly", StringComparison.OrdinalIgnoreCase)) return "PrivateOnly";
+        return null;
     }
 
     public async Task<Result<MarketplaceLoadSummaryDto>> GetPublishedLoadDetailsAsync(

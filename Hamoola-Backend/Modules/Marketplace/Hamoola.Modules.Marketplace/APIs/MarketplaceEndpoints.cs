@@ -39,6 +39,7 @@ internal static class MarketplaceEndpoints
             Guid? trailerTypeId,
             string? pricingMode,
             string? pickupDate,
+            string? locationVisibility,
             int? page,
             int? pageSize,
             MarketplaceSearchService svc,
@@ -82,7 +83,8 @@ internal static class MarketplaceEndpoints
                 PickupDate: parsedPickupDate,
                 RadiusCityId: radiusCityId,
                 BodyTypeId: bodyTypeId,
-                TrailerTypeId: trailerTypeId);
+                TrailerTypeId: trailerTypeId,
+                LocationVisibility: locationVisibility);
 
             var result = await svc.SearchAsync(filters, ct);
             if (!result.IsSuccess)

@@ -122,7 +122,9 @@ public sealed class Phase5DraftsMarketplaceDisclosureTests
             RequiresSpecialPermit: false,
             CycleVersion: 3,
             EstimatedDistanceKm: 245.5m,
-            EstimatedDurationMinutes: 210);
+            EstimatedDurationMinutes: 210,
+            OriginAnchorSource: "VerifiedCity",
+            DestinationAnchorSource: "VerifiedCity");
 
         var projected = Assert.Single(await MarketplacePublicProjection.ProjectAsync(
             [source], new RestrictedCatalog(restrictedCat: false, restrictedItem: true), TestContext.Current.CancellationToken));

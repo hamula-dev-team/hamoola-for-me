@@ -573,7 +573,7 @@ public sealed class TransportRequestsAndMarketplaceTests
         public Guid? LastDetailsCycleId { get; private set; }
         public MarketplaceLoadSummaryDto? LoadDetails { get; set; }
 
-        public Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)> SearchPublishedLoadsAsync(
+        public Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, MarketplaceSearchPaginationMeta Meta)> SearchPublishedLoadsAsync(
             MarketplaceSearchFilters filters,
             IReadOnlyList<Guid>? expandedOriginRegionIds,
             IReadOnlyList<Guid>? expandedDestRegionIds,
@@ -582,8 +582,8 @@ public sealed class TransportRequestsAndMarketplaceTests
         {
             LastVisibility = visibility;
             LastFilters = filters;
-            return Task.FromResult<(IReadOnlyList<MarketplaceLoadSummaryDto>, PaginationMeta)>(
-                ([], new PaginationMeta(1, 20, 0, false)));
+            return Task.FromResult<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>(
+                ([], new MarketplaceSearchPaginationMeta(1, 20, 0, false)));
         }
 
         public Task<MarketplaceLoadSummaryDto?> GetPublishedLoadDetailsAsync(
@@ -653,18 +653,20 @@ public sealed class TransportRequestsAndMarketplaceTests
         var driverQuery = new CapturingSearchQuery();
         var driverAccountId = Guid.CreateVersion7();
         var driverSvc = new MarketplaceSearchService(new StubActor(true, driverAccountId, HamoolaActorRoles.IndependentDriver), geo, driverQuery, failClosedNetwork, time);
-        var originDistrictId = Guid.CreateVersion7();
-        var destinationDistrictId = Guid.CreateVersion7();
-        Assert.True((await driverSvc.SearchAsync(new MarketplaceSearchFilters(
-            OriginDistrictId: originDistrictId,
-            DestinationDistrictId: destinationDistrictId), CancellationToken.None)).IsSuccess);
+        // P0-1A / F03-BR-021: District filtering is blocked in public marketplace search in R1.
+        var blockedDistrictRes = await driverSvc.SearchAsync(new MarketplaceSearchFilters(
+            OriginDistrictId: Guid.CreateVersion7(),
+            DestinationDistrictId: Guid.CreateVersion7()), CancellationToken.None);
+        Assert.False(blockedDistrictRes.IsSuccess);
+        Assert.Equal(ErrorKind.Validation, blockedDistrictRes.Error!.Kind);
+        Assert.Equal("Marketplace.Search.DistrictFilterDisabled", blockedDistrictRes.Error.Code);
+
+        Assert.True((await driverSvc.SearchAsync(new MarketplaceSearchFilters(), CancellationToken.None)).IsSuccess);
         Assert.Equal(["AllProviders", "IndependentDriversOnly"], driverQuery.LastVisibility!.AllowedAudiences);
         Assert.False(driverQuery.LastVisibility.IncludeAllDistributionPhases);
         Assert.Equal(driverAccountId, driverQuery.LastVisibility.OwnBidderAccountId);
         Assert.NotNull(driverQuery.LastVisibility.MemberNetworkOwnerAccountIds);
         Assert.Empty(driverQuery.LastVisibility.MemberNetworkOwnerAccountIds);
-        Assert.Equal(originDistrictId, driverQuery.LastFilters!.OriginDistrictId);
-        Assert.Equal(destinationDistrictId, driverQuery.LastFilters.DestinationDistrictId);
 
         var partnerQuery = new CapturingSearchQuery();
         var partnerAccountId = Guid.CreateVersion7();
@@ -980,6 +982,7 @@ public sealed class TransportRequestsAndMarketplaceTests
         var otherPartnerLoad = Assert.Single(otherPartnerItems, item => item.LoadId == partnerLoadId);
         Assert.Null(otherPartnerLoad.OwnBidStatus);
 
+        // P0-1A / F03-BR-021: District filtering is disabled in public marketplace search (defense-in-depth at query layer too).
         var (districtItems, _) = await pgQuery.SearchPublishedLoadsAsync(
             new MarketplaceSearchFilters(
                 OriginDistrictId: filteredOriginDistrictId,
@@ -989,10 +992,13 @@ public sealed class TransportRequestsAndMarketplaceTests
             null,
             new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
             CancellationToken.None);
-        var districtLoad = Assert.Single(districtItems);
-        Assert.Equal(districtLoadId, districtLoad.LoadId);
+        var districtLoadIds = districtItems.Select(x => x.LoadId).ToHashSet();
+        Assert.Contains(partnerLoadId, districtLoadIds);
+        Assert.Contains(districtLoadId, districtLoadIds);
 
-        var (dateItems, _) = await pgQuery.SearchPublishedLoadsAsync(
+        // P0-1A / K1: With configurable Asia/Aden fallback when catalog time_zone_id is NULL,
+        // pickupDate now correctly matches visible partner loads scheduled for FixedNowUtc.AddDays(1).
+        var (dateItems, dateMeta) = await pgQuery.SearchPublishedLoadsAsync(
             new MarketplaceSearchFilters(
                 PageSize: 100,
                 PickupDate: DateOnly.FromDateTime(FixedNowUtc.UtcDateTime.AddDays(1))),
@@ -1000,7 +1006,13 @@ public sealed class TransportRequestsAndMarketplaceTests
             null,
             new MarketplaceSearchVisibilityContext(["AllProviders", "TransportPartnersOnly"], false, FixedNowUtc),
             CancellationToken.None);
-        Assert.Empty(dateItems);
+        var dateLoadIds = dateItems.Select(x => x.LoadId).ToHashSet();
+        Assert.Contains(partnerLoadId, dateLoadIds);
+        Assert.Contains(districtLoadId, dateLoadIds);
+        Assert.DoesNotContain(driverLoadId, dateLoadIds);
+        Assert.DoesNotContain(privateLoadId, dateLoadIds);
+        // Seeded without load_public_search_index -> Fail-Closed as private location!
+        Assert.True(dateMeta.PrivateLocationMatchesCount >= 2);
 
         await mktTx.RollbackAsync();
     }

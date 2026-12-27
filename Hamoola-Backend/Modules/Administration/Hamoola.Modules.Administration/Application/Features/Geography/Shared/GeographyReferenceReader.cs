@@ -43,7 +43,15 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
     {
         return await db.Cities
             .AsNoTracking()
-            .Where(c => c.CityId == cityId && c.IsActive && c.VerificationStatus == VerifiedStatus)
+            .Where(c => c.CityId == cityId
+                     && c.IsActive
+                     && c.VerificationStatus == VerifiedStatus
+                     && db.Regions.Any(r => r.RegionId == c.RegionId
+                                         && r.IsActive
+                                         && r.VerificationStatus == VerifiedStatus
+                                         && db.Countries.Any(co => co.CountryId == r.CountryId
+                                                                && co.IsActive
+                                                                && co.VerificationStatus == VerifiedStatus)))
             .Select(c => new GeoCitySummary(
                 c.CityId,
                 c.RegionId,

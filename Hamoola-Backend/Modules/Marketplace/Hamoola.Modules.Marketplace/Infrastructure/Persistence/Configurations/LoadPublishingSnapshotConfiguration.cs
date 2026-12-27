@@ -8,7 +8,7 @@ internal sealed class LoadPublishingSnapshotConfiguration : IEntityTypeConfigura
 {
     public void Configure(EntityTypeBuilder<LoadPublishingSnapshot> builder)
     {
-        builder.ToTable("load_publishing_snapshots", tb => tb.HasTrigger("trg_lps_immutable"));
+        builder.ToTable("load_publishing_snapshots", tb => tb.HasTrigger("trg_load_publishing_snapshots_immutable"));
         builder.HasKey(x => x.PublishingCycleId);
 
         builder.Property(x => x.PublishingCycleId).HasColumnName("publishing_cycle_id").ValueGeneratedNever();

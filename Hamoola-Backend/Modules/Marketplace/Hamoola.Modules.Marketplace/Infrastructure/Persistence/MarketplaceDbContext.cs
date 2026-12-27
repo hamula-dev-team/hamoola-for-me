@@ -14,6 +14,7 @@ internal sealed class MarketplaceDbContext(
 
     public DbSet<LoadPublishingCycle> LoadPublishingCycles => Set<LoadPublishingCycle>();
     public DbSet<LoadPublishingSnapshot> LoadPublishingSnapshots => Set<LoadPublishingSnapshot>();
+    public DbSet<LoadPublicSearchIndex> LoadPublicSearchIndices => Set<LoadPublicSearchIndex>();
     public DbSet<LoadHold> LoadHolds => Set<LoadHold>();
     public DbSet<Bid> Bids => Set<Bid>();
     public DbSet<BidRevisionHistory> BidRevisionHistory => Set<BidRevisionHistory>();

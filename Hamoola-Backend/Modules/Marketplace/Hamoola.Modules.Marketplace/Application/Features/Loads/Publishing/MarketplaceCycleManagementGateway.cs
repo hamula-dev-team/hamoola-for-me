@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
@@ -14,7 +15,8 @@ namespace Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 internal sealed class MarketplaceCycleManagementGateway(
     IMarketplaceDbContext db,
     IAccountDisplayReader accountDisplay,
-    TimeProvider timeProvider) : IMarketplaceCycleManagementGateway
+    TimeProvider timeProvider,
+    IGeographyReferenceReader? geoReader = null) : IMarketplaceCycleManagementGateway
 {
     private static readonly string[] AllowedRepublishFromStatuses =
         ["BiddingExpired", "BiddingClosed", "ClosedByAdmin"];
@@ -238,7 +240,7 @@ internal sealed class MarketplaceCycleManagementGateway(
                 new DomainError("Marketplace.Publishing.MaxCyclesReached", ErrorKind.Unprocessable));
         }
 
-        var coordinator = new MarketplacePublishingCoordinator(db, timeProvider);
+        var coordinator = new MarketplacePublishingCoordinator(db, timeProvider, geoReader);
         return await coordinator.CreateAndPersistCycleAsync(command, latestCycle.CycleNumber + 1, ct);
     }
 

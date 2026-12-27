@@ -10,6 +10,7 @@ internal interface IMarketplaceDbContext
 {
     DbSet<LoadPublishingCycle> LoadPublishingCycles { get; }
     DbSet<LoadPublishingSnapshot> LoadPublishingSnapshots { get; }
+    DbSet<LoadPublicSearchIndex> LoadPublicSearchIndices { get; }
     DbSet<LoadHold> LoadHolds { get; }
     DbSet<Bid> Bids { get; }
     DbSet<BidRevisionHistory> BidRevisionHistory { get; }
@@ -29,7 +30,7 @@ internal sealed record MarketplaceSearchVisibilityContext(
 
 internal interface IMarketplaceSearchQuery
 {
-    Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, PaginationMeta Meta)> SearchPublishedLoadsAsync(
+    Task<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, MarketplaceSearchPaginationMeta Meta)> SearchPublishedLoadsAsync(
         MarketplaceSearchFilters filters,
         IReadOnlyList<Guid>? expandedOriginRegionIds,
         IReadOnlyList<Guid>? expandedDestRegionIds,

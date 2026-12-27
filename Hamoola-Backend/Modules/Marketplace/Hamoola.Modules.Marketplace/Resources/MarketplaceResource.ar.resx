@@ -186,4 +186,13 @@
   <data name="Marketplace.Eligibility.SecurityDepositShortfall" xml:space="preserve">
     <value>يوجد عجز مستحق في الكفالة التشغيلية لحسابك؛ يُرجى استكمال الكفالة قبل تقديم عروض جديدة أو الحجز الفوري.</value>
   </data>
+  <data name="Marketplace.Search.InvalidLocationVisibility" xml:space="preserve">
+    <value>قيمة تصفية خصوصية الموقع غير صالحة. القيم المسموحة: All أو PublicOnly أو PrivateOnly.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusSearchDisabled" xml:space="preserve">
+    <value>البحث ضمن النطاق الجغرافي معطّل مؤقتاً؛ يمكنك استخدام البحث حسب المدينة أو المرفق اللوجستي أو المنطقة.</value>
+  </data>
+  <data name="Marketplace.Search.DistrictFilterDisabled" xml:space="preserve">
+    <value>تم تعطيل البحث حسب المديرية أو الحي في السوق العام لحماية خصوصية المواقع؛ يمكنك البحث حسب المنطقة أو المدينة أو المرفق اللوجستي العام.</value>
+  </data>
 </root>

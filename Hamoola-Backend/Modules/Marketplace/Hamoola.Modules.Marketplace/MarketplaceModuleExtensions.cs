@@ -46,6 +46,13 @@ public static class MarketplaceModuleExtensions
         services.TryAddScoped<IProviderEligibilityGate, PermissiveProviderEligibilityGate>();
         services.AddScoped<ILoadPublishingCoordinator, MarketplacePublishingCoordinator>();
         services.AddScoped<IMarketplaceCycleManagementGateway, MarketplaceCycleManagementGateway>();
+        services.AddOptions<MarketplaceSearchOptions>()
+            .Bind(configuration.GetSection(MarketplaceSearchOptions.SectionName))
+            .Validate(
+                o => MarketplaceSearchOptions.IsValidIanaTimeZoneId(o.DefaultPickupTimeZoneId),
+                "Marketplace:DefaultPickupTimeZoneId must be a valid IANA time zone ID.")
+            .ValidateOnStart();
+
         services.AddScoped<IMarketplaceSearchQuery, PostGisMarketplaceSearchQuery>();
         services.AddScoped<MarketplaceSearchService>();
         services.AddScoped<BiddingService>();

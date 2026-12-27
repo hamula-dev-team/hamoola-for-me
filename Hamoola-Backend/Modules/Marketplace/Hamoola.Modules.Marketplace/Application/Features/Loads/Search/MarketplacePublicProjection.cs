@@ -14,7 +14,8 @@ internal sealed record MarketplacePublicSource(
     Guid? BodyTypeId = null, Guid? TrailerTypeId = null,
     decimal? RequiredTempMinC = null, decimal? RequiredTempMaxC = null,
     string? TempControlMode = null, bool RequiresSpecialPermit = false,
-    int CycleVersion = 1, decimal? EstimatedDistanceKm = null, int? EstimatedDurationMinutes = null);
+    int CycleVersion = 1, decimal? EstimatedDistanceKm = null, int? EstimatedDurationMinutes = null,
+    string OriginAnchorSource = "None", string DestinationAnchorSource = "None");
 
 internal sealed record PublicStopReference(int SequenceOrder, string LocationType, Guid? RegionId, Guid? CityId, Guid? HubId);
 internal sealed record PublicHandlingReference(Guid RequirementId, bool IsMandatory);
@@ -140,6 +141,14 @@ internal static class MarketplacePublicProjection
                 var name = Resolve(r, labels);
                 return new MarketplacePublicStopDto(r.SequenceOrder, r.LocationType, name.Ar, name.En);
             }).ToArray();
+            var originIsPrivateLocation = s.OriginAnchorSource is not ("VerifiedLogisticsHub" or "VerifiedCity");
+            var destIsPrivateLocation = s.DestinationAnchorSource is not ("VerifiedLogisticsHub" or "VerifiedCity");
+            var safePublicDistanceKm = !originIsPrivateLocation && !destIsPrivateLocation
+                ? s.EstimatedDistanceKm
+                : null;
+            var safePublicDurationMinutes = !originIsPrivateLocation && !destIsPrivateLocation
+                ? s.EstimatedDurationMinutes
+                : null;
             return new MarketplaceLoadSummaryDto(
                 s.PublishingCycleId, s.LoadId, s.PublicLoadNumber, s.PricingMode, s.Audience,
                 s.LoadCurrency, s.FreightPriceAmount, s.EstimatedTotalWeightKg, s.EstimatedTotalVolumeCbm,
@@ -166,15 +175,19 @@ internal static class MarketplacePublicProjection
                 HandlingRequirements: handlingDtos,
                 CargoItemTypes: cargoItemDtos,
                 CycleVersion: s.CycleVersion,
-                EstimatedDistanceKm: s.EstimatedDistanceKm,
-                EstimatedDurationMinutes: s.EstimatedDurationMinutes,
+                EstimatedDistanceKm: safePublicDistanceKm,
+                EstimatedDurationMinutes: safePublicDurationMinutes,
                 CargoPhotoCount: cargoPhotoCount,
                 IsRestrictedOrHazardous: disclosure.IsRestrictedOrHazardous,
                 RequiresDisclosureAcknowledgement: disclosure.RequiresDisclosureAcknowledgement,
                 DisclosureSnapshotHash: disclosure.DisclosureSnapshotHash,
                 InstantBookBlockedForReview: disclosure.InstantBookBlockedForReview,
                 InstantBookBlockReasonCode: disclosure.InstantBookBlockReasonCode,
-                ItemSummaries: itemSummaries);
+                ItemSummaries: itemSummaries,
+                OriginIsPrivateLocation: originIsPrivateLocation,
+                DestinationIsPrivateLocation: destIsPrivateLocation,
+                OriginAnchorSource: originIsPrivateLocation ? "None" : s.OriginAnchorSource,
+                DestinationAnchorSource: destIsPrivateLocation ? "None" : s.DestinationAnchorSource);
         }).ToArray();
     }
 

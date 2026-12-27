@@ -186,4 +186,13 @@
   <data name="Marketplace.Eligibility.SecurityDepositShortfall" xml:space="preserve">
     <value>Your account has an outstanding operational security deposit shortfall; please replenish it before bidding or instant-booking.</value>
   </data>
+  <data name="Marketplace.Search.InvalidLocationVisibility" xml:space="preserve">
+    <value>Invalid location visibility filter. Allowed values: All, PublicOnly, or PrivateOnly.</value>
+  </data>
+  <data name="Marketplace.Search.RadiusSearchDisabled" xml:space="preserve">
+    <value>Spatial radius search is temporarily disabled; please filter by city, logistics hub, or region instead.</value>
+  </data>
+  <data name="Marketplace.Search.DistrictFilterDisabled" xml:space="preserve">
+    <value>District/neighborhood filtering is disabled in the public marketplace to protect location privacy; please filter by region, city, or public logistics hub instead.</value>
+  </data>
 </root>
