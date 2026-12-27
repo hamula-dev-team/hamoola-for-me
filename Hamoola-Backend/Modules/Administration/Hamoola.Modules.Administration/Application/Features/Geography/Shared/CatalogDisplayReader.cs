@@ -30,10 +30,15 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
                 .Where(ap => accessPointIds.Contains(ap.AccessPointId) && ap.IsActive && ap.VerificationStatus == "Verified")
                 .Select(ap => new { ap.AccessPointId, ap.NameAr, ap.NameEn })
                 .ToDictionaryAsync(ap => ap.AccessPointId, ap => new CatalogDisplayName(ap.NameAr, ap.NameEn), ct);
-        var cargo = await db.CargoCategories.AsNoTracking()
+        var cargoRows = await db.CargoCategories.AsNoTracking()
             .Where(c => request.CargoCategoryIds.Contains(c.CargoCategoryId) && c.IsActive)
-            .Select(c => new { c.CargoCategoryId, c.NameAr, c.NameEn })
-            .ToDictionaryAsync(c => c.CargoCategoryId, c => new CatalogDisplayName(c.NameAr, c.NameEn), ct);
+            .Select(c => new { c.CargoCategoryId, c.NameAr, c.NameEn, c.IsRestrictedOrHazardous })
+            .ToListAsync(ct);
+        var cargo = cargoRows.ToDictionary(c => c.CargoCategoryId, c => new CatalogDisplayName(c.NameAr, c.NameEn));
+        var restrictedCargoIds = cargoRows
+            .Where(c => c.IsRestrictedOrHazardous)
+            .Select(c => c.CargoCategoryId)
+            .ToHashSet();
         var trucks = await db.TruckTypes.AsNoTracking()
             .Where(t => request.TruckTypeIds.Contains(t.TruckTypeId) && t.IsActive)
             .Select(t => new { t.TruckTypeId, t.NameAr, t.NameEn })
@@ -58,13 +63,20 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
                 .Select(h => new { h.RequirementId, h.NameAr, h.NameEn })
                 .ToDictionaryAsync(h => h.RequirementId, h => new CatalogDisplayName(h.NameAr, h.NameEn), ct);
         var cargoItemTypeIds = request.CargoItemTypeIds ?? [];
-        var cargoItemTypes = cargoItemTypeIds.Count == 0
-            ? new Dictionary<Guid, CatalogDisplayName>()
+        var cargoItemRows = cargoItemTypeIds.Count == 0
+            ? []
             : await db.CargoItemTypes.AsNoTracking()
                 .Where(i => cargoItemTypeIds.Contains(i.CargoItemTypeId) && i.IsActive)
-                .Select(i => new { i.CargoItemTypeId, i.NameAr, i.NameEn })
-                .ToDictionaryAsync(i => i.CargoItemTypeId, i => new CatalogDisplayName(i.NameAr, i.NameEn), ct);
-        return new PublicCatalogLabels(regions, cities, hubs, cargo, trucks, accessPoints, bodies, trailers, handling, cargoItemTypes);
+                .Select(i => new { i.CargoItemTypeId, i.NameAr, i.NameEn, i.IsRestrictedOrHazardous })
+                .ToListAsync(ct);
+        var cargoItemTypes = cargoItemRows.ToDictionary(i => i.CargoItemTypeId, i => new CatalogDisplayName(i.NameAr, i.NameEn));
+        var restrictedCargoItemIds = cargoItemRows
+            .Where(i => i.IsRestrictedOrHazardous)
+            .Select(i => i.CargoItemTypeId)
+            .ToHashSet();
+        return new PublicCatalogLabels(
+            regions, cities, hubs, cargo, trucks, accessPoints, bodies, trailers, handling, cargoItemTypes,
+            restrictedCargoIds, restrictedCargoItemIds);
     }
 
     public async Task<CatalogDisplayLabelsDto> GetDisplayLabelsAsync(

@@ -40,6 +40,9 @@ internal sealed class BidConfiguration : IEntityTypeConfiguration<Bid>
         builder.Property(x => x.DecidedByActorUserId).HasColumnName("decided_by_actor_user_id");
         builder.Property(x => x.ModerationReason).HasColumnName("moderation_reason");
         builder.Property(x => x.IdempotencyKey).HasColumnName("idempotency_key");
+        builder.Property(x => x.DisclosureAcknowledged).HasColumnName("disclosure_acknowledged").IsRequired();
+        builder.Property(x => x.DisclosureAcknowledgedAtUtc).HasColumnName("disclosure_acknowledged_at_utc");
+        builder.Property(x => x.DisclosureSnapshotHash).HasColumnName("disclosure_snapshot_hash");
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc").IsRequired();
 

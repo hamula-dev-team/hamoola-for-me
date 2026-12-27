@@ -8,7 +8,9 @@ public sealed record SubmitBidRequest(
     Guid? ProposedTrailerTypeId = null,
     string? ProposedVehicleSummary = null,
     string? DriverNotes = null,
-    string? IdempotencyKey = null);
+    string? IdempotencyKey = null,
+    bool DisclosureAcknowledged = false,
+    string? DisclosureSnapshotHash = null);
 
 public sealed record ReviseBidRequest(
     int BidVersion,

@@ -1,8 +1,10 @@
+using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Domain.Publishing;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +20,9 @@ internal sealed class BiddingService(
     IProviderEligibilityGate eligibilityGate,
     IGovernancePolicyReader governanceReader,
     IGeographyReferenceReader geoReader,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ICatalogDisplayReader? catalogDisplay = null,
+    ISecurityDepositEligibilityReader? securityDepositReader = null)
 {
     public async Task<Result<BidDto>> SubmitBidAsync(
         Guid publishingCycleId,
@@ -165,6 +169,27 @@ internal sealed class BiddingService(
                 new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
         }
 
+        if (securityDepositReader is not null)
+        {
+            var standing = await securityDepositReader.GetStandingAsync(bidderAccountId, snapshot.LoadCurrency, ct);
+            if (standing.HasShortfall)
+            {
+                return Result<BidDto>.Failure(
+                    new DomainError("Marketplace.Eligibility.SecurityDepositShortfall", ErrorKind.Conflict));
+            }
+        }
+
+        var disclosureErr = await ValidateDisclosureAcknowledgementAsync(
+            cycle,
+            snapshot,
+            request.DisclosureAcknowledged,
+            request.DisclosureSnapshotHash,
+            ct);
+        if (disclosureErr is not null)
+        {
+            return Result<BidDto>.Failure(disclosureErr);
+        }
+
         var truckValidationErr = await ValidateTruckProposalAsync(
             snapshot,
             request.ProposedTruckTypeId,
@@ -193,7 +218,9 @@ internal sealed class BiddingService(
             proposedVehicleSummary: request.ProposedVehicleSummary,
             driverNotes: request.DriverNotes,
             idempotencyKey: request.IdempotencyKey,
-            nowUtc: nowUtc);
+            nowUtc: nowUtc,
+            disclosureAcknowledged: request.DisclosureAcknowledged,
+            disclosureSnapshotHash: request.DisclosureSnapshotHash);
         if (!bidRes.IsSuccess)
         {
             return Result<BidDto>.Failure(bidRes.Error!);
@@ -534,6 +561,62 @@ internal sealed class BiddingService(
             {
                 return new DomainError("Marketplace.Bids.InvalidTruckSpecification", ErrorKind.Unprocessable);
             }
+        }
+
+        return null;
+    }
+
+    private async Task<DomainError?> ValidateDisclosureAcknowledgementAsync(
+        LoadPublishingCycle cycle,
+        LoadPublishingSnapshot snapshot,
+        bool acknowledged,
+        string? providedHash,
+        CancellationToken ct)
+    {
+        var itemTypeIds = DisclosurePolicyEvaluator.ReadCargoItemTypeIds(snapshot.SnapshotPayload);
+        var handlingIds = DisclosurePolicyEvaluator.ReadHandlingRequirementIds(snapshot.SnapshotPayload);
+        var isCategoryRestricted = false;
+        IReadOnlyCollection<Guid> restrictedItemIds = [];
+
+        if (catalogDisplay is not null)
+        {
+            var labels = await catalogDisplay.GetPublicLabelsAsync(new CatalogDisplayLookupRequest(
+                [], [], [], [snapshot.PrimaryCargoCategoryId], [], [], [], [], null, null, itemTypeIds), ct);
+            isCategoryRestricted = labels.RestrictedOrHazardousCargoCategoryIds?.Contains(snapshot.PrimaryCargoCategoryId) ?? false;
+            restrictedItemIds = labels.RestrictedOrHazardousCargoItemTypeIds is null
+                ? []
+                : itemTypeIds.Where(id => labels.RestrictedOrHazardousCargoItemTypeIds.Contains(id)).ToArray();
+        }
+
+        var eval = DisclosurePolicyEvaluator.Evaluate(
+            snapshot.LoadId,
+            cycle.PublishingCycleId,
+            snapshot.PrimaryCargoCategoryId,
+            isCategoryRestricted,
+            itemTypeIds,
+            restrictedItemIds,
+            snapshot.RequiresSpecialPermit,
+            handlingIds,
+            snapshot.RequiredTempMinC,
+            snapshot.RequiredTempMaxC,
+            DisclosurePolicyEvaluator.CountCargoPhotos(snapshot.SnapshotPayload),
+            cycle.PricingMode,
+            hasAnyItemizedDeclaration: DisclosurePolicyEvaluator.CountItems(snapshot.SnapshotPayload) > 0);
+
+        if (!eval.RequiresDisclosureAcknowledgement)
+        {
+            return null;
+        }
+
+        if (!acknowledged)
+        {
+            return new DomainError("Marketplace.Disclosure.AcknowledgementRequired", ErrorKind.Unprocessable);
+        }
+
+        if (!string.IsNullOrWhiteSpace(providedHash)
+            && !string.Equals(providedHash.Trim(), eval.DisclosureSnapshotHash, StringComparison.OrdinalIgnoreCase))
+        {
+            return new DomainError("Marketplace.Disclosure.SnapshotMismatch", ErrorKind.Conflict);
         }
 
         return null;

@@ -12,7 +12,8 @@ namespace Hamoola.Modules.TransportRequests.Application.Features.Loads.Operation
 /// </summary>
 internal sealed class TransportLoadOperationsGateway(
     ITransportRequestsDbContext db,
-    TimeProvider timeProvider) : ITransportLoadOperationsGateway
+    TimeProvider timeProvider,
+    Hamoola.BuildingBlocks.Geography.IGeographyReferenceReader? geoReader = null) : ITransportLoadOperationsGateway
 {
     public async Task<IReadOnlyList<AdminLoadOperationSourceDto>> ListOperationalLoadsAsync(
         CancellationToken ct = default)
@@ -195,6 +196,31 @@ internal sealed class TransportLoadOperationsGateway(
             .GroupBy(h => h.LoadId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var restrictedItemLoadIds = new HashSet<Guid>();
+        if (geoReader is not null)
+        {
+            var loadItemTypes = await db.LoadItems
+                .AsNoTracking()
+                .Where(i => loadIds.Contains(i.LoadId) && i.CargoItemTypeId != null)
+                .Select(i => new { i.LoadId, ItemTypeId = i.CargoItemTypeId!.Value })
+                .ToListAsync(ct);
+
+            var restrictedCache = new Dictionary<Guid, bool>();
+            foreach (var row in loadItemTypes)
+            {
+                if (!restrictedCache.TryGetValue(row.ItemTypeId, out var isRestricted))
+                {
+                    var itemMeta = await geoReader.GetActiveCargoItemTypeAsync(row.ItemTypeId, ct);
+                    isRestricted = itemMeta?.IsRestrictedOrHazardous ?? false;
+                    restrictedCache[row.ItemTypeId] = isRestricted;
+                }
+                if (isRestricted)
+                {
+                    restrictedItemLoadIds.Add(row.LoadId);
+                }
+            }
+        }
+
         return loads.Select(load =>
         {
             var stops = stopsByLoad.TryGetValue(load.LoadId, out var sList) ? sList : [];
@@ -267,7 +293,10 @@ internal sealed class TransportLoadOperationsGateway(
                     h.ReasonNotes,
                     h.OccurredAtUtc)).ToList(),
                 CreatedAtUtc: load.CreatedAtUtc,
-                UpdatedAtUtc: load.UpdatedAtUtc);
+                UpdatedAtUtc: load.UpdatedAtUtc,
+                RequiresSpecialPermit: load.RequiresSpecialPermit,
+                CargoPhotoCount: attachments.Count(a => a.AttachmentCategory == "CargoPhoto" && a.ScanStatus == "Clean"),
+                HasRestrictedOrHazardousItem: restrictedItemLoadIds.Contains(load.LoadId));
         }).ToList();
     }
 }

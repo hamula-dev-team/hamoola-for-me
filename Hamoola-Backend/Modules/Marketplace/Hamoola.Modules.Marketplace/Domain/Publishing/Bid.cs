@@ -46,6 +46,9 @@ public sealed class Bid
     public Guid? DecidedByActorUserId { get; private set; }
     public string? ModerationReason { get; private set; }
     public string? IdempotencyKey { get; private set; }
+    public bool DisclosureAcknowledged { get; private set; }
+    public DateTimeOffset? DisclosureAcknowledgedAtUtc { get; private set; }
+    public string? DisclosureSnapshotHash { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
 
@@ -66,7 +69,9 @@ public sealed class Bid
         string? proposedVehicleSummary,
         string? driverNotes,
         string? idempotencyKey,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        bool disclosureAcknowledged = false,
+        string? disclosureSnapshotHash = null)
     {
         var type = bidderType.Trim();
         if (type is not ("IndependentDriver" or "TransportPartner"))
@@ -122,6 +127,9 @@ public sealed class Bid
             DriverNotes = TrimOrNull(driverNotes),
             IsEdited = false,
             IdempotencyKey = TrimOrNull(idempotencyKey),
+            DisclosureAcknowledged = disclosureAcknowledged,
+            DisclosureAcknowledgedAtUtc = disclosureAcknowledged ? nowUtc : null,
+            DisclosureSnapshotHash = disclosureAcknowledged ? TrimOrNull(disclosureSnapshotHash) : null,
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
         });

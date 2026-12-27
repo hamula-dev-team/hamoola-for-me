@@ -23,6 +23,9 @@ internal sealed class LoadAwardConfiguration : IEntityTypeConfiguration<LoadAwar
         builder.Property(x => x.EstimatedProviderCommissionAmount).HasPrecision(12, 2).IsRequired();
         builder.Property(x => x.EstimatedNetPayoutAmount).HasPrecision(12, 2).IsRequired();
         builder.Property(x => x.OperationalCommitmentSnapshotJson).HasColumnType("jsonb").IsRequired();
+        builder.Property(x => x.DisclosureAcknowledged).HasColumnName("disclosure_acknowledged").IsRequired();
+        builder.Property(x => x.DisclosureAcknowledgedAtUtc).HasColumnName("disclosure_acknowledged_at_utc");
+        builder.Property(x => x.DisclosureSnapshotHash).HasColumnName("disclosure_snapshot_hash");
         builder.Property(x => x.AwardVersion).IsConcurrencyToken();
     }
 }

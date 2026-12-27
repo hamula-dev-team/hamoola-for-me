@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Finance;
+using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -25,7 +27,9 @@ internal sealed class AwardingService(
     INetworkMembershipReader networkMembershipReader,
     TimeProvider timeProvider,
     IGovernancePolicyReader? governanceReader = null,
-    ILogger<AwardingService>? logger = null)
+    ILogger<AwardingService>? logger = null,
+    ICatalogDisplayReader? catalogDisplay = null,
+    ISecurityDepositEligibilityReader? securityDepositReader = null)
 {
     public async Task<Result<LoadAwardDto>> AcceptBidAsync(
         Guid publishingCycleId,
@@ -297,6 +301,67 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.FixedPriceMissing", ErrorKind.Unprocessable));
         }
 
+        if (securityDepositReader is not null)
+        {
+            var standing = await securityDepositReader.GetStandingAsync(actorAccountId, snapshot.LoadCurrency, ct);
+            if (standing.HasShortfall)
+            {
+                return Result<LoadAwardDto>.Failure(
+                    new DomainError("Marketplace.Eligibility.SecurityDepositShortfall", ErrorKind.Conflict));
+            }
+        }
+
+        var itemTypeIds = DisclosurePolicyEvaluator.ReadCargoItemTypeIds(snapshot.SnapshotPayload);
+        var handlingIds = DisclosurePolicyEvaluator.ReadHandlingRequirementIds(snapshot.SnapshotPayload);
+        var isCategoryRestricted = false;
+        IReadOnlyCollection<Guid> restrictedItemIds = [];
+        if (catalogDisplay is not null)
+        {
+            var labels = await catalogDisplay.GetPublicLabelsAsync(new CatalogDisplayLookupRequest(
+                [], [], [], [snapshot.PrimaryCargoCategoryId], [], [], [], [], null, null, itemTypeIds), ct);
+            isCategoryRestricted = labels.RestrictedOrHazardousCargoCategoryIds?.Contains(snapshot.PrimaryCargoCategoryId) ?? false;
+            restrictedItemIds = labels.RestrictedOrHazardousCargoItemTypeIds is null
+                ? []
+                : itemTypeIds.Where(id => labels.RestrictedOrHazardousCargoItemTypeIds.Contains(id)).ToArray();
+        }
+
+        var disclosure = DisclosurePolicyEvaluator.Evaluate(
+            snapshot.LoadId,
+            cycle.PublishingCycleId,
+            snapshot.PrimaryCargoCategoryId,
+            isCategoryRestricted,
+            itemTypeIds,
+            restrictedItemIds,
+            snapshot.RequiresSpecialPermit,
+            handlingIds,
+            snapshot.RequiredTempMinC,
+            snapshot.RequiredTempMaxC,
+            DisclosurePolicyEvaluator.CountCargoPhotos(snapshot.SnapshotPayload),
+            cycle.PricingMode,
+            hasAnyItemizedDeclaration: DisclosurePolicyEvaluator.CountItems(snapshot.SnapshotPayload) > 0);
+
+        if (disclosure.InstantBookBlockedForReview)
+        {
+            return Result<LoadAwardDto>.Failure(
+                new DomainError(disclosure.InstantBookBlockReasonCode ?? "Marketplace.Awards.RestrictedLoadRequiresReview", ErrorKind.Unprocessable));
+        }
+
+        if (disclosure.RequiresDisclosureAcknowledgement)
+        {
+            if (!request.DisclosureAcknowledged)
+            {
+                return Result<LoadAwardDto>.Failure(
+                    new DomainError("Marketplace.Disclosure.AcknowledgementRequired", ErrorKind.Unprocessable));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.DisclosureSnapshotHash)
+                && !string.Equals(request.DisclosureSnapshotHash.Trim(), disclosure.DisclosureSnapshotHash, StringComparison.OrdinalIgnoreCase))
+            {
+                return Result<LoadAwardDto>.Failure(
+                    new DomainError("Marketplace.Disclosure.SnapshotMismatch", ErrorKind.Conflict));
+            }
+        }
+
         var hasActiveAward = await db.LoadAwards
             .AnyAsync(x => x.LoadId == cycle.LoadId && x.AwardStatus == "ActiveEscrowFunded", ct);
         if (hasActiveAward)
@@ -365,7 +430,9 @@ internal sealed class AwardingService(
             escrowFundedAtUtc: escrowRes.Value.HeldAtUtc,
             operationalCommitmentSnapshotJson: commitmentJson,
             idempotencyKey: idempotencyKey,
-            nowUtc: nowUtc);
+            nowUtc: nowUtc,
+            disclosureAcknowledged: disclosure.RequiresDisclosureAcknowledgement && request.DisclosureAcknowledged,
+            disclosureSnapshotHash: disclosure.RequiresDisclosureAcknowledgement ? disclosure.DisclosureSnapshotHash : null);
 
         if (!awardRes.IsSuccess)
         {

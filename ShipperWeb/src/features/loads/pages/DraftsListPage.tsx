@@ -298,6 +298,15 @@ export function DraftsListPage() {
                               />
                             )}
                           </div>
+                          {!item.isReadyToPublish && item.readinessIssues && item.readinessIssues.length > 0 && (
+                            <p className="mt-1 max-w-[260px] text-[11.5px] font-medium text-warning-strong">
+                              {item.readinessIssues
+                                .slice(0, 2)
+                                .map((code) => t(`loads:readinessIssues.${code}`, { defaultValue: code }))
+                                .join(' · ')}
+                              {item.readinessIssues.length > 2 ? ` +${item.readinessIssues.length - 2}` : ''}
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-4 py-3.5 align-middle">

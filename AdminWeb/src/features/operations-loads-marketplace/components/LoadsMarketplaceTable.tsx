@@ -437,6 +437,31 @@ export function LoadsMarketplaceTable({
                               tone="warning"
                             />
                           )}
+                          {row.isRestrictedOrHazardous && (
+                            <StatusBadge
+                              label={t(
+                                'loadsMarketplace:badges.restrictedHazmat',
+                              )}
+                              tone="danger"
+                            />
+                          )}
+                          {row.requiresSpecialPermit && (
+                            <StatusBadge
+                              label={t(
+                                'loadsMarketplace:badges.specialPermit',
+                              )}
+                              tone="warning"
+                            />
+                          )}
+                          {(row.cargoPhotoCount ?? 0) > 0 && (
+                            <StatusBadge
+                              label={t(
+                                'loadsMarketplace:badges.photosCount',
+                                { count: row.cargoPhotoCount },
+                              )}
+                              tone="neutral"
+                            />
+                          )}
                         </div>
                       </td>
                     )}

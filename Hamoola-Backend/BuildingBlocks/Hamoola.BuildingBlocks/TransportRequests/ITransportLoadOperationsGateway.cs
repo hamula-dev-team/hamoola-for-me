@@ -60,7 +60,10 @@ public sealed record AdminLoadOperationSourceDto(
     IReadOnlyList<AdminLoadAttachmentSourceDto> Attachments,
     IReadOnlyList<AdminLoadStatusHistorySourceDto> StatusHistory,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    bool RequiresSpecialPermit = false,
+    int CargoPhotoCount = 0,
+    bool HasRestrictedOrHazardousItem = false);
 
 public sealed record AdminLoadAttachmentSourceDto(
     Guid AttachmentId,

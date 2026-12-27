@@ -67,15 +67,30 @@ internal sealed class LoadDraftsService(
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
+            var catalogMatches = await geoReader.FindCatalogIdsBySearchTermAsync(term, ct);
+            var matchedRegions = catalogMatches.RegionIds;
+            var matchedCities = catalogMatches.CityIds;
+            var matchedHubs = catalogMatches.LogisticsHubIds;
+            var matchedCategories = catalogMatches.CargoCategoryIds;
+            var matchedItemTypes = catalogMatches.CargoItemTypeIds;
+
             query = query.Where(x =>
                 x.PublicLoadNumber.Contains(term)
                 || (x.ShipperReferenceNumber != null && x.ShipperReferenceNumber.Contains(term))
                 || (x.CustomCargoCategoryName != null && x.CustomCargoCategoryName.Contains(term))
+                || (x.PrimaryCargoCategoryId.HasValue && matchedCategories.Contains(x.PrimaryCargoCategoryId.Value))
+                || db.LoadItems.Any(i =>
+                    i.LoadId == x.LoadId
+                    && ((i.ItemDescription != null && i.ItemDescription.Contains(term))
+                        || (i.CargoItemTypeId.HasValue && matchedItemTypes.Contains(i.CargoItemTypeId.Value))))
                 || db.LoadLocations.Any(l =>
                     l.LoadId == x.LoadId
                     && ((l.CustomCityName != null && l.CustomCityName.Contains(term))
                         || (l.FacilityName != null && l.FacilityName.Contains(term))
-                        || (l.AddressLine != null && l.AddressLine.Contains(term)))));
+                        || (l.AddressLine != null && l.AddressLine.Contains(term))
+                        || (l.RegionId.HasValue && matchedRegions.Contains(l.RegionId.Value))
+                        || (l.CityId.HasValue && matchedCities.Contains(l.CityId.Value))
+                        || (l.LogisticsHubId.HasValue && matchedHubs.Contains(l.LogisticsHubId.Value)))));
         }
 
         query = (sortBy?.Trim().ToLowerInvariant()) switch
@@ -119,14 +134,58 @@ internal sealed class LoadDraftsService(
             pageLoads.Select(l => l.PrimaryCargoCategoryId),
             ct);
 
+        var handlingByLoad = (await db.LoadHandlingRequirements
+                .AsNoTracking()
+                .Where(h => loadIds.Contains(h.LoadId))
+                .ToListAsync(ct))
+            .GroupBy(h => h.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var allHandlingReqIds = handlingByLoad.Values
+            .SelectMany(list => list)
+            .Select(h => h.RequirementId)
+            .Distinct()
+            .ToArray();
+        var handlingCustomReqIds = allHandlingReqIds.Length == 0
+            ? new HashSet<Guid>()
+            : (await geoReader.GetActiveHandlingRequirementsAsync(allHandlingReqIds, ct))
+                .Where(r => r.RequiresCustomDescription)
+                .Select(r => r.RequirementId)
+                .ToHashSet();
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var nowUtc = timeProvider.GetUtcNow();
+
         var items = pageLoads.Select(load =>
         {
             var stops = stopsByLoad.TryGetValue(load.LoadId, out var list) ? list : [];
             var loadItems = itemsByLoad.TryGetValue(load.LoadId, out var itemList) ? itemList : [];
             var loadAttachments = attachmentsByLoad.TryGetValue(load.LoadId, out var attList) ? attList : [];
+            var loadHandling = handlingByLoad.TryGetValue(load.LoadId, out var hList) ? hList : [];
+            var hasActiveCategory = load.PrimaryCargoCategoryId.HasValue
+                && photoRequiredByCategory.ContainsKey(load.PrimaryCargoCategoryId.Value);
             var isPhotoRequired = load.PrimaryCargoCategoryId.HasValue
                 && photoRequiredByCategory.TryGetValue(load.PrimaryCargoCategoryId.Value, out var req)
                 && req;
+            var missingHandlingCustomDesc = loadHandling.Any(h =>
+                handlingCustomReqIds.Contains(h.RequirementId)
+                && string.IsNullOrWhiteSpace(h.CustomDescription));
+            var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+            var stopGovErr = stops.Count >= 2
+                ? GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, stops.Count)
+                : null;
+            var readiness = EvaluatePublishReadiness(
+                load,
+                stops,
+                loadItems,
+                loadAttachments,
+                isPhotoRequired,
+                nowUtc: nowUtc,
+                minPickupLeadMinutes: gov.SystemSettings.MinPickupLeadMinutes,
+                maxPickupAdvanceDays: gov.SystemSettings.MaxPickupAdvanceDays,
+                hasActiveCategory: load.PrimaryCargoCategoryId is null || hasActiveCategory,
+                missingHandlingCustomDescription: missingHandlingCustomDesc,
+                stopsCountOutOfRange: stopGovErr is not null);
             var origin = stops.FirstOrDefault(s => s.LocationType == "Pickup");
             var dest = stops.LastOrDefault(s => s.LocationType == "Dropoff");
 
@@ -157,11 +216,12 @@ internal sealed class LoadDraftsService(
                 dest?.CityId,
                 dest?.LogisticsHubId,
                 dest?.CustomCityName,
-                IsReadyToPublish(load, stops, loadItems, loadAttachments, isPhotoRequired),
+                readiness.IsReady,
                 load.CreatedAtUtc,
                 load.UpdatedAtUtc,
                 load.RowVersion.ToString(),
-                loadItems.Count);
+                loadItems.Count,
+                readiness.Issues);
         }).ToList();
 
         var hasNextPage = (normalizedPage * normalizedSize) < totalCount;
@@ -805,7 +865,37 @@ internal sealed class LoadDraftsService(
             .AsNoTracking()
             .Where(h => h.LoadId == loadId)
             .ToListAsync(ct);
-        return Result<LoadDetailDto>.Success(ToDto(load, stops, loadItems, attachments, isPhotoRequired, handlingRows));
+        var handlingReqIds = handlingRows.Select(h => h.RequirementId).Distinct().ToArray();
+        var missingHandlingCustomDesc = false;
+        if (handlingReqIds.Length > 0)
+        {
+            var reqMeta = await geoReader.GetActiveHandlingRequirementsAsync(handlingReqIds, ct);
+            var customReqIds = reqMeta.Where(r => r.RequiresCustomDescription).Select(r => r.RequirementId).ToHashSet();
+            missingHandlingCustomDesc = handlingRows.Any(h =>
+                customReqIds.Contains(h.RequirementId) && string.IsNullOrWhiteSpace(h.CustomDescription));
+        }
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var hasActiveCategory = !load.PrimaryCargoCategoryId.HasValue
+            || (await geoReader.GetActiveCargoCategoryAsync(load.PrimaryCargoCategoryId.Value, ct)) is not null;
+        var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
+        var stopGovErr = stops.Count >= 2
+            ? GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, stops.Count)
+            : null;
+        var readiness = EvaluatePublishReadiness(
+            load,
+            stops,
+            loadItems,
+            attachments,
+            isPhotoRequired,
+            nowUtc: timeProvider.GetUtcNow(),
+            minPickupLeadMinutes: gov.SystemSettings.MinPickupLeadMinutes,
+            maxPickupAdvanceDays: gov.SystemSettings.MaxPickupAdvanceDays,
+            hasActiveCategory: hasActiveCategory,
+            missingHandlingCustomDescription: missingHandlingCustomDesc,
+            stopsCountOutOfRange: stopGovErr is not null);
+        return Result<LoadDetailDto>.Success(
+            ToDto(load, stops, loadItems, attachments, isPhotoRequired, handlingRows, readiness.Issues));
     }
 
     private bool IsCommercialShipperEligible() =>
@@ -828,7 +918,10 @@ internal sealed class LoadDraftsService(
         foreach (var id in categoryIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct())
         {
             var cat = await geoReader.GetActiveCargoCategoryAsync(id, ct);
-            map[id] = cat?.IsPhotoRequired ?? false;
+            if (cat is not null)
+            {
+                map[id] = cat.IsPhotoRequired;
+            }
         }
         return map;
     }
@@ -966,28 +1059,50 @@ internal sealed class LoadDraftsService(
         return null;
     }
 
-    internal static bool IsReadyToPublish(
+    internal sealed record PublishReadinessResult(bool IsReady, IReadOnlyList<string> Issues);
+
+    internal static PublishReadinessResult EvaluatePublishReadiness(
         Load load,
         IReadOnlyList<LoadLocation> stops,
         IReadOnlyList<LoadItem> items,
         IReadOnlyList<LoadAttachment>? attachments = null,
-        bool isPhotoRequired = false)
+        bool isPhotoRequired = false,
+        DateTimeOffset? nowUtc = null,
+        int? minPickupLeadMinutes = null,
+        int? maxPickupAdvanceDays = null,
+        bool hasActiveCategory = true,
+        bool missingHandlingCustomDescription = false,
+        bool stopsCountOutOfRange = false)
     {
-        if (load.LoadStatus != "Draft" || stops.Count < 2)
+        var issues = new List<string>();
+        if (load.LoadStatus != "Draft")
         {
-            return false;
+            issues.Add("NotInDraftStatus");
         }
 
-        var hasPickup = stops.Any(s => s.LocationType == "Pickup");
-        var hasDropoff = stops.Any(s => s.LocationType == "Dropoff");
-        if (!hasPickup || !hasDropoff)
+        if (stops.Count < 2
+            || !stops.Any(s => s.LocationType == "Pickup")
+            || !stops.Any(s => s.LocationType == "Dropoff"))
         {
-            return false;
+            issues.Add("MissingStops");
+        }
+        else if (stopsCountOutOfRange)
+        {
+            issues.Add("StopsCountOutOfRange");
         }
 
         if (!LoadItemsProcessor.AreItemsReadyForPublish(load.WeightInputMode, items))
         {
-            return false;
+            issues.Add("MissingItems");
+        }
+
+        if (load.PrimaryCargoCategoryId is null)
+        {
+            issues.Add("MissingCargoCategory");
+        }
+        else if (!hasActiveCategory)
+        {
+            issues.Add("CargoCategoryInactive");
         }
 
         if (isPhotoRequired)
@@ -999,18 +1114,36 @@ internal sealed class LoadDraftsService(
                 && a.ScanStatus == "Clean");
             if (!hasCleanPhoto)
             {
-                return false;
+                issues.Add("CargoPhotoRequired");
             }
         }
 
-        if (load.PrimaryCargoCategoryId is null
-            || string.IsNullOrWhiteSpace(load.WeightInputMode)
-            || load.EstimatedTotalWeightKg is null or <= 0
-            || load.PickupWindowStartUtc is null
-            || load.PickupWindowEndUtc is null
-            || string.IsNullOrWhiteSpace(load.LoadCurrency))
+        if (string.IsNullOrWhiteSpace(load.WeightInputMode) || load.EstimatedTotalWeightKg is null or <= 0)
         {
-            return false;
+            issues.Add("MissingWeight");
+        }
+
+        if (load.PickupWindowStartUtc is null || load.PickupWindowEndUtc is null)
+        {
+            issues.Add("MissingPickupWindow");
+        }
+        else if (nowUtc.HasValue)
+        {
+            if (minPickupLeadMinutes.HasValue
+                && load.PickupWindowStartUtc.Value < nowUtc.Value.AddMinutes(minPickupLeadMinutes.Value))
+            {
+                issues.Add("PickupLeadTimeTooShort");
+            }
+            if (maxPickupAdvanceDays.HasValue
+                && load.PickupWindowStartUtc.Value > nowUtc.Value.AddDays(maxPickupAdvanceDays.Value))
+            {
+                issues.Add("PickupTooFarInAdvance");
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(load.LoadCurrency))
+        {
+            issues.Add("MissingCurrency");
         }
 
         if (!load.IsNegotiable
@@ -1018,11 +1151,24 @@ internal sealed class LoadDraftsService(
                 || load.TruckTypeId is null
                 || (load.BodyTypeId is null && load.TrailerTypeId is null && string.IsNullOrWhiteSpace(load.CustomTruckSpecification))))
         {
-            return false;
+            issues.Add("FixedPriceIncomplete");
         }
 
-        return true;
+        if (missingHandlingCustomDescription)
+        {
+            issues.Add("MissingHandlingCustomDescription");
+        }
+
+        return new PublishReadinessResult(issues.Count == 0, issues);
     }
+
+    internal static bool IsReadyToPublish(
+        Load load,
+        IReadOnlyList<LoadLocation> stops,
+        IReadOnlyList<LoadItem> items,
+        IReadOnlyList<LoadAttachment>? attachments = null,
+        bool isPhotoRequired = false) =>
+        EvaluatePublishReadiness(load, stops, items, attachments, isPhotoRequired).IsReady;
 
     internal sealed record ValidatedHandlingBundle(
         List<LoadHandlingRequirement> Entities,
@@ -1116,7 +1262,8 @@ internal sealed class LoadDraftsService(
         IReadOnlyList<LoadItem> items,
         IReadOnlyList<LoadAttachment>? attachments = null,
         bool isPhotoRequired = false,
-        IReadOnlyList<LoadHandlingRequirement>? handlingRequirements = null) => new(
+        IReadOnlyList<LoadHandlingRequirement>? handlingRequirements = null,
+        IReadOnlyList<string>? readinessIssues = null) => new(
         LoadId: load.LoadId,
         PublicLoadNumber: load.PublicLoadNumber ?? string.Empty,
         OwnerAccountId: load.OwnerAccountId,
@@ -1179,10 +1326,13 @@ internal sealed class LoadDraftsService(
         IsNegotiable: load.IsNegotiable,
         FreightPriceAmount: load.FreightPriceAmount,
         LoadCurrency: load.LoadCurrency,
-        IsReadyToPublish: IsReadyToPublish(load, stops, items, attachments, isPhotoRequired),
+        IsReadyToPublish: readinessIssues is not null
+            ? readinessIssues.Count == 0
+            : IsReadyToPublish(load, stops, items, attachments, isPhotoRequired),
         Items: items.OrderBy(i => i.ItemOrder).Select(LoadItemsProcessor.ToDto).ToList(),
         Attachments: (attachments ?? []).Select(LoadAttachmentsService.ToDto).ToList(),
         HandlingRequirements: (handlingRequirements ?? [])
             .Select(h => new LoadHandlingRequirementDto(h.RequirementId, h.IsMandatory, h.CustomDescription))
-            .ToList());
+            .ToList(),
+        ReadinessIssues: readinessIssues ?? EvaluatePublishReadiness(load, stops, items, attachments, isPhotoRequired).Issues);
 }

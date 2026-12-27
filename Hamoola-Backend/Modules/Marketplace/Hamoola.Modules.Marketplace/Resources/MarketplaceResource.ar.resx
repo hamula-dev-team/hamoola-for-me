@@ -174,4 +174,16 @@
   <data name="Marketplace.Awards.InstantBookNotAllowed" xml:space="preserve">
     <value>الحجز الفوري معطّل حالياً لهذا الدور وفق سياسات السوق.</value>
   </data>
+  <data name="Marketplace.Disclosure.AcknowledgementRequired" xml:space="preserve">
+    <value>يجب الإقرار بالاطلاع على متطلبات المواد المقيدة أو الخطرة والتصاريح الخاصة قبل تقديم العرض أو الحجز.</value>
+  </data>
+  <data name="Marketplace.Disclosure.SnapshotMismatch" xml:space="preserve">
+    <value>تم تحديث بيانات الإفصاح لهذه الحمولة؛ يُرجى إعادة تحميل الصفحة ومراجعة البيانات قبل التأكيد.</value>
+  </data>
+  <data name="Marketplace.Awards.RestrictedLoadRequiresReview" xml:space="preserve">
+    <value>لا يُسمح بالحجز الفوري غير المشروط لحمولة مقيدة أو خطرة تنقصها الصور أو تفاصيل الأصناف؛ يرجى التواصل للمراجعة.</value>
+  </data>
+  <data name="Marketplace.Eligibility.SecurityDepositShortfall" xml:space="preserve">
+    <value>يوجد عجز مستحق في الكفالة التشغيلية لحسابك؛ يُرجى استكمال الكفالة قبل تقديم عروض جديدة أو الحجز الفوري.</value>
+  </data>
 </root>

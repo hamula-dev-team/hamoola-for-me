@@ -13,11 +13,15 @@ internal sealed record MarketplacePublicSource(
     Guid? OriginAccessPointId = null, Guid? DestinationAccessPointId = null,
     Guid? BodyTypeId = null, Guid? TrailerTypeId = null,
     decimal? RequiredTempMinC = null, decimal? RequiredTempMaxC = null,
-    string? TempControlMode = null, bool RequiresSpecialPermit = false);
+    string? TempControlMode = null, bool RequiresSpecialPermit = false,
+    int CycleVersion = 1, decimal? EstimatedDistanceKm = null, int? EstimatedDurationMinutes = null);
 
 internal sealed record PublicStopReference(int SequenceOrder, string LocationType, Guid? RegionId, Guid? CityId, Guid? HubId);
 internal sealed record PublicHandlingReference(Guid RequirementId, bool IsMandatory);
 internal sealed record PublicCargoItemReference(Guid CargoItemTypeId, string? HsCodePrefix, bool RequiresSpecialHandlingNotice);
+internal sealed record PublicItemLineReference(
+    int ItemOrder, Guid? CargoItemTypeId, string? HsCodePrefix, string? PackagingUnitCode,
+    decimal? Quantity, decimal? TotalItemWeightKg, bool IsStackable, bool RequiresSpecialHandlingNotice);
 
 /// <summary>Builds the pre-funding response from catalog references and explicit scalar fields only.</summary>
 internal static class MarketplacePublicProjection
@@ -74,6 +78,29 @@ internal static class MarketplacePublicProjection
                 .Where(x => x is not null)
                 .Select(x => x!)
                 .ToArray();
+            var restrictedCatIds = labels.RestrictedOrHazardousCargoCategoryIds;
+            var restrictedItemIds = labels.RestrictedOrHazardousCargoItemTypeIds;
+            var isCategoryRestricted = restrictedCatIds is not null && restrictedCatIds.Contains(s.CargoCategoryId);
+            var itemLines = ReadItemLineRefs(s.StoredPayload);
+            var itemTypeIds = itemTypeLists[i].Select(x => x.CargoItemTypeId).Distinct().ToArray();
+            var matchedRestrictedItemIds = restrictedItemIds is null
+                ? []
+                : itemTypeIds.Where(id => restrictedItemIds.Contains(id)).ToArray();
+            var cargoPhotoCount = DisclosurePolicyEvaluator.CountCargoPhotos(s.StoredPayload);
+            var disclosure = DisclosurePolicyEvaluator.Evaluate(
+                s.LoadId,
+                s.PublishingCycleId,
+                s.CargoCategoryId,
+                isCategoryRestricted,
+                itemTypeIds,
+                matchedRestrictedItemIds,
+                s.RequiresSpecialPermit,
+                handlingLists[i].Select(h => h.RequirementId).ToArray(),
+                s.RequiredTempMinC,
+                s.RequiredTempMaxC,
+                cargoPhotoCount,
+                s.PricingMode,
+                hasAnyItemizedDeclaration: itemLines.Count > 0);
             var cargoItemDtos = itemTypeLists[i]
                 .DistinctBy(x => x.CargoItemTypeId)
                 .Select(it =>
@@ -82,10 +109,31 @@ internal static class MarketplacePublicProjection
                     return name is null
                         ? null
                         : new MarketplacePublicCargoItemTypeDto(
-                            it.CargoItemTypeId, name.Ar, name.En, it.HsCodePrefix, it.RequiresSpecialHandlingNotice);
+                            it.CargoItemTypeId, name.Ar, name.En, it.HsCodePrefix, it.RequiresSpecialHandlingNotice,
+                            IsRestrictedOrHazardous: restrictedItemIds is not null && restrictedItemIds.Contains(it.CargoItemTypeId));
                 })
                 .Where(x => x is not null)
                 .Select(x => x!)
+                .ToArray();
+            var itemSummaries = itemLines
+                .OrderBy(line => line.ItemOrder)
+                .Select(line =>
+                {
+                    var name = labels.CargoItemTypes is not null ? Find(labels.CargoItemTypes, line.CargoItemTypeId) : null;
+                    return new MarketplacePublicItemSummaryDto(
+                        line.ItemOrder,
+                        name?.Ar,
+                        name?.En,
+                        line.HsCodePrefix,
+                        line.PackagingUnitCode,
+                        line.Quantity,
+                        line.TotalItemWeightKg,
+                        line.IsStackable,
+                        line.RequiresSpecialHandlingNotice,
+                        IsRestrictedOrHazardous: line.CargoItemTypeId.HasValue
+                            && restrictedItemIds is not null
+                            && restrictedItemIds.Contains(line.CargoItemTypeId.Value));
+                })
                 .ToArray();
             var route = routes[i].OrderBy(r => r.SequenceOrder).Select(r =>
             {
@@ -116,7 +164,17 @@ internal static class MarketplacePublicProjection
                 TempControlMode: s.TempControlMode,
                 RequiresSpecialPermit: s.RequiresSpecialPermit,
                 HandlingRequirements: handlingDtos,
-                CargoItemTypes: cargoItemDtos);
+                CargoItemTypes: cargoItemDtos,
+                CycleVersion: s.CycleVersion,
+                EstimatedDistanceKm: s.EstimatedDistanceKm,
+                EstimatedDurationMinutes: s.EstimatedDurationMinutes,
+                CargoPhotoCount: cargoPhotoCount,
+                IsRestrictedOrHazardous: disclosure.IsRestrictedOrHazardous,
+                RequiresDisclosureAcknowledgement: disclosure.RequiresDisclosureAcknowledgement,
+                DisclosureSnapshotHash: disclosure.DisclosureSnapshotHash,
+                InstantBookBlockedForReview: disclosure.InstantBookBlockedForReview,
+                InstantBookBlockReasonCode: disclosure.InstantBookBlockReasonCode,
+                ItemSummaries: itemSummaries);
         }).ToArray();
     }
 
@@ -235,6 +293,43 @@ internal static class MarketplacePublicProjection
                 }
                 var notice = item.TryGetProperty("requiresSpecialHandlingNotice", out var n) && n.ValueKind == JsonValueKind.True;
                 result.Add(new PublicCargoItemReference(itemTypeId.Value, hsCode, notice));
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    // Safe non-PII item summaries: free-text ItemDescription is deliberately withheld prior to award.
+    private static IReadOnlyList<PublicItemLineReference> ReadItemLineRefs(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("items", out var arr)
+                || arr.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var result = new List<PublicItemLineReference>();
+            foreach (var item in arr.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                var order = item.TryGetProperty("itemOrder", out var ord) && ord.ValueKind == JsonValueKind.Number && ord.TryGetInt32(out var ordVal)
+                    ? ordVal
+                    : result.Count + 1;
+                var itemTypeId = ReadId(item, "cargoItemTypeId");
+                string? hsCode = item.TryGetProperty("hsCodePrefix", out var hs) && hs.ValueKind == JsonValueKind.String ? hs.GetString() : null;
+                string? pkgCode = item.TryGetProperty("packagingUnitCode", out var pkg) && pkg.ValueKind == JsonValueKind.String ? pkg.GetString() : null;
+                decimal? qty = item.TryGetProperty("quantity", out var q) && q.ValueKind == JsonValueKind.Number && q.TryGetDecimal(out var qv) ? qv : null;
+                decimal? totalWeight = item.TryGetProperty("totalItemWeightKg", out var tw) && tw.ValueKind == JsonValueKind.Number && tw.TryGetDecimal(out var twv) ? twv : null;
+                var stackable = !item.TryGetProperty("isStackable", out var st) || st.ValueKind != JsonValueKind.False;
+                var notice = item.TryGetProperty("requiresSpecialHandlingNotice", out var n) && n.ValueKind == JsonValueKind.True;
+                result.Add(new PublicItemLineReference(order, itemTypeId, hsCode, pkgCode, qty, totalWeight, stackable, notice));
             }
             return result;
         }

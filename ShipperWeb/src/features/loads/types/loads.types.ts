@@ -498,6 +498,7 @@ export interface LoadDetailDto {
   freightPriceAmount: number | null;
   loadCurrency: string | null;
   isReadyToPublish: boolean;
+  readinessIssues?: string[];
   items?: LoadItemDto[];
   attachments?: LoadAttachmentDto[];
   handlingRequirements?: UpsertLoadHandlingRequirementItem[];
@@ -555,6 +556,7 @@ export interface LoadListItemDto {
   destinationHubId: string | null;
   destinationCustomCityName: string | null;
   isReadyToPublish: boolean;
+  readinessIssues?: string[];
   createdAtUtc: string;
   updatedAtUtc: string;
   rowVersion: string;

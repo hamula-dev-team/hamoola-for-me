@@ -193,6 +193,10 @@ export interface LoadOperationRecordDto {
 
   createdAtUtc: string;
   updatedAtUtc: string;
+  isRestrictedOrHazardous?: boolean;
+  requiresSpecialPermit?: boolean;
+  cargoPhotoCount?: number;
+  requiresDisclosure?: boolean;
 }
 
 export interface LoadReversalRequestDto {

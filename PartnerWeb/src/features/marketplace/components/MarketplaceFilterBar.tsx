@@ -617,6 +617,40 @@ export function MarketplaceFilterBar({
           </div>
 
           <div className="grid grid-cols-1 gap-3 border-t border-line-subtle pt-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[12px] font-semibold text-ink-muted">
+                {t('search.filters.gpsHint')}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                    setGeoError({ field: 'coordinates', messageKey: 'search.validation.gpsUnavailable' });
+                    return;
+                  }
+                  navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                      setGeoError(null);
+                      onChangeDraft({
+                        ...draft,
+                        radiusCityId: '',
+                        nearLatitude: pos.coords.latitude.toFixed(4),
+                        nearLongitude: pos.coords.longitude.toFixed(4),
+                        radiusKm: draft.radiusKm || '50',
+                      });
+                    },
+                    () => {
+                      setGeoError({ field: 'coordinates', messageKey: 'search.validation.gpsPermissionDenied' });
+                    },
+                    { enableHighAccuracy: false, timeout: 8000 },
+                  );
+                }}
+                className="partner-btn-press inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary/15"
+              >
+                <AppIcon name="mapPin" size="xs" />
+                <span>{t('search.filters.useCurrentLocation')}</span>
+              </button>
+            </div>
             <div>
               <label htmlFor="filter-near-lat" className="mb-1 block text-[12px] font-semibold text-ink-secondary">
                 {t('search.filters.nearLatitude')}

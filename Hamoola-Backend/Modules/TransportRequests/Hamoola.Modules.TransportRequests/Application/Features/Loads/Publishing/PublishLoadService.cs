@@ -179,12 +179,16 @@ internal sealed class PublishLoadService(
             return Result<PublishLoadResponseDto>.Failure(prepRes.Error!);
         }
 
-        var (load, _, _, publishCmd, maxCyclesPerLoad, nowUtc) = prepRes.Value!;
+        var (load, storedStops, bundles, publishCmd, maxCyclesPerLoad, nowUtc) = prepRes.Value!;
         var marketResult = await cycleGateway.RepublishCycleAsync(publishCmd, maxCyclesPerLoad, ct);
         if (!marketResult.IsSuccess)
         {
             return Result<PublishLoadResponseDto>.Failure(marketResult.Error!);
         }
+
+        // Only enqueue new custom City/District suggestions (never private FacilityName/AddressLine).
+        var existingKeys = await LoadExistingSuggestionKeysAsync(load.LoadId, ct);
+        var outboxQueuedCount = QueueCustomLocationOutboxEvents(load.LoadId, storedStops, bundles, nowUtc, existingKeys);
 
         db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
             load.LoadId,
@@ -201,10 +205,28 @@ internal sealed class PublishLoadService(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex)
         {
+            await RollbackOrphanedCycleSafeAsync(
+                marketResult.Value!.PublishingCycleId,
+                load.LoadId,
+                actor.ActorUserId!.Value,
+                "REPUBLISH_CONCURRENCY_ROLLBACK",
+                ex.Message,
+                ct);
             return Result<PublishLoadResponseDto>.Failure(
                 new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await RollbackOrphanedCycleSafeAsync(
+                marketResult.Value!.PublishingCycleId,
+                load.LoadId,
+                actor.ActorUserId!.Value,
+                "REPUBLISH_PERSISTENCE_ROLLBACK",
+                ex.Message,
+                ct);
+            throw;
         }
 
         return Result<PublishLoadResponseDto>.Success(new PublishLoadResponseDto(
@@ -212,7 +234,7 @@ internal sealed class PublishLoadService(
             load.PublicLoadNumber,
             marketResult.Value!.PublishingCycleId,
             marketResult.Value.CycleNumber,
-            OutboxSuggestionsQueued: 0,
+            outboxQueuedCount,
             marketResult.Value.PublishedAtUtc));
     }
 
@@ -535,11 +557,39 @@ internal sealed class PublishLoadService(
             nowUtc));
     }
 
+    private async Task<HashSet<string>> LoadExistingSuggestionKeysAsync(Guid loadId, CancellationToken ct)
+    {
+        var payloads = await db.OutboxMessages
+            .AsNoTracking()
+            .Where(m => m.SourceOperationId == loadId && m.EventType == CustomLocationSuggestedEventType)
+            .Select(m => m.PayloadJson)
+            .ToListAsync(ct);
+
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in payloads)
+        {
+            try
+            {
+                var evt = JsonSerializer.Deserialize<CustomLocationSuggestedEvent>(raw);
+                if (evt is not null && !string.IsNullOrWhiteSpace(evt.EnteredName))
+                {
+                    keys.Add($"{evt.TargetLevel}|{evt.SourceLoadLocationId:N}|{evt.EnteredName.Trim()}");
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore malformed historical payload while deduplicating valid suggestions.
+            }
+        }
+        return keys;
+    }
+
     private int QueueCustomLocationOutboxEvents(
         Guid loadId,
         IReadOnlyList<LoadLocation> storedStops,
         IReadOnlyList<ResolvedStopBundle> bundles,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        HashSet<string>? existingKeys = null)
     {
         var count = 0;
         for (var i = 0; i < storedStops.Count; i++)
@@ -551,25 +601,30 @@ internal sealed class PublishLoadService(
                 && resolved.CountryId.HasValue
                 && resolved.Snapshot.RegionId.HasValue)
             {
-                var evt = new CustomLocationSuggestedEvent(
-                    SourceLoadLocationId: sourceStop.LoadLocationId,
-                    CountryId: resolved.CountryId.Value,
-                    ParentRegionId: resolved.Snapshot.RegionId.Value,
-                    ParentCityId: null,
-                    TargetLevel: "City",
-                    EnteredName: sourceStop.CustomCityName.Trim(),
-                    SampleLatitude: sourceStop.Latitude,
-                    SampleLongitude: sourceStop.Longitude,
-                    OccurredAtUtc: nowUtc);
+                var trimmedCity = sourceStop.CustomCityName.Trim();
+                var cityKey = $"City|{sourceStop.LoadLocationId:N}|{trimmedCity}";
+                if (existingKeys is null || existingKeys.Add(cityKey))
+                {
+                    var evt = new CustomLocationSuggestedEvent(
+                        SourceLoadLocationId: sourceStop.LoadLocationId,
+                        CountryId: resolved.CountryId.Value,
+                        ParentRegionId: resolved.Snapshot.RegionId.Value,
+                        ParentCityId: null,
+                        TargetLevel: "City",
+                        EnteredName: trimmedCity,
+                        SampleLatitude: sourceStop.Latitude,
+                        SampleLongitude: sourceStop.Longitude,
+                        OccurredAtUtc: nowUtc);
 
-                db.OutboxMessages.Add(OutboxMessage.CreatePending(
-                    CustomLocationSuggestedEventType,
-                    "Administration",
-                    "LOAD_PUBLISH",
-                    loadId,
-                    JsonSerializer.Serialize(evt),
-                    nowUtc));
-                count++;
+                    db.OutboxMessages.Add(OutboxMessage.CreatePending(
+                        CustomLocationSuggestedEventType,
+                        "Administration",
+                        "LOAD_PUBLISH",
+                        loadId,
+                        JsonSerializer.Serialize(evt),
+                        nowUtc));
+                    count++;
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(sourceStop.CustomDistrictName)
@@ -577,25 +632,30 @@ internal sealed class PublishLoadService(
                 && resolved.CountryId.HasValue
                 && resolved.Snapshot.RegionId.HasValue)
             {
-                var evt = new CustomLocationSuggestedEvent(
-                    SourceLoadLocationId: sourceStop.LoadLocationId,
-                    CountryId: resolved.CountryId.Value,
-                    ParentRegionId: resolved.Snapshot.RegionId.Value,
-                    ParentCityId: sourceStop.CityId.Value,
-                    TargetLevel: "District",
-                    EnteredName: sourceStop.CustomDistrictName.Trim(),
-                    SampleLatitude: sourceStop.Latitude,
-                    SampleLongitude: sourceStop.Longitude,
-                    OccurredAtUtc: nowUtc);
+                var trimmedDistrict = sourceStop.CustomDistrictName.Trim();
+                var districtKey = $"District|{sourceStop.LoadLocationId:N}|{trimmedDistrict}";
+                if (existingKeys is null || existingKeys.Add(districtKey))
+                {
+                    var evt = new CustomLocationSuggestedEvent(
+                        SourceLoadLocationId: sourceStop.LoadLocationId,
+                        CountryId: resolved.CountryId.Value,
+                        ParentRegionId: resolved.Snapshot.RegionId.Value,
+                        ParentCityId: sourceStop.CityId.Value,
+                        TargetLevel: "District",
+                        EnteredName: trimmedDistrict,
+                        SampleLatitude: sourceStop.Latitude,
+                        SampleLongitude: sourceStop.Longitude,
+                        OccurredAtUtc: nowUtc);
 
-                db.OutboxMessages.Add(OutboxMessage.CreatePending(
-                    CustomLocationSuggestedEventType,
-                    "Administration",
-                    "LOAD_PUBLISH",
-                    loadId,
-                    JsonSerializer.Serialize(evt),
-                    nowUtc));
-                count++;
+                    db.OutboxMessages.Add(OutboxMessage.CreatePending(
+                        CustomLocationSuggestedEventType,
+                        "Administration",
+                        "LOAD_PUBLISH",
+                        loadId,
+                        JsonSerializer.Serialize(evt),
+                        nowUtc));
+                    count++;
+                }
             }
         }
 

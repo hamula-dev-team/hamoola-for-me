@@ -29,7 +29,9 @@ public sealed record PublicCatalogLabels(
     IReadOnlyDictionary<Guid, CatalogDisplayName>? BodyTypes = null,
     IReadOnlyDictionary<Guid, CatalogDisplayName>? TrailerTypes = null,
     IReadOnlyDictionary<Guid, CatalogDisplayName>? HandlingRequirements = null,
-    IReadOnlyDictionary<Guid, CatalogDisplayName>? CargoItemTypes = null);
+    IReadOnlyDictionary<Guid, CatalogDisplayName>? CargoItemTypes = null,
+    IReadOnlySet<Guid>? RestrictedOrHazardousCargoCategoryIds = null,
+    IReadOnlySet<Guid>? RestrictedOrHazardousCargoItemTypeIds = null);
 
 public sealed record CatalogDisplayLookupRequest(
     IReadOnlyCollection<Guid> RegionIds,

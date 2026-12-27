@@ -85,6 +85,15 @@ export interface MarketplaceLoadSummaryDto {
   requiresSpecialPermit?: boolean;
   handlingRequirements?: MarketplacePublicHandlingRequirement[];
   cargoItemTypes?: MarketplacePublicCargoItemType[];
+  estimatedDistanceKm?: number | null;
+  estimatedDurationMinutes?: number | null;
+  cargoPhotoCount?: number;
+  isRestrictedOrHazardous?: boolean;
+  requiresDisclosureAcknowledgement?: boolean;
+  disclosureSnapshotHash?: string | null;
+  instantBookBlockedForReview?: boolean;
+  instantBookBlockReasonCode?: string | null;
+  itemSummaries?: MarketplacePublicItemSummary[];
 }
 
 export interface MarketplacePublicCargoItemType {
@@ -93,6 +102,20 @@ export interface MarketplacePublicCargoItemType {
   displayEn: string;
   hsCodePrefix?: string | null;
   requiresSpecialHandlingNotice?: boolean;
+  isRestrictedOrHazardous?: boolean;
+}
+
+export interface MarketplacePublicItemSummary {
+  itemOrder: number;
+  cargoItemTypeNameAr?: string | null;
+  cargoItemTypeNameEn?: string | null;
+  hsCodePrefix?: string | null;
+  packagingUnitCode?: string | null;
+  quantity?: number | null;
+  totalItemWeightKg?: number | null;
+  isStackable: boolean;
+  requiresSpecialHandlingNotice: boolean;
+  isRestrictedOrHazardous: boolean;
 }
 
 export interface MarketplacePublicHandlingRequirement {
@@ -123,6 +146,8 @@ export interface SubmitBidRequest {
   proposedVehicleSummary?: string | null;
   driverNotes?: string | null;
   idempotencyKey?: string | null;
+  disclosureAcknowledged?: boolean;
+  disclosureSnapshotHash?: string | null;
 }
 
 export interface ReviseBidRequest {
@@ -187,6 +212,8 @@ export interface InstantBookRequest {
   expectedCycleVersion: number;
   vehicleId?: string | null;
   idempotencyKey?: string | null;
+  disclosureAcknowledged?: boolean;
+  disclosureSnapshotHash?: string | null;
 }
 
 export interface LoadAwardDto {

@@ -31,6 +31,21 @@ public interface IGeographyReferenceReader
     Task<bool> IsActiveWeightUnitAsync(Guid unitId, CancellationToken ct = default);
     Task<CatalogPackagingUnitSummary?> GetActivePackagingUnitAsync(Guid packagingUnitId, CancellationToken ct = default);
     Task<CatalogDocumentTypeSummary?> GetActiveDocumentTypeAsync(Guid documentTypeId, CancellationToken ct = default);
+    Task<CatalogSearchMatchIds> FindCatalogIdsBySearchTermAsync(string searchTerm, CancellationToken ct = default) =>
+        Task.FromResult(CatalogSearchMatchIds.Empty);
+}
+
+public sealed record CatalogSearchMatchIds(
+    IReadOnlyList<Guid> RegionIds,
+    IReadOnlyList<Guid> CityIds,
+    IReadOnlyList<Guid> LogisticsHubIds,
+    IReadOnlyList<Guid> CargoCategoryIds,
+    IReadOnlyList<Guid> CargoItemTypeIds)
+{
+    public static readonly CatalogSearchMatchIds Empty = new([], [], [], [], []);
+    public bool HasAny =>
+        RegionIds.Count > 0 || CityIds.Count > 0 || LogisticsHubIds.Count > 0
+        || CargoCategoryIds.Count > 0 || CargoItemTypeIds.Count > 0;
 }
 
 public sealed record GeoRegionSummary(
@@ -99,7 +114,8 @@ public sealed record CatalogCargoCategorySummary(
     bool RequiresCustomDescription,
     bool VisibleToIndividualShipper = true,
     bool VisibleToCommercialShipper = true,
-    bool VisibleToTransportPartner = true);
+    bool VisibleToTransportPartner = true,
+    bool IsRestrictedOrHazardous = false);
 
 public sealed record CatalogCargoItemTypeSummary(
     Guid CargoItemTypeId,

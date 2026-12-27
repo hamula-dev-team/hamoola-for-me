@@ -560,12 +560,18 @@ internal sealed class AdminMarketplaceOperationsService(
 
         var accounts = await accountDisplay.GetAccountSummariesAsync(accountIds, ct);
 
+        var cargoCategoryIds = sources.Select(s => s.PrimaryCargoCategoryId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
+        var publicCargoFlags = cargoCategoryIds.Count == 0
+            ? null
+            : await catalogDisplay.GetPublicLabelsAsync(
+                new CatalogDisplayLookupRequest([], [], [], cargoCategoryIds, [], [], [], []), ct);
+
         var labels = await catalogDisplay.GetDisplayLabelsAsync(
             new CatalogDisplayLookupRequest(
                 RegionIds: sources.SelectMany(s => new[] { s.OriginRegionId, s.DestinationRegionId }).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
                 CityIds: sources.SelectMany(s => new[] { s.OriginCityId, s.DestinationCityId }).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
                 LogisticsHubIds: sources.SelectMany(s => new[] { s.OriginLogisticsHubId, s.DestinationLogisticsHubId }).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
-                CargoCategoryIds: sources.Select(s => s.PrimaryCargoCategoryId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
+                CargoCategoryIds: cargoCategoryIds,
                 TruckTypeIds: sources.Select(s => s.TruckTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
                 BodyTypeIds: sources.Select(s => s.BodyTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
                 TrailerTypeIds: sources.Select(s => s.TrailerTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
@@ -700,7 +706,16 @@ internal sealed class AdminMarketplaceOperationsService(
                     sh.ReasonNotes,
                     sh.OccurredAtUtc)).ToList(),
                 CreatedAtUtc: src.CreatedAtUtc,
-                UpdatedAtUtc: src.UpdatedAtUtc);
+                UpdatedAtUtc: src.UpdatedAtUtc,
+                IsRestrictedOrHazardous: (src.PrimaryCargoCategoryId.HasValue
+                    && (publicCargoFlags?.RestrictedOrHazardousCargoCategoryIds?.Contains(src.PrimaryCargoCategoryId.Value) ?? false))
+                    || src.HasRestrictedOrHazardousItem,
+                RequiresSpecialPermit: src.RequiresSpecialPermit,
+                CargoPhotoCount: src.CargoPhotoCount,
+                RequiresDisclosure: src.RequiresSpecialPermit
+                    || src.HasRestrictedOrHazardousItem
+                    || (src.PrimaryCargoCategoryId.HasValue
+                        && (publicCargoFlags?.RestrictedOrHazardousCargoCategoryIds?.Contains(src.PrimaryCargoCategoryId.Value) ?? false)));
         }).ToList();
     }
 

@@ -57,6 +57,22 @@
     "negotiable": "عروض أسعار",
     "notSpecified": "غير محدد"
   },
+  "readinessIssues": {
+    "NotInDraftStatus": "ليست في حالة مسودة",
+    "MissingStops": "محطات المسار ناقصة",
+    "StopsCountOutOfRange": "عدد المحطات خارج الحد المسموح",
+    "MissingItems": "بنود البضاعة ناقصة",
+    "MissingCargoCategory": "اختر فئة البضاعة",
+    "CargoCategoryInactive": "فئة البضاعة معطّلة",
+    "CargoPhotoRequired": "يلزم رفع صورة بضاعة سليمة",
+    "MissingWeight": "الوزن الإجمالي مطلوب",
+    "MissingPickupWindow": "حدد نافذة التحميل",
+    "PickupLeadTimeTooShort": "موعد التحميل قريب جداً",
+    "PickupTooFarInAdvance": "موعد التحميل بعيد جداً",
+    "MissingCurrency": "حدد عملة الشحن",
+    "FixedPriceIncomplete": "أكمل السعر الثابت ونوع الشاحنة",
+    "MissingHandlingCustomDescription": "أدخل وصف شرط المناولة المخصص"
+  },
   "empty": {
     "draftsTitle": "لا توجد مسودات في حسابك بعد",
     "draftsDesc": "أنشئ حمولة جديدة أو استكمل مسوداتك المحفوظة أعلاه.",

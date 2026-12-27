@@ -181,6 +181,7 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             .Select(x => new
             {
                 x.cycle.PublishingCycleId,
+                x.cycle.CycleVersion,
                 x.snap.LoadId,
                 x.snap.PublicLoadNumber,
                 x.cycle.PricingMode,
@@ -189,6 +190,8 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                 x.snap.FreightPriceAmount,
                 x.snap.EstimatedTotalWeightKg,
                 x.snap.EstimatedTotalVolumeCbm,
+                x.snap.EstimatedDistanceKm,
+                x.snap.EstimatedDurationMinutes,
                 x.snap.PrimaryCargoCategoryId,
                 x.snap.TruckTypeId,
                 x.snap.BodyTypeId,
@@ -243,7 +246,8 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             r.OriginLogisticsHubAccessPointId, r.DestinationLogisticsHubAccessPointId,
             r.BodyTypeId, r.TrailerTypeId,
             r.RequiredTempMinC, r.RequiredTempMaxC,
-            r.TempControlMode, r.RequiresSpecialPermit)).ToArray();
+            r.TempControlMode, r.RequiresSpecialPermit,
+            r.CycleVersion, r.EstimatedDistanceKm, r.EstimatedDurationMinutes)).ToArray();
         var items = await MarketplacePublicProjection.ProjectAsync(sources, catalog, ct);
         var hasNextPage = page * pageSize < totalCount;
         return (items, new PaginationMeta(page, pageSize, totalCount, hasNextPage));
@@ -297,6 +301,7 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             .Select(x => new
             {
                 x.cycle.PublishingCycleId,
+                x.cycle.CycleVersion,
                 x.snap.LoadId,
                 x.snap.PublicLoadNumber,
                 x.cycle.PricingMode,
@@ -305,6 +310,8 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
                 x.snap.FreightPriceAmount,
                 x.snap.EstimatedTotalWeightKg,
                 x.snap.EstimatedTotalVolumeCbm,
+                x.snap.EstimatedDistanceKm,
+                x.snap.EstimatedDurationMinutes,
                 x.snap.PrimaryCargoCategoryId,
                 x.snap.TruckTypeId,
                 x.snap.BodyTypeId,
@@ -373,7 +380,10 @@ internal sealed class PostGisMarketplaceSearchQuery(MarketplaceDbContext db, ICa
             row.RequiredTempMinC,
             row.RequiredTempMaxC,
             row.TempControlMode,
-            row.RequiresSpecialPermit);
+            row.RequiresSpecialPermit,
+            row.CycleVersion,
+            row.EstimatedDistanceKm,
+            row.EstimatedDurationMinutes);
 
         var projected = await MarketplacePublicProjection.ProjectAsync([source], catalog, ct);
         return projected[0];

@@ -52,6 +52,8 @@
       "radiusCity": "Reference city",
       "nearLatitude": "Latitude (instead of city)",
       "nearLongitude": "Longitude (instead of city)",
+      "gpsHint": "Or use your current GPS location instead of a reference city:",
+      "useCurrentLocation": "Use Current Location (GPS)",
       "chooseRadiusCity": "Choose a reference city",
       "chooseRadius": "Choose a radius",
       "radiusKm": "Search radius",
@@ -63,7 +65,9 @@
       "radiusPairRequired": "Choose a reference city or coordinates along with a search radius.",
       "coordinatesPairRequired": "Enter both latitude and longitude.",
       "invalidCoordinates": "Coordinates are out of valid range.",
-      "invalidRadius": "Choose an available radius: 25, 50, 100, 250, or 500 km."
+      "invalidRadius": "Choose an available radius: 25, 50, 100, 250, or 500 km.",
+      "gpsUnavailable": "Geolocation is not available in this browser.",
+      "gpsPermissionDenied": "Unable to retrieve your current location; enter coordinates manually."
     },
     "card": {
       "originLabel": "Origin",
@@ -73,7 +77,12 @@
       "openBiddingPrice": "Open for Bids",
       "indicativeBudget": "Indicative budget",
       "fixedPrice": "Fixed price",
-      "bookingUnavailable": "Booking is not available for this fixed price yet.",
+      "bookingUnavailable": "Instant book is available on the load details page.",
+      "instantBookReadyHint": "Ready for fixed-price instant book — open details to review fees and confirm.",
+      "instantBookDisclosureHint": "Instant book available after reviewing restricted/hazmat disclosures and acknowledging.",
+      "instantBookReviewRequired": "This restricted/hazardous load is missing photos or item declarations; unconditional instant book is paused for review.",
+      "restrictedHazmatBadge": "Restricted / Hazmat",
+      "photosCountBadge": "{{count}} photos",
       "priceUnavailable": "Price unavailable",
       "weightUnit": "kg",
       "distanceUnit": "km",
@@ -140,6 +149,10 @@
     "routeHeading": "Route & Stops",
     "cargoCategory": "Cargo category",
     "cargoItemTypesHeading": "Listed cargo item types",
+    "itemSummariesHeading": "Item Summaries (private shipper data withheld)",
+    "itemCatalogFallback": "Classified cargo item",
+    "estimatedDistance": "Estimated Distance",
+    "photosLabel": "Cargo Photos",
     "bodyType": "Body Type",
     "trailerType": "Trailer Type",
     "temperatureControl": "Temperature Control",
@@ -168,6 +181,11 @@
       "Destination": "Destination"
     },
     "submitBid": "Submit Bid"
+  },
+  "disclosure": {
+    "bannerNotice": "Safety Notice: This load includes restricted/hazardous cargo or requires a special permit. Review and acknowledge before bidding or booking.",
+    "checkboxLabel": "I acknowledge the restricted/hazardous cargo classification, handling requirements, and required permits for this load.",
+    "requiredError": "You must acknowledge the disclosure requirements before continuing."
   },
   "bidding": {
     "submitTitle": "Submit Price Bid",

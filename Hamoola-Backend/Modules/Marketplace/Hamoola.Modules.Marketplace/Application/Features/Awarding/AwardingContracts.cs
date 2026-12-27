@@ -8,7 +8,9 @@ public sealed record AcceptBidRequest(
 public sealed record InstantBookRequest(
     int ExpectedCycleVersion,
     Guid? VehicleId,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    bool DisclosureAcknowledged = false,
+    string? DisclosureSnapshotHash = null);
 
 public sealed record LoadAwardDto(
     Guid AwardId,

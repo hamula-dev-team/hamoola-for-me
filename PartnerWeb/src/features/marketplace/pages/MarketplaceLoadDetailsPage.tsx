@@ -58,6 +58,7 @@ export function MarketplaceLoadDetailsPage() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [biddingLoad, setBiddingLoad] = useState<MarketplaceLoadSummaryDto | null>(null);
   const [confirmInstantBook, setConfirmInstantBook] = useState(false);
+  const [instantBookDisclosureAck, setInstantBookDisclosureAck] = useState(false);
   const [bookingBusy, setBookingBusy] = useState(false);
 
   useFocusRestore(confirmInstantBook);
@@ -123,6 +124,7 @@ export function MarketplaceLoadDetailsPage() {
   const canInstantBook = Boolean(
     load &&
       load.pricingMode === 'FixedPriceInstantBook' &&
+      !load.instantBookBlockedForReview &&
       typeof load.freightPriceAmount === 'number' &&
       load.freightPriceAmount > 0,
   );
@@ -138,6 +140,10 @@ export function MarketplaceLoadDetailsPage() {
 
   const handleInstantBookConfirm = async () => {
     if (!load) return;
+    if (load.requiresDisclosureAcknowledgement && !instantBookDisclosureAck) {
+      pushToast('error', t('marketplace:disclosure.requiredError'));
+      return;
+    }
     setBookingBusy(true);
     try {
       const idempotencyKey =
@@ -150,6 +156,8 @@ export function MarketplaceLoadDetailsPage() {
           expectedCycleVersion: load.cycleVersion ?? 1,
           vehicleId: null,
           idempotencyKey,
+          disclosureAcknowledged: Boolean(load.requiresDisclosureAcknowledgement && instantBookDisclosureAck),
+          disclosureSnapshotHash: load.requiresDisclosureAcknowledgement ? (load.disclosureSnapshotHash ?? null) : null,
         },
         actor,
       );
@@ -287,6 +295,20 @@ export function MarketplaceLoadDetailsPage() {
               <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
               <span>{t('marketplace:details.privacyNotice')}</span>
             </div>
+
+            {load.isRestrictedOrHazardous && (
+              <div className="flex items-start gap-2.5 rounded-[12px] border border-danger-border bg-danger-subtle p-3.5 text-[13px] font-semibold text-danger-strong">
+                <AppIcon name="alertTriangle" size="sm" className="mt-0.5 shrink-0" />
+                <span>{t('marketplace:disclosure.bannerNotice')}</span>
+              </div>
+            )}
+
+            {load.pricingMode === 'FixedPriceInstantBook' && load.instantBookBlockedForReview && (
+              <div className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-warning-soft p-3.5 text-[13px] font-semibold text-warning-strong">
+                <AppIcon name="shieldWarning" size="sm" className="mt-0.5 shrink-0" />
+                <span>{t('marketplace:search.card.instantBookReviewRequired')}</span>
+              </div>
+            )}
 
             {load.pricingMode === 'FixedPriceInstantBook' && canInstantBook && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-primary/30 bg-primary-soft/50 p-3.5 text-[13px] font-semibold text-ink">
@@ -431,6 +453,55 @@ export function MarketplaceLoadDetailsPage() {
                       </div>
                     </div>
                   )}
+                  {(load.itemSummaries?.length ?? 0) > 0 && (
+                    <div className="space-y-2 border-t border-line-subtle pt-3">
+                      <p className="text-[12.5px] font-bold text-ink-secondary">
+                        {t('marketplace:details.itemSummariesHeading')}
+                      </p>
+                      <ul className="space-y-2">
+                        {load.itemSummaries!.map((item) => (
+                          <li
+                            key={item.itemOrder}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12.5px]"
+                          >
+                            <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                              <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] font-bold text-ink-muted tabular-nums">
+                                #{item.itemOrder}
+                              </span>
+                              <span>
+                                {(lang === 'en' ? item.cargoItemTypeNameEn : item.cargoItemTypeNameAr) ||
+                                  t('marketplace:details.itemCatalogFallback')}
+                              </span>
+                              {item.hsCodePrefix && (
+                                <span dir="ltr" className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-ink-secondary">
+                                  HS {item.hsCodePrefix}
+                                </span>
+                              )}
+                              {item.isRestrictedOrHazardous && (
+                                <StatusBadge label={t('marketplace:search.card.restrictedHazmatBadge')} tone="danger" />
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3 text-[12px] font-semibold text-ink-secondary tabular-nums">
+                              {typeof item.quantity === 'number' && (
+                                <span>
+                                  {t('marketplace:details.itemQuantity')}: {formatNumeric(item.quantity, lang, 0)}
+                                  {item.packagingUnitCode ? ` (${item.packagingUnitCode})` : ''}
+                                </span>
+                              )}
+                              {typeof item.totalItemWeightKg === 'number' && (
+                                <span dir="ltr">
+                                  {formatNumeric(item.totalItemWeightKg, lang, 0)} {t('marketplace:search.card.weightUnit')}
+                                </span>
+                              )}
+                              <span>
+                                {t(item.isStackable ? 'marketplace:details.stackableYes' : 'marketplace:details.stackableNo')}
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {(load.handlingRequirements?.length ?? 0) > 0 && (
                     <div className="space-y-2 border-t border-line-subtle pt-3">
                       <p className="text-[12.5px] font-bold text-ink-secondary">
@@ -472,6 +543,16 @@ export function MarketplaceLoadDetailsPage() {
                   <SummaryValue label={t('marketplace:details.itemWeight')}>
                     <span dir="ltr" className="tabular-nums">{formatNumeric(load.estimatedTotalWeightKg, lang, 0)} {t('marketplace:search.card.weightUnit')}</span>
                   </SummaryValue>
+                  {typeof load.estimatedDistanceKm === 'number' && load.estimatedDistanceKm > 0 && (
+                    <SummaryValue label={t('marketplace:details.estimatedDistance')}>
+                      <span dir="ltr" className="tabular-nums">{formatNumeric(load.estimatedDistanceKm, lang, 0)} {t('marketplace:search.card.distanceUnit')}</span>
+                    </SummaryValue>
+                  )}
+                  {(load.cargoPhotoCount ?? 0) > 0 && (
+                    <SummaryValue label={t('marketplace:details.photosLabel')}>
+                      <span className="tabular-nums">{t('marketplace:details.photosCount', { count: load.cargoPhotoCount })}</span>
+                    </SummaryValue>
+                  )}
                   <SummaryValue label={t('marketplace:details.itemVolume')}>
                     <span dir="ltr" className="tabular-nums">
                       {typeof load.estimatedTotalVolumeCbm === 'number'
@@ -558,6 +639,18 @@ export function MarketplaceLoadDetailsPage() {
                 </span>
               </div>
             </div>
+            {load.requiresDisclosureAcknowledgement && (
+              <label className="mt-3.5 flex cursor-pointer items-start gap-2.5 rounded-[12px] border border-danger-border bg-danger-subtle p-3 text-[12.5px] font-semibold text-danger-strong">
+                <input
+                  type="checkbox"
+                  checked={instantBookDisclosureAck}
+                  disabled={bookingBusy}
+                  onChange={(e) => setInstantBookDisclosureAck(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                />
+                <span>{t('marketplace:disclosure.checkboxLabel')}</span>
+              </label>
+            )}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
@@ -570,7 +663,7 @@ export function MarketplaceLoadDetailsPage() {
               <button
                 type="button"
                 onClick={() => void handleInstantBookConfirm()}
-                disabled={bookingBusy}
+                disabled={bookingBusy || (Boolean(load.requiresDisclosureAcknowledgement) && !instantBookDisclosureAck)}
                 className="partner-btn-press min-h-[42px] cursor-pointer rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
               >
                 {t('marketplace:awards.instantBookConfirmAction')}

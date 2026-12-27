@@ -44,6 +44,9 @@ public sealed class LoadAward
     public Guid? ReversalRequestId { get; private set; }
     public DateTimeOffset? CompletedAtUtc { get; private set; }
     public string? IdempotencyKey { get; private set; }
+    public bool DisclosureAcknowledged { get; private set; }
+    public DateTimeOffset? DisclosureAcknowledgedAtUtc { get; private set; }
+    public string? DisclosureSnapshotHash { get; private set; }
     public int AwardVersion { get; private set; } = 1;
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
@@ -68,7 +71,9 @@ public sealed class LoadAward
         DateTimeOffset escrowFundedAtUtc,
         string operationalCommitmentSnapshotJson,
         string? idempotencyKey,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        bool disclosureAcknowledged = false,
+        string? disclosureSnapshotHash = null)
     {
         var source = awardSource.Trim();
         if (source is not ("BidAcceptance" or "InstantBook"))
@@ -136,6 +141,11 @@ public sealed class LoadAward
             OperationalCommitmentSnapshotJson = string.IsNullOrWhiteSpace(operationalCommitmentSnapshotJson) ? "{}" : operationalCommitmentSnapshotJson,
             AwardedAtUtc = nowUtc,
             IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim(),
+            DisclosureAcknowledged = disclosureAcknowledged,
+            DisclosureAcknowledgedAtUtc = disclosureAcknowledged ? nowUtc : null,
+            DisclosureSnapshotHash = disclosureAcknowledged && !string.IsNullOrWhiteSpace(disclosureSnapshotHash)
+                ? disclosureSnapshotHash.Trim()
+                : null,
             AwardVersion = 1,
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,

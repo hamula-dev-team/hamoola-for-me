@@ -166,7 +166,8 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 c.RequiresCustomDescription,
                 c.VisibleToIndividualShipper,
                 c.VisibleToCommercialShipper,
-                c.VisibleToTransportPartner))
+                c.VisibleToTransportPartner,
+                c.IsRestrictedOrHazardous))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -402,5 +403,33 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 d.RequiresCustomDescription,
                 d.VisibleToIndividualShipper))
             .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<CatalogSearchMatchIds> FindCatalogIdsBySearchTermAsync(string searchTerm, CancellationToken ct = default)
+    {
+        var term = searchTerm?.Trim() ?? string.Empty;
+        if (term.Length < 2)
+        {
+            return CatalogSearchMatchIds.Empty;
+        }
+
+        var pattern = $"%{term}%";
+        var regions = await db.Regions.AsNoTracking()
+            .Where(r => EF.Functions.ILike(r.NameAr, pattern) || EF.Functions.ILike(r.NameEn, pattern))
+            .Select(r => r.RegionId).Take(100).ToListAsync(ct);
+        var cities = await db.Cities.AsNoTracking()
+            .Where(c => EF.Functions.ILike(c.NameAr, pattern) || EF.Functions.ILike(c.NameEn, pattern))
+            .Select(c => c.CityId).Take(100).ToListAsync(ct);
+        var hubs = await db.LogisticsHubs.AsNoTracking()
+            .Where(h => EF.Functions.ILike(h.NameAr, pattern) || EF.Functions.ILike(h.NameEn, pattern))
+            .Select(h => h.HubId).Take(100).ToListAsync(ct);
+        var categories = await db.CargoCategories.AsNoTracking()
+            .Where(c => EF.Functions.ILike(c.NameAr, pattern) || EF.Functions.ILike(c.NameEn, pattern) || EF.Functions.ILike(c.Code, pattern))
+            .Select(c => c.CargoCategoryId).Take(100).ToListAsync(ct);
+        var itemTypes = await db.CargoItemTypes.AsNoTracking()
+            .Where(i => EF.Functions.ILike(i.NameAr, pattern) || EF.Functions.ILike(i.NameEn, pattern) || EF.Functions.ILike(i.Code, pattern))
+            .Select(i => i.CargoItemTypeId).Take(100).ToListAsync(ct);
+
+        return new CatalogSearchMatchIds(regions, cities, hubs, categories, itemTypes);
     }
 }

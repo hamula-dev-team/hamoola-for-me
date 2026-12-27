@@ -193,10 +193,21 @@ export function MarketplaceLoadCard({
               : t('search.card.tempMinBadge', { min: load.requiredTempMinC })}
           </span>
         )}
+        {load.isRestrictedOrHazardous && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2.5 py-1 text-[12px] font-bold text-danger-strong">
+            <AppIcon name="alertTriangle" size="xs" />
+            {t('search.card.restrictedHazmatBadge')}
+          </span>
+        )}
         {load.requiresSpecialPermit && (
           <span className="inline-flex items-center gap-1 rounded-full border border-copper-border bg-copper-soft px-2.5 py-1 text-[12px] font-bold text-copper">
             <AppIcon name="shieldWarning" size="xs" />
             {t('search.card.specialPermitBadge')}
+          </span>
+        )}
+        {(load.cargoPhotoCount ?? 0) > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-ink-secondary tabular-nums">
+            {t('search.card.photosCountBadge', { count: load.cargoPhotoCount })}
           </span>
         )}
         {(load.handlingRequirements?.length ?? 0) > 0 && (
@@ -231,6 +242,16 @@ export function MarketplaceLoadCard({
             <AppIcon name="truck" size="xs" className="text-ink-muted" />
             <span>{t('search.card.stopsCount', { count: load.stopCount })}</span>
           </span>
+
+          {typeof load.estimatedDistanceKm === 'number' && load.estimatedDistanceKm > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <AppIcon name="mapPin" size="xs" className="text-ink-muted" />
+              <span dir="ltr" className="tabular-nums">
+                {formatNumeric(load.estimatedDistanceKm, lang, 0)}{' '}
+                {t('search.card.distanceUnit')}
+              </span>
+            </span>
+          )}
 
           <span className="inline-flex items-center gap-1.5">
             <AppIcon name="calendar" size="xs" className="text-ink-muted" />
@@ -275,10 +296,23 @@ export function MarketplaceLoadCard({
       </div>
 
       {load.pricingMode === 'FixedPriceInstantBook' && (
-        <p className="flex items-start gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-2.5 text-[12px] font-semibold text-info-strong">
-          <AppIcon name="info" size="xs" className="mt-0.5 shrink-0" />
-          <span>{t('search.card.bookingUnavailable')}</span>
-        </p>
+        load.instantBookBlockedForReview ? (
+          <p className="flex items-start gap-2 rounded-[10px] border border-warning-border bg-warning-soft px-3 py-2.5 text-[12px] font-semibold text-warning-strong">
+            <AppIcon name="alertTriangle" size="xs" className="mt-0.5 shrink-0" />
+            <span>{t('search.card.instantBookReviewRequired')}</span>
+          </p>
+        ) : (
+          <p className="flex items-start gap-2 rounded-[10px] border border-success-border bg-success-soft/60 px-3 py-2.5 text-[12px] font-semibold text-success-strong">
+            <AppIcon name="check" size="xs" className="mt-0.5 shrink-0" />
+            <span>
+              {t(
+                load.requiresDisclosureAcknowledgement
+                  ? 'search.card.instantBookDisclosureHint'
+                  : 'search.card.instantBookReadyHint',
+              )}
+            </span>
+          </p>
+        )
       )}
     </article>
   );

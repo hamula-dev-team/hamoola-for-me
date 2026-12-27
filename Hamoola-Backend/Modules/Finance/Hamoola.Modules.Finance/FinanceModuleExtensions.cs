@@ -58,6 +58,7 @@ public static class FinanceModuleExtensions
         services.AddScoped<FinancialReportingService>();
         services.AddSingleton<HamoolaPdfStatementRenderer>();
         services.AddScoped<IFinanceWalletReader, FinanceWalletReader>();
+        services.AddScoped<ISecurityDepositEligibilityReader, SecurityDepositEligibilityReader>();
         services.AddScoped<EscrowLedgerCompensator>();
         services.AddScoped<IFinanceOutboxEventHandler, EscrowLifecycleOutboxHandler>();
         services.AddScoped<IFinanceEscrowGateway, FinanceEscrowGateway>();

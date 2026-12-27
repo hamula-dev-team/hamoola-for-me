@@ -28,7 +28,7 @@ export interface SubmitBidModalProps {
 }
 
 type BidFormError = {
-  field: 'offeredAmount' | 'proposedTruckTypeId' | 'server';
+  field: 'offeredAmount' | 'proposedTruckTypeId' | 'disclosure' | 'server';
   message: string;
 } | null;
 
@@ -60,6 +60,7 @@ export function SubmitBidModal({
   const [idempotencyKey] = useState(createIdempotencyKey);
   const [submitting, setSubmitting] = useState(false);
   const [reviewStep, setReviewStep] = useState(false);
+  const [disclosureAck, setDisclosureAck] = useState(false);
   const [formError, setFormError] = useState<BidFormError>(null);
 
   const open = Boolean(load);
@@ -125,6 +126,14 @@ export function SubmitBidModal({
       return;
     }
 
+    if (load.requiresDisclosureAcknowledgement && !disclosureAck) {
+      setFormError({
+        field: 'disclosure',
+        message: t('marketplace:disclosure.requiredError'),
+      });
+      return;
+    }
+
     setFormError(null);
     setSubmitting(true);
 
@@ -139,6 +148,8 @@ export function SubmitBidModal({
           proposedVehicleSummary: proposedVehicleSummary.trim() || null,
           driverNotes: driverNotes.trim() || null,
           idempotencyKey,
+          disclosureAcknowledged: Boolean(load.requiresDisclosureAcknowledgement && disclosureAck),
+          disclosureSnapshotHash: load.requiresDisclosureAcknowledgement ? (load.disclosureSnapshotHash ?? null) : null,
         },
         actor,
       );
@@ -252,6 +263,26 @@ export function SubmitBidModal({
                 </div>
               )}
               <p className="pt-1 text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.reviewHint')}</p>
+              {load.requiresDisclosureAcknowledgement && (
+                <label className="mt-2 flex cursor-pointer items-start gap-2.5 rounded-[12px] border border-danger-border bg-danger-subtle p-3 text-[12.5px] font-semibold text-danger-strong">
+                  <input
+                    type="checkbox"
+                    checked={disclosureAck}
+                    disabled={submitting}
+                    onChange={(e) => {
+                      setFormError(null);
+                      setDisclosureAck(e.target.checked);
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-primary"
+                  />
+                  <span>{t('marketplace:disclosure.checkboxLabel')}</span>
+                </label>
+              )}
+              {formError?.field === 'disclosure' && (
+                <p className="text-[12px] font-semibold text-danger-strong">
+                  {formError.message}
+                </p>
+              )}
             </section>
           ) : (
           <>

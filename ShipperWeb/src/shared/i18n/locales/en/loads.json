@@ -57,6 +57,22 @@
     "negotiable": "Open Bidding",
     "notSpecified": "Not set"
   },
+  "readinessIssues": {
+    "NotInDraftStatus": "Not in draft status",
+    "MissingStops": "Route stops incomplete",
+    "StopsCountOutOfRange": "Stops count out of range",
+    "MissingItems": "Cargo items incomplete",
+    "MissingCargoCategory": "Select cargo category",
+    "CargoCategoryInactive": "Cargo category inactive",
+    "CargoPhotoRequired": "Clean cargo photo required",
+    "MissingWeight": "Total weight required",
+    "MissingPickupWindow": "Set pickup window",
+    "PickupLeadTimeTooShort": "Pickup window too soon",
+    "PickupTooFarInAdvance": "Pickup window too far ahead",
+    "MissingCurrency": "Select load currency",
+    "FixedPriceIncomplete": "Complete fixed price and truck spec",
+    "MissingHandlingCustomDescription": "Enter custom handling description"
+  },
   "empty": {
     "draftsTitle": "No Account Drafts Yet",
     "draftsDesc": "Create a new load or resume a locally saved draft above.",

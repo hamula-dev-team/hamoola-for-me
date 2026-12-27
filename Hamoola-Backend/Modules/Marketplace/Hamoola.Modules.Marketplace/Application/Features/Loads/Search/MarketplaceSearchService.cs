@@ -39,7 +39,20 @@ public sealed record MarketplacePublicCargoItemTypeDto(
     string DisplayAr,
     string DisplayEn,
     string? HsCodePrefix = null,
-    bool RequiresSpecialHandlingNotice = false);
+    bool RequiresSpecialHandlingNotice = false,
+    bool IsRestrictedOrHazardous = false);
+
+public sealed record MarketplacePublicItemSummaryDto(
+    int ItemOrder,
+    string? CargoItemTypeNameAr,
+    string? CargoItemTypeNameEn,
+    string? HsCodePrefix,
+    string? PackagingUnitCode,
+    decimal? Quantity,
+    decimal? TotalItemWeightKg,
+    bool IsStackable,
+    bool RequiresSpecialHandlingNotice,
+    bool IsRestrictedOrHazardous);
 
 public sealed record MarketplaceLoadSummaryDto(
     Guid PublishingCycleId,
@@ -85,7 +98,17 @@ public sealed record MarketplaceLoadSummaryDto(
     string? TempControlMode = null,
     bool RequiresSpecialPermit = false,
     IReadOnlyList<MarketplacePublicHandlingRequirementDto>? HandlingRequirements = null,
-    IReadOnlyList<MarketplacePublicCargoItemTypeDto>? CargoItemTypes = null);
+    IReadOnlyList<MarketplacePublicCargoItemTypeDto>? CargoItemTypes = null,
+    int CycleVersion = 1,
+    decimal? EstimatedDistanceKm = null,
+    int? EstimatedDurationMinutes = null,
+    int CargoPhotoCount = 0,
+    bool IsRestrictedOrHazardous = false,
+    bool RequiresDisclosureAcknowledgement = false,
+    string? DisclosureSnapshotHash = null,
+    bool InstantBookBlockedForReview = false,
+    string? InstantBookBlockReasonCode = null,
+    IReadOnlyList<MarketplacePublicItemSummaryDto>? ItemSummaries = null);
 
 /// <summary>Public route information resolved from verified catalog entries only.</summary>
 public sealed record MarketplacePublicStopDto(int SequenceOrder, string LocationType, string DisplayAr, string DisplayEn);

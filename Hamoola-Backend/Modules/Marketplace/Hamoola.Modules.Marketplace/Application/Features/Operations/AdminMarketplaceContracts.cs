@@ -140,4 +140,8 @@ public sealed record AdminLoadOperationRecordDto(
     IReadOnlyList<AdminLoadAttachmentModerationDto> Attachments,
     IReadOnlyList<AdminLoadStatusHistoryItemDto> StatusHistory,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    bool IsRestrictedOrHazardous = false,
+    bool RequiresSpecialPermit = false,
+    int CargoPhotoCount = 0,
+    bool RequiresDisclosure = false);

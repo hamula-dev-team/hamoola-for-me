@@ -189,7 +189,8 @@ public sealed record LoadDetailDto(
     bool IsReadyToPublish = false,
     IReadOnlyList<LoadItemDto>? Items = null,
     IReadOnlyList<LoadAttachmentDto>? Attachments = null,
-    IReadOnlyList<LoadHandlingRequirementDto>? HandlingRequirements = null);
+    IReadOnlyList<LoadHandlingRequirementDto>? HandlingRequirements = null,
+    IReadOnlyList<string>? ReadinessIssues = null);
 
 public sealed record LoadAttachmentDto(
     Guid AttachmentId,
@@ -267,7 +268,8 @@ public sealed record LoadListItemDto(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
     string RowVersion,
-    int ItemsCount = 0);
+    int ItemsCount = 0,
+    IReadOnlyList<string>? ReadinessIssues = null);
 
 public sealed record PagedLoadsDto(
     IReadOnlyList<LoadListItemDto> Items,
