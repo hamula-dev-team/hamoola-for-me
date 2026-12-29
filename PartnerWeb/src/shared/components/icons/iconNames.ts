@@ -54,7 +54,8 @@ export type AppIconName =
   | 'smartphone'
   | 'layout-dashboard'
   | 'file-text'
-  | 'wifi-off';
+  | 'wifi-off'
+  | 'arrow-left-right';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

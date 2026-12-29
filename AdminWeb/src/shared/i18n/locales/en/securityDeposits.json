@@ -1,16 +1,28 @@
 {
   "title": "Security Deposits",
-  "subtitle": "Manage dispute collateral cases, role-based deposit policies, and user overrides",
+  "subtitle": "Manage role-based deposit policies, overrides, dispute collateral cases, and uncovered claim reviews",
   "tabs": {
-    "cases": "Collateral Cases",
+    "cases": "Deposit Cases",
     "policies": "Role Policies",
     "overrides": "User Overrides"
   },
   "kpi": {
     "openCases": "Open Cases",
     "pendingApprovals": "Pending SuperAdmin",
+    "pendingUncoveredReviews": "Uncovered Claims in Review",
     "activePolicies": "Active Policies",
-    "activeOverrides": "Active Overrides"
+    "activeOverrides": "Active Overrides",
+    "overridesSub": "{{count}} active overrides"
+  },
+  "readiness": {
+    "readyTitle": "Security deposit policies are ready for all roles in {{currency}}",
+    "statusReady": "Ready",
+    "notReadyTitle": "Readiness alert: {{count}} role(s) missing or unsupported in {{currency}}",
+    "notReadyDesc": "Roles without an active supported policy cannot submit bids or book loads.",
+    "managePolicies": "Manage Policies",
+    "configureBtn": "Configure",
+    "statusMissing": "Missing policy",
+    "statusUnsupported": "Unsupported in R1"
   },
   "roles": {
     "IndividualShipper": "Individual Shipper",
@@ -37,8 +49,31 @@
     "PlatformPenalty": "Platform Penalty",
     "Split": "Split (Compensation + Penalty)"
   },
+  "review": {
+    "column": "Claim Review",
+    "actionBtn": "Resolve Review",
+    "modalTitle": "Resolve Uncovered Claim Review — {{ref}}",
+    "nonFinancialNotice": "This is an administrative documentation decision only; it posts zero ledger entries and never alters the historical uncovered amount or original settlement decision.",
+    "paidCompensation": "Paid Compensation",
+    "uncoveredCompensation": "Uncovered Compensation",
+    "paidPenalty": "Paid Penalty",
+    "uncoveredPenalty": "Uncovered Penalty",
+    "dueDateLabel": "Review due date: {{date}}",
+    "resolutionLabel": "Administrative Resolution",
+    "notesLabel": "Documented Review Notes (min 5 chars)",
+    "notesPlaceholder": "Describe the external settlement, waiver rationale, or closure reason...",
+    "notesMin5": "Please enter documented notes of at least 5 characters.",
+    "submitBtn": "Confirm Resolution",
+    "resolvedToast": "Uncovered claim review resolution recorded",
+    "statuses": {
+      "PendingReview": "Pending Review",
+      "AcknowledgedExternal": "Acknowledged External",
+      "Waived": "Waived",
+      "Closed": "Closed"
+    }
+  },
   "actions": {
-    "lockNew": "Lock Collateral",
+    "lockNew": "Lock Deposit",
     "publishPolicy": "Publish Policy",
     "addOverride": "Add Override",
     "adjudicate": "Adjudicate",
@@ -46,7 +81,9 @@
     "cancelCase": "Cancel & Unlock",
     "deactivate": "Deactivate",
     "save": "Save & Apply",
-    "cancel": "Cancel"
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "retry": "Retry"
   },
   "columns": {
     "caseRef": "Case Ref",
@@ -56,15 +93,15 @@
     "locked": "Locked",
     "compensation": "Compensation",
     "penalty": "Penalty",
-    "shortfall": "Shortfall",
+    "shortfall": "Uncovered",
     "status": "Status",
     "actions": "Action",
     "role": "Role",
     "mode": "Mode",
     "requiredAmount": "Required Amount",
-    "reserveRate": "Reserve Rate",
     "graceHours": "Grace Window",
     "cooldownHours": "Cooldown",
+    "reviewDays": "Claim Review",
     "threshold": "Maker-Checker Cap",
     "version": "Version",
     "reason": "Reason"
@@ -84,21 +121,26 @@
     "mode": "Enforcement Mode",
     "inheritPlaceholder": "Inherit from global policy",
     "requiredAmount": "Required Deposit Amount",
-    "reserveRate": "Reserve Rate (0 to 1)",
     "graceHours": "Replenish Grace (hours)",
     "cooldownHours": "Cooldown Before Refund (hours)",
+    "reviewDays": "Uncovered Claim Review Window (days)",
     "threshold": "Maker-Checker Threshold (0 = SuperAdmin only)"
   },
   "empty": {
-    "noCasesTitle": "No collateral cases",
-    "noCasesDesc": "All locks, slashes, compensations, and releases appear here.",
+    "noCasesTitle": "No deposit cases",
+    "noCasesDesc": "All locks, slashes, compensations, releases, and uncovered claims appear here.",
     "noPoliciesTitle": "No active policies yet",
-    "noPoliciesDesc": "Zero hardcoded defaults — publish an explicit policy for each role and currency.",
+    "noPoliciesDesc": "Publish an explicit policy for each role and currency to enable marketplace bidding.",
     "noOverridesTitle": "No user overrides",
-    "noOverridesDesc": "Blank override fields automatically inherit from the global role policy."
+    "noOverridesDesc": "Blank override fields automatically inherit from the global role policy.",
+    "forbiddenTitle": "You do not have access to security deposits",
+    "forbiddenDesc": "Contact your system administrator if you need security deposit management access."
+  },
+  "errors": {
+    "loadFailed": "Unable to load security deposit data right now. Please check connectivity and retry."
   },
   "toasts": {
-    "caseLocked": "Collateral locked for dispute review",
+    "caseLocked": "Deposit locked for dispute review",
     "caseSettled": "Decision settled and posted to ledger",
     "proposalSubmitted": "Proposal submitted for SuperAdmin approval",
     "proposalReturned": "Case returned to review",
@@ -109,7 +151,12 @@
   },
   "hints": {
     "makerCheckerNote": "Amounts above the threshold become Pending Approval for SuperAdmin.",
+    "transitionalGraceNotice": "Raising the required amount grants previously compliant accounts a {{hours}}-hour transitional grace window without sudden blocking.",
+    "unsupportedInR1Badge": "Unsupported in R1",
+    "paidLabel": "Paid",
+    "uncoveredLabel": "Uncovered",
     "hoursSuffix": "{{hours}}h",
+    "daysSuffix": "{{days}}d",
     "inherited": "Inherited",
     "noThreshold": "SuperAdmin only"
   }

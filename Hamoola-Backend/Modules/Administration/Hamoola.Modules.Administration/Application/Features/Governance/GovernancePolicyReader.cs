@@ -43,7 +43,8 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 currentSettings.MaxPendingBidsPerIndependentDriver,
                 currentSettings.BiddingAntiSnipingThresholdMinutes,
                 currentSettings.BiddingAntiSnipingExtendMinutes,
-                currentSettings.BiddingAntiSnipingMaxExtensions)
+                currentSettings.BiddingAntiSnipingMaxExtensions,
+                currentSettings.MaxPendingBidsPerTransportPartner)
             : new GovernanceSystemSettingsDto(
                 SettingsVersion: 1,
                 MinPickupLeadMinutes: 30,
@@ -72,7 +73,8 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 MaxPendingBidsPerIndependentDriver: 5,
                 BiddingAntiSnipingThresholdMinutes: 0,
                 BiddingAntiSnipingExtendMinutes: 0,
-                BiddingAntiSnipingMaxExtensions: 0);
+                BiddingAntiSnipingMaxExtensions: 0,
+                MaxPendingBidsPerTransportPartner: 50);
 
         var audiences = (await db.PublishingAudiencePolicies.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync(ct))
             .Select(MapMatrix)
@@ -97,7 +99,8 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 a.IsActive,
                 a.CanRequestReversal,
                 a.CanTopupWallet,
-                a.CanWithdrawPayout))
+                a.CanWithdrawPayout,
+                a.MaxPendingBidsMode))
             .ToList();
 
         return new GovernancePublishingContextDto(settingsDto, audiences, distributions, pricings, actors);

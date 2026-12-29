@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ShipperApiError } from '../../../shared/api/httpClient.ts';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
 import { getApiBaseUrl } from '../../../shared/config/portalConfig.ts';
@@ -28,7 +28,10 @@ import { useToastNotifications } from '../../../shared/hooks/useToastNotificatio
 import { shipperWalletApi } from '../api/walletApi.ts';
 import { PlatformAccountPicker } from '../components/PlatformAccountPicker.tsx';
 import { SecurityDepositCard } from '../components/SecurityDepositCard.tsx';
-import { buildCustomerLedgerRows } from '../utils/formatCustomerLedger.ts';
+import {
+  buildCustomerLedgerRows,
+  extractReceivedCompensations,
+} from '../utils/formatCustomerLedger.ts';
 import type {
   FundingOptionsDto,
   LedgerEntryDto,
@@ -50,7 +53,7 @@ const ALLOWED_RECEIPT_TYPES = new Set([
 ]);
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 
-type WalletTab = 'ledger' | 'topups' | 'payouts';
+type WalletTab = 'ledger' | 'deposit' | 'compensations' | 'topups' | 'payouts';
 
 function resolveStatusTone(status: string): StatusBadgeTone {
   switch (status) {
@@ -83,11 +86,17 @@ function formatMoney(amount: number, currency: string, _lang: 'ar' | 'en'): stri
 export function ShipperWalletPage() {
   const { t, i18n } = useTranslation(['wallet', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const [searchParams] = useSearchParams();
   const { actorUserId, ownerAccountId } = useShipperSession();
 
   const [wallets, setWallets] = useState<WalletRecordDto[]>([]);
-  const [selectedCurrency, setSelectedCurrency] = useState<string>('');
+  const [selectedCurrency, setSelectedCurrency] = useState<string>(() => {
+    const cur = searchParams.get('currency')?.trim().toUpperCase();
+    return cur && /^[A-Z]{3}$/.test(cur) ? cur : '';
+  });
   const [ledger, setLedger] = useState<LedgerEntryDto[]>([]);
+  const [depositRefreshVersion, setDepositRefreshVersion] = useState(0);
+  const [walletAccessForbidden, setWalletAccessForbidden] = useState(false);
   const [fundingOptions, setFundingOptions] = useState<FundingOptionsDto>({
     providers: [],
     platformAccounts: [],
@@ -157,11 +166,28 @@ export function ShipperWalletPage() {
         : payouts,
     [displayCurrency, payouts, wallets.length],
   );
+  const pendingPayoutCount = useMemo(
+    () =>
+      filteredPayouts.filter(
+        (r) => r.payoutStatus === 'PendingFinanceReview' || r.payoutStatus === 'ApprovedProcessing',
+      ).length,
+    [filteredPayouts],
+  );
   const pendingCount = useMemo(
     () =>
       filteredTopUps.filter((r) => r.topupStatus === 'PendingFinanceReview' || r.topupStatus === 'PendingPayment').length +
-      filteredPayouts.filter((r) => r.payoutStatus === 'PendingFinanceReview' || r.payoutStatus === 'ApprovedProcessing').length,
-    [filteredPayouts, filteredTopUps],
+      pendingPayoutCount,
+    [filteredTopUps, pendingPayoutCount],
+  );
+
+  const ledgerRows = useMemo(() => buildCustomerLedgerRows(ledger, lang), [lang, ledger]);
+  const securityDepositRows = useMemo(
+    () => ledgerRows.filter((r) => r.isSecurityDeposit),
+    [ledgerRows],
+  );
+  const receivedCompensations = useMemo(
+    () => extractReceivedCompensations(ledger),
+    [ledger],
   );
 
   const activeAccounts = useMemo(() => myAccounts.filter((a) => a.isActive), [myAccounts]);
@@ -372,6 +398,18 @@ export function ShipperWalletPage() {
     [],
   );
 
+  const clearFinancialState = useCallback(() => {
+    setWallets([]);
+    setSelectedCurrency('');
+    setLedger([]);
+    setFundingOptions({ providers: [], platformAccounts: [], activeConfigs: [] });
+    setMyAccounts([]);
+    setTopups([]);
+    setPayouts([]);
+    setShowTopUpModal(false);
+    setShowPayoutModal(false);
+  }, []);
+
   const loadWorkspace = useCallback(async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -386,14 +424,21 @@ export function ShipperWalletPage() {
         shipperWalletApi.listMyPayouts(actor, controller.signal),
       ]);
       if (controller.signal.aborted) return;
+      setWalletAccessForbidden(false);
       applyFetchedData(walletList, options, accountList, topupList, payoutList);
+      setDepositRefreshVersion((v) => v + 1);
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;
+      if (err instanceof ShipperApiError && (err.httpStatus === 403 || err.kind === 'forbidden')) {
+        clearFinancialState();
+        setWalletAccessForbidden(true);
+        return;
+      }
       pushToast('error', err instanceof ShipperApiError ? err.message : t('wallet:errors.loadFailed'));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [actor, applyFetchedData, pushToast, t]);
+  }, [actor, applyFetchedData, clearFinancialState, pushToast, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -408,20 +453,27 @@ export function ShipperWalletPage() {
           shipperWalletApi.listMyPayouts(actor, controller.signal),
         ]);
         if (controller.signal.aborted) return;
+        setWalletAccessForbidden(false);
         applyFetchedData(walletList, options, accountList, topupList, payoutList);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
+        if (err instanceof ShipperApiError && (err.httpStatus === 403 || err.kind === 'forbidden')) {
+          clearFinancialState();
+          setWalletAccessForbidden(true);
+          return;
+        }
         pushToast('error', err instanceof ShipperApiError ? err.message : t('wallet:errors.loadFailed'));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     })();
     return () => controller.abort();
-  }, [actor, applyFetchedData, pushToast, t]);
+  }, [actor, applyFetchedData, clearFinancialState, pushToast, t]);
 
   useEffect(() => {
     const targetCurrency = activeWallet?.currencyCode ?? selectedCurrency;
-    if (!targetCurrency || activeTab !== 'ledger') return;
+    if (!targetCurrency || walletAccessForbidden) return;
+    if (activeTab !== 'ledger' && activeTab !== 'deposit' && activeTab !== 'compensations') return;
     const controller = new AbortController();
     void (async () => {
       setLedgerLoading(true);
@@ -430,13 +482,24 @@ export function ShipperWalletPage() {
         if (!controller.signal.aborted) setLedger(entries);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
+        if (err instanceof ShipperApiError && (err.httpStatus === 403 || err.kind === 'forbidden')) {
+          clearFinancialState();
+          setWalletAccessForbidden(true);
+          return;
+        }
         pushToast('error', err instanceof ShipperApiError ? err.message : t('wallet:errors.ledgerFailed'));
       } finally {
         if (!controller.signal.aborted) setLedgerLoading(false);
       }
     })();
     return () => controller.abort();
-  }, [activeTab, activeWallet?.currencyCode, actor, pushToast, selectedCurrency, t]);
+  }, [activeTab, activeWallet?.currencyCode, actor, clearFinancialState, depositRefreshVersion, pushToast, selectedCurrency, t, walletAccessForbidden]);
+
+  useEffect(() => {
+    if (searchParams.get('focus') !== 'security-deposit') return;
+    const el = document.getElementById('security-deposit-section');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [searchParams, loading]);
 
   const handleSubmitTopUp = async (e: FormEvent) => {
     e.preventDefault();
@@ -620,7 +683,7 @@ export function ShipperWalletPage() {
             <h1 className="text-[24px] font-bold tracking-tight text-ink">
               {t('wallet:title')}
             </h1>
-            {wallets.length > 1 && (
+            {!walletAccessForbidden && wallets.length > 1 && (
               <div className="flex gap-1 rounded-[10px] border border-line-subtle bg-surface p-0.5">
                 {wallets.map((w) => (
                   <button
@@ -641,15 +704,17 @@ export function ShipperWalletPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleDownloadStatementPdf()}
-              title={t('wallet:actions.downloadPdf')}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink"
-            >
-              <AppIcon name="fileText" size="xs" />
-              <span>PDF</span>
-            </button>
+            {!walletAccessForbidden && (
+              <button
+                type="button"
+                onClick={() => void handleDownloadStatementPdf()}
+                title={t('wallet:actions.downloadPdf')}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink"
+              >
+                <AppIcon name="fileText" size="xs" />
+                <span>PDF</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -661,33 +726,44 @@ export function ShipperWalletPage() {
               <AppIcon name="refresh" size="sm" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setFormError(null);
-                setShowTopUpModal(true);
-              }}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink transition hover:border-primary/50 hover:text-primary-text"
-            >
-              <AppIcon name="plus" size="xs" />
-              <span>{t('wallet:actions.newTopUp')}</span>
-            </button>
+            {!walletAccessForbidden && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormError(null);
+                    setShowTopUpModal(true);
+                  }}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink transition hover:border-primary/50 hover:text-primary-text"
+                >
+                  <AppIcon name="plus" size="xs" />
+                  <span>{t('wallet:actions.newTopUp')}</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setPayoutError(null);
-                setShowPayoutModal(true);
-              }}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 text-[13.5px] font-bold text-on-accent shadow-xs transition hover:bg-primary-hover"
-            >
-              <AppIcon name="wallet" size="xs" />
-              <span>{t('wallet:actions.requestWithdrawal')}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayoutError(null);
+                    setShowPayoutModal(true);
+                  }}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 text-[13.5px] font-bold text-on-accent shadow-xs transition hover:bg-primary-hover"
+                >
+                  <AppIcon name="wallet" size="xs" />
+                  <span>{t('wallet:actions.requestWithdrawal')}</span>
+                </button>
+              </>
+            )}
           </div>
         </header>
 
-        {/* 3 Sleek Fintech Balance Cards */}
+        {/* 3 Sleek Fintech Balance Cards (or clean 403 restricted empty state) */}
+        {walletAccessForbidden ? (
+          <EmptyState
+            icon="lock"
+            title={t('wallet:securityDeposit.forbiddenTitle')}
+            description={t('wallet:securityDeposit.forbiddenDesc')}
+          />
+        ) : (
         <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <article className="flex flex-col justify-between rounded-[18px] border border-primary-border bg-gradient-to-bl from-primary-soft/50 via-surface to-surface p-5">
             <div className="flex items-center justify-between gap-2">
@@ -702,8 +778,8 @@ export function ShipperWalletPage() {
             {loading ? (
               <div className="mt-4 h-9 w-40 animate-pulse rounded-[10px] bg-surface-muted" />
             ) : (
-              <p dir="ltr" className="mt-4 text-start text-[28px] font-extrabold tracking-tight text-ink tabular-nums">
-                {formatMoney(activeWallet?.availableBalance ?? 0, displayCurrency, lang)}
+              <p className="mt-4 text-start text-[28px] font-extrabold tracking-tight text-ink tabular-nums">
+                <span dir="ltr">{formatMoney(activeWallet?.availableBalance ?? 0, displayCurrency, lang)}</span>
               </p>
             )}
           </article>
@@ -718,11 +794,14 @@ export function ShipperWalletPage() {
             {loading ? (
               <div className="mt-4 h-9 w-32 animate-pulse rounded-[10px] bg-surface-muted" />
             ) : (
-              <p dir="ltr" className="mt-4 text-start text-[26px] font-extrabold tracking-tight text-ink tabular-nums">
-                {formatMoney(activeWallet?.heldBalance ?? 0, displayCurrency, lang)}
+              <p className="mt-4 text-start text-[26px] font-extrabold tracking-tight text-ink tabular-nums">
+                <span dir="ltr">{formatMoney(activeWallet?.heldBalance ?? 0, displayCurrency, lang)}</span>
               </p>
             )}
-            <p className="mt-1.5 text-[12px] text-ink-muted">{t('wallet:balances.heldSub')}</p>
+            <p className="mt-1.5 text-[12px] text-ink-muted">
+              {t('wallet:balances.heldSub')}
+              {pendingPayoutCount > 0 ? ` • ${t('wallet:balances.heldPendingPayoutsNote', { count: pendingPayoutCount })}` : ''}
+            </p>
           </article>
 
           <article className="flex flex-col justify-between rounded-[18px] border border-line-subtle bg-surface p-5">
@@ -735,22 +814,27 @@ export function ShipperWalletPage() {
             {loading ? (
               <div className="mt-4 h-9 w-16 animate-pulse rounded-[10px] bg-surface-muted" />
             ) : (
-              <p dir="ltr" className="mt-4 text-start text-[26px] font-extrabold tracking-tight text-ink tabular-nums">
-                {pendingCount}
+              <p className="mt-4 text-start text-[26px] font-extrabold tracking-tight text-ink tabular-nums">
+                <span dir="ltr">{pendingCount}</span>
               </p>
             )}
             <p className="mt-1.5 text-[12px] text-ink-muted">{t('wallet:balances.pendingReviewSub')}</p>
           </article>
         </section>
+        )}
 
-        <SecurityDepositCard
-          currencyCode={displayCurrency}
-          actor={actor}
-          onChanged={() => void loadWorkspace()}
-          onToast={(kind, text) => pushToast(kind, text)}
-        />
+        {!walletAccessForbidden && (
+          <SecurityDepositCard
+            currencyCode={displayCurrency}
+            actor={actor}
+            refreshVersion={depositRefreshVersion}
+            onChanged={() => void loadWorkspace()}
+            onToast={(kind, text) => pushToast(kind, text)}
+          />
+        )}
 
-        {/* Compact My Financial Accounts Mini-Cards Strip */}
+        {/* Compact My Financial Accounts Mini-Cards Strip (hidden on full 403) */}
+        {!walletAccessForbidden && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[14px] font-bold text-ink">
@@ -851,13 +935,17 @@ export function ShipperWalletPage() {
             </Link>
           </div>
         </section>
+        )}
 
         {/* Single Clean Activity Card (Zero double nested dashed boxes) */}
+        {!walletAccessForbidden && (
         <section className="overflow-hidden rounded-[18px] border border-line-subtle bg-surface">
           <div className="flex flex-wrap gap-1 border-b border-line-subtle px-5 pt-2">
             {(
               [
                 { key: 'ledger', label: t('wallet:tabs.ledger') },
+                { key: 'deposit', label: `${t('wallet:tabs.depositLedger')} (${securityDepositRows.length})` },
+                { key: 'compensations', label: `${t('wallet:tabs.compensations')} (${receivedCompensations.length})` },
                 { key: 'topups', label: `${t('wallet:tabs.topups')} (${filteredTopUps.length})` },
                 { key: 'payouts', label: `${t('wallet:tabs.payouts')} (${filteredPayouts.length})` },
               ] as const
@@ -886,7 +974,7 @@ export function ShipperWalletPage() {
                 <div className="py-10 text-center text-[13px] text-ink-muted">
                   {t('wallet:loadingLedger')}
                 </div>
-              ) : ledger.length === 0 ? (
+              ) : ledgerRows.length === 0 ? (
                 <div className="py-8">
                   <EmptyState
                     icon="wallet"
@@ -896,7 +984,7 @@ export function ShipperWalletPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-line-subtle">
-                  {buildCustomerLedgerRows(ledger, lang).map((row) => (
+                  {ledgerRows.map((row) => (
                     <div
                       key={row.id}
                       className="flex flex-wrap items-center justify-between gap-3 py-3.5"
@@ -911,7 +999,7 @@ export function ShipperWalletPage() {
                                 : 'border-line-subtle bg-surface-subtle text-ink-secondary'
                           }`}
                         >
-                          <AppIcon name="wallet" size="xs" />
+                          <AppIcon name={row.isSecurityDeposit ? 'shieldCheck' : 'wallet'} size="xs" />
                         </span>
                         <div>
                           <p className="text-[13.5px] font-bold text-ink">
@@ -925,14 +1013,128 @@ export function ShipperWalletPage() {
                       <span
                         dir="ltr"
                         className={`font-mono text-[14px] font-extrabold tabular-nums ${
-                          row.isCredit ? 'text-success-strong' : 'text-ink'
+                          row.isInternalTransfer
+                            ? 'text-ink-secondary'
+                            : row.isCredit
+                              ? 'text-success-strong'
+                              : 'text-ink'
                         }`}
                       >
-                        {row.isCredit ? '+' : '-'}
+                        {row.isInternalTransfer ? '⇄ ' : row.isCredit ? '+' : '-'}
                         {formatMoney(row.amount, row.currencyCode, lang)}
                       </span>
                     </div>
                   ))}
+                </div>
+              ))}
+
+            {activeTab === 'deposit' &&
+              (ledgerLoading ? (
+                <div className="py-10 text-center text-[13px] text-ink-muted">
+                  {t('wallet:loadingLedger')}
+                </div>
+              ) : securityDepositRows.length === 0 ? (
+                <div className="py-8">
+                  <EmptyState
+                    icon="shieldCheck"
+                    title={t('wallet:empty.noDepositLedgerTitle')}
+                    description={t('wallet:empty.noDepositLedgerDesc')}
+                  />
+                </div>
+              ) : (
+                <div className="divide-y divide-line-subtle">
+                  {securityDepositRows.map((row) => (
+                    <div
+                      key={row.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+                            row.isInternalTransfer
+                              ? 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                              : row.isCredit
+                                ? 'border-success-border bg-success-soft text-success-strong'
+                                : 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                          }`}
+                        >
+                          <AppIcon name="shieldCheck" size="xs" />
+                        </span>
+                        <div>
+                          <p className="text-[13.5px] font-bold text-ink">
+                            {row.title}
+                          </p>
+                          <p className="text-[11.5px] text-ink-muted tabular-nums">
+                            {row.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        dir="ltr"
+                        className={`font-mono text-[14px] font-extrabold tabular-nums ${
+                          row.isInternalTransfer
+                            ? 'text-ink-secondary'
+                            : row.isCredit
+                              ? 'text-success-strong'
+                              : 'text-ink'
+                        }`}
+                      >
+                        {row.isInternalTransfer ? '⇄ ' : row.isCredit ? '+' : '-'}
+                        {formatMoney(row.amount, row.currencyCode, lang)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+
+            {activeTab === 'compensations' &&
+              (ledgerLoading ? (
+                <div className="py-10 text-center text-[13px] text-ink-muted">
+                  {t('wallet:loadingLedger')}
+                </div>
+              ) : (
+                <div className="space-y-3 py-3">
+                  <div className="flex items-start gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-[12px] text-ink-secondary">
+                    <AppIcon name="info" size="xs" className="mt-0.5 shrink-0 text-primary-text" />
+                    <span>{t('wallet:compensations.contractScopeNote')}</span>
+                  </div>
+                  {receivedCompensations.length === 0 ? (
+                    <div className="py-6">
+                      <EmptyState
+                        icon="scale"
+                        title={t('wallet:empty.noCompensationsTitle')}
+                        description={t('wallet:empty.noCompensationsDesc')}
+                      />
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-line-subtle">
+                      {receivedCompensations.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-success-border bg-success-soft text-success-strong">
+                              <AppIcon name="checkCircle" size="xs" />
+                            </span>
+                            <div>
+                              <p className="text-[13.5px] font-bold text-ink">
+                                {item.caseReference
+                                  ? t('wallet:compensations.rowTitleWithRef', { ref: item.caseReference })
+                                  : t('wallet:compensations.rowTitle')}
+                              </p>
+                              <p className="text-[11.5px] text-ink-muted tabular-nums">
+                                #{item.ledgerSequence} • {t('wallet:compensations.paidOnlyBadge')}
+                              </p>
+                            </div>
+                          </div>
+                          <span dir="ltr" className="font-mono text-[14px] font-extrabold text-success-strong tabular-nums">
+                            +{formatMoney(item.amountReceived, item.currencyCode, lang)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
 
@@ -1078,6 +1280,7 @@ export function ShipperWalletPage() {
               ))}
           </div>
         </section>
+        )}
       </div>
 
       {/* Wide Zero-Scroll Centered Modal: Top-Up with Real Receipt Upload & 22-Account Picker */}

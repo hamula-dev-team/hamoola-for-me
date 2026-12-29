@@ -14,6 +14,8 @@ import {
   refreshPartnerTokenApi,
   type ServerAuthenticatedPartnerDto,
 } from '../api/identityAuthApi.ts';
+import { clearAllPendingAttempts } from '../../features/wallet/utils/securityDepositMath.ts';
+import { clearAllBidDrafts } from '../../features/marketplace/utils/bidDraftStorage.ts';
 import { PartnerSessionContext } from './partnerSession.ts';
 import {
   broadcastPartnerSignedOut,
@@ -55,6 +57,8 @@ export function PartnerSessionProvider({ children }: { children: ReactNode }) {
   }, [locale]);
 
   const signOut = useCallback(() => {
+    clearAllPendingAttempts();
+    clearAllBidDrafts();
     bumpPartnerSessionGeneration();
     setActivePartnerToken(null);
     setUser(null);
@@ -78,6 +82,8 @@ export function PartnerSessionProvider({ children }: { children: ReactNode }) {
       },
       onRemoteSignOut: () => {
         if (!mountedRef.current) return;
+        clearAllPendingAttempts();
+        clearAllBidDrafts();
         setUser(null);
         setReauthRequired(false);
       },
@@ -87,6 +93,8 @@ export function PartnerSessionProvider({ children }: { children: ReactNode }) {
       },
       onRedirectToLogin: () => {
         if (!mountedRef.current) return;
+        clearAllPendingAttempts();
+        clearAllBidDrafts();
         setUser(null);
         setReauthRequired(false);
       },

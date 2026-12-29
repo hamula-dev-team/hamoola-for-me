@@ -1,3 +1,4 @@
+using System.Data;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
 using Hamoola.Modules.Marketplace.Domain.Publishing;
@@ -21,6 +22,56 @@ internal sealed class MarketplaceDbContext(
     public DbSet<LoadAward> LoadAwards => Set<LoadAward>();
     public DbSet<LoadReversalRequest> LoadReversalRequests => Set<LoadReversalRequest>();
     public DbSet<LoadDispute> LoadDisputes => Set<LoadDispute>();
+
+    public async Task<T> ExecuteWithAdvisoryLockAsync<T>(
+        string lockKey,
+        Func<CancellationToken, Task<T>> action,
+        Func<T, bool> shouldCommit,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsRelational())
+        {
+            return await action(cancellationToken);
+        }
+
+        var ownsTransaction = Database.CurrentTransaction is null;
+        await using var tx = ownsTransaction
+            ? await Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+            : null;
+
+        try
+        {
+            await Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0));",
+                cancellationToken);
+
+            var result = await action(cancellationToken);
+            if (ownsTransaction && tx is not null)
+            {
+                if (shouldCommit(result))
+                {
+                    await tx.CommitAsync(cancellationToken);
+                }
+                else
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                    ChangeTracker.Clear();
+                }
+            }
+
+            return result;
+        }
+        catch
+        {
+            if (ownsTransaction && tx is not null)
+            {
+                await tx.RollbackAsync(cancellationToken);
+                ChangeTracker.Clear();
+            }
+
+            throw;
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

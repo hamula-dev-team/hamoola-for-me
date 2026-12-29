@@ -19,6 +19,7 @@ internal sealed class SecurityDepositPolicyConfiguration : IEntityTypeConfigurat
         builder.Property(p => p.ReserveRatePerSettlement).HasPrecision(6, 4);
         builder.Property(p => p.ReplenishGraceHours);
         builder.Property(p => p.CooldownReleaseHours);
+        builder.Property(p => p.UncoveredClaimReviewDays).HasDefaultValue(14).IsRequired();
         builder.Property(p => p.SlashMakerCheckerThreshold).HasPrecision(20, 4).IsRequired();
         builder.Property(p => p.PolicyVersion).IsRequired();
         builder.Property(p => p.EffectiveFromUtc).IsRequired();

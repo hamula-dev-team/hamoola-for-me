@@ -17,7 +17,15 @@ public sealed class Wallet
     public decimal HeldBalance { get; private set; }
     public decimal SecurityDepositBalance { get; private set; }
     public decimal SecurityDepositLockedAmount { get; private set; }
+    /// <summary>
+    /// DEPRECATED (R1 Option C): legacy mixed shortfall field retained temporarily under Expand-then-Contract.
+    /// Replenishment window truth moves to <see cref="ReplenishmentStartedAtUtc"/>/<see cref="ReplenishmentDueAtUtc"/>
+    /// and uncovered claims remain on <c>finance.security_deposit_cases.shortfall_amount</c>.
+    /// Existing read/write paths stay intact until T2/T3 switch consumers.
+    /// </summary>
     public decimal SecurityDepositShortfallAmount { get; private set; }
+    public DateTimeOffset? ReplenishmentStartedAtUtc { get; private set; }
+    public DateTimeOffset? ReplenishmentDueAtUtc { get; private set; }
     public decimal SecurityDepositFreeBalance => SecurityDepositBalance - SecurityDepositLockedAmount;
     public string WalletStatus { get; private set; } = "Active";
 
@@ -224,6 +232,42 @@ public sealed class Wallet
         BalanceUpdatedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
         ConcurrencyVersion++;
+    }
+
+    /// <summary>
+    /// Starts a single active wallet-level replenishment grace window if none is currently recorded.
+    /// Never extends or overwrites an existing active or expired window (Option C).
+    /// </summary>
+    public bool StartReplenishmentWindowIfInactive(int graceHours, DateTimeOffset nowUtc)
+    {
+        if (ReplenishmentStartedAtUtc.HasValue || ReplenishmentDueAtUtc.HasValue)
+        {
+            return false;
+        }
+
+        ReplenishmentStartedAtUtc = nowUtc;
+        ReplenishmentDueAtUtc = nowUtc.AddHours(Math.Max(0, graceHours));
+        UpdatedAtUtc = nowUtc;
+        ConcurrencyVersion++;
+        return true;
+    }
+
+    /// <summary>
+    /// Clears the wallet-level replenishment window once the required minimum is met or waived.
+    /// Does not affect historical uncovered claims on <c>finance.security_deposit_cases</c>.
+    /// </summary>
+    public bool ClearReplenishmentWindow(DateTimeOffset nowUtc)
+    {
+        if (!ReplenishmentStartedAtUtc.HasValue && !ReplenishmentDueAtUtc.HasValue)
+        {
+            return false;
+        }
+
+        ReplenishmentStartedAtUtc = null;
+        ReplenishmentDueAtUtc = null;
+        UpdatedAtUtc = nowUtc;
+        ConcurrencyVersion++;
+        return true;
     }
 
     public Result Freeze(

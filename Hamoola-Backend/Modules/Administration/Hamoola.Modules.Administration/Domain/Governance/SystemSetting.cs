@@ -43,6 +43,7 @@ public sealed class SystemSetting
     public int MaxBidRevisionsPerBid { get; private set; }
     public int BidWithdrawCutoffMinutes { get; private set; }
     public int MaxPendingBidsPerIndependentDriver { get; private set; }
+    public int MaxPendingBidsPerTransportPartner { get; private set; }
     public int ReversalResponseWindowMinutes { get; private set; }
     public int FreeReversalHoursBeforePickup { get; private set; }
     public decimal LateReversalCompensationRate { get; private set; }
@@ -105,7 +106,8 @@ public sealed class SystemSetting
         string changeReason,
         Guid actorUserId,
         string actorRole,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        int maxPendingBidsPerTransportPartner = 50)
     {
         return new SystemSetting
         {
@@ -143,6 +145,7 @@ public sealed class SystemSetting
             MaxBidRevisionsPerBid = maxBidRevisionsPerBid,
             BidWithdrawCutoffMinutes = bidWithdrawCutoffMinutes,
             MaxPendingBidsPerIndependentDriver = maxPendingBidsPerIndependentDriver,
+            MaxPendingBidsPerTransportPartner = maxPendingBidsPerTransportPartner,
             ReversalResponseWindowMinutes = reversalResponseWindowMinutes,
             FreeReversalHoursBeforePickup = freeReversalHoursBeforePickup,
             LateReversalCompensationRate = decimal.Round(lateReversalCompensationRate, 4, MidpointRounding.AwayFromZero),

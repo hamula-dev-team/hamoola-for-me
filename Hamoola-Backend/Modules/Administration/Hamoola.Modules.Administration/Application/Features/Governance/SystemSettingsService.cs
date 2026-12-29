@@ -140,7 +140,8 @@ internal sealed class SystemSettingsService(
                 changeReason: req.ChangeReason,
                 actorUserId: actorId,
                 actorRole: actorRole,
-                nowUtc: nowUtc);
+                nowUtc: nowUtc,
+                maxPendingBidsPerTransportPartner: req.MaxPendingBidsPerTransportPartner);
 
             db.SystemSettings.Add(nextEntity);
 
@@ -198,6 +199,7 @@ internal sealed class SystemSettingsService(
             || req.MaxBidRevisionsPerBid < 0
             || req.BidWithdrawCutoffMinutes < 0
             || req.MaxPendingBidsPerIndependentDriver < 1
+            || req.MaxPendingBidsPerTransportPartner < 1
             || req.ReversalResponseWindowMinutes < 5
             || req.FreeReversalHoursBeforePickup < 0
             || req.LateReversalCompensationRate is < 0m or > 1m
@@ -244,6 +246,7 @@ internal sealed class SystemSettingsService(
         ["maxBidRevisionsPerBid"] = s.MaxBidRevisionsPerBid,
         ["bidWithdrawCutoffMinutes"] = s.BidWithdrawCutoffMinutes,
         ["maxPendingBidsPerIndependentDriver"] = s.MaxPendingBidsPerIndependentDriver,
+        ["maxPendingBidsPerTransportPartner"] = s.MaxPendingBidsPerTransportPartner,
         ["reversalResponseWindowMinutes"] = s.ReversalResponseWindowMinutes,
         ["freeReversalHoursBeforePickup"] = s.FreeReversalHoursBeforePickup,
         ["lateReversalCompensationRate"] = s.LateReversalCompensationRate,
@@ -286,6 +289,7 @@ internal sealed class SystemSettingsService(
         ["maxBidRevisionsPerBid"] = r.MaxBidRevisionsPerBid,
         ["bidWithdrawCutoffMinutes"] = r.BidWithdrawCutoffMinutes,
         ["maxPendingBidsPerIndependentDriver"] = r.MaxPendingBidsPerIndependentDriver,
+        ["maxPendingBidsPerTransportPartner"] = r.MaxPendingBidsPerTransportPartner,
         ["reversalResponseWindowMinutes"] = r.ReversalResponseWindowMinutes,
         ["freeReversalHoursBeforePickup"] = r.FreeReversalHoursBeforePickup,
         ["lateReversalCompensationRate"] = decimal.Round(r.LateReversalCompensationRate, 4, MidpointRounding.AwayFromZero),
@@ -342,7 +346,8 @@ internal sealed class SystemSettingsService(
         s.ChangeReason,
         s.CreatedByActorUserId,
         s.CreatedByRole,
-        s.CreatedAtUtc);
+        s.CreatedAtUtc,
+        s.MaxPendingBidsPerTransportPartner);
 
     private static SystemSettingsAuditLogDto MapAuditEntry(SystemSettingsAuditLog entry)
     {

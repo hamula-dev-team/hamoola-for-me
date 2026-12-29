@@ -232,6 +232,15 @@ export interface SubmitPayoutRequest {
   idempotencyKey: string;
 }
 
+export type SecurityDepositEligibilityStatus =
+  | 'Eligible'
+  | 'InGracePeriod'
+  | 'DepositRequired'
+  | 'ReplenishmentOverdue'
+  | 'PolicyUnavailable'
+  | 'Exempt'
+  | 'OptionalBadge';
+
 export interface ResolvedSecurityDepositPolicyDto {
   hasActivePolicy: boolean;
   policyId?: string | null;
@@ -246,6 +255,9 @@ export interface ResolvedSecurityDepositPolicyDto {
   cooldownReleaseHours?: number | null;
   slashMakerCheckerThreshold: number;
   isOverridden: boolean;
+  effectiveFromUtc?: string | null;
+  effectiveToUtc?: string | null;
+  uncoveredClaimReviewDays?: number;
 }
 
 export interface MySecurityDepositSummaryDto {
@@ -262,6 +274,12 @@ export interface MySecurityDepositSummaryDto {
   replenishDueAtUtc?: string | null;
   edgeAlertSentAtUtc?: string | null;
   effectivePolicy?: ResolvedSecurityDepositPolicyDto | null;
+  replenishmentStartedAtUtc?: string | null;
+  eligibilityStatus?: SecurityDepositEligibilityStatus;
+  isEligible?: boolean;
+  blockReasonCode?: string;
+  pendingUncoveredClaimsCount?: number;
+  pendingUncoveredClaimsTotal?: number;
 }
 
 export interface SelfServiceSecurityDepositRequest {

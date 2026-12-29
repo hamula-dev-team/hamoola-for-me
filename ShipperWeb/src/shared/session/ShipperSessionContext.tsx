@@ -8,6 +8,7 @@ import {
   type ServerAuthenticatedShipperDto,
 } from '../api/identityAuthApi.ts';
 import { getConnectivityOnline } from '../connectivity/connectivityState.ts';
+import { clearAllPendingAttempts } from '../../features/wallet/utils/securityDepositMath.ts';
 import {
   SHIPPER_TOKEN_STORAGE_KEY,
   broadcastShipperSessionRefreshed,
@@ -271,6 +272,7 @@ export function ShipperSessionProvider({
   );
 
   const clearSession = useCallback(() => {
+    clearAllPendingAttempts();
     writeStoredToken(null);
     setActiveShipperToken(null);
     setAccessToken(null);

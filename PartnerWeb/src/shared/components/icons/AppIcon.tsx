@@ -126,6 +126,12 @@ const ICON_PATHS: Partial<Record<AppIconName, readonly string[]>> = {
     'M22 8.82a15 15 0 0 0-11.288-3.764',
     'M12 20h.01',
   ],
+  'arrow-left-right': [
+    'M8 3L4 7l4 4',
+    'M4 7h16',
+    'M16 21l4-4-4-4',
+    'M20 17H4',
+  ],
 };
 
 

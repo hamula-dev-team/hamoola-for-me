@@ -27,6 +27,14 @@ public sealed class SecurityDepositCase
         "Split",
     };
 
+    public static readonly HashSet<string> AllowedUncoveredClaimReviewStatuses = new(StringComparer.Ordinal)
+    {
+        "PendingReview",
+        "AcknowledgedExternal",
+        "Waived",
+        "Closed",
+    };
+
     private SecurityDepositCase() { }
 
     public Guid CaseId { get; private set; }
@@ -61,6 +69,9 @@ public sealed class SecurityDepositCase
     public Guid? LedgerCommitId { get; private set; }
     public DateTimeOffset? EdgeAlertSentAtUtc { get; private set; }
     public DateTimeOffset? ReplenishDueAtUtc { get; private set; }
+    public string? UncoveredClaimReviewStatus { get; private set; }
+    public DateTimeOffset? UncoveredClaimReviewDueAtUtc { get; private set; }
+    public string? UncoveredClaimReviewNotes { get; private set; }
     public int ConcurrencyVersion { get; private set; } = 1;
 
     public static Result<SecurityDepositCase> OpenLock(
@@ -229,7 +240,8 @@ public sealed class SecurityDepositCase
         Guid? ledgerCommitId,
         DateTimeOffset? replenishDueAtUtc,
         bool triggerEdgeAlert,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        DateTimeOffset? uncoveredClaimReviewDueAtUtc = null)
     {
         if (ConcurrencyVersion != expectedVersion)
         {
@@ -244,6 +256,12 @@ public sealed class SecurityDepositCase
         var check = ValidateDecisionAmounts(decisionType, requestedCompensation, requestedPenalty, harmedOwnerAccountId ?? HarmedOwnerAccountId, decisionReason);
         if (!check.IsSuccess) return check;
 
+        var normalizedShortfall = decimal.Round(Math.Max(0m, actualShortfall), 4, MidpointRounding.ToEven);
+        if (normalizedShortfall > 0m && !uncoveredClaimReviewDueAtUtc.HasValue)
+        {
+            return Result.Failure(new DomainError("Finance.SecurityDeposit.InvalidPolicyConfig", ErrorKind.Validation));
+        }
+
         if (harmedOwnerAccountId.HasValue)
         {
             if (harmedOwnerAccountId.Value == ViolatorOwnerAccountId)
@@ -256,18 +274,73 @@ public sealed class SecurityDepositCase
         DecisionType = decisionType.Trim();
         CompensationAmount = decimal.Round(requestedCompensation, 4, MidpointRounding.ToEven);
         PenaltyAmount = decimal.Round(requestedPenalty, 4, MidpointRounding.ToEven);
-        ShortfallAmount = decimal.Round(Math.Max(0m, actualShortfall), 4, MidpointRounding.ToEven);
+        ShortfallAmount = normalizedShortfall;
         DecisionReason = decisionReason.Trim();
         if (!string.IsNullOrWhiteSpace(evidenceRef)) EvidenceRef = evidenceRef.Trim();
         ResolvedByActorUserId = resolvedByActorUserId;
         ResolvedAtUtc = nowUtc;
         LedgerCommitId = ledgerCommitId;
         ReplenishDueAtUtc = replenishDueAtUtc;
+        if (normalizedShortfall > 0m)
+        {
+            UncoveredClaimReviewStatus = "PendingReview";
+            UncoveredClaimReviewDueAtUtc = uncoveredClaimReviewDueAtUtc;
+        }
+        else
+        {
+            UncoveredClaimReviewStatus = null;
+            UncoveredClaimReviewDueAtUtc = null;
+        }
         if (triggerEdgeAlert && !EdgeAlertSentAtUtc.HasValue)
         {
             EdgeAlertSentAtUtc = nowUtc;
         }
         CaseStatus = decisionType == "Release" ? "Released" : "Settled";
+        UpdatedAtUtc = nowUtc;
+        ConcurrencyVersion++;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Resolves an administrative review on an uncovered historical claim without altering
+    /// <see cref="ShortfallAmount"/>, <see cref="DecisionReason"/>, or original settlement audit fields.
+    /// Does not execute any financial settlement or ledger entry.
+    /// </summary>
+    public Result ResolveUncoveredClaimReview(
+        int expectedVersion,
+        string targetStatus,
+        string notes,
+        Guid actorUserId,
+        DateTimeOffset nowUtc)
+    {
+        if (ConcurrencyVersion != expectedVersion)
+        {
+            return Result.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (ShortfallAmount <= 0m)
+        {
+            return Result.Failure(new DomainError("Finance.SecurityDeposit.NoUncoveredClaim", ErrorKind.Unprocessable));
+        }
+
+        var normalizedStatus = targetStatus?.Trim() ?? string.Empty;
+        if (normalizedStatus is not ("AcknowledgedExternal" or "Waived" or "Closed"))
+        {
+            return Result.Failure(new DomainError("Finance.SecurityDeposit.InvalidReviewTransition", ErrorKind.Validation));
+        }
+
+        if (UncoveredClaimReviewStatus != "PendingReview")
+        {
+            return Result.Failure(new DomainError("Finance.SecurityDeposit.InvalidReviewTransition", ErrorKind.Conflict));
+        }
+
+        if (string.IsNullOrWhiteSpace(notes) || notes.Trim().Length < 5)
+        {
+            return Result.Failure(new DomainError("Finance.SecurityDeposit.AuditReasonRequired", ErrorKind.Validation));
+        }
+
+        UncoveredClaimReviewStatus = normalizedStatus;
+        UncoveredClaimReviewNotes = $"[{nowUtc:O} | {actorUserId}] {normalizedStatus}: {notes.Trim()}";
         UpdatedAtUtc = nowUtc;
         ConcurrencyVersion++;
         return Result.Success();

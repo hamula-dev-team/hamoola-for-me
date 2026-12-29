@@ -421,6 +421,10 @@
       "bidAccepted": "Bid accepted and 100% escrow hold secured.",
       "reversalSubmitted": "Award reversal request submitted.",
       "disputeOpened": "Dispute opened successfully ({{code}})."
+    },
+    "errors": {
+      "providerTemporarilyUnavailable": "Unable to accept this bid right now. Please try again later or choose another bid.",
+      "acceptOutcomePending": "Could not confirm the bid acceptance outcome right now. Please refresh before retrying."
     }
   }
 }

@@ -411,4 +411,16 @@
   <data name="Finance.SecurityDeposit.CooldownActive" xml:space="preserve">
     <value>Security deposit refund is temporarily unavailable until the post-case cooldown period ends.</value>
   </data>
+  <data name="Finance.SecurityDeposit.ModeNotSupportedInR1" xml:space="preserve">
+    <value>ProgressiveReserve enforcement mode is deferred past R1 and cannot be activated right now.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.UncoveredClaimReviewActive" xml:space="preserve">
+    <value>Security deposit refund is temporarily blocked while an active uncovered claim review is pending.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidReviewTransition" xml:space="preserve">
+    <value>Invalid uncovered claim review status or transition.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.NoUncoveredClaim" xml:space="preserve">
+    <value>This case has no uncovered claim to review.</value>
+  </data>
 </root>

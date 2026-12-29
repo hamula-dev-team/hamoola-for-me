@@ -360,6 +360,9 @@
   <data name="Administration.Governance.InvalidOverrideLimit" xml:space="preserve">
     <value>Role override limits must be positive integers when specified.</value>
   </data>
+  <data name="Administration.Governance.InvalidMaxPendingBidsPolicy" xml:space="preserve">
+    <value>The pending bids cap mode does not match the override value. Use InheritDefault or Unlimited with null override, or CustomLimit with an integer >= 1.</value>
+  </data>
   <data name="Administration.Governance.OutboundForbidsTransportPartners" xml:space="preserve">
     <value>Outbound partner loads cannot target TransportPartnersOnly.</value>
   </data>

@@ -84,6 +84,7 @@ export function ActiveLoadMarketplacePage() {
   const [mutating, setMutating] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const acceptBidIdempotencyRef = useRef<{ bidId: string; key: string } | null>(null);
 
   const fetchOverview = useCallback(
     async (withSpinner = false) => {
@@ -261,10 +262,15 @@ export function ActiveLoadMarketplacePage() {
     if (!overview || !acceptingBid) return;
     setMutating(true);
     try {
+      const currentAttempt = acceptBidIdempotencyRef.current;
       const idempotencyKey =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `accept-${acceptingBid.bidId}-${Date.now()}`;
+        currentAttempt && currentAttempt.bidId === acceptingBid.bidId
+          ? currentAttempt.key
+          : typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `accept-${acceptingBid.bidId}-${Date.now()}`;
+      acceptBidIdempotencyRef.current = { bidId: acceptingBid.bidId, key: idempotencyKey };
+
       await shipperLoadsApi.acceptBid(
         overview.currentCycle.publishingCycleId,
         acceptingBid.bidId,
@@ -275,17 +281,38 @@ export function ActiveLoadMarketplacePage() {
         },
         { actorUserId, ownerAccountId },
       );
+      acceptBidIdempotencyRef.current = null;
       pushToast('success', t('loads:marketplace.toasts.bidAccepted'));
       setAcceptingBid(null);
       await fetchOverview(false);
     } catch (err) {
       if (err instanceof ShipperApiError) {
-        pushToast('error', err.message || t('common:errors.serverError'));
-        if (err.kind === 'conflict') {
+        if (err.code === 'Marketplace.Awards.ProviderTemporarilyUnavailable') {
+          acceptBidIdempotencyRef.current = null;
+          pushToast('error', t('loads:marketplace.errors.providerTemporarilyUnavailable'));
           await fetchOverview(false);
+        } else {
+          const isAmbiguous =
+            err.kind === 'apiUnavailable' ||
+            err.kind === 'serverError' ||
+            err.httpStatus === 408 ||
+            err.httpStatus === 429 ||
+            (err.httpStatus !== undefined && err.httpStatus >= 500);
+          if (!isAmbiguous) {
+            acceptBidIdempotencyRef.current = null;
+          }
+          pushToast(
+            'error',
+            isAmbiguous
+              ? t('loads:marketplace.errors.acceptOutcomePending')
+              : err.message || t('common:errors.serverError'),
+          );
+          if (err.kind === 'conflict') {
+            await fetchOverview(false);
+          }
         }
       } else {
-        pushToast('error', t('common:errors.serverError'));
+        pushToast('error', t('loads:marketplace.errors.acceptOutcomePending'));
       }
       setAcceptingBid(null);
     } finally {

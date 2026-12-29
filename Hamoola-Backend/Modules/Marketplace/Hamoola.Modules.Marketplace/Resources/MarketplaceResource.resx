@@ -138,8 +138,11 @@
   <data name="Marketplace.Bids.ActivePendingBidAlreadyExists" xml:space="preserve">
     <value>You already have an active Pending bid on this publishing cycle; revise it instead.</value>
   </data>
+  <data name="Marketplace.Bids.IdempotencyKeyPayloadMismatch" xml:space="preserve">
+    <value>This idempotency key was already used with a different bid request payload.</value>
+  </data>
   <data name="Marketplace.Bids.MaxPendingBidsReached" xml:space="preserve">
-    <value>You have reached the maximum number of simultaneous pending bids allowed.</value>
+    <value>You have reached the allowed limit of pending bids. You can withdraw one of your existing bids to submit a new one.</value>
   </data>
   <data name="Marketplace.Bids.MaxRevisionsReached" xml:space="preserve">
     <value>This bid has reached the maximum number of allowed revisions.</value>
@@ -183,8 +186,17 @@
   <data name="Marketplace.Awards.RestrictedLoadRequiresReview" xml:space="preserve">
     <value>Unconditional instant booking is blocked for restricted/hazardous loads missing mandatory photos or item declarations; review required.</value>
   </data>
+  <data name="Marketplace.Eligibility.SecurityDepositRequired" xml:space="preserve">
+    <value>Please deposit the required financial security deposit before creating new commitments or revising existing bids.</value>
+  </data>
   <data name="Marketplace.Eligibility.SecurityDepositShortfall" xml:space="preserve">
-    <value>Your account has an outstanding operational security deposit shortfall; please replenish it before bidding or instant-booking.</value>
+    <value>Please replenish your financial security deposit before creating new commitments or revising existing bids.</value>
+  </data>
+  <data name="Marketplace.Eligibility.SecurityDepositCheckUnavailable" xml:space="preserve">
+    <value>Unable to verify financial security deposit eligibility right now; please try again shortly.</value>
+  </data>
+  <data name="Marketplace.Awards.ProviderTemporarilyUnavailable" xml:space="preserve">
+    <value>This transport provider is temporarily unavailable to complete the award; please choose another bid or try again later.</value>
   </data>
   <data name="Marketplace.Search.InvalidLocationVisibility" xml:space="preserve">
     <value>Invalid location visibility filter. Allowed values: All, PublicOnly, or PrivateOnly.</value>

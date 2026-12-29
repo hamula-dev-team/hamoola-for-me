@@ -295,8 +295,7 @@ internal sealed class GovernancePoliciesService(
                 new DomainError("Administration.Governance.InvalidCommissionRate", ErrorKind.Validation));
         }
 
-        if ((req.MaxPublishedLoadsOverride is not null && req.MaxPublishedLoadsOverride < 1)
-            || (req.MaxPendingBidsOverride is not null && req.MaxPendingBidsOverride < 1))
+        if (req.MaxPublishedLoadsOverride is not null && req.MaxPublishedLoadsOverride < 1)
         {
             return Result<ActorOperationPolicyDto>.Failure(
                 new DomainError("Administration.Governance.InvalidOverrideLimit", ErrorKind.Validation));
@@ -315,6 +314,14 @@ internal sealed class GovernancePoliciesService(
             return Result<ActorOperationPolicyDto>.Failure(
                 new DomainError("Administration.Governance.PolicyNotFound", ErrorKind.NotFound));
         }
+
+        var modeRes = ResolveAndValidateMaxPendingBidsPolicy(entity, req.MaxPendingBidsMode, req.MaxPendingBidsOverride);
+        if (!modeRes.IsSuccess)
+        {
+            return Result<ActorOperationPolicyDto>.Failure(modeRes.Error!);
+        }
+
+        var (effectiveMaxPendingMode, effectiveMaxPendingOverride) = modeRes.Value;
 
         if (mutationSupport.ApplyExpectedRowVersion(entity, req.RowVersion) is { } rvErr)
         {
@@ -335,7 +342,11 @@ internal sealed class GovernancePoliciesService(
             || (entity.CanInstantBook && !req.CanInstantBook)
             || (entity.CanRequestReversal && !req.CanRequestReversal)
             || (entity.CanTopupWallet && !effectiveCanTopup)
-            || (entity.CanWithdrawPayout && !effectiveCanWithdraw);
+            || (entity.CanWithdrawPayout && !effectiveCanWithdraw)
+            || (!string.Equals(entity.MaxPendingBidsMode, "Unlimited", StringComparison.Ordinal)
+                && string.Equals(effectiveMaxPendingMode, "Unlimited", StringComparison.Ordinal))
+            || (string.Equals(entity.MaxPendingBidsMode, "Unlimited", StringComparison.Ordinal)
+                && !string.Equals(effectiveMaxPendingMode, "Unlimited", StringComparison.Ordinal));
 
         if (isSensitive && (string.IsNullOrWhiteSpace(req.AuditReason) || req.AuditReason.Trim().Length < 5))
         {
@@ -359,7 +370,8 @@ internal sealed class GovernancePoliciesService(
             effectiveCanTopup,
             effectiveCanWithdraw,
             req.MaxPublishedLoadsOverride,
-            req.MaxPendingBidsOverride,
+            effectiveMaxPendingMode,
+            effectiveMaxPendingOverride,
             req.IsActive,
             actor.ActorUserId ?? Guid.Empty,
             nowUtc);
@@ -448,6 +460,7 @@ internal sealed class GovernancePoliciesService(
             req.CanTopupWallet,
             req.CanWithdrawPayout,
             entity.MaxPublishedLoadsOverride,
+            entity.MaxPendingBidsMode,
             entity.MaxPendingBidsOverride,
             entity.IsActive,
             actor.ActorUserId ?? Guid.Empty,
@@ -737,6 +750,44 @@ internal sealed class GovernancePoliciesService(
         entity.UpdatedAtUtc,
         entity.RowVersion.ToString());
 
+    private static Result<(string Mode, int? Override)> ResolveAndValidateMaxPendingBidsPolicy(
+        ActorOperationPolicy existing,
+        string? requestedMode,
+        int? requestedOverride)
+    {
+        if (string.IsNullOrWhiteSpace(requestedMode))
+        {
+            // Backwards-compatible legacy callers (prior to P0-1C UI update):
+            // - positive override => CustomLimit
+            // - null override when already Unlimited => keep Unlimited (never strip silently)
+            // - null override otherwise => InheritDefault
+            if (requestedOverride.HasValue)
+            {
+                return requestedOverride.Value >= 1
+                    ? Result<(string, int?)>.Success(("CustomLimit", requestedOverride.Value))
+                    : Result<(string, int?)>.Failure(
+                        new DomainError("Administration.Governance.InvalidOverrideLimit", ErrorKind.Validation));
+            }
+
+            return string.Equals(existing.MaxPendingBidsMode, "Unlimited", StringComparison.Ordinal)
+                ? Result<(string, int?)>.Success(("Unlimited", null))
+                : Result<(string, int?)>.Success(("InheritDefault", null));
+        }
+
+        var normalized = requestedMode.Trim();
+        return normalized switch
+        {
+            "InheritDefault" when requestedOverride is null
+                => Result<(string, int?)>.Success(("InheritDefault", null)),
+            "CustomLimit" when requestedOverride is >= 1
+                => Result<(string, int?)>.Success(("CustomLimit", requestedOverride.Value)),
+            "Unlimited" when requestedOverride is null
+                => Result<(string, int?)>.Success(("Unlimited", null)),
+            _ => Result<(string, int?)>.Failure(
+                new DomainError("Administration.Governance.InvalidMaxPendingBidsPolicy", ErrorKind.Validation)),
+        };
+    }
+
     private static ActorOperationPolicyDto MapActor(ActorOperationPolicy entity) => new(
         entity.ActorRoleCode,
         entity.NameAr,
@@ -754,5 +805,6 @@ internal sealed class GovernancePoliciesService(
         entity.MaxPendingBidsOverride,
         entity.IsActive,
         entity.UpdatedAtUtc,
-        entity.RowVersion.ToString());
+        entity.RowVersion.ToString(),
+        entity.MaxPendingBidsMode);
 }

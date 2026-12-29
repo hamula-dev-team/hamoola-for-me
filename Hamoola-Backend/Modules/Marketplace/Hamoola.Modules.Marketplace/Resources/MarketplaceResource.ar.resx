@@ -138,8 +138,11 @@
   <data name="Marketplace.Bids.ActivePendingBidAlreadyExists" xml:space="preserve">
     <value>لديك بالفعل عرض معلق نشط على هذه الدورة؛ يمكنك تعديله بدلاً من إرسال عرض جديد.</value>
   </data>
+  <data name="Marketplace.Bids.IdempotencyKeyPayloadMismatch" xml:space="preserve">
+    <value>تم استخدام مفتاح منع التكرار هذا مسبقاً مع بيانات عرض مختلفة.</value>
+  </data>
   <data name="Marketplace.Bids.MaxPendingBidsReached" xml:space="preserve">
-    <value>بلغت الحد الأقصى المسموح به لعدد العروض المعلقة المتزامنة.</value>
+    <value>بلغت الحد المسموح للعروض المعلقة. يمكنك سحب أحد عروضك القائمة لتقديم عرض جديد.</value>
   </data>
   <data name="Marketplace.Bids.MaxRevisionsReached" xml:space="preserve">
     <value>بلغ هذا العرض الحد الأقصى المسموح به من التعديلات.</value>
@@ -183,8 +186,17 @@
   <data name="Marketplace.Awards.RestrictedLoadRequiresReview" xml:space="preserve">
     <value>لا يُسمح بالحجز الفوري غير المشروط لحمولة مقيدة أو خطرة تنقصها الصور أو تفاصيل الأصناف؛ يرجى التواصل للمراجعة.</value>
   </data>
+  <data name="Marketplace.Eligibility.SecurityDepositRequired" xml:space="preserve">
+    <value>يلزم إيداع الضمان المالي المطلوب قبل إنشاء التزامات جديدة أو تعديل العروض القائمة.</value>
+  </data>
   <data name="Marketplace.Eligibility.SecurityDepositShortfall" xml:space="preserve">
-    <value>يوجد عجز مستحق في الكفالة التشغيلية لحسابك؛ يُرجى استكمال الكفالة قبل تقديم عروض جديدة أو الحجز الفوري.</value>
+    <value>يلزم استكمال الضمان المالي قبل إنشاء التزامات جديدة أو تعديل العروض القائمة.</value>
+  </data>
+  <data name="Marketplace.Eligibility.SecurityDepositCheckUnavailable" xml:space="preserve">
+    <value>تعذر التحقق من حالة الضمان المالي حالياً؛ يُرجى المحاولة مرة أخرى بعد قليل.</value>
+  </data>
+  <data name="Marketplace.Awards.ProviderTemporarilyUnavailable" xml:space="preserve">
+    <value>مقدم خدمة النقل غير متاح حالياً لإتمام الترسية؛ يُرجى اختيار عرض آخر أو المحاولة لاحقاً.</value>
   </data>
   <data name="Marketplace.Search.InvalidLocationVisibility" xml:space="preserve">
     <value>قيمة تصفية خصوصية الموقع غير صالحة. القيم المسموحة: All أو PublicOnly أو PrivateOnly.</value>

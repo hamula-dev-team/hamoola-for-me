@@ -7,6 +7,7 @@ using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Application.Features.Eligibility;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
 using Microsoft.EntityFrameworkCore;
@@ -26,10 +27,10 @@ internal sealed class AwardingService(
     IProviderEligibilityGate eligibilityGate,
     INetworkMembershipReader networkMembershipReader,
     TimeProvider timeProvider,
+    ISecurityDepositEligibilityReader securityDepositReader,
     IGovernancePolicyReader? governanceReader = null,
     ILogger<AwardingService>? logger = null,
-    ICatalogDisplayReader? catalogDisplay = null,
-    ISecurityDepositEligibilityReader? securityDepositReader = null)
+    ICatalogDisplayReader? catalogDisplay = null)
 {
     public async Task<Result<LoadAwardDto>> AcceptBidAsync(
         Guid publishingCycleId,
@@ -90,6 +91,20 @@ internal sealed class AwardingService(
         }
 
         var nowUtc = timeProvider.GetUtcNow();
+        var depositErr = await SecurityDepositEligibilityGuard.CheckProviderEligibilityAsync(
+            securityDepositReader,
+            bid.BidderAccountId,
+            bid.BidderType,
+            bid.LoadCurrency,
+            nowUtc,
+            isShipperFacingAction: true,
+            logger,
+            ct);
+        if (depositErr is not null)
+        {
+            return Result<LoadAwardDto>.Failure(depositErr);
+        }
+
         var cycleAwardRes = cycle.MarkAwarded(request.ExpectedCycleVersion, nowUtc);
         if (!cycleAwardRes.IsSuccess)
         {
@@ -301,14 +316,18 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.FixedPriceMissing", ErrorKind.Unprocessable));
         }
 
-        if (securityDepositReader is not null)
+        var depositErr = await SecurityDepositEligibilityGuard.CheckProviderEligibilityAsync(
+            securityDepositReader,
+            actorAccountId,
+            providerType,
+            snapshot.LoadCurrency,
+            nowUtc,
+            isShipperFacingAction: false,
+            logger,
+            ct);
+        if (depositErr is not null)
         {
-            var standing = await securityDepositReader.GetStandingAsync(actorAccountId, snapshot.LoadCurrency, ct);
-            if (standing.HasShortfall)
-            {
-                return Result<LoadAwardDto>.Failure(
-                    new DomainError("Marketplace.Eligibility.SecurityDepositShortfall", ErrorKind.Conflict));
-            }
+            return Result<LoadAwardDto>.Failure(depositErr);
         }
 
         var itemTypeIds = DisclosurePolicyEvaluator.ReadCargoItemTypeIds(snapshot.SnapshotPayload);

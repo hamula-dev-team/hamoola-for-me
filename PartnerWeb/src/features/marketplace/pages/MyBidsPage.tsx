@@ -288,11 +288,11 @@ export function MyBidsPage() {
           />
         </section>
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle pb-3">
+        <div className="sidebar-scroll flex flex-nowrap items-center gap-2 overflow-x-auto border-b border-line-subtle pb-3">
           <button
             type="button"
             onClick={() => setActiveTab('bids')}
-            className={`partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border px-4 text-[13.5px] font-bold ${
+            className={`partner-btn-press inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[12px] border px-4 text-[13.5px] font-bold ${
               activeTab === 'bids'
                 ? 'border-primary bg-primary text-on-accent'
                 : 'border-line-subtle bg-surface text-ink-secondary hover:border-primary/50 hover:text-ink'
@@ -312,7 +312,7 @@ export function MyBidsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('awards')}
-            className={`partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border px-4 text-[13.5px] font-bold ${
+            className={`partner-btn-press inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[12px] border px-4 text-[13.5px] font-bold ${
               activeTab === 'awards'
                 ? 'border-primary bg-primary text-on-accent'
                 : 'border-line-subtle bg-surface text-ink-secondary hover:border-primary/50 hover:text-ink'
@@ -437,7 +437,7 @@ export function MyBidsPage() {
           )
         ) : (
           <>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="sidebar-scroll flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
           {BID_STATUS_FILTERS.map((status) => {
             const active = statusFilter === status;
             const labelKey =
@@ -454,7 +454,7 @@ export function MyBidsPage() {
                   setErrorState('none');
                   setStatusFilter(status);
                 }}
-                className={`partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center rounded-full border px-3.5 text-[12.5px] font-bold transition-colors ${
+                className={`partner-btn-press inline-flex min-h-[38px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border px-3.5 text-[12.5px] font-bold transition-colors ${
                   active
                     ? 'border-primary bg-primary text-on-accent'
                     : 'border-line-subtle bg-surface text-ink-secondary hover:border-primary/50 hover:text-ink'

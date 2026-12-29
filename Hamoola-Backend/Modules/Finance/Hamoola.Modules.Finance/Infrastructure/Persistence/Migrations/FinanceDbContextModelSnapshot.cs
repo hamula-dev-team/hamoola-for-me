@@ -1249,6 +1249,19 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(20,4)")
                         .HasColumnName("shortfall_amount");
 
+                    b.Property<DateTimeOffset?>("UncoveredClaimReviewDueAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uncovered_claim_review_due_at_utc");
+
+                    b.Property<string>("UncoveredClaimReviewNotes")
+                        .HasColumnType("text")
+                        .HasColumnName("uncovered_claim_review_notes");
+
+                    b.Property<string>("UncoveredClaimReviewStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("uncovered_claim_review_status");
+
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
@@ -1269,6 +1282,10 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ViolatorOwnerAccountId", "CaseStatus", "CreatedAtUtc")
                         .HasDatabaseName("ix_sdc_violator_status");
+
+                    b.HasIndex("ViolatorOwnerAccountId", "CurrencyCode", "UncoveredClaimReviewDueAtUtc")
+                        .HasDatabaseName("ix_sdc_uncovered_pending")
+                        .HasFilter("shortfall_amount > 0 AND uncovered_claim_review_status = 'PendingReview'");
 
                     b.ToTable("security_deposit_cases", "finance");
                 });
@@ -1353,6 +1370,12 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasPrecision(20, 4)
                         .HasColumnType("numeric(20,4)")
                         .HasColumnName("slash_maker_checker_threshold");
+
+                    b.Property<int>("UncoveredClaimReviewDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(14)
+                        .HasColumnName("uncovered_claim_review_days");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -2030,6 +2053,14 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_account_id");
+
+                    b.Property<DateTimeOffset?>("ReplenishmentDueAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replenishment_due_at_utc");
+
+                    b.Property<DateTimeOffset?>("ReplenishmentStartedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replenishment_started_at_utc");
 
                     b.Property<decimal>("SecurityDepositBalance")
                         .ValueGeneratedOnAdd()

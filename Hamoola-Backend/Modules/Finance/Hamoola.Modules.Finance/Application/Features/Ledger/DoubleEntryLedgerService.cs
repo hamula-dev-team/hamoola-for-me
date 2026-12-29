@@ -64,43 +64,52 @@ internal sealed class DoubleEntryLedgerService(
             .FirstOrDefaultAsync(w => w.OwnerAccountId == ownerAccountId && w.CurrencyCode == normalized, ct);
 
         var nowUtc = timeProvider.GetUtcNow();
-        if (existingWallet is not null)
+        if (existingWallet is null)
         {
-            var existingAccount = await db.LedgerAccounts
+            var walletRes = Wallet.CreateActive(ownerAccountId, normalized, nowUtc);
+            if (!walletRes.IsSuccess)
+            {
+                return Result<(Wallet, LedgerAccount)>.Failure(walletRes.Error!);
+            }
+
+            // Use PostgreSQL conflict-safe insert scoped strictly to (owner_account_id, currency_code)
+            // so concurrent callers serialize safely without aborting the transaction or swallowing other 23505 errors.
+            await transactionRunner.InsertWalletIfAbsentAsync(walletRes.Value!, ct);
+            existingWallet = await db.Wallets
+                .FirstOrDefaultAsync(w => w.OwnerAccountId == ownerAccountId && w.CurrencyCode == normalized, ct);
+
+            if (existingWallet is null)
+            {
+                return Result<(Wallet, LedgerAccount)>.Failure(
+                    new DomainError("Finance.Wallets.NotFound", ErrorKind.Conflict));
+            }
+        }
+
+        var existingAccount = await db.LedgerAccounts
+            .FirstOrDefaultAsync(a => a.WalletId == existingWallet.WalletId, ct);
+
+        if (existingAccount is null)
+        {
+            var createdAccount = LedgerAccount.CreateForWallet(existingWallet.WalletId, normalized, actorUserId, nowUtc);
+            if (!createdAccount.IsSuccess)
+            {
+                return Result<(Wallet, LedgerAccount)>.Failure(createdAccount.Error!);
+            }
+
+            // Use partial unique index conflict target (wallet_id) WHERE wallet_id IS NOT NULL
+            // so concurrent initialization creates exactly one linked wallet ledger account.
+            await transactionRunner.InsertWalletLedgerAccountIfAbsentAsync(createdAccount.Value!, ct);
+            existingAccount = await db.LedgerAccounts
                 .FirstOrDefaultAsync(a => a.WalletId == existingWallet.WalletId, ct);
 
             if (existingAccount is null)
             {
-                var createdAccount = LedgerAccount.CreateForWallet(existingWallet.WalletId, normalized, actorUserId, nowUtc);
-                if (!createdAccount.IsSuccess)
-                {
-                    return Result<(Wallet, LedgerAccount)>.Failure(createdAccount.Error!);
-                }
-                db.LedgerAccounts.Add(createdAccount.Value!);
-                await db.SaveChangesAsync(ct);
-                existingAccount = createdAccount.Value!;
+                return Result<(Wallet, LedgerAccount)>.Failure(
+                    new DomainError("Finance.Ledger.AccountNotFound", ErrorKind.Conflict));
             }
-
-            return Result<(Wallet, LedgerAccount)>.Success((existingWallet, existingAccount));
         }
 
-        var walletRes = Wallet.CreateActive(ownerAccountId, normalized, nowUtc);
-        if (!walletRes.IsSuccess)
-        {
-            return Result<(Wallet, LedgerAccount)>.Failure(walletRes.Error!);
-        }
-
-        var accountRes = LedgerAccount.CreateForWallet(walletRes.Value!.WalletId, normalized, actorUserId, nowUtc);
-        if (!accountRes.IsSuccess)
-        {
-            return Result<(Wallet, LedgerAccount)>.Failure(accountRes.Error!);
-        }
-
-        db.Wallets.Add(walletRes.Value!);
-        db.LedgerAccounts.Add(accountRes.Value!);
-        await db.SaveChangesAsync(ct);
-
-        return Result<(Wallet, LedgerAccount)>.Success((walletRes.Value!, accountRes.Value!));
+        return Result<(Wallet, LedgerAccount)>.Success((existingWallet, existingAccount));
     }
 
     public async Task<Result<LedgerAccount>> EnsureSystemLedgerAccountAsync(

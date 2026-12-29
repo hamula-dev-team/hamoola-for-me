@@ -215,11 +215,18 @@ export type PartnerApiErrorKind =
 export class PartnerApiError extends Error {
   readonly kind: PartnerApiErrorKind;
   readonly code?: string;
+  readonly httpStatus?: number;
 
-  constructor(kind: PartnerApiErrorKind, message?: string, code?: string) {
+  constructor(
+    kind: PartnerApiErrorKind,
+    message?: string,
+    code?: string,
+    httpStatus?: number,
+  ) {
     super(message ?? kind);
     this.kind = kind;
     this.code = code;
+    this.httpStatus = httpStatus;
   }
 }
 
@@ -387,21 +394,24 @@ async function executePartnerFetch<T>(
         : undefined;
 
     if (response.status === 401) {
-      throw new PartnerApiError('unauthorized', serverMsg, serverCode);
+      throw new PartnerApiError('unauthorized', serverMsg, serverCode, response.status);
     }
     if (response.status === 403) {
-      throw new PartnerApiError('forbidden', serverMsg, serverCode);
+      throw new PartnerApiError('forbidden', serverMsg, serverCode, response.status);
     }
     if (response.status === 404) {
-      throw new PartnerApiError('notFound', serverMsg, serverCode);
+      throw new PartnerApiError('notFound', serverMsg, serverCode, response.status);
+    }
+    if (response.status === 408) {
+      throw new PartnerApiError('apiUnavailable', serverMsg, serverCode, response.status);
     }
     if (response.status === 409) {
-      throw new PartnerApiError('conflict', serverMsg, serverCode);
+      throw new PartnerApiError('conflict', serverMsg, serverCode, response.status);
     }
     if (response.status === 400 || response.status === 422) {
-      throw new PartnerApiError('validation', serverMsg, serverCode);
+      throw new PartnerApiError('validation', serverMsg, serverCode, response.status);
     }
-    throw new PartnerApiError('serverError', serverMsg, serverCode);
+    throw new PartnerApiError('serverError', serverMsg, serverCode, response.status);
   }
 
   return body;

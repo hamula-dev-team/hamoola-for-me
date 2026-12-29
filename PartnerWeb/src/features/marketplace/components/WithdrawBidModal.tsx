@@ -159,7 +159,7 @@ export function WithdrawBidModal({
             />
           </div>
 
-          <footer className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line-subtle pt-4">
+          <footer className="flex flex-wrap items-center justify-center gap-2.5 border-t border-line-subtle pt-4">
             <button
               type="button"
               disabled={submitting}

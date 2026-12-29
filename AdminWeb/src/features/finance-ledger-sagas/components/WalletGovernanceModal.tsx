@@ -86,7 +86,6 @@ export function WalletGovernanceModal({
       wallet.heldBalance === 0 &&
       (wallet.securityDepositBalance ?? 0) === 0 &&
       (wallet.securityDepositLockedAmount ?? 0) === 0 &&
-      (wallet.securityDepositShortfallAmount ?? 0) === 0 &&
       !wallet.hasOpenObligations,
   );
 
@@ -283,8 +282,8 @@ export function WalletGovernanceModal({
 
                   <div
                     className={`rounded-[14px] border p-3 ${
-                      (wallet.securityDepositShortfallAmount ?? 0) > 0
-                        ? 'border-danger-border bg-danger-subtle'
+                      (wallet.securityDepositLockedAmount ?? 0) > 0
+                        ? 'border-warning-border bg-warning-soft'
                         : 'border-line-subtle bg-surface-subtle'
                     }`}
                   >
@@ -301,11 +300,11 @@ export function WalletGovernanceModal({
                         wallet.currencyCode,
                       )}
                     </p>
-                    {(wallet.securityDepositShortfallAmount ?? 0) > 0 && (
-                      <p className="mt-0.5 text-[10.5px] font-bold text-danger-strong">
-                        {t('ledgerSagas:walletsPage.shortfallTag', {
+                    {(wallet.securityDepositLockedAmount ?? 0) > 0 && (
+                      <p className="mt-0.5 text-[10.5px] font-bold text-warning-strong">
+                        {t('ledgerSagas:walletsPage.lockedDepositTag', {
                           amount: formatMoney(
-                            wallet.securityDepositShortfallAmount ?? 0,
+                            wallet.securityDepositLockedAmount ?? 0,
                             decimalsMap,
                             wallet.currencyCode,
                           ),

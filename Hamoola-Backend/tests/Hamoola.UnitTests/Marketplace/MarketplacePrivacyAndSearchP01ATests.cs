@@ -151,8 +151,11 @@ public sealed class MarketplacePrivacyAndSearchP01ATests
         Assert.Null(projected.EstimatedDistanceKm);
         Assert.Null(projected.EstimatedDurationMinutes);
         var json = JsonSerializer.Serialize(projected, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("estimatedDistanceKm").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("estimatedDurationMinutes").ValueKind);
         Assert.DoesNotContain("365.84", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("240", json, StringComparison.Ordinal);
         Assert.DoesNotContain("15.1", json, StringComparison.Ordinal);
         Assert.DoesNotContain("44.1", json, StringComparison.Ordinal);
         Assert.DoesNotContain("SECRET WAREHOUSE", json, StringComparison.Ordinal);

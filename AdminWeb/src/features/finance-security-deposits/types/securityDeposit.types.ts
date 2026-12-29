@@ -10,6 +10,13 @@ export type SecurityDepositEnforcementMode =
   | 'FixedRequired'
   | 'ProgressiveReserve';
 
+/** Enforcement modes supported for new/updated policies and overrides in R1. */
+export const R1_SUPPORTED_MODES: readonly SecurityDepositEnforcementMode[] = [
+  'Exempt',
+  'OptionalBadge',
+  'FixedRequired',
+] as const;
+
 export type SecurityDepositCaseStatus =
   | 'LockedForReview'
   | 'PendingSuperAdminApproval'
@@ -23,6 +30,31 @@ export type SecurityDepositDecisionType =
   | 'PlatformPenalty'
   | 'Split';
 
+export type UncoveredClaimReviewStatus =
+  | 'PendingReview'
+  | 'AcknowledgedExternal'
+  | 'Waived'
+  | 'Closed';
+
+export type UncoveredClaimReviewResolution =
+  | 'AcknowledgedExternal'
+  | 'Waived'
+  | 'Closed';
+
+export interface SecurityDepositRoleReadinessItemDto {
+  actorRoleCode: SecurityDepositRoleCode;
+  hasActivePolicy: boolean;
+  enforcementMode?: SecurityDepositEnforcementMode | null;
+  isSupportedInR1: boolean;
+  statusCode: 'Ready' | 'MissingPolicy' | 'UnsupportedModeInR1' | string;
+}
+
+export interface SecurityDepositReadinessStatusDto {
+  currencyCode: string;
+  isReady: boolean;
+  roles: SecurityDepositRoleReadinessItemDto[];
+}
+
 export interface SecurityDepositPolicyDto {
   policyId: string;
   actorRoleCode: SecurityDepositRoleCode;
@@ -33,6 +65,7 @@ export interface SecurityDepositPolicyDto {
   replenishGraceHours?: number | null;
   cooldownReleaseHours?: number | null;
   slashMakerCheckerThreshold: number;
+  uncoveredClaimReviewDays?: number;
   policyVersion: number;
   effectiveFromUtc: string;
   effectiveToUtc?: string | null;
@@ -52,6 +85,7 @@ export interface PublishSecurityDepositPolicyRequest {
   replenishGraceHours?: number | null;
   cooldownReleaseHours?: number | null;
   slashMakerCheckerThreshold: number;
+  uncoveredClaimReviewDays?: number | null;
   auditReason: string;
 }
 
@@ -104,6 +138,13 @@ export interface SecurityDepositCaseDto {
   compensationAmount: number;
   penaltyAmount: number;
   shortfallAmount: number;
+  paidCompensationAmount?: number;
+  uncoveredCompensationAmount?: number;
+  paidPenaltyAmount?: number;
+  uncoveredPenaltyAmount?: number;
+  uncoveredClaimReviewStatus?: UncoveredClaimReviewStatus | null;
+  uncoveredClaimReviewDueAtUtc?: string | null;
+  uncoveredClaimReviewNotes?: string | null;
   caseStatus: SecurityDepositCaseStatus;
   decisionType?: SecurityDepositDecisionType | null;
   reason: string;
@@ -142,4 +183,10 @@ export interface AdjudicateSecurityDepositCaseRequest {
   harmedOwnerAccountId?: string | null;
   decisionReason: string;
   evidenceRef?: string | null;
+}
+
+export interface ResolveUncoveredClaimReviewRequest {
+  concurrencyVersion: number;
+  resolutionStatus: UncoveredClaimReviewResolution;
+  notes: string;
 }

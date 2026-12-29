@@ -26,6 +26,20 @@ public sealed class BiddingAndModerationTests
     private static readonly DateTimeOffset FixedNowUtc =
         new(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
 
+    private sealed class StubClearSecurityDepositReader : Hamoola.BuildingBlocks.Finance.ISecurityDepositEligibilityReader
+    {
+        public Task<Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityDecisionDto> EvaluateEligibilityAsync(
+            Guid ownerAccountId, string? actorRoleCode, string currencyCode, DateTimeOffset asOfUtc, CancellationToken ct = default)
+            => Task.FromResult(new Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityDecisionDto(
+                true,
+                Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityStatuses.Eligible,
+                Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityBlockReasons.None));
+
+        public Task<Hamoola.BuildingBlocks.Finance.SecurityDepositStandingDto> GetStandingAsync(
+            Guid ownerAccountId, string currencyCode, CancellationToken ct = default)
+            => Task.FromResult(new Hamoola.BuildingBlocks.Finance.SecurityDepositStandingDto(currencyCode, 0m, false));
+    }
+
     private sealed class MutableActor(Guid userId, string role) : ICurrentActorContext
     {
         public bool IsAuthenticated => true;
@@ -135,7 +149,8 @@ public sealed class BiddingAndModerationTests
                 new PermissiveProviderEligibilityGate(new FailClosedNetworkMembershipReader()),
                 new GovernancePolicyReader(adminDb),
                 new GeographyReferenceReader(adminDb),
-                time);
+                time,
+                new StubClearSecurityDepositReader());
 
             var adminSvc = new AdminMarketplaceOperationsService(
                 mktDb,

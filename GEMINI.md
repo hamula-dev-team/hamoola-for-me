@@ -13,6 +13,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 
 * `.agent/rules/00-main-branch-gate.md` (`always_on`) — Mandatory `main` branch protection across `hamoola-for-me` & `Hamoula-Load-Lifecycle`.
 * `.agent/rules/00-workspace-boundaries.md` (`always_on`) — App isolation, team ownership (`Mustafa`/`Shehab`), naming parity & pre-handoff gate.
+* `.agent/rules/00-ui-skill-gate.md` (`always_on`) — Lean activation gate requiring `hamoola-ui-design-system` before any UI/UX task (skipped for pure Backend/SQL).
 * `.agent/rules/04-git-workflow.md` (`always_on`) — Multi-project branching, doc repo branching & directory-isolated staging.
 * `.agent/rules/07-dependency-and-installation-gate.md` (`always_on`) — Version compatibility check & 5-item Arabic approval gate before installs.
 * `.agent/rules/01-backend-architecture.md` (`glob`: `Hamoola-Backend`) — Modular Monolith, Clean Architecture, security, uploads & test DB isolation.

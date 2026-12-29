@@ -6,21 +6,34 @@ export interface KpiCardProps {
   value: number | string;
   subtitle?: string;
   icon: AppIconName;
-  tone?: 'default' | 'indigo' | 'copper' | 'amber' | 'emerald';
+  tone?:
+    | 'default'
+    | 'indigo'
+    | 'copper'
+    | 'amber'
+    | 'emerald'
+    | 'gold'
+    | 'bronze'
+    | 'obsidian'
+    | 'danger';
   active?: boolean;
   loading?: boolean;
   onClick?: () => void;
 }
 
 const ICON_TONE_CLASSES: Record<NonNullable<KpiCardProps['tone']>, string> = {
-  default: 'bg-surface-subtle text-ink-secondary border-line-subtle',
-  indigo: 'bg-primary-soft text-primary-text border-primary-border',
-  copper: 'bg-copper-soft text-copper-accent border-copper-border',
-  amber: 'bg-warning-soft text-warning border-warning-border',
-  emerald: 'bg-success-soft text-success border-success-border',
+  default: 'icon-chip',
+  indigo: 'icon-chip icon-chip--primary',
+  copper: 'icon-chip icon-chip--copper',
+  amber: 'icon-chip icon-chip--warning',
+  emerald: 'icon-chip icon-chip--success',
+  gold: 'icon-chip icon-chip--gold',
+  bronze: 'icon-chip icon-chip--bronze',
+  obsidian: 'icon-chip icon-chip--obsidian',
+  danger: 'icon-chip icon-chip--danger',
 };
 
-/** Interactive KPI summary card with hairline borders, subtle elevation, and tabular numbers. */
+/** Interactive KPI summary card with crisp v2.1 border elevation, semantic icon chip, and tabular numbers. */
 export function KpiCard({
   label,
   value,
@@ -31,10 +44,10 @@ export function KpiCard({
   loading = false,
   onClick,
 }: KpiCardProps) {
-  const baseClass = `admin-surface-card flex w-full flex-col justify-between rounded-[16px] border bg-surface p-4 text-start ${
+  const baseClass = `admin-surface-card flex w-full flex-col justify-between p-4 text-start ${
     active
       ? 'border-primary ring-2 ring-primary/15 shadow-sm'
-      : 'border-line-subtle hover:border-line'
+      : 'border-line-card hover:border-line'
   }`;
 
   const content = (
@@ -43,9 +56,7 @@ export function KpiCard({
         <span className="text-[13px] font-semibold text-ink-muted">
           {label}
         </span>
-        <span
-          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border ${ICON_TONE_CLASSES[tone]}`}
-        >
+        <span className={ICON_TONE_CLASSES[tone]}>
           <AppIcon name={icon} size="sm" />
         </span>
       </div>

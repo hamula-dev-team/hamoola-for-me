@@ -360,6 +360,9 @@
   <data name="Administration.Governance.InvalidOverrideLimit" xml:space="preserve">
     <value>حدود التجاوز المخصصة للدور يجب أن تكون أرقاماً صحيحة موجبة.</value>
   </data>
+  <data name="Administration.Governance.InvalidMaxPendingBidsPolicy" xml:space="preserve">
+    <value>وضع سقف العروض المعلقة لا يتوافق مع القيمة المخصصة. استخدم: وراثة الافتراضي أو بدون حد مع قيمة فارغة، أو حد مخصص مع عدد صحيح أكبر من أو يساوي 1.</value>
+  </data>
   <data name="Administration.Governance.OutboundForbidsTransportPartners" xml:space="preserve">
     <value>لا يُسمح بتوجيه حمولات شريك النقل الصادرة إلى فئة مكاتب النقل فقط.</value>
   </data>

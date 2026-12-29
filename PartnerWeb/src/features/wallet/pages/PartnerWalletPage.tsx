@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PartnerApiError } from '../../../shared/api/httpClient.ts';
 import { usePartnerSession } from '../../../shared/auth/partnerSessionContext.ts';
 import { getApiBaseUrl } from '../../../shared/config/portalConfig.ts';
@@ -50,7 +50,7 @@ const ALLOWED_RECEIPT_TYPES = new Set([
 ]);
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 
-type PartnerWalletTab = 'ledger' | 'topups' | 'payouts';
+type PartnerWalletTab = 'ledger' | 'securityDeposit' | 'topups' | 'payouts';
 
 function resolveStatusTone(status: string): StatusBadgeTone {
   switch (status) {
@@ -83,7 +83,13 @@ function formatMoney(amount: number, currency: string, _lang: 'ar' | 'en'): stri
 export function PartnerWalletPage() {
   const { t, i18n } = useTranslation(['wallet', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const [searchParams] = useSearchParams();
   const { actorUserId, partnerAccountId, actorRole, accountType } = usePartnerSession();
+  const focusSecurityDeposit = searchParams.get('focus') === 'security-deposit';
+  const requestedCurrency = searchParams.get('currency')?.trim().toUpperCase() ?? '';
+  const rawReturnTo = searchParams.get('returnTo') ?? '';
+  const safeReturnTo =
+    rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : null;
 
   const [wallets, setWallets] = useState<WalletRecordDto[]>([]);
   const [selectedCurrency, setSelectedCurrency] = useState<string>('');
@@ -99,6 +105,9 @@ export function PartnerWalletPage() {
   const [activeTab, setActiveTab] = useState<PartnerWalletTab>('ledger');
   const [loading, setLoading] = useState(true);
   const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [depositRefreshVersion, setDepositRefreshVersion] = useState(0);
+  const [walletAccessForbidden, setWalletAccessForbidden] = useState(false);
+  const [depositAccessForbidden, setDepositAccessForbidden] = useState(false);
 
   // Modal states (clean main screen — forms live in centered modals)
   const [showTopUpModal, setShowTopUpModal] = useState(false);
@@ -142,7 +151,7 @@ export function PartnerWalletPage() {
     [selectedCurrency, wallets],
   );
 
-  const displayCurrency = activeWallet?.currencyCode ?? 'YER';
+  const displayCurrency = activeWallet?.currencyCode ?? (requestedCurrency || 'YER');
   const filteredTopUps = useMemo(
     () =>
       wallets.length > 1
@@ -157,11 +166,18 @@ export function PartnerWalletPage() {
         : payouts,
     [displayCurrency, payouts, wallets.length],
   );
+  const pendingPayoutCount = useMemo(
+    () =>
+      filteredPayouts.filter(
+        (r) => r.payoutStatus === 'PendingFinanceReview' || r.payoutStatus === 'ApprovedProcessing',
+      ).length,
+    [filteredPayouts],
+  );
   const pendingCount = useMemo(
     () =>
       filteredTopUps.filter((r) => r.topupStatus === 'PendingFinanceReview' || r.topupStatus === 'PendingPayment').length +
-      filteredPayouts.filter((r) => r.payoutStatus === 'PendingFinanceReview' || r.payoutStatus === 'ApprovedProcessing').length,
-    [filteredPayouts, filteredTopUps],
+      pendingPayoutCount,
+    [filteredTopUps, pendingPayoutCount],
   );
 
   const activeAccounts = useMemo(() => accounts.filter((a) => a.isActive), [accounts]);
@@ -358,7 +374,13 @@ export function PartnerWalletPage() {
       setAccounts(accountList);
       setPayouts(payoutList);
       setTopups(topupList);
-      if (walletList.length > 0) setSelectedCurrency((prev) => prev || walletList[0].currencyCode);
+      if (walletList.length > 0) {
+        const hasRequested =
+          requestedCurrency && walletList.some((w) => w.currencyCode === requestedCurrency);
+        setSelectedCurrency((prev) =>
+          prev || (hasRequested ? requestedCurrency : walletList[0].currencyCode),
+        );
+      }
       if (options.platformAccounts.length > 0) {
         setSelectedPlatformAccountId((prev) => prev || options.platformAccounts[0].platformAccountId);
       }
@@ -369,8 +391,37 @@ export function PartnerWalletPage() {
         accountList.find((a) => a.isActive && a.supportsPayout && a.verificationStatus === 'Verified');
       if (defaultPayout) setPayoutAccountId((prev) => prev || defaultPayout.userFinancialAccountId);
     },
-    [],
+    [requestedCurrency],
   );
+
+  const currentActorKey = `${actor.partnerAccountId}:${actor.actorUserId}`;
+  const [loadedActorKey, setLoadedActorKey] = useState<string | null>(null);
+  const isActorDataFresh = loadedActorKey === currentActorKey;
+
+  const clearFinancialState = useCallback(() => {
+    setWallets([]);
+    setSelectedCurrency('');
+    setLedger([]);
+    setFundingOptions({ providers: [], platformAccounts: [], activeConfigs: [] });
+    setAccounts([]);
+    setPayouts([]);
+    setTopups([]);
+    setShowTopUpModal(false);
+    setShowPayoutModal(false);
+    setTopupAmount('');
+    setExternalRef('');
+    setSenderHint('');
+    setUserNotes('');
+    setTopupReceiptFile(null);
+    setTopupReceiptPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setPayoutAmount('');
+    setTopupError(null);
+    setPayoutError(null);
+    setDepositAccessForbidden(false);
+  }, []);
 
   const loadWorkspace = useCallback(async () => {
     abortRef.current?.abort();
@@ -386,14 +437,23 @@ export function PartnerWalletPage() {
         partnerWalletApi.listMyTopUps(actor, controller.signal),
       ]);
       if (controller.signal.aborted) return;
+      setWalletAccessForbidden(false);
+      setLoadedActorKey(currentActorKey);
       applyFetchedData(walletList, options, accountList, payoutList, topupList);
+      setDepositRefreshVersion((v) => v + 1);
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;
+      if (err instanceof PartnerApiError && (err.httpStatus === 403 || err.kind === 'forbidden')) {
+        clearFinancialState();
+        setWalletAccessForbidden(true);
+        setLoadedActorKey(currentActorKey);
+        return;
+      }
       pushToast('error', err instanceof PartnerApiError ? err.message : t('wallet:errors.loadFailed'));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [actor, applyFetchedData, pushToast, t]);
+  }, [actor, applyFetchedData, clearFinancialState, currentActorKey, pushToast, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -408,20 +468,28 @@ export function PartnerWalletPage() {
           partnerWalletApi.listMyTopUps(actor, controller.signal),
         ]);
         if (controller.signal.aborted) return;
+        setWalletAccessForbidden(false);
+        setLoadedActorKey(currentActorKey);
         applyFetchedData(walletList, options, accountList, payoutList, topupList);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
+        if (err instanceof PartnerApiError && (err.httpStatus === 403 || err.kind === 'forbidden')) {
+          clearFinancialState();
+          setWalletAccessForbidden(true);
+          setLoadedActorKey(currentActorKey);
+          return;
+        }
         pushToast('error', err instanceof PartnerApiError ? err.message : t('wallet:errors.loadFailed'));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     })();
     return () => controller.abort();
-  }, [actor, applyFetchedData, pushToast, t]);
+  }, [actor, applyFetchedData, clearFinancialState, currentActorKey, pushToast, t]);
 
   useEffect(() => {
     const targetCurrency = activeWallet?.currencyCode ?? selectedCurrency;
-    if (!targetCurrency || activeTab !== 'ledger') return;
+    if (!targetCurrency || walletAccessForbidden || (activeTab !== 'ledger' && activeTab !== 'securityDeposit')) return;
     const controller = new AbortController();
     void (async () => {
       setLedgerLoading(true);
@@ -430,13 +498,18 @@ export function PartnerWalletPage() {
         if (!controller.signal.aborted) setLedger(entries);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
+        if (err instanceof PartnerApiError && (err.httpStatus === 403 || err.kind === 'forbidden')) {
+          clearFinancialState();
+          setWalletAccessForbidden(true);
+          return;
+        }
         pushToast('error', err instanceof PartnerApiError ? err.message : t('wallet:errors.ledgerFailed'));
       } finally {
         if (!controller.signal.aborted) setLedgerLoading(false);
       }
     })();
     return () => controller.abort();
-  }, [activeTab, activeWallet?.currencyCode, actor, pushToast, selectedCurrency, t]);
+  }, [activeTab, activeWallet?.currencyCode, actor, clearFinancialState, depositRefreshVersion, pushToast, selectedCurrency, t, walletAccessForbidden]);
 
   const handleSubmitTopUp = async (e: FormEvent) => {
     e.preventDefault();
@@ -603,6 +676,28 @@ export function PartnerWalletPage() {
     }
   };
 
+  useEffect(() => {
+    if (!focusSecurityDeposit || loading) return;
+    const el = document.getElementById('security-deposit');
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }, [focusSecurityDeposit, loading]);
+
+  const handleDepositForbiddenChange = useCallback((forbidden: boolean) => {
+    setDepositAccessForbidden(forbidden);
+    if (forbidden) {
+      setActiveTab((prev) => (prev === 'securityDeposit' ? 'ledger' : prev));
+    }
+  }, []);
+
+  const customerLedgerRows = useMemo(() => {
+    const rows = buildCustomerLedgerRows(ledger, lang);
+    return depositAccessForbidden ? rows.filter((row) => !row.isSecurityDeposit) : rows;
+  }, [depositAccessForbidden, ledger, lang]);
+  const securityDepositLedgerRows = useMemo(
+    () => (depositAccessForbidden ? [] : customerLedgerRows.filter((row) => row.isSecurityDeposit)),
+    [customerLedgerRows, depositAccessForbidden],
+  );
+
   return (
     <PartnerShell breadcrumb={[t('wallet:title')]}>
       <ToastBanner
@@ -614,143 +709,211 @@ export function PartnerWalletPage() {
       />
 
       <div className="w-full space-y-6">
-        {/* Quiet Executive Header — 1 primary CTA, 1 secondary, 1 icon refresh */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <h1 className="text-[24px] font-bold tracking-tight text-ink">
-              {t('wallet:title')}
-            </h1>
-            {wallets.length > 1 && (
-              <div className="flex gap-1 rounded-[10px] border border-line-subtle bg-surface p-0.5">
-                {wallets.map((w) => (
-                  <button
-                    key={w.walletId}
-                    type="button"
-                    onClick={() => setSelectedCurrency(w.currencyCode)}
-                    className={`cursor-pointer rounded-[8px] px-2.5 py-1 text-[11.5px] font-bold transition ${
-                      displayCurrency === w.currencyCode
-                        ? 'bg-primary text-on-accent'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {w.currencyCode}
-                  </button>
-                ))}
-              </div>
-            )}
+        {/* Quiet Executive Header — title + compact utilities on top row, balanced actions on mobile */}
+        <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between gap-3 sm:justify-start">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-[22px] font-bold tracking-tight text-ink sm:text-[24px]">
+                {t('wallet:title')}
+              </h1>
+              {safeReturnTo && (
+                <Link
+                  to={safeReturnTo}
+                  className="inline-flex h-8 items-center gap-1 rounded-[9px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text transition hover:border-primary"
+                >
+                  <AppIcon name="chevronRight" size="xs" flipInRtl />
+                  <span>{t('wallet:securityDeposit.backToLoad')}</span>
+                </Link>
+              )}
+              {!walletAccessForbidden && isActorDataFresh && wallets.length > 1 && (
+                <div className="flex gap-1 rounded-[10px] border border-line-subtle bg-surface p-0.5">
+                  {wallets.map((w) => (
+                    <button
+                      key={w.walletId}
+                      type="button"
+                      onClick={() => setSelectedCurrency(w.currencyCode)}
+                      className={`cursor-pointer rounded-[8px] px-2.5 py-1 text-[11.5px] font-bold transition ${
+                        displayCurrency === w.currencyCode
+                          ? 'bg-primary text-on-accent'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {w.currencyCode}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 sm:hidden">
+              {!walletAccessForbidden && isActorDataFresh && (
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadStatementPdf()}
+                  aria-label={t('wallet:actions.downloadPdf')}
+                  title={t('wallet:actions.downloadPdf')}
+                  className="partner-btn-press inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-2.5 text-[12.5px] font-bold text-ink-secondary hover:border-line hover:text-ink"
+                >
+                  <AppIcon name="fileText" size="xs" />
+                  <span>PDF</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void loadWorkspace()}
+                aria-label={t('wallet:actions.refresh')}
+                title={t('wallet:actions.refresh')}
+                className="partner-btn-press inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink"
+              >
+                <AppIcon name="refresh" size="sm" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleDownloadStatementPdf()}
-              title={t('wallet:actions.downloadPdf')}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink"
-            >
-              <AppIcon name="fileText" size="xs" />
-              <span>PDF</span>
-            </button>
+          <div className="flex items-center gap-2">
+            {!walletAccessForbidden && isActorDataFresh && (
+              <button
+                type="button"
+                onClick={() => void handleDownloadStatementPdf()}
+                aria-label={t('wallet:actions.downloadPdf')}
+                title={t('wallet:actions.downloadPdf')}
+                className="partner-btn-press hidden h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary hover:border-line hover:text-ink sm:inline-flex"
+              >
+                <AppIcon name="fileText" size="xs" />
+                <span>PDF</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => void loadWorkspace()}
               aria-label={t('wallet:actions.refresh')}
               title={t('wallet:actions.refresh')}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface text-ink-secondary transition hover:border-line hover:text-ink"
+              className="partner-btn-press hidden h-10 w-10 cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink sm:inline-flex"
             >
               <AppIcon name="refresh" size="sm" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setTopupError(null);
-                setShowTopUpModal(true);
-              }}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink transition hover:border-primary/50 hover:text-primary-text"
-            >
-              <AppIcon name="plus" size="xs" />
-              <span>{t('wallet:actions.newTopUp')}</span>
-            </button>
+            {!walletAccessForbidden && isActorDataFresh && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopupError(null);
+                    setShowTopUpModal(true);
+                  }}
+                  className="partner-btn-press inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-bold text-ink hover:border-primary/50 hover:text-primary-text sm:flex-none sm:px-4 sm:text-[13.5px]"
+                >
+                  <AppIcon name="plus" size="xs" />
+                  <span>{t('wallet:actions.newTopUp')}</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setPayoutError(null);
-                setShowPayoutModal(true);
-              }}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 text-[13.5px] font-bold text-on-accent shadow-xs transition hover:bg-primary-hover"
-            >
-              <AppIcon name="wallet" size="xs" />
-              <span>{t('wallet:actions.requestPayout')}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayoutError(null);
+                    setShowPayoutModal(true);
+                  }}
+                  className="partner-btn-press inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-primary px-3.5 text-[13px] font-bold text-on-accent shadow-xs hover:bg-primary-hover sm:flex-none sm:px-4 sm:text-[13.5px]"
+                >
+                  <AppIcon name="wallet" size="xs" />
+                  <span>{t('wallet:actions.requestPayout')}</span>
+                </button>
+              </>
+            )}
           </div>
         </header>
 
-        {/* 3 Sleek Fintech Balance Cards */}
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <article className="flex flex-col justify-between rounded-[18px] border border-primary-border bg-gradient-to-bl from-primary-soft/50 via-surface to-surface p-5">
+        {/* Full 403 Restricted State (all balances, accounts, deposit & actions hidden) */}
+        {walletAccessForbidden && isActorDataFresh ? (
+          <EmptyState
+            icon="lock"
+            title={t('wallet:securityDeposit.forbiddenTitle')}
+            description={t('wallet:securityDeposit.forbiddenDesc')}
+          />
+        ) : (
+        <section className="grid grid-cols-1 gap-3.5 md:grid-cols-3 md:gap-4">
+          <article className="partner-surface-card flex flex-col justify-between rounded-[18px] border border-primary-border bg-gradient-to-bl from-primary-soft/50 via-surface to-surface p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold text-ink-muted">
-                {t('wallet:balances.available')}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-primary-border bg-surface text-primary-text">
+                  <AppIcon name="wallet" size="xs" />
+                </span>
+                <span className="text-[13px] font-semibold text-ink-muted">
+                  {t('wallet:balances.available')}
+                </span>
+              </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-strong">
                 <span className="h-1.5 w-1.5 rounded-full bg-success" />
                 <span>{t('wallet:balances.walletActive')} · {displayCurrency}</span>
               </span>
             </div>
-            {loading ? (
-              <div className="mt-4 h-9 w-40 animate-pulse rounded-[10px] bg-surface-muted" />
+            {loading || !isActorDataFresh ? (
+              <div className="mt-3.5 h-9 w-40 animate-pulse rounded-[10px] bg-surface-muted" />
             ) : (
-              <p dir="ltr" className="mt-4 text-start text-[28px] font-extrabold tracking-tight text-ink tabular-nums">
-                {formatMoney(activeWallet?.availableBalance ?? 0, displayCurrency, lang)}
+              <p className="mt-3.5 w-full text-start text-[28px] font-extrabold tracking-tight text-ink tabular-nums sm:text-[30px]">
+                <span dir="ltr">{formatMoney(activeWallet?.availableBalance ?? 0, displayCurrency, lang)}</span>
               </p>
             )}
           </article>
 
-          <article className="flex flex-col justify-between rounded-[18px] border border-line-subtle bg-surface p-5">
+          <article className="partner-surface-card flex flex-col justify-between rounded-[18px] border border-line-subtle bg-surface p-4 sm:p-5">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-copper-accent" />
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-copper-border bg-copper-soft text-copper">
+                <AppIcon name="lock" size="xs" />
+              </span>
               <span className="text-[13px] font-semibold text-ink-muted">
                 {t('wallet:balances.held')}
               </span>
             </div>
-            {loading ? (
-              <div className="mt-4 h-9 w-32 animate-pulse rounded-[10px] bg-surface-muted" />
+            {loading || !isActorDataFresh ? (
+              <div className="mt-3.5 h-9 w-32 animate-pulse rounded-[10px] bg-surface-muted" />
             ) : (
-              <p dir="ltr" className="mt-4 text-start text-[26px] font-extrabold tracking-tight text-ink tabular-nums">
-                {formatMoney(activeWallet?.heldBalance ?? 0, displayCurrency, lang)}
+              <p className="mt-3.5 w-full text-start text-[24px] font-extrabold tracking-tight text-ink tabular-nums sm:text-[26px]">
+                <span dir="ltr">{formatMoney(activeWallet?.heldBalance ?? 0, displayCurrency, lang)}</span>
               </p>
             )}
-            <p className="mt-1.5 text-[12px] text-ink-muted">{t('wallet:balances.heldSub')}</p>
+            <p className="mt-1.5 text-[12px] text-ink-muted">
+              {t('wallet:balances.heldSub')}
+              {isActorDataFresh && pendingPayoutCount > 0 ? ` • ${t('wallet:balances.heldPendingPayoutsNote', { count: pendingPayoutCount })}` : ''}
+            </p>
           </article>
 
-          <article className="flex flex-col justify-between rounded-[18px] border border-line-subtle bg-surface p-5">
+          <article className="partner-surface-card flex flex-col justify-between rounded-[18px] border border-line-subtle bg-surface p-4 sm:p-5">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-primary" />
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-line-subtle bg-surface-subtle text-primary-text">
+                <AppIcon name="clock" size="xs" />
+              </span>
               <span className="text-[13px] font-semibold text-ink-muted">
                 {t('wallet:balances.pendingReview')}
               </span>
             </div>
-            {loading ? (
-              <div className="mt-4 h-9 w-16 animate-pulse rounded-[10px] bg-surface-muted" />
+            {loading || !isActorDataFresh ? (
+              <div className="mt-3.5 h-9 w-16 animate-pulse rounded-[10px] bg-surface-muted" />
             ) : (
-              <p dir="ltr" className="mt-4 text-start text-[26px] font-extrabold tracking-tight text-ink tabular-nums">
-                {pendingCount}
+              <p className="mt-3.5 w-full text-start text-[24px] font-extrabold tracking-tight text-ink tabular-nums sm:text-[26px]">
+                <span dir="ltr">{pendingCount}</span>
               </p>
             )}
             <p className="mt-1.5 text-[12px] text-ink-muted">{t('wallet:balances.pendingReviewSub')}</p>
           </article>
         </section>
+        )}
 
-        <SecurityDepositCard
-          currencyCode={displayCurrency}
-          actor={actor}
-          onChanged={() => void loadWorkspace()}
-          onToast={(kind, text) => pushToast(kind, text)}
-        />
+        {!walletAccessForbidden && isActorDataFresh && (
+          <SecurityDepositCard
+            key={`${currentActorKey}:${displayCurrency}`}
+            currencyCode={displayCurrency}
+            actor={actor}
+            refreshVersion={depositRefreshVersion}
+            onChanged={() => void loadWorkspace()}
+            onForbiddenChange={handleDepositForbiddenChange}
+            onToast={(kind, text) => pushToast(kind, text)}
+          />
+        )}
 
-        {/* Compact My Financial Accounts Mini-Cards Strip */}
+        {/* Compact My Financial Accounts Mini-Cards Strip (hidden on full 403) */}
+        {!walletAccessForbidden && isActorDataFresh && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[14px] font-bold text-ink">
@@ -851,13 +1014,23 @@ export function PartnerWalletPage() {
             </Link>
           </div>
         </section>
+        )}
 
-        {/* Single Clean Activity Card (Zero double nested dashed boxes) */}
-        <section className="overflow-hidden rounded-[18px] border border-line-subtle bg-surface">
-          <div className="flex flex-wrap gap-1 border-b border-line-subtle px-5 pt-2">
+        {/* Single Clean Activity Card (hidden on full 403; Deposit tab hidden on partial deposit 403) */}
+        {!walletAccessForbidden && isActorDataFresh && (
+        <section className="partner-surface-card overflow-hidden rounded-[18px] border border-line-subtle bg-surface">
+          <div className="sidebar-scroll flex flex-nowrap gap-1 overflow-x-auto border-b border-line-subtle px-4 pt-2 sm:px-5">
             {(
               [
                 { key: 'ledger', label: t('wallet:tabs.ledger') },
+                ...(!depositAccessForbidden
+                  ? [
+                      {
+                        key: 'securityDeposit' as const,
+                        label: `${t('wallet:tabs.securityDeposit')} (${securityDepositLedgerRows.length})`,
+                      },
+                    ]
+                  : []),
                 { key: 'topups', label: `${t('wallet:tabs.topups')} (${filteredTopUps.length})` },
                 { key: 'payouts', label: `${t('wallet:tabs.payouts')} (${filteredPayouts.length})` },
               ] as const
@@ -868,7 +1041,7 @@ export function PartnerWalletPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`inline-flex min-h-[44px] cursor-pointer items-center border-b-2 px-3.5 py-2 text-[13px] font-bold transition ${
+                  className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center whitespace-nowrap border-b-2 px-3.5 py-2 text-[13px] font-bold transition ${
                     selected
                       ? 'border-primary text-primary-text'
                       : 'border-transparent text-ink-muted hover:text-ink'
@@ -880,13 +1053,13 @@ export function PartnerWalletPage() {
             })}
           </div>
 
-          <div className="px-5 py-2">
+          <div className="px-4 py-2 sm:px-5">
             {activeTab === 'ledger' &&
               (ledgerLoading ? (
                 <div className="py-10 text-center text-[13px] text-ink-muted">
                   {t('wallet:loadingLedger')}
                 </div>
-              ) : ledger.length === 0 ? (
+              ) : customerLedgerRows.length === 0 ? (
                 <div className="py-8">
                   <EmptyState
                     icon="wallet"
@@ -896,25 +1069,36 @@ export function PartnerWalletPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-line-subtle">
-                  {buildCustomerLedgerRows(ledger, lang).map((row) => (
+                  {customerLedgerRows.map((row) => (
                     <div
                       key={row.id}
                       className="flex flex-wrap items-center justify-between gap-3 py-3.5"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <span
                           className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
-                            row.tone === 'success'
-                              ? 'border-success-border bg-success-soft text-success-strong'
-                              : row.tone === 'warning'
-                                ? 'border-warning-border bg-warning-soft text-warning-strong'
-                                : 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                            row.isInternalTransfer
+                              ? 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                              : row.tone === 'success'
+                                ? 'border-success-border bg-success-soft text-success-strong'
+                                : row.tone === 'warning'
+                                  ? 'border-warning-border bg-warning-soft text-warning-strong'
+                                  : 'border-line-subtle bg-surface-subtle text-ink-secondary'
                           }`}
                         >
-                          <AppIcon name="wallet" size="xs" />
+                          <AppIcon
+                            name={
+                              row.isInternalTransfer
+                                ? 'arrow-left-right'
+                                : row.isSecurityDeposit
+                                  ? 'shield-check'
+                                  : 'wallet'
+                            }
+                            size="xs"
+                          />
                         </span>
-                        <div>
-                          <p className="text-[13.5px] font-bold text-ink">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13.5px] font-bold text-ink">
                             {row.title}
                           </p>
                           <p className="text-[11.5px] text-ink-muted tabular-nums">
@@ -925,10 +1109,72 @@ export function PartnerWalletPage() {
                       <span
                         dir="ltr"
                         className={`font-mono text-[14px] font-extrabold tabular-nums ${
-                          row.isCredit ? 'text-success-strong' : 'text-ink'
+                          row.isInternalTransfer
+                            ? 'text-ink-secondary'
+                            : row.isCredit
+                              ? 'text-success-strong'
+                              : 'text-ink'
                         }`}
                       >
-                        {row.isCredit ? '+' : '-'}
+                        {row.isInternalTransfer ? '⇄ ' : row.isCredit ? '+' : '-'}
+                        {formatMoney(row.amount, row.currencyCode, lang)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+
+            {activeTab === 'securityDeposit' && !depositAccessForbidden &&
+              (ledgerLoading ? (
+                <div className="py-10 text-center text-[13px] text-ink-muted">
+                  {t('wallet:loadingLedger')}
+                </div>
+              ) : securityDepositLedgerRows.length === 0 ? (
+                <div className="py-8">
+                  <EmptyState
+                    icon="shield-check"
+                    title={t('wallet:empty.noSecurityDepositLedgerTitle')}
+                    description={t('wallet:empty.noSecurityDepositLedgerDesc')}
+                  />
+                </div>
+              ) : (
+                <div className="divide-y divide-line-subtle">
+                  {securityDepositLedgerRows.map((row) => (
+                    <div
+                      key={row.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+                            row.isInternalTransfer
+                              ? 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                              : row.tone === 'warning'
+                                ? 'border-warning-border bg-warning-soft text-warning-strong'
+                                : 'border-line-subtle bg-surface-subtle text-ink-secondary'
+                          }`}
+                        >
+                          <AppIcon
+                            name={row.isInternalTransfer ? 'arrow-left-right' : 'shield-check'}
+                            size="xs"
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13.5px] font-bold text-ink">{row.title}</p>
+                          <p className="text-[11.5px] text-ink-muted tabular-nums">{row.subtitle}</p>
+                        </div>
+                      </div>
+                      <span
+                        dir="ltr"
+                        className={`font-mono text-[14px] font-extrabold tabular-nums ${
+                          row.isInternalTransfer
+                            ? 'text-ink-secondary'
+                            : row.isCredit
+                              ? 'text-success-strong'
+                              : 'text-ink'
+                        }`}
+                      >
+                        {row.isInternalTransfer ? '⇄ ' : row.isCredit ? '+' : '-'}
                         {formatMoney(row.amount, row.currencyCode, lang)}
                       </span>
                     </div>
@@ -1078,6 +1324,7 @@ export function PartnerWalletPage() {
               ))}
           </div>
         </section>
+        )}
       </div>
 
       {/* Wide Zero-Scroll Centered Modal: Top-Up with Real Receipt Upload & 22-Account Picker */}
@@ -1089,7 +1336,7 @@ export function PartnerWalletPage() {
         closeAriaLabel={t('wallet:actions.closeAria')}
         onClose={() => setShowTopUpModal(false)}
         footer={
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => setShowTopUpModal(false)}
@@ -1264,7 +1511,7 @@ export function PartnerWalletPage() {
         closeAriaLabel={t('wallet:actions.closeAria')}
         onClose={() => setShowPayoutModal(false)}
         footer={
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => setShowPayoutModal(false)}

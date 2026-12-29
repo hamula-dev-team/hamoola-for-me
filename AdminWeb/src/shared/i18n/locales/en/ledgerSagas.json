@@ -24,6 +24,7 @@
     "colAvailable": "Available",
     "colHeld": "Freight Escrow",
     "colDeposit": "Security Deposit",
+    "lockedDepositTag": "Locked for case: {{amount}}",
     "shortfallTag": "Shortfall: {{amount}}",
     "colActions": "Actions",
     "goToWallets": "Manage User Wallets"

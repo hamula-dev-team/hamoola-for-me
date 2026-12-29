@@ -45,4 +45,6 @@ internal interface IFinanceTransactionRunner
 {
     Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct = default);
     Task LockWalletsAsync(IReadOnlyCollection<Guid> walletIds, CancellationToken ct = default);
+    Task InsertWalletIfAbsentAsync(Wallet wallet, CancellationToken ct = default);
+    Task InsertWalletLedgerAccountIfAbsentAsync(LedgerAccount account, CancellationToken ct = default);
 }

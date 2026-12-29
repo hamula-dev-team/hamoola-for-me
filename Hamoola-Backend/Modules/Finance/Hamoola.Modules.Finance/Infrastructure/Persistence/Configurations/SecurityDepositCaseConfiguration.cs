@@ -38,6 +38,9 @@ internal sealed class SecurityDepositCaseConfiguration : IEntityTypeConfiguratio
         builder.Property(c => c.LedgerCommitId);
         builder.Property(c => c.EdgeAlertSentAtUtc);
         builder.Property(c => c.ReplenishDueAtUtc);
+        builder.Property(c => c.UncoveredClaimReviewStatus).HasMaxLength(32);
+        builder.Property(c => c.UncoveredClaimReviewDueAtUtc);
+        builder.Property(c => c.UncoveredClaimReviewNotes);
         builder.Property(c => c.ConcurrencyVersion).IsConcurrencyToken().IsRequired();
 
         builder.HasIndex(c => c.CaseReference)
@@ -49,5 +52,9 @@ internal sealed class SecurityDepositCaseConfiguration : IEntityTypeConfiguratio
 
         builder.HasIndex(c => new { c.CaseStatus, c.CurrencyCode, c.CreatedAtUtc })
             .HasDatabaseName("ix_sdc_status_currency");
+
+        builder.HasIndex(c => new { c.ViolatorOwnerAccountId, c.CurrencyCode, c.UncoveredClaimReviewDueAtUtc })
+            .HasFilter("shortfall_amount > 0 AND uncovered_claim_review_status = 'PendingReview'")
+            .HasDatabaseName("ix_sdc_uncovered_pending");
     }
 }

@@ -1,6 +1,7 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router-dom';
 import {
   PartnerApiError,
   type PartnerActorHeadersContext,
@@ -14,6 +15,10 @@ import { reviseMarketplaceBid } from '../api/marketplaceApi.ts';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
 import type { BidDto } from '../types/marketplace.types.ts';
 import type { UiLang } from '../utils/marketplaceFormatting.ts';
+import {
+  buildSecurityDepositWalletUrl,
+  resolveSecurityDepositBlockInfo,
+} from '../utils/securityDepositErrors.ts';
 
 export interface ReviseBidModalProps {
   bid: BidDto | null;
@@ -28,6 +33,9 @@ export interface ReviseBidModalProps {
 type ReviseFormError = {
   field: 'offeredAmount' | 'proposedTruckTypeId' | 'server';
   message: string;
+  securityDepositCanFund?: boolean;
+  securityDepositBlocked?: boolean;
+  securityDepositUnavailable?: boolean;
 } | null;
 
 export function ReviseBidModal({
@@ -40,6 +48,7 @@ export function ReviseBidModal({
   onConflictRefresh,
 }: ReviseBidModalProps) {
   const { t } = useTranslation(['marketplace', 'common']);
+  const location = useLocation();
   const [offeredAmount, setOfferedAmount] = useState(
     bid ? String(bid.offeredAmount) : '',
   );
@@ -116,9 +125,15 @@ export function ReviseBidModal({
         if (err.kind === 'conflict') {
           onConflictRefresh?.();
         }
+        const depositBlock = resolveSecurityDepositBlockInfo(err.code);
         setFormError({
           field: 'server',
-          message: err.message || t(`common:errors.${err.kind}`),
+          message: depositBlock
+            ? t(depositBlock.i18nKey)
+            : err.message || t(`common:errors.${err.kind}`),
+          securityDepositCanFund: depositBlock?.canFundDeposit,
+          securityDepositBlocked: Boolean(depositBlock?.canFundDeposit),
+          securityDepositUnavailable: Boolean(depositBlock && !depositBlock.canFundDeposit),
         });
       } else {
         setFormError({
@@ -177,14 +192,45 @@ export function ReviseBidModal({
           {formError?.field === 'server' && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[12px] border border-danger-border bg-danger-subtle p-3 text-[13px] font-semibold text-danger-strong"
+              className="space-y-2 rounded-[12px] border border-danger-border bg-danger-subtle p-3 text-[13px] font-semibold text-danger-strong"
             >
-              <AppIcon
-                name="alertTriangle"
-                size="sm"
-                className="mt-0.5 shrink-0"
-              />
-              <span>{formError.message}</span>
+              <div className="flex items-start gap-2.5">
+                <AppIcon
+                  name="alertTriangle"
+                  size="sm"
+                  className="mt-0.5 shrink-0"
+                />
+                <span>{formError.message}</span>
+              </div>
+              {formError.securityDepositCanFund && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-danger-border/60 pt-2 text-[12px]">
+                  <span className="font-medium text-ink-secondary">
+                    {t('marketplace:bidding.securityDepositErrors.contextPreservedHint')}
+                  </span>
+                  <Link
+                    to={buildSecurityDepositWalletUrl(
+                      bid.loadCurrency,
+                      `${location.pathname}${location.search}`,
+                    )}
+                    className="partner-btn-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[8px] bg-primary px-3 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
+                  >
+                    <AppIcon name="shield-check" size="xs" />
+                    <span>{t('marketplace:bidding.securityDepositErrors.goToDeposit')}</span>
+                  </Link>
+                </div>
+              )}
+              {formError.securityDepositUnavailable && (
+                <div className="flex justify-end border-t border-danger-border/60 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setFormError(null)}
+                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 text-[12px] font-bold text-ink hover:border-primary/50"
+                  >
+                    <AppIcon name="refresh" size="xs" />
+                    <span>{t('common:actions.retry')}</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -375,7 +421,7 @@ export function ReviseBidModal({
             />
           </div>
 
-          <footer className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line-subtle pt-4">
+          <footer className="flex flex-wrap items-center justify-center gap-2.5 border-t border-line-subtle pt-4">
             <button
               type="button"
               disabled={submitting}
@@ -387,8 +433,8 @@ export function ReviseBidModal({
 
             <button
               type="submit"
-              disabled={submitting}
-              className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
+              disabled={submitting || Boolean(formError?.securityDepositBlocked)}
+              className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-55"
             >
               <AppIcon name="edit" size="sm" />
               <span>

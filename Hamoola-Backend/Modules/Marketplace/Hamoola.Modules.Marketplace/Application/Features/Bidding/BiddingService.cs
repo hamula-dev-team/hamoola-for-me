@@ -1,12 +1,16 @@
+using System.Text.Json;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Application.Features.Eligibility;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Domain.Publishing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Hamoola.Modules.Marketplace.Application.Features.Bidding;
 
@@ -21,8 +25,9 @@ internal sealed class BiddingService(
     IGovernancePolicyReader governanceReader,
     IGeographyReferenceReader geoReader,
     TimeProvider timeProvider,
+    ISecurityDepositEligibilityReader securityDepositReader,
     ICatalogDisplayReader? catalogDisplay = null,
-    ISecurityDepositEligibilityReader? securityDepositReader = null)
+    ILogger<BiddingService>? logger = null)
 {
     public async Task<Result<BidDto>> SubmitBidAsync(
         Guid publishingCycleId,
@@ -39,13 +44,14 @@ internal sealed class BiddingService(
 
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
-            var trimmedKey = request.IdempotencyKey.Trim();
-            var idempotentBid = await db.Bids
-                .AsNoTracking()
-                .FirstOrDefaultAsync(b => b.BidderAccountId == bidderAccountId && b.IdempotencyKey == trimmedKey, ct);
-            if (idempotentBid is not null)
+            var idemCheck = await ResolveIdempotentBidAsync(
+                bidderAccountId,
+                publishingCycleId,
+                request,
+                ct);
+            if (idemCheck is not null)
             {
-                return Result<BidDto>.Success(await ToDtoWithRevisionsAsync(idempotentBid, ct));
+                return idemCheck;
             }
         }
 
@@ -57,107 +63,84 @@ internal sealed class BiddingService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
-        var cycle = await db.LoadPublishingCycles
+        var cyclePreCheck = await db.LoadPublishingCycles
+            .AsNoTracking()
             .FirstOrDefaultAsync(c => c.PublishingCycleId == publishingCycleId, ct);
-        if (cycle is null)
+        if (cyclePreCheck is null)
         {
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
         }
 
-        if (cycle.OwnerAccountId == bidderAccountId)
+        if (cyclePreCheck.OwnerAccountId == bidderAccountId)
         {
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.OwnerCannotBidOnOwnLoad", ErrorKind.Forbidden));
         }
 
-        if (cycle.PricingMode != "OpenBidding")
+        if (cyclePreCheck.PricingMode != "OpenBidding")
         {
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.CycleNotOpenBidding", ErrorKind.Unprocessable));
         }
 
-        if (cycle.CycleStatus == "Suspended")
+        if (cyclePreCheck.CycleStatus == "Suspended")
         {
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.CycleSuspended", ErrorKind.Conflict));
         }
 
-        if (cycle.CycleStatus != "Published")
+        if (cyclePreCheck.CycleStatus != "Published")
         {
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.CycleNotOpen", ErrorKind.Conflict));
         }
 
-        var nowUtc = timeProvider.GetUtcNow();
-        if (cycle.ExpireIfPastDeadline(nowUtc))
+        var preNowUtc = timeProvider.GetUtcNow();
+        if (cyclePreCheck.BiddingDeadlineUtc.HasValue && cyclePreCheck.BiddingDeadlineUtc.Value <= preNowUtc)
         {
-            await db.SaveChangesAsync(ct);
+            var cycleToExpire = await db.LoadPublishingCycles
+                .FirstOrDefaultAsync(c => c.PublishingCycleId == publishingCycleId, ct);
+            if (cycleToExpire is not null && cycleToExpire.ExpireIfPastDeadline(preNowUtc))
+            {
+                await db.SaveChangesAsync(ct);
+            }
+
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.BiddingDeadlineExpired", ErrorKind.Conflict));
         }
 
-        if (!IsAudienceAllowedForBidder(cycle.Audience, bidderType))
+        if (!IsAudienceAllowedForBidder(cyclePreCheck.Audience, bidderType))
         {
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.AudienceNotAllowed", ErrorKind.Forbidden));
         }
 
-        cycle.TryTransitionPhaseToOpenMarketIfDue(nowUtc);
+        var effectivePhase = cyclePreCheck.DistributionScope == "NetworkThenMarketplace"
+            && cyclePreCheck.CurrentDistributionPhase == "PrivateNetwork"
+            && cyclePreCheck.NetworkPhaseDeadlineUtc.HasValue
+            && cyclePreCheck.NetworkPhaseDeadlineUtc.Value <= preNowUtc
+                ? "OpenMarketplace"
+                : cyclePreCheck.CurrentDistributionPhase;
 
         var eligibility = await eligibilityGate.EnsureCanSubmitBidAsync(
             actorUserId,
             bidderAccountId,
             bidderType,
             request.ProposedVehicleId,
-            cycle.DistributionScope,
-            cycle.CurrentDistributionPhase,
-            cycle.NetworkOwnerAccountId,
+            cyclePreCheck.DistributionScope,
+            effectivePhase,
+            cyclePreCheck.NetworkOwnerAccountId,
             ct);
         if (!eligibility.IsSuccess)
         {
             return Result<BidDto>.Failure(eligibility.Error!);
         }
 
-        if (cycle.CurrentDistributionPhase == "PrivateNetwork" && !eligibility.Value!.IsNetworkMemberAtSubmission)
+        if (effectivePhase == "PrivateNetwork" && !eligibility.Value!.IsNetworkMemberAtSubmission)
         {
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.PrivateNetworkMembersOnly", ErrorKind.Forbidden));
-        }
-
-        var wasDisqualified = await db.Bids
-            .AsNoTracking()
-            .AnyAsync(b => b.PublishingCycleId == publishingCycleId
-                        && b.BidderAccountId == bidderAccountId
-                        && b.BidStatus == "DisqualifiedByAdmin", ct);
-        if (wasDisqualified)
-        {
-            return Result<BidDto>.Failure(
-                new DomainError("Marketplace.Bids.BidderDisqualifiedOnCycle", ErrorKind.Forbidden));
-        }
-
-        var hasActivePending = await db.Bids
-            .AsNoTracking()
-            .AnyAsync(b => b.PublishingCycleId == publishingCycleId
-                        && b.BidderAccountId == bidderAccountId
-                        && b.BidStatus == "Pending", ct);
-        if (hasActivePending)
-        {
-            return Result<BidDto>.Failure(
-                new DomainError("Marketplace.Bids.ActivePendingBidAlreadyExists", ErrorKind.Conflict));
-        }
-
-        if (bidderType == "IndependentDriver")
-        {
-            var maxPending = actorPolicy.MaxPendingBidsOverride ?? gov.SystemSettings.MaxPendingBidsPerIndependentDriver;
-            var currentPendingCount = await db.Bids
-                .AsNoTracking()
-                .CountAsync(b => b.BidderAccountId == bidderAccountId && b.BidStatus == "Pending", ct);
-            if (currentPendingCount >= maxPending)
-            {
-                return Result<BidDto>.Failure(
-                    new DomainError("Marketplace.Bids.MaxPendingBidsReached", ErrorKind.Unprocessable));
-            }
         }
 
         var snapshot = await db.LoadPublishingSnapshots
@@ -169,18 +152,8 @@ internal sealed class BiddingService(
                 new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
         }
 
-        if (securityDepositReader is not null)
-        {
-            var standing = await securityDepositReader.GetStandingAsync(bidderAccountId, snapshot.LoadCurrency, ct);
-            if (standing.HasShortfall)
-            {
-                return Result<BidDto>.Failure(
-                    new DomainError("Marketplace.Eligibility.SecurityDepositShortfall", ErrorKind.Conflict));
-            }
-        }
-
         var disclosureErr = await ValidateDisclosureAcknowledgementAsync(
-            cycle,
+            cyclePreCheck,
             snapshot,
             request.DisclosureAcknowledged,
             request.DisclosureSnapshotHash,
@@ -201,54 +174,255 @@ internal sealed class BiddingService(
             return Result<BidDto>.Failure(truckValidationErr);
         }
 
-        var bidRes = Bid.Submit(
-            publishingCycleId: publishingCycleId,
-            loadId: cycle.LoadId,
-            bidderAccountId: bidderAccountId,
-            submittedByActorUserId: actorUserId,
-            bidderType: bidderType,
-            submittedInPhase: cycle.CurrentDistributionPhase,
-            isNetworkMemberAtSubmission: eligibility.Value!.IsNetworkMemberAtSubmission,
-            offeredAmount: request.OfferedAmount,
-            loadCurrency: snapshot.LoadCurrency,
-            proposedVehicleId: request.ProposedVehicleId,
-            proposedTruckTypeId: request.ProposedTruckTypeId,
-            proposedBodyTypeId: request.ProposedBodyTypeId,
-            proposedTrailerTypeId: request.ProposedTrailerTypeId,
-            proposedVehicleSummary: request.ProposedVehicleSummary,
-            driverNotes: request.DriverNotes,
-            idempotencyKey: request.IdempotencyKey,
-            nowUtc: nowUtc,
-            disclosureAcknowledged: request.DisclosureAcknowledged,
-            disclosureSnapshotHash: request.DisclosureSnapshotHash);
-        if (!bidRes.IsSuccess)
-        {
-            return Result<BidDto>.Failure(bidRes.Error!);
-        }
+        var lockKey = $"marketplace:bid-cap:{bidderAccountId:N}";
+        return await db.ExecuteWithAdvisoryLockAsync(
+            lockKey,
+            async innerCt =>
+            {
+                if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+                {
+                    var lockedIdemCheck = await ResolveIdempotentBidAsync(
+                        bidderAccountId,
+                        publishingCycleId,
+                        request,
+                        innerCt);
+                    if (lockedIdemCheck is not null)
+                    {
+                        return lockedIdemCheck;
+                    }
+                }
 
-        cycle.TryExtendDeadlineAntiSniping(
-            gov.SystemSettings.BiddingAntiSnipingThresholdMinutes,
-            gov.SystemSettings.BiddingAntiSnipingExtendMinutes,
-            gov.SystemSettings.BiddingAntiSnipingMaxExtensions,
-            nowUtc);
+                var freshGov = await governanceReader.GetPublishingContextAsync(innerCt);
+                var freshActorPolicy = freshGov.ActorPolicies.FirstOrDefault(a => a.ActorRoleCode == bidderType);
+                if (freshActorPolicy is null || !freshActorPolicy.IsActive || !freshActorPolicy.CanPlaceBids)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+                }
 
-        db.Bids.Add(bidRes.Value!);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Result<BidDto>.Failure(
-                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
-        }
-        catch (DbUpdateException)
-        {
-            return Result<BidDto>.Failure(
-                new DomainError("Marketplace.Bids.ActivePendingBidAlreadyExists", ErrorKind.Conflict));
-        }
+                var cycle = await db.LoadPublishingCycles
+                    .FirstOrDefaultAsync(c => c.PublishingCycleId == publishingCycleId, innerCt);
+                if (cycle is null)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
+                }
 
-        return Result<BidDto>.Success(MapDto(bidRes.Value!, []));
+                if (cycle.OwnerAccountId == bidderAccountId)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.OwnerCannotBidOnOwnLoad", ErrorKind.Forbidden));
+                }
+
+                if (cycle.PricingMode != "OpenBidding")
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.CycleNotOpenBidding", ErrorKind.Unprocessable));
+                }
+
+                if (cycle.CycleStatus == "Suspended")
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.CycleSuspended", ErrorKind.Conflict));
+                }
+
+                if (cycle.CycleStatus != "Published")
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.CycleNotOpen", ErrorKind.Conflict));
+                }
+
+                var nowUtc = timeProvider.GetUtcNow();
+                if (cycle.BiddingDeadlineUtc.HasValue && cycle.BiddingDeadlineUtc.Value <= nowUtc)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.BiddingDeadlineExpired", ErrorKind.Conflict));
+                }
+
+                if (!IsAudienceAllowedForBidder(cycle.Audience, bidderType))
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.AudienceNotAllowed", ErrorKind.Forbidden));
+                }
+
+                cycle.TryTransitionPhaseToOpenMarketIfDue(nowUtc);
+
+                // Re-verify provider eligibility, employee/account status, vehicle validity, and
+                // private network membership inside the lock to eliminate TOCTOU races while waiting.
+                var freshEligibility = await eligibilityGate.EnsureCanSubmitBidAsync(
+                    actorUserId,
+                    bidderAccountId,
+                    bidderType,
+                    request.ProposedVehicleId,
+                    cycle.DistributionScope,
+                    cycle.CurrentDistributionPhase,
+                    cycle.NetworkOwnerAccountId,
+                    innerCt);
+                if (!freshEligibility.IsSuccess)
+                {
+                    return Result<BidDto>.Failure(freshEligibility.Error!);
+                }
+
+                if (cycle.CurrentDistributionPhase == "PrivateNetwork" && !freshEligibility.Value!.IsNetworkMemberAtSubmission)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.PrivateNetworkMembersOnly", ErrorKind.Forbidden));
+                }
+
+                var freshSnapshot = await db.LoadPublishingSnapshots
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.PublishingCycleId == publishingCycleId, innerCt);
+                if (freshSnapshot is null)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
+                }
+
+                var freshDisclosureErr = await ValidateDisclosureAcknowledgementAsync(
+                    cycle,
+                    freshSnapshot,
+                    request.DisclosureAcknowledged,
+                    request.DisclosureSnapshotHash,
+                    innerCt);
+                if (freshDisclosureErr is not null)
+                {
+                    return Result<BidDto>.Failure(freshDisclosureErr);
+                }
+
+                var freshTruckErr = await ValidateTruckProposalAsync(
+                    freshSnapshot,
+                    request.ProposedTruckTypeId,
+                    request.ProposedBodyTypeId,
+                    request.ProposedTrailerTypeId,
+                    innerCt);
+                if (freshTruckErr is not null)
+                {
+                    return Result<BidDto>.Failure(freshTruckErr);
+                }
+
+                var wasDisqualified = await db.Bids
+                    .AsNoTracking()
+                    .AnyAsync(b => b.PublishingCycleId == publishingCycleId
+                                && b.BidderAccountId == bidderAccountId
+                                && b.BidStatus == "DisqualifiedByAdmin", innerCt);
+                if (wasDisqualified)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.BidderDisqualifiedOnCycle", ErrorKind.Forbidden));
+                }
+
+                var hasActivePending = await db.Bids
+                    .AsNoTracking()
+                    .AnyAsync(b => b.PublishingCycleId == publishingCycleId
+                                && b.BidderAccountId == bidderAccountId
+                                && b.BidStatus == "Pending", innerCt);
+                if (hasActivePending)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.ActivePendingBidAlreadyExists", ErrorKind.Conflict));
+                }
+
+                var roleDefaultCap = bidderType == "TransportPartner"
+                    ? freshGov.SystemSettings.MaxPendingBidsPerTransportPartner
+                    : freshGov.SystemSettings.MaxPendingBidsPerIndependentDriver;
+
+                var effectiveMaxPending = MaxPendingBidsModes.ResolveEffectiveLimit(
+                    freshActorPolicy.MaxPendingBidsMode,
+                    freshActorPolicy.MaxPendingBidsOverride,
+                    roleDefaultCap);
+
+                if (effectiveMaxPending.HasValue)
+                {
+                    var currentPendingCount = await db.Bids
+                        .AsNoTracking()
+                        .CountAsync(b => b.BidderAccountId == bidderAccountId && b.BidStatus == "Pending", innerCt);
+                    if (currentPendingCount >= effectiveMaxPending.Value)
+                    {
+                        return Result<BidDto>.Failure(
+                            new DomainError("Marketplace.Bids.MaxPendingBidsReached", ErrorKind.Unprocessable));
+                    }
+                }
+
+                var depositErr = await SecurityDepositEligibilityGuard.CheckProviderEligibilityAsync(
+                    securityDepositReader,
+                    bidderAccountId,
+                    bidderType,
+                    freshSnapshot.LoadCurrency,
+                    nowUtc,
+                    isShipperFacingAction: false,
+                    logger,
+                    innerCt);
+                if (depositErr is not null)
+                {
+                    return Result<BidDto>.Failure(depositErr);
+                }
+
+                var bidRes = Bid.Submit(
+                    publishingCycleId: publishingCycleId,
+                    loadId: cycle.LoadId,
+                    bidderAccountId: bidderAccountId,
+                    submittedByActorUserId: actorUserId,
+                    bidderType: bidderType,
+                    submittedInPhase: cycle.CurrentDistributionPhase,
+                    isNetworkMemberAtSubmission: freshEligibility.Value!.IsNetworkMemberAtSubmission,
+                    offeredAmount: request.OfferedAmount,
+                    loadCurrency: freshSnapshot.LoadCurrency,
+                    proposedVehicleId: request.ProposedVehicleId,
+                    proposedTruckTypeId: request.ProposedTruckTypeId,
+                    proposedBodyTypeId: request.ProposedBodyTypeId,
+                    proposedTrailerTypeId: request.ProposedTrailerTypeId,
+                    proposedVehicleSummary: request.ProposedVehicleSummary,
+                    driverNotes: request.DriverNotes,
+                    idempotencyKey: request.IdempotencyKey,
+                    nowUtc: nowUtc,
+                    disclosureAcknowledged: request.DisclosureAcknowledged,
+                    disclosureSnapshotHash: request.DisclosureSnapshotHash);
+                if (!bidRes.IsSuccess)
+                {
+                    return Result<BidDto>.Failure(bidRes.Error!);
+                }
+
+                cycle.TryExtendDeadlineAntiSniping(
+                    freshGov.SystemSettings.BiddingAntiSnipingThresholdMinutes,
+                    freshGov.SystemSettings.BiddingAntiSnipingExtendMinutes,
+                    freshGov.SystemSettings.BiddingAntiSnipingMaxExtensions,
+                    nowUtc);
+
+                db.Bids.Add(bidRes.Value!);
+                try
+                {
+                    await db.SaveChangesAsync(innerCt);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+                }
+                catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pgEx)
+                {
+                    if (string.Equals(pgEx.ConstraintName, "uq_bids_bidder_idempotency", StringComparison.Ordinal)
+                        && !string.IsNullOrWhiteSpace(request.IdempotencyKey))
+                    {
+                        var raced = await ResolveIdempotentBidAsync(bidderAccountId, publishingCycleId, request, innerCt);
+                        if (raced is not null)
+                        {
+                            return raced;
+                        }
+                    }
+
+                    if (string.Equals(pgEx.ConstraintName, "uq_bids_active_pending_per_bidder", StringComparison.Ordinal))
+                    {
+                        return Result<BidDto>.Failure(
+                            new DomainError("Marketplace.Bids.ActivePendingBidAlreadyExists", ErrorKind.Conflict));
+                    }
+
+                    throw;
+                }
+
+                return Result<BidDto>.Success(MapDto(bidRes.Value!, []));
+            },
+            shouldCommit: static res => res.IsSuccess,
+            ct);
     }
 
     public async Task<Result<BidDto>> ReviseBidAsync(
@@ -302,6 +476,20 @@ internal sealed class BiddingService(
             await db.SaveChangesAsync(ct);
             return Result<BidDto>.Failure(
                 new DomainError("Marketplace.Bids.BiddingDeadlineExpired", ErrorKind.Conflict));
+        }
+
+        var depositErr = await SecurityDepositEligibilityGuard.CheckProviderEligibilityAsync(
+            securityDepositReader,
+            bid.BidderAccountId,
+            bid.BidderType,
+            bid.LoadCurrency,
+            nowUtc,
+            isShipperFacingAction: false,
+            logger,
+            ct);
+        if (depositErr is not null)
+        {
+            return Result<BidDto>.Failure(depositErr);
         }
 
         var gov = await governanceReader.GetPublishingContextAsync(ct);
@@ -518,6 +706,12 @@ internal sealed class BiddingService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
+        if (bidderType == "TransportPartner" && (!actor.AccountId.HasValue || actor.AccountId.Value == Guid.Empty))
+        {
+            return Result<(Guid, Guid, string)>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
         var bidderAccountId = actor.AccountId ?? actor.ActorUserId.Value;
         return Result<(Guid, Guid, string)>.Success((actor.ActorUserId.Value, bidderAccountId, bidderType));
     }
@@ -620,6 +814,102 @@ internal sealed class BiddingService(
         }
 
         return null;
+    }
+
+    private sealed record OriginalBidPayloadSnapshot(
+        decimal OfferedAmount,
+        Guid? ProposedTruckTypeId,
+        Guid? ProposedBodyTypeId,
+        Guid? ProposedTrailerTypeId,
+        string? ProposedVehicleSummary,
+        string? DriverNotes);
+
+    private static string? TrimOrNull(string? v) =>
+        string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
+    private async Task<Result<BidDto>?> ResolveIdempotentBidAsync(
+        Guid bidderAccountId,
+        Guid publishingCycleId,
+        SubmitBidRequest request,
+        CancellationToken ct)
+    {
+        var trimmedKey = request.IdempotencyKey!.Trim();
+        var existing = await db.Bids
+            .AsNoTracking()
+            .FirstOrDefaultAsync(b => b.BidderAccountId == bidderAccountId && b.IdempotencyKey == trimmedKey, ct);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        // Compare against the originally submitted payload even if the bid was subsequently revised.
+        var original = new OriginalBidPayloadSnapshot(
+            existing.OfferedAmount,
+            existing.ProposedTruckTypeId,
+            existing.ProposedBodyTypeId,
+            existing.ProposedTrailerTypeId,
+            existing.ProposedVehicleSummary,
+            existing.DriverNotes);
+
+        if (existing.IsEdited)
+        {
+            var firstRevisionJson = await db.BidRevisionHistory
+                .AsNoTracking()
+                .Where(r => r.BidId == existing.BidId && r.RevisionNumber == 1)
+                .Select(r => r.PreviousSnapshotJson)
+                .FirstOrDefaultAsync(ct);
+
+            if (string.IsNullOrWhiteSpace(firstRevisionJson))
+            {
+                return Result<BidDto>.Failure(
+                    new DomainError("Marketplace.Bids.IdempotencyKeyPayloadMismatch", ErrorKind.Conflict));
+            }
+
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<OriginalBidPayloadSnapshot>(
+                    firstRevisionJson,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (parsed is null)
+                {
+                    return Result<BidDto>.Failure(
+                        new DomainError("Marketplace.Bids.IdempotencyKeyPayloadMismatch", ErrorKind.Conflict));
+                }
+
+                original = parsed;
+            }
+            catch (JsonException)
+            {
+                return Result<BidDto>.Failure(
+                    new DomainError("Marketplace.Bids.IdempotencyKeyPayloadMismatch", ErrorKind.Conflict));
+            }
+        }
+
+        var normalizedAmount = decimal.Round(request.OfferedAmount, 2, MidpointRounding.AwayFromZero);
+        var normalizedSummary = TrimOrNull(request.ProposedVehicleSummary);
+        var normalizedNotes = TrimOrNull(request.DriverNotes);
+        var normalizedDisclosureHash = request.DisclosureAcknowledged
+            ? TrimOrNull(request.DisclosureSnapshotHash)
+            : null;
+
+        var matches = existing.PublishingCycleId == publishingCycleId
+            && original.OfferedAmount == normalizedAmount
+            && existing.ProposedVehicleId == request.ProposedVehicleId
+            && original.ProposedTruckTypeId == request.ProposedTruckTypeId
+            && original.ProposedBodyTypeId == request.ProposedBodyTypeId
+            && original.ProposedTrailerTypeId == request.ProposedTrailerTypeId
+            && string.Equals(original.ProposedVehicleSummary, normalizedSummary, StringComparison.Ordinal)
+            && string.Equals(original.DriverNotes, normalizedNotes, StringComparison.Ordinal)
+            && existing.DisclosureAcknowledged == request.DisclosureAcknowledged
+            && string.Equals(existing.DisclosureSnapshotHash, normalizedDisclosureHash, StringComparison.OrdinalIgnoreCase);
+
+        if (!matches)
+        {
+            return Result<BidDto>.Failure(
+                new DomainError("Marketplace.Bids.IdempotencyKeyPayloadMismatch", ErrorKind.Conflict));
+        }
+
+        return Result<BidDto>.Success(await ToDtoWithRevisionsAsync(existing, ct));
     }
 
     private async Task<BidDto> ToDtoWithRevisionsAsync(Bid bid, CancellationToken ct)

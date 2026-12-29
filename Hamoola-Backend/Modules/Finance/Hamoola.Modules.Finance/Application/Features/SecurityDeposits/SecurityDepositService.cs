@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
@@ -7,6 +8,7 @@ using Hamoola.Modules.Finance.Application.Features.Ledger;
 using Hamoola.Modules.Finance.Domain.SecurityDeposits;
 using Hamoola.Modules.Finance.Domain.Wallets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hamoola.Modules.Finance.Application.Features.SecurityDeposits;
 
@@ -22,8 +24,62 @@ internal sealed class SecurityDepositService(
     SecurityDepositPolicyResolver resolver,
     DoubleEntryLedgerService ledgerService,
     IFinanceTransactionRunner transactionRunner,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ISecurityDepositEligibilityReader? eligibilityReader = null,
+    ILogger<SecurityDepositService>? logger = null)
 {
+    private readonly ISecurityDepositEligibilityReader _eligibilityReader =
+        eligibilityReader ?? new SecurityDepositEligibilityReader(db, resolver);
+
+    public async Task<Result<SecurityDepositReadinessStatusDto>> GetReadinessStatusAsync(
+        string currencyCode,
+        CancellationToken ct = default)
+    {
+        var guard = EnsureFinanceAdmin();
+        if (!guard.IsSuccess) return Result<SecurityDepositReadinessStatusDto>.Failure(guard.Error!);
+
+        var currency = Wallet.NormalizeCurrencyCode(currencyCode);
+        if (currency is null)
+        {
+            return Result<SecurityDepositReadinessStatusDto>.Failure(
+                new DomainError("Finance.Wallets.InvalidCurrencyCode", ErrorKind.Validation));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var activePolicies = await db.SecurityDepositPolicies
+            .AsNoTracking()
+            .Where(p => p.CurrencyCode == currency
+                && p.IsActive
+                && p.EffectiveFromUtc <= nowUtc
+                && (p.EffectiveToUtc == null || p.EffectiveToUtc > nowUtc))
+            .ToListAsync(ct);
+
+        string[] requiredRoles = ["IndividualShipper", "CommercialShipper", "IndependentDriver", "TransportPartner"];
+        var roleItems = requiredRoles.Select(role =>
+        {
+            var match = activePolicies
+                .Where(p => p.ActorRoleCode == role)
+                .OrderByDescending(p => p.PolicyVersion)
+                .FirstOrDefault();
+            if (match is null)
+            {
+                return new SecurityDepositRoleReadinessItemDto(role, false, null, false, "MissingPolicy");
+            }
+
+            var supported = match.EnforcementMode is "Exempt" or "OptionalBadge" or "FixedRequired";
+            return new SecurityDepositRoleReadinessItemDto(
+                role,
+                true,
+                match.EnforcementMode,
+                supported,
+                supported ? "Ready" : "UnsupportedModeInR1");
+        }).ToList();
+
+        return Result<SecurityDepositReadinessStatusDto>.Success(new SecurityDepositReadinessStatusDto(
+            currency,
+            roleItems.All(r => r.HasActivePolicy && r.IsSupportedInR1),
+            roleItems));
+    }
     public async Task<Result<IReadOnlyList<SecurityDepositPolicyDto>>> ListPoliciesAsync(
         bool includeInactive,
         string? currencyCode,
@@ -65,7 +121,8 @@ internal sealed class SecurityDepositService(
                 p.AuditReason,
                 p.CreatedByActorUserId,
                 p.CreatedAtUtc,
-                p.ConcurrencyVersion))
+                p.ConcurrencyVersion,
+                p.UncoveredClaimReviewDays))
             .ToListAsync(ct);
 
         return Result<IReadOnlyList<SecurityDepositPolicyDto>>.Success(items);
@@ -94,16 +151,30 @@ internal sealed class SecurityDepositService(
         var nowUtc = timeProvider.GetUtcNow();
         var effectiveFrom = request.EffectiveFromUtc ?? nowUtc;
 
+        var enforcementMode = request.EnforcementMode?.Trim() ?? string.Empty;
+        if (string.Equals(enforcementMode, "ProgressiveReserve", StringComparison.Ordinal))
+        {
+            return Result<SecurityDepositPolicyDto>.Failure(
+                new DomainError("Finance.SecurityDeposit.ModeNotSupportedInR1", ErrorKind.Validation));
+        }
+
         var existingVersions = await db.SecurityDepositPolicies
             .Where(p => p.ActorRoleCode == role && p.CurrencyCode == currency)
             .ToListAsync(ct);
 
+        var previousActive = existingVersions
+            .Where(p => p.IsActive)
+            .OrderByDescending(p => p.PolicyVersion)
+            .FirstOrDefault();
+
         var nextVersion = existingVersions.Count == 0 ? 1 : existingVersions.Max(p => p.PolicyVersion) + 1;
+        // Preserve custom UncoveredClaimReviewDays when caller omits it on update.
+        var reviewDays = request.UncoveredClaimReviewDays ?? previousActive?.UncoveredClaimReviewDays ?? 14;
 
         var createdRes = SecurityDepositPolicy.Create(
             role,
             currency,
-            request.EnforcementMode,
+            enforcementMode,
             request.RequiredAmount,
             request.ReserveRatePerSettlement,
             request.ReplenishGraceHours,
@@ -114,7 +185,8 @@ internal sealed class SecurityDepositService(
             request.EffectiveToUtc,
             request.AuditReason,
             guard.Value,
-            nowUtc);
+            nowUtc,
+            reviewDays);
 
         if (!createdRes.IsSuccess) return Result<SecurityDepositPolicyDto>.Failure(createdRes.Error!);
 
@@ -126,6 +198,8 @@ internal sealed class SecurityDepositService(
         var policy = createdRes.Value!;
         db.SecurityDepositPolicies.Add(policy);
         await db.SaveChangesAsync(ct);
+
+        await ApplyPolicyTransitionToWalletsAsync(role, currency, previousActive, policy, nowUtc, ct);
 
         return Result<SecurityDepositPolicyDto>.Success(MapPolicy(policy));
     }
@@ -198,6 +272,17 @@ internal sealed class SecurityDepositService(
         }
 
         var nowUtc = timeProvider.GetUtcNow();
+        if (string.Equals(request.EnforcementMode?.Trim(), "ProgressiveReserve", StringComparison.Ordinal))
+        {
+            return Result<SecurityDepositUserOverrideDto>.Failure(
+                new DomainError("Finance.SecurityDeposit.ModeNotSupportedInR1", ErrorKind.Validation));
+        }
+
+        var summaries = await accountDisplayReader.GetAccountSummariesAsync([request.OwnerAccountId], ct);
+        summaries.TryGetValue(request.OwnerAccountId, out var s);
+        var prevEffectiveRes = await resolver.ResolveAsync(request.OwnerAccountId, s?.RoleLabel, currency, nowUtc, ct);
+        var prevEffective = prevEffectiveRes.IsSuccess ? prevEffectiveRes.Value : null;
+
         var existingActive = await db.SecurityDepositUserOverrides
             .Where(o => o.OwnerAccountId == request.OwnerAccountId && o.CurrencyCode == currency && o.IsActive)
             .ToListAsync(ct);
@@ -228,8 +313,19 @@ internal sealed class SecurityDepositService(
         db.SecurityDepositUserOverrides.Add(item);
         await db.SaveChangesAsync(ct);
 
-        var summaries = await accountDisplayReader.GetAccountSummariesAsync([item.OwnerAccountId], ct);
-        summaries.TryGetValue(item.OwnerAccountId, out var s);
+        var nextEffectiveRes = await resolver.ResolveAsync(request.OwnerAccountId, s?.RoleLabel, currency, nowUtc, ct);
+        if (nextEffectiveRes.IsSuccess)
+        {
+            await ApplySingleWalletTransitionAsync(
+                request.OwnerAccountId,
+                currency,
+                prevEffective?.EnforcementMode,
+                prevEffective?.RequiredAmount,
+                nextEffectiveRes.Value!,
+                nowUtc,
+                ct);
+        }
+
         return Result<SecurityDepositUserOverrideDto>.Success(new SecurityDepositUserOverrideDto(
             item.OverrideId,
             item.OwnerAccountId,
@@ -524,7 +620,19 @@ internal sealed class SecurityDepositService(
 
         await transactionRunner.LockWalletsAsync(lockedWalletIds, ct);
         await db.ReloadAsync(violatorWallet, ct);
+        await db.ReloadAsync(entity, ct);
         if (harmedWallet is not null) await db.ReloadAsync(harmedWallet, ct);
+
+        // Re-validate case version and status inside the wallet lock to prevent concurrent double-settlement.
+        if (entity.ConcurrencyVersion != request.ConcurrencyVersion)
+        {
+            return Result<SecurityDepositCaseDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (entity.CaseStatus is not ("LockedForReview" or "PendingSuperAdminApproval"))
+        {
+            return Result<SecurityDepositCaseDto>.Failure(new DomainError("Finance.SecurityDeposit.InvalidCaseStatus", ErrorKind.Conflict));
+        }
 
         var violatorEnsured = await ledgerService.EnsureWalletWithLedgerAccountAsync(
             entity.ViolatorOwnerAccountId,
@@ -533,7 +641,7 @@ internal sealed class SecurityDepositService(
             ct);
         if (!violatorEnsured.IsSuccess) return Result<SecurityDepositCaseDto>.Failure(violatorEnsured.Error!);
 
-        // Release case lock before posting slash debit (keeps balance >= locked invariant strict).
+        // Release case lock before computing slashable free balance so other open cases' locks stay untouched!
         var releaseLockRes = violatorWallet.ReleaseSecurityDepositLock(entity.LockedAmount, nowUtc);
         if (!releaseLockRes.IsSuccess) return Result<SecurityDepositCaseDto>.Failure(releaseLockRes.Error!);
 
@@ -541,11 +649,13 @@ internal sealed class SecurityDepositService(
         decimal actualShortfall = 0m;
         bool triggerEdgeAlert = false;
         DateTimeOffset? replenishDueAtUtc = null;
+        DateTimeOffset? uncoveredReviewDueAtUtc = null;
 
         if (totalSlash > 0m)
         {
-            // Deduct up to available SecurityDepositBalance (protects non-negative balance invariant).
-            var availableToSlash = violatorWallet.SecurityDepositBalance;
+            // Deduct strictly up to SecurityDepositFreeBalance so other open case locks remain intact
+            // and SecurityDepositBalance >= SecurityDepositLockedAmount always holds.
+            var availableToSlash = violatorWallet.SecurityDepositFreeBalance;
             var actualComp = Math.Min(availableToSlash, request.CompensationAmount);
             var remainingAfterComp = availableToSlash - actualComp;
             var actualPenalty = Math.Min(remainingAfterComp, request.PenaltyAmount);
@@ -620,21 +730,34 @@ internal sealed class SecurityDepositService(
                 commitId = commitRes.Value!.LedgerCommitId;
             }
 
+            // Option C: never record uncovered claim on wallets.security_deposit_shortfall_amount.
+            // Resolve active policy (falling back to snapshot only if no active policy exists).
+            var violatorSummaries = await accountDisplayReader.GetAccountSummariesAsync([entity.ViolatorOwnerAccountId], ct);
+            var violatorRole = violatorSummaries.GetValueOrDefault(entity.ViolatorOwnerAccountId)?.RoleLabel ?? snapshot.ActorRoleCode;
+            var activePolicyRes = await resolver.ResolveAsync(entity.ViolatorOwnerAccountId, violatorRole, entity.CurrencyCode, nowUtc, ct);
+            var effectiveMode = activePolicyRes.IsSuccess ? activePolicyRes.Value!.EnforcementMode : snapshot.EnforcementMode;
+            var effectiveRequired = activePolicyRes.IsSuccess ? activePolicyRes.Value!.RequiredAmount : snapshot.RequiredAmount;
+            var effectiveGraceHours = activePolicyRes.IsSuccess
+                ? (activePolicyRes.Value!.ReplenishGraceHours ?? snapshot.ReplenishGraceHours ?? 0)
+                : (snapshot.ReplenishGraceHours ?? 0);
+            var effectiveReviewDays = activePolicyRes.IsSuccess
+                ? activePolicyRes.Value!.UncoveredClaimReviewDays
+                : 14;
+
             if (actualShortfall > 0m)
             {
-                violatorWallet.RecordSecurityDepositShortfall(actualShortfall, nowUtc);
+                uncoveredReviewDueAtUtc = nowUtc.AddDays(Math.Clamp(effectiveReviewDays, 1, 365));
             }
 
-            // Single-fire edge replenishment alert when collateral drops below policy minimum.
-            if (snapshot.RequiredAmount.HasValue
-                && snapshot.EnforcementMode is "FixedRequired" or "ProgressiveReserve"
-                && violatorWallet.SecurityDepositBalance < snapshot.RequiredAmount.Value)
+            // Start wallet-level replenishment grace window ONLY when FixedRequired balance drops below minimum
+            // and NO window is already active (never extends an active or expired window!).
+            if (effectiveMode == "FixedRequired"
+                && effectiveRequired.HasValue
+                && violatorWallet.SecurityDepositBalance < effectiveRequired.Value)
             {
                 triggerEdgeAlert = true;
-                if (snapshot.ReplenishGraceHours.HasValue && snapshot.ReplenishGraceHours.Value > 0)
-                {
-                    replenishDueAtUtc = nowUtc.AddHours(snapshot.ReplenishGraceHours.Value);
-                }
+                violatorWallet.StartReplenishmentWindowIfInactive(effectiveGraceHours, nowUtc);
+                replenishDueAtUtc = violatorWallet.ReplenishmentDueAtUtc;
             }
         }
 
@@ -651,7 +774,8 @@ internal sealed class SecurityDepositService(
             commitId,
             replenishDueAtUtc,
             triggerEdgeAlert,
-            nowUtc);
+            nowUtc,
+            uncoveredReviewDueAtUtc);
 
         if (!settleRes.IsSuccess) return Result<SecurityDepositCaseDto>.Failure(settleRes.Error!);
 
@@ -724,6 +848,54 @@ internal sealed class SecurityDepositService(
         return Result<SecurityDepositCaseDto>.Success(dtos[0]);
     }
 
+    public Task<Result<SecurityDepositCaseDto>> ResolveUncoveredClaimReviewAsync(
+        Guid caseId,
+        ResolveUncoveredClaimReviewRequest request,
+        CancellationToken ct = default)
+        => transactionRunner.ExecuteAsync(token => ResolveUncoveredClaimReviewCoreAsync(caseId, request, token), ct);
+
+    private async Task<Result<SecurityDepositCaseDto>> ResolveUncoveredClaimReviewCoreAsync(
+        Guid caseId,
+        ResolveUncoveredClaimReviewRequest request,
+        CancellationToken ct)
+    {
+        var guard = EnsureSuperAdmin();
+        if (!guard.IsSuccess) return Result<SecurityDepositCaseDto>.Failure(guard.Error!);
+
+        var entity = await db.SecurityDepositCases.FirstOrDefaultAsync(c => c.CaseId == caseId, ct);
+        if (entity is null)
+        {
+            return Result<SecurityDepositCaseDto>.Failure(new DomainError("Finance.SecurityDeposit.CaseNotFound", ErrorKind.NotFound));
+        }
+
+        if (actor.AccountId.HasValue && entity.ViolatorOwnerAccountId == actor.AccountId.Value)
+        {
+            return Result<SecurityDepositCaseDto>.Failure(
+                new DomainError("Finance.SecurityDeposit.SelfActionForbidden", ErrorKind.Forbidden));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var res = entity.ResolveUncoveredClaimReview(
+            request.ConcurrencyVersion,
+            request.ResolutionStatus,
+            request.Notes,
+            guard.Value,
+            nowUtc);
+        if (!res.IsSuccess) return Result<SecurityDepositCaseDto>.Failure(res.Error!);
+
+        await db.SaveChangesAsync(ct);
+
+        logger?.LogInformation(
+            "UNCOVERED_CLAIM_REVIEW_RESOLVED: CaseId={CaseId}, ResolutionStatus={ResolutionStatus}, ActorUserId={ActorUserId}, AtUtc={AtUtc}",
+            entity.CaseId,
+            entity.UncoveredClaimReviewStatus,
+            guard.Value,
+            nowUtc);
+
+        var dtos = await MapCasesAsync([entity], guard.Value, ct);
+        return Result<SecurityDepositCaseDto>.Success(dtos[0]);
+    }
+
     public async Task<Result<MySecurityDepositSummaryDto>> GetMySummaryAsync(
         string currencyCode,
         CancellationToken ct = default)
@@ -751,39 +923,62 @@ internal sealed class SecurityDepositService(
                 && c.CurrencyCode == currency
                 && (c.CaseStatus == "LockedForReview" || c.CaseStatus == "PendingSuperAdminApproval"), ct);
 
-        var latestEdgeCase = await db.SecurityDepositCases
+        var activeUncovered = await db.SecurityDepositCases
             .AsNoTracking()
             .Where(c => c.ViolatorOwnerAccountId == accountId
                 && c.CurrencyCode == currency
-                && c.EdgeAlertSentAtUtc != null)
-            .OrderByDescending(c => c.EdgeAlertSentAtUtc)
-            .Select(c => new { c.EdgeAlertSentAtUtc, c.ReplenishDueAtUtc })
-            .FirstOrDefaultAsync(ct);
+                && c.ShortfallAmount > 0m
+                && c.UncoveredClaimReviewStatus == "PendingReview"
+                && c.UncoveredClaimReviewDueAtUtc != null
+                && c.UncoveredClaimReviewDueAtUtc > nowUtc)
+            .Select(c => c.ShortfallAmount)
+            .ToListAsync(ct);
 
+        // Single source of truth for eligibility (same engine used by Marketplace via T2).
+        var decision = await _eligibilityReader.EvaluateEligibilityAsync(accountId, actor.ActorRole, currency, nowUtc, ct);
         var policyRes = await resolver.ResolveAsync(accountId, actor.ActorRole, currency, nowUtc, ct);
         var policy = policyRes.IsSuccess ? policyRes.Value : null;
 
         var balance = wallet?.SecurityDepositBalance ?? 0m;
         var locked = wallet?.SecurityDepositLockedAmount ?? 0m;
-        var shortfall = wallet?.SecurityDepositShortfallAmount ?? 0m;
         var required = policy?.EnforcementMode is "FixedRequired" ? (policy.RequiredAmount ?? 0m) : 0m;
         var gap = required > balance ? required - balance : 0m;
-        var needsReplenish = gap > 0m || shortfall > 0m;
+        var needsReplenish = gap > 0m;
+
+        DateTimeOffset? latestEdgeAlert = null;
+        if (needsReplenish)
+        {
+            latestEdgeAlert = await db.SecurityDepositCases
+                .AsNoTracking()
+                .Where(c => c.ViolatorOwnerAccountId == accountId
+                    && c.CurrencyCode == currency
+                    && c.EdgeAlertSentAtUtc != null)
+                .OrderByDescending(c => c.EdgeAlertSentAtUtc)
+                .Select(c => c.EdgeAlertSentAtUtc)
+                .FirstOrDefaultAsync(ct);
+        }
 
         return Result<MySecurityDepositSummaryDto>.Success(new MySecurityDepositSummaryDto(
             CurrencyCode: currency,
             SecurityDepositBalance: balance,
             SecurityDepositLockedAmount: locked,
             SecurityDepositFreeBalance: balance - locked,
-            SecurityDepositShortfallAmount: shortfall,
+            // Deprecated mixed legacy field kept at 0 in R1 responses so UIs never double-count uncovered claims.
+            SecurityDepositShortfallAmount: 0m,
             AvailableBalance: wallet?.AvailableBalance ?? 0m,
             HeldBalance: wallet?.HeldBalance ?? 0m,
             OpenCasesCount: openCasesCount,
             NeedsReplenishment: needsReplenish,
             ReplenishmentGapAmount: gap,
-            ReplenishDueAtUtc: needsReplenish ? latestEdgeCase?.ReplenishDueAtUtc : null,
-            EdgeAlertSentAtUtc: needsReplenish ? latestEdgeCase?.EdgeAlertSentAtUtc : null,
-            EffectivePolicy: policy));
+            ReplenishDueAtUtc: decision.ReplenishDueAtUtc,
+            EdgeAlertSentAtUtc: latestEdgeAlert,
+            EffectivePolicy: policy,
+            ReplenishmentStartedAtUtc: needsReplenish ? wallet?.ReplenishmentStartedAtUtc : null,
+            EligibilityStatus: decision.EligibilityStatus,
+            IsEligible: decision.IsEligible,
+            BlockReasonCode: decision.BlockReasonCode,
+            PendingUncoveredClaimsCount: activeUncovered.Count,
+            PendingUncoveredClaimsTotal: activeUncovered.Sum()));
     }
 
     public Task<Result<MySecurityDepositSummaryDto>> DepositSelfAsync(
@@ -827,12 +1022,24 @@ internal sealed class SecurityDepositService(
             ? "Security deposit funding from available balance"
             : request.Reason.Trim();
 
+        // Serialize concurrent self-deposits on the same wallet before checking idempotency
+        // so an idempotent replay verifies the original payload hash without double-reducing shortfall.
+        await transactionRunner.LockWalletsAsync([ensured.Value.Wallet.WalletId], ct);
+        var existingCommit = await db.LedgerCommits
+            .AsNoTracking()
+            .Where(c => c.IdempotencyScope == "SecurityDepositSelfDeposit" && c.IdempotencyKey == idemKey)
+            .Select(c => new { c.SourceOperationId })
+            .FirstOrDefaultAsync(ct);
+
+        var alreadyCommitted = existingCommit is not null;
+        var effectiveOpId = existingCommit?.SourceOperationId ?? opId;
+
         var commitRes = await ledgerService.PostBalancedCommitAsync(
             new PostLedgerCommitCommand(
                 IdempotencyScope: "SecurityDepositSelfDeposit",
                 IdempotencyKey: idemKey,
                 SourceOperationType: "SecurityDepositSelfDeposit",
-                SourceOperationId: opId,
+                SourceOperationId: effectiveOpId,
                 CommitType: "SecurityDepositLock",
                 CurrencyCode: currency,
                 CreatedByActorUserId: guard.Value.ActorUserId,
@@ -845,6 +1052,28 @@ internal sealed class SecurityDepositService(
             ct);
 
         if (!commitRes.IsSuccess) return Result<MySecurityDepositSummaryDto>.Failure(commitRes.Error!);
+
+        if (!alreadyCommitted)
+        {
+            await db.ReloadAsync(ensured.Value.Wallet, ct);
+            var nowUtc = timeProvider.GetUtcNow();
+            // Option C: Self-deposit ONLY replenishes the user's own security deposit balance.
+            // It NEVER reduces uncovered claims on security_deposit_cases or legacy shortfall.
+            // Partial replenishment MUST leave any active replenishment deadline untouched.
+            var policyRes = await resolver.ResolveAsync(guard.Value.AccountId, actor.ActorRole, currency, nowUtc, ct);
+            if (policyRes.IsSuccess)
+            {
+                var p = policyRes.Value!;
+                var meetsRequirement = p.EnforcementMode is "Exempt" or "OptionalBadge"
+                    || (p.EnforcementMode == "FixedRequired"
+                        && p.RequiredAmount.HasValue
+                        && ensured.Value.Wallet.SecurityDepositBalance >= p.RequiredAmount.Value);
+                if (meetsRequirement && ensured.Value.Wallet.ClearReplenishmentWindow(nowUtc))
+                {
+                    await db.SaveChangesAsync(ct);
+                }
+            }
+        }
 
         return await GetMySummaryAsync(currency, ct);
     }
@@ -881,23 +1110,65 @@ internal sealed class SecurityDepositService(
             return Result<MySecurityDepositSummaryDto>.Failure(new DomainError("Finance.Wallets.NotFound", ErrorKind.NotFound));
         }
 
+        await transactionRunner.LockWalletsAsync([wallet.WalletId], ct);
+        await db.ReloadAsync(wallet, ct);
+
+        var opId = Guid.CreateVersion7();
+        var idemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? $"srfd:{opId:N}"
+            : $"srfd:{guard.Value.AccountId:N}:{request.IdempotencyKey.Trim()}";
+
+        var existingCommit = await db.LedgerCommits
+            .AsNoTracking()
+            .Where(c => c.IdempotencyScope == "SecurityDepositSelfRefund" && c.IdempotencyKey == idemKey)
+            .Select(c => new { c.SourceOperationId })
+            .FirstOrDefaultAsync(ct);
+
+        var memo = string.IsNullOrWhiteSpace(request.Reason)
+            ? "Security deposit release back to available balance"
+            : request.Reason.Trim();
+
+        if (existingCommit is not null)
+        {
+            var ensuredReplay = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+                guard.Value.AccountId, currency, guard.Value.ActorUserId, ct);
+            if (!ensuredReplay.IsSuccess) return Result<MySecurityDepositSummaryDto>.Failure(ensuredReplay.Error!);
+
+            var replayRes = await ledgerService.PostBalancedCommitAsync(
+                new PostLedgerCommitCommand(
+                    IdempotencyScope: "SecurityDepositSelfRefund",
+                    IdempotencyKey: idemKey,
+                    SourceOperationType: "SecurityDepositSelfRefund",
+                    SourceOperationId: existingCommit.SourceOperationId,
+                    CommitType: "SecurityDepositRelease",
+                    CurrencyCode: currency,
+                    CreatedByActorUserId: guard.Value.ActorUserId,
+                    Notes: memo,
+                    Lines:
+                    [
+                        new PostLedgerLineCommand(ensuredReplay.Value.LedgerAccount.LedgerAccountId, "SecurityDeposit", "Debit", request.Amount, memo),
+                        new PostLedgerLineCommand(ensuredReplay.Value.LedgerAccount.LedgerAccountId, "Available", "Credit", request.Amount, memo),
+                    ]),
+                ct);
+            if (!replayRes.IsSuccess) return Result<MySecurityDepositSummaryDto>.Failure(replayRes.Error!);
+            return await GetMySummaryAsync(currency, ct);
+        }
+
         if (wallet.SecurityDepositLockedAmount > 0m)
         {
             return Result<MySecurityDepositSummaryDto>.Failure(
                 new DomainError("Finance.SecurityDeposit.LockedByOpenCase", ErrorKind.Conflict));
         }
 
+        // NOTE: HeldBalance == 0 guards against currently held freight escrow, but does not by itself
+        // prove absence of active Execution/PH06-PH09 trip obligations until that module contract exists.
         if (wallet.HeldBalance > 0m)
         {
             return Result<MySecurityDepositSummaryDto>.Failure(
                 new DomainError("Finance.SecurityDeposit.OpenTripObligations", ErrorKind.Conflict));
         }
 
-        if (wallet.SecurityDepositShortfallAmount > 0m)
-        {
-            return Result<MySecurityDepositSummaryDto>.Failure(
-                new DomainError("Finance.SecurityDeposit.ShortfallOutstanding", ErrorKind.Conflict));
-        }
+        var nowUtc = timeProvider.GetUtcNow();
 
         var hasOpenCase = await db.SecurityDepositCases
             .AsNoTracking()
@@ -910,41 +1181,65 @@ internal sealed class SecurityDepositService(
                 new DomainError("Finance.SecurityDeposit.LockedByOpenCase", ErrorKind.Conflict));
         }
 
+        // Option C: block refund ONLY while an uncovered claim has an active NON-EXPIRED PendingReview.
+        // Expired reviews, closed reviews, and legacy historical claims (NULL status) never block permanently.
+        var hasActiveUncoveredReview = await db.SecurityDepositCases
+            .AsNoTracking()
+            .AnyAsync(c => c.ViolatorOwnerAccountId == guard.Value.AccountId
+                && c.CurrencyCode == currency
+                && c.ShortfallAmount > 0m
+                && c.UncoveredClaimReviewStatus == "PendingReview"
+                && c.UncoveredClaimReviewDueAtUtc != null
+                && c.UncoveredClaimReviewDueAtUtc > nowUtc, ct);
+        if (hasActiveUncoveredReview)
+        {
+            return Result<MySecurityDepositSummaryDto>.Failure(
+                new DomainError("Finance.SecurityDeposit.UncoveredClaimReviewActive", ErrorKind.Conflict));
+        }
+
         if (request.Amount > wallet.SecurityDepositFreeBalance)
         {
             return Result<MySecurityDepositSummaryDto>.Failure(
                 new DomainError("Finance.Wallets.InsufficientSecurityDepositBalance", ErrorKind.Unprocessable));
         }
 
-        var nowUtc = timeProvider.GetUtcNow();
+        // Fail-Closed if policy cannot be resolved.
         var policyRes = await resolver.ResolveAsync(guard.Value.AccountId, actor.ActorRole, currency, nowUtc, ct);
-        if (policyRes.IsSuccess)
+        if (!policyRes.IsSuccess)
         {
-            var policy = policyRes.Value!;
-            if (policy.EnforcementMode == "FixedRequired"
-                && policy.RequiredAmount.HasValue
-                && (wallet.SecurityDepositBalance - request.Amount) < policy.RequiredAmount.Value)
+            return Result<MySecurityDepositSummaryDto>.Failure(policyRes.Error!);
+        }
+
+        var policy = policyRes.Value!;
+        if (policy.EnforcementMode == "ProgressiveReserve")
+        {
+            return Result<MySecurityDepositSummaryDto>.Failure(
+                new DomainError("Finance.SecurityDeposit.ModeNotSupportedInR1", ErrorKind.Unprocessable));
+        }
+
+        if (policy.EnforcementMode == "FixedRequired"
+            && policy.RequiredAmount.HasValue
+            && (wallet.SecurityDepositBalance - request.Amount) < policy.RequiredAmount.Value)
+        {
+            return Result<MySecurityDepositSummaryDto>.Failure(
+                new DomainError("Finance.SecurityDeposit.BelowRequiredMinimum", ErrorKind.Unprocessable));
+        }
+
+        if (policy.CooldownReleaseHours.HasValue && policy.CooldownReleaseHours.Value > 0)
+        {
+            var lastResolved = await db.SecurityDepositCases
+                .AsNoTracking()
+                .Where(c => c.ViolatorOwnerAccountId == guard.Value.AccountId
+                    && c.CurrencyCode == currency
+                    && c.ResolvedAtUtc != null)
+                .OrderByDescending(c => c.ResolvedAtUtc)
+                .Select(c => c.ResolvedAtUtc)
+                .FirstOrDefaultAsync(ct);
+
+            if (lastResolved.HasValue && lastResolved.Value.AddHours(policy.CooldownReleaseHours.Value) > nowUtc)
             {
                 return Result<MySecurityDepositSummaryDto>.Failure(
-                    new DomainError("Finance.SecurityDeposit.BelowRequiredMinimum", ErrorKind.Unprocessable));
-            }
-
-            if (policy.CooldownReleaseHours.HasValue && policy.CooldownReleaseHours.Value > 0)
-            {
-                var lastResolved = await db.SecurityDepositCases
-                    .AsNoTracking()
-                    .Where(c => c.ViolatorOwnerAccountId == guard.Value.AccountId
-                        && c.CurrencyCode == currency
-                        && c.ResolvedAtUtc != null)
-                    .OrderByDescending(c => c.ResolvedAtUtc)
-                    .Select(c => c.ResolvedAtUtc)
-                    .FirstOrDefaultAsync(ct);
-
-                if (lastResolved.HasValue && lastResolved.Value.AddHours(policy.CooldownReleaseHours.Value) > nowUtc)
-                {
-                    return Result<MySecurityDepositSummaryDto>.Failure(
-                        new DomainError("Finance.SecurityDeposit.CooldownActive", ErrorKind.Conflict));
-                }
+                    new DomainError("Finance.SecurityDeposit.CooldownActive", ErrorKind.Conflict));
             }
         }
 
@@ -954,15 +1249,6 @@ internal sealed class SecurityDepositService(
             guard.Value.ActorUserId,
             ct);
         if (!ensured.IsSuccess) return Result<MySecurityDepositSummaryDto>.Failure(ensured.Error!);
-
-        var opId = Guid.CreateVersion7();
-        var idemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
-            ? $"srfd:{opId:N}"
-            : $"srfd:{guard.Value.AccountId:N}:{request.IdempotencyKey.Trim()}";
-
-        var memo = string.IsNullOrWhiteSpace(request.Reason)
-            ? "Security deposit release back to available balance"
-            : request.Reason.Trim();
 
         var commitRes = await ledgerService.PostBalancedCommitAsync(
             new PostLedgerCommitCommand(
@@ -1017,6 +1303,14 @@ internal sealed class SecurityDepositService(
                 && c.ProposedByActorUserId != currentActorUserId
                 && !isSelf;
 
+            var totalApproved = c.CompensationAmount + c.PenaltyAmount;
+            var totalPaid = Math.Max(0m, totalApproved - c.ShortfallAmount);
+            // Compensation always has strict priority over platform penalty during settlement.
+            var paidComp = Math.Min(c.CompensationAmount, totalPaid);
+            var uncoveredComp = Math.Max(0m, c.CompensationAmount - paidComp);
+            var paidPenalty = Math.Min(c.PenaltyAmount, Math.Max(0m, totalPaid - paidComp));
+            var uncoveredPenalty = Math.Max(0m, c.PenaltyAmount - paidPenalty);
+
             return new SecurityDepositCaseDto(
                 c.CaseId,
                 c.CaseReference,
@@ -1049,7 +1343,14 @@ internal sealed class SecurityDepositService(
                 c.ReplenishDueAtUtc,
                 isSelf,
                 canApprove,
-                c.ConcurrencyVersion);
+                c.ConcurrencyVersion,
+                paidComp,
+                uncoveredComp,
+                paidPenalty,
+                uncoveredPenalty,
+                c.UncoveredClaimReviewStatus,
+                c.UncoveredClaimReviewDueAtUtc,
+                c.UncoveredClaimReviewNotes);
         }).ToList();
     }
 
@@ -1057,7 +1358,8 @@ internal sealed class SecurityDepositService(
         string? EnforcementMode,
         decimal? RequiredAmount,
         int? ReplenishGraceHours,
-        decimal SlashMakerCheckerThreshold);
+        decimal SlashMakerCheckerThreshold,
+        string? ActorRoleCode = null);
 
     private static SnapshotPayload ParseSnapshot(string json)
     {
@@ -1091,7 +1393,136 @@ internal sealed class SecurityDepositService(
         p.AuditReason,
         p.CreatedByActorUserId,
         p.CreatedAtUtc,
-        p.ConcurrencyVersion);
+        p.ConcurrencyVersion,
+        p.UncoveredClaimReviewDays);
+
+    private async Task ApplyPolicyTransitionToWalletsAsync(
+        string policyRole,
+        string currency,
+        SecurityDepositPolicy? previousActive,
+        SecurityDepositPolicy newPolicy,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        var activeOverrideOwners = await db.SecurityDepositUserOverrides
+            .AsNoTracking()
+            .Where(o => o.CurrencyCode == currency
+                && o.IsActive
+                && o.EffectiveFromUtc <= nowUtc
+                && (o.EffectiveToUtc == null || o.EffectiveToUtc > nowUtc))
+            .Select(o => o.OwnerAccountId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var overrideSet = activeOverrideOwners.ToHashSet();
+        var changed = false;
+
+        // 1. Clear active replenishment windows on matching wallets that now satisfy the policy (or are exempt/optional).
+        var clearCandidates = await db.Wallets
+            .Where(w => w.CurrencyCode == currency
+                && (w.ReplenishmentStartedAtUtc != null || w.ReplenishmentDueAtUtc != null)
+                && (newPolicy.EnforcementMode == "Exempt"
+                    || newPolicy.EnforcementMode == "OptionalBadge"
+                    || (newPolicy.EnforcementMode == "FixedRequired"
+                        && newPolicy.RequiredAmount.HasValue
+                        && w.SecurityDepositBalance >= newPolicy.RequiredAmount.Value)))
+            .ToListAsync(ct);
+
+        var toEvaluateClear = clearCandidates.Where(w => !overrideSet.Contains(w.OwnerAccountId)).ToList();
+        if (toEvaluateClear.Count > 0)
+        {
+            var clearSummaries = await accountDisplayReader.GetAccountSummariesAsync(
+                toEvaluateClear.Select(w => w.OwnerAccountId).Distinct().ToList(), ct);
+            foreach (var w in toEvaluateClear)
+            {
+                var mappedRole = SecurityDepositPolicyResolver.MapActorRoleToPolicyRole(
+                    clearSummaries.GetValueOrDefault(w.OwnerAccountId)?.RoleLabel);
+                if (mappedRole == policyRole && w.ClearReplenishmentWindow(nowUtc))
+                {
+                    changed = true;
+                }
+            }
+        }
+
+        // 2. Raising FixedRequired minimum: grant transitional grace ONLY to previously compliant wallets
+        //    that dropped below the new minimum and do NOT already have an active/expired window.
+        if (newPolicy.EnforcementMode == "FixedRequired"
+            && newPolicy.RequiredAmount.HasValue
+            && previousActive?.EnforcementMode == "FixedRequired"
+            && previousActive.RequiredAmount.HasValue
+            && newPolicy.RequiredAmount.Value > previousActive.RequiredAmount.Value)
+        {
+            var prevReq = previousActive.RequiredAmount.Value;
+            var newReq = newPolicy.RequiredAmount.Value;
+            var graceCandidates = await db.Wallets
+                .Where(w => w.CurrencyCode == currency
+                    && w.SecurityDepositBalance >= prevReq
+                    && w.SecurityDepositBalance < newReq
+                    && w.ReplenishmentStartedAtUtc == null
+                    && w.ReplenishmentDueAtUtc == null)
+                .ToListAsync(ct);
+
+            var toEvaluateGrace = graceCandidates.Where(w => !overrideSet.Contains(w.OwnerAccountId)).ToList();
+            if (toEvaluateGrace.Count > 0)
+            {
+                var graceSummaries = await accountDisplayReader.GetAccountSummariesAsync(
+                    toEvaluateGrace.Select(w => w.OwnerAccountId).Distinct().ToList(), ct);
+                var graceHours = newPolicy.ReplenishGraceHours ?? 0;
+                foreach (var w in toEvaluateGrace)
+                {
+                    var mappedRole = SecurityDepositPolicyResolver.MapActorRoleToPolicyRole(
+                        graceSummaries.GetValueOrDefault(w.OwnerAccountId)?.RoleLabel);
+                    if (mappedRole == policyRole && w.StartReplenishmentWindowIfInactive(graceHours, nowUtc))
+                    {
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    private async Task ApplySingleWalletTransitionAsync(
+        Guid ownerAccountId,
+        string currency,
+        string? prevMode,
+        decimal? prevRequired,
+        ResolvedSecurityDepositPolicyDto nextPolicy,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        var wallet = await db.Wallets
+            .FirstOrDefaultAsync(w => w.OwnerAccountId == ownerAccountId && w.CurrencyCode == currency, ct);
+        if (wallet is null) return;
+
+        var changed = false;
+        if (nextPolicy.EnforcementMode is "Exempt" or "OptionalBadge"
+            || (nextPolicy.EnforcementMode == "FixedRequired"
+                && nextPolicy.RequiredAmount.HasValue
+                && wallet.SecurityDepositBalance >= nextPolicy.RequiredAmount.Value))
+        {
+            changed = wallet.ClearReplenishmentWindow(nowUtc);
+        }
+        else if (nextPolicy.EnforcementMode == "FixedRequired"
+            && nextPolicy.RequiredAmount.HasValue
+            && prevMode == "FixedRequired"
+            && prevRequired.HasValue
+            && nextPolicy.RequiredAmount.Value > prevRequired.Value
+            && wallet.SecurityDepositBalance >= prevRequired.Value
+            && wallet.SecurityDepositBalance < nextPolicy.RequiredAmount.Value)
+        {
+            changed = wallet.StartReplenishmentWindowIfInactive(nextPolicy.ReplenishGraceHours ?? 0, nowUtc);
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+    }
 
     private Result<Guid> EnsureFinanceAdmin()
     {

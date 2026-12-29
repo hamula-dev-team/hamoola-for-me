@@ -7,8 +7,10 @@ import type {
   AdjudicateSecurityDepositCaseRequest,
   LockSecurityDepositCaseRequest,
   PublishSecurityDepositPolicyRequest,
+  ResolveUncoveredClaimReviewRequest,
   SecurityDepositCaseDto,
   SecurityDepositPolicyDto,
+  SecurityDepositReadinessStatusDto,
   SecurityDepositUserOverrideDto,
   UpsertSecurityDepositOverrideRequest,
 } from '../types/securityDeposit.types.ts';
@@ -16,6 +18,18 @@ import type {
 const requestJson = createApiClient('/api/v1/admin/finance/security-deposits');
 
 export const securityDepositApi = {
+  getReadiness(
+    currencyCode = 'YER',
+    signal?: AbortSignal,
+  ): Promise<SecurityDepositReadinessStatusDto> {
+    const params = new URLSearchParams();
+    params.set('currencyCode', currencyCode);
+    return requestJson<SecurityDepositReadinessStatusDto>(
+      `/readiness?${params.toString()}`,
+      { signal },
+    );
+  },
+
   listPolicies(
     includeInactive = false,
     currencyCode?: string,
@@ -135,6 +149,16 @@ export const securityDepositApi = {
   ): Promise<SecurityDepositCaseDto> {
     return requestJson<SecurityDepositCaseDto>(
       `/cases/${encodeURIComponent(caseId)}/cancel`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    );
+  },
+
+  resolveUncoveredClaimReview(
+    caseId: string,
+    payload: ResolveUncoveredClaimReviewRequest,
+  ): Promise<SecurityDepositCaseDto> {
+    return requestJson<SecurityDepositCaseDto>(
+      `/cases/${encodeURIComponent(caseId)}/resolve-uncovered-review`,
       { method: 'POST', body: JSON.stringify(payload) },
     );
   },

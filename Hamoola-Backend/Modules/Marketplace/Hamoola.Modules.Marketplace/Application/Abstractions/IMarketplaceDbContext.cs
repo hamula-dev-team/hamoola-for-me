@@ -19,6 +19,17 @@ internal interface IMarketplaceDbContext
     DbSet<LoadDispute> LoadDisputes { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Executes <paramref name="action"/> inside a database transaction protected by a PostgreSQL
+    /// transaction-scoped advisory lock (<c>pg_advisory_xact_lock</c>) keyed deterministically by
+    /// <paramref name="lockKey"/>. Rolls back cleanly when <paramref name="shouldCommit"/> returns false.
+    /// </summary>
+    Task<T> ExecuteWithAdvisoryLockAsync<T>(
+        string lockKey,
+        Func<CancellationToken, Task<T>> action,
+        Func<T, bool> shouldCommit,
+        CancellationToken cancellationToken = default);
 }
 
 internal sealed record MarketplaceSearchVisibilityContext(

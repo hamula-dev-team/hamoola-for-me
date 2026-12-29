@@ -1,76 +1,54 @@
 ---
 name: hamoola-ui-design-system
 description: >-
-  Implementation playbook for Hamoola's Sovereign Industrial Freight Design
-  System across all 6 portals (AdminWeb, ShipperWeb, PartnerWeb, MainWeb,
-  ShipperApp, DriverApp): CSS @theme tokens, Flutter ThemeExtension, Cairo
-  bilingual RTL, 3-tier local AppIcon vectors, PH01-PH09 steppers, MapLibre GIS
-  telemetry, and strict role isolation.
+  Canonical Product Design & UX playbook for all Hamoola platforms (AdminWeb,
+  ShipperWeb, PartnerWeb, MainWeb, ShipperApp, DriverApp, and future apps).
+  Read BEFORE planning, designing, implementing, editing, or reviewing any UI,
+  card, modal, table, form, flow, copy, state, or visual QA package. Do NOT
+  load detailed references for standalone Backend/SQL-only tasks.
 ---
 
-# Hamoola UI/UX Implementation Playbook (`All 6 Portals`)
+# Hamoola Product Design & UX Playbook (`hamoola-ui-design-system`)
 
-Use this skill when implementing UI screens, components, themes, maps, or localizations across **`AdminWeb`**, **`ShipperWeb`**, **`PartnerWeb`**, **`MainWeb`**, **`ShipperApp`**, and **`DriverApp`**. All exact color hexes, typography, and brand specs live in [`DESIGN_GUIDELINES.md`](../../../DESIGN_GUIDELINES.md), and behavioral gates live in [`11-ui-design-standards.md`](../../rules/11-ui-design-standards.md).
+This skill governs **Product Design, Visual Hierarchy, Usability, Accessibility, Financial UX, Copy, and Visual QA** across every Hamoola web portal and mobile app. It builds on proven principles from **IBM Carbon, USWDS, Nielsen Norman Group, GOV.UK Design System, and W3C WCAG 2.2 AA**, adapted to heavy-haul freight operations.
 
----
-
-## 1. Per-Platform Token Architecture (Zero Hardcoded Colors)
-
-### A. React Web Portals (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb` — Tailwind v4)
-1. **CSS Variable + `@theme inline` Engine (`src/index.css`):**
-   * Define `:root` (Light Default) and `:root[data-theme="dark"]` portal variables (`--<portal>-canvas`, `--<portal>-surface`, `--<portal>-primary`, `--<portal>-copper`, status tones, `--motion-fast`, `--motion-standard`, `--motion-emphasis`).
-   * Portal Primary Accents (`DESIGN_GUIDELINES.md` §2): `AdminWeb`/`MainWeb` use Sovereign Indigo-Plum (`#3B2878` / `#8B7CF6`); `ShipperWeb` and `PartnerWeb` use Deep Industrial Teal (`#0F5C6E` / `#14B8A6`) over the identical neutral canvas & Copper accents.
-   * Map portal variables in `@theme inline` to the unified utility tokens (`bg-canvas`, `bg-surface`, `bg-surface-subtle`, `text-ink`, `text-primary-text`, `border-line-subtle`, `bg-copper-soft`, `bg-success-soft`, `border-success-border`, `text-success-strong`, `bg-danger-soft`, `border-danger-border`, `text-danger-strong`, etc.).
-2. **Central `ThemeProvider` (`src/shared/theme/`):**
-   * Default to `'light'` when `localStorage` has no preference; toggle via `<ThemeSwitcherPill />` updating `document.documentElement.dataset.theme` and `style.colorScheme`.
-3. **Unified `'Cairo'` Bilingual RTL (`Rule 05`):**
-   * Load `'Cairo'` (`400..800`) for both `ar` (`RTL`) and `en` (`LTR`); use CSS logical utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`) and `tabular-nums` + `dir="ltr"` for numeric/financial/time values.
-
-### B. Flutter Mobile Apps (`ShipperApp`, `DriverApp` — `material_ui ^1.1.0`)
-1. **Semantic `ThemeExtension` (`.light()` Default + `.dark()`):**
-   * `ShipperApp` uses `HamoulaSemanticTheme` (`#3B2878` Indigo-Plum primary + `#EF7800` Copper).
-   * `DriverApp` uses `HamoulaDriverSemanticTheme` (`#EF7800` Freight Copper primary + `#11172D` Midnight Obsidian + `#3B2878` authority indigo) for high-visibility cab legibility.
-   * Never reference hardcoded `Colors.white` or raw hexes in widgets—read `Theme.of(context).extension<HamoulaSemanticTheme>()!` or `HamoulaDriverSemanticTheme`!.
-   * Preserve `>= 52px` touch targets and `EdgeInsetsDirectional` / `AlignmentDirectional`.
+> **Single Sources of Truth (Never Duplicate Here):**
+> * Colors, portal accents, Tailwind `@theme inline` tokens, `Cairo` font, `PH01–PH09`, logo & media rules: [`DESIGN_GUIDELINES.md`](../../../DESIGN_GUIDELINES.md)
+> * React/Flutter engineering, modularity, SOLID, and performance budgets: [`FRONTEND_DESIGN_GUIDELINES.md`](../../../FRONTEND_DESIGN_GUIDELINES.md)
+> * Enforcement rules: `05-localization-and-rtl.md`, `08-icons-and-responsive-ui.md`, `09-sequential-validation-and-feedback.md`, `11-ui-design-standards.md`, `12-toast-notifications.md`, `13-session-connectivity-and-nonblocking-ui.md`, `16-keyboard-shortcuts.md`.
 
 ---
 
-## 2. Core Component Primitives & Interaction Craft
+## 1. On-Demand Reference Routing (Load Only What You Need)
 
-1. **Surface Hierarchy & Shell Craft:**
-   * **Command Rail (`AdminShell` / Portal Rails):** Active sidebar item renders as a filled primary pill (`bg-primary text-on-accent shadow-xs`) with a subtle **Freight Copper** dot (`bg-copper-accent`) on the trailing edge.
-   * **Cards & Operational Tables:** Wrap tables and KPI cards in `.admin-surface-card` (`rounded-[16px] border border-line-subtle bg-surface`); pair `KpiCard` tones (`default` | `indigo` | `copper` | `amber` | `emerald`) with active filter rings and copper selection dots.
-   * **Unified Enterprise Data Tables (`DESIGN_GUIDELINES.md` §12):** Never write ad-hoc unbordered `<table>` markup in `AdminWeb`. Always wrap tables in `<div className="admin-table-shell">` with `<table className="admin-data-table">` (logical `1px` vertical hairline dividers `border-inline-end`, smart centering `text-center align-middle` with `.col-start` for wide text/name+icon columns, sticky header, subtle zebra/hover, `.col-sticky-end` action column, and global `compact` / `normal` / `spacious` density via `html[data-table-density]`). For all primary financial/operational/catalog tables, pair `useTablePreferences(tableId)` + `<TableToolbar />` + `<ResizableSortableTh />` (sorting, column visibility picker, RTL-safe drag-resize widths).
-   * **Overlays & Tactile Motion:** Apply `.admin-backdrop-in` + `.admin-modal-panel` (`220–280ms`, `prefers-reduced-motion` safe) and `.admin-btn-press` (`active:scale(0.98)`). Use centered dialogs for short forms and brief specifications, and dedicated pages for complex tasks. Reserve side panels for supplementary context. Follow `DESIGN_GUIDELINES.md` section 9 for viewport sizing, focus and unsaved changes. Always use `text-on-accent`/`bg-on-accent` instead of `text-white`/`bg-white`.
-   * **Auth Panels:** Keep operational canvases photo/video-free; enhance desktop login brand panels only with subtle tokenized SVG geometric grid + primary/copper radial depth (`<= 7%` opacity).
-2. **Tables, Forms, Copy & `PH01–PH09` Steppers:**
-   * Empty cells render `—`; empty/offline states render a single crisp `<EmptyState>` with plain user-friendly copy (`تعذّر تحميل البيانات`) without duplicating a warning banner above it.
-   * Follow `Rule 11` copy discipline (short `<= 2`-word sidebar labels, concise functional labels in the active language, no appended translations or raw code suffixes in dropdowns/tables). Keep required bilingual data-entry and technical code fields explicit. Follow `Rule 09` sequential inline validation, `Rule 12` Web floating toasts (or mobile `SnackBar` helper), and `Rule 16` keyboard shortcuts / LIFO `Escape` stack.
-   * Two-tier `<StatusBadge>` (`soft` for rows/lists, `solid` strictly for critical alerts/counters) + `<PhaseStepperTimeline>` (`role="list"`, solid completed connectors, pulsing dot **only** on active in-flight steps `PH05–PH06`, dashed connectors on pending phases).
-   * Settings/policy views use a `~254px` start rail + `672px` form pane + tokenized **Sticky Save Bar** with mandatory `changeReason` modal (`Old -> New`).
+* **Web Portals (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb`):** Read [`references/web-portals.md`](./references/web-portals.md)
+* **Mobile Apps (`ShipperApp`, `DriverApp`, future Flutter apps):** Read [`references/mobile-flutter.md`](./references/mobile-flutter.md)
+* **Wallets, Deposits, Compensations, Permissions, Privacy & Retries:** Read [`references/financial-and-privacy-ux.md`](./references/financial-and-privacy-ux.md)
+* **Arabic/English Microcopy, Tone & Canonical Glossary:** Read [`references/ux-writing-glossary.md`](./references/ux-writing-glossary.md)
+* **Playwright/Browser Visual QA, Screenshots & Verification Tiers:** Read [`references/visual-qa-checklist.md`](./references/visual-qa-checklist.md)
 
 ---
 
-## 3. Local `AppIcon` Vectors & Media (`Rule 08`)
-* **Forbidden:** External UI icon packs (`lucide-react`, `react-icons`, `font_awesome_flutter`).
-* **Local `AppIcon` Registry (`xs: 14`, `sm: 16`, `md: 20`, `lg: 24`, `xl: 32`, `2xl: 48`):**
-  * **Brand Mark (`hamoulaLogo`):** Geometric hexagonal corridor-arrow "ح" emblem (`#3B2878` + `#EF7800` core, synced with `public/favicon.svg`).
-  * **Tier 1:** Monochrome `1.75px` rounded UI controls & rotatable map markers inheriting `currentColor`.
-  * **Tier 2:** Full-color national flags (`YE`, `SA`, `AE`) and authentic Yemeni/regional bank & e-wallet marks (`PaymentBrandIcon` / `ProviderBrandBadge`). **Mandatory everywhere a financial provider or account appears**—cards, table rows, centered dialogs, **and both open list rows & closed selected triggers of dropdowns** (via `SearchableSelect` `items` with `leading`, inside a `bg-logo-plate` rounded frame: `24px` in selects, `32–40px` in cards/dialogs; see `DESIGN_GUIDELINES.md` §10).
-  * **Tier 3:** Studio transparent `WebP` vehicle/cargo renders (`media_url` + local `AppIcon` fallback) + tokenized geometric spot illustrations.
+## 2. Core Product Design & Usability Principles
+
+1. **First-Glance Clarity (5-Second Rule):** Every screen must communicate its **current status**, **single most important datum**, and **primary action** at a glance without reading paragraphs.
+2. **One Primary Action per Decision Context:** Avoid competing bright buttons, duplicate CTAs inside both header and alert banner, or redundant confirmation prompts.
+3. **Cards Earn Their Existence:** Use independent cards only when an item represents a distinct value + state + action. Never wrap every isolated datum into its own box; use **lists or unified tables** for comparisons, history, and ledgers.
+4. **Quiet Healthy States & Progressive Disclosure (NN/g, GOV.UK):** Healthy, exempt, or normal states stay visually calm (compact strip or subtle badge). Surface secondary policy details, history, and advanced filters on demand via tabs, expandable sections, `CenteredModal`, or dedicated pages — never dumping everything upfront.
+5. **User Flows & Context Preservation:** Before coding a screen, trace Goal -> Entry -> Decision -> Feedback -> Recovery/Back. Preserve search filters, scroll context, draft edits, and `?focus=...&returnTo=...` links when navigating across screens.
+6. **Zero Jargon & Honest Copy (GOV.UK):** Buttons name the **action and outcome**. Never leak API paths, enum codes, role constants, server internals, or idempotency jargon into user copy. Cut repeated headings and filler subtitles.
+7. **Reuse Before Creating (IBM Carbon):** Check local `src/shared/` (Web) or `lib/shared/` + `lib/core/` (Mobile) first. Keep all 7 apps strictly isolated (zero cross-app imports).
+8. **Semantic Color Differentiation, Purposeful Motion & Complete Interaction States:** Assign domain-consistent tones (`danger`, `gold`, `warning`, `obsidian`, `bronze`/`copper`, `success`, `info`, `primary`) across `.icon-chip`, buttons, badges, and `.card-stripe-*` per [`DESIGN_GUIDELINES.md` §14](../../../DESIGN_GUIDELINES.md) — never flatten everything into gray/brand monochrome or scatter random decorative hues. Keep motion functional (`150–280ms`, `prefers-reduced-motion` safe) to clarify state changes and transitions — never decorative or blocking. Cover **`Hover`, `Focus`, `Pressed`, `Loading`, `Disabled`, `Success`, `Error`** on every interactive control.
+9. **Honest Async & Financial Safety:** Never render optimistic success or fake balance updates before server confirmation. Cover all critical screen states: **`Loading`, `Empty`, `Success`, `Error`, `Offline`, `Permission Denied (403)`, `Policy Unavailable (Fail-Closed)`, and `Unknown Outcome`**.
+10. **WCAG 2.2 AA & Bilingual Symmetry (W3C, USWDS):** Meet `>= 4.5:1` text contrast in both Light (default) and Dark modes, visible keyboard focus rings, logical labels (`htmlFor`, `aria-label`, `aria-live`), `>= 44px` Web / `>= 52px` Mobile hit targets, `RTL`/`LTR` logical properties (`ms-`/`me-`/`start-`/`end-`), and `dir="ltr"` + `tabular-nums` for numbers, currencies, codes, and timestamps.
 
 ---
 
-## 4. Interactive GIS, MapLibre Telemetry & Privacy
-1. **Tokenized Basemap:** Desaturated neutral land/roads (`#ECEEF2` Light, `#111622` Dark) so primary corridor polylines, **Emerald** live trucks, and **Copper** fleet badges remain prominent.
-2. **Smooth Simulation:** Pre-sample segments (`turf.length` + `turf.along`), interpolate via `requestAnimationFrame`, rotate heading (`turf.bearing`), and use tokenized HUD pills (`bg-surface border-line-subtle`).
-3. **Post-Escrow Privacy Mask:** Show only generalized `OriginSearchPoint` and route polyline before `100%` Escrow lock; reserve radar pulse rings strictly for live critical exceptions (`RouteDeviation`, `TempAlert`, `AdminHold`, `NoShow`).
+## 3. Compact Pre-Delivery Checklist
 
----
-
-## 5. Strict 6-Portal Role & Data Isolation (`Zero Leakage`)
-* **`MainWeb`:** Corporate overview, corridors, public links to `ShipperWeb` and `PartnerWeb` only (`06-mainweb-architecture.md`).
-* **`AdminWeb`:** `SuperAdmin` (full governance/settings/policies/reversals/roles), `Admin` (catalogs, KYC queue, operational `LoadHolds` — zero finance/ledger), `FinanceAdmin` (currencies, financial providers, top-up/payout verification, sagas, ledger — zero non-financial catalogs).
-* **`ShipperApp` & `ShipperWeb`:** *Individual* (preset cards, 2 stops, `AllProviders`, simple wallet — hide trailers, CBM, customs docs, multi-stop, private networks); *Commercial* (full truck/trailer specs, Multi-Stop, `CBM`/`Liter`, customs docs, audience targeting, bulk analytics/exports on `ShipperWeb` — never expose `PrivateNetworkOnly` or `NetworkThenMarketplace`).
-* **`PartnerWeb`:** *Inbound* (bid/instant-book, assign fleet driver/truck; no republishing); *Outbound* (external client loads hiding `ExternalClientName/Reference` from market/drivers; exclusive `PrivateNetworkOnly`/`NetworkThenMarketplace`).
-* **`DriverApp`:** *IndependentDriver* (browse public/network loads masked until escrow, bid/instant-book, personal wallet/payouts — cannot publish loads); *FleetDriver* (assigned trip summary + contacts only after task acceptance, milestones & `ePOD` — **zero** price, commission, wallet, bank, or payout visibility).
+* [ ] Screen status, top datum, and single primary CTA are obvious in 5 seconds; healthy/exempt states remain calm.
+* [ ] Zero hardcoded UI colors or strings; canonical Arabic/English glossary respected (`references/ux-writing-glossary.md`).
+* [ ] Zero duplicate CTAs, zero leaked codes/tech jargon, zero fake/assumed financial numbers.
+* [ ] All applicable states verified: `Loading`, `Empty`, `Success`, `Error`, `Offline`, `403` (data + actions hidden!), `PolicyUnavailable`, `UnknownOutcome`.
+* [ ] Dual theme (Light **and** verified Dark), `AR (RTL)` & `EN (LTR)`, keyboard/focus restoration, and viewports (`1440px`, `390px`, `320px`) checked.
+* [ ] UI review distinguishes Mocked UI checks, Real API checks, and Full Browser E2E honestly.

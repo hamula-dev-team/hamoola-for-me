@@ -35,6 +35,7 @@ public sealed class SecurityDepositPolicy
     public decimal? ReserveRatePerSettlement { get; private set; }
     public int? ReplenishGraceHours { get; private set; }
     public int? CooldownReleaseHours { get; private set; }
+    public int UncoveredClaimReviewDays { get; private set; } = 14;
     public decimal SlashMakerCheckerThreshold { get; private set; }
     public int PolicyVersion { get; private set; }
     public DateTimeOffset EffectiveFromUtc { get; private set; }
@@ -61,7 +62,8 @@ public sealed class SecurityDepositPolicy
         DateTimeOffset? effectiveToUtc,
         string auditReason,
         Guid actorUserId,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        int uncoveredClaimReviewDays = 14)
     {
         var role = actorRoleCode?.Trim() ?? string.Empty;
         if (!AllowedRoleCodes.Contains(role))
@@ -92,7 +94,7 @@ public sealed class SecurityDepositPolicy
             return Result<SecurityDepositPolicy>.Failure(validation.Error!);
         }
 
-        if (policyVersion < 1)
+        if (policyVersion < 1 || uncoveredClaimReviewDays < 1 || uncoveredClaimReviewDays > 365)
         {
             return Result<SecurityDepositPolicy>.Failure(
                 new DomainError("Finance.SecurityDeposit.InvalidPolicyConfig", ErrorKind.Validation));
@@ -108,6 +110,7 @@ public sealed class SecurityDepositPolicy
             ReserveRatePerSettlement = reserveRatePerSettlement.HasValue ? decimal.Round(reserveRatePerSettlement.Value, 4, MidpointRounding.ToEven) : null,
             ReplenishGraceHours = replenishGraceHours,
             CooldownReleaseHours = cooldownReleaseHours,
+            UncoveredClaimReviewDays = uncoveredClaimReviewDays,
             SlashMakerCheckerThreshold = decimal.Round(slashMakerCheckerThreshold, 4, MidpointRounding.ToEven),
             PolicyVersion = policyVersion,
             EffectiveFromUtc = effectiveFromUtc,

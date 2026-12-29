@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Rule 13: Centralized Session Lifecycle, Connectivity Governance & Non-Blocking Navigation/Exit
 
 This rule applies workspace-wide (`always_on`) across `Hamoola-Backend`, all Web portals (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb`), and all Mobile applications (`DriverApp`, `ShipperApp`) in **Hamoola (`hamoola-for-me`)**. Each project MUST implement these guarantees strictly inside its own isolated codebase (`00-workspace-boundaries.md`).

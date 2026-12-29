@@ -15,7 +15,8 @@ public sealed record ResolvedSecurityDepositPolicyDto(
     decimal SlashMakerCheckerThreshold,
     bool IsOverridden,
     DateTimeOffset? EffectiveFromUtc,
-    DateTimeOffset? EffectiveToUtc);
+    DateTimeOffset? EffectiveToUtc,
+    int UncoveredClaimReviewDays = 14);
 
 public sealed record SecurityDepositPolicyDto(
     Guid PolicyId,
@@ -34,7 +35,8 @@ public sealed record SecurityDepositPolicyDto(
     string AuditReason,
     Guid CreatedByActorUserId,
     DateTimeOffset CreatedAtUtc,
-    int ConcurrencyVersion);
+    int ConcurrencyVersion,
+    int UncoveredClaimReviewDays = 14);
 
 public sealed record PublishSecurityDepositPolicyRequest(
     string ActorRoleCode,
@@ -47,7 +49,8 @@ public sealed record PublishSecurityDepositPolicyRequest(
     decimal SlashMakerCheckerThreshold,
     DateTimeOffset? EffectiveFromUtc,
     DateTimeOffset? EffectiveToUtc,
-    string AuditReason);
+    string AuditReason,
+    int? UncoveredClaimReviewDays = null);
 
 public sealed record SecurityDepositUserOverrideDto(
     Guid OverrideId,
@@ -118,7 +121,14 @@ public sealed record SecurityDepositCaseDto(
     DateTimeOffset? ReplenishDueAtUtc,
     bool IsSelfOwnedCase,
     bool CanCurrentActorApproveProposal,
-    int ConcurrencyVersion);
+    int ConcurrencyVersion,
+    decimal PaidCompensationAmount = 0m,
+    decimal UncoveredCompensationAmount = 0m,
+    decimal PaidPenaltyAmount = 0m,
+    decimal UncoveredPenaltyAmount = 0m,
+    string? UncoveredClaimReviewStatus = null,
+    DateTimeOffset? UncoveredClaimReviewDueAtUtc = null,
+    string? UncoveredClaimReviewNotes = null);
 
 public sealed record LockSecurityDepositCaseRequest(
     Guid ViolatorOwnerAccountId,
@@ -144,6 +154,23 @@ public sealed record SecurityDepositCaseActionRequest(
     int ConcurrencyVersion,
     string Reason);
 
+public sealed record ResolveUncoveredClaimReviewRequest(
+    int ConcurrencyVersion,
+    string ResolutionStatus,
+    string Notes);
+
+public sealed record SecurityDepositRoleReadinessItemDto(
+    string ActorRoleCode,
+    bool HasActivePolicy,
+    string? EnforcementMode,
+    bool IsSupportedInR1,
+    string StatusCode);
+
+public sealed record SecurityDepositReadinessStatusDto(
+    string CurrencyCode,
+    bool IsReady,
+    IReadOnlyList<SecurityDepositRoleReadinessItemDto> Roles);
+
 public sealed record SecurityDepositCaseListQuery(
     string? Status = null,
     string? CurrencyCode = null,
@@ -164,7 +191,13 @@ public sealed record MySecurityDepositSummaryDto(
     decimal ReplenishmentGapAmount,
     DateTimeOffset? ReplenishDueAtUtc,
     DateTimeOffset? EdgeAlertSentAtUtc,
-    ResolvedSecurityDepositPolicyDto? EffectivePolicy);
+    ResolvedSecurityDepositPolicyDto? EffectivePolicy,
+    DateTimeOffset? ReplenishmentStartedAtUtc = null,
+    string EligibilityStatus = "PolicyUnavailable",
+    bool IsEligible = false,
+    string BlockReasonCode = "PolicyUnavailable",
+    int PendingUncoveredClaimsCount = 0,
+    decimal PendingUncoveredClaimsTotal = 0m);
 
 public sealed record SelfServiceSecurityDepositRequest(
     string CurrencyCode,

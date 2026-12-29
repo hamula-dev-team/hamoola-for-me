@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -31,6 +31,12 @@ import {
   formatUtcTimestamp,
   type UiLang,
 } from '../utils/marketplaceFormatting.ts';
+import { clearBidDraft, readBidDraft } from '../utils/bidDraftStorage.ts';
+import {
+  buildSecurityDepositWalletUrl,
+  resolveSecurityDepositBlockInfo,
+  type MarketplaceSecurityDepositBlockInfo,
+} from '../utils/securityDepositErrors.ts';
 
 type DetailState = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'failed';
 
@@ -60,6 +66,11 @@ export function MarketplaceLoadDetailsPage() {
   const [confirmInstantBook, setConfirmInstantBook] = useState(false);
   const [instantBookDisclosureAck, setInstantBookDisclosureAck] = useState(false);
   const [bookingBusy, setBookingBusy] = useState(false);
+  const [depositBlock, setDepositBlock] =
+    useState<MarketplaceSecurityDepositBlockInfo | null>(null);
+  const [loadClosedDraftNotice, setLoadClosedDraftNotice] = useState(false);
+  const instantBookKeyRef = useRef<string | null>(null);
+  const draftCheckedRef = useRef<string | null>(null);
 
   useFocusRestore(confirmInstantBook);
   useEscapeLayer({
@@ -95,6 +106,25 @@ export function MarketplaceLoadDetailsPage() {
         setLoad(result);
         setState('ready');
         setResolvedCycleId(publishingCycleId);
+        // Check if returning from security deposit replenishment with a saved bid draft.
+        if (draftCheckedRef.current !== publishingCycleId) {
+          draftCheckedRef.current = publishingCycleId;
+          const savedDraft = readBidDraft(actor.partnerAccountId, publishingCycleId);
+          if (savedDraft) {
+            const isOpen =
+              result.pricingMode === 'OpenBidding' &&
+              !['Pending', 'Accepted', 'DisqualifiedByAdmin'].includes(
+                result.ownBidStatus ?? '',
+              );
+            if (isOpen) {
+              // Restore draft into modal for review — NEVER auto-submit.
+              setBiddingLoad(result);
+            } else {
+              clearBidDraft(actor.partnerAccountId, publishingCycleId);
+              setLoadClosedDraftNotice(true);
+            }
+          }
+        }
       })
       .catch((error: unknown) => {
         if ((error as Error).name === 'AbortError') return;
@@ -139,35 +169,49 @@ export function MarketplaceLoadDetailsPage() {
   const commissionRatePct = `${Number((providerCommissionRate * 100).toFixed(2))}%`;
 
   const handleInstantBookConfirm = async () => {
-    if (!load) return;
+    if (!load || bookingBusy) return;
     if (load.requiresDisclosureAcknowledgement && !instantBookDisclosureAck) {
       pushToast('error', t('marketplace:disclosure.requiredError'));
       return;
     }
     setBookingBusy(true);
+    setDepositBlock(null);
     try {
-      const idempotencyKey =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `instant-book-${load.publishingCycleId}-${Date.now()}`;
+      if (!instantBookKeyRef.current) {
+        instantBookKeyRef.current =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `instant-book-${load.publishingCycleId}-${Date.now()}`;
+      }
       await instantBookMarketplaceCycle(
         load.publishingCycleId,
         {
           expectedCycleVersion: load.cycleVersion ?? 1,
           vehicleId: null,
-          idempotencyKey,
+          idempotencyKey: instantBookKeyRef.current,
           disclosureAcknowledged: Boolean(load.requiresDisclosureAcknowledgement && instantBookDisclosureAck),
           disclosureSnapshotHash: load.requiresDisclosureAcknowledgement ? (load.disclosureSnapshotHash ?? null) : null,
         },
         actor,
       );
+      instantBookKeyRef.current = null;
       setConfirmInstantBook(false);
       pushToast('success', t('marketplace:awards.instantBookSuccess'));
       navigate('/marketplace/my-bids');
     } catch (error: unknown) {
       setConfirmInstantBook(false);
       if (error instanceof PartnerApiError) {
-        pushToast('error', error.message || t(`common:errors.${error.kind}`));
+        const block = resolveSecurityDepositBlockInfo(error.code);
+        if (block) {
+          instantBookKeyRef.current = null;
+          setDepositBlock(block);
+          pushToast('error', t(block.i18nKey));
+        } else {
+          if (error.httpStatus === 400 || error.httpStatus === 422 || error.httpStatus === 403 || error.httpStatus === 404) {
+            instantBookKeyRef.current = null;
+          }
+          pushToast('error', error.message || t(`common:errors.${error.kind}`));
+        }
       } else {
         pushToast('error', t('common:errors.apiUnavailable'));
       }
@@ -217,8 +261,8 @@ export function MarketplaceLoadDetailsPage() {
               <button
                 type="button"
                 onClick={() => setConfirmInstantBook(true)}
-                disabled={bookingBusy}
-                className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+                disabled={bookingBusy || Boolean(depositBlock?.canFundDeposit)}
+                className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <AppIcon name="check" size="sm" />
                 <span>{t('marketplace:awards.instantBookBtn')}</span>
@@ -296,6 +340,59 @@ export function MarketplaceLoadDetailsPage() {
               <span>{t('marketplace:details.privacyNotice')}</span>
             </div>
 
+            {loadClosedDraftNotice && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-warning-soft p-3.5 text-[13px] font-semibold text-warning-strong"
+              >
+                <AppIcon name="info" size="sm" className="mt-0.5 shrink-0" />
+                <span>{t('marketplace:bidding.securityDepositErrors.loadClosedAfterReturn')}</span>
+              </div>
+            )}
+
+            {depositBlock && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-danger-border bg-danger-subtle p-3.5 text-[13px] text-danger-strong"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AppIcon name="shield-alert" size="sm" className="mt-0.5 shrink-0" />
+                  <div className="space-y-0.5">
+                    <p className="font-bold">{t(depositBlock.i18nKey)}</p>
+                    {depositBlock.canFundDeposit && (
+                      <p className="text-[12px] font-medium text-ink-secondary">
+                        {t('marketplace:bidding.securityDepositErrors.contextPreservedHint')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {depositBlock.canFundDeposit ? (
+                  <Link
+                    to={buildSecurityDepositWalletUrl(
+                      load.loadCurrency,
+                      `${location.pathname}${location.search}`,
+                    )}
+                    className="partner-btn-press inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
+                  >
+                    <AppIcon name="shield-check" size="xs" />
+                    <span>{t('marketplace:bidding.securityDepositErrors.goToDeposit')}</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDepositBlock(null);
+                      triggerReload();
+                    }}
+                    className="partner-btn-press inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[12.5px] font-bold text-ink hover:border-primary/50"
+                  >
+                    <AppIcon name="refresh" size="xs" />
+                    <span>{t('marketplace:details.retry')}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {load.isRestrictedOrHazardous && (
               <div className="flex items-start gap-2.5 rounded-[12px] border border-danger-border bg-danger-subtle p-3.5 text-[13px] font-semibold text-danger-strong">
                 <AppIcon name="alertTriangle" size="sm" className="mt-0.5 shrink-0" />
@@ -324,8 +421,8 @@ export function MarketplaceLoadDetailsPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmInstantBook(true)}
-                  disabled={bookingBusy}
-                  className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
+                  disabled={bookingBusy || Boolean(depositBlock?.canFundDeposit)}
+                  className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span>{t('marketplace:awards.instantBookBtn')}</span>
                 </button>

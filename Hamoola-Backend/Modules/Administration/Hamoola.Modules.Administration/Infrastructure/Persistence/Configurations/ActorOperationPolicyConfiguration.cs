@@ -24,6 +24,7 @@ internal sealed class ActorOperationPolicyConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.CanTopupWallet).HasColumnName("can_topup_wallet").IsRequired();
         builder.Property(x => x.CanWithdrawPayout).HasColumnName("can_withdraw_payout").IsRequired();
         builder.Property(x => x.MaxPublishedLoadsOverride).HasColumnName("max_published_loads_override");
+        builder.Property(x => x.MaxPendingBidsMode).HasColumnName("max_pending_bids_mode").IsRequired();
         builder.Property(x => x.MaxPendingBidsOverride).HasColumnName("max_pending_bids_override");
         builder.Property(x => x.IsActive).HasColumnName("is_active").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();

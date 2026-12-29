@@ -39,7 +39,8 @@ public sealed record ActorOperationPolicyDto(
     int? MaxPendingBidsOverride,
     bool IsActive,
     DateTimeOffset UpdatedAtUtc,
-    string RowVersion);
+    string RowVersion,
+    string MaxPendingBidsMode = "InheritDefault");
 
 public sealed record UpdateMatrixPolicyRequest(
     string NameAr,
@@ -73,7 +74,8 @@ public sealed record UpdateActorPolicyRequest(
     int? MaxPendingBidsOverride,
     bool IsActive,
     string? AuditReason = null,
-    string? RowVersion = null);
+    string? RowVersion = null,
+    string? MaxPendingBidsMode = null);
 
 public sealed record UpdateActorFinanceSettingsRequest(
     decimal OwnerCommissionRate,
@@ -148,7 +150,8 @@ public sealed record SystemSettingsSnapshotDto(
     string ChangeReason,
     Guid CreatedByActorUserId,
     string CreatedByRole,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    int MaxPendingBidsPerTransportPartner = 50);
 
 public sealed record SystemSettingsAuditLogDto(
     Guid AuditId,
@@ -201,7 +204,8 @@ public sealed record PublishSystemSettingsRequest(
     int SettlementAutoConfirmHours,
     int DisputeClaimWindowHours,
     int SagaMaxAutoRetries,
-    string ChangeReason);
+    string ChangeReason,
+    int MaxPendingBidsPerTransportPartner = 50);
 
 public sealed record PublicCommissionRateDto(
     string ActorRoleCode,

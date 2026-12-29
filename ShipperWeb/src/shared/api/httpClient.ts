@@ -352,11 +352,18 @@ export type ShipperApiErrorKind =
 export class ShipperApiError extends Error {
   readonly kind: ShipperApiErrorKind;
   readonly code?: string;
+  readonly httpStatus?: number;
 
-  constructor(kind: ShipperApiErrorKind, message?: string, code?: string) {
+  constructor(
+    kind: ShipperApiErrorKind,
+    message?: string,
+    code?: string,
+    httpStatus?: number,
+  ) {
     super(message ?? kind);
     this.kind = kind;
     this.code = code;
+    this.httpStatus = httpStatus;
   }
 }
 
@@ -534,19 +541,20 @@ async function requestShipperLoadsApi<T>(
         ? String(body.message)
         : undefined;
 
-    if (response.status === 401) throw new ShipperApiError('unauthorized', serverMsg, serverCode);
-    if (response.status === 403) throw new ShipperApiError('forbidden', serverMsg, serverCode);
-    if (response.status === 404) throw new ShipperApiError('notFound', serverMsg, serverCode);
+    if (response.status === 401) throw new ShipperApiError('unauthorized', serverMsg, serverCode, response.status);
+    if (response.status === 403) throw new ShipperApiError('forbidden', serverMsg, serverCode, response.status);
+    if (response.status === 404) throw new ShipperApiError('notFound', serverMsg, serverCode, response.status);
+    if (response.status === 408) throw new ShipperApiError('apiUnavailable', serverMsg, serverCode, response.status);
     if (response.status === 409) {
       if (serverCode === 'TransportRequests.Loads.DraftNotAvailable') {
-        throw new ShipperApiError('draftUnavailable', serverMsg, serverCode);
+        throw new ShipperApiError('draftUnavailable', serverMsg, serverCode, response.status);
       }
-      throw new ShipperApiError('conflict', serverMsg, serverCode);
+      throw new ShipperApiError('conflict', serverMsg, serverCode, response.status);
     }
     if (response.status === 400 || response.status === 422) {
-      throw new ShipperApiError('validation', serverMsg, serverCode);
+      throw new ShipperApiError('validation', serverMsg, serverCode, response.status);
     }
-    throw new ShipperApiError('serverError', serverMsg, serverCode);
+    throw new ShipperApiError('serverError', serverMsg, serverCode, response.status);
   }
 
   if (

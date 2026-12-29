@@ -247,6 +247,7 @@ export interface WalletRecordDto {
   heldBalance: number;
   securityDepositBalance?: number;
   securityDepositLockedAmount?: number;
+  /** @deprecated Legacy mixed shortfall kept temporarily for DTO parity; do not display or rely on in UI. */
   securityDepositShortfallAmount?: number;
   walletStatus: WalletStatus;
   frozenAtUtc?: string | null;

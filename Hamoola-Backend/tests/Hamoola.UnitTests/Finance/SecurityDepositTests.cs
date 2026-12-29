@@ -253,11 +253,21 @@ public sealed class SecurityDepositTests
             Assert.Equal(FixedNowUtc.AddHours(72), settled.ReplenishDueAtUtc);
 
             // Verify balances: never negative, harmed paid first, penalty revenue separated.
+            // Option C: legacy wallets.security_deposit_shortfall_amount MUST stay 0;
+            // uncovered claim (10,000) lives ONLY on security_deposit_cases.shortfall_amount with PendingReview + due date!
             var violatorWalletAfter = await db.Wallets.AsNoTracking()
                 .FirstAsync(w => w.OwnerAccountId == violatorId && w.CurrencyCode == testCcy);
             Assert.Equal(0m, violatorWalletAfter.SecurityDepositBalance);
             Assert.Equal(0m, violatorWalletAfter.SecurityDepositLockedAmount);
-            Assert.Equal(10_000m, violatorWalletAfter.SecurityDepositShortfallAmount);
+            Assert.Equal(0m, violatorWalletAfter.SecurityDepositShortfallAmount);
+            Assert.Equal(FixedNowUtc, violatorWalletAfter.ReplenishmentStartedAtUtc);
+            Assert.Equal(FixedNowUtc.AddHours(72), violatorWalletAfter.ReplenishmentDueAtUtc);
+            Assert.Equal(40_000m, settled.PaidCompensationAmount);
+            Assert.Equal(0m, settled.UncoveredCompensationAmount);
+            Assert.Equal(10_000m, settled.PaidPenaltyAmount);
+            Assert.Equal(10_000m, settled.UncoveredPenaltyAmount);
+            Assert.Equal("PendingReview", settled.UncoveredClaimReviewStatus);
+            Assert.Equal(FixedNowUtc.AddDays(14), settled.UncoveredClaimReviewDueAtUtc);
 
             var harmedWalletAfter = await db.Wallets.AsNoTracking()
                 .FirstAsync(w => w.OwnerAccountId == harmedId && w.CurrencyCode == testCcy);
@@ -276,6 +286,79 @@ public sealed class SecurityDepositTests
                 settled.ConcurrencyVersion, "Release", 0m, 0m, null, "Duplicate attempt", null));
             Assert.False(dupSettle.IsSuccess);
             Assert.Equal("Finance.SecurityDeposit.InvalidCaseStatus", dupSettle.Error!.Code);
+
+            // 12. Option C Replenishment & eligibility restoration:
+            //     - Partial deposit MUST NOT extend grace deadline and MUST NOT reduce case.ShortfallAmount (10,000)!
+            //     - Idempotent replay MUST NOT duplicate ledger entries.
+            //     - Full deposit (60,000 override) clears replenishment window and restores eligibility,
+            //       while historical uncovered claim (10,000) stays untouched and harmed receives NO extra money!
+            var ct = TestContext.Current.CancellationToken;
+            actor.ActorUserId = violatorId;
+            actor.AccountId = violatorId;
+            actor.ActorRole = HamoolaActorRoles.ShipperOwner;
+            var eligibilityReader = new SecurityDepositEligibilityReader(db, resolver);
+
+            // Strictly inside grace -> InGracePeriod (eligible); at/after grace -> ReplenishmentOverdue (blocked)
+            var inGraceDecision = await eligibilityReader.EvaluateEligibilityAsync(violatorId, "CommercialShipper", testCcy, FixedNowUtc.AddHours(71), ct);
+            Assert.True(inGraceDecision.IsEligible);
+            Assert.Equal("InGracePeriod", inGraceDecision.EligibilityStatus);
+            var blockedBefore = await eligibilityReader.EvaluateEligibilityAsync(violatorId, "CommercialShipper", testCcy, FixedNowUtc.AddHours(72), ct);
+            Assert.False(blockedBefore.IsEligible);
+            Assert.Equal("ReplenishmentOverdue", blockedBefore.EligibilityStatus);
+
+            // Partial self-deposit of 4,000 -> balance 4,000, gap 56,000, deadline UNCHANGED, case shortfall STILL 10,000!
+            var partialDeposit = await svc.DepositSelfAsync(new SelfServiceSecurityDepositRequest(testCcy, 4_000m, "Partial replenish", "rep-partial-1"), ct);
+            Assert.True(partialDeposit.IsSuccess, partialDeposit.Error?.Code);
+            Assert.Equal(4_000m, partialDeposit.Value!.SecurityDepositBalance);
+            Assert.Equal(56_000m, partialDeposit.Value.ReplenishmentGapAmount);
+            Assert.Equal(0m, partialDeposit.Value.SecurityDepositShortfallAmount);
+            Assert.Equal(FixedNowUtc.AddHours(72), partialDeposit.Value.ReplenishDueAtUtc);
+            Assert.Equal(1, partialDeposit.Value.PendingUncoveredClaimsCount);
+            Assert.Equal(10_000m, partialDeposit.Value.PendingUncoveredClaimsTotal);
+            Assert.False((await eligibilityReader.EvaluateEligibilityAsync(violatorId, "CommercialShipper", testCcy, FixedNowUtc.AddHours(72), ct)).IsEligible);
+
+            // Idempotent replay of the exact same 4,000 deposit -> balance MUST stay 4,000!
+            var replayDeposit = await svc.DepositSelfAsync(new SelfServiceSecurityDepositRequest(testCcy, 4_000m, "Partial replenish", "rep-partial-1"), ct);
+            Assert.True(replayDeposit.IsSuccess, replayDeposit.Error?.Code);
+            Assert.Equal(4_000m, replayDeposit.Value!.SecurityDepositBalance);
+            Assert.Equal(56_000m, replayDeposit.Value.ReplenishmentGapAmount);
+
+            // Mismatched amount under same idempotency key MUST still fail with payload mismatch!
+            var mismatchedReplay = await svc.DepositSelfAsync(new SelfServiceSecurityDepositRequest(testCcy, 5_000m, "Tampered replay", "rep-partial-1"), ct);
+            Assert.False(mismatchedReplay.IsSuccess);
+            Assert.Equal("Finance.Ledger.IdempotencyKeyPayloadMismatch", mismatchedReplay.Error!.Code);
+
+            // Completing self-deposit of 56,000 (total 60,000 = override minimum) -> window cleared, eligibility RESTORED!
+            var fullDeposit = await svc.DepositSelfAsync(new SelfServiceSecurityDepositRequest(testCcy, 56_000m, "Complete replenish", "rep-complete-2"), ct);
+            Assert.True(fullDeposit.IsSuccess, fullDeposit.Error?.Code);
+            Assert.Equal(60_000m, fullDeposit.Value!.SecurityDepositBalance);
+            Assert.Equal(0m, fullDeposit.Value.ReplenishmentGapAmount);
+            Assert.Null(fullDeposit.Value.ReplenishDueAtUtc);
+            Assert.Null(fullDeposit.Value.ReplenishmentStartedAtUtc);
+            Assert.True(fullDeposit.Value.IsEligible);
+            Assert.Equal("Eligible", fullDeposit.Value.EligibilityStatus);
+
+            var restoredDecision = await eligibilityReader.EvaluateEligibilityAsync(violatorId, "CommercialShipper", testCcy, FixedNowUtc.AddHours(72), ct);
+            Assert.True(restoredDecision.IsEligible);
+            Assert.Equal("Eligible", restoredDecision.EligibilityStatus);
+
+            // Uncovered claim MUST remain 10,000 unchanged, and harmed wallet MUST NOT receive any extra transfer!
+            var caseAfterReplenish = await db.SecurityDepositCases.AsNoTracking().SingleAsync(c => c.CaseId == openedCase.CaseId, ct);
+            Assert.Equal(10_000m, caseAfterReplenish.ShortfallAmount);
+            Assert.Equal("PendingReview", caseAfterReplenish.UncoveredClaimReviewStatus);
+            var harmedAfterReplenish = await db.Wallets.AsNoTracking().SingleAsync(w => w.OwnerAccountId == harmedId && w.CurrencyCode == testCcy, ct);
+            Assert.Equal(40_000m, harmedAfterReplenish.AvailableBalance);
+
+            // Verify 3-bucket ledger reconciliation remains perfectly balanced after replenishment.
+            actor.ActorUserId = superAdminId;
+            actor.AccountId = superAdminId;
+            actor.ActorRole = HamoolaActorRoles.SuperAdmin;
+            var reconAfterRep = await walletSvc.ReconcileWalletAsync(violatorWalletAfter.WalletId, ct);
+            Assert.True(reconAfterRep.IsSuccess, reconAfterRep.Error?.Code);
+            Assert.True(reconAfterRep.Value!.IsBalanced);
+            Assert.Equal(0m, reconAfterRep.Value.SecurityDepositDelta);
+            Assert.Equal(0m, reconAfterRep.Value.AvailableDelta);
+            Assert.Equal(0m, reconAfterRep.Value.HeldDelta);
         }
         finally
         {

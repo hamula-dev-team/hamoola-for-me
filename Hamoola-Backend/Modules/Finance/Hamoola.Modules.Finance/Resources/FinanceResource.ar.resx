@@ -403,12 +403,24 @@
     <value>لا يمكن استرداد الكفالة أثناء وجود التزامات ضمان رحلات محجوزة.</value>
   </data>
   <data name="Finance.SecurityDeposit.ShortfallOutstanding" xml:space="preserve">
-    <value>لا يمكن استرداد الكفالة قبل تسوية مبلغ العجز المستحق.</value>
+    <value>لا يمكن استرداد الضمان المالي قبل تسوية مبلغ العجز المستحق.</value>
   </data>
   <data name="Finance.SecurityDeposit.BelowRequiredMinimum" xml:space="preserve">
-    <value>لا يمكن استرداد مبلغ يُنقص الكفالة عن الحد الأدنى المطلوب لسياسة دورك.</value>
+    <value>لا يمكن استرداد مبلغ يُنقص الضمان المالي عن الحد الأدنى المطلوب لسياسة دورك.</value>
   </data>
   <data name="Finance.SecurityDeposit.CooldownActive" xml:space="preserve">
-    <value>استرداد الكفالة متوقف مؤقتاً لحين انتهاء مهلة التبريد بعد آخر قضية.</value>
+    <value>استرداد الضمان المالي متوقف مؤقتاً لحين انتهاء مهلة الانتظار بعد آخر قضية.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.ModeNotSupportedInR1" xml:space="preserve">
+    <value>وضع الاقتطاع التدريجي (ProgressiveReserve) مؤجل لما بعد الإصدار الأول ولا يمكن تفعيله حالياً.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.UncoveredClaimReviewActive" xml:space="preserve">
+    <value>لا يمكن استرداد الضمان المالي حالياً لوجود مراجعة إدارية نشطة لمطالبة غير مغطاة.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.InvalidReviewTransition" xml:space="preserve">
+    <value>حالة مراجعة المطالبة غير المغطاة أو الانتقال المطلوب غير صالح.</value>
+  </data>
+  <data name="Finance.SecurityDeposit.NoUncoveredClaim" xml:space="preserve">
+    <value>لا توجد مطالبة غير مغطاة في هذه القضية لإجراء مراجعة عليها.</value>
   </data>
 </root>

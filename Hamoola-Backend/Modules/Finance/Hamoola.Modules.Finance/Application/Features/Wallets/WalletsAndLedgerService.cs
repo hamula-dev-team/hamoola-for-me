@@ -111,22 +111,39 @@ internal sealed class WalletsAndLedgerService(
         var guard = EnsureFinanceAdmin();
         if (!guard.IsSuccess) return Result<IReadOnlyList<WalletCurrencySummaryDto>>.Failure(guard.Error!);
 
-        var summaries = await db.Wallets
+        // Translate conditional counts via SUM(CASE WHEN ...) so PostgreSQL executes one single GROUP BY query.
+        var rows = await db.Wallets
             .AsNoTracking()
             .GroupBy(w => w.CurrencyCode)
-            .Select(g => new WalletCurrencySummaryDto(
-                g.Key,
-                g.Sum(x => x.AvailableBalance),
-                g.Sum(x => x.HeldBalance),
-                g.Count(x => x.WalletStatus == "Active"),
-                g.Count(x => x.WalletStatus == "Frozen"),
-                g.Count(x => x.WalletStatus == "Closed"),
-                g.Count(),
-                g.Sum(x => x.SecurityDepositBalance),
-                g.Sum(x => x.SecurityDepositLockedAmount),
-                g.Sum(x => x.SecurityDepositShortfallAmount)))
+            .Select(g => new
+            {
+                CurrencyCode = g.Key,
+                TotalAvailable = g.Sum(x => x.AvailableBalance),
+                TotalHeld = g.Sum(x => x.HeldBalance),
+                ActiveCount = g.Sum(x => x.WalletStatus == "Active" ? 1 : 0),
+                FrozenCount = g.Sum(x => x.WalletStatus == "Frozen" ? 1 : 0),
+                ClosedCount = g.Sum(x => x.WalletStatus == "Closed" ? 1 : 0),
+                TotalWallets = g.Count(),
+                TotalSecurityDepositBalance = g.Sum(x => x.SecurityDepositBalance),
+                TotalSecurityDepositLocked = g.Sum(x => x.SecurityDepositLockedAmount),
+                TotalSecurityDepositShortfall = g.Sum(x => x.SecurityDepositShortfallAmount)
+            })
             .OrderBy(x => x.CurrencyCode)
             .ToListAsync(ct);
+
+        var summaries = rows
+            .Select(r => new WalletCurrencySummaryDto(
+                r.CurrencyCode,
+                r.TotalAvailable,
+                r.TotalHeld,
+                r.ActiveCount,
+                r.FrozenCount,
+                r.ClosedCount,
+                r.TotalWallets,
+                r.TotalSecurityDepositBalance,
+                r.TotalSecurityDepositLocked,
+                r.TotalSecurityDepositShortfall))
+            .ToList();
 
         return Result<IReadOnlyList<WalletCurrencySummaryDto>>.Success(summaries);
     }

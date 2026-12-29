@@ -100,6 +100,7 @@ internal sealed class SecurityDepositPolicyResolver(IFinanceDbContext db)
             SlashMakerCheckerThreshold: threshold.Value,
             IsOverridden: userOverride is not null,
             EffectiveFromUtc: userOverride?.EffectiveFromUtc ?? globalPolicy?.EffectiveFromUtc,
-            EffectiveToUtc: userOverride?.EffectiveToUtc ?? globalPolicy?.EffectiveToUtc));
+            EffectiveToUtc: userOverride?.EffectiveToUtc ?? globalPolicy?.EffectiveToUtc,
+            UncoveredClaimReviewDays: globalPolicy?.UncoveredClaimReviewDays ?? 14));
     }
 }

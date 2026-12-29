@@ -21,14 +21,32 @@
   --shipper-primary-text: #0F5C6E;
   --shipper-copper: #C2610C;
   --shipper-copper-accent: #EF7800;
+  --shipper-copper-strong: #9A4A07;
   --shipper-copper-soft: #FFF7ED;
   --shipper-copper-border: #FED7AA;
+  --shipper-gold: #9A6700;
+  --shipper-gold-hover: #7D5300;
+  --shipper-gold-accent: #D49B1A;
+  --shipper-gold-strong: #7D5300;
+  --shipper-gold-soft: #FEF8E6;
+  --shipper-gold-border: #F2D27A;
+  --shipper-bronze: #7C4A21;
+  --shipper-bronze-hover: #5E3617;
+  --shipper-bronze-strong: #5E3617;
+  --shipper-bronze-soft: #FBF3EC;
+  --shipper-bronze-border: #E6C7AA;
+  --shipper-obsidian: #181C28;
+  --shipper-obsidian-hover: #0D1018;
+  --shipper-obsidian-soft: #EEF0F5;
+  --shipper-obsidian-border: #C4CBD8;
+  --shipper-obsidian-on: #FFFFFF;
   --shipper-canvas: #F4F4F7;
   --shipper-surface: #FFFFFF;
   --shipper-surface-subtle: #F8F8FA;
   --shipper-surface-muted: #EFEFF4;
   --shipper-surface-hover: #F1F1F5;
   --shipper-border-default: #CBD5E1;
+  --shipper-border-card: #D5D9E4;
   --shipper-border-subtle: #E2E2E8;
   --shipper-border-focused: #0F5C6E;
   --shipper-text-primary: #11131C;
@@ -90,14 +108,32 @@ html.dark {
   --shipper-primary-text: #5EEAD4;
   --shipper-copper: #FB923C;
   --shipper-copper-accent: #EF7800;
+  --shipper-copper-strong: #FDBA74;
   --shipper-copper-soft: rgba(239, 120, 0, 0.16);
   --shipper-copper-border: rgba(251, 146, 60, 0.34);
+  --shipper-gold: #F5C542;
+  --shipper-gold-hover: #EAB308;
+  --shipper-gold-accent: #EAB308;
+  --shipper-gold-strong: #FDE047;
+  --shipper-gold-soft: rgba(234, 179, 8, 0.16);
+  --shipper-gold-border: rgba(250, 204, 21, 0.36);
+  --shipper-bronze: #E0A370;
+  --shipper-bronze-hover: #D29058;
+  --shipper-bronze-strong: #F2C199;
+  --shipper-bronze-soft: rgba(196, 130, 74, 0.18);
+  --shipper-bronze-border: rgba(224, 163, 112, 0.36);
+  --shipper-obsidian: #E2E8F0;
+  --shipper-obsidian-hover: #F8FAFC;
+  --shipper-obsidian-soft: rgba(226, 232, 240, 0.12);
+  --shipper-obsidian-border: rgba(226, 232, 240, 0.28);
+  --shipper-obsidian-on: #0B0E16;
   --shipper-canvas: #090B12;
   --shipper-surface: #131722;
   --shipper-surface-subtle: #0E121B;
   --shipper-surface-muted: #1B2130;
   --shipper-surface-hover: #1B2130;
   --shipper-border-default: #2D364C;
+  --shipper-border-card: rgba(255, 255, 255, 0.1);
   --shipper-border-subtle: rgba(255, 255, 255, 0.09);
   --shipper-border-focused: #2DD4BF;
   --shipper-text-primary: #F8FAFC;
@@ -142,14 +178,32 @@ html.dark {
   --color-primary-text: var(--shipper-primary-text);
   --color-copper: var(--shipper-copper);
   --color-copper-accent: var(--shipper-copper-accent);
+  --color-copper-strong: var(--shipper-copper-strong);
   --color-copper-soft: var(--shipper-copper-soft);
   --color-copper-border: var(--shipper-copper-border);
+  --color-gold: var(--shipper-gold);
+  --color-gold-hover: var(--shipper-gold-hover);
+  --color-gold-accent: var(--shipper-gold-accent);
+  --color-gold-strong: var(--shipper-gold-strong);
+  --color-gold-soft: var(--shipper-gold-soft);
+  --color-gold-border: var(--shipper-gold-border);
+  --color-bronze: var(--shipper-bronze);
+  --color-bronze-hover: var(--shipper-bronze-hover);
+  --color-bronze-strong: var(--shipper-bronze-strong);
+  --color-bronze-soft: var(--shipper-bronze-soft);
+  --color-bronze-border: var(--shipper-bronze-border);
+  --color-obsidian: var(--shipper-obsidian);
+  --color-obsidian-hover: var(--shipper-obsidian-hover);
+  --color-obsidian-soft: var(--shipper-obsidian-soft);
+  --color-obsidian-border: var(--shipper-obsidian-border);
+  --color-obsidian-on: var(--shipper-obsidian-on);
   --color-canvas: var(--shipper-canvas);
   --color-surface: var(--shipper-surface);
   --color-surface-subtle: var(--shipper-surface-subtle);
   --color-surface-muted: var(--shipper-surface-muted);
   --color-surface-hover: var(--shipper-surface-hover);
   --color-line: var(--shipper-border-default);
+  --color-line-card: var(--shipper-border-card);
   --color-line-subtle: var(--shipper-border-subtle);
   --color-ink: var(--shipper-text-primary);
   --color-ink-body: var(--shipper-text-body);
@@ -253,15 +307,200 @@ html.dark {
   }
 
   .shipper-surface-card {
-    box-shadow: 0 1px 2px rgba(17, 19, 28, 0.04);
+    background-color: var(--shipper-surface);
+    border: 1px solid var(--shipper-border-card);
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(17, 19, 28, 0.06), 0 6px 18px rgba(17, 19, 28, 0.045);
     transition: border-color var(--motion-standard) var(--ease-snappy),
       box-shadow var(--motion-standard) var(--ease-snappy),
+      transform var(--motion-fast) var(--ease-snappy),
       background-color var(--motion-fast) var(--ease-snappy);
   }
 
-  :root[data-theme="dark"] .shipper-surface-card {
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  :root[data-theme="dark"] .shipper-surface-card,
+  html.dark .shipper-surface-card {
+    border-color: var(--shipper-border-card);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42), 0 8px 22px rgba(0, 0, 0, 0.28);
   }
+
+  .shipper-surface-card-interactive:hover,
+  .surface-card-interactive:hover {
+    transform: translateY(-1px);
+    border-color: var(--shipper-primary-border);
+    box-shadow: 0 4px 12px rgba(15, 92, 110, 0.09), 0 10px 26px rgba(17, 19, 28, 0.07);
+  }
+
+  :root[data-theme="dark"] .shipper-surface-card-interactive:hover,
+  html.dark .shipper-surface-card-interactive:hover,
+  :root[data-theme="dark"] .surface-card-interactive:hover,
+  html.dark .surface-card-interactive:hover {
+    border-color: var(--shipper-primary-border);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.46);
+  }
+
+  .shipper-surface-card-interactive:focus-visible,
+  .surface-card-interactive:focus-visible {
+    outline: none;
+    border-color: var(--shipper-border-focused);
+    box-shadow: 0 0 0 3px var(--shipper-focus-ring);
+  }
+
+  /* Semantic start-side accent stripes (RTL/LTR mirrored) */
+  .card-stripe-primary { border-inline-start: 3px solid var(--shipper-primary); }
+  .card-stripe-success { border-inline-start: 3px solid var(--shipper-success); }
+  .card-stripe-warning { border-inline-start: 3px solid var(--shipper-warning); }
+  .card-stripe-danger { border-inline-start: 3px solid var(--shipper-danger); }
+  .card-stripe-gold { border-inline-start: 3px solid var(--shipper-gold-accent); }
+  .card-stripe-bronze { border-inline-start: 3px solid var(--shipper-bronze); }
+  .card-stripe-copper { border-inline-start: 3px solid var(--shipper-copper-accent); }
+  .card-stripe-info { border-inline-start: 3px solid var(--shipper-info-text); }
+  .card-stripe-obsidian { border-inline-start: 3px solid var(--shipper-obsidian); }
+
+  /* Semantic Icon Chips (v2.1) */
+  .icon-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--shipper-border-subtle);
+    background-color: var(--shipper-surface-muted);
+    color: var(--shipper-text-body);
+    transition: background-color var(--motion-fast) var(--ease-snappy),
+      border-color var(--motion-fast) var(--ease-snappy),
+      color var(--motion-fast) var(--ease-snappy);
+  }
+  .icon-chip--sm { width: 28px; height: 28px; border-radius: 8px; }
+  .icon-chip--lg { width: 42px; height: 42px; border-radius: 12px; }
+  .icon-chip--primary { background-color: var(--shipper-primary-soft); border-color: var(--shipper-primary-border); color: var(--shipper-primary-text); }
+  .icon-chip--success { background-color: var(--shipper-success-bg); border-color: var(--shipper-success-border); color: var(--shipper-success-strong); }
+  .icon-chip--warning { background-color: var(--shipper-warning-bg); border-color: var(--shipper-warning-border); color: var(--shipper-warning-strong); }
+  .icon-chip--danger { background-color: var(--shipper-danger-bg); border-color: var(--shipper-danger-border); color: var(--shipper-danger-strong); }
+  .icon-chip--gold { background-color: var(--shipper-gold-soft); border-color: var(--shipper-gold-border); color: var(--shipper-gold-strong); }
+  .icon-chip--bronze { background-color: var(--shipper-bronze-soft); border-color: var(--shipper-bronze-border); color: var(--shipper-bronze-strong); }
+  .icon-chip--copper { background-color: var(--shipper-copper-soft); border-color: var(--shipper-copper-border); color: var(--shipper-copper-strong); }
+  .icon-chip--info { background-color: var(--shipper-info-bg); border-color: var(--shipper-info-border); color: var(--shipper-info-text); }
+  .icon-chip--obsidian { background-color: var(--shipper-obsidian-soft); border-color: var(--shipper-obsidian-border); color: var(--shipper-obsidian); }
+
+  /* Unified Button Variants (v2.1) */
+  .btn-primary,
+  .btn-secondary,
+  .btn-obsidian,
+  .btn-danger,
+  .btn-success,
+  .btn-gold,
+  .btn-warning,
+  .btn-bronze,
+  .btn-ghost,
+  .btn-danger-soft,
+  .btn-success-soft,
+  .btn-gold-soft,
+  .btn-warning-soft,
+  .btn-bronze-soft,
+  .btn-obsidian-soft {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding-inline: 1rem;
+    padding-block: 0.5rem;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform var(--motion-fast) var(--ease-snappy),
+      background-color var(--motion-fast) var(--ease-snappy),
+      border-color var(--motion-fast) var(--ease-snappy),
+      color var(--motion-fast) var(--ease-snappy),
+      box-shadow var(--motion-fast) var(--ease-snappy);
+  }
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled),
+  .btn-obsidian:active:not(:disabled),
+  .btn-danger:active:not(:disabled),
+  .btn-success:active:not(:disabled),
+  .btn-gold:active:not(:disabled),
+  .btn-warning:active:not(:disabled),
+  .btn-bronze:active:not(:disabled),
+  .btn-ghost:active:not(:disabled),
+  .btn-danger-soft:active:not(:disabled),
+  .btn-success-soft:active:not(:disabled),
+  .btn-gold-soft:active:not(:disabled),
+  .btn-warning-soft:active:not(:disabled),
+  .btn-bronze-soft:active:not(:disabled),
+  .btn-obsidian-soft:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible,
+  .btn-obsidian:focus-visible,
+  .btn-danger:focus-visible,
+  .btn-success:focus-visible,
+  .btn-gold:focus-visible,
+  .btn-warning:focus-visible,
+  .btn-bronze:focus-visible,
+  .btn-ghost:focus-visible,
+  .btn-danger-soft:focus-visible,
+  .btn-success-soft:focus-visible,
+  .btn-gold-soft:focus-visible,
+  .btn-warning-soft:focus-visible,
+  .btn-bronze-soft:focus-visible,
+  .btn-obsidian-soft:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--shipper-focus-ring); }
+  .btn-primary:disabled,
+  .btn-secondary:disabled,
+  .btn-obsidian:disabled,
+  .btn-danger:disabled,
+  .btn-success:disabled,
+  .btn-gold:disabled,
+  .btn-warning:disabled,
+  .btn-bronze:disabled,
+  .btn-ghost:disabled,
+  .btn-danger-soft:disabled,
+  .btn-success-soft:disabled,
+  .btn-gold-soft:disabled,
+  .btn-warning-soft:disabled,
+  .btn-bronze-soft:disabled,
+  .btn-obsidian-soft:disabled { opacity: 0.58; cursor: not-allowed; }
+
+  .btn-primary { background-color: var(--shipper-primary); color: var(--shipper-on-accent); }
+  .btn-primary:hover:not(:disabled) { background-color: var(--shipper-primary-hover); }
+  .btn-secondary { background-color: var(--shipper-surface); border-color: var(--shipper-border-default); color: var(--shipper-text-primary); }
+  .btn-secondary:hover:not(:disabled) { background-color: var(--shipper-surface-hover); border-color: var(--shipper-primary-border); }
+  .btn-obsidian { background-color: var(--shipper-obsidian); color: var(--shipper-obsidian-on); }
+  .btn-obsidian:hover:not(:disabled) { background-color: var(--shipper-obsidian-hover); }
+  .btn-danger { background-color: var(--shipper-danger-strong); color: #FFFFFF; }
+  .btn-danger:hover:not(:disabled) { background-color: var(--shipper-danger-hover); }
+  .btn-success { background-color: var(--shipper-success-strong); color: #FFFFFF; }
+  .btn-success:hover:not(:disabled) { background-color: #166534; }
+  .btn-gold { background-color: #8A5C00; color: #FFFFFF; }
+  .btn-gold:hover:not(:disabled) { background-color: var(--shipper-gold-strong); }
+  .btn-warning { background-color: var(--shipper-warning-hover); color: #FFFFFF; }
+  .btn-warning:hover:not(:disabled) { background-color: var(--shipper-warning-strong); }
+  .btn-bronze { background-color: var(--shipper-bronze); color: #FFFFFF; }
+  .btn-bronze:hover:not(:disabled) { background-color: var(--shipper-bronze-hover); }
+  .btn-ghost { background-color: transparent; color: var(--shipper-text-body); }
+  .btn-ghost:hover:not(:disabled) { background-color: var(--shipper-surface-hover); color: var(--shipper-text-primary); }
+
+  :root[data-theme="dark"] .btn-danger,
+  html.dark .btn-danger { background-color: #DC2626; color: #FFFFFF; }
+  :root[data-theme="dark"] .btn-success,
+  html.dark .btn-success { background-color: #15803D; color: #FFFFFF; }
+  :root[data-theme="dark"] .btn-gold,
+  html.dark .btn-gold { background-color: #CA8A04; color: #0B0E16; }
+  :root[data-theme="dark"] .btn-warning,
+  html.dark .btn-warning { background-color: #D97706; color: #0B0E16; }
+  :root[data-theme="dark"] .btn-bronze,
+  html.dark .btn-bronze { background-color: #9A5A2A; color: #FFFFFF; }
+
+  .btn-danger-soft { background-color: var(--shipper-danger-bg); border-color: var(--shipper-danger-border); color: var(--shipper-danger-strong); }
+  .btn-success-soft { background-color: var(--shipper-success-bg); border-color: var(--shipper-success-border); color: var(--shipper-success-strong); }
+  .btn-gold-soft { background-color: var(--shipper-gold-soft); border-color: var(--shipper-gold-border); color: var(--shipper-gold-strong); }
+  .btn-warning-soft { background-color: var(--shipper-warning-bg); border-color: var(--shipper-warning-border); color: var(--shipper-warning-strong); }
+  .btn-bronze-soft { background-color: var(--shipper-bronze-soft); border-color: var(--shipper-bronze-border); color: var(--shipper-bronze-strong); }
+  .btn-obsidian-soft { background-color: var(--shipper-obsidian-soft); border-color: var(--shipper-obsidian-border); color: var(--shipper-obsidian); }
 
   .shipper-backdrop-in {
     animation: shipperFadeIn var(--motion-fast) var(--ease-snappy) both;
@@ -384,10 +623,19 @@ html.dark {
 
 @keyframes hamoola-pulse-halo {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(15, 76, 129, 0.35);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--shipper-primary) 40%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(15, 76, 129, 0);
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@keyframes hamoola-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
   }
 }
 
@@ -415,10 +663,17 @@ html.dark {
   animation: hamoola-soft-shake 240ms cubic-bezier(0.2, 0, 0, 1);
 }
 
+.hamoola-shimmer {
+  background: linear-gradient(90deg, var(--shipper-surface-muted) 25%, var(--shipper-surface-hover) 50%, var(--shipper-surface-muted) 75%);
+  background-size: 200% 100%;
+  animation: hamoola-shimmer 1.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hamoola-fade-in,
   .hamoola-pulse-dot,
-  .hamoola-shake {
+  .hamoola-shake,
+  .hamoola-shimmer {
     animation: none !important;
   }
 }

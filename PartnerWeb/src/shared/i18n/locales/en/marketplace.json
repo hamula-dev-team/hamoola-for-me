@@ -144,7 +144,7 @@
     "forbiddenTitle": "Access Not Permitted",
     "forbiddenDescription": "Your active account role is not authorized to view this load's details.",
     "retry": "Retry",
-    "privacyNotice": "Private shipper facility contacts stay masked until award and escrow funding are completed.",
+    "privacyNotice": "Private shipper facility contacts stay masked until award and freight escrow funding are completed.",
     "summaryHeading": "Operational Summary",
     "routeHeading": "Route & Stops",
     "cargoCategory": "Cargo category",
@@ -230,6 +230,15 @@
     "validation": {
       "amountRequired": "Enter an offered amount greater than zero.",
       "truckRequiredForAttachment": "Select a truck type before specifying a body or trailer type."
+    },
+    "securityDepositErrors": {
+      "required": "You need to fund the required security deposit before submitting bids or instant-booking.",
+      "shortfall": "Your security deposit replenishment deadline has passed or your deposit is below the required minimum. Complete the deposit to restore eligibility.",
+      "unavailable": "Unable to verify security deposit requirements right now. Please try again shortly.",
+      "goToDeposit": "Go to Security Deposit",
+      "contextPreservedHint": "You can return to this load after funding your deposit. No bid or booking will be submitted automatically.",
+      "draftRestoredBanner": "Your bid draft was restored — review before submitting. Bids are never sent automatically.",
+      "loadClosedAfterReturn": "This load is no longer open for bidding after your return."
     }
   },
   "myBids": {
@@ -305,7 +314,7 @@
     "tabAwards": "My Awards",
     "instantBookBtn": "Instant Book (Fixed Price)",
     "instantBookConfirmTitle": "Confirm Fixed-Price Instant Book",
-    "instantBookConfirmDesc": "Load {{loadNumber}} will be awarded to your account immediately at {{amount}} with 100% escrow held from the shipper wallet.",
+    "instantBookConfirmDesc": "Load {{loadNumber}} will be awarded to your account immediately at {{amount}} with 100% of the freight amount held in escrow from the shipper wallet.",
     "instantBookConfirmAction": "Confirm Instant Book",
     "instantBookSuccess": "Load instant-booked and awarded successfully.",
     "agreedFreight": "Agreed Freight",
@@ -318,7 +327,7 @@
       "InstantBook": "Instant Book"
     },
     "statuses": {
-      "ActiveEscrowFunded": "Active (Escrow Funded)",
+      "ActiveEscrowFunded": "Active (Freight Held)",
       "ReversalRequested": "Reversal Requested",
       "Disputed": "Disputed",
       "Cancelled": "Cancelled",

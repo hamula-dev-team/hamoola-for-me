@@ -36,6 +36,20 @@ public sealed class PublishAndAwardConsistencyTests
             => throw new NotSupportedException();
     }
 
+    private sealed class StubClearSecurityDepositReader : Hamoola.BuildingBlocks.Finance.ISecurityDepositEligibilityReader
+    {
+        public Task<Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityDecisionDto> EvaluateEligibilityAsync(
+            Guid ownerAccountId, string? actorRoleCode, string currencyCode, DateTimeOffset asOfUtc, CancellationToken ct = default)
+            => Task.FromResult(new Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityDecisionDto(
+                true,
+                Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityStatuses.Eligible,
+                Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityBlockReasons.None));
+
+        public Task<Hamoola.BuildingBlocks.Finance.SecurityDepositStandingDto> GetStandingAsync(
+            Guid ownerAccountId, string currencyCode, CancellationToken ct = default)
+            => Task.FromResult(new Hamoola.BuildingBlocks.Finance.SecurityDepositStandingDto(currencyCode, 0m, false));
+    }
+
     private sealed class StubActor : ICurrentActorContext
     {
         public bool IsAuthenticated => true;
@@ -95,7 +109,8 @@ public sealed class PublishAndAwardConsistencyTests
             transportGateway: gateway,
             eligibilityGate: null!,
             networkMembershipReader: null!,
-            timeProvider: TimeProvider.System);
+            timeProvider: TimeProvider.System,
+            securityDepositReader: new StubClearSecurityDepositReader());
 
         var ok = await svc.SyncAwardedLoadStatusWithRetryAsync(
             Guid.CreateVersion7(),
@@ -120,7 +135,8 @@ public sealed class PublishAndAwardConsistencyTests
             transportGateway: gateway,
             eligibilityGate: null!,
             networkMembershipReader: null!,
-            timeProvider: TimeProvider.System);
+            timeProvider: TimeProvider.System,
+            securityDepositReader: new StubClearSecurityDepositReader());
 
         var ok = await svc.SyncAwardedLoadStatusWithRetryAsync(
             Guid.CreateVersion7(),

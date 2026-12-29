@@ -659,11 +659,9 @@ export function UserWalletsPage() {
                     </div>
                     <div
                       className={`rounded-[12px] border p-2.5 ${
-                        (w.securityDepositShortfallAmount ?? 0) > 0
-                          ? 'border-danger-border bg-danger-subtle'
-                          : (w.securityDepositLockedAmount ?? 0) > 0
-                            ? 'border-warning-border bg-warning-soft'
-                            : 'border-line-subtle bg-surface-subtle'
+                        (w.securityDepositLockedAmount ?? 0) > 0
+                          ? 'border-warning-border bg-warning-soft'
+                          : 'border-line-subtle bg-surface-subtle'
                       }`}
                     >
                       <p className="truncate text-[11px] font-semibold text-ink-secondary">
@@ -679,11 +677,11 @@ export function UserWalletsPage() {
                           w.currencyCode,
                         )}
                       </p>
-                      {(w.securityDepositShortfallAmount ?? 0) > 0 && (
-                        <p className="mt-0.5 truncate text-[10.5px] font-bold text-danger-strong">
-                          {t('ledgerSagas:walletsPage.shortfallTag', {
+                      {(w.securityDepositLockedAmount ?? 0) > 0 && (
+                        <p className="mt-0.5 truncate text-[10.5px] font-bold text-warning-strong">
+                          {t('ledgerSagas:walletsPage.lockedDepositTag', {
                             amount: formatMoney(
-                              w.securityDepositShortfallAmount ?? 0,
+                              w.securityDepositLockedAmount ?? 0,
                               decimalsMap,
                               w.currencyCode,
                             ),
@@ -795,11 +793,11 @@ export function UserWalletsPage() {
                                 w.currencyCode,
                               )}
                             </span>
-                            {(w.securityDepositShortfallAmount ?? 0) > 0 && (
-                              <span className="text-[10.5px] font-bold text-danger-strong">
-                                {t('ledgerSagas:walletsPage.shortfallTag', {
+                            {(w.securityDepositLockedAmount ?? 0) > 0 && (
+                              <span className="text-[10.5px] font-bold text-warning-strong">
+                                {t('ledgerSagas:walletsPage.lockedDepositTag', {
                                   amount: formatMoney(
-                                    w.securityDepositShortfallAmount ?? 0,
+                                    w.securityDepositLockedAmount ?? 0,
                                     decimalsMap,
                                     w.currencyCode,
                                   ),

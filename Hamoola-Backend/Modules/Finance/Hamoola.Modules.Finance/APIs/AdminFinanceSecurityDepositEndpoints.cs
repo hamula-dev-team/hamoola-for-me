@@ -18,6 +18,17 @@ internal static class AdminFinanceSecurityDepositEndpoints
         var group = endpoints.MapGroup("/api/v1/admin/finance/security-deposits")
             .WithTags("Admin Finance - Security Deposits");
 
+        group.MapGet("/readiness", async (
+            string? currencyCode,
+            SecurityDepositService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetReadinessStatusAsync(currencyCode ?? "YER", ct), http, loc, shared))
+            .WithName("AdminGetSecurityDepositReadiness")
+            .Produces<ApiResponse<SecurityDepositReadinessStatusDto>>(StatusCodes.Status200OK);
+
         group.MapGet("/policies", async (
             bool? includeInactive,
             string? currencyCode,
@@ -173,6 +184,18 @@ internal static class AdminFinanceSecurityDepositEndpoints
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(await svc.CancelCaseAsync(caseId, request, ct), http, loc, shared))
             .WithName("AdminCancelSecurityDepositCase")
+            .Produces<ApiResponse<SecurityDepositCaseDto>>(StatusCodes.Status200OK);
+
+        group.MapPost("/cases/{caseId:guid}/resolve-uncovered-review", async (
+            Guid caseId,
+            ResolveUncoveredClaimReviewRequest request,
+            SecurityDepositService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ResolveUncoveredClaimReviewAsync(caseId, request, ct), http, loc, shared))
+            .WithName("AdminResolveUncoveredClaimReview")
             .Produces<ApiResponse<SecurityDepositCaseDto>>(StatusCodes.Status200OK);
 
         return endpoints;

@@ -23,6 +23,7 @@ public sealed class ActorOperationPolicy
     public bool CanTopupWallet { get; private set; }
     public bool CanWithdrawPayout { get; private set; }
     public int? MaxPublishedLoadsOverride { get; private set; }
+    public string MaxPendingBidsMode { get; private set; } = "InheritDefault";
     public int? MaxPendingBidsOverride { get; private set; }
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
@@ -43,11 +44,25 @@ public sealed class ActorOperationPolicy
         bool canTopupWallet,
         bool canWithdrawPayout,
         int? maxPublishedLoadsOverride,
+        string maxPendingBidsMode,
         int? maxPendingBidsOverride,
         bool isActive,
         Guid adminUserId,
         DateTimeOffset nowUtc)
     {
+        var normalizedMode = maxPendingBidsMode.Trim();
+        var validCoupling = normalizedMode switch
+        {
+            "InheritDefault" => maxPendingBidsOverride is null,
+            "CustomLimit" => maxPendingBidsOverride is >= 1,
+            "Unlimited" => maxPendingBidsOverride is null,
+            _ => false,
+        };
+        if (!validCoupling)
+        {
+            throw new ArgumentException("Invalid coupling between MaxPendingBidsMode and MaxPendingBidsOverride.", nameof(maxPendingBidsMode));
+        }
+
         NameAr = nameAr.Trim();
         NameEn = nameEn.Trim();
         OwnerCommissionRate = decimal.Round(ownerCommissionRate, 4, MidpointRounding.AwayFromZero);
@@ -60,6 +75,7 @@ public sealed class ActorOperationPolicy
         CanTopupWallet = canTopupWallet;
         CanWithdrawPayout = canWithdrawPayout;
         MaxPublishedLoadsOverride = maxPublishedLoadsOverride;
+        MaxPendingBidsMode = normalizedMode;
         MaxPendingBidsOverride = maxPendingBidsOverride;
         IsActive = isActive;
         UpdatedByAdminUserId = adminUserId;

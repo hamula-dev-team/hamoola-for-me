@@ -1,6 +1,6 @@
 # Hamoola Design System & Brand Guidelines (`Source of Truth`)
 
-> **Version:** `2.0 — Sovereign Industrial Freight`  
+> **Version:** `2.1 — Sovereign Industrial Freight (Semantic Color Hierarchy & Tactile Craft)`  
 > **Scope:** All 6 Hamoola Web & Mobile platforms (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb`, `ShipperApp`, `DriverApp`)
 
 ---
@@ -45,11 +45,16 @@ python "~/.agents/skills/ui-ux-pro-max/scripts/search.py" "table filter form mod
 | `surfaceSubtle` | `#F8F8FA` | `#0E121B` | Table headers, inset cards, read-only panels |
 | `surfaceHover` | `#F1F1F5` | `#1B2130` | Row/button subtle hover elevation |
 | `borderDefault` | `#CBD5E1` | `#2D364C` | Inputs, interactive controls, key dividers |
+| `borderCard` | `#D5D9E4` | `rgba(255, 255, 255, 0.10)` | Crisp `1px` surface card perimeter separating cards from `canvas` |
 | `borderSubtle` | `#E2E2E8` | `rgba(255, 255, 255, 0.09)` | Card hairlines & table row separators (`1px`) |
 | `primary` | `#3B2878` | `#8B7CF6` | Primary CTAs, active tabs, selected borders |
 | `primaryHover` | `#2A1B59` | `#7C6BF2` | Hover state for primary actions |
 | `primarySoft` / `primaryText` | `#F2EFFB` / `#3B2878` | `rgba(139, 124, 246, 0.16)` / `#C4B5FD` | Soft active pills, active sidebar tint |
 | `copper` / `copperSoft` | `#C2610C` (`#EF7800`) / `#FFF7ED` | `#FB923C` (`#EF7800`) / `rgba(239, 120, 0, 0.16)` | Brand cargo/route highlights only (**never** small body text) |
+| `copperStrong` | `#9A4A07` | `#FDBA74` | High-contrast icon/label text inside `copperSoft` chips (`>= 5.8:1`) |
+| `gold` / `goldSoft` / `goldStrong` | `#9A6700` / `#FEF8E6` / `#7D5300` | `#F5C542` / `rgba(234, 179, 8, 0.16)` / `#FDE047` | Value, featured items, ratings, priority badges, premium actions |
+| `bronze` / `bronzeSoft` / `bronzeStrong` | `#7C4A21` / `#FBF3EC` / `#5E3617` | `#E0A370` / `rgba(196, 130, 74, 0.18)` / `#F2C199` | Warm earthy freight tone: cargo, vehicles, stops, logistics documents |
+| `obsidian` / `obsidianSoft` / `obsidianOn` | `#181C28` / `#EEF0F5` / `#FFFFFF` | `#E2E8F0` / `rgba(226, 232, 240, 0.12)` / `#0B0E16` | Authority controls (PDF/export/print), protected system locks, strong neutral actions |
 | `textPrimary` | `#11131C` | `#F8FAFC` | Headings, primary data, input values |
 | `textBody` / `textSecondary` | `#334155` / `#475569` | `#E2E8F0` / `#CBD5E1` | Body labels, table text |
 | `textMuted` / `textFaint` | `#64748B` / `#94A3B8` | `#94A3B8` / `#64748B` | Captions, placeholders, secondary metadata |
@@ -60,8 +65,8 @@ python "~/.agents/skills/ui-ux-pro-max/scripts/search.py" "table filter form mod
 
 > **Canonical Web `@theme inline` Utility Mapping (Tailwind v4):**
 > Map portal-scoped CSS variables (`--<portal>-*`, e.g., `--admin-*` or `--shipper-*`) in `src/index.css` to unified Tailwind utility tokens so all components and rules (`Rule 11`, `Rule 12`) share exact class names:
-> - Surfaces & Ink: `bg-canvas`, `bg-surface`, `bg-surface-subtle`, `bg-surface-muted`, `bg-surface-hover`, `text-ink`, `text-ink-body`, `text-ink-secondary`, `text-ink-muted`, `text-on-accent`, `border-line`, `border-line-subtle`.
-> - Brand & Semantic Tones: `bg-primary`, `bg-primary-soft`, `border-primary-border`, `text-primary`, `text-primary-text`, `bg-copper-soft`, `border-copper-border`, `text-copper`, and for each status (`success`, `warning`, `danger`, `info`): `bg-<tone>-soft`, `border-<tone>-border`, `text-<tone>`, `text-<tone>-strong`.
+> - Surfaces & Ink: `bg-canvas`, `bg-surface`, `bg-surface-subtle`, `bg-surface-muted`, `bg-surface-hover`, `text-ink`, `text-ink-body`, `text-ink-secondary`, `text-ink-muted`, `text-on-accent`, `border-line`, `border-line-card`, `border-line-subtle`.
+> - Brand & Semantic Tones: `bg-primary`, `bg-primary-soft`, `border-primary-border`, `text-primary`, `text-primary-text`, `bg-copper-soft`, `border-copper-border`, `text-copper`, `text-copper-strong`, `bg-gold`, `bg-gold-soft`, `border-gold-border`, `text-gold`, `text-gold-strong`, `bg-bronze`, `bg-bronze-soft`, `border-bronze-border`, `text-bronze`, `text-bronze-strong`, `bg-obsidian`, `bg-obsidian-soft`, `border-obsidian-border`, `text-obsidian`, `text-obsidian-on`, and for each status (`success`, `warning`, `danger`, `info`): `bg-<tone>-soft`, `border-<tone>-border`, `text-<tone>`, `text-<tone>-strong`.
 
 ---
 
@@ -169,7 +174,7 @@ The first AdminWeb rollout covers country and cargo-category forms. Both use cen
 
 Cargo packaging, document types and measurement units use centered dialogs. Geographic creation and editing for cities, districts and logistics hubs use a dedicated responsive workspace with an interactive map, catalog fields and unsaved-change protection. The workspace retains AdminWeb's Cairo typography and existing design tokens. Country editing shows a read-only boundary map when stored geometry is available. When a country is selected during creation, show an attributed GeoBoundaries preview marked as unapproved. After the country is saved, fetch the boundary again through the registered server-side source and place it in Maps & Boundaries for review. Only explicit approval may activate it. If the source or coverage is unavailable, retain the country and explain the next step. A small map preview alone does not require a dedicated page.
 
-## 10. PartnerWeb Marketplace Search & Map
+## 13. PartnerWeb Marketplace Search & Map
 
 > **Status: First marketplace redesign slice implemented.** Search uses approved PH03 visibility and safe projections; this work does not change PH02/PH04 lifecycle behavior.
 
@@ -250,3 +255,32 @@ Cargo packaging, document types and measurement units use centered dialogs. Geog
 * **Subtle Zebra & Hover:** Odd/even rows alternate gently (`color-mix` with `--admin-surface-subtle`) and highlight cleanly on hover in both Light and Dark themes.
 * **Global Density Modes:** Three persisted modes (`compact` / `normal` default / `spacious`) stored under `hamoola.admin.tableDensity` and applied to `html[data-table-density]`, syncing across every table simultaneously.
 * **Interactive Primary Table Controls:** Primary operational and financial tables pair `TableToolbar` with `ResizableSortableTh` (`useTablePreferences(tableId)`) for deterministic Arabic/numeric sorting, column visibility toggles, and RTL-safe drag-resize widths persisted per `tableId`.
+
+## 14. Semantic Color Roles, Icon Chips, Button Variants, Card Stripes & Motion Micro-Spec (`v2.1`)
+
+* **Strict Domain-to-Tone Mapping (Visual Clarity Without Rainbow Noise):**
+  * **Danger Red (`danger`):** Destructive actions (delete, reject, cancel, freeze), disputes, overdue replenishment deadlines, payment failures, and blocking alerts.
+  * **Gold (`gold`):** High-value/featured items, ratings, VIP/priority flags, favorited items, and elevated review badges — visually distinct from Warning Amber.
+  * **Warning Amber (`warning`):** Active replenishment grace periods, pending approvals, partial compliance, and non-blocking operational cautions.
+  * **Obsidian (`obsidian`):** High-authority neutral actions (export PDF, print, audit trail, archive), protected system rows/locks, and strong contrast badges (`#181C28` Light / `#E2E8F0` Dark).
+  * **Bronze & Copper (`bronze` / `copper`):** Heavy-haul freight identity — cargo items, trucks/trailers, routes, stops, bidding windows, and logistics documents.
+  * **Success Emerald (`success`):** Available/funded balances, verified escrow, completed deliveries, active/verified accounts, and approvals.
+  * **Info Blue (`info`):** Read-only guidance, internal neutral transfers, help references, and system metadata.
+  * **Portal Primary (`primary`):** Reserved for the single primary CTA per decision context, active navigation items, selected tabs, and keyboard focus rings.
+* **Semantic Icon Chips (`.icon-chip` Standard):**
+  * Always place header, KPI, card, and summary icons inside a rounded tinted chip (`rounded-[10px]` / `rounded-[12px]`, sizes `--sm` `28px`, default `36px`, `--lg` `42px`) using `bg-<tone>-soft` + `border: 1px solid border-<tone>-border` + `text-<tone>-strong`.
+  * Avoid bare low-contrast gray icons on financial, status, or action-oriented cards; neutral gray icons remain reserved for secondary metadata and utility controls.
+* **Unified Button Variant Hierarchy (One Primary Action per Context):**
+  * **Primary (`btn-primary`):** Solid portal accent (`primary`) — at most **1** per decision context.
+  * **Secondary (`btn-secondary`):** Solid `bg-surface` with crisp `1px` `border-line` and `text-ink`; darkens border smoothly on hover.
+  * **Obsidian Authority (`btn-obsidian`):** High-contrast dark charcoal in Light Mode (inverted light in Dark Mode) for heavy neutral actions such as PDF export, print, or lock/protect controls.
+  * **Semantic Solid & Soft (`btn-danger`, `btn-success`, `btn-gold`, `btn-warning`, `btn-bronze` and `*-soft` equivalents):** Explicit outcome-driven actions inside modals, tables, and cards (approve in green, reject/delete in red, urgent replenishment/review in gold/amber, freight/route action in bronze).
+  * **Ghost (`btn-ghost`):** Low-emphasis utility actions only (reset filters, dismiss, close).
+* **Card Borders, Elevation & Semantic Accent Stripes:**
+  * Every web portal `.surface-card` (`admin-surface-card`, `partner-surface-card`, `shipper-surface-card`) MUST live inside `@layer components` with explicit `background-color: var(--<portal>-surface)`, `border: 1px solid var(--<portal>-border-card)`, `border-radius: 16px`, and layered subtle elevation so Tailwind utility overrides (e.g., `bg-warning-soft`) still work cleanly.
+  * Interactive/clickable cards add `.surface-card-interactive` (`translateY(-1px)`, illuminated border, elevated shadow in `180ms`).
+  * Cards requiring immediate operator attention add a **start-side `3px` semantic stripe** (`.card-stripe-danger`, `.card-stripe-warning`, `.card-stripe-gold`, `.card-stripe-success`, `.card-stripe-bronze`, `.card-stripe-info`, `.card-stripe-obsidian`, `.card-stripe-primary`) mirroring automatically in `RTL` / `LTR`. Normal healthy cards stay calm without heavy stripes.
+* **Standardized Interaction States & Purposeful Motion (`150–280ms`, `prefers-reduced-motion` Safe):**
+  * Cover all 7 states on every interactive control: `Hover` (border + subtle tint), `Focus-Visible` (double ring using `focus-ring`), `Active/Pressed` (`scale(0.98)`), `Loading` (inline spinner + disabled), `Disabled` (`opacity: 0.58`, `cursor: not-allowed`), `Success`, and `Error` (single `soft-shake` on invalid submit only).
+  * Shared portal utility keyframes across `AdminWeb`, `PartnerWeb`, and `ShipperWeb`: `hamoola-fade-in` (panel/tab reveal), `hamoola-pulse-dot` (live/in-transit/urgent active dots **only**), `hamoola-shake` (validation error feedback), and `hamoola-shimmer` (loading skeleton sweep).
+  * Every motion utility MUST disable/flatten cleanly inside `@media (prefers-reduced-motion: reduce)`.

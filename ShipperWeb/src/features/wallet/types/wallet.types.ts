@@ -239,6 +239,15 @@ export interface UploadTransferReceiptResultDto {
   sizeBytes: number;
 }
 
+export type SecurityDepositEligibilityStatus =
+  | 'Eligible'
+  | 'InGracePeriod'
+  | 'DepositRequired'
+  | 'ReplenishmentOverdue'
+  | 'PolicyUnavailable'
+  | 'Exempt'
+  | 'OptionalBadge';
+
 export interface ResolvedSecurityDepositPolicyDto {
   hasActivePolicy: boolean;
   policyId?: string | null;
@@ -253,6 +262,9 @@ export interface ResolvedSecurityDepositPolicyDto {
   cooldownReleaseHours?: number | null;
   slashMakerCheckerThreshold: number;
   isOverridden: boolean;
+  effectiveFromUtc?: string | null;
+  effectiveToUtc?: string | null;
+  uncoveredClaimReviewDays?: number;
 }
 
 export interface MySecurityDepositSummaryDto {
@@ -260,6 +272,7 @@ export interface MySecurityDepositSummaryDto {
   securityDepositBalance: number;
   securityDepositLockedAmount: number;
   securityDepositFreeBalance: number;
+  /** Deprecated mixed legacy field kept at 0 in R1 responses; do not display or sum. */
   securityDepositShortfallAmount: number;
   availableBalance: number;
   heldBalance: number;
@@ -269,6 +282,14 @@ export interface MySecurityDepositSummaryDto {
   replenishDueAtUtc?: string | null;
   edgeAlertSentAtUtc?: string | null;
   effectivePolicy?: ResolvedSecurityDepositPolicyDto | null;
+  replenishmentStartedAtUtc?: string | null;
+  eligibilityStatus?: SecurityDepositEligibilityStatus | string;
+  isEligible?: boolean;
+  blockReasonCode?: string;
+  /** Violator-side active uncovered review claims (NOT compensations owed to the shipper). */
+  pendingUncoveredClaimsCount?: number;
+  /** Violator-side total of active uncovered review claims (NOT compensations owed to the shipper). */
+  pendingUncoveredClaimsTotal?: number;
 }
 
 export interface SelfServiceSecurityDepositRequest {

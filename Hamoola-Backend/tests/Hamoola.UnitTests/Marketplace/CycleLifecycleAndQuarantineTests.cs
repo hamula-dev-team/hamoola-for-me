@@ -59,6 +59,20 @@ public sealed class CycleLifecycleAndQuarantineTests
             => Task.FromResult(Result.Success());
     }
 
+    private sealed class StubClearSecurityDepositReader : Hamoola.BuildingBlocks.Finance.ISecurityDepositEligibilityReader
+    {
+        public Task<Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityDecisionDto> EvaluateEligibilityAsync(
+            Guid ownerAccountId, string? actorRoleCode, string currencyCode, DateTimeOffset asOfUtc, CancellationToken ct = default)
+            => Task.FromResult(new Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityDecisionDto(
+                true,
+                Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityStatuses.Eligible,
+                Hamoola.BuildingBlocks.Finance.SecurityDepositEligibilityBlockReasons.None));
+
+        public Task<Hamoola.BuildingBlocks.Finance.SecurityDepositStandingDto> GetStandingAsync(
+            Guid ownerAccountId, string currencyCode, CancellationToken ct = default)
+            => Task.FromResult(new Hamoola.BuildingBlocks.Finance.SecurityDepositStandingDto(currencyCode, 0m, false));
+    }
+
     private sealed class PermissiveBidEligibilityGate : IProviderEligibilityGate
     {
         public Task<Result<ProviderBidEligibilityDto>> EnsureCanSubmitBidAsync(
@@ -204,7 +218,8 @@ public sealed class CycleLifecycleAndQuarantineTests
                 new PermissiveBidEligibilityGate(),
                 governanceReader,
                 geoReader,
-                TimeProvider.System);
+                TimeProvider.System,
+                new StubClearSecurityDepositReader());
 
             var adminOpsService = new AdminMarketplaceOperationsService(
                 mktDb,
